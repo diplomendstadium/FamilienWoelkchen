@@ -17,8 +17,8 @@ Besonders wichtig und nie zu umgehen:
 - Den privaten Signierschlüssel des Herausgebers nie anfordern, erzeugen oder
   verwenden; Signieren und Veröffentlichen führt der Herausgeber selbst aus
   (SPEC.md Abschnitt 26).
-- Keine Lizenzdatei anlegen und keine Copyleft-Bibliothek in eigenen Code linken
-  (SPEC.md Abschnitt 5.4).
+- Eigener Code steht unter MIT; freie Komponenten jeder OSI-Lizenz sind erlaubt,
+  ihre Lizenzpflichten werden erfüllt (SPEC.md Abschnitt 5.4).
 
 ## Erster konkreter Implementierungsauftrag
 
