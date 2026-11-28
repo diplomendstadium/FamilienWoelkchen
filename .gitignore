@@ -1,0 +1,14 @@
+# Betriebssystem / Editor
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+
+# Umgebungsvariablen & Geheimnisse
+.env
+.env.*
+!.env.example
+
+# Lokale Claude-Code-Einstellungen
+.claude/settings.local.json
