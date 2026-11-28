@@ -45,12 +45,15 @@ Wartungszeitpunkte verwenden Europe/Berlin einschließlich Sommerzeit.
 | E13 | Alle verwalteten Softwareupdates benötigen eine gültige OpenSSH-Signatur des fest hinterlegten Herausgeberschlüssels und vollständige Artefaktprüfung |
 | E14 | Erste Softwarefreigabe v0.1; Versionsschema ausschließlich vX.Y mit zwei beliebig großen Ganzzahlen |
 | E15 | Jede fehlende zwingende Installationsvoraussetzung führt sofort zum Abbruch mit konkreter Hilfe; korrektes Domain-DNS und Port 25 sind obligatorisch |
+| E16 | Einziger akzeptierter Release-Schlüssel ist `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMb7+L4wy/SIivE/Xe8/YkKE6HBsi6XeRP2xCWZ1Eiap` mit Fingerprint `SHA256:mzHq6epzcWtE9VQ/PkTDnvyLFMMGCJrnWschteKKcRk` (Abschnitt 5.6) |
 
 ### 2.2 Einrichtungseingaben
 
 Die Vorprüfung ermittelt oder erfragt Hauptdomain, benötigte A-/AAAA-Einträge,
-vorhandenen administrativen SSH-Public-Key, gegebenenfalls Zertifikatskontakt und
-den unabhängig geprüften öffentlichen Release-Schlüssel des Herausgebers.
+vorhandenen administrativen SSH-Public-Key und gegebenenfalls Zertifikatskontakt.
+Der Release-Schlüssel des Herausgebers ist keine Einrichtungseingabe: Er ist nach
+Abschnitt 5.6 fest im Produkt enthalten. Der Installer zeigt dessen SHA256-
+Fingerprint zum Abgleich an und bietet keine Eingabe eines anderen Schlüssels.
 Sie prüft das unterstützte Systemprofil und die Netzwerkvoraussetzungen aus
 Abschnitt 9, bevor die Installation dauerhafte Änderungen vornimmt.
 
@@ -281,19 +284,44 @@ benötigt eine neue Produktversion, auch bei unveränderter Anwendungslogik.
 
 ### 5.6 Herausgeberschlüssel und SSH-Signaturen
 
-Vertrauensanker ist der fest bestimmte öffentliche SSH-Release-Schlüssel des
-Herausgebers. Vor dem ersten Software-Release muss dessen echter Public-Key mit
-SHA256-Fingerprint in der geprüften Vertrauenskonfiguration stehen. Beispielkeys
-und ungeprüft aus GitHub geladene Ersatzschlüssel sind keine Freigabe.
-Bei der Erstinstallation wird der Fingerprint über einen unabhängigen vertrauenswürdigen
-Kanal geprüft und der Public-Key rootgeschützt lokal hinterlegt.
+Vertrauensanker ist ausschließlich der folgende öffentliche SSH-Release-Schlüssel
+des Herausgebers:
+
+| Eigenschaft | Wert |
+|---|---|
+| Schlüsseltyp | `ssh-ed25519` |
+| Public-Key | `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMb7+L4wy/SIivE/Xe8/YkKE6HBsi6XeRP2xCWZ1Eiap diplomendstadium` |
+| SHA256-Fingerprint | `SHA256:mzHq6epzcWtE9VQ/PkTDnvyLFMMGCJrnWschteKKcRk` |
+| Signierprinzipal | `familienwoelkchen-release` |
+| Namespace | `familienwoelkchen-release` |
+
+Verbindliche lokale allowed_signers-Zeile jeder Instanz (eine Zeile, ohne weitere Einträge):
+
+```text
+familienwoelkchen-release namespaces="familienwoelkchen-release" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMb7+L4wy/SIivE/Xe8/YkKE6HBsi6XeRP2xCWZ1Eiap
+```
+
+Maßgeblich sind ausschließlich Schlüsseltyp und Schlüsselbytes. Der Kommentar
+`diplomendstadium` ist keine Identität und wird nicht geprüft; ein anderer Schlüssel
+mit gleichem Kommentar ist ein fremder Schlüssel. Der Schlüssel ist im Quellcode,
+im Installer und in der Testsuite als Konstante enthalten. Build und Tests schlagen
+fehl, wenn Konstante, allowed_signers-Zeile und dokumentierter Fingerprint nicht
+übereinstimmen. Beispielkeys, Testschlüssel und aus GitHub, Releaseassets, API-Feldern
+oder Backups geladene Schlüssel sind niemals eine Freigabe. Testschlüssel existieren
+nur in der isolierten Testsuite und gelangen nicht in Releaseartefakte.
+
+Bei der Erstinstallation zeigt der Installer den Fingerprint an, damit der Betreiber
+ihn mit einer unabhängigen vertrauenswürdigen Quelle abgleichen kann, etwa dieser
+Spezifikation in einem geprüften Repositorystand oder einer direkten Mitteilung des
+Herausgebers. Anschließend wird der Public-Key rootgeschützt lokal hinterlegt.
+Der Installer selbst muss mit diesem Schlüssel signiert sein; vor Ausführung ist
+diese Signatur lokal zu prüfen (Bootstrap-Prüfung in README und Abschnitt 24).
 
 Das Signierverfahren ist OpenSSH **SSHSIG** mit `ssh-keygen -Y sign` und
 `ssh-keygen -Y verify`. Festes Signierprinzipal: `familienwoelkchen-release`.
 Fester Namespace: `familienwoelkchen-release`. Die lokale allowed_signers-Datei
-beschränkt genau diese Identität, diesen Namespace und den festgelegten Schlüssel.
-Bevorzugt ein eigener Ed25519-Signierschlüssel; andere von der geprüften OpenSSH-
-Version sicher unterstützte SSH-Schlüssel bedürfen eines Kompatibilitätsnachweises.
+beschränkt genau diese Identität, diesen Namespace und den oben festgelegten
+Ed25519-Schlüssel. Andere Schlüsseltypen oder zusätzliche Schlüssel sind nicht zulässig.
 Private-Key und Passphrase bleiben auf dem Signierrechner oder in dessen SSH-Agent.
 Kein privater Release-Schlüssel auf Zielserver, Repository, CI oder Weboberfläche.
 
@@ -338,12 +366,13 @@ sind kein Ersatz für diese lokale Prüfung. Kein `--insecure`, GUI-Override,
 Fallbackschlüssel oder `check-novalidate` als Authentizitätsnachweis.
 
 Ein Schlüssel aus einer Kandidatenfreigabe, einem API-Feld oder Backup ersetzt
-niemals automatisch den lokalen Vertrauensanker. v0.1 bietet keinen automatischen
-Schlüsselwechsel. Ein nötiger Wechsel wird als eigener abgesicherter lokaler
-Betreibervorgang mit unabhängig geprüftem Fingerprint dokumentiert; die öffentliche
-Verwaltung darf den Schlüssel nicht frei austauschen. Schlüsselverlust eröffnet
-keinen unsignierten Updateweg. Root- oder Signierschlüssel-Kompromittierung liegt
-außerhalb der Schutzgrenze gegen einen bösartigen Release-Herausgeber.
+oder ergänzt niemals den lokalen Vertrauensanker. Es gibt keinen Schlüsselwechsel
+über Update, Weboberfläche, API, CLI-Option oder Konfigurationsdatei. Auch ein
+signiertes Update darf keinen weiteren oder anderen Release-Schlüssel einführen.
+Schlüsselverlust oder -kompromittierung eröffnet keinen unsignierten Updateweg;
+die Folgen und das dann nötige Vorgehen beschreibt die Betriebsdokumentation.
+Root- oder Signierschlüssel-Kompromittierung liegt außerhalb der Schutzgrenze
+gegen einen bösartigen Release-Herausgeber.
 
 GitHub dient der Verteilung; seine neuesten Tags und API-Metadaten sind nicht die
 Authentizitätsquelle. Jede Kandidatenfreigabe wird unabhängig geprüft. Die gültige
@@ -645,7 +674,7 @@ Die eigentliche Installation startet ohne erfolgreiche vollständige Vorprüfung
 | System | Debian 13/trixie, amd64, ausreichende Rechte und unterstützter Kernel; bei anderer Plattform Abbruch mit Installationshinweis |
 | Ressourcen | Getestetes Mindestprofil, tatsächlich nutzbarer RAM/Platz/Inodes und funktionierendes hartes Budget; vollständiger Installations-/Transaktionsbedarf plus Reserve muss passen |
 | Werkzeuge und Zeit | Erforderliche Bootstrap-/SSH-Signatur-/Netzprüfwerkzeuge vorhanden; vertrauenswürdige Uhr, gültige CA-Basis und kein unsicherer TLS-Zwangsfallback |
-| Releasevertrauen | Echte geprüfte Herausgeber-Public-Key-Konfiguration, gültige SSHSIG-Freigabe und vollständige unveränderte Installationsartefakte |
+| Releasevertrauen | Fest enthaltener Herausgeberschlüssel stimmt exakt mit Abschnitt 5.6 überein (Fingerprint `SHA256:mzHq6epzcWtE9VQ/PkTDnvyLFMMGCJrnWschteKKcRk`), gültige SSHSIG-Freigabe und vollständige unveränderte Installationsartefakte |
 | Administration | Verwendbarer vorhandener administrativer SSH-Public-Key; bestehender Zugriff bleibt erhalten; keine notwendige fremde Installation wird überschrieben |
 | Domain | Hauptdomain und www., cloud., pad., mail., vpn., admin. lösen über A und AAAA konsistent auf die tatsächlich zugeordneten öffentlichen IPv4-/IPv6-Adressen des Zielservers auf |
 | DNS-Sonderfälle | CNAME-Ketten begrenzt korrekt auflösen; falsche, zusätzliche fremde oder veraltete A-/AAAA-Ziele, NXDOMAIN, noch ausstehende Delegation und DNSSEC-Fehler führen zum Abbruch; CAA muss den vorgesehenen Zertifikatsaussteller zulassen |
@@ -1747,7 +1776,7 @@ die Arbeitspakete vergeben.
 | T24 | Listentreffer, echter Nichttreffer, Timeout, Zugangs-/Lizenz-/Resolverfehler getrennt; unerreichbare Quelle ergibt niemals grüne Entwarnung |
 | T25 | Frische README-Installation ohne Insiderwissen; alle Optionen und Abhängigkeiten nachvollziehbar; ausführbare Dokumentationsbeispiele enthalten keine echten Secrets; SPEC entspricht dem Release |
 | T26 | Vollprofil mit drei Konten/20 GB, sieben Listen, Mail/VPN/Tor und definierter Parallel-/Spitzenlast; Messbericht enthält Istwerte und begründete Unterstützung oder tatsächliche Blockade |
-| T27 | Gültige Herausgeber-SSHSIG akzeptieren; fehlende/fremde/manipulierte Signatur, falschen Namespace/Prinzipal, ausgetauschtes Artefakt, Schlüsselersatz vom Download, abgelaufene Freigabe, Clockfehler und Replay ablehnen; auch unfreigegebene apt-Abhängigkeiten/App-Updater können nichts installieren; vor Ablehnung keine dauerhaften Änderungen |
+| T27 | Gültige Herausgeber-SSHSIG akzeptieren; fehlende/fremde/manipulierte Signatur, falschen Namespace/Prinzipal, ausgetauschtes Artefakt, Schlüsselersatz vom Download, abgelaufene Freigabe, Clockfehler und Replay ablehnen; Signatur eines anderen Ed25519-Schlüssels mit Kommentar `diplomendstadium` ablehnen; signiertes Update, das einen zusätzlichen oder anderen Release-Schlüssel einführen will, ablehnen; Build-/Testabbruch bei abweichender Schlüsselkonstante; auch unfreigegebene apt-Abhängigkeiten/App-Updater können nichts installieren; vor Ablehnung keine dauerhaften Änderungen |
 | T28 | v0.1 als erste Freigabe; numerische Reihenfolge v0.9/v0.10, v2.39/v2.100 und v2.999/v10.0 sowie Komponenten weit oberhalb 64 Bit korrekt; führende Nullen, dritte Komponente, Suffixe und gleiche Version mit anderem Manifest zurückweisen |
 | T29 | Für jede zwingende Vorprüfung einen Fehler injizieren: insbesondere Haupt-/Subdomain, falsches AAAA, Port 25 eingehend/ausgehend und fehlender externer Nachweis; sofortiger Abbruch mit Exitcode, präziser Hilfe und ohne produktive Pakete/Konten/Firewalländerungen; bereinigte Wiederholung besteht |
 | T30 | Vorbereitete Befehle erzeugen in isolierter Prüfumgebung exakt die versionierten Artefakte, verifizierbare SSHSIG-Datei und passenden signierten Tag; GitHub-Draft enthält die gebundenen Dateien unverändert; private Schlüssel werden nicht hochgeladen; der Veröffentlichungsablauf stoppt bei fehlender Prüfung und Instanzen lehnen ungültige Freigaben ab |
@@ -1761,7 +1790,8 @@ von codierter oder an anderer Stelle persistierter Information.
 
 README beginnt mit einer einfachen Erklärung des Produkts. Anschließend
 Voraussetzungen und zwingende Abbruchprüfungen, konkrete DNS-/Port-25-Hilfe,
-SSH-Zugang, unabhängig prüfbaren Release-Public-Key, signierten Installer,
+SSH-Zugang, den Release-Public-Key mit Fingerprint aus Abschnitt 5.6 und dessen
+unabhängigen Abgleich, die Signaturprüfung des Installers vor seiner Ausführung,
 Optionen, ersten Login, TOTP, täglichen Betrieb, Signaturstatus, Sicherung und
 Restore Schritt für Schritt erläutern. Alle Optionen, Defaults und Auswirkungen
 aus einer mit der Implementierung synchron gehaltenen Liste dokumentieren.
@@ -1836,7 +1866,9 @@ zum Signieren und Veröffentlichen nötigen Schritte enthalten.
 kein Programm auf dem Produktiv-vServer. Es muss mindestens die Unterbefehle
 `prepare`, `verify` und `verify-published` liefern. `prepare` verlangt einen
 sauberen Repositoryzustand, eine zulässige noch nicht veröffentlichte Version,
-einen konkreten geprüften Commit und einen echten öffentlichen Signierschlüssel.
+einen konkreten geprüften Commit und einen öffentlichen Signierschlüssel, dessen
+Typ und Schlüsselbytes exakt dem Release-Schlüssel aus Abschnitt 5.6 entsprechen;
+bei Abweichung bricht es ab.
 Es erstellt ohne automatische Signierung die getesteten Dateien und das endgültige
 Manifest. Bereits veröffentlichte Versionen oder vorhandene widersprüchliche
 Artefakte werden nicht überschrieben.
@@ -1873,8 +1905,11 @@ FW_SIGNING_PUBLIC_KEY="${FW_SIGNING_KEY}.pub"
 FW_RELEASE_DIR="dist/${FW_VERSION}"
 FW_SOURCE_COMMIT="$(git rev-parse --verify HEAD)"
 FW_GIT_SIGNER_IDENTITY="$(git config --get user.email)"
+FW_EXPECTED_FINGERPRINT='SHA256:mzHq6epzcWtE9VQ/PkTDnvyLFMMGCJrnWschteKKcRk'
 
 ssh-keygen -l -E sha256 -f "$FW_SIGNING_PUBLIC_KEY"
+test "$(ssh-keygen -l -E sha256 -f "$FW_SIGNING_PUBLIC_KEY" | awk '{print $2}')" \
+  = "$FW_EXPECTED_FINGERPRINT"
 
 tools/release prepare \
   --version "$FW_VERSION" \

@@ -33,6 +33,7 @@ aktuellen vollständigen Produktplan und den jeweils nachgewiesenen Entwicklungs
 | Wartung | Täglich ab 04:00 Uhr Europe/Berlin ausschließlich vom Herausgeber per SSH-Schlüssel freigegebene Updates installieren; nach vorgenommenen Updates kontrolliert neu starten |
 | Etherpad | Öffentlich ohne Anmeldung; eigene einfache Erklärung als Starttext |
 | Installation | Fehlende zwingende Voraussetzung führt sofort zu Abbruch mit konkreter Hilfe; korrektes Domain-DNS und freier Port 25 gehören zwingend dazu |
+| Release-Schlüssel | Ausschließlich `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMb7+L4wy/SIivE/Xe8/YkKE6HBsi6XeRP2xCWZ1Eiap`, Fingerprint `SHA256:mzHq6epzcWtE9VQ/PkTDnvyLFMMGCJrnWschteKKcRk`; kein anderer oder zusätzlicher Schlüssel |
 
 Die geplanten Zielserver verfügen über eine Port-25-Freigabe. Der Installer prüft
 wirksame Verbindungen trotzdem selbst. Hauptdomain, Zielpostfächer, DNS-Verwaltung
@@ -114,8 +115,21 @@ hinzugefügt werden; ihre Verifikation ist vor Aktivierung des jeweiligen Routin
 ## 6. Signierte Updates
 
 Verwende das OpenSSH-SSHSIG-Verfahren über ssh-keygen -Y sign und -Y verify.
-Der öffentliche Release-Schlüssel des Herausgebers wird mit geprüftem SHA256-
-Fingerprint bei der Erstinstallation fest verankert. Der private Schlüssel liegt
+Eine laufende Instanz akzeptiert ausschließlich Freigaben, die mit diesem
+öffentlichen Release-Schlüssel des Herausgebers signiert sind:
+
+```text
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMb7+L4wy/SIivE/Xe8/YkKE6HBsi6XeRP2xCWZ1Eiap diplomendstadium
+SHA256:mzHq6epzcWtE9VQ/PkTDnvyLFMMGCJrnWschteKKcRk
+```
+
+Hinterlege ihn als Konstante in Quellcode, Installer und Tests und prüfe deren
+Übereinstimmung automatisch. Maßgeblich sind Typ und Schlüsselbytes, nicht der
+Kommentar. Erfrage keinen anderen Schlüssel, erzeuge keinen Ersatz und baue keinen
+Weg, über den Update, Web, API, CLI oder Konfiguration einen weiteren Schlüssel
+einführen könnten. Für Tests nur getrennte Testschlüssel, die nie in Releases
+gelangen. Der Installer zeigt den Fingerprint zum unabhängigen Abgleich an und
+verankert den Schlüssel rootgeschützt. Der private Schlüssel liegt
 nur auf dessen Signierrechner beziehungsweise dessen eigenem SSH-Agenten; niemals
 auf dem vServer, in GitHub Actions oder als Repository-/CI-Secret.
 
@@ -127,7 +141,8 @@ einschließlich der vollständigen freigegebenen Debian-Paketaktion und Abhängi
 Debians Paket-/Repositorysignaturen bleiben zusätzlich zu prüfen.
 
 Die Instanz prüft mit ihrem bereits hinterlegten Schlüssel, festem Signierprinzipal
-und Namespace. Ein vom Download angebotener neuer Public-Key ersetzt diesen
+und Namespace (jeweils familienwoelkchen-release). Ein vom Download, Backup oder
+einer signierten Freigabe angebotener Public-Key ersetzt oder ergänzt diesen
 Vertrauensanker nicht. Geänderte Dateien, fremder Schlüssel, falscher Namespace,
 fehlende Signatur, abgelaufene Metadaten, Rückstufung und nicht freigegebene
 Paketversionen führen zur Ablehnung, bevor entpackt, ausgeführt oder migriert wird.
