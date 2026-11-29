@@ -1,6 +1,6 @@
 # FamilienWölkchen – Produktspezifikation
 
-Geplante erste Softwareversion: **v0.1**. Stand: 28. November 2026.
+Geplante erste Softwareversion: **v0.1**. Stand: 29. November 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 Implementierungsstatus: Noch keine Software implementiert oder auf einem vServer geprüft.
@@ -60,6 +60,7 @@ Wartungszeitpunkte verwenden Europe/Berlin einschließlich Sommerzeit.
 | E16 | Einziger akzeptierter Release-Schlüssel ist `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMb7+L4wy/SIivE/Xe8/YkKE6HBsi6XeRP2xCWZ1Eiap` mit Fingerprint `SHA256:mzHq6epzcWtE9VQ/PkTDnvyLFMMGCJrnWschteKKcRk` (Abschnitt 5.6) |
 | E17 | Die Hauptdomain der Instanz erscheint automatisch als Maildomain im Relay; ihr Zielpostfach und ihre Aliase sind wie bei jeder anderen Maildomain steuerbar (Abschnitt 15.1) |
 | E18 | Etherpad, DNS-Filterlisten und Tor-Modus sind bewusst abwählbar; Zielplattform bleibt 2 GB RAM für das vollständige Profil (Abschnitte 3.1, 3.3.1) |
+| E19 | Nextcloud wird durch Härtung statt zusätzlicher ruhender Verschlüsselung geschützt: verpflichtendes TOTP für alle Konten, öffentliche Linkfreigaben nur mit Passwort und Ablaufdatum von höchstens 14 Tagen, Föderation abgeschaltet (Abschnitt 10.4) |
 
 ### 2.2 Einrichtungseingaben
 
@@ -233,12 +234,14 @@ Komponente gelten unverändert, solange sie gewählt ist.
 | A24 | Deutsch, Europe/Berlin, schlichter Dark Mode und keine externen Browserressourcen | S2–S9, T22 |
 | A25 | CPU-/RAM-Mittelwerte über sieben Tage, aktueller Plattenfüllstand, Statusblöcke und 90-Tage-Fehlerübersicht | S2/S3, T23 |
 | A26 | Täglicher konfigurierter Reputationscheck mit ehrlichen Ergebnissen einschließlich unbekannt/Fehler | S3/S8, T24 |
-| A27 | Einfaches deutsches README, vollständige Optionen, Versionen/Lizenzen und aktuelle Spezifikation je Release | Alle Stufen, T25 |
+| A27 | Einfaches deutsches README, vollständige Optionen, Versionen/Lizenzen; SPEC.md und PROMPT.md nach jeder Änderung ausschließlich in aktueller Fassung ohne nachgezeichneten Verlauf | Alle Stufen, T25 |
 | A28 | Gemessene Eignung des Gesamtprofils auf der kleinen Referenzhardware; keine stillen Funktionseinsparungen | S0/S9, T26 |
 | A29 | Lokal verankerte Herausgeber-SSHSIG-Prüfung mit vollständiger Bindung aller FamilienWölkchen-Artefakte und des Komponentenrahmens; kein Signatur-Bypass; Fremdupdates nur aus im Rahmen erlaubten Quellen mit deren eigener Signaturprüfung | S0/S3/S9, T27 |
 | A30 | Erste Softwarefreigabe v0.1; vX.Y numerisch ohne feste Ganzzahlobergrenze, unveränderliche Releases | S0/S9, T28 |
 | A31 | Hauptdomain und sämtliche benötigten Subdomains sowie Port 25 vor Installation zwingend prüfen; bei Fehler abbrechen und konkrete Hilfe geben | S1/S9, T29 |
 | A32 | KI-Agent bereitet für jede freigabefähige Version passende Build-, SSH-Signier-, Prüf- und GitHub-Veröffentlichungsbefehle vor | S0/S9, T30 |
+| A33 | Installation, Wiederherstellung und Updates zeigen im Terminal Animation, Fortschrittsbalken, verstrichene Zeit und gekennzeichnete ungefähre oder als unbekannt ausgewiesene Restzeit; ein Hängen ist erkennbar | S1/S3/S9, T31 |
+| A34 | Nextcloud mit verpflichtendem TOTP für alle Konten, öffentlichen Linkfreigaben nur mit Passwort und höchstens 14 Tagen Ablauf, abgeschalteter Föderation und ohne zusätzliche ruhende Verschlüsselung | S4, T32 |
 
 ## 5. Architektur und Komponentenwahl
 
@@ -519,7 +522,7 @@ ohne Ablauffrist nicht vollständig verhinderbar und wird im README erklärt.
 | Adresse | Zweck | Anmeldung |
 |---|---|---|
 | domain.tld und www.domain.tld | Schlichte Startseite | Keine |
-| cloud.domain.tld | Nextcloud | Native Konten; hausmeister als initialer Administrator |
+| cloud.domain.tld | Nextcloud | Native Konten mit Passwort und verpflichtendem TOTP; hausmeister als initialer Administrator |
 | pad.domain.tld | Etherpad-Startseite (nur bei gewähltem Etherpad) | Keine |
 | pad.domain.tld/p/padname | Öffentliches Pad | Keine |
 | mail.domain.tld | Relayverwaltung; SMTP-Hostname; Domain der internen Relay- und Antwortadressen (Abschnitt 15.2) | Eigenes Passwort und TOTP für das Web |
@@ -585,7 +588,8 @@ ein sicherer expliziter Ausgabekanal erforderlich; nicht heimlich in eine Datei 
 Jeder initialisierte Zugang hat must_change_password=true. Nach erfolgreichem
 Nachweis des Initialpassworts ist ausschließlich der beschränkte Einrichtungsablauf
 zugänglich. Vor normalen Verwaltungsaktionen muss ein neues anderes Passwort
-gesetzt und für admin/mail/vpn TOTP bestätigt sein. Ein abgebrochener Ablauf darf
+gesetzt und für admin/mail/vpn TOTP bestätigt sein; für Nextcloud gilt Abschnitt 10.4.
+Ein abgebrochener Ablauf darf
 keine vollwertige Sitzung hinterlassen. Ein Neustart erzeugt keine neuen Zugänge
 und setzt die Ersteinrichtung nicht zurück.
 
@@ -891,8 +895,8 @@ Installation reparierbar und erneut ausführbar halten; vorhandene Schlüssel,
 Passwörter und Daten nicht überschreiben.
 
 Nur unvermeidbare Informationen interaktiv erfragen; sichere Werte selbst
-ermitteln. Terminal zeigt Fortschrittsbalken und aktuelle Tätigkeit ohne erfundene
-Restzeit. Nichtinteraktive Aufrufe liefern sichere strukturierte Statusereignisse
+ermitteln. Im Terminal gilt die Fortschrittsanzeige nach Abschnitt 9.6.
+Nichtinteraktive Aufrufe liefern sichere strukturierte Statusereignisse
 und eindeutige Exitcodes. Initialpasswörter nur im gesonderten einmaligen sicheren
 Ausgabekanal, niemals in Fortschritts- oder Fehlerlogs.
 
@@ -910,6 +914,51 @@ fehlgeschlagene Erstinstallation wird nicht durch Reboot zu einer vermeintlich
 fertigen Installation. Zustand persistent klar als unvollständig markieren und
 Wiederholung der Vorprüfung verlangen. Eine Störung eines bereits betriebenen
 Fachdiensts wird nach den jeweiligen Ausfallregeln isoliert behandelt.
+
+### 9.6 Fortschrittsanzeige im Terminal
+
+Erstinstallation, Vorprüfung, Reparatur, Wiederherstellung und Updates (U1 und U2)
+zeigen im Terminal jederzeit eindeutig, dass der Vorgang noch läuft und der Server
+nicht hängt. Das gilt für im Terminal gestartete Vorgänge und für einen bereits
+laufenden automatischen Wartungslauf, den der Betreiber über einen dokumentierten
+Statusbefehl im Terminal verfolgt. Die Anzeige umfasst:
+
+- eine kleine Animation, etwa ein sich drehendes Zeichen, die sich mindestens
+  einmal pro Sekunde bewegt, auch während langer Einzelschritte ohne messbaren
+  Teilfortschritt;
+- einen Fortschrittsbalken über den Gesamtvorgang mit Prozentwert, Schrittzähler
+  („Schritt 4 von 11“) und verständlich benannter aktueller Tätigkeit;
+  Teilfortschritt innerhalb eines Schritts, wo messbar (etwa geladene Bytes,
+  verarbeitete Pakete oder Dateien);
+- die bereits verstrichene Gesamtzeit und die Dauer des aktuellen Schritts;
+- eine ungefähre Restzeit, deutlich als Schätzung gekennzeichnet („noch etwa
+  6 Minuten“).
+
+Die Restzeit stützt sich ausschließlich auf belastbare Grundlagen: gemessene
+Raten des laufenden Vorgangs und in S0/S9 auf der Referenzhardware gemessene
+Schrittdauern (Abschnitt 20). Fehlt eine solche Grundlage, steht „Restzeit
+unbekannt“ statt einer erfundenen Zahl. Schätzung und Prozentwert werden geglättet;
+der Prozentwert läuft nie rückwärts und erreicht 100 % erst nach erfolgreichem
+Abschluss.
+
+Die Animation ist an ein echtes Lebenszeichen des ausführenden Jobs gekoppelt
+(Fortschrittsereignis oder Heartbeat des Jobautomaten, Abschnitt 21.3), nicht an
+einen bloßen Anzeigetimer. Bleibt das Lebenszeichen aus, steht die Animation still
+und die Anzeige meldet nach kurzer Frist sichtbar, dass keine Rückmeldung mehr
+kommt, mit betroffenem Schritt, verstrichener Zeit und sicherer Abhilfe.
+Überschreitet ein Schritt seine dokumentierte erwartete Höchstdauer bei weiter
+vorhandenem Lebenszeichen, erscheint der Hinweis „dauert länger als erwartet“ mit
+der Angabe, ob Abwarten sinnvoll ist. Langsamkeit allein führt nicht zum Abbruch,
+sofern der Schritt keine eigene Zeitgrenze hat.
+
+Die Anzeige funktioniert in schmalen Terminals, vermittelt keine Information
+allein über Farbe und fällt bei fehlender UTF-8-Fähigkeit oder `TERM=dumb` auf
+eine ASCII-Darstellung zurück. Ohne interaktives Terminal entfallen Animation und
+Zeilenüberschreibung; stattdessen erscheinen die strukturierten Statusereignisse
+aus Abschnitt 9.4 einschließlich verstrichener Zeit. Fehlermeldungen und Hilfetexte
+nach Abschnitt 9.3 werden nicht von der Anzeige überschrieben. Zum Abschluss
+erscheinen Ergebnis und Gesamtdauer. Fortschrittsausgaben enthalten keine
+Geheimnisse oder fremden Clientadressen.
 
 ## 10. Startseite und Nextcloud
 
@@ -939,7 +988,7 @@ gepflegt ist. Sonst verständlich anzeigen und nicht durch eine beliebige fremde
 Notiz-App ersetzen. Keine automatische Installation unnötiger Zusatzapps.
 
 Initialkonto hausmeister mit sicherem zufälligem einmalig ausgegebenem Passwort;
-normale Nutzung erst nach Passwortwechsel. Ein nativer Mechanismus ist zuerst zu
+normale Nutzung erst nach Passwortwechsel und TOTP-Einrichtung (Abschnitt 10.4). Ein nativer Mechanismus ist zuerst zu
 prüfen. Das Vorhandensein der Password-policy-App allein beweist keinen sicheren
 Erstwechsel: Gegebenenfalls eine kleine versionierte Integrationsapp über
 unterstützte Nextcloud-Schnittstellen einsetzen, die während des Initialzustands
@@ -949,9 +998,9 @@ Dateien und kein bloßes Umleiten der sichtbaren Startseite.
 Native Passwortpolitik mindestens 20 Zeichen für menschliche Passwörter. Tokens
 und automatisch erzeugte App-Passwörter werden als eigene Geheimnisklasse nach
 Upstream-Verfahren behandelt; nicht mit dem Initialpasswort freischalten.
-Native Nextcloud-TOTP-Unterstützung ist anzubieten und zu erklären. Die
-TOTP-Pflicht E04 bezieht sich auf admin/mail/vpn, nicht automatisch auf alle
-Familienkonten. Kein Anwendungsreset des verpflichtenden Verwaltungs-TOTP über Nextcloud.
+Für alle Nextcloud-Konten gilt verpflichtendes TOTP nach Abschnitt 10.4. Es ist
+vom Verwaltungs-TOTP für admin/mail/vpn (E04) getrennt; kein Anwendungsreset des
+verpflichtenden Verwaltungs-TOTP über Nextcloud.
 
 Papierkorbfunktion durch unterstütztes Abschalten von files_trashbin deaktivieren;
 eine Einstellung namens disabled für die Aufbewahrung kann stattdessen das
@@ -993,6 +1042,64 @@ den gemeinsamen Eskalationsplan. Ein reiner Benutzerquoteneintrag genügt nicht.
 
 Lesezugriff bleibt bei Uploadsperre soweit sicher möglich erhalten. Dateien werden
 bei abgelehnten Schreibvorgängen nicht als erfolgreich synchronisiert bestätigt.
+
+### 10.4 Härtung von Konten, Freigaben und Föderation
+
+Die Nextcloud-Daten werden durch strenge Zugangs- und Freigaberegeln geschützt.
+Alle Regeln werden serverseitig über unterstützte Nextcloud-Einstellungen und
+-Apps durchgesetzt, gelten für Weboberfläche, OCS-/WebDAV-APIs und Clients
+gleichermaßen und sind im Adminpanel als Status sichtbar. Sie lassen sich über die
+Nextcloud-Oberfläche nicht abschwächen; der Selbsttest (Abschnitt 16.2) prüft sie
+täglich und meldet eine Abweichung als Fehler. Keine Änderung an Upstream-Core-Dateien.
+
+**Verpflichtendes TOTP für alle Konten.** Nextclouds native TOTP-App wird mit der
+nativen Erzwingung der Zwei-Faktor-Anmeldung für alle Konten ohne Ausnahmegruppe
+eingesetzt, einschließlich hausmeister; keine eigene TOTP-Implementierung
+(Abschnitt 3.4). Erstanmeldung: Passwortwechsel, dann TOTP-Einrichtung; erst danach
+normale Nutzung. Die Sperre von WebDAV, App-Tokens und sonstigen APIs aus
+Abschnitt 10.2 gilt, bis beides abgeschlossen ist. Bei der Einrichtung werden
+Wiederherstellungscodes über Nextclouds native Backup-Code-App angeboten und
+erklärt. Sync- und Mobilclients melden sich über den nativen Login-Flow mit
+App-Passwort an, der die Zwei-Faktor-Anmeldung durchläuft; eine Anmeldung mit
+dem Kontopasswort allein an WebDAV oder APIs wird abgewiesen.
+
+Verliert ein Familienmitglied Faktor und alle Wiederherstellungscodes, kann
+hausmeister dessen Faktor nach eigener erneuter Passwort- und TOTP-Bestätigung über
+einen unterstützten Nextcloud-Mechanismus zurücksetzen; S0 wählt und dokumentiert
+ihn. Dabei werden Sitzungen und App-Passwörter des betroffenen Kontos widerrufen,
+und bei der nächsten Anmeldung ist die Neueinrichtung Pflicht. Für hausmeister
+selbst gibt es nach Verlust von Faktor und Codes keinen Anwendungs-Recoverypfad;
+die Grenze aus Abschnitt 7.3 zu Root und Serverkonsole gilt entsprechend.
+
+**Linkfreigaben nur mit Passwort und Ablaufdatum.** Jede öffentliche Linkfreigabe,
+auch Upload-/Datei-Drop-Links und Freigaben per E-Mail, verlangt ein Passwort und
+ein Ablaufdatum. Standard und Höchstwert des Ablaufs sind 14 Tage ab Erstellung
+beziehungsweise ab der letzten Änderung des Ablaufdatums. Ein späteres Datum, das
+Entfernen des Ablaufs oder des Passworts wird abgelehnt. Freigabepasswörter
+unterliegen der nativen Passwortpolitik; die Oberfläche bietet ein zufällig
+erzeugtes Passwort an. Abgelaufene Links sind sofort unbenutzbar und werden vom
+Hintergrundjob entfernt. Freigaben zwischen Konten derselben Instanz bleiben
+ohne diese Beschränkung möglich. Nach einem Restore werden Linkfreigaben, die
+diese Regeln verletzen oder abgelaufen sind, vor öffentlicher Freigabe entfernt.
+
+**Föderation abgeschaltet.** Föderiertes Teilen ist eingehend und ausgehend
+deaktiviert, ebenso vertrauenswürdige Server und jede Abfrage oder Veröffentlichung
+über Lookup-Server (Abschnitt 8.3). S0 weist nach, welche Apps und Einstellungen
+dafür über unterstützte Wege abgeschaltet werden, ohne Kernfunktionen zu beschädigen.
+
+**Keine zusätzliche ruhende Verschlüsselung.** Das Profil enthält keine
+serverseitige Nextcloud-Verschlüsselung, keine Ende-zu-Ende-Verschlüsselungs-App
+und keine Datenträgerverschlüsselung des Nextcloud-Speichers. Bei serverseitiger
+Verschlüsselung und bei automatisch entsperrter Datenträgerverschlüsselung lägen
+die Schlüssel auf demselben Server; gegen Root, Hypervisor und Anbieter-Snapshots
+(Abschnitt 3.2) schützen sie dann nicht, kosten aber Platz, CPU und
+Wiederherstellbarkeit und unterlaufen das Speicherbudget aus Abschnitt 10.3.
+Manuell entsperrte Datenträgerverschlüsselung widerspricht dem eigenständigen Start
+(Abschnitt 9.5) und dem Wartungsneustart (Abschnitt 18.4). Ende-zu-Ende-
+Verschlüsselung ist bewusst nicht Teil des Profils, weil sie Browsernutzung und
+Teilen einschränkt und bei Verlust der Passphrase Daten unwiederbringlich kostet.
+Transportverschlüsselung (Abschnitt 6) und verschlüsselte Backups (Abschnitt 17)
+bleiben unberührt. Dokumentation und README erklären diese Grenze in einfacher Sprache.
 
 ## 11. Etherpad
 
@@ -1769,7 +1876,9 @@ Nextcloud-Dateidowngrade ist kein Rückweg. Ist sichere Rückabwicklung nicht m�
 betroffene Komponente geschlossen halten, konkrete Wiederherstellungshilfe anbieten
 und andere Dienste soweit sicher weiterbetreiben.
 
-Manuelle Updates verwenden denselben Ablauf und dieselben Prüfungen. Die Oberfläche
+Manuelle Updates verwenden denselben Ablauf und dieselben Prüfungen. Im Terminal
+gilt für manuelle und laufende automatische Updates die Fortschrittsanzeige nach
+Abschnitt 9.6. Die Oberfläche
 zeigt für U1 und U2 getrennt: verfügbar, geplant, läuft, erfolgreich, zurückgestellt,
 abgelehnt oder fehlgeschlagen mit Ursache und Abhilfe.
 
@@ -1992,8 +2101,9 @@ Schnittstellen anhand der Primärquellen (Abschnitt 25) prüfen. Je Stufe:
 4. Frische Installation, fehlgeschlagene Vorprüfung, Wiederholung und relevante
    Update-/Restorewege prüfen. Ergebnis und Grenzen ehrlich dokumentieren.
 5. SPEC.md, README.md, DEPENDENCIES.md, Optionslisten und Releaseinformationen
-   zusammen mit dem tatsächlichen Softwarestand konsistent halten. Bei Widerspruch
-   zwischen PROMPT.md und SPEC.md gilt SPEC.md.
+   zusammen mit dem tatsächlichen Softwarestand konsistent halten. SPEC.md und
+   PROMPT.md werden nach jeder Änderung nach Abschnitt 24.1 auf die aktuelle
+   Fassung gebracht. Bei Widerspruch zwischen PROMPT.md und SPEC.md gilt SPEC.md.
 6. Kleine nachvollziehbare Commits erstellen; bestandene Prüfungen, offene
    Anforderungen und nächste Stufe konkret benennen.
 
@@ -2009,7 +2119,7 @@ Produktentscheidung fragt er gezielt beim Herausgeber nach.
 | S1 – Sicherer Basishost | Verbindliche Vorprüfung, Installer, SSH, Firewall, HTTPS, Dienstkonten, Broker, Rohlogvermeidung und Autostart | Falsches DNS, gesperrter Port 25, fehlende Werkzeuge/Ressourcen und nicht prüfbare öffentliche Pfade verursachen Abbruch vor dauerhaften Änderungen; erfolgreiche Installation, Wiederholung, Sandbox-Negativtests und Reboot |
 | S2 – Eigene Verwaltung | Drei getrennte Anmeldedomänen, Erstwechsel, TOTP/Codes, sichere Sitzungen, Dark-Mode-Grundoberfläche, Startseite und typisierte Ereignisse | Parallele Codeverwendung, Sitzungs-/CSRF-/Objektrechte und Sperrzustände geprüft; keine zweite Oberfläche umgeht den Faktor einer anderen |
 | S3 – Betrieb und Sicherungsgrundlage | Jobengine, Speicherautomat, Metriken, Selbsttests, tägliche Updatepipeline für signierte U1- und rahmengebundene U2-Updates, kleine Backups und Restoregrundlage | SSH-Signatur-/Hash-/Versionsfehler blockieren U1, Upstream-Signatur-/Quellen-/Rahmenfehler blockieren U2; ENOSPC-, Inoden-, Update-, Reboot- und Backupabbrüche; kleiner frischer Restore |
-| S4 – Nextcloud | Konten, Notes, Erstwechsel, keine reversible Passwortkopie/Client-IP-Daten, Papierkorb aus, harte Speichergrenze | Web und WebDAV/API im Initialzustand gesperrt; 20-GB-Dateiprofil, parallele Uploads und kleine freie Reserve getestet; komponentenspezifischer Backup-/Updateadapter |
+| S4 – Nextcloud | Konten, Notes, Erstwechsel, TOTP-Pflicht, Freigaberegeln, Föderation aus, keine reversible Passwortkopie/Client-IP-Daten, Papierkorb aus, harte Speichergrenze | Web und WebDAV/API bis Erstwechsel und TOTP-Einrichtung gesperrt; Freigabe- und Föderationsregeln auch per API durchgesetzt; 20-GB-Dateiprofil, parallele Uploads und kleine freie Reserve getestet; komponentenspezifischer Backup-/Updateadapter |
 | S5 – Etherpad | Öffentlicher Editor und Startseite, Erklärungstext, Fristplugin, Zähler, Limits | Gleichzeitige Bearbeitung; Monats-/Sommerzeit-/Ablauftests; abgelaufene offene Pads gesperrt; vollständige Revisionenbereinigung und Backupintegration |
 | S6 – WireGuard und DNS | Geräte, Schlüssel, Ablauf/Widerruf, voller Dual-Stack-Tunnel, Blocklisten/DoH/Cache, Statistik und Anleitungen | Kein offener Resolver; Spoofing/Peerzugriff gesperrt; Listenfehler behalten Altstand; DNS-Fallback und Statistikformeln; Datenhaltung/Restart/Ablauf geprüft |
 | S7 – Tor-Modus | Isolierter per-Peer-Torpfad mit geschlossenem Fehlerverhalten | Paketbeobachtung beweist keine direkten Nutzdaten-/DNS-/IPv6-Wege bei allen Ausfall- und Umschalttests; normale Peers bleiben funktionsfähig |
@@ -2044,12 +2154,14 @@ Produktentscheidung fragt er gezielt beim Herausgeber nach.
 | T22 | Browsernetzprüfung lädt ausschließlich eigene Assets; deutsche Texte/Datum/Berlin, responsive dunkle Oberfläche, Tastaturbedienung, ausreichender Kontrast und verständliche Farben/Zahlen |
 | T23 | CPU-/RAM-Gewichtung, fehlende Messtage, aktuelle Platte und 90-Tage-Ereignisdeduplizierung einschließlich vieler Wiederholungen; keine erfundene historische Abdeckung |
 | T24 | Listentreffer, echter Nichttreffer, Timeout, Zugangs-/Lizenz-/Resolverfehler getrennt; unerreichbare Quelle ergibt niemals grüne Entwarnung |
-| T25 | Frische README-Installation ohne Insiderwissen; alle Optionen und Abhängigkeiten nachvollziehbar; ausführbare Dokumentationsbeispiele enthalten keine echten Secrets; SPEC entspricht dem Release |
+| T25 | Frische README-Installation ohne Insiderwissen; alle Optionen und Abhängigkeiten nachvollziehbar; ausführbare Dokumentationsbeispiele enthalten keine echten Secrets; SPEC.md und PROMPT.md entsprechen dem Release und enthalten nach Abschnitt 24.1 keine überholten oder als Verlauf nachgezeichneten Aussagen |
 | T26 | Vollprofil mit drei Konten/20 GB, sieben Listen, Mail/VPN/Tor und definierter Parallel-/Spitzenlast; Messbericht enthält Istwerte und begründete Unterstützung oder tatsächliche Blockade; zusätzlich RAM-Messung je Abwahl von Etherpad, DNS-Filterlisten und Tor-Modus; Ab- und Wiederanwahl jeder wählbaren Komponente ohne Datenverlust, Tor-Peers bleiben bei abgewähltem Tor gesperrt |
 | T27 | Gültige Herausgeber-SSHSIG akzeptieren; fehlende/fremde/manipulierte Signatur, falschen Namespace/Prinzipal, ausgetauschtes Artefakt, Schlüsselersatz vom Download, Rückstufung und Replay einer älteren Version ablehnen; alte gültige Freigabe ohne Ablaufprüfung akzeptieren und Altershinweis anzeigen; Signatur eines anderen Ed25519-Schlüssels mit Kommentar `diplomendstadium` ablehnen; signiertes Update, das einen zusätzlichen oder anderen Release-Schlüssel einführen will, ablehnen; Build-/Testabbruch bei abweichender Schlüsselkonstante; Manipulation am GitHub-Repository (geänderte Dateien, neue Quelle, fremder Upstream-Schlüssel im Repository statt im signierten Rahmen) führt zu keiner Installation; vor Ablehnung keine dauerhaften Änderungen |
 | T28 | v0.1 als erste Freigabe; numerische Reihenfolge v0.9/v0.10, v2.39/v2.100 und v2.999/v10.0 sowie Komponenten weit oberhalb 64 Bit korrekt; führende Nullen, dritte Komponente, Suffixe und gleiche Version mit anderem Manifest zurückweisen |
 | T29 | Für jede zwingende Vorprüfung einen Fehler injizieren: insbesondere Haupt-/Subdomain, falsches AAAA, Port 25 eingehend/ausgehend und fehlender externer Nachweis; sofortiger Abbruch mit Exitcode, präziser Hilfe und ohne produktive Pakete/Konten/Firewalländerungen; bereinigte Wiederholung besteht; Container-vServer und fehlendes WireGuard-Modul führen zum Abbruch; Server ohne IPv6 mit verbliebenem AAAA-Eintrag bricht ab, ohne AAAA besteht; fehlender oder falscher PTR erzeugt nur Warnung und dauerhaften Panelhinweis, der nach Korrektur verschwindet |
 | T30 | Vorbereitete Befehle erzeugen in isolierter Prüfumgebung exakt die versionierten Artefakte, verifizierbare SSHSIG-Datei und passenden signierten Tag; GitHub-Draft enthält die gebundenen Dateien unverändert; private Schlüssel werden nicht hochgeladen; der Veröffentlichungsablauf stoppt bei fehlender Prüfung und Instanzen lehnen ungültige Freigaben ab |
+| T31 | Erstinstallation, Restore sowie manuelles und automatisches U1-/U2-Update im Terminal verfolgen: Animation bewegt sich auch bei langen Schritten ohne Teilfortschritt, Balken und Prozentwert laufen nie rückwärts, verstrichene Zeit stimmt, Restzeit ist gekennzeichnet oder als unbekannt ausgewiesen; künstlich angehaltener Job lässt die Animation stehen und erzeugt den Hinweis ohne Rückmeldung, verlangsamter Schritt den Hinweis „dauert länger als erwartet“; schmales Terminal, ASCII-Fallback und nichtinteraktiver Aufruf mit strukturierten Ereignissen; keine Geheimnisse in der Ausgabe, Fehlerhilfe bleibt lesbar |
+| T32 | Nextcloud-Konto ohne TOTP kommt nach Erstwechsel nur zur TOTP-Einrichtung, WebDAV/API mit Kontopasswort allein abgewiesen, Login-Flow mit App-Passwort funktioniert; Backup-Codes, Faktorreset durch hausmeister mit Sitzungs-/App-Passwort-Widerruf und erzwungener Neueinrichtung; Linkfreigabe ohne Passwort, ohne Ablauf oder mit Ablauf nach mehr als 14 Tagen über Web und OCS-API abgelehnt, auch beim nachträglichen Ändern; Upload- und E-Mail-Links gleich behandelt; abgelaufener Link unbenutzbar; föderiertes Teilen eingehend/ausgehend und Lookup-Server-Kontakt ausgeschlossen; Selbsttest meldet manuell abgeschwächte Einstellung; Restore entfernt regelwidrige Links; Encryption- und E2E-App nicht aktiv |
 
 Datenschutztests können nur die untersuchten Pfade und Versionen nachweisen;
 zusätzlich sind Konfiguration und Datenmodell zu prüfen. Ein einfaches Suchen nach
@@ -2084,6 +2196,27 @@ Rechtskonformitätssiegel. Ein prüfbarer Zustand ist keine Garantie allgemeiner
 Angriffsfreiheit. Grenzen von SMTP-TLS, Torrent-Erkennung, fremdem DoH, Tor-UDP
 und externen Kopien in einfacher Sprache erklären.
 
+### 24.1 SPEC.md und PROMPT.md zeigen ausschließlich die aktuelle Fassung
+
+Nach jeder Änderung an Produktplan oder Softwarestand – jeder Stufe, jedem Update,
+jeder Freigabe und jeder Planänderung durch den Herausgeber – werden SPEC.md und
+PROMPT.md im selben Arbeitsschritt aktualisiert, spätestens vor dem Commit, der
+die Änderung enthält. Danach beschreiben beide Dateien vollständig und
+ausschließlich den aktuellen Stand; Kopfangaben zu Stand und Implementierungsstatus
+werden mit angepasst.
+
+Überholte Aussagen werden entfernt oder durch die geltende Regel ersetzt, nicht
+nachgezeichnet. In SPEC.md und PROMPT.md stehen daher keine Änderungslisten,
+Versionsvergleiche, durchgestrichenen oder als „alt“ markierten Passagen und keine
+Formulierungen wie „früher“, „neu“, „nicht mehr“ oder „geändert gegenüber“, sofern
+sie sich auf frühere Fassungen dieser Dokumente oder des Plans beziehen. Die
+Entwicklungsgeschichte liegt allein in der Git-Versionsgeschichte, den
+Commit-Nachrichten und den Releaseinformationen.
+
+Kein Verlauf in diesem Sinne ist aktuelles Produktverhalten, das ältere Zustände
+betrifft, etwa Upgradepfade, Rückstufungsschutz oder die Wiederherstellung älterer
+Backups. Solche Regeln bleiben als geltende Anforderungen beschrieben.
+
 ## 25. Primärquellen und erneute Prüfung
 
 Bei Implementierung und Releaseprüfung die folgenden Primärquellen verwenden
@@ -2105,6 +2238,10 @@ ersetzt keine Prüfung der tatsächlich gepinnten Version.
 | Nextcloud-Sicherung | https://docs.nextcloud.com/server/stable/admin_manual/maintenance/backup.html – konsistente Daten-/Datenbank-/Konfigurationssicherung |
 | Passwortkopien | https://github.com/nextcloud/server/blob/master/config/config.sample.php – auth.storeCryptedPassword ausdrücklich prüfen |
 | Nextcloud-Versuchsschutz | https://docs.nextcloud.com/server/stable/admin_manual/configuration_server/bruteforce_configuration.html – native IP-basierte Datenhaltung prüfen |
+| Nextcloud-Zwei-Faktor | https://docs.nextcloud.com/server/stable/admin_manual/configuration_user/two_factor-auth.html – native TOTP-App, Erzwingung für alle Konten, Backup-Codes und Zurücksetzen |
+| Nextcloud-Freigaben | https://docs.nextcloud.com/server/stable/admin_manual/configuration_files/file_sharing_configuration.html – erzwungene Passwörter und Ablaufdaten für Linkfreigaben |
+| Nextcloud-Föderation | https://docs.nextcloud.com/server/stable/admin_manual/configuration_files/federated_cloud_sharing_configuration.html – föderiertes Teilen und Lookup-Server abschalten |
+| Nextcloud-Verschlüsselung | https://docs.nextcloud.com/server/stable/admin_manual/configuration_files/encryption_configuration.html – Schlüsselablage und Grenzen der serverseitigen Verschlüsselung als Begründung für Abschnitt 10.4 |
 | Erstwechselgrenze | https://github.com/nextcloud/password_policy/issues/14 – Passwortpolitik nicht mit vorhandenem Erstwechselmechanismus gleichsetzen |
 | Papierkorb/Versionen | https://docs.nextcloud.com/server/stable/admin_manual/configuration_files/trashbin_configuration.html und https://docs.nextcloud.com/server/stable/admin_manual/configuration_files/file_versioning.html – disabled kann Aufbewahrungsablauf deaktivieren statt Funktion abschalten |
 | Etherpad | https://docs.etherpad.org/api/http_api.html und https://docs.etherpad.org/api/hooks_server-side.html – versionierte API, Authentifizierung und echte Bearbeitungshooks |
