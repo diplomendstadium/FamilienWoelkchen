@@ -5,6 +5,55 @@ Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 Implementierungsstatus: Noch keine Software implementiert oder auf einem vServer geprüft.
 
+## 0. Kernregeln
+
+Dieser Abschnitt fasst die unverhandelbaren Regeln zusammen. Er wird vor jeder
+Umsetzung gelesen, zusammen mit den der jeweiligen Stufe zugeordneten Abschnitten
+(Abschnitt 22.2). Die ausführlichen Abschnitte gehen bei Detailfragen vor; ein
+Widerspruch zwischen beiden ist ein Fehler, der dem Herausgeber gemeldet wird.
+
+Vertrauen und Updates:
+
+- Einziger Vertrauensanker für FamilienWölkchen-Freigaben ist der Release-Schlüssel
+  mit Fingerprint `SHA256:mzHq6epzcWtE9VQ/PkTDnvyLFMMGCJrnWschteKKcRk` (Abschnitt 5.6).
+  Es gibt keinen Signatur-Bypass, keinen Fallback- oder Zusatzschlüssel und keinen
+  Schlüsselwechsel über Update, Weboberfläche, API, CLI oder Konfiguration.
+- Den privaten Signierschlüssel des Herausgebers nie anfordern, erzeugen oder
+  verwenden. Signieren und Veröffentlichen führt allein der Herausgeber aus (Abschnitt 26).
+- Testschlüssel existieren nur in der Testsuite und in Testbuilds; Testbuilds
+  werden nie veröffentlicht, Releasebuilds enthalten ausschließlich den Release-Schlüssel
+  (Abschnitt 5.7).
+- U1-Updates nur mit gültiger Herausgebersignatur und nach der einstellbaren
+  Verzögerung; U2-Updates nur über die im signierten Komponentenrahmen erlaubten
+  authentischen Upstream-Wege (Abschnitt 18).
+
+Sicherheit und Datenschutz:
+
+- Keine eigenen Kryptografieprotokolle, TOTP-Implementierungen, SMTP-Server oder
+  DNS-Parser; etablierte Bibliotheken verwenden (Abschnitt 3.4).
+- Keine dauerhaften öffentlichen Client-IP-, User-Agent-, Fingerprint- oder
+  Querylogs; zulässig sind nur die in Abschnitt 8.1 ausdrücklich genannten Ausnahmen.
+- Getrennte Zugänge mit Passwort und verpflichtendem TOTP für admin, mail und vpn;
+  einziger Notfallweg ist der Root-Befehl aus Abschnitt 7.3, kein Webweg.
+- Serverseitige Autorisierung, CSRF-Schutz, sichere Sitzungen und strenge
+  Eingabeschemata für jede Aktion; keine Shellsteuerung aus Weboberflächen.
+- Tor-Peers haben einschließlich DNS und IPv6 keinen direkten Ausweichweg (Abschnitt 14).
+- Keine automatische Löschung von Nutzdaten zur Platzgewinnung (Abschnitt 19).
+- Keine stillen Funktionseinsparungen und keine unbelegten Versprechen; fehlende
+  Möglichkeiten mit Ursache, Auswirkung und Abhilfe erklären.
+
+Arbeitsweise:
+
+- Bei Widerspruch zwischen PROMPT.md und SPEC.md gilt SPEC.md.
+- Der Entwickleragent ändert SPEC.md, PROMPT.md und README.md eigenständig nur bei
+  Statusangaben, Messwerten, konkret gewählten Versionen und Abhängigkeitslisten.
+  Jede Änderung an Anforderungen, Grenzwerten, Umfang, Tests oder Vorgaben legt er
+  zuerst als Vorschlag mit Optionen vor (Abschnitt 22.1).
+- Nach jeder Stufe hält er an und legt einen Stufenbericht vor; die nächste Stufe
+  beginnt erst nach Zustimmung des Herausgebers (Abschnitt 22.1).
+- SPEC.md, PROMPT.md und README.md beschreiben ausschließlich die aktuelle Fassung
+  (Abschnitt 24.1).
+
 ## 1. Zweck, Geltung und Begriffe
 
 FamilienWölkchen verwandelt einen frisch installierten, ausschließlich dafür
@@ -31,7 +80,7 @@ Verhalten; jede Abweichung muss begründet und dokumentiert werden. KANN ist opt
 Eine geplante Eigenschaft gilt erst nach ihrem zugeordneten Test als nachgewiesen.
 
 GB sind dezimale Nutzerangaben; GiB und MiB sind binäre technische Einheiten.
-Die Speicherschutzschwellen liegen zwischen 4 und 2 GiB. Tatsächliche
+Die Schwellen des Festplattenschutzes liegen zwischen 4 und 2 GiB freiem Platz. Tatsächliche
 Dateisystemgröße und MemTotal müssen gemessen werden.
 Interne Zeitstempel sind UTC. Oberflächen, Berichte, Kalendergrenzen und
 Wartungszeitpunkte verwenden Europe/Berlin einschließlich Sommerzeit.
@@ -42,13 +91,13 @@ Wartungszeitpunkte verwenden Europe/Berlin einschließlich Sommerzeit.
 
 | ID | Vorgabe |
 |---|---|
-| E01 | Debian 13 amd64 auf einer vollwertigen VM bei einem beliebigen Anbieter, ungefähr eine vCPU, 2 GB RAM und 40 GB Festplatte; öffentliche IPv4 Pflicht, IPv6 optional; Referenz- und Testplattform ist Hetzner, Standort Deutschland |
+| E01 | Debian 13 amd64 auf einer vollwertigen VM bei einem beliebigen Anbieter; Standardprofil ungefähr zwei vCPU, 4 GB RAM und 40 GB Festplatte; reduziertes Profil mit 2 GB RAM und der gemessenen Komponentenauswahl (Abschnitte 3.3.1, 20); öffentliche IPv4 Pflicht, IPv6 optional; Referenz- und Testplattform ist Hetzner, Standort Deutschland |
 | E02 | Ungefähr drei Nextcloud-Nutzer und 20 GB Dateien; eine verwaltende Person |
 | E03 | admin., mail. und vpn. sind öffentlich per HTTPS erreichbar |
 | E04 | Für diese drei Verwaltungsoberflächen sind getrennte Passwörter und verpflichtendes TOTP vorgeschrieben |
 | E05 | Ungefähr drei Maildomains einschließlich der Hauptdomain und fünf Mails täglich; je Maildomain ein Zielpostfach; Referenz-Zielanbieter ist Posteo |
 | E06 | Antwortzuordnungen im Relay sind verschlüsselt für 90 Tage gespeichert |
-| E07 | Mailinhalte nur mit TLS; SMTP-Aushandlung bis STARTTLS darf unverschlüsselt erfolgen; Zustellprobleme ohne TLS werden akzeptiert |
+| E07 | Mailinhalte nur mit TLS; SMTP-Aushandlung bis STARTTLS darf unverschlüsselt erfolgen; ausgehend immer verschlüsselt, strenge Zertifikatsprüfung für Zielpostfächer und für Ziele mit DANE oder MTA-STS (Abschnitt 15.4); Zustellprobleme ohne TLS werden akzeptiert |
 | E08 | Torrent-Verkehr wird bestmöglich gesperrt; keine Zusage lückenloser Erkennung |
 | E09 | Vollbackups verschlüsselt direkt herunterladen; kleine ausgewählte Backups maximal 48 Stunden lokal abrufbar |
 | E10 | Tägliche automatische Wartung ab 04:00 Uhr Europe/Berlin; kurze Dienstunterbrechungen sind zulässig |
@@ -56,11 +105,14 @@ Wartungszeitpunkte verwenden Europe/Berlin einschließlich Sommerzeit.
 | E12 | Neue Pads erhalten den einfachen Erklärungstext aus Abschnitt 11 |
 | E13 | Installation und Updates von FamilienWölkchen selbst benötigen eine gültige OpenSSH-Signatur des fest hinterlegten Herausgeberschlüssels und vollständige Artefaktprüfung; Debian-Pakete und externe Komponenten werden ohne Herausgebersignatur über ihre eigenen authentischen Bezugswege schnellstmöglich aktualisiert (Abschnitt 18) |
 | E14 | Erste Softwarefreigabe v0.1; Versionsschema ausschließlich vX.Y mit zwei beliebig großen Ganzzahlen; Freigaben haben keine Gültigkeitsfrist für Updates oder Neuinstallationen |
-| E15 | Jede fehlende zwingende Installationsvoraussetzung führt sofort zum Abbruch mit konkreter Hilfe; korrektes Domain-DNS und Port 25 sind obligatorisch |
+| E15 | Jede fehlende zwingende Installationsvoraussetzung führt sofort zum Abbruch mit konkreter Hilfe; korrektes Domain-DNS ist obligatorisch; Port 25 wird ein- und ausgehend geprüft, ein Problem führt zu einer deutlichen Warnung und einem bis zur Behebung inaktiven Mail-Relay statt zum Abbruch (Abschnitt 9.2) |
 | E16 | Einziger akzeptierter Release-Schlüssel ist `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMb7+L4wy/SIivE/Xe8/YkKE6HBsi6XeRP2xCWZ1Eiap` mit Fingerprint `SHA256:mzHq6epzcWtE9VQ/PkTDnvyLFMMGCJrnWschteKKcRk` (Abschnitt 5.6) |
 | E17 | Die Hauptdomain der Instanz erscheint automatisch als Maildomain im Relay; ihr Zielpostfach und ihre Aliase sind wie bei jeder anderen Maildomain steuerbar (Abschnitt 15.1) |
-| E18 | Etherpad, DNS-Filterlisten und Tor-Modus sind bewusst abwählbar; Zielplattform bleibt 2 GB RAM für das vollständige Profil (Abschnitte 3.1, 3.3.1) |
-| E19 | Nextcloud wird durch Härtung statt zusätzlicher ruhender Verschlüsselung geschützt: verpflichtendes TOTP für alle Konten, öffentliche Linkfreigaben nur mit Passwort und Ablaufdatum von höchstens 14 Tagen, Föderation abgeschaltet (Abschnitt 10.4) |
+| E18 | Etherpad, DNS-Filterlisten und Tor-Modus sind bewusst abwählbar; Zielplattform für das vollständige Profil ist ungefähr 4 GB RAM; das reduzierte Profil auf 2 GB RAM nennt die gemessene Komponentenauswahl (Abschnitte 3.1, 3.3.1, 20) |
+| E19 | Nextcloud wird durch Härtung statt zusätzlicher ruhender Verschlüsselung geschützt: verpflichtendes TOTP für alle Konten, öffentliche Linkfreigaben nur mit Passwort (eigene Mindestlänge, Standard 12 Zeichen) und Ablaufdatum von höchstens 14 Tagen, Föderation abgeschaltet, kein Mailversand durch Nextcloud (Abschnitte 10.2, 10.4) |
+| E20 | Neue FamilienWölkchen-Freigaben (U1) installiert die Instanz automatisch erst nach einer einstellbaren Verzögerung, Standard drei Tage ab dem ersten Sichten; manuell jederzeit sofort (Abschnitt 18.2) |
+| E21 | Der Server benachrichtigt den Betreiber bei wichtigen Ereignissen per Mail an das bestätigte Zielpostfach der Hauptdomain oder eine bestätigte Adresse (Abschnitt 16.4) |
+| E22 | Einziger Notfallweg für verlorene Verwaltungszugänge ist ein Root-Befehl auf dem Server; es gibt keinen Webweg (Abschnitt 7.3) |
 
 ### 2.2 Einrichtungseingaben
 
@@ -68,9 +120,11 @@ Die Vorprüfung ermittelt oder erfragt Hauptdomain, benötigte A-/AAAA-Einträge
 vorhandenen administrativen SSH-Public-Key und gegebenenfalls Zertifikatskontakt.
 Der Release-Schlüssel des Herausgebers ist keine Einrichtungseingabe: Er ist nach
 Abschnitt 5.6 fest im Produkt enthalten. Der Installer zeigt dessen SHA256-
-Fingerprint zum Abgleich an und bietet keine Eingabe eines anderen Schlüssels.
-Sie prüft das unterstützte Systemprofil und die Netzwerkvoraussetzungen aus
-Abschnitt 9, bevor die Installation dauerhafte Änderungen vornimmt.
+Fingerprint zur Bestätigung an und bietet keine Eingabe eines anderen Schlüssels;
+der eigentliche Echtheitsnachweis ist die Prüfung des Startskripts vor dem ersten
+Ausführen (Abschnitt 5.8). Die Vorprüfung prüft das unterstützte Systemprofil und
+die Netzwerkvoraussetzungen aus Abschnitt 9, bevor die Installation dauerhafte
+Änderungen vornimmt.
 
 FamilienWölkchen ist anbieterunabhängig. Die Vorprüfung testet Eigenschaften,
 nicht Anbieternamen: vollwertige VM mit eigenem Kernel (kein Container-vServer
@@ -82,9 +136,12 @@ als Hinweis in der Fehlerhilfe; Hetzner ist dafür der erste dokumentierte Anbie
 Der Referenzserver des Herausgebers verfügt über eine Freigabe des ausgehenden
 Ports 25; bei anderen Anbietern oder neuen Konten kann eine Freigabe nötig sein.
 Der Installer prüft die tatsächliche Funktion in jedem Fall; eine Anbieterangabe
-ersetzt keinen Verbindungstest. Eingehendes SMTP muss ebenfalls erreichbar sein.
-Fehlende DNS- oder Portvoraussetzungen gewählter Komponenten dürfen nicht durch
-Weglassen umgangen werden; Mail-Relay und Port 25 sind nicht abwählbar (Abschnitt 3.3).
+ersetzt keinen Verbindungstest. Ein Problem mit Port 25, eingehend oder ausgehend,
+bricht die Installation nicht ab: Der Installer warnt deutlich mit Ursache und
+Abhilfe, das Mail-Relay wird installiert, bleibt aber inaktiv, bis beide Richtungen
+nachgewiesen sind (Abschnitte 9.2, 15.1). Fehlende DNS-Voraussetzungen gewählter
+Komponenten dürfen nicht durch Weglassen umgangen werden; das Mail-Relay ist nicht
+abwählbar (Abschnitt 3.3).
 
 Maildomains, Zielpostfächer, deren Anbieter und Backup-Empfänger werden im
 Installer oder im geschützten grafischen Einrichtungsablauf konfiguriert.
@@ -95,10 +152,12 @@ dem Betreiber erklärt; die Installation setzt keine ungefragte Anbieterberechti
 
 ### 2.3 Zeit- und Löschregeln
 
-Pads: drei Kalendermonate nach letzter Bearbeitung. Mailkontakte: gleitende 90 Tage
+Pads: drei Kalendermonate nach letzter Bearbeitung; Pads ohne echte Inhaltsänderung
+nach der Neuanlage 24 Stunden nach Anlage. Mailkontakte: gleitende 90 Tage
 nach letzter erfolgreicher Aktivität. VPN-Verkehr: gleitend 14 mal 24 Stunden.
 Keine automatische Löschung von Nutzdaten zur Platzgewinnung und kein E-Mail-
-Recovery der selbst gebauten Verwaltungskonten. Fristen und Sicherungsausnahmen
+Recovery der selbst gebauten Verwaltungskonten; einziger Notfallweg ist der
+Root-Befehl aus Abschnitt 7.3. Fristen und Sicherungsausnahmen
 werden nach den jeweiligen Fachabschnitten umgesetzt und getestet.
 
 ## 3. Prioritäten, Grenzen und ausgeschlossene Zusagen
@@ -107,10 +166,9 @@ werden nach den jeweiligen Fachabschnitten umgesetzt und getestet.
 
 Reihenfolge: Sicherheit > Datenschutz > Verfügbarkeit > einfache Bedienung >
 Ressourcenverbrauch. Keine Sicherheitseigenschaft wegen des kleinen Servers
-abschalten. Ziel ist, dass das vollständige Profil auf 2 GB RAM läuft. 4 GB RAM
-werden nur empfohlen, wenn Messungen zeigen, dass es nach allen Sparmaßnahmen aus
-Abschnitt 20.1 nicht anders geht; dann nennt die Dokumentation, mit welcher
-Komponentenauswahl (Abschnitt 3.3) 2 GB weiterhin unterstützt sind.
+abschalten. Das vollständige Profil zielt auf ungefähr 4 GB RAM. Ein reduziertes
+Profil mit 2 GB RAM wird unterstützt, soweit Messungen es belegen; die Dokumentation
+nennt dafür die gemessene Komponentenauswahl (Abschnitte 3.3.1, 20.1).
 
 Zwei begrenzte Ausnahmen gelten: Die konkret spezifizierten Statistiken haben
 Vorrang vor der vollständigen Vermeidung ihrer notwendigen Metadaten. Vorhandene
@@ -132,7 +190,9 @@ serverseitige Autorisierung. Quell-IP-Header sind nur vom eigenen Frontend vertr
 
 Host-Kernel, Root-Zugang, Hypervisor und Betreiberkonsole sind gemeinsame
 Vertrauensanker. Eine Root- oder Hypervisor-Kompromittierung kann die Installation
-vollständig gefährden. Ein einzelner vServer bietet keine Hochverfügbarkeit bei
+vollständig gefährden. Deshalb sind der Notfallbefehl für Zugänge (Abschnitt 7.3)
+und das Live-Mitlesen von Rohausgaben (Abschnitt 8.2) Root vorbehalten und nie
+über Weboberflächen, APIs oder den Broker erreichbar. Ein einzelner vServer bietet keine Hochverfügbarkeit bei
 Host-, Kernel-, Netzwerk- oder gemeinsamem TLS-Frontend-Ausfall. Gefordert ist die
 Isolation von Anwendungsfehlern und eine geordnete Wiederherstellung, keine
 physikalisch unabhängige Verfügbarkeit aller Funktionen.
@@ -160,17 +220,20 @@ Komponenten bewusst abwählen, etwa um Arbeitsspeicher zu sparen:
 |---|---|---|
 | Startseite, Adminpanel, Selbsttests, Updates, Sicherung, Speicherschutz, Firewall | Pflicht | – |
 | Nextcloud mit Notizen | Pflicht | – |
-| Mail-Relay | Pflicht (Port 25 bleibt zwingend) | – |
+| Mail-Relay | Pflicht; bei Port-25-Problem installiert, aber inaktiv | – |
 | WireGuard-VPN | Pflicht | – |
-| Etherpad | Wählbar, Standard an | Dienst gestoppt und deaktiviert; pad. muss nicht im DNS stehen und wird nicht ausgeliefert |
+| Etherpad | Wählbar, Standard an | Erst nach ausdrücklicher Bestätigung; alle Pads werden aus dem Livebestand gelöscht; Dienst gestoppt und deaktiviert; pad. muss nicht im DNS stehen und wird nicht ausgeliefert |
 | DNS-Filterlisten | Wählbar, Standard an | Keine Sperrlisten geladen; der verschlüsselte DNS-Weiterleiter für VPN-Peers bleibt aktiv, ohne unverschlüsselten Fallback |
 | Tor-Modus | Wählbar, Standard an | Tor-Dienst gestoppt; Peers im Tor-Modus bleiben gesperrt, bis sie auf normal umgestellt werden oder Tor wieder aktiv ist; nie stilles Umschalten auf direkten Verkehr |
 
 Regeln: Abwählen ist immer eine bewusste, angezeigte Entscheidung des Betreibers,
 nie eine automatische Einsparung. Adminpanel und Startseite zeigen nur gewählte
-Komponenten als aktiv. Abwählen löscht keine Daten unbemerkt: Bestehende Pads
-bleiben bis zu ihrer regulären Frist erhalten, der Löschjob läuft weiter; beim
-erneuten Aktivieren wird zuerst bereinigt. Vorprüfung, Selbsttest, Backup und
+Komponenten als aktiv. Abwählen löscht keine Daten unbemerkt: Vor dem Abwählen
+von Etherpad zeigt das Adminpanel die Zahl der betroffenen Pads, empfiehlt ein
+vorheriges Backup und verlangt die frische Bestätigung aus Abschnitt 7.4. Danach
+werden alle Pads samt Revisionen, Chat, Autorenbezügen und Statistik aus dem
+Livebestand gelöscht, bevor der Dienst stoppt; vorhandene Backups behalten ihre
+Fristen (Abschnitt 17). Reaktivieren beginnt mit leerem Padbestand. Vorprüfung, Selbsttest, Backup und
 Updates berücksichtigen nur gewählte Komponenten. Reaktivieren startet die
 betroffenen Vorprüfungen (etwa DNS für pad.) erneut. Sicherheitsregeln einer
 Komponente gelten unverändert, solange sie gewählt ist.
@@ -187,6 +250,7 @@ Komponente gelten unverändert, solange sie gewählt ist.
    Ein lokaler Broker prüft privilegierte Aktionen über eine enge Operationsliste.
 5. Keine dauerhaften öffentlichen Client-IP-, User-Agent-, Fingerprint- oder
    Querylogs, auch nicht in Authentifizierungsdaten, WAL, Swap, Dumps und Backups.
+   Zulässig sind nur die in Abschnitt 8.1 ausdrücklich genannten Ausnahmen.
 6. Flüchtige begrenzte Ratenbegrenzer vor teuren Prüfungen. Keinen nativen
    persistenten IP-Versuchsschutz ungeprüft übernehmen.
 7. Alle Browserressourcen selbst hosten; keine Telemetrie und keine fremden Captchas.
@@ -214,34 +278,40 @@ Komponente gelten unverändert, solange sie gewählt ist.
 | A04 | Automatischer Start nach Reboot; unabhängige Anwendungsdienste und Ressourcenbegrenzung | S1, S9, T03 |
 | A05 | Getrennte Verwaltungszugänge, mindestens 20 Zeichen, einmalige Initialpasswörter, erzwungener Erstwechsel | S2, S4, T04 |
 | A06 | Verpflichtendes TOTP für admin/mail/vpn; genau zehn einmalige Wiederherstellungscodes je Zugang | S2, T05 |
-| A07 | Keine dauerhaften öffentlichen Client-IP-, User-Agent-, Fingerprint- oder Querylogs | S1–S9, T06 |
+| A07 | Keine dauerhaften öffentlichen Client-IP-, User-Agent-, Fingerprint- oder Querylogs außer den in Abschnitt 8.1 ausdrücklich genannten Ausnahmen | S1–S9, T06 |
 | A08 | Nur erforderliche Nutz-, Betriebs- und ausdrücklich erlaubte Statistikdaten mit Aufbewahrungsregeln | S0, T06 |
 | A09 | Getrennte Rechte, restriktive lokale Broker, strenge Eingabeprüfung und keine Shellsteuerung durch Webeingaben | S1–S9, T07 |
-| A10 | Tägliche automatische Wartung ab 04:00 Uhr: FamilienWölkchen-Updates nur mit Herausgebersignatur, Debian- und externe Komponentenupdates über ihre authentischen Quellen innerhalb des signierten Komponentenrahmens; kontrollierter Neustart | S3, T08, T27 |
+| A10 | Tägliche automatische Wartung ab 04:00 Uhr: FamilienWölkchen-Updates nur mit Herausgebersignatur und nach der einstellbaren Verzögerung, Debian- und externe Komponentenupdates über ihre authentischen Quellen innerhalb des signierten Komponentenrahmens; kontrollierter Neustart | S3, T08, T27 |
 | A11 | Stufenweise Speicherschutzmaßnahmen zwischen 4 und 2 GiB einschließlich sicherem Wiederanlauf | S3, T09 |
 | A12 | Nextcloud-Admin hausmeister, Notes-App, deaktivierter Papierkorb und begrenztes Speicherwachstum | S4, T10 |
-| A13 | Öffentliche Pads unter /p/padname, automatische Neuanlage, einfacher Starttext und feste Löschfrist | S5, T11 |
+| A13 | Öffentliche Pads unter /p/padname, automatische Neuanlage, einfacher Starttext, feste Löschfrist, 24-Stunden-Frist für unbearbeitete Pads sowie Sperren und Löschen einzelner Pads durch den Admin | S5, T11 |
 | A14 | Padanzahl und Top fünf existierende Pads nach Aufrufen im letzten Kalendermonat | S5, T12 |
 | A15 | Nur WireGuard; benannte, widerrufbare und befristete Geräte mit 14-Tage-Traffic und letzter Verbindung | S6, T13 |
 | A16 | DNS-Filter für alle VPN-Geräte mit konfigurierbaren Listen/DoH-Servern und Summenstatistik | S6, T14 |
 | A17 | Tor-Ausleitung pro Gerät, strikte Sperre direkter Ausweichwege inklusive DNS und IPv6 | S7, T15 |
 | A18 | Bestmögliche Torrent-Sperre ohne irreführende Vollständigkeitsbehauptung | S6/S7, T16 |
-| A19 | Kontrollierte Maildomains einschließlich automatisch angelegter Hauptdomain, Catchall, Zuordnung zu Zielpostfach und Aliasübersicht mit Sperren/Zählern | S8, T17 |
+| A19 | Kontrollierte Maildomains einschließlich automatisch angelegter Hauptdomain, je Domain abschaltbares Catchall, manuelle Aliase, Basisprüfung gegen Spam, Zuordnung zu Zielpostfach und Aliasübersicht mit Sperren/Zählern | S8, T17 |
 | A20 | Antworten als ursprünglicher Alias, geschützte Antwortzuordnung und keine offene Weiterleitung | S8, T18 |
-| A21 | TLS für Mailinhalte und begrenzte temporäre Warteschlange | S8, T19 |
+| A21 | TLS für Mailinhalte (ausgehend immer verschlüsselt, Zertifikatsprüfung für Zielpostfächer und DANE-/MTA-STS-Ziele) und begrenzte temporäre Warteschlange | S8, T19 |
 | A22 | Verschlüsselter Vollbackup-Stream und ausgewählte kleine Backups mit 48-Stunden-Löschung | S3/S9, T20 |
-| A23 | Geprüfte Wiederherstellung auf frischem Server, abgelaufene Pads/Kontakte/Geräte bleiben gesperrt | S9, T21 |
+| A23 | Geprüfte Wiederherstellung auf frischem Server mit den dort neu eingerichteten Verwaltungszugängen; abgelaufene Pads/Kontakte/Geräte bleiben gesperrt | S9, T21 |
 | A24 | Deutsch, Europe/Berlin, schlichter Dark Mode und keine externen Browserressourcen | S2–S9, T22 |
 | A25 | CPU-/RAM-Mittelwerte über sieben Tage, aktueller Plattenfüllstand, Statusblöcke und 90-Tage-Fehlerübersicht | S2/S3, T23 |
 | A26 | Täglicher konfigurierter Reputationscheck mit ehrlichen Ergebnissen einschließlich unbekannt/Fehler | S3/S8, T24 |
 | A27 | Zweiteiliges deutsches README (einfache Projektbeschreibung, ausführliche Betreiberanleitung), vollständige Optionen, Versionen/Lizenzen; SPEC.md, PROMPT.md und README.md nach jeder Änderung ausschließlich in aktueller Fassung ohne nachgezeichneten Verlauf | Alle Stufen, T25 |
-| A28 | Gemessene Eignung des Gesamtprofils auf der kleinen Referenzhardware; keine stillen Funktionseinsparungen | S0/S9, T26 |
+| A28 | Gemessene Eignung des vollständigen Profils auf der Standardreferenz (ungefähr 4 GB RAM) und benannte, gemessene Komponentenauswahl für 2 GB RAM; keine stillen Funktionseinsparungen | S0/S9, T26 |
 | A29 | Lokal verankerte Herausgeber-SSHSIG-Prüfung mit vollständiger Bindung aller FamilienWölkchen-Artefakte und des Komponentenrahmens; kein Signatur-Bypass; Fremdupdates nur aus im Rahmen erlaubten Quellen mit deren eigener Signaturprüfung | S0/S3/S9, T27 |
 | A30 | Erste Softwarefreigabe v0.1; vX.Y numerisch ohne feste Ganzzahlobergrenze, unveränderliche Releases | S0/S9, T28 |
-| A31 | Hauptdomain und sämtliche benötigten Subdomains sowie Port 25 vor Installation zwingend prüfen; bei Fehler abbrechen und konkrete Hilfe geben | S1/S9, T29 |
+| A31 | Hauptdomain und sämtliche benötigten Subdomains vor Installation zwingend prüfen und bei Fehler mit konkreter Hilfe abbrechen; Port 25 ein- und ausgehend prüfen und bei Fehler deutlich warnen, Relay bis zum Nachweis inaktiv | S1/S8/S9, T29 |
 | A32 | KI-Agent bereitet für jede freigabefähige Version passende Build-, SSH-Signier-, Prüf- und GitHub-Veröffentlichungsbefehle vor | S0/S9, T30 |
 | A33 | Installation, Wiederherstellung und Updates zeigen im Terminal Animation, Fortschrittsbalken, verstrichene Zeit und gekennzeichnete ungefähre oder als unbekannt ausgewiesene Restzeit; ein Hängen ist erkennbar | S1/S3/S9, T31 |
-| A34 | Nextcloud mit verpflichtendem TOTP für alle Konten, öffentlichen Linkfreigaben nur mit Passwort und höchstens 14 Tagen Ablauf, abgeschalteter Föderation und ohne zusätzliche ruhende Verschlüsselung | S4, T32 |
+| A34 | Nextcloud mit verpflichtendem TOTP für alle Konten, öffentlichen Linkfreigaben nur mit Passwort und höchstens 14 Tagen Ablauf, abgeschalteter Föderation, ohne Mailversand und ohne zusätzliche ruhende Verschlüsselung | S4, T32 |
+| A35 | Benachrichtigung des Betreibers per Mail bei wichtigen Ereignissen und Erinnerung an das Vollbackup | S3/S8, T33 |
+| A36 | Wählbare Komponenten Etherpad, DNS-Filterlisten und Tor-Modus mit bewusster, angezeigter Ab- und Wiederanwahl | S1–S9, T26 |
+| A37 | Testbuilds mit separatem Testschlüssel, die nie veröffentlicht werden; Releasebuilds enthalten ausschließlich den Release-Schlüssel | S0/S9, T27 |
+| A38 | Lokaler rekursiver DNSSEC-validierender Resolver und NTS-gesicherte Zeit für den Eigenbedarf des Hosts | S1, T34 |
+| A39 | Root-Notfallbefehl für Verwaltungszugänge und Live-Mitlesen von Rohausgaben ohne Speicherung, beides ohne Webweg | S2/S3, T35 |
+| A40 | Täglicher Lückenabgleich der U1-Bestandteile über osv.dev mit ehrlichen Ergebnissen einschließlich Fehler | S3, T36 |
 
 ## 5. Architektur und Komponentenwahl
 
@@ -259,9 +329,10 @@ Nur getrennte Benutzernamen reichen als Isolation nicht aus.
 | Eigene Oberflächen | Schlanke Go-Dienste, serverseitige HTML-Templates, lokales CSS und minimales JavaScript; Builds nur lokal oder in CI, nie auf dem Produktivserver | Drei getrennte Dienstinstanzen für Admin, Mail und VPN; gemeinsame geprüfte Codebibliothek |
 | Nextcloud | Nextcloud, PHP-FPM, lokaler Webserver, eigene MariaDB, nötiger lokaler Cache | Konfiguration und kleine Integrationserweiterung nur bei belegtem Bedarf |
 | Etherpad | Etherpad mit persistentem unterstütztem Datenbanktreiber | Eng begrenztes Plugin für Fristen, Aufrufzähler und Integration |
-| Mail | Postfix als MTA; gepflegte MIME-, Authentifizierungs- und DKIM-Bibliotheken | Alias-/Kontaktpolitik, Headerintegration, Statistik und Bedienung; kein eigener SMTP-Server |
+| Mail | Postfix als MTA; gepflegte MIME-, Authentifizierungs-, SPF-/DKIM-/DMARC- und Policy-Bibliotheken oder -Dienste | Alias-/Kontaktpolitik, Basisprüfung gegen Spam (Abschnitt 15.5), Headerintegration, Statistik und Bedienung; kein eigener SMTP-Server |
 | VPN | Linux-WireGuard, wireguard-tools/wgctrl, nftables | Geräteverwaltung, abgeleitete Konfiguration und Statistik; kein eigenes VPN-Protokoll |
-| DNS | Etablierte DNS-Proxy-, Cache- und Filterbibliotheken, bevorzugt AdGuard dnsproxy/urlfilter | Ereigniszähler und routingabhängige Konfiguration; kein selbst geschriebener DNS-Parser/Cache |
+| DNS für VPN-Peers | Etablierte DNS-Proxy-, Cache- und Filterbibliotheken, bevorzugt AdGuard dnsproxy/urlfilter | Ereigniszähler und routingabhängige Konfiguration; kein selbst geschriebener DNS-Parser/Cache |
+| DNS und Zeit des Hosts | unbound aus Debian als lokaler rekursiver DNSSEC-validierender Resolver; chrony mit NTS | Nur Konfiguration und Statusprüfung (Abschnitt 6.1); kein eigener Resolver |
 | Tor | Gepflegtes Tor-Paket, isolierter TransPort-/SOCKS-Pfad | Firewall und Einbindung; keine Änderung des Tor-Protokolls |
 | Sicherung | age und Standardarchivformat, etablierte Bibliotheken | Auswahl, konsistente Erzeugung und Wiederherstellung |
 | Persistenz eigener Dienste | Separate SQLite-Datenbanken mit geeignetem gepflegtem Treiber | Versionierte Schemata und Transaktionen; keine gemeinsame Alles-Datenbank |
@@ -301,7 +372,9 @@ Prozessidentität, Dienstberechtigung, Operation, Objekt, Wertebereich und Jobzu
 Er akzeptiert keine frei wählbaren Befehle, Skripte, Umgebungsvariablen, Dateipfade,
 Systemd-Unit-Namen, Netzwerkinterfaces oder Download-URLs. Feste Pfade, sichere
 Dateideskriptoren, Schutz vor Symlinks und TOCTOU sind erforderlich. Updates sind
-separate feste Abläufe und kein allgemeines Root-API.
+separate feste Abläufe und kein allgemeines Root-API. Der Notfallbefehl für Zugänge
+(Abschnitt 7.3) und das Live-Mitlesen von Rohausgaben (Abschnitt 8.2) sind
+Kommandozeilenbefehle nur für Root und keine Operationen des Brokers.
 
 Unprivilegierte Dienste verwenden soweit kompatibel NoNewPrivileges,
 ProtectSystem=strict, ProtectHome, PrivateTmp, restriktive ReadWritePaths,
@@ -343,11 +416,22 @@ Lizenzen sollen der Verwendung freier Komponenten nicht im Weg stehen. Zulässig
 sind alle von der OSI anerkannten Open-Source-Lizenzen, auch starkes Copyleft wie
 GPL-3.0 und AGPL-3.0; MIT-Code ist mit ihnen verträglich. Werden Copyleft-Bibliotheken
 in ausgelieferte Programme eingebunden (etwa AdGuard urlfilter, GPL-3.0), gilt für
-das jeweilige kombinierte Programm deren Lizenz. Die Pflichten werden erfüllt durch
-vollständigen Quellcode der exakt freigegebenen Revision im öffentlichen Repository
-und als Releaseartefakt, mitgelieferte Lizenztexte sowie Kennzeichnung in
-DEPENDENCIES.md, welche Programme unter welcher Gesamtlizenz stehen. Für vom
-Herausgeber gebündelte Fremdkomponenten gelten dieselben Pflichten. Nicht zulässig
+das jeweilige kombinierte Programm deren Lizenz. Die Pflichten werden erfüllt durch:
+
+- ein Quellarchiv des eigenen Codes der exakt freigegebenen Revision als im Manifest
+  gebundenes Releaseartefakt, zusätzlich zum öffentlichen Repository;
+- für jede fremde Abhängigkeit, auch in vom Herausgeber gebündelten Fremdkomponenten,
+  exakte Version, Prüfsumme und dauerhafte Quellangabe in DEPENDENCIES.md und den
+  maschinenlesbaren Lock-/SBOM-Daten (etwa Go-Modulproxy, npm-Registry und
+  Upstream-Repository); fremde Quellen werden verlinkt, nicht mitgeliefert;
+- mitgelieferte Lizenztexte und die Kennzeichnung in DEPENDENCIES.md, welche
+  Programme unter welcher Gesamtlizenz stehen.
+
+Nach GPL-3.0 bleibt der Herausgeber dafür verantwortlich, dass die verlinkten
+Quellen für die Dauer der Pflicht erreichbar sind; fällt eine Quelle weg, stellt er
+sie selbst bereit. S0 prüft, ob gebündelte Fremdkomponenten (etwa Etherpads
+Node-Abhängigkeiten) Copyleft-Pakete enthalten, und dokumentiert deren Pflichten.
+Nicht zulässig
 sind proprietäre oder nicht-freie Abhängigkeiten sowie Lizenzen, die mit den
 übrigen Bestandteilen eines kombinierten Programms unverträglich sind (etwa
 GPL-2.0-only zusammen mit Apache-2.0 im selben Binärprogramm); S0 prüft das je Programm.
@@ -420,20 +504,28 @@ im Installer und in der Testsuite als Konstante enthalten. Build und Tests schla
 fehl, wenn Konstante, allowed_signers-Zeile und dokumentierter Fingerprint nicht
 übereinstimmen. Beispielkeys, Testschlüssel und aus GitHub, Releaseassets, API-Feldern
 oder Backups geladene Schlüssel sind niemals eine Freigabe. Testschlüssel existieren
-nur in der isolierten Testsuite und gelangen nicht in Releaseartefakte.
+nur in der Testsuite und in Testbuilds nach Abschnitt 5.7; sie gelangen nie in
+Releaseartefakte.
 
-Bei der Erstinstallation zeigt der Installer den Fingerprint an, damit der Betreiber
-ihn mit einer unabhängigen vertrauenswürdigen Quelle abgleichen kann, etwa dieser
-Spezifikation in einem geprüften Repositorystand oder einer direkten Mitteilung des
-Herausgebers. Anschließend wird der Public-Key rootgeschützt lokal hinterlegt.
-Der Installer selbst muss mit diesem Schlüssel signiert sein; vor Ausführung ist
-diese Signatur lokal zu prüfen (Bootstrap-Prüfung in README und Abschnitt 24).
+Für eine Neuinstallation entscheidet die Prüfung vor dem ersten Ausführen: Der
+Betreiber gleicht den Fingerprint mit einer unabhängigen vertrauenswürdigen Quelle
+ab, etwa dieser Spezifikation in einem geprüften Repositorystand oder einer direkten
+Mitteilung des Herausgebers, und prüft dann das signierte Startskript selbst mit
+OpenSSH (Abschnitt 5.8). Der Installer zeigt den Fingerprint danach nur zur
+Bestätigung an; diese Anzeige ist kein Echtheitsnachweis, weil ein manipulierter
+Installer jeden Wert anzeigen könnte. Anschließend wird der Public-Key rootgeschützt
+lokal hinterlegt.
 
 Das Signierverfahren ist OpenSSH **SSHSIG** mit `ssh-keygen -Y sign` und
 `ssh-keygen -Y verify`. Festes Signierprinzipal: `familienwoelkchen-release`.
 Fester Namespace: `familienwoelkchen-release`. Die lokale allowed_signers-Datei
 beschränkt genau diese Identität, diesen Namespace und den oben festgelegten
 Ed25519-Schlüssel. Andere Schlüsseltypen oder zusätzliche Schlüssel sind nicht zulässig.
+Das Startskript (Abschnitt 5.8) signiert derselbe Schlüssel im getrennten Namespace
+`familienwoelkchen-bootstrap`. Dieser Namespace dient ausschließlich der manuellen
+Prüfung durch den Betreiber; die allowed_signers-Zeile der Instanzen bleibt auf
+`familienwoelkchen-release` beschränkt, sodass eine Startskriptsignatur nie als
+Freigabesignatur gilt.
 Private-Key und Passphrase bleiben auf dem Signierrechner oder in dessen SSH-Agent.
 Kein privater Release-Schlüssel auf Zielserver, Repository, CI oder Weboberfläche.
 
@@ -446,6 +538,8 @@ abgetrennte SSHSIG-Datei `release.json.sig`. Das Manifest enthält mindestens:
 - Zielbetriebssystem, Architektur, nötige Ausgangsversionen und unterstützte
   Installations-/Update-/Restorepfade;
 - für jede Nutzlastdatei relativen sicheren Namen, SHA256 und genaue Bytegröße;
+  Nutzlastdateien sind mindestens Programmarchiv, Startskript, Quellarchiv des
+  eigenen Codes, maschinenlesbare SBOM und die mitgelieferten Dokumente;
 - den Komponentenrahmen nach Abschnitt 18.1: erlaubte externe Bezugsquellen mit
   Fingerprints ihrer Signaturschlüssel, zulässige Versionsbereiche und
   Mindestversionen externer Komponenten;
@@ -484,7 +578,9 @@ oder ergänzt niemals den lokalen Vertrauensanker. Es gibt keinen Schlüsselwech
 über Update, Weboberfläche, API, CLI-Option oder Konfigurationsdatei. Auch ein
 signiertes Update darf keinen weiteren oder anderen Release-Schlüssel einführen.
 Schlüsselverlust oder -kompromittierung eröffnet keinen unsignierten Updateweg.
-Dieser Fall wird bewusst in Kauf genommen: Der Herausgeber erzeugt dann einen neuen
+Gegen Verlust bewahrt der Herausgeber eine passphrasegeschützte Offline-Kopie des
+privaten Schlüssels getrennt vom Signierrechner auf (Abschnitt 26.1).
+Der verbleibende Fall wird bewusst in Kauf genommen: Der Herausgeber erzeugt dann einen neuen
 Schlüssel und veröffentlicht eine Freigabe mit neuer Schlüsselkonstante; diese
 Spezifikation, PROMPT.md und README werden entsprechend geändert. Bestehende
 Instanzen bekommen keine FamilienWölkchen-Updates mehr (Debian- und
@@ -506,8 +602,9 @@ und Einfrierangriffen bieten:
 
 - der Versionshöchststand: Eine Instanz installiert nie eine ältere Version als
   die höchste bereits authentifizierte;
-- die Neuinstallation wählt stets die numerisch höchste gültig signierte Freigabe,
-  die sie finden kann, und zeigt deren Version und Veröffentlichungsdatum an;
+- die Neuinstallation wählt stets ohne Verzögerung die numerisch höchste gültig
+  signierte Freigabe, die sie finden kann, und zeigt deren Version und
+  Veröffentlichungsdatum an;
 - das Adminpanel zeigt Version und Veröffentlichungsdatum der installierten und
   der neuesten gefundenen Freigabe sowie den letzten erfolgreichen Prüfzeitpunkt.
   Ist die neueste gefundene Freigabe älter als 180 Tage oder schlägt die Prüfung
@@ -516,6 +613,62 @@ und Einfrierangriffen bieten:
 
 Grenze: Wer den Verteilweg kontrolliert, kann neue Freigaben zurückhalten. Das ist
 ohne Ablauffrist nicht vollständig verhinderbar und wird im README erklärt.
+
+### 5.7 Testbuilds
+
+Unveröffentlichte Entwicklungsstände werden auf lokalen VMs und Test-VMs als
+Testbuilds installiert. Ein Testbuild entsteht nur mit einem ausdrücklichen
+Build-Schalter, enthält anstelle des Release-Schlüssels einen ausschließlich für
+Tests erzeugten Testschlüssel und weist sich in Installer, Adminpanel, Startseite
+und Versionsausgabe sichtbar als Testbuild aus. Testbuilds verwenden dieselben
+Prüfwege wie Releasebuilds; nur die eingebaute Schlüsselkonstante unterscheidet sich.
+Der private Testschlüssel liegt nur in der Entwicklungsumgebung und ist nie
+Vertrauensanker einer Produktivinstanz. Testbuilds und Testschlüssel werden nie
+veröffentlicht, nicht als GitHub-Release hochgeladen und nicht in Releaseartefakte
+übernommen. Ihre Versionswerte folgen vX.Y und dürfen auf Testinstanzen frei gewählt
+werden, um Updatepfade zu prüfen; sie verbrauchen keine Produktversionen.
+
+Der Releasebuild bricht ab, wenn der Testbuild-Schalter gesetzt ist oder das Artefakt
+einen anderen Schlüssel als den Release-Schlüssel aus Abschnitt 5.6 enthält;
+`tools/release prepare` und `verify` prüfen das am fertigen Artefakt. Eine
+Produktivinstanz lehnt Testbuild-Freigaben ab. Eine Testinstanz wechselt nie per
+Update auf den Release-Schlüssel; für die Abnahme einer echten Freigabe wird frisch
+installiert.
+
+Die echt signierte v0.1 wird vor der Veröffentlichung aus den lokal geprüften
+Dateien auf einer frischen VM installiert und abgenommen (Abschnitt 26.3). Der
+Updatepfad zwischen Versionen wird bis dahin mit Testbuilds nachgewiesen; der echt
+signierte Updatepfad zwischen zwei Produktversionen erstmals mit dem Update von
+v0.1 auf v0.2.
+
+### 5.8 Startskript und Prüfung vor der ersten Ausführung
+
+Jede Freigabe enthält das Startskript `familienwoelkchen-install.sh` und dessen
+Signatur `familienwoelkchen-install.sh.sig` im Namespace `familienwoelkchen-bootstrap`.
+Das Skript ist zugleich Nutzlastdatei des Manifests. Es ist klein, lesbar, für die
+POSIX-Shell geschrieben und enthält die Release-Schlüsselkonstante sowie die
+SHA256-Werte und Größen aller Nutzlastdateien seiner Freigabe; so kommt die erste
+Prüfung ohne JSON-Werkzeuge aus. Das Archivformat der Nutzlast lässt sich mit den
+Bordmitteln eines frischen Debian 13 entpacken.
+
+Der Betreiber prüft vor dem ersten Ausführen ausschließlich mit Bordmitteln
+(OpenSSH, coreutils); README Teil 2 nennt jeden Befehl:
+
+1. Den Public-Key aus dem README in eine Datei schreiben, mit
+   `ssh-keygen -l -E sha256 -f` dessen Fingerprint anzeigen und über einen
+   unabhängigen Weg mit `SHA256:mzHq6epzcWtE9VQ/PkTDnvyLFMMGCJrnWschteKKcRk` vergleichen.
+2. Eine Datei `allowed_signers.bootstrap` mit der Zeile
+   `familienwoelkchen-release namespaces="familienwoelkchen-bootstrap" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMb7+L4wy/SIivE/Xe8/YkKE6HBsi6XeRP2xCWZ1Eiap` anlegen.
+3. `ssh-keygen -Y verify -f allowed_signers.bootstrap -I familienwoelkchen-release
+   -n familienwoelkchen-bootstrap -s familienwoelkchen-install.sh.sig <
+   familienwoelkchen-install.sh` ausführen und nur bei gültiger Signatur fortfahren.
+
+Das Skript prüft zuerst, dass seine eingebettete Schlüsselkonstante dem Release-Schlüssel
+entspricht, lädt fehlende Nutzlastdateien derselben Freigabe größenbegrenzt in einen
+privaten Stagingbereich oder nimmt sie aus seinem Verzeichnis, prüft sie mit
+`sha256sum` gegen die eingebetteten Werte und startet erst danach den Installer aus
+der Nutzlast. Der Installer führt anschließend die vollständige Manifestprüfung aus
+Abschnitt 5.6 aus. Fehlt ein benötigtes Werkzeug, bricht das Skript mit Hinweis ab.
 
 ## 6. Adressen, Netzwerk und Verschlüsselung
 
@@ -530,7 +683,7 @@ ohne Ablauffrist nicht vollständig verhinderbar und wird im README erklärt.
 | admin.domain.tld | Betrieb und Selbsttests | Eigenes Passwort und TOTP |
 
 Öffentlich zulässig sind TCP 443, Schlüssel-SSH auf einem festgelegten Port
-(Standard 22), UDP 51820 für WireGuard und TCP 25 für Mail bei aktiviertem Relay.
+(Standard 22), UDP 51820 für WireGuard und TCP 25 für Mail.
 Weitere öffentliche Ports sind standardmäßig geschlossen, insbesondere DNS 53,
 Etherpad-, PHP-, Datenbank-, Tor-SOCKS-, Caddy-Admin- und Brokerports. IPv4 und IPv6
 müssen dieselbe Sicherheitsregel erfüllen. ICMP/ICMPv6 für funktionsfähiges Netz,
@@ -563,11 +716,32 @@ zulässig und vor fremden Dienst-UIDs zu schützen. Über Netzwerk-/Namespacegre
 hinweg ist eine authentisierte verschlüsselte Verbindung erforderlich oder ein
 geschützter Unix-Socket zu verwenden. Keine pauschale Freigabe aller lokalen Ports.
 
-Die ausdrücklichen Protokollausnahmen sind SMTP vor STARTTLS sowie normales DNS
-innerhalb des bereits verschlüsselten WireGuard-Tunnels. Authentifizierungsdaten
-und Mailinhalte werden erst nach TLS akzeptiert. Eine globale nftables-Regel, die
-bereits etablierten Verkehr immer vor Peer-Sperren akzeptiert, ist unzulässig;
-Widerruf und Moduswechsel müssen auch bestehende Verbindungen stoppen.
+Die ausdrücklichen Protokollausnahmen sind SMTP vor STARTTLS, normales DNS
+innerhalb des bereits verschlüsselten WireGuard-Tunnels und die rekursive
+DNS-Auflösung des lokalen Resolvers für den Eigenbedarf des Hosts (Abschnitt 6.1).
+Authentifizierungsdaten und Mailinhalte werden erst nach TLS akzeptiert. Eine
+globale nftables-Regel, die bereits etablierten Verkehr immer vor Peer-Sperren
+akzeptiert, ist unzulässig; Widerruf und Moduswechsel müssen auch bestehende
+Verbindungen stoppen.
+
+### 6.1 DNS und Zeit des Servers
+
+Für den Eigenbedarf des Hosts (Paketquellen, Zertifikate, Mailzustellung und DANE,
+Sperrlistenprüfung, Vorprüfung, Selbsttest, Reputations- und Lückenabgleich) läuft
+unbound aus Debian als lokaler rekursiver Resolver mit DNSSEC-Validierung und
+QNAME-Minimierung, nur auf Loopback erreichbar. Er fragt die autoritativen Server
+direkt. Diese Anfragen sind unverschlüsselt und bilden die dritte ausdrückliche
+Protokollausnahme; sie enthalten nur Namen, die der Server selbst auflösen muss,
+nie Anfragen von VPN-Peers. VPN-Peers verwenden ausschließlich den DNS-Filter mit
+verschlüsselten Upstreams (Abschnitt 13); der DNS-Filter nutzt unbound nicht als
+Upstream. unbound führt kein Querylog, cached nur im RAM mit festem Größenbudget und
+erzeugt keine Statistik mit Domainnamen. Fällt unbound aus, gibt es keinen Ausweichweg
+über den Resolver des Hosters; abhängige Funktionen melden einen Fehler.
+
+Die Systemzeit bezieht chrony ausschließlich über NTS-gesicherte Zeitserver. S0 wählt
+mindestens zwei voneinander unabhängige NTS-Quellen und dokumentiert sie.
+Unauthentisiertes NTP ist kein Ausweichweg; eine nicht synchronisierte Uhr melden
+Vorprüfung und Selbsttest.
 
 ## 7. Anmeldung, Passwörter, TOTP und Sitzungen
 
@@ -584,6 +758,8 @@ sicheren Zufallsgenerator. Sie werden einmalig in der verschlüsselten interakti
 Installationssitzung angezeigt. Kein Speichern als lesbare Passwortliste, keine
 Ausgabe in Protokolle, Prozessargumente oder Shell-History. Bei fehlendem TTY ist
 ein sicherer expliziter Ausgabekanal erforderlich; nicht heimlich in eine Datei schreiben.
+Gehen Initialpasswörter vor der ersten Anmeldung verloren, hilft ausschließlich der
+Root-Notfallbefehl aus Abschnitt 7.3.
 
 Jeder initialisierte Zugang hat must_change_password=true. Nach erfolgreichem
 Nachweis des Initialpassworts ist ausschließlich der beschränkte Einrichtungsablauf
@@ -648,10 +824,22 @@ hat Vorrang vor einem dauerhaft nur mit Passwort benutzbaren Konto.
 
 Neue Codegeneration verlangt Passwort plus TOTP oder einen unverbrauchten Code
 und ersetzt alle alten Codes. Kein Zurücksetzen über E-Mail, Supportlink,
-Sicherheitsfrage oder eine andere Verwaltungsoberfläche. Ohne Passwort und
-verfügbaren Faktor gibt es keinen Anwendungs-Recoverypfad. Root/Serverkonsole sind
-außerhalb dieser Kontoschutzgrenze; sie lassen sich technisch nicht daran hindern,
-Software oder Datenträger zu verändern. Das ist kein ausgeliefertes Reset-Feature.
+Sicherheitsfrage oder eine Weboberfläche. Ohne Passwort und verfügbaren Faktor gibt
+es in den Anwendungen keinen Recoverypfad.
+
+Einziger Notfallweg ist der Root-Befehl `familienwoelkchen account-reset <zugang>`
+mit den Zugängen `admin`, `mail`, `vpn` und `nextcloud-hausmeister`. Root und
+Serverkonsole liegen ohnehin außerhalb der Kontoschutzgrenze (Abschnitt 3.2); der
+Befehl macht diese Grenze ehrlich bedienbar. Er läuft nur interaktiv als Root über
+SSH oder Konsole und verlangt die Bestätigung durch Eingabe des Zugangsnamens. Er
+erzeugt ein einmaliges Initialpasswort mit Ausgabe nach Abschnitt 7.1, setzt
+must_change_password, macht Passwortprüfwert, TOTP-Seed, Wiederherstellungscodes und
+alle Sitzungen des Zugangs ungültig und erzwingt bei der nächsten Anmeldung
+Passwortwechsel und TOTP-Einrichtung. Für hausmeister in Nextcloud nutzt er die
+unterstützten Nextcloud-Befehle: Passwort setzen, Zwei-Faktor-Daten zurücksetzen,
+Sitzungen und App-Passwörter widerrufen. Jede Ausführung erzeugt das Ereignis
+ACCOUNT_EMERGENCY_RESET und eine Benachrichtigung (Abschnitt 16.4). Es gibt keinen
+Web-, API- oder Brokeraufruf dieses Befehls.
 
 ### 7.4 Sitzungen und Websicherheit
 
@@ -668,8 +856,9 @@ prüfung, unbekannte Felder ablehnen, vorbereitete Datenbankabfragen, HTML-Escap
 keine privilegierten Entscheidungen im Browser. Dateien, URLs und Domainnamen
 gegen Traversal, Headerinjection, SSRF, DNS-Rebinding und übergroße Eingaben schützen.
 
-Neuer Backup-Empfänger, Export, Restore, Faktoränderung, endgültige Löschungen und
-vergleichbar sensible Vorgänge erfordern eine höchstens fünf Minuten alte
+Neuer Backup-Empfänger, Export, Restore, Faktoränderung, endgültige Löschungen,
+Sperren oder Löschen eines Pads, Abwählen einer Komponente und vergleichbar
+sensible Vorgänge erfordern eine höchstens fünf Minuten alte
 erneute Passwort- und Faktorbestätigung. Passwortänderung sperrt bisherige Sitzungen.
 Keine frei editierbaren Cronjobs, Firewallregeln, Paketquellen oder Shellfelder.
 
@@ -680,13 +869,21 @@ Grenzen. Limits gelten vor teuren Parsern, Passwortprüfungen oder Padneuanlagen
 
 | Eingang | Anfangsbegrenzung |
 |---|---|
-| Passwort-/Faktorversuche | Je öffentliche Quell-IP fünf Versuche je Minute mit Burst fünf; zusätzlich je Konto begrenzter Backoff und dienstweiter Grenzwert von 30 Versuchen je Minute |
+| Passwort-/Faktorversuche | Je öffentliche Quelladresse (IPv6 je /64) fünf Versuche je Minute mit Burst fünf; zusätzlich je Konto begrenzter Backoff und dienstweiter öffentlicher Grenzwert von 30 Versuchen je Minute; getrenntes Kontingent für Anmeldungen über den WireGuard-Tunnel |
 | Aufwendige Passwortprüfungen | Höchstens eine gleichzeitig je Verwaltungsdienst; insgesamt reserviertes Hash-Speicherbudget; keine unbegrenzte Warteschlange |
 | Neue Pads | Je Quell-IP drei je Minute mit Burst fünf; insgesamt zehn je Minute und zusätzlich das Bestands-/Plattenlimit |
 | Öffnen von Pads | Je Quell-IP 30 je Minute mit Burst 60; bestehende Editorverbindungen getrennt begrenzen |
 | Editor-Nachrichten | Größen-/Ratenlimit je Verbindung, Ausgangswert 30 Änderungen je Sekunde; begrenzte globale Verbindungen nach Abschnitt 11 |
 | Eigene JSON-APIs | Normalerweise höchstens 64 KiB je Body, 32 KiB Header, begrenzte Seitengröße und Verarbeitungszeit; explizite Streamingrouten sind gesonderte Ausnahmen |
 | SMTP | Begrenzte gleichzeitige Verbindungen, maximal 20 Empfänger je Nachricht, Header-/MIME-Tiefenlimits und wirksames Nachrichten-/Queuebudget |
+
+Quelladressbezogene Limits fassen IPv6-Adressen je /64-Präfix zusammen und
+behandeln IPv4 je Einzeladresse. Anmeldungen, die über den eigenen WireGuard-Tunnel
+mit einer internen Peeradresse eintreffen, haben ein eigenes Kontingent je Peer und
+ein eigenes dienstweites Kontingent, das vom öffentlichen Ansturm unabhängig ist. So
+bleibt die Verwaltung per VPN erreichbar, wenn öffentliche Versuche das öffentliche
+Kontingent ausschöpfen. Das VPN-Kontingent lockert keine Passwort-, TOTP- oder
+Kontoprüfung.
 
 IP-bezogene Limiter ausschließlich im RAM, maximal 10.000 Einträge je Schutzinstanz,
 höchstens 30 Minuten unbenutzte Einträge, begrenzte LRU-/TTL-Verwaltung. Bei voller
@@ -714,15 +911,18 @@ ob eine solche Ergänzung die Datenschutz- und Kompatibilitätsprüfung besteht.
 | Öffentliche Client-IP | Nur flüchtige Verbindung/Ratenbegrenzung; keine Speicherung in Auth-DB, Zählern oder Ereignissen | RAM, begrenzte TTL; keine Persistenz |
 | Server-IP/Domain | Eigene konfigurierte Adressen, DNS/PTR und Reputationsziel | Solange konfiguriert |
 | Interne VPN-Adresse | Stabile Peerzuordnung und Routing, kein öffentlicher Endpointverlauf | Solange Peer besteht |
-| User-Agent/Fingerprint | Nicht für Statistik speichern; keine Fingerprinterzeugung | Nicht persistent speichern |
+| User-Agent/Fingerprint | Nicht für Statistik speichern; keine Fingerprinterzeugung | Nicht persistent speichern; einzige Ausnahme sind die Nextcloud-Gerätenamen |
+| Nextcloud-Gerätenamen | Von Nextcloud aus User-Agent oder Clientkennung gebildeter Name eines Sitzungstokens oder App-Passworts, nur für die Anzeige „Geräte & Sitzungen“; keine Auswertung oder Statistik | Solange das Token besteht; Nextcloud-Logs bleiben nach Abschnitt 8.2 gefiltert |
 | Konten | Passwortprüfwerte, Faktorstatus, geschützte Seeds, Codeprüfwerte, notwendige Sperr-/Replaywerte | Bis Kontoentfernung; Ersetzung atomar |
 | Sitzungen/Limiter | Zufällige Tokens/Prüfwerte und begrenzte Versuchszähler | RAM bis Ablauf; keine Sicherung |
 | Nextcloud | Nutzerdateien, Konten und erforderliche Metadaten | Bis Nutzerlöschung bzw. Dateilöschung; Backupausnahme beachten |
-| Pads | Inhalte, für Etherpad nötige Revisionen und pseudonyme Autoren, letzte echte Änderung | Drei Kalendermonate nach letzter Bearbeitung |
+| Pads | Inhalte, für Etherpad nötige Revisionen und pseudonyme Autoren, Anlage, letzte echte Änderung, Sperrstatus | Drei Kalendermonate nach letzter Bearbeitung; ohne echte Inhaltsänderung nach der Neuanlage 24 Stunden nach Anlage; sofort bei Admin-Löschung |
 | Padaufrufe | Nur padbezogene Monatszähler, keine Besucheridentität | Laufender und vorheriger Kalendermonat; bei Padlöschung entfernen |
 | Maildomains/Aliase | Domain, Ziel, Alias, Sperrstatus, Erstellung, letzte erfolgreiche Weiterleitung und Summenzähler | Solange konfiguriert; keine Einzelmailliste |
 | Mailantwortkontakt | Verschlüsselte Rückadresse, Aliasbezug, zufälliger Antworttoken-Prüfwert und Ablauf | 90 Tage nach letzter erfolgreicher zugehöriger Weiterleitung oder Antwort |
 | Mailwarteschlange | Nachrichten samt unvermeidbaren enthaltenen Headern für notwendige Zustellung | Nach Erfolg sofort entfernen; bei Störung maximal 48 Stunden |
+| Received-Zeile des Relays | Name und IP-Adresse des einliefernden Mailservers in der standardkonformen eigenen Received-Zeile (RFC 5321) als Teil der weitergeleiteten Mail | Lokal nur in der Warteschlange; beim Zielanbieter außerhalb der eigenen Kontrolle; nie in Langzeitprotokolle kopieren |
+| Spamprüfung | Ergebnis von Sperrlisten-, SPF-, DKIM- und DMARC-Prüfung je Verbindung | Nur flüchtig für die Annahmeentscheidung; dauerhaft nur Summenzähler je Prüfart |
 | Temporäre Zustellkoordination | Nicht sprechende Job-IDs und Status für Wiederholungs-/Zählerkonsistenz, keine Mailhistorie | Nur nötige Verarbeitung; nach Abschluss maximal 24 Stunden |
 | VPN-Messungen | Peer-ID, letzte erfolgreiche Verbindung, stündliche Byte-Summen | Verkehr gleitend 336 Stunden; letzte Verbindung solange Peer besteht |
 | DNS-Statistik | Summen pro Peer/Resolver/Zeitfenster, Cache-/Sperr-/Fehlerzähler; keine Domainnamen | Standard 14 Tage, Resolveranzeige letzte 24 Stunden |
@@ -730,6 +930,9 @@ ob eine solche Ergänzung die Datenschutz- und Kompatibilitätsprüfung besteht.
 | Servermetriken | Minutenaggregate für CPU und RAM, keine Nutzerkennungen | Sieben Tage; aktuelle Platte zusätzlich live |
 | Fehlerereignisse | Kontrollierter Ereigniscode, Komponente, Zeit, Schwere, sichere Zahlen, Wiederholungszahl | Letzte 90 Tage, begrenzter Speicher |
 | Reputationsstatus | Liste, geprüftes eigenes Ziel, Zeitpunkt, Ergebnis und sichere Fehlerklasse | Aktueller Zustand plus höchstens 90 Tage Statuswechsel |
+| Lückenabgleich | Ökosystem, Name und Version der U1-Bestandteile, gemeldete Kennungen und Schwere, Zeitpunkt und sichere Fehlerklasse | Aktueller Zustand plus höchstens 90 Tage Statuswechsel |
+| Benachrichtigungen | Ereigniscode, Empfängerstatus und Zeitpunkt der letzten Mail je Ereignis | Solange das Ereignis besteht, höchstens 90 Tage |
+| Live-Diagnose | Rohausgabe eines Dienstes, ausschließlich an das Root-Terminal gestreamt | Keine Speicherung; endet mit dem Befehl |
 | Kleine Benutzerbackups | Ausgewählte Komponenten, verschlüsseltes Archiv | Zugriff endet nach 48 Stunden; geplanter Löschzeitpunkt ebenfalls nach 48 Stunden, Fehlergrenze gemäß Abschnitt 17 |
 | Vollbackup-Stream | Ausgewählte vollständige Daten; kein vollständiges lokales Archiv | Nur Stream und begrenzte Hilfsdateien; fremde Downloads außerhalb der Kontrolle |
 | Wartungscheckpoint | Für begründete Rückabwicklung nötiger Code/DB/Konfiguration | Nach erfolgreicher Wartung maximal 48 Stunden; fester Platzdeckel |
@@ -740,6 +943,9 @@ umgeschrieben. Das IP-Verbot betrifft die zusätzlich durch den Betrieb erzeugte
 Verbindungs- und Analysedatensammlung, nicht die Beschädigung gewünschter Inhalte.
 Unvermeidbare SMTP-Nachrichtenheader in der temporären Zustellwarteschlange zählen
 zu E-Mail-Inhalten; sie dürfen nicht zusätzlich in Langzeitprotokolle kopiert werden.
+Die eigene Received-Zeile mit der Adresse des einliefernden Mailservers und die
+Nextcloud-Gerätenamen sind die einzigen ausdrücklichen Ausnahmen vom Verbot
+betrieblich erzeugter Verbindungs- und Clientdaten; die Datenmatrix begrenzt sie.
 
 ### 8.2 Protokollkonzept
 
@@ -764,6 +970,16 @@ gespeichert wird. Funktionszustände und Exitcodes werden unabhängig überwacht
 Spezifische Anpassungen sind je Dienst nachzuweisen; StandardError=null allein
 unterbindet keine separaten Syslog- oder Dateilogger.
 
+Für die Fehlersuche kann Root mit `familienwoelkchen diagnose <dienst>` die
+Rohausgabe eines einzelnen Dienstes live im Terminal mitlesen. Der Abgriff setzt an
+der vorangestellten Auswertung an, die Rohausgaben ohnehin flüchtig verarbeitet;
+journald bleibt bei Storage=none. Er ist nur über einen Root-Socket erreichbar,
+puffert nur begrenzt im RAM, speichert nichts und endet mit dem Befehl, spätestens
+nach 60 Minuten. Die Ausgabe kann Client-Adressen enthalten und erscheint nur auf
+dem Bildschirm des Root-Nutzers. Das Adminpanel zeigt einen laufenden Abgriff an,
+und jede Nutzung erzeugt ein Ereignis ohne Inhalt. Es gibt keinen Webzugriff und
+keine Brokeroperation dafür.
+
 SSH-/PAM-Loginhistorien, wtmp, btmp, lastlog, Firewall-LOG/NFLOG, Paketcaptures,
 Proxy-Fehlerdateien und Crashdumps gehören zur Prüfung. Kein unverschlüsselter
 Disk-Swap, keine Hibernation oder Core-Dumps. Falls überhaupt Swap benötigt wird,
@@ -784,10 +1000,20 @@ Captchas oder Fehlertrackingdienste. Mailinhalte werden in der Verwaltung nicht
 als fremdes HTML gerendert; es gibt keine externe Bildnachladung aus Mails.
 
 Notwendige serverseitige Außenkontakte sind eine getrennte Klasse: geprüfte
-Paket-/Releasequellen, Zertifizierungsstelle, konfigurierte DNS-/DoH-Dienste,
-Blocklistquellen, Mailgegenstellen, Tor-Einstiegsknoten, Zeitdienst und ausdrücklich
-ausgewählte Reputationsdienste. Außenkontakte sind zweckgebunden und begrenzt;
-keine Übermittlung von Zugangsdaten oder Statistikprofilen an Analyseanbieter.
+Paket-/Releasequellen, Zertifizierungsstelle, konfigurierte DoH-Dienste der VPN-Peers,
+autoritative DNS-Server über den lokalen Resolver (Abschnitt 6.1), Blocklistquellen,
+Mailgegenstellen, Tor-Einstiegsknoten, NTS-Zeitserver, ausdrücklich ausgewählte
+Reputations- und Sperrlistendienste sowie osv.dev für den Lückenabgleich
+(Abschnitt 18.5). Außenkontakte sind zweckgebunden und begrenzt; keine Übermittlung
+von Zugangsdaten oder Statistikprofilen an Analyseanbieter.
+
+Nextclouds eigene Außenkontakte außerhalb dieser Liste sind abgeschaltet,
+insbesondere die Internetverbindungsprüfung gegen fremde Webseiten, weather_status,
+nextcloud_announcements, serverseitige Linkvorschauen und der Push-Proxy für
+Mobil-Apps. Die Nextcloud-Apps auf Mobilgeräten erhalten deshalb keine
+Push-Benachrichtigungen; README und Adminpanel erklären das. App-Store und
+Releasequelle von Nextcloud gehören zu den geprüften Releasequellen (Abschnitt 18.1).
+S0 weist für die gewählte Nextcloud-Version alle übrigen Standardkontakte nach.
 Der Hostinganbieter und fremde Mail-/DNS-Systeme haben eigene Datenhaltung;
 FamilienWölkchen verspricht nicht deren Kontrolle.
 
@@ -798,8 +1024,10 @@ FamilienWölkchen verspricht nicht deren Kontrolle.
 Jede Neuinstallation und Wiederherstellung auf einem frischen Host beginnt mit
 einer verbindlichen Vorprüfung. Fehlende zwingende Voraussetzung führt sofort
 zum Abbruch mit Exitcode ungleich null. Es gibt kein Fortsetzen, Überspringen oder
-Abschwächen fehlgeschlagener Muss-Prüfungen. Eine falsche Domain oder ein gesperrter
-Port 25 darf insbesondere nicht durch eine Installation ohne Mail übergangen werden.
+Abschwächen fehlgeschlagener Muss-Prüfungen. Eine falsche Domain darf insbesondere
+nicht durch Weglassen einer Komponente übergangen werden. Port 25 ist die einzige
+geprüfte Netzwerkvoraussetzung, deren Fehlschlag nur eine Warnung auslöst; das
+Mail-Relay bleibt dann bis zum Nachweis inaktiv (Abschnitt 9.2).
 
 Die Vorprüfung erfolgt vor dauerhaften Paket-, Konto-, Konfigurations-, Firewall-,
 SSH- oder Datenbankänderungen. Zulässig sind begrenzte schreibgeschützte Abfragen,
@@ -818,16 +1046,16 @@ Die eigentliche Installation startet ohne erfolgreiche vollständige Vorprüfung
 |---|---|
 | System | Debian 13/trixie, amd64, ausreichende Rechte und unterstützter Kernel; bei anderer Plattform Abbruch mit Installationshinweis |
 | Virtualisierung und Kernel | Vollwertige VM mit eigenem Kernel; WireGuard-Kernelmodul, nftables, cgroups v2 und die benötigten systemd-Sandboxfunktionen nachweisbar nutzbar; Container-vServer führen zum Abbruch mit Erklärung |
-| Ressourcen | Getestetes Mindestprofil, tatsächlich nutzbarer RAM/Platz/Inodes und funktionierendes hartes Budget; vollständiger Installations-/Transaktionsbedarf plus Reserve muss passen |
-| Werkzeuge und Zeit | Erforderliche Bootstrap-/SSH-Signatur-/Netzprüfwerkzeuge vorhanden; vertrauenswürdige Uhr, gültige CA-Basis und kein unsicherer TLS-Zwangsfallback |
+| Ressourcen | Gewählte Komponenten passen zum tatsächlich nutzbaren RAM: vollständiges Profil ab ungefähr 4 GB, darunter nur die gemessene 2-GB-Auswahl (Abschnitt 20.1), sonst Abbruch mit Hinweis auf Abwahl oder mehr RAM; nutzbarer Platz/Inodes und funktionierendes hartes Budget; vollständiger Installations-/Transaktionsbedarf plus Reserve muss passen |
+| Werkzeuge und Zeit | Erforderliche Bootstrap-/SSH-Signatur-/Netzprüfwerkzeuge vorhanden; über NTS synchronisierte Uhr (Abschnitt 6.1), funktionierender lokaler validierender Resolver, gültige CA-Basis und kein unsicherer TLS-Zwangsfallback |
 | Releasevertrauen | Fest enthaltener Herausgeberschlüssel stimmt exakt mit Abschnitt 5.6 überein (Fingerprint `SHA256:mzHq6epzcWtE9VQ/PkTDnvyLFMMGCJrnWschteKKcRk`), gültige SSHSIG-Freigabe und vollständige unveränderte Installationsartefakte |
 | Administration | Verwendbarer vorhandener administrativer SSH-Public-Key; bestehender Zugriff bleibt erhalten; keine notwendige fremde Installation wird überschrieben |
 | Domain | Hauptdomain und www., cloud., mail., vpn., admin. sowie pad. bei gewähltem Etherpad lösen über A auf die öffentliche IPv4 des Zielservers auf; mit aktiviertem IPv6 zusätzlich über AAAA auf dessen IPv6, ohne IPv6 existiert für diese Namen kein AAAA |
 | DNS-Sonderfälle | CNAME-Ketten begrenzt korrekt auflösen; falsche, zusätzliche fremde oder veraltete A-/AAAA-Ziele, NXDOMAIN, noch ausstehende Delegation und DNSSEC-Fehler führen zum Abbruch; CAA muss den vorgesehenen Zertifikatsaussteller zulassen |
-| Öffentliche Pfade | Erforderliches Routing/Firewall, freie oder eindeutig eigene Portbelegung sowie externer Nachweis für TCP 443 und TCP 25 auf IPv4 und, falls aktiviert, IPv6; WireGuard-UDP gemäß vorgesehenem Prüfdialog |
-| SMTP ausgehend | Tatsächliche TCP-Verbindung auf Port 25 zu mindestens zwei voneinander unabhängigen dokumentierten geeigneten SMTP-Prüfzielen; verwendete IP-Familien getrennt prüfen; keine Mail zur bloßen Portprüfung versenden |
-| SMTP eingehend | Auf eigener IPv4 und gegebenenfalls IPv6 bindbarer Port 25 und von außen beobachtete Verbindung zum kurzlebigen Prüfendpunkt; kein Schluss allein aus einer funktionierenden ausgehenden Verbindung |
-| Zertifikate | Erreichbarer TLS-ALPN-01-Pfad auf 443, funktionierende Auflösung und Ausstellerkommunikation; eine nicht mögliche Zertifikatsausstellung beendet die Einrichtung |
+| Öffentliche Pfade | Erforderliches Routing/Firewall, freie oder eindeutig eigene Portbelegung sowie externer Nachweis für TCP 443 über die Zertifikatsausstellung; WireGuard-UDP gemäß vorgesehenem Prüfdialog |
+| SMTP ausgehend (Warnung) | Tatsächliche TCP-Verbindung auf Port 25 zu mindestens zwei voneinander unabhängigen dokumentierten geeigneten SMTP-Prüfzielen; verwendete IP-Familien getrennt prüfen; keine Mail zur bloßen Portprüfung versenden. Ein Fehlschlag führt zu deutlicher Warnung statt Abbruch; das Relay bleibt inaktiv |
+| SMTP eingehend (Warnung) | Auf eigener IPv4 und gegebenenfalls IPv6 bindbarer Port 25 und offene lokale Firewall; die externe Erreichbarkeit belegt erst die Testmail aus Abschnitt 15.1. Ein Fehlschlag oder fehlender Nachweis führt zu deutlicher Warnung statt Abbruch; das Relay bleibt bis zum Nachweis inaktiv; kein Schluss allein aus einer funktionierenden ausgehenden Verbindung |
+| Zertifikate | Erreichbarer TLS-ALPN-01-Pfad auf 443, funktionierende Auflösung und Ausstellerkommunikation; die erfolgreiche Ausstellung gilt als externer Nachweis für TCP 443; eine nicht mögliche Zertifikatsausstellung beendet die Einrichtung |
 
 Nicht zwingende Prüfung mit deutlicher Warnung: Reverse-DNS (PTR). Für die
 öffentliche IPv4 und gegebenenfalls IPv6 soll ein PTR-Eintrag auf mail.HAUPTDOMAIN
@@ -842,15 +1070,14 @@ passt nicht“; der tägliche Selbsttest prüft erneut und entfernt den Hinweis 
 erfolgreicher Prüfung.
 
 Ein Host kann seine öffentliche eingehende Erreichbarkeit nicht allein durch
-einen lokalen Loopback- oder Hairpin-Test beweisen. Der Installationsworkflow
-muss dafür einen begrenzten unabhängigen Prüfschritt anbieten, bevorzugt einen
-geprüften Clientchecker auf einem Rechner außerhalb des vServers. Eine
-kurzlebige zufällige Testkennung bindet dessen Ergebnis an genau diesen
-Installationsversuch. Keine Besucherkennungen, SMTP-Mailinhalte oder zusätzlichen
-Anbieterzugangsdaten dafür sammeln. Fehlt ein verlässlicher externer Nachweis,
-Prüfung als nicht bestanden behandeln und konkrete Anleitung zu seiner Durchführung geben.
-Die Verwendung eines externen Prüfdienstes bedarf eines fest dokumentierten
-zulässigen Diensts; keine heimliche Telemetrie oder willkürliche Portscans.
+einen lokalen Loopback- oder Hairpin-Test beweisen. Für TCP 443 gilt die
+erfolgreiche Zertifikatsausstellung über TLS-ALPN-01 als externer Nachweis. S0
+weist nach, für welche Adressfamilien sie das belegt; ist bei aktiviertem IPv6 die
+Erreichbarkeit über IPv6 so nicht belegbar, schlägt S0 dem Herausgeber einen
+zusätzlichen Nachweis vor. Für TCP 25 eingehend liefert die bewusst ausgelöste
+Testmail aus Abschnitt 15.1 den externen Nachweis. Keine Prüfclients auf
+Betreiberrechnern, keine eigenen oder fremden Prüfdienste, keine heimliche
+Telemetrie und keine willkürlichen Portscans.
 
 Für Hauptdomain/Subdomains sind alle veröffentlichten Zieladressen relevant;
 ein einzelner korrekter A-Eintrag gleicht ein kaputtes AAAA nicht aus. Proxydienste,
@@ -869,9 +1096,11 @@ genügt nicht. Beispiele für Hilfekategorien:
 
 - DNS: die erforderlichen Namen mit A-/AAAA-Sollwerten im DNS-Konto setzen,
   widersprüchliche Ziele korrigieren, Delegation/TTL abwarten und neu prüfen.
-- Port 25: ausgehende Anbieterfreigabe, eingehende Hosting-Firewall und lokale
-  Firewall getrennt prüfen; konkrete Richtungen/IP-Familien nennen. Ist die
-  Anbieterfreigabe vorhanden, nicht pauschal erneut eine Freigabe verlangen.
+- Port 25 (Warnung, kein Abbruch): ausgehende Anbieterfreigabe, eingehende
+  Hosting-Firewall und lokale Firewall getrennt prüfen; konkrete Richtungen/IP-Familien
+  nennen. Ist die Anbieterfreigabe vorhanden, nicht pauschal erneut eine Freigabe
+  verlangen. Hinweis, dass das Relay bis zum Nachweis inaktiv bleibt und wo die
+  Prüfung später wiederholt wird.
 - Portkonflikt: betroffenen Port und sicher ermittelten Dienst nennen;
   bestehende fremde Software nicht selbst löschen.
 - Ressourcen/Werkzeug: gemessene sichere Zahlen, benötigte Mindestwerte und
@@ -995,9 +1224,17 @@ unterstützte Nextcloud-Schnittstellen einsetzen, die während des Initialzustan
 auch WebDAV, App-Tokens und sonstige APIs sperrt. Keine Änderung an Upstream-Core-
 Dateien und kein bloßes Umleiten der sichtbaren Startseite.
 
-Native Passwortpolitik mindestens 20 Zeichen für menschliche Passwörter. Tokens
+Native Passwortpolitik mindestens 20 Zeichen für menschliche Kontopasswörter. Für
+Passwörter öffentlicher Linkfreigaben gilt eine eigene Mindestlänge, Standard 12
+Zeichen; S0 weist nach, dass Nextcloud beide Werte nativ getrennt durchsetzt, sonst
+gelten auch für Freigaben 20 Zeichen. Tokens
 und automatisch erzeugte App-Passwörter werden als eigene Geheimnisklasse nach
 Upstream-Verfahren behandelt; nicht mit dem Initialpasswort freischalten.
+
+Nextcloud versendet keine Mails: kein SMTP-Versand konfiguriert, die App für
+Freigaben per E-Mail (sharebymail) deaktiviert, „Passwort vergessen“ abgeschaltet
+und keine Benachrichtigungsmails. Passwörter von Familienkonten setzt hausmeister
+in Nextcloud zurück; Links geben Nutzer selbst weiter.
 Für alle Nextcloud-Konten gilt verpflichtendes TOTP nach Abschnitt 10.4. Es ist
 vom Verwaltungs-TOTP für admin/mail/vpn (E04) getrennt; kein Anwendungsreset des
 verpflichtenden Verwaltungs-TOTP über Nextcloud.
@@ -1016,6 +1253,10 @@ Native persistente IP-basierte Brute-force-Datenhaltung deaktivieren oder durch
 einen nachgewiesen nicht persistenten Ersatz ersetzen. Vorher den passenden
 Schutz im Frontend aktivieren; keine ungeschützte Zwischenphase. Anwendungen und
 Caches dürfen keine Client-IP nachträglich aus Forwarded-Headern persistieren.
+Nextcloud benennt Sitzungstokens und App-Passwörter nach User-Agent oder
+Clientkennung; diese Gerätenamen sind die ausdrücklich erlaubte Ausnahme aus
+Abschnitt 8.1. Nextcloud-Logeinträge mit remoteAddr und userAgent werden wie alle
+Rohausgaben nach Abschnitt 8.2 gefiltert.
 
 ### 10.3 Speicherschutz
 
@@ -1068,16 +1309,16 @@ hausmeister dessen Faktor nach eigener erneuter Passwort- und TOTP-Bestätigung 
 einen unterstützten Nextcloud-Mechanismus zurücksetzen; S0 wählt und dokumentiert
 ihn. Dabei werden Sitzungen und App-Passwörter des betroffenen Kontos widerrufen,
 und bei der nächsten Anmeldung ist die Neueinrichtung Pflicht. Für hausmeister
-selbst gibt es nach Verlust von Faktor und Codes keinen Anwendungs-Recoverypfad;
-die Grenze aus Abschnitt 7.3 zu Root und Serverkonsole gilt entsprechend.
+selbst gibt es nach Verlust von Faktor und Codes keinen Weg über die
+Weboberfläche; der Root-Notfallbefehl aus Abschnitt 7.3 setzt den Zugang zurück.
 
 **Linkfreigaben nur mit Passwort und Ablaufdatum.** Jede öffentliche Linkfreigabe,
-auch Upload-/Datei-Drop-Links und Freigaben per E-Mail, verlangt ein Passwort und
-ein Ablaufdatum. Standard und Höchstwert des Ablaufs sind 14 Tage ab Erstellung
+auch Upload-/Datei-Drop-Links, verlangt ein Passwort und ein Ablaufdatum. Freigaben
+per E-Mail gibt es nicht (Abschnitt 10.2). Standard und Höchstwert des Ablaufs sind 14 Tage ab Erstellung
 beziehungsweise ab der letzten Änderung des Ablaufdatums. Ein späteres Datum, das
 Entfernen des Ablaufs oder des Passworts wird abgelehnt. Freigabepasswörter
-unterliegen der nativen Passwortpolitik; die Oberfläche bietet ein zufällig
-erzeugtes Passwort an. Abgelaufene Links sind sofort unbenutzbar und werden vom
+unterliegen der Mindestlänge für Freigaben aus Abschnitt 10.2; die Oberfläche bietet
+ein zufällig erzeugtes, gut lesbares Passwort an. Abgelaufene Links sind sofort unbenutzbar und werden vom
 Hintergrundjob entfernt. Freigaben zwischen Konten derselben Instanz bleiben
 ohne diese Beschränkung möglich. Nach einem Restore werden Linkfreigaben, die
 diese Regeln verletzen oder abgelaufen sind, vor öffentlicher Freigabe entfernt.
@@ -1106,8 +1347,8 @@ bleiben unberührt. Dokumentation und README erklären diese Grenze in einfacher
 ### 11.1 Öffentliche Oberfläche und Starttext
 
 pad.domain.tld zeigt eine eigene kurze Startseite mit Erklärung, Feld für Padnamen,
-Schaltfläche zum Öffnen/Anlegen und Hinweis auf öffentliche Bearbeitbarkeit und
-die feste Löschfrist. Zufällig erzeugte Namen werden angeboten, sind aber nicht
+Schaltfläche zum Öffnen/Anlegen und Hinweis auf öffentliche Bearbeitbarkeit, die
+feste Löschfrist und die 24-Stunden-Frist für unbearbeitete Pads. Zufällig erzeugte Namen werden angeboten, sind aber nicht
 verpflichtend. Keine öffentliche Liste aller existierenden Pads.
 
 Die Startseite erklärt außerdem kurz, dass die Löschfrist den laufenden Dienst
@@ -1132,6 +1373,7 @@ Verbindlicher einfacher Standardtext neuer Pads:
 > bearbeiten. Schreibe hier deshalb keine vertraulichen Informationen hinein.
 >
 > Dieses Pad wird drei Monate nach der letzten Bearbeitung automatisch gelöscht.
+> Bleibt es unbearbeitet, wird es schon nach einem Tag gelöscht.
 
 ### 11.2 Fristen und Löschung
 
@@ -1143,6 +1385,11 @@ Bei einer nicht existierenden Sommerzeit-Uhrzeit den ersten gültigen Zeitpunkt
 danach, bei einer doppeldeutigen Uhrzeit den früheren Zeitpunkt verwenden. Den
 berechneten Ablaufzeitpunkt eindeutig in UTC speichern. Kein ungeprüftes Addieren
 von 90 Tagen und kein Datumslibrary-Überlauf in den Folgemonat.
+
+Erhält ein Pad nach seiner Neuanlage keine echte Inhaltsänderung, läuft es 24 Stunden
+nach der Anlage ab. Die erste echte Änderung setzt die reguläre Drei-Monats-Frist.
+So verschwinden massenhaft angelegte leere Pads schnell, und ein später erneut
+aufgerufener Name wird einfach wieder angelegt.
 
 Ab Ablauf ist das Pad nicht mehr lesbar oder bearbeitbar. Der stündliche Löschjob
 entfernt Inhalt, Revisionen, Chat, nicht mehr nötige Autorenbezüge, Metadateneinträge
@@ -1176,8 +1423,31 @@ je Pad, begrenztes Gesamt-Datenbankbudget inklusive Revisionen und Chat, 30
 gleichzeitige Editorverbindungen und begrenzte Nachrichten-/Änderungsrate. Grenzwerte
 nach Messung dokumentieren. Ein Textlimit allein begrenzt keine endlose
 Revisionshistorie; zusätzliches hartes Budget und Schreibsperre sind erforderlich.
-Keine alten Nutzinhalte unter Missbrauch stillschweigend löschen. Bürodateiimport,
-Plugins, AI-Anbindungen und native Administration sind nicht öffentlich freigegeben.
+Keine Nutzinhalte automatisch wegen Missbrauchsverdacht löschen; Sperren und Löschen
+einzelner Pads ist eine bewusste Entscheidung des Admins nach Abschnitt 11.4. Ist das
+Padkontingent erschöpft, meldet das Adminpanel das und benachrichtigt (Abschnitt 16.4).
+Bürodateiimport, Plugins, AI-Anbindungen und native Administration sind nicht
+öffentlich freigegeben.
+
+### 11.4 Sperren und Löschen durch den Admin
+
+Damit der Betreiber rechtswidrige oder missbräuchliche Inhalte zügig unzugänglich
+machen kann, bietet das Adminpanel eine Padsuche nach exaktem Namen oder Link. Eine
+Liste aller Pads gibt es nicht; die Topliste aus Abschnitt 11.3 bleibt. Für ein
+gefundenes Pad stehen zur Wahl:
+
+- **Sperren:** Das Pad ist sofort weder lesbar noch bearbeitbar, auch für bereits
+  offene Editorverbindungen. Besucher sehen einen neutralen Hinweis. Ein gesperrter
+  Name wird durch erneuten Aufruf nicht neu angelegt. Der Inhalt bleibt bis zur
+  Löschung oder zum regulären Fristablauf erhalten; das Sperren ist umkehrbar.
+- **Endgültig löschen:** Das Pad wird sofort wie durch den Löschjob aus Abschnitt
+  11.2 entfernt, einschließlich Revisionen, Chat, Autorenbezügen und Statistik.
+  Danach kann derselbe Name neu angelegt werden.
+
+Beides verlangt die frische Bestätigung aus Abschnitt 7.4 und erzeugt ein Ereignis
+ohne Padinhalt. Vorhandene Backups behalten ihre Fristen (Abschnitt 17); ein Restore
+kann ein später gelöschtes Pad zurückbringen und wird nach Abschnitt 17.5 vor
+öffentlicher Freigabe geprüft.
 
 ## 12. WireGuard-Geräte und normaler VPN-Betrieb
 
@@ -1278,8 +1548,10 @@ Standardquellen:
 | L6 | https://small.oisd.nl | DNS-/Adblockformat prüfen |
 | L7 | https://blocklistproject.github.io/Lists/porn.txt | Hosts-/Domainformat prüfen |
 
-Alle sieben Quellen gehören zur Standardkonfiguration. Die archivierte
-Quelle L4 ist eine bekannte Datenqualitätsgrenze. Downloads werden
+Alle sieben Quellen gehören zur Standardkonfiguration. Damit sperrt der
+Standard neben Werbung und Schadseiten über L1, L4, L5 und L7 auch Erwachseneninhalte,
+und zwar für alle VPN-Geräte gleichermaßen; README und VPN-Oberfläche sagen das
+ausdrücklich. Die archivierte Quelle L4 ist eine bekannte Datenqualitätsgrenze. Downloads werden
 nicht allein wegen erfolgreichem HTTP-Abruf als inhaltlich aktuell dargestellt.
 Der Betreiber kann jede Liste grafisch deaktivieren, entfernen oder ersetzen.
 Lizenz und Nutzungsrechte müssen vor Weiterverteilung von Daten geprüft werden;
@@ -1409,8 +1681,9 @@ Die Hauptdomain der Instanz wird bei der Installation automatisch als Maildomain
 im Relay angelegt. Ihre Domainkontrolle gilt durch die bestandene Vorprüfung
 (Abschnitt 9.2) als nachgewiesen; ein zusätzlicher TXT-Nachweis ist nicht nötig.
 Weiterleitungen werden trotzdem erst aktiv, wenn der Betreiber in der
-Mailoberfläche ein Zielpostfach festgelegt und bestätigt hat und die MX-, SPF-,
-DKIM- und DMARC-Prüfung für die Hauptdomain besteht. Bis dahin zeigt die Oberfläche
+Mailoberfläche ein Zielpostfach festgelegt und bestätigt hat, die MX-, SPF-,
+DKIM- und DMARC-Prüfung für die Hauptdomain besteht und Port 25 in beiden Richtungen
+nachgewiesen ist. Bis dahin zeigt die Oberfläche
 den Status „Einrichtung offen“ mit konkreten DNS-Sollwerten. Die Hauptdomain
 kann nicht entfernt werden. Der Betreiber kann ihr Zielpostfach ändern, Aliase
 sperren und die Annahme für die Hauptdomain deaktivieren; dann werden Mails an
@@ -1422,12 +1695,28 @@ etwa weil dort schon Postfächer bestehen, bleibt die Hauptdomain im Relay im
 Status „nicht aktiv: MX zeigt auf einen anderen Server“; die Oberfläche erklärt,
 dass eine Umstellung bestehende Mailzustellung beendet.
 
+Port-25-Nachweis: Die ausgehende Richtung belegen Verbindungstests ohne Mailversand
+nach Abschnitt 9.2, wiederholt im täglichen Selbsttest und per Prüfknopf. Für die
+eingehende Richtung bietet die Mailoberfläche den Knopf „Eingehende Erreichbarkeit
+prüfen“: Er zeigt eine zufällige, 30 Minuten gültige Prüfadresse unter
+mail.HAUPTDOMAIN, an die der Betreiber bewusst eine Mail aus einem eigenen Postfach
+sendet. Angenommen wird nur diese Prüfadresse; der Inhalt wird nicht weitergeleitet
+und sofort verworfen, gespeichert wird nur das Ergebnis. Solange das Relay wegen
+fehlenden Nachweises inaktiv ist, werden Mails an andere Adressen während SMTP
+vorübergehend abgelehnt; Adminpanel und Mailoberfläche zeigen den Status dauerhaft.
+
 Für jede Maildomain einschließlich der Hauptdomain sind postmaster@ und abuse@
 reserviert. Sie werden nach Bestätigung des Zielpostfachs immer an dieses
 weitergeleitet, können nicht gesperrt werden und erscheinen nicht als Catchall-Alias.
 
-Catchall legt beim ersten akzeptierten Vorkommen eines neuen Alias automatisch
-einen Eintrag an. Aliasnormalisierung folgt der dokumentierten Domainpolitik;
+Catchall ist je Domain abschaltbar, Standard an. Bei aktivem Catchall legt das
+erste akzeptierte Vorkommen eines neuen Alias automatisch einen Eintrag an. Bei
+abgeschaltetem Catchall werden nur angelegte Aliase und die reservierten Adressen
+angenommen; Mails an unbekannte Adressen werden während SMTP permanent abgelehnt.
+Aliase lassen sich in der Mailoberfläche jederzeit manuell anlegen, unabhängig vom
+Catchall-Status. Nie benutzte Aliase ohne erfolgreiche Weiterleitung lassen sich
+löschen; benutzte Aliase werden gesperrt, nicht gelöscht, damit ihre
+Antwortzuordnungen kontrolliert enden. Aliasnormalisierung folgt der dokumentierten Domainpolitik;
 keine pauschale Gmail-artige Entfernung von Punkten oder Plus-Anteilen.
 Interne Relay- und Antwortadressen liegen ausschließlich unter mail.HAUPTDOMAIN
 (Abschnitt 15.2). Dadurch bleibt der Adressraum der Hauptdomain vollständig für
@@ -1528,17 +1817,25 @@ erzeugen. Lokale Zähler und Jobabwicklung werden dennoch transaktional und idem
 Ausgangsgrenzen: 1.000 Aliase pro Domain, 100 neue Aliase pro Domain und Tag,
 25 MiB Nachrichtengröße, höchstens begrenzte Empfänger pro Nachricht und ein
 512-MiB-Gesamtbudget für die Warteschlange. Für den kleinen erwarteten Betrieb
-kalibrieren und grafisch anzeigen. Bei erschöpftem Ressourcenbudget neue nicht
+kalibrieren und grafisch anzeigen. Ist die Grenze für neue Aliase pro Tag oder je
+Domain erreicht, werden Mails an noch unbekannte Adressen während SMTP vorübergehend
+abgelehnt, bestehende Aliase laufen weiter; Mailoberfläche und Benachrichtigung
+(Abschnitt 16.4) melden das. Bei erschöpftem Ressourcenbudget neue nicht
 verarbeitbare Nachrichten während SMTP vor endgültiger Annahme temporär ablehnen;
 nicht ungesehen annehmen und später wegen voller Platte verlieren.
 
 ### 15.4 TLS, Warteschlange und Löschung
 
 Eingehend vor STARTTLS nur die nötige Protokollaushandlung, keine Annahme von
-Mailinhalten. Ausgehend Verschlüsselung mit Zertifikats-/Zielprüfung erzwingen.
-Keine Notzustellung im Klartext. DANE/MTA-STS und signierte Domainpolitik gemäß
-Unterstützung des gewählten MTA berücksichtigen; keine falsch positive TLS-
-Prüfung nur wegen irgendeiner verschlüsselten Verbindung.
+Mailinhalten. Ausgehend ist Verschlüsselung immer Pflicht; keine Notzustellung im
+Klartext. Mit Zertifikats- und Namensprüfung wird zugestellt an die konfigurierten
+Zielpostfächer und an jede Empfängerdomain, die DANE (über den validierenden lokalen
+Resolver, Abschnitt 6.1) oder MTA-STS veröffentlicht; schlägt diese Prüfung fehl,
+wird nicht zugestellt. An übrige Ziele wird verschlüsselt ohne Zertifikatsprüfung
+zugestellt; das schützt gegen passives Mitlesen, nicht gegen aktive Umleitung, und
+wird in Mailoberfläche und README erklärt. Statusanzeigen unterscheiden „verschlüsselt
+und geprüft“ von „nur verschlüsselt“; keine falsch positive TLS-Prüfung nur wegen
+irgendeiner verschlüsselten Verbindung.
 
 Postfix und Bibliotheken führen SMTP/TLS/MIME/DKIM aus, nicht eigene Parser und
 Kryptoverfahren. Queue mit engen Dateirechten und eigener Speichergrenze; Zugriff
@@ -1553,6 +1850,30 @@ Die verbleibende 90-Tage-Kontaktzuordnung ist die ausdrücklich erlaubte Ausnahm
 zum Wunsch „nur Summen behalten“. Darüber hinaus nur Domain-/Alias-Summen und die
 in der Datenmatrix erlaubten kurzen technischen Koordinationsdaten. Normalbetrieb
 mit MTA-Logs darf nicht versehentlich Absender, Empfänger oder IP-Adressen dauerhaft speichern.
+
+### 15.5 Basisprüfung gegen Spam
+
+Eingehende Mails werden vor endgültiger Annahme während SMTP geprüft, damit
+weitergeleiteter Spam den Ruf des Relays beim Zielanbieter nicht beschädigt:
+
+- Postfix-eigene Protokollprüfungen: gültiges HELO/EHLO-Format, keine Befehle vor
+  der Begrüßung, Empfänger nur für annehmbare Adressen, Größen- und Empfängergrenzen.
+- Prüfung der einliefernden IP gegen eine in S0 festgelegte, versionierte Auswahl
+  von DNS-Sperrlisten über den lokalen Resolver (Abschnitt 6.1). S0 prüft und
+  dokumentiert deren Nutzungsbedingungen, etwa Volumengrenzen. Ein Treffer führt zur
+  permanenten Ablehnung. Eine Fehlerantwort oder Zeitüberschreitung gilt weder als
+  Treffer noch als Entwarnung; sie wird als Fehler gezählt, und die Mail wird ohne
+  dieses Signal weiterbehandelt.
+- SPF-, DKIM- und DMARC-Auswertung mit gepflegten Bibliotheken oder Policy-Diensten;
+  Ablehnung bei DMARC-Fehlschlag, wenn die Absenderdomain p=reject veröffentlicht.
+  Das Ergebnis steht in einer eigenen Authentication-Results-Zeile; gleichnamige
+  fremde Zeilen für die eigene Instanz werden entfernt.
+
+Abgelehnt wird während SMTP mit standardkonformem Fehlercode, nie durch Annahme mit
+späterem Rückläufer. IP-Adressen und Einzelergebnisse werden nur flüchtig für die
+Entscheidung verwendet; dauerhaft bleiben nur Summenzähler je Prüfart. Kein
+Inhaltsfilter im ersten Profil und kein Greylisting, weil dieses persistente
+Adressdaten voraussetzt.
 
 ## 16. Adminpanel, Überwachung und Reputationsprüfung
 
@@ -1572,8 +1893,10 @@ Komponentenbudgets; reservierte Rootblöcke nicht als frei für Anwendungen ausg
 
 Pro Komponente verständlicher Status, letzte erfolgreiche Prüfung, Version,
 relevante Summen und Speicherverbrauch. Beispielsweise Nextcloudbudget,
-Padanzahl/Topliste, Relaydomains/Queue, Peers/Traffic, DNS-Sperrquote und
-Zertifikatsablauf. Ohne Anmeldung sind diese Angaben nicht zugänglich.
+Padanzahl/Topliste, Relaydomains/Queue und Port-25-Status, Peers/Traffic,
+DNS-Sperrquote, Zertifikatsablauf, Datum des letzten erfolgreichen Vollbackups,
+Termin der nächsten U1-Installation, Lückenabgleich und Benachrichtigungsweg. Ohne
+Anmeldung sind diese Angaben nicht zugänglich.
 
 ### 16.2 Selbsttest
 
@@ -1581,7 +1904,7 @@ Ein Prüfknopf startet einen begrenzten asynchronen Job. Je Test Ergebnis
 „in Ordnung“, „Hinweis“, „Problem“ oder „nicht prüfbar“, kurze Erklärung und
 konkreter nächster Schritt. Keine pauschale Sicherheitszertifizierung.
 
-Prüfungen: Zeit und DNS, A/AAAA, Reverse-DNS/PTR, Zertifikate, erreichbare benötigte Ports,
+Prüfungen: NTS-Zeit, lokaler Resolver und DNS, A/AAAA, Reverse-DNS/PTR, Zertifikate, erreichbare benötigte Ports einschließlich Port 25 ausgehend,
 Schlüssel-SSH-Konfiguration, Firewall einschließlich IPv6, Dienste/Autostart,
 Budgetgrenzen, Bereinigungsjobs, Updates/Versionen, Backupstatus, Nextcloud-
 Grundfunktion und Notes, Etherpad-API/Fristfunktion, Relay-DNS und TLS-
@@ -1621,6 +1944,27 @@ Ziele werden dafür notwendigerweise gegenüber der gewählten Quelle offengeleg
 keine Besucher-IP-Adressen prüfen. Keine automatischen Delistinganträge oder
 Nachrichten an Dritte versenden.
 
+### 16.4 Benachrichtigungen an den Betreiber
+
+Der Server benachrichtigt den Betreiber per Mail über das eigene Relay. Empfänger
+ist das bestätigte Zielpostfach der Hauptdomain oder eine im Adminpanel nach
+Bestätigungsmail festgelegte Adresse. Absender ist eine feste Adresse unter
+mail.HAUPTDOMAIN. Inhalt: fester Ereigniscode, deutsche Erklärung, Zeitpunkt,
+Schwere, sichere Abhilfe und der Hinweis auf das Adminpanel; keine Nutzerdaten,
+Client-Adressen, Mailinhalte oder Geheimnisse. Höchstens eine Mail je Ereignis und
+Tag; mehrere Ereignisse werden in einer Mail zusammengefasst.
+
+Benachrichtigt wird mindestens bei fehlgeschlagenem, zurückgestelltem oder
+abgelehntem U1- oder U2-Update, gefundener U1-Freigabe mit Installationstermin,
+Festplattenschutz ab Stufe D1, Zertifikatsablauf in weniger als 14 Tagen, Eintrag
+auf einer Reputationsliste, Fund im Lückenabgleich (Abschnitt 18.5), erreichter
+Alias- oder Padgrenze, Root-Notfallzurücksetzung (Abschnitt 7.3), laufender
+Live-Diagnose (Abschnitt 8.2) und Backup-Erinnerung (Abschnitt 17.2). Hinweisarten
+ohne Sicherheitsbezug sind im Adminpanel abschaltbar; Sicherheitsereignisse nicht.
+
+Ist der Mailweg gestört, etwa weil Port 25 noch nicht nachgewiesen ist, zeigt das
+Adminpanel das dauerhaft an; es gibt keinen Ausweichkanal über fremde Dienste.
+
 ## 17. Backups und Wiederherstellung
 
 ### 17.1 Auswahl, Schlüssel und Formate
@@ -1642,7 +1986,8 @@ Private-Key getrennt sichern. Neue Empfänger nur nach erneuter Passwort-/TOTP-P
 Archivcontainer und Manifest versioniert, etwa tar innerhalb age. Manifest enthält
 Formatversion, Erstellungszeit, Komponenten, genaue Software-/Schema-Versionen,
 Konsistenzzeitpunkt, Datenfristen und Ausschlüsse. Keine Sitzungstokens,
-Client-Private-Keys, unnötigen Caches oder SMTP-Nachrichtenwarteschlangen sichern.
+Client-Private-Keys, Zugangsdaten der Verwaltungszugänge admin, mail und vpn,
+unnötigen Caches oder SMTP-Nachrichtenwarteschlangen sichern (Abschnitt 17.5).
 Benötigte Datenbanksicherung über unterstützten konsistenten Dump-/Backupmechanismus,
 nicht durch unkoordiniertes Kopieren einer laufenden SQLite-/MariaDB-Datei.
 
@@ -1667,6 +2012,12 @@ zu sicherem Jobabschluss beziehungsweise sauberem Wiederanlauf führen. Sperren
 werden nach kontrolliertem Abbruch aufgehoben, Hilfsdateien entfernt. Ein abgebrochener
 Stream ist keine erfolgreiche Sicherung. Die Software kann nicht garantieren,
 dass ein Browserdownload tatsächlich dauerhaft auf einem externen Datenträger liegt.
+
+Weil Papierkorb und Dateiversionen in Nextcloud abgeschaltet sind (Abschnitt 10.2)
+und gelöschte Dateien damit sofort verloren sind, erinnert der Server an das
+Vollbackup: Das Adminpanel zeigt das Datum des letzten vollständig ausgelieferten
+Vollbackups. Liegt es länger als 30 Tage zurück (einstellbar 7 bis 90 Tage) oder gab
+es noch keines, erscheinen ein Hinweis und eine Benachrichtigung (Abschnitt 16.4).
 
 ### 17.3 Kleine lokal bereitgestellte Benutzerbackups
 
@@ -1705,6 +2056,10 @@ mit einem nur scheinbar ausreichenden Backup.
 ### 17.5 Wiederherstellung
 
 Frischer unterstützter Debian-Server, zuerst eingeschränkter Einrichtungsmodus.
+Die bei dieser Installation eingerichteten Verwaltungszugänge admin, mail und vpn
+gelten auch nach dem Restore; deren Zugangsdaten sind nicht Teil von Sicherungen
+(Abschnitt 17.1). Nextcloud-Konten einschließlich hausmeister kommen mit der
+Nextcloud-Sicherung zurück.
 Archive und gegebenenfalls Private-Key über geschützten authentisierten Upload
 oder dokumentierten sicheren lokalen Installationsweg entgegennehmen. Bei
 großen Archiven begrenztes Streaming statt vollständiger zusätzlicher Archivkopie.
@@ -1732,13 +2087,10 @@ globalen Rückstufungsschutz über fremde Snapshot-Rollbacks versprechen.
 
 Vor öffentlicher Freigabe: abgelaufene Pads und Mailkontakte entfernen, abgelaufene
 Peers sperren, alte laufende Jobs/Sitzungen verwerfen und Funktionstest durchführen.
-Die aus einem alten Archiv stammenden Wiederherstellungscode-Prüfwerte nicht
-automatisch reaktivieren: Ihr früherer Verbrauch lässt sich aus einer älteren
-Sicherung nicht zuverlässig rekonstruieren. Neue Codes erst nach gültigem
-Passwort-/TOTP-Nachweis ausgeben. Ein Restore ohne verfügbaren TOTP-Faktor ist
-damit kein alternativer Anwendungs-Recoveryweg; diese Einschränkung vor Sicherung
-und Wiederherstellung deutlich erklären. Der originale TOTP-Seed kann geschützt
-wiederhergestellt werden; kein automatisches Entfernen der Faktorpflicht.
+Für Nextcloud-Konten gelten deren gesicherte Zwei-Faktor-Daten nach Nextclouds
+unterstützten Verfahren; ein Restore entfernt die Faktorpflicht nicht und ist kein
+Recoveryweg für verlorene Faktoren. Dafür gibt es ausschließlich den Root-Notfallbefehl
+(Abschnitt 7.3); das wird vor Sicherung und Wiederherstellung deutlich erklärt.
 Ein Restore kann frühere noch nicht abgelaufene Inhalte oder zwischenzeitlich
 widerrufene Konfiguration aus der Sicherung zurückbringen. Insbesondere nach
 einem Sicherheitsvorfall müssen Peers, Aliasse, Kontakte und Geheimnisse vor
@@ -1762,7 +2114,7 @@ FamilienWölkchen unterscheidet zwei Updateklassen mit getrennten Vertrauenswege
 
 | Klasse | Umfang | Vertrauensweg | Zeitpunkt |
 |---|---|---|---|
-| U1 FamilienWölkchen | Installer, eigene Programme/Dienste, Adapter, Plugins, Integrationsapps, Konfigurationsvorlagen, Migrationen, Komponentenrahmen, vom Herausgeber gebündelte Fremdkomponenten | Herausgeber-SSHSIG nach Abschnitt 5.6 | Nur bei neuer signierter Freigabe |
+| U1 FamilienWölkchen | Installer, eigene Programme/Dienste, Adapter, Plugins, Integrationsapps, Konfigurationsvorlagen, Migrationen, Komponentenrahmen, vom Herausgeber gebündelte Fremdkomponenten | Herausgeber-SSHSIG nach Abschnitt 5.6 | Bei neuer signierter Freigabe nach der Verzögerung aus Abschnitt 18.2; manuell sofort |
 | U2 Fremdupdates | Debian-Pakete aus den erlaubten Debian-Quellen; externe Komponenten mit eigenem authentischen Bezugsweg, etwa Nextcloud und Nextcloud-Apps | Signatur- und Integritätsprüfung des jeweiligen Upstreams | Schnellstmöglich im nächsten Wartungslauf, ohne Herausgeberfreigabe |
 
 Der Komponentenrahmen ist Teil jeder signierten U1-Freigabe und legt fest, was U2
@@ -1797,7 +2149,10 @@ Quelle gilt nicht als Authentizitätsnachweis, wenn der Upstream eine Signatur a
 ### 18.2 U1: Signierte FamilienWölkchen-Updates
 
 Jedes U1-Update benötigt die gültige Herausgeber-SSHSIG-Freigabe nach Abschnitt 5.6.
-Quelle der Freigaben ist das festgelegte GitHub-Repository. Automatischer und
+Quelle der Freigaben ist das festgelegte GitHub-Repository. Für Erstinstallation,
+Reparatur, Restore und die Abnahme vor Veröffentlichung kann eine Freigabe auch aus
+lokal bereitgestellten Dateien installiert werden; es gelten dieselben Prüfungen und
+derselbe Versionshöchststand. Automatischer und
 manueller Updateweg, Neuinstallation, Reparatur und Restore verwenden denselben
 Prüfer. Eine Verwaltungsanmeldung erlaubt kein Installieren unsignierter Dateien.
 Weder ein Knopf noch ein CLI-Flag noch eine Konfigurationsdatei darf unsignierte
@@ -1816,6 +2171,21 @@ und Hilfe abgelehnt.
 Ein U1-Update kann den Komponentenrahmen ändern. Ein neuer Rahmen wird erst nach
 erfolgreicher Installation der zugehörigen Freigabe wirksam. Jeder Release
 veröffentlicht seine getestete Installations-/Upgrade-Matrix.
+
+Verzögerung: Die automatische Installation einer U1-Freigabe erfolgt erst nach einer
+einstellbaren Wartezeit, gemessen ab dem Zeitpunkt, zu dem die Instanz die Freigabe
+erstmals vollständig authentifiziert hat, nicht ab der Veröffentlichungszeit im
+Manifest. Standard drei Tage, grafisch wählbar von 0 bis 30 Tagen. Ist zu diesem
+Zeitpunkt bereits eine numerisch höhere gültige Freigabe in ihrer eigenen Wartezeit,
+wartet die Instanz auf deren Ablauf und installiert dann direkt die höhere;
+spätestens 30 Tage nach dem ersten Sichten der ältesten noch nicht installierten
+Freigabe installiert sie die höchste dann gültige Freigabe. Eine Freigabe kann ihre
+Wartezeit nicht selbst verkürzen. Manuell kann der Betreiber im Adminpanel oder per
+Befehl jederzeit sofort installieren. Die Verzögerung gilt auch für
+Sicherheitskorrekturen; ein Fund im Lückenabgleich (Abschnitt 18.5) empfiehlt dann
+die sofortige manuelle Installation. Neuinstallation und Restore verwenden ohne
+Verzögerung die höchste gültige Freigabe. Das Adminpanel zeigt gefundene
+Freigaben mit Installationstermin.
 
 ### 18.3 U2: Debian- und externe Komponentenupdates
 
@@ -1854,8 +2224,9 @@ doppelten Lauf erzeugen. Die Uhrzeit ist grafisch änderbar.
 
 Reihenfolge:
 
-1. Auf neue signierte U1-Freigabe prüfen und sie gegebenenfalls nach 18.2 vollständig
-   verifizieren. Ein neuer Komponentenrahmen gilt erst nach erfolgreicher Installation.
+1. Auf neue signierte U1-Freigabe prüfen, sie gegebenenfalls nach 18.2 vollständig
+   verifizieren und nur zur Installation vormerken, wenn ihre Wartezeit abgelaufen
+   ist. Ein neuer Komponentenrahmen gilt erst nach erfolgreicher Installation.
 2. Verfügbare U2-Updates innerhalb des gültigen Komponentenrahmens ermitteln und
    über ihre Upstream-Mechanismen authentifizieren.
 3. Ausgangszustand, Pakettransaktion, Upgradepfad, Speicherreservierung, Sicherung
@@ -1890,6 +2261,20 @@ Veröffentlichungsbefehle vor. Die Signierung findet ausschließlich unter Kontr
 des Herausgebers statt. Eine bekannte Sicherheitslücke in U1-Bestandteilen
 (einschließlich gebündelter Fremdkomponenten und einkompilierter Bibliotheken) ohne
 passende Freigabe wird sichtbar als Handlungsbedarf angezeigt.
+
+Lückenabgleich: Die Instanz gleicht einmal täglich im Fenster der Reputationsprüfung
+(Abschnitt 16.3) Ökosystem, Name und Version ihrer U1-Bestandteile laut signierter
+SBOM der installierten Freigabe mit der öffentlichen Schwachstellendatenbank osv.dev
+ab, über deren HTTPS-API als gebündelte Abfrage. Übertragen werden nur diese Angaben,
+keine Instanzkennung, Domain oder Nutzerdaten. Die Abfrage offenbart osv.dev, welche
+Versionen auf dieser Server-IP laufen; README und Adminpanel erklären das. Ergebnisse:
+betroffen (mit Kennung und Schwere), nicht betroffen, Fehler oder nicht prüfbar; ein
+Fehler ist nie eine Entwarnung. Ein Fund erscheint als Handlungsbedarf mit Hinweis,
+ob bereits eine höhere Freigabe gefunden wurde, und löst eine Benachrichtigung aus
+(Abschnitt 16.4). Fehlalarme, etwa für nicht genutzte Codepfade, sind möglich und
+werden so benannt. Der Abgleich ist im Adminpanel abschaltbar; dann zeigt das Panel
+„nicht geprüft“. Debian-Pakete (U2) sind nicht Teil dieses Abgleichs; sie werden
+über ihre eigenen Sicherheitsquellen schnellstmöglich aktualisiert.
 
 Bei Platz-, Quellen-, Signatur-, Versions- oder Migrationsproblemen den Grund
 persistent über die sicheren Ereigniscodes festhalten. Bei konkret bekanntem
@@ -1948,9 +2333,10 @@ zuerst gemessenen Schutzzustand herstellen und erst danach öffentliche Schreibz
 
 ### 20.1 Planungsbudgets
 
-Die folgenden Werte sind Arbeitsbudgets, keine Messwerte und keine Behauptung
-bestimmter Upstream-Mindestwerte. S0 muss sie korrigieren, bevor das Profil als
-unterstützt gilt. MemoryHigh ist die erste Druckgrenze, MemoryMax die letzte
+Die folgenden Werte sind Arbeitsbudgets für das vollständige Profil, keine Messwerte
+und keine Behauptung bestimmter Upstream-Mindestwerte. S0 misst sie und legt dem
+Herausgeber gemessene Korrekturen zur Zustimmung vor (Abschnitt 22.1), bevor ein
+Profil als unterstützt gilt. MemoryHigh ist die erste Druckgrenze, MemoryMax die letzte
 Begrenzung; die Summe individueller Maximalwerte ist kein Nachweis eines passenden Gesamtsystems.
 
 | Bereich | Angestrebter Arbeitsspeicher im normalen Referenzbetrieb |
@@ -1971,8 +2357,10 @@ Keine Compiler, Node-Paketinstallation oder großen Builds im Produktivbetrieb.
 Wartung darf im akzeptierten Fenster Schreiber vorübergehend pausieren, um
 Speicherpeaks zu vermeiden, muss diese Pausen aber zeigen und sauber auflösen.
 
-Um das 2-GB-Ziel zu halten, werden in S0 und S9 in dieser Reihenfolge Sparmaßnahmen
-gemessen und angewendet, ohne Sicherheitsregeln zu lockern:
+Standardprofil ist das vollständige Profil auf ungefähr 4 GB RAM. Damit es dort
+reichlich Reserve hat und das reduzierte Profil auf 2 GB möglichst viele Komponenten
+behält, werden in S0 und S9 in dieser Reihenfolge Sparmaßnahmen gemessen und
+angewendet, ohne Sicherheitsregeln zu lockern:
 
 1. PHP-FPM für Nextcloud mit wenigen Workern und begrenztem Opcache/APCu.
 2. MariaDB mit kleinen Puffern, abgestimmt auf drei Nutzer.
@@ -1981,10 +2369,11 @@ gemessen und angewendet, ohne Sicherheitsregeln zu lockern:
 4. Etherpad (Node.js) und Tor mit festen Speichergrenzen.
 5. Begrenzter zram-Bereich nach Abschnitt 8.2.
 
-Der Messbericht nennt den RAM-Bedarf des vollständigen Profils und die Ersparnis
-je abwählbarer Komponente (Abschnitt 3.3.1). Reicht das vollständige Profil trotz
-aller Maßnahmen nicht für 2 GB, wird das offen dokumentiert, 4 GB für das
-vollständige Profil empfohlen und die auf 2 GB unterstützte Auswahl benannt.
+Der Messbericht nennt den RAM-Bedarf des vollständigen Profils, die Ersparnis je
+abwählbarer Komponente (Abschnitt 3.3.1) und die auf 2 GB unterstützte
+Komponentenauswahl. Passt das vollständige Profil schon auf 2 GB, wird das ebenfalls
+ausgewiesen. Passt es nicht in 4 GB, wird das offen dokumentiert und dem Herausgeber
+ein größeres Standardprofil vorgeschlagen.
 
 Plattenplanung erfasst tatsächlichen OS-/Codebedarf, ungefähr 20 GB Nutzdateien,
 alle Komponentenbudgets, temporäre Transaktionskopien, alte/neue Releaseartefakte,
@@ -1994,8 +2383,13 @@ komprimierbaren Testdaten nachzuweisen. Keine lokale Vollkopie dieser Nutzdaten.
 
 ### 20.2 Referenzlast und Zielwerte
 
-Saubere VM mit einer vCPU, ungefähr 2 GB RAM, 40-GB-Datenträger, Debian 13 amd64,
-beim Referenzanbieter Hetzner; je ein Durchlauf mit IPv4/IPv6 und nur mit IPv4.
+Standardreferenz: saubere VM mit ungefähr zwei vCPU, 4 GB RAM und 40-GB-Datenträger,
+Debian 13 amd64, beim Referenzanbieter Hetzner auf dem kleinsten passenden amd64-Typ;
+der konkrete Typ steht im Testbericht. Reduzierte Referenz: dieselbe Plattform mit
+2 GB RAM und der gemessenen 2-GB-Auswahl. Je ein Durchlauf mit IPv4/IPv6 und nur
+mit IPv4. Entwicklung und Messungen bis einschließlich S7 laufen auf lokalen VMs
+mit denselben Eckwerten (Abschnitt 22.3); die Abnahme bei Hetzner und beim zweiten
+Anbieter erfolgt in S8 und S9.
 Mindestens ein Installations- und Funktionsdurchlauf auf einem zweiten Anbieter
 oder einer generischen KVM-VM weist die Anbieterunabhängigkeit nach. Versionen, tatsächlich nutzbarer RAM/Platte und Netzwerkbedingungen
 im Testbericht festhalten. Drei Konten und ungefähr 20 GB synthetische Dateien,
@@ -2025,7 +2419,7 @@ Bereinigungs-/Statistikjobs; Zeitfristen zusätzlich mit kontrollierter Uhr test
 
 Wenn diese Ziele nicht erfüllt sind, nennt der Bericht Engpass, Messwerte und
 mögliche Abhilfe. Mehr RAM/Platte darf als notwendige Empfehlung erscheinen;
-2-GB-Unterstützung darf nicht ohne Nachweis beworben werden. Keine heimliche
+die 2-GB-Auswahl darf nicht ohne Nachweis beworben werden. Keine heimliche
 Reduktion des Funktionsumfangs oder der vorgeschriebenen Sicherheitsregeln.
 
 ## 21. Datenmodell und interne Schnittstellen
@@ -2038,10 +2432,10 @@ Migrationen und begrenzte Indizes. Dateipfade sind keine frei wählbaren Primär
 | Speicher | Mindestobjekte/Felder |
 |---|---|
 | Je Verwaltung separat | credential(id, password_hash, must_change, totp_secret_protected, last_accepted_step, credential_version), recovery_code(credential_id, verifier, consumed_at), schema_version |
-| Betrieb | setting, job(id, kind, component, state, progress, safe_error_code, timestamps), event(code, component, severity, first_seen, last_seen, count, resolved), metric_minute, reputation_result, backup_manifest, release_state(installed_version, installed_manifest_sha256, highest_authenticated_version, highest_manifest_sha256), rootgeschützter Release-Public-Key und Fingerprint |
-| Mail | domain(id, name, is_primary, accepting, verified, target_protected, target_verified, created_at, status), alias(id, domain_id, localpart, blocked, created_at, last_incoming, forwarded_count, reply_count), contact(alias_id, token_verifier, original_address_protected, expires_at), kurze Zustelljobs |
+| Betrieb | setting, job(id, kind, component, state, progress, safe_error_code, timestamps), event(code, component, severity, first_seen, last_seen, count, resolved), metric_minute, reputation_result, vuln_result(component, ecosystem, version, state, ids, severity, checked_at), backup_manifest, last_full_backup_at, release_state(installed_version, installed_manifest_sha256, highest_authenticated_version, highest_manifest_sha256), release_candidate(version, manifest_sha256, first_authenticated_at, scheduled_at), notification(event_code, last_sent_at, recipient_state), rootgeschützter Release-Public-Key und Fingerprint |
+| Mail | domain(id, name, is_primary, accepting, catchall_enabled, verified, target_protected, target_verified, created_at, status), alias(id, domain_id, localpart, origin, blocked, created_at, last_incoming, forwarded_count, reply_count), contact(alias_id, token_verifier, original_address_protected, expires_at), smtp_check(direction, state, checked_at), spam_counter(kind, day, count), kurze Zustelljobs |
 | VPN | peer(id, name, public_key, tunnel_addresses, mode, created_at, expires_at, revoked_at, last_handshake), traffic_hour(peer_id, hour_utc, rx_bytes, tx_bytes, quality), dns_bucket, filter_source, resolver |
-| Etherpadintegration | pad_meta(pad_id, last_edit_at, expires_at), pad_month_count(pad_id, berlin_month, count); eigentliche Inhalte/Revisionen im unterstützten Etherpad-Backend |
+| Etherpadintegration | pad_meta(pad_id, created_at, last_edit_at, expires_at, locked_at), pad_month_count(pad_id, berlin_month, count); eigentliche Inhalte/Revisionen im unterstützten Etherpad-Backend |
 
 Keine persistenten Tabellen für Sessions, Rate-Limits mit öffentlichen IPs,
 Client-Endpointverläufe, einzelne DNS-Abfragen oder einzelne Webaufrufe. Keine
@@ -2057,8 +2451,8 @@ Maximalgrößen. Keine uneingeschränkten SQL-, Dateisystem- oder Shell-APIs.
 
 | Host | Lesende Funktionen | Zustandsänderungen |
 |---|---|---|
-| admin | status, metrics, components, events, jobs, backup manifests, reputation | selftest job, update job, backup job, restore job, sichere Produktsettings |
-| mail | domains, DNS-Prüfstatus, aliases, aggregate statistics | Domain hinzufügen/verifizieren/entfernen (Hauptdomain nicht entfernbar), Annahme aktivieren/deaktivieren, Ziel bestätigen/wechseln, Alias sperren/entsperren, DNS-Prüfung anfordern |
+| admin | status, metrics, components, events, jobs, backup manifests, reputation, Lückenabgleich, gefundene Freigaben mit Termin, Benachrichtigungen, Padsuche nach exaktem Namen | selftest job, update job (auch sofortige U1-Installation), backup job, restore job, Pad sperren/entsperren/löschen, Komponenten wählen/abwählen, U1-Verzögerung, Benachrichtigungsempfänger und -arten, Frist der Backup-Erinnerung, Lückenabgleich an/aus, sichere Produktsettings |
+| mail | domains, DNS-Prüfstatus, Port-25-Status, aliases, aggregate statistics | Domain hinzufügen/verifizieren/entfernen (Hauptdomain nicht entfernbar), Annahme aktivieren/deaktivieren, Catchall an/aus, Ziel bestätigen/wechseln, Alias anlegen, Alias sperren/entsperren, nie benutzten Alias löschen, DNS-Prüfung anfordern, Port-25-Prüfung und Prüfadresse für eingehende Erreichbarkeit anfordern |
 | vpn | peers, traffic, DNS totals, lists/resolvers, Anleitungen | Peer anlegen/widerrufen/befristen/Modus wechseln, Listen/Resolver ändern, kontrolliert aktualisieren |
 | Alle drei | eigener begrenzter Login-/Einrichtungs-/Sitzungsstatus | login, logout, Erstwechsel, TOTP-Einrichtung/-Ersetzung, Codeersetzung; nie fremde Credentials lesen |
 
@@ -2089,8 +2483,10 @@ die Arbeitspakete vergeben.
 
 ### 22.1 Arbeitsweise je Stufe
 
-Vor jeder Umsetzung die vollständige SPEC.md, geltende Repository-Anweisungen und
-den Implementierungsstand lesen. Upstream-Versionen, Sicherheitsmeldungen und
+Vor jeder Umsetzung Abschnitt 0 (Kernregeln) und die der Stufe zugeordneten
+Abschnitte (Tabelle in Abschnitt 22.2) vollständig lesen, außerdem geltende
+Repository-Anweisungen und den Implementierungsstand. Berührt eine Aufgabe weitere
+Abschnitte, werden auch diese vollständig gelesen. Upstream-Versionen, Sicherheitsmeldungen und
 Schnittstellen anhand der Primärquellen (Abschnitt 25) prüfen. Je Stufe:
 
 1. Relevante Anforderungen und Abhängigkeiten bestimmen; kritische Schnittstellen
@@ -2102,29 +2498,80 @@ Schnittstellen anhand der Primärquellen (Abschnitt 25) prüfen. Je Stufe:
    Update-/Restorewege prüfen. Ergebnis und Grenzen ehrlich dokumentieren.
 5. SPEC.md, README.md, DEPENDENCIES.md, Optionslisten und Releaseinformationen
    zusammen mit dem tatsächlichen Softwarestand konsistent halten. SPEC.md,
-   PROMPT.md und README.md werden nach jeder Änderung nach Abschnitt 24.1 auf die
-   aktuelle Fassung gebracht. Bei Widerspruch zwischen PROMPT.md und SPEC.md gilt SPEC.md.
+   PROMPT.md und README.md werden nach Abschnitt 24.1 auf die aktuelle Fassung
+   gebracht, im Rahmen der Änderungsrechte unten. Bei Widerspruch zwischen
+   PROMPT.md und SPEC.md gilt SPEC.md.
 6. Kleine nachvollziehbare Commits erstellen; bestandene Prüfungen, offene
    Anforderungen und nächste Stufe konkret benennen.
+7. Nach Abschluss der Stufe anhalten und den Stufenbericht vorlegen.
+
+Änderungsrechte an SPEC.md, PROMPT.md und README.md: Eigenständig ändert der
+Entwickleragent nur Statusangaben (Stand, Implementierungsstatus, erreichte
+Nachweise), gemessene Werte, konkret gewählte Versionen und Abhängigkeitslisten.
+Jede Änderung an Anforderungen (MUSS/SOLL/KANN), Grenzwerten und Budgets, Umfang,
+Tests, Abläufen oder sonstigen Vorgaben legt er dem Herausgeber zuerst als Vorschlag
+mit Begründung, Optionen und Empfehlung vor und arbeitet sie erst nach dessen
+Zustimmung ein. Wo diese Spezifikation „nach Messung anpassen“ oder „S0 korrigiert“
+sagt, liefert er die Messung und einen solchen Vorschlag.
+
+Stufenbericht und Haltepunkt: Nach jeder Stufe S0 bis S9 hält der Entwickleragent
+an und legt einen Bericht vor: erreichter Umfang, Testnachweise mit Ergebnis,
+Abweichungen von der Spezifikation, offene Produktfragen mit Optionen,
+Änderungsvorschläge an SPEC.md, PROMPT.md oder README.md und Plan der nächsten
+Stufe. Die nächste Stufe beginnt erst nach Zustimmung des Herausgebers. Nach S9
+gehört dazu die vorbereitete Befehlsfolge nach Abschnitt 26.
 
 Routineentscheidungen innerhalb dieser Vorgaben trifft der Entwickleragent selbst.
-Nur bei fehlenden unverzichtbaren Eingaben oder einer notwendigen
-Produktentscheidung fragt er gezielt beim Herausgeber nach.
+Bei fehlenden unverzichtbaren Eingaben oder einer notwendigen Produktentscheidung
+fragt er auch innerhalb einer Stufe gezielt beim Herausgeber nach.
 
 ### 22.2 Stufen
 
 | Stufe | Abgegrenztes Ergebnis | Eintritt/Abnahme |
 |---|---|---|
-| S0 – Machbarkeit und Freigabematrix | Konkrete Upstream-Versionen/Lizenzen, Gesamtlizenz und Lizenzpflichten je ausgeliefertem Programm; Sicherheits-/Datenplan; geprüfte SSHSIG-Freigabe, Komponentenrahmen und Bezugsweg je externer Komponente, Versionsparser und Releasewerkzeuge; Hooks, Speicherverfahren und Ressourcenmessung | Nachweise für SSHSIG-Prüfung, Komponentenrahmen und Upstream-Authentifizierung je Bezugsweg, große vX.Y-Werte, Nextcloud-Erstwechsel/Passwortspeicherung, DNS-Zähler ohne Querylogs, Tor-DNS, Mail-Zustellstatus, sieben Listen und hartes Plattenbudget |
-| S1 – Sicherer Basishost | Verbindliche Vorprüfung, Installer, SSH, Firewall, HTTPS, Dienstkonten, Broker, Rohlogvermeidung und Autostart | Falsches DNS, gesperrter Port 25, fehlende Werkzeuge/Ressourcen und nicht prüfbare öffentliche Pfade verursachen Abbruch vor dauerhaften Änderungen; erfolgreiche Installation, Wiederholung, Sandbox-Negativtests und Reboot |
-| S2 – Eigene Verwaltung | Drei getrennte Anmeldedomänen, Erstwechsel, TOTP/Codes, sichere Sitzungen, Dark-Mode-Grundoberfläche, Startseite und typisierte Ereignisse | Parallele Codeverwendung, Sitzungs-/CSRF-/Objektrechte und Sperrzustände geprüft; keine zweite Oberfläche umgeht den Faktor einer anderen |
-| S3 – Betrieb und Sicherungsgrundlage | Jobengine, Speicherautomat, Metriken, Selbsttests, tägliche Updatepipeline für signierte U1- und rahmengebundene U2-Updates, kleine Backups und Restoregrundlage | SSH-Signatur-/Hash-/Versionsfehler blockieren U1, Upstream-Signatur-/Quellen-/Rahmenfehler blockieren U2; ENOSPC-, Inoden-, Update-, Reboot- und Backupabbrüche; kleiner frischer Restore |
-| S4 – Nextcloud | Konten, Notes, Erstwechsel, TOTP-Pflicht, Freigaberegeln, Föderation aus, keine reversible Passwortkopie/Client-IP-Daten, Papierkorb aus, harte Speichergrenze | Web und WebDAV/API bis Erstwechsel und TOTP-Einrichtung gesperrt; Freigabe- und Föderationsregeln auch per API durchgesetzt; 20-GB-Dateiprofil, parallele Uploads und kleine freie Reserve getestet; komponentenspezifischer Backup-/Updateadapter |
-| S5 – Etherpad | Öffentlicher Editor und Startseite, Erklärungstext, Fristplugin, Zähler, Limits | Gleichzeitige Bearbeitung; Monats-/Sommerzeit-/Ablauftests; abgelaufene offene Pads gesperrt; vollständige Revisionenbereinigung und Backupintegration |
+| S0 – Machbarkeit und Freigabematrix | Konkrete Upstream-Versionen/Lizenzen, Gesamtlizenz und Lizenzpflichten je ausgeliefertem Programm; Sicherheits-/Datenplan; geprüfte SSHSIG-Freigabe, Komponentenrahmen und Bezugsweg je externer Komponente, Versionsparser, Releasewerkzeuge mit Testbuild-Prüfung; Hooks, Speicherverfahren und Ressourcenmessung | Nachweise für SSHSIG-Prüfung, Testbuild-Trennung, Komponentenrahmen und Upstream-Authentifizierung je Bezugsweg, große vX.Y-Werte, Nextcloud-Erstwechsel/Passwortspeicherung/getrennte Linkpasswortlänge/Außenkontakte, DNS-Zähler ohne Querylogs, Tor-DNS, Mail-Zustellstatus, Sperrlisten-Nutzungsbedingungen, sieben Listen, RAM-Bedarf für 4 GB und 2 GB und hartes Plattenbudget |
+| S1 – Sicherer Basishost | Verbindliche Vorprüfung, Startskript, Installer, SSH, Firewall, HTTPS, lokaler Resolver und NTS, Dienstkonten, Broker, Rohlogvermeidung und Autostart | Falsches DNS, fehlende Werkzeuge/Ressourcen und nicht prüfbare öffentliche Pfade verursachen Abbruch vor dauerhaften Änderungen; Port-25-Problem erzeugt nur Warnung; erfolgreiche Installation, Wiederholung, Sandbox-Negativtests und Reboot |
+| S2 – Eigene Verwaltung | Drei getrennte Anmeldedomänen, Erstwechsel, TOTP/Codes, Root-Notfallbefehl, sichere Sitzungen, Loginschutz mit /64-Bündelung und VPN-Kontingent, Dark-Mode-Grundoberfläche, Startseite und typisierte Ereignisse | Parallele Codeverwendung, Sitzungs-/CSRF-/Objektrechte, Sperrzustände und Notfallzurücksetzung geprüft; keine zweite Oberfläche umgeht den Faktor einer anderen |
+| S3 – Betrieb und Sicherungsgrundlage | Jobengine, Speicherautomat, Metriken, Selbsttests, Benachrichtigungen, Live-Diagnose, tägliche Updatepipeline für signierte U1-Updates mit Verzögerung und rahmengebundene U2-Updates, Lückenabgleich, kleine Backups, Backup-Erinnerung und Restoregrundlage | SSH-Signatur-/Hash-/Versionsfehler blockieren U1, Upstream-Signatur-/Quellen-/Rahmenfehler blockieren U2; Verzögerungsregeln; ENOSPC-, Inoden-, Update-, Reboot- und Backupabbrüche; kleiner frischer Restore |
+| S4 – Nextcloud | Konten, Notes, Erstwechsel, TOTP-Pflicht, Freigaberegeln, Föderation aus, kein Mailversand, abgeschaltete Außenkontakte, keine reversible Passwortkopie/Client-IP-Daten, Papierkorb aus, harte Speichergrenze | Web und WebDAV/API bis Erstwechsel und TOTP-Einrichtung gesperrt; Freigabe- und Föderationsregeln auch per API durchgesetzt; 20-GB-Dateiprofil, parallele Uploads und kleine freie Reserve getestet; komponentenspezifischer Backup-/Updateadapter |
+| S5 – Etherpad | Öffentlicher Editor und Startseite, Erklärungstext, Fristplugin mit 24-Stunden-Frist für unbearbeitete Pads, Sperren/Löschen durch den Admin, Abwahl mit Löschung, Zähler, Limits | Gleichzeitige Bearbeitung; Monats-/Sommerzeit-/Ablauftests; abgelaufene und gesperrte offene Pads gesperrt; vollständige Revisionenbereinigung und Backupintegration |
 | S6 – WireGuard und DNS | Geräte, Schlüssel, Ablauf/Widerruf, voller Dual-Stack-Tunnel, Blocklisten/DoH/Cache, Statistik und Anleitungen | Kein offener Resolver; Spoofing/Peerzugriff gesperrt; Listenfehler behalten Altstand; DNS-Fallback und Statistikformeln; Datenhaltung/Restart/Ablauf geprüft |
 | S7 – Tor-Modus | Isolierter per-Peer-Torpfad mit geschlossenem Fehlerverhalten | Paketbeobachtung beweist keine direkten Nutzdaten-/DNS-/IPv6-Wege bei allen Ausfall- und Umschalttests; normale Peers bleiben funktionsfähig |
-| S8 – Mail-Relay | Verifizierte Domains/Ziele, Catchall, Antwortzuordnung, Sperren, Summen, TLS und Queuegrenzen | Kontrollierte Gegenstellen und echter bestätigter Zielanbieter; keine Spoof-/Open-Relay-Wege; 90-Tage-Ablauf, gemischte Empfänger, Queue-/TLS-Fehler, richtige Zählung und Restoreadapter |
-| S9 – Gesamtprodukt v0.1 | Vollständiger Backup-/Restoreweg, Installer mit zwingender Vorprüfung, sämtliche U1- und U2-Updatewege, Last-/Ausfallabnahme und kopierbarer Veröffentlichungsablauf | Frischer Restore, echter signierter Gesamtupdatepfad, 24-Stunden-Referenzlast auf 1 vCPU/2 GB/40 GB; alle Muss-Tests, Dokumentation und geprüfte Signier-/GitHub-Befehle für v0.1 vollständig |
+| S8 – Mail-Relay | Verifizierte Domains/Ziele, abschaltbares Catchall und manuelle Aliase, Basisprüfung gegen Spam, Port-25-Nachweis mit Prüfadresse, Antwortzuordnung, Sperren, Summen, TLS und Queuegrenzen; erste Cloud-VMs | Kontrollierte Gegenstellen und echter bestätigter Zielanbieter; keine Spoof-/Open-Relay-Wege; 90-Tage-Ablauf, gemischte Empfänger, Queue-/TLS-Fehler, Spamprüfung, richtige Zählung und Restoreadapter |
+| S9 – Gesamtprodukt v0.1 | Vollständiger Backup-/Restoreweg, Installer mit zwingender Vorprüfung, sämtliche U1- und U2-Updatewege, Last-/Ausfallabnahme und kopierbarer Veröffentlichungsablauf | Frischer Restore, signierter Gesamtupdatepfad mit Testbuilds, 24-Stunden-Referenzlast auf der Standardreferenz (ungefähr 2 vCPU/4 GB/40 GB) und Nachweis der 2-GB-Auswahl; alle Muss-Tests, Dokumentation und geprüfte Signier-/GitHub-Befehle für v0.1 vollständig; echt signierte v0.1 vor Veröffentlichung aus lokalen Dateien auf frischer VM abgenommen |
+
+Lesezuordnung je Stufe (zusätzlich immer Abschnitt 0 und die jeweils betroffenen
+Tests aus Abschnitt 23):
+
+| Stufe | Vollständig zu lesende Abschnitte |
+|---|---|
+| S0 | 1–5, 8, 18, 20, 22, 25, 26 |
+| S1 | 2, 3, 5, 6, 8, 9, 19, 21, 24 |
+| S2 | 3.4, 5.2, 7, 8, 10.1, 16.1, 21 |
+| S3 | 5.6, 5.7, 8, 16, 17, 18, 19, 21 |
+| S4 | 7, 8, 10, 17, 18.3, 19 |
+| S5 | 3.3.1, 7.4, 7.5, 8, 11, 17, 19 |
+| S6 | 6, 8, 12, 13 |
+| S7 | 6, 12.2, 13.2, 14 |
+| S8 | 6, 8, 9.2, 15, 16.4, 17 |
+| S9 | Gesamte Spezifikation |
+
+### 22.3 Testumgebung und Handgriffe des Herausgebers
+
+Bis einschließlich S7 entwickelt und prüft der Entwickleragent auf lokalen VMs mit
+den Eckwerten der Referenz (Abschnitt 20.2), lokaler Test-DNS-Zone, lokalen
+Mailgegenstellen und Testbuilds (Abschnitt 5.7). Ab S8 kommen echte Cloud-VMs bei
+Hetzner und einem zweiten Anbieter oder einer generischen KVM-VM, eine Testdomain,
+die Port-25-Freigabe und ein Posteo-Testpostfach hinzu.
+
+Diese Ressourcen legt der Herausgeber vollständig selbst an und bedient sie selbst.
+Der Entwickleragent erhält keine API-Tokens, Passwörter oder Kontozugänge dafür. Er
+liefert vor jeder Stufe, die Cloud-Ressourcen braucht, eine Liste der nötigen
+Ressourcen und für jede VM-Erstellung, DNS-Änderung, Fehlerinjektion und
+Posteo-Aktion eine Schritt-für-Schritt-Anleitung mit kopierbaren Befehlen;
+Fehlerinjektionen für T29 bündelt er, um Handgriffe zu sparen. Ob der Agent per SSH
+auf eine Test-VM zugreift, entscheidet der Herausgeber je Stufe; ohne Zugang führt
+der Herausgeber die vorbereiteten Befehle selbst aus und meldet die Ausgabe zurück.
 
 ## 23. Verbindlicher Testkatalog
 
@@ -2135,33 +2582,37 @@ Produktentscheidung fragt er gezielt beim Herausgeber nach.
 | T03 | Je Komponente Crash/Stop/RAM-Limit auslösen; andere Fachkomponenten bleiben erreichbar; Reboot stellt sichere Abhängigkeiten wieder her |
 | T04 | Initialkennwort nur einmal ausgegeben, Wiederholungsinstallation rotiert nichts; Erstwechsel und 20-Zeichen-Prüfung auch per API/WebDAV; keine wiederherstellbare Anmeldepasswortkopie |
 | T05 | TOTP-Einrichtung abgebrochen/bestätigt; Replay, Zeitfenster, konkurrierender Verbrauch desselben Wiederherstellungscodes und Ersetzung aller Codes; keine Passwort-only-Verwaltung nach Faktorentfernung |
-| T06 | Eindeutige synthetische IPv4/IPv6-, User-Agent-, Query-/Secret-Marker bei Erfolg, Fehler, Proxyabbruch, Mail und SSH einspeisen; nach Flush/Reboot alle persistenten DBs, WAL, Logs, Tempfiles und Backups auf verbotene betriebliche Speicherung prüfen; Nutzinhalte und erlaubte SMTP-Queue separat klassifizieren |
-| T07 | CSRF, Cross-Origin, Hostheader, IDOR, SSRF/Redirect/Rebinding, Path-/Archiv-/Symlink-Traversal, Shellmetazeichen, falsche Typen, übergroße Bodies und fremde Socket-UID prüfen; keine fremde Komponente oder Rootoperation erreichbar |
-| T08 | U1-Updates sowie Debian- und Nextcloud-Updates (U2) jeweils mit vollständigem Erfolg, ungültiger Herausgeber- bzw. Upstream-Signatur, sehr alter, aber gültiger Freigabe (wird installiert), Paket aus nicht erlaubter Quelle, Hauptversion außerhalb des Komponentenrahmens, unterbrochenem Download, fehlendem Platz, kaputter Migration und Reboot prüfen; kein behaupteter Checkpoint ohne sicheren Rückweg |
+| T06 | Eindeutige synthetische IPv4/IPv6-, User-Agent-, Query-/Secret-Marker bei Erfolg, Fehler, Proxyabbruch, Mail und SSH einspeisen; nach Flush/Reboot alle persistenten DBs, WAL, Logs, Tempfiles und Backups auf verbotene betriebliche Speicherung prüfen; Nutzinhalte, erlaubte SMTP-Queue und die Ausnahmen aus Abschnitt 8.1 (Nextcloud-Gerätenamen, eigene Received-Zeile) separat klassifizieren; eine beendete Live-Diagnose hinterlässt keine Daten |
+| T07 | CSRF, Cross-Origin, Hostheader, IDOR, SSRF/Redirect/Rebinding, Path-/Archiv-/Symlink-Traversal, Shellmetazeichen, falsche Typen, übergroße Bodies und fremde Socket-UID prüfen; keine fremde Komponente oder Rootoperation erreichbar; IPv6-Versuche aus einem /64 teilen ein Kontingent; bei ausgeschöpftem öffentlichem Kontingent bleibt die Anmeldung über den WireGuard-Tunnel möglich, ohne Passwort- oder TOTP-Prüfung zu lockern |
+| T08 | U1-Updates sowie Debian- und Nextcloud-Updates (U2) jeweils mit vollständigem Erfolg, ungültiger Herausgeber- bzw. Upstream-Signatur, sehr alter, aber gültiger Freigabe (wird installiert), Paket aus nicht erlaubter Quelle, Hauptversion außerhalb des Komponentenrahmens, unterbrochenem Download, fehlendem Platz, kaputter Migration und Reboot prüfen; kein behaupteter Checkpoint ohne sicheren Rückweg; U1-Verzögerung ab erstem Sichten, höhere Freigabe in der Wartezeit ersetzt die ältere, 30-Tage-Obergrenze, gefälschte Veröffentlichungszeit verkürzt nichts, manuelle Sofortinstallation, Neuinstallation ohne Verzögerung; Installation aus lokalen Dateien mit denselben Prüfungen |
 | T09 | Alle Speicherstufen, schnelle parallele Uploads, Inodenmangel, Queue-/DB-WAL-Spitzen und Wiederanlauf prüfen; Nextcloud verbraucht nie die 4-GiB-Reserve durch eigene angenommene Writes |
 | T10 | hausmeister/Notes, sichere Erstanmeldung, Mindestlänge, deaktivierter Papierkorb und Versionen; Löschung verschwindet live, keine liegengebliebenen Uploadreste oder unbemerkten IP-Versuchstabellen |
-| T11 | Pad direkt neu öffnen, gemeinsam ändern, nur lesen, Ablauf mit Monatsende/Schaltjahr/Sommerzeit, gleichzeitig schreiben/löschen und Reboot; alle Inhalte/Revisionen entfernt, Frist nicht durch Lesen verlängert |
+| T11 | Pad direkt neu öffnen, gemeinsam ändern, nur lesen, Ablauf mit Monatsende/Schaltjahr/Sommerzeit, gleichzeitig schreiben/löschen und Reboot; alle Inhalte/Revisionen entfernt, Frist nicht durch Lesen verlängert; unbearbeitetes Pad nach 24 Stunden entfernt, erste echte Änderung setzt die Drei-Monats-Frist; Admin-Sperre wirkt sofort auch auf offene Editorverbindungen, gesperrter Name wird nicht neu angelegt, Entsperren stellt her; Admin-Löschung entfernt vollständig; beides nur mit frischer Bestätigung |
 | T12 | Monatswechsel, Nullwerte, Ranggleichstand und gelöschte Pads; korrekte Topliste ohne Besucherkennungen und ohne Links zu gelöschten Inhalten |
 | T13 | Clientkonfiguration/QR, IPv4/IPv6 sowie Server ohne IPv6 (IPv6 im Tunnel geschlossen gesperrt), Peeradressspoofing, Peer-zu-Peer, private Hostnetze, sofortiger Widerruf/Ablauf einschließlich bestehender Verbindungen und Zählerreset prüfen |
 | T14 | Alle Listenformate, unverfügbare/leere/manipulierte/zu große Quelle, atomarer Wechsel, DoH-Zertifikat-/Bootstrap-/Primär-/Fallbackfehler, Cachegültigkeit und alle Statistiknenner; kein persistenter Querylog |
 | T15 | Tor stoppen, Boot/reload/Moduswechsel/Conntrack/TCP/UDP/IPv6/DNS-Fehler verursachen; äußere Beobachtung zeigt keine direkten Tor-Peer-Nutzdaten; direkter DoH-Hostfallback ausgeschlossen |
 | T16 | Bekannte Torrent-Testmuster werden begrenzt; legitime kontrollierte Verbindungen bleiben nutzbar; Umgehungsgrenzen sind dokumentiert statt als bestandene Vollsperre bezeichnet |
-| T17 | Domain/TXT/Zielbestätigung, Catchall-Neuanlage, Aliasstatistik und gemischte gesperrte/erlaubte Empfänger; keine Mail an unbestätigtes fremdes Ziel, keine Sperr-Bounces; Hauptdomain nach Installation automatisch vorhanden, ohne Zielbestätigung/MX inaktiv, MX auf fremden Server erkannt, nicht entfernbar, deaktivierte Annahme lehnt ab, postmaster@/abuse@ immer zugestellt, interne Adressen unter mail.HAUPTDOMAIN kollidieren nicht mit Catchall |
+| T17 | Domain/TXT/Zielbestätigung, Catchall-Neuanlage, Aliasstatistik und gemischte gesperrte/erlaubte Empfänger; keine Mail an unbestätigtes fremdes Ziel, keine Sperr-Bounces; Hauptdomain nach Installation automatisch vorhanden, ohne Zielbestätigung/MX inaktiv, MX auf fremden Server erkannt, nicht entfernbar, deaktivierte Annahme lehnt ab, postmaster@/abuse@ immer zugestellt, interne Adressen unter mail.HAUPTDOMAIN kollidieren nicht mit Catchall; Catchall aus lehnt unbekannte Adressen ab, manuell angelegte Aliase funktionieren, nur nie benutzte Aliase löschbar, erreichte Aliasgrenze lehnt neue Adressen vorübergehend ab; Relay ohne Port-25-Nachweis inaktiv, Prüfadresse belegt eingehende Erreichbarkeit und verwirft den Inhalt; Basisprüfung: Sperrlistentreffer abgelehnt, Sperrlistenfehler weder Treffer noch Entwarnung, DMARC-Fehlschlag bei p=reject abgelehnt, keine Rückläufer, nur Summenzähler gespeichert |
 | T18 | Normaler Antwortweg plus falsches Zielpostfach, gefälschter From/Authentication-Results, erratener/abgelaufener Token, Aliaswechsel/Sperre und Schleife; keine private Routingadresse in den umgeschriebenen Identitätsheadern |
-| T19 | Eingehend DATA vor TLS und ausgehend unverschlüsseltes Ziel blockiert; verzögerte/abgebrochene finale SMTP-Bestätigung, Queuegrenze und 48-Stunden-Ablauf geprüft; Erfolgssummen nicht bei jedem Retry erhöht |
-| T20 | Kleine Sicherung läuft exakt ab; Fullstream von ungefähr 20 GB mit konstantem RAM-/Diskbudget; Abbruch/Timeout hebt Schreibsperren sicher auf; Entschlüsselung und Integritätsprüfung mit gesichertem Eigentümerschlüssel |
-| T21 | Frischer Restore aller Komponenten und bewusster Teilrestore; falscher Schlüssel, falsche Version, Archivbombe und Traversal zurückgewiesen; abgelaufene Daten/Peers nie öffentlich; nach Vorfall keine stille alte Berechtigung; Backup einer Instanz mit altem Release-Schlüssel lässt sich auf einer Neuinstallation mit neuem Schlüssel wiederherstellen, ohne dass der alte Schlüssel übernommen wird |
+| T19 | Eingehend DATA vor TLS und ausgehend unverschlüsseltes Ziel blockiert; Zielpostfach sowie DANE- und MTA-STS-Ziel mit ungültigem Zertifikat werden nicht beliefert, übrige Ziele verschlüsselt ohne Zertifikatsprüfung mit korrekter Statusanzeige; verzögerte/abgebrochene finale SMTP-Bestätigung, Queuegrenze und 48-Stunden-Ablauf geprüft; Erfolgssummen nicht bei jedem Retry erhöht |
+| T20 | Kleine Sicherung läuft exakt ab; Fullstream von ungefähr 20 GB mit konstantem RAM-/Diskbudget; Abbruch/Timeout hebt Schreibsperren sicher auf; Entschlüsselung und Integritätsprüfung mit gesichertem Eigentümerschlüssel; Backup-Erinnerung erscheint nach eingestellter Frist und verschwindet nach vollständig ausgeliefertem Vollbackup, ein abgebrochener Stream zählt nicht |
+| T21 | Frischer Restore aller Komponenten und bewusster Teilrestore; falscher Schlüssel, falsche Version, Archivbombe und Traversal zurückgewiesen; abgelaufene Daten/Peers nie öffentlich; nach Vorfall keine stille alte Berechtigung; die Verwaltungszugänge der frischen Installation gelten nach dem Restore, Sicherungen enthalten keine Zugangsdaten von admin/mail/vpn; Backup einer Instanz mit altem Release-Schlüssel lässt sich auf einer Neuinstallation mit neuem Schlüssel wiederherstellen, ohne dass der alte Schlüssel übernommen wird |
 | T22 | Browsernetzprüfung lädt ausschließlich eigene Assets; deutsche Texte/Datum/Berlin, responsive dunkle Oberfläche, Tastaturbedienung, ausreichender Kontrast und verständliche Farben/Zahlen |
 | T23 | CPU-/RAM-Gewichtung, fehlende Messtage, aktuelle Platte und 90-Tage-Ereignisdeduplizierung einschließlich vieler Wiederholungen; keine erfundene historische Abdeckung |
 | T24 | Listentreffer, echter Nichttreffer, Timeout, Zugangs-/Lizenz-/Resolverfehler getrennt; unerreichbare Quelle ergibt niemals grüne Entwarnung |
 | T25 | Frische README-Installation ohne Insiderwissen; alle Optionen und Abhängigkeiten nachvollziehbar; ausführbare Dokumentationsbeispiele enthalten keine echten Secrets; erster README-Teil ohne Fachbegriffe verständlich; SPEC.md, PROMPT.md und README.md entsprechen dem Release und enthalten nach Abschnitt 24.1 keine überholten oder als Verlauf nachgezeichneten Aussagen |
-| T26 | Vollprofil mit drei Konten/20 GB, sieben Listen, Mail/VPN/Tor und definierter Parallel-/Spitzenlast; Messbericht enthält Istwerte und begründete Unterstützung oder tatsächliche Blockade; zusätzlich RAM-Messung je Abwahl von Etherpad, DNS-Filterlisten und Tor-Modus; Ab- und Wiederanwahl jeder wählbaren Komponente ohne Datenverlust, Tor-Peers bleiben bei abgewähltem Tor gesperrt |
-| T27 | Gültige Herausgeber-SSHSIG akzeptieren; fehlende/fremde/manipulierte Signatur, falschen Namespace/Prinzipal, ausgetauschtes Artefakt, Schlüsselersatz vom Download, Rückstufung und Replay einer älteren Version ablehnen; alte gültige Freigabe ohne Ablaufprüfung akzeptieren und Altershinweis anzeigen; Signatur eines anderen Ed25519-Schlüssels mit Kommentar `diplomendstadium` ablehnen; signiertes Update, das einen zusätzlichen oder anderen Release-Schlüssel einführen will, ablehnen; Build-/Testabbruch bei abweichender Schlüsselkonstante; Manipulation am GitHub-Repository (geänderte Dateien, neue Quelle, fremder Upstream-Schlüssel im Repository statt im signierten Rahmen) führt zu keiner Installation; vor Ablehnung keine dauerhaften Änderungen |
+| T26 | Vollprofil mit drei Konten/20 GB, sieben Listen, Mail/VPN/Tor und definierter Parallel-/Spitzenlast auf der Standardreferenz; Messbericht enthält Istwerte und begründete Unterstützung oder tatsächliche Blockade; zusätzlich RAM-Messung je Abwahl von Etherpad, DNS-Filterlisten und Tor-Modus und Nachweis der 2-GB-Auswahl; Ab- und Wiederanwahl jeder wählbaren Komponente ohne unbestätigten Datenverlust: Etherpad-Abwahl löscht Pads erst nach Bestätigung, Wiederanwahl beginnt leer; Tor-Peers bleiben bei abgewähltem Tor gesperrt |
+| T27 | Gültige Herausgeber-SSHSIG akzeptieren; fehlende/fremde/manipulierte Signatur, falschen Namespace/Prinzipal, ausgetauschtes Artefakt, Schlüsselersatz vom Download, Rückstufung und Replay einer älteren Version ablehnen; alte gültige Freigabe ohne Ablaufprüfung akzeptieren und Altershinweis anzeigen; Signatur eines anderen Ed25519-Schlüssels mit Kommentar `diplomendstadium` ablehnen; signiertes Update, das einen zusätzlichen oder anderen Release-Schlüssel einführen will, ablehnen; Build-/Testabbruch bei abweichender Schlüsselkonstante; Manipulation am GitHub-Repository (geänderte Dateien, neue Quelle, fremder Upstream-Schlüssel im Repository statt im signierten Rahmen) führt zu keiner Installation; vor Ablehnung keine dauerhaften Änderungen; Releasebuild mit Testbuild-Schalter oder Testschlüssel bricht ab, Produktivinstanz lehnt Testbuild-Freigaben ab; eine Signatur im Namespace familienwoelkchen-bootstrap wird von der Instanz nie als Freigabesignatur akzeptiert; das Startskript lässt sich mit den README-Befehlen auf frischem Debian 13 prüfen und verweigert den Start bei abweichender Nutzlast |
 | T28 | v0.1 als erste Freigabe; numerische Reihenfolge v0.9/v0.10, v2.39/v2.100 und v2.999/v10.0 sowie Komponenten weit oberhalb 64 Bit korrekt; führende Nullen, dritte Komponente, Suffixe und gleiche Version mit anderem Manifest zurückweisen |
-| T29 | Für jede zwingende Vorprüfung einen Fehler injizieren: insbesondere Haupt-/Subdomain, falsches AAAA, Port 25 eingehend/ausgehend und fehlender externer Nachweis; sofortiger Abbruch mit Exitcode, präziser Hilfe und ohne produktive Pakete/Konten/Firewalländerungen; bereinigte Wiederholung besteht; Container-vServer und fehlendes WireGuard-Modul führen zum Abbruch; Server ohne IPv6 mit verbliebenem AAAA-Eintrag bricht ab, ohne AAAA besteht; fehlender oder falscher PTR erzeugt nur Warnung und dauerhaften Panelhinweis, der nach Korrektur verschwindet |
-| T30 | Vorbereitete Befehle erzeugen in isolierter Prüfumgebung exakt die versionierten Artefakte, verifizierbare SSHSIG-Datei und passenden signierten Tag; GitHub-Draft enthält die gebundenen Dateien unverändert; private Schlüssel werden nicht hochgeladen; der Veröffentlichungsablauf stoppt bei fehlender Prüfung und Instanzen lehnen ungültige Freigaben ab |
+| T29 | Für jede zwingende Vorprüfung einen Fehler injizieren: insbesondere Haupt-/Subdomain, falsches AAAA, fehlende Zertifikatsausstellung, nicht synchronisierte Uhr und ausgefallener lokaler Resolver; sofortiger Abbruch mit Exitcode, präziser Hilfe und ohne produktive Pakete/Konten/Firewalländerungen; bereinigte Wiederholung besteht; Port 25 eingehend oder ausgehend gesperrt erzeugt nur Warnung, Installation läuft weiter, Relay bleibt bis zum Nachweis inaktiv und wird danach aktiv; Container-vServer und fehlendes WireGuard-Modul führen zum Abbruch; Server ohne IPv6 mit verbliebenem AAAA-Eintrag bricht ab, ohne AAAA besteht; fehlender oder falscher PTR erzeugt nur Warnung und dauerhaften Panelhinweis, der nach Korrektur verschwindet |
+| T30 | Vorbereitete Befehle erzeugen in isolierter Prüfumgebung exakt die versionierten Artefakte einschließlich Startskript, Quellarchiv und SBOM, verifizierbare SSHSIG-Dateien für Manifest und Startskript und passenden signierten Tag; GitHub-Draft enthält die gebundenen Dateien unverändert; private Schlüssel werden nicht hochgeladen; der Veröffentlichungsablauf stoppt bei fehlender Prüfung und Instanzen lehnen ungültige Freigaben ab |
 | T31 | Erstinstallation, Restore sowie manuelles und automatisches U1-/U2-Update im Terminal verfolgen: Animation bewegt sich auch bei langen Schritten ohne Teilfortschritt, Balken und Prozentwert laufen nie rückwärts, verstrichene Zeit stimmt, Restzeit ist gekennzeichnet oder als unbekannt ausgewiesen; künstlich angehaltener Job lässt die Animation stehen und erzeugt den Hinweis ohne Rückmeldung, verlangsamter Schritt den Hinweis „dauert länger als erwartet“; schmales Terminal, ASCII-Fallback und nichtinteraktiver Aufruf mit strukturierten Ereignissen; keine Geheimnisse in der Ausgabe, Fehlerhilfe bleibt lesbar |
-| T32 | Nextcloud-Konto ohne TOTP kommt nach Erstwechsel nur zur TOTP-Einrichtung, WebDAV/API mit Kontopasswort allein abgewiesen, Login-Flow mit App-Passwort funktioniert; Backup-Codes, Faktorreset durch hausmeister mit Sitzungs-/App-Passwort-Widerruf und erzwungener Neueinrichtung; Linkfreigabe ohne Passwort, ohne Ablauf oder mit Ablauf nach mehr als 14 Tagen über Web und OCS-API abgelehnt, auch beim nachträglichen Ändern; Upload- und E-Mail-Links gleich behandelt; abgelaufener Link unbenutzbar; föderiertes Teilen eingehend/ausgehend und Lookup-Server-Kontakt ausgeschlossen; Selbsttest meldet manuell abgeschwächte Einstellung; Restore entfernt regelwidrige Links; Encryption- und E2E-App nicht aktiv |
+| T32 | Nextcloud-Konto ohne TOTP kommt nach Erstwechsel nur zur TOTP-Einrichtung, WebDAV/API mit Kontopasswort allein abgewiesen, Login-Flow mit App-Passwort funktioniert; Backup-Codes, Faktorreset durch hausmeister mit Sitzungs-/App-Passwort-Widerruf und erzwungener Neueinrichtung; Linkfreigabe ohne Passwort, ohne Ablauf oder mit Ablauf nach mehr als 14 Tagen über Web und OCS-API abgelehnt, auch beim nachträglichen Ändern; Upload-Links gleich behandelt; Linkpasswort mit eigener Mindestlänge, Kontopasswort weiter mit 20 Zeichen; abgelaufener Link unbenutzbar; föderiertes Teilen eingehend/ausgehend und Lookup-Server-Kontakt ausgeschlossen; kein Mailversand, sharebymail und „Passwort vergessen“ inaktiv; abgeschaltete Außenkontakte ohne Verbindung nach außen; Root-Notfallbefehl setzt hausmeister zurück; Selbsttest meldet manuell abgeschwächte Einstellung; Restore entfernt regelwidrige Links; Encryption- und E2E-App nicht aktiv |
+| T33 | Jedes benachrichtigungspflichtige Ereignis erzeugt höchstens eine Mail je Tag an die bestätigte Adresse mit Code und Abhilfe, ohne Nutzerdaten oder Geheimnisse; Zusammenfassung mehrerer Ereignisse; abschaltbare Hinweisarten abschaltbar, Sicherheitsereignisse nicht; gestörter Mailweg wird im Panel angezeigt |
+| T34 | unbound löst rekursiv mit DNSSEC-Validierung, nur über Loopback, ohne Querylog; manipulierte DNSSEC-Antwort abgelehnt; Ausfall führt zu Fehlern ohne Ausweichen auf fremde Resolver; DNS-Filter der Peers nutzt unbound nicht; chrony synchronisiert nur über NTS, unauthentisiertes NTP und gefälschte Zeitquelle werden nicht übernommen |
+| T35 | account-reset für admin, mail, vpn und nextcloud-hausmeister nur als Root interaktiv mit Bestätigung; altes Passwort, TOTP, Codes und Sitzungen ungültig, Erstwechsel und TOTP-Einrichtung erzwungen, Ereignis und Benachrichtigung erzeugt; kein Web-, API- oder Brokerweg; diagnose streamt nur an Root, speichert nichts, endet spätestens nach 60 Minuten und wird im Panel angezeigt |
+| T36 | Lückenabgleich mit osv.dev überträgt nur Ökosystem, Name und Version; Treffer, Nichttreffer, Zeitüberschreitung und Fehlerantwort getrennt; Fehler nie als Entwarnung; Fund erzeugt Handlungsbedarf und Benachrichtigung; abgeschalteter Abgleich zeigt „nicht geprüft“ |
 
 Datenschutztests können nur die untersuchten Pfade und Versionen nachweisen;
 zusätzlich sind Konfiguration und Datenmodell zu prüfen. Ein einfaches Suchen nach
@@ -2176,9 +2627,10 @@ wen es gedacht ist, welche Grenzen es hat und wie weit die Entwicklung ist. Der
 zweite Teil erklärt Betreibern Installation und Nutzung ausführlich und Schritt
 für Schritt: Voraussetzungen und zwingende Abbruchprüfungen, konkrete
 DNS-/Port-25-Hilfe, SSH-Zugang, den Release-Public-Key mit Fingerprint aus
-Abschnitt 5.6 und dessen unabhängigen Abgleich, die Signaturprüfung des Installers
-vor seiner Ausführung, Optionen, ersten Login, TOTP, täglichen Betrieb,
-Signaturstatus, Sicherung und Restore. Alle Optionen, Defaults und Auswirkungen
+Abschnitt 5.6 und dessen unabhängigen Abgleich, die Prüfung des signierten
+Startskripts vor seiner Ausführung mit jedem Befehl (Abschnitt 5.8), Optionen,
+ersten Login, TOTP, Root-Notfallbefehl, täglichen Betrieb, Benachrichtigungen,
+U1-Verzögerung, Signaturstatus, Lückenabgleich mit osv.dev, Sicherung und Restore. Alle Optionen, Defaults und Auswirkungen
 aus einer mit der Implementierung synchron gehaltenen Liste dokumentieren.
 Solange es keine installierbare Freigabe gibt, sagt der zweite Teil das klar.
 
@@ -2197,8 +2649,9 @@ veröffentlicht. Die erste fertige Softwarefreigabe heißt v0.1.
 Die Hardwareunterstützung, einzelne Sicherheitsnachweise und rechtliche
 Betreiberpflichten sind getrennte Fragen. Kein automatisches Sicherheits- oder
 Rechtskonformitätssiegel. Ein prüfbarer Zustand ist keine Garantie allgemeiner
-Angriffsfreiheit. Grenzen von SMTP-TLS, Torrent-Erkennung, fremdem DoH, Tor-UDP
-und externen Kopien in einfacher Sprache erklären.
+Angriffsfreiheit. Grenzen von SMTP-TLS, Torrent-Erkennung, fremdem DoH, Tor-UDP,
+externen Kopien, sofort endgültigem Löschen in Nextcloud und fehlenden
+Push-Benachrichtigungen der Nextcloud-Apps in einfacher Sprache erklären.
 
 ### 24.1 SPEC.md, PROMPT.md und README.md zeigen ausschließlich die aktuelle Fassung
 
@@ -2262,6 +2715,11 @@ ersetzt keine Prüfung der tatsächlich gepinnten Version.
 | TOTP | https://www.rfc-editor.org/rfc/rfc6238.html – interoperabler Standard |
 | Sicherungsverschlüsselung | https://github.com/FiloSottile/age – etabliertes Archivverschlüsselungsformat und Bibliothek |
 | Ressourcenbegrenzung | https://manpages.debian.org/trixie/systemd/systemd.resource-control.5.en.html – MemoryHigh/MemoryMax und cgroups |
+| Lokaler Resolver | https://unbound.docs.nlnetlabs.nl/ – rekursive Auflösung, DNSSEC-Validierung, QNAME-Minimierung und Cachegrenzen |
+| Zeit | https://chrony-project.org/documentation.html – NTS-Konfiguration und Quellenauswahl |
+| Postfix-TLS | https://www.postfix.org/TLS_README.html – Sicherheitsstufen encrypt, dane und secure sowie Richtlinien je Ziel |
+| Lückenabgleich | https://google.github.io/osv.dev/api/ – Abfrage-API, gebündelte Abfragen und Ökosystemnamen |
+| DNS-Sperrlisten für Mail | Nutzungsbedingungen der in S0 gewählten Listen (etwa Spamhaus); konkrete Seiten und Zugriffsdatum in S0 festhalten |
 | Liste L4 | https://github.com/chadmayfield/my-pihole-blocklists – seit 2021 archivierte Quelle, nicht als aktuell gepflegt ausgeben |
 | Listenrechte | https://github.com/StevenBlack/hosts, https://github.com/hagezi/dns-blocklists, https://adaway.org/hosts.txt, https://github.com/sjhgvr/oisd/blob/main/LICENSE und https://github.com/blocklistproject/Lists – Herkunft und jeweilige Datenlizenzen |
 
@@ -2286,20 +2744,33 @@ Der Agent erzeugt keine Schlüssel im Namen des Herausgebers, fordert niemals de
 Private-Key oder Passphrase an und behauptet keine Signierung oder Veröffentlichung,
 die der Herausgeber nicht selbst durchgeführt hat.
 
+Herausgeber-Checkliste, die der Agent mit jeder Befehlsvorlage wiederholt:
+
+- Eine passphrasegeschützte Offline-Kopie des privaten Release-Schlüssels liegt
+  getrennt vom Signierrechner, etwa auf einem USB-Stick an einem sicheren Ort; ihre
+  Lesbarkeit wird gelegentlich geprüft.
+- Signiert wird nur auf dem eigenen Signierrechner; der private Schlüssel gelangt nie
+  auf Server, Repository, CI oder in eine Weboberfläche.
+- Vor dem Veröffentlichen ist die echt signierte Freigabe auf einer frischen VM aus
+  den lokalen Dateien abgenommen (Abschnitt 26.3).
+
 `tools/release` ist ein zu implementierendes lokales Entwicklerwerkzeug. Es ist
 kein Programm auf dem Produktiv-vServer. Es muss mindestens die Unterbefehle
 `prepare`, `verify` und `verify-published` liefern. `prepare` verlangt einen
 sauberen Repositoryzustand, eine zulässige noch nicht veröffentlichte Version,
 einen konkreten geprüften Commit und einen öffentlichen Signierschlüssel, dessen
 Typ und Schlüsselbytes exakt dem Release-Schlüssel aus Abschnitt 5.6 entsprechen;
-bei Abweichung bricht es ab.
-Es erstellt ohne automatische Signierung die getesteten Dateien und das endgültige
-Manifest. Bereits veröffentlichte Versionen oder vorhandene widersprüchliche
+bei Abweichung bricht es ab. Ebenso bricht es ab, wenn ein Artefakt als Testbuild
+gebaut ist oder eine andere Schlüsselkonstante enthält (Abschnitt 5.7).
+Es erstellt ohne automatische Signierung die getesteten Dateien, das Startskript mit
+eingebetteten Hashes, Quellarchiv, SBOM und das endgültige Manifest. Bereits veröffentlichte Versionen oder vorhandene widersprüchliche
 Artefakte werden nicht überschrieben.
 
 `prepare` erzeugt außerdem ausschließlich für lokale Prüfungen
-`allowed_signers.release` für Prinzipal/Namespace familienwoelkchen-release und
-`allowed_signers.git` mit dem konfigurierten Git-Tagger-Prinzipal und Namespace git.
+`allowed_signers.release` für Prinzipal/Namespace familienwoelkchen-release,
+`allowed_signers.bootstrap` für Prinzipal familienwoelkchen-release mit Namespace
+familienwoelkchen-bootstrap und `allowed_signers.git` mit dem konfigurierten
+Git-Tagger-Prinzipal und Namespace git.
 Private Signierschlüssel werden dafür nicht gelesen. Der Herausgeber prüft den
 angezeigten SHA256-Fingerprint gegen seinen eigenen Schlüssel. Lokale Prüfdateien
 sind keine automatisch vom Server zu übernehmende Vertrauenskonfiguration.
@@ -2354,11 +2825,28 @@ ssh-keygen -Y verify \
   -s "$FW_RELEASE_DIR/release.json.sig" \
   < "$FW_RELEASE_DIR/release.json"
 
+ssh-keygen -Y sign \
+  -f "$FW_SIGNING_KEY" \
+  -n familienwoelkchen-bootstrap \
+  "$FW_RELEASE_DIR/familienwoelkchen-install.sh"
+
+ssh-keygen -Y verify \
+  -f "$FW_RELEASE_DIR/allowed_signers.bootstrap" \
+  -I familienwoelkchen-release \
+  -n familienwoelkchen-bootstrap \
+  -s "$FW_RELEASE_DIR/familienwoelkchen-install.sh.sig" \
+  < "$FW_RELEASE_DIR/familienwoelkchen-install.sh"
+
 tools/release verify \
   --manifest "$FW_RELEASE_DIR/release.json" \
   --signature "$FW_RELEASE_DIR/release.json.sig" \
   --allowed-signers "$FW_RELEASE_DIR/allowed_signers.release" \
+  --bootstrap-allowed-signers "$FW_RELEASE_DIR/allowed_signers.bootstrap" \
   --artifact-dir "$FW_RELEASE_DIR"
+
+# Abnahme: Die Dateien aus "$FW_RELEASE_DIR" auf eine frische VM kopieren, das
+# Startskript nach README prüfen und die Installation aus lokalen Dateien
+# abnehmen (Abschnitt 26.3). Erst nach bestandener Abnahme weiter.
 
 git -c gpg.format=ssh -c user.signingkey="$FW_SIGNING_KEY" \
   tag -s "$FW_VERSION" "$FW_SOURCE_COMMIT" \
@@ -2379,7 +2867,11 @@ gh release create "$FW_VERSION" \
   --notes-file "$FW_RELEASE_DIR/RELEASE_NOTES.md" \
   "$FW_RELEASE_DIR/release.json" \
   "$FW_RELEASE_DIR/release.json.sig" \
-  "$FW_RELEASE_DIR/familienwoelkchen-${FW_VERSION}-linux-amd64.tar.zst" \
+  "$FW_RELEASE_DIR/familienwoelkchen-install.sh" \
+  "$FW_RELEASE_DIR/familienwoelkchen-install.sh.sig" \
+  "$FW_RELEASE_DIR/familienwoelkchen-${FW_VERSION}-linux-amd64.tar.gz" \
+  "$FW_RELEASE_DIR/familienwoelkchen-${FW_VERSION}-source.tar.gz" \
+  "$FW_RELEASE_DIR/sbom.json" \
   "$FW_RELEASE_DIR/DEPENDENCIES.md" \
   "$FW_RELEASE_DIR/LICENSE" \
   "$FW_RELEASE_DIR/README.md" \
@@ -2406,14 +2898,25 @@ Commit sein; kein unbemerkter Wechsel durch neue Arbeitsbaumänderungen.
 Tagprüfung erfolgt separat mit `git tag -v`; die für Instanzen maßgebliche
 Artefaktauthentifizierung bleibt die lokale SSHSIG-Prüfung des Manifests.
 
-Die vorbereitete Assetliste besteht aus Manifest, Signatur und genau den im
-Manifest gehashten Nutzlastdateien. Zusätzliche
+Die vorbereitete Assetliste besteht aus Manifest, dessen Signatur, der Signatur
+des Startskripts und genau den im Manifest gehashten Nutzlastdateien. Das
+Archivformat `.tar.gz` ist auf frischem Debian 13 ohne Zusatzpakete entpackbar;
+S0 darf ein anderes Format nur vorschlagen, wenn das ebenso gilt. Zusätzliche
 Architekturen oder notwendige Migrationsartefakte benötigen ihre konkreten
 verifizierten Dateinamen. Keine Wildcards, die Private-Keys, Hilfsdateien oder
 ungebundene Dateien hochladen. Der Public-Key wird nicht als austauschbarer
 Update-Vertrauensanker aus den Release-Assets übernommen.
 
 ### 26.3 Abschlussprüfung und Wiederholung
+
+Vor dem Tag und dem Upload nimmt der Herausgeber die echt signierte Freigabe ab: Er
+kopiert die lokal geprüften Dateien auf eine frische VM, prüft das Startskript nach
+README und installiert aus den lokalen Dateien. Der Agent liefert dafür die konkreten
+Befehle und die Prüfliste. Scheitert die Abnahme, wird die Freigabe nicht
+veröffentlicht: Die signierten Dateien werden gelöscht, die Abnahme-VM wird
+verworfen, und dieselbe Version darf mit korrigiertem Stand neu vorbereitet und
+signiert werden, solange sie nie veröffentlicht wurde. Nach der Veröffentlichung
+gilt die Unveränderlichkeit aus Abschnitt 5.5.
 
 Vor Veröffentlichung lädt `verify-published` die Draft-Dateien über den
 berechtigten GitHub-Zugang als Daten zurück, prüft Identität/Version/Commit,
