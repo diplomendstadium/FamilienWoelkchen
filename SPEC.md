@@ -234,7 +234,7 @@ Komponente gelten unverändert, solange sie gewählt ist.
 | A24 | Deutsch, Europe/Berlin, schlichter Dark Mode und keine externen Browserressourcen | S2–S9, T22 |
 | A25 | CPU-/RAM-Mittelwerte über sieben Tage, aktueller Plattenfüllstand, Statusblöcke und 90-Tage-Fehlerübersicht | S2/S3, T23 |
 | A26 | Täglicher konfigurierter Reputationscheck mit ehrlichen Ergebnissen einschließlich unbekannt/Fehler | S3/S8, T24 |
-| A27 | Einfaches deutsches README, vollständige Optionen, Versionen/Lizenzen; SPEC.md und PROMPT.md nach jeder Änderung ausschließlich in aktueller Fassung ohne nachgezeichneten Verlauf | Alle Stufen, T25 |
+| A27 | Zweiteiliges deutsches README (einfache Projektbeschreibung, ausführliche Betreiberanleitung), vollständige Optionen, Versionen/Lizenzen; SPEC.md, PROMPT.md und README.md nach jeder Änderung ausschließlich in aktueller Fassung ohne nachgezeichneten Verlauf | Alle Stufen, T25 |
 | A28 | Gemessene Eignung des Gesamtprofils auf der kleinen Referenzhardware; keine stillen Funktionseinsparungen | S0/S9, T26 |
 | A29 | Lokal verankerte Herausgeber-SSHSIG-Prüfung mit vollständiger Bindung aller FamilienWölkchen-Artefakte und des Komponentenrahmens; kein Signatur-Bypass; Fremdupdates nur aus im Rahmen erlaubten Quellen mit deren eigener Signaturprüfung | S0/S3/S9, T27 |
 | A30 | Erste Softwarefreigabe v0.1; vX.Y numerisch ohne feste Ganzzahlobergrenze, unveränderliche Releases | S0/S9, T28 |
@@ -2101,9 +2101,9 @@ Schnittstellen anhand der Primärquellen (Abschnitt 25) prüfen. Je Stufe:
 4. Frische Installation, fehlgeschlagene Vorprüfung, Wiederholung und relevante
    Update-/Restorewege prüfen. Ergebnis und Grenzen ehrlich dokumentieren.
 5. SPEC.md, README.md, DEPENDENCIES.md, Optionslisten und Releaseinformationen
-   zusammen mit dem tatsächlichen Softwarestand konsistent halten. SPEC.md und
-   PROMPT.md werden nach jeder Änderung nach Abschnitt 24.1 auf die aktuelle
-   Fassung gebracht. Bei Widerspruch zwischen PROMPT.md und SPEC.md gilt SPEC.md.
+   zusammen mit dem tatsächlichen Softwarestand konsistent halten. SPEC.md,
+   PROMPT.md und README.md werden nach jeder Änderung nach Abschnitt 24.1 auf die
+   aktuelle Fassung gebracht. Bei Widerspruch zwischen PROMPT.md und SPEC.md gilt SPEC.md.
 6. Kleine nachvollziehbare Commits erstellen; bestandene Prüfungen, offene
    Anforderungen und nächste Stufe konkret benennen.
 
@@ -2154,7 +2154,7 @@ Produktentscheidung fragt er gezielt beim Herausgeber nach.
 | T22 | Browsernetzprüfung lädt ausschließlich eigene Assets; deutsche Texte/Datum/Berlin, responsive dunkle Oberfläche, Tastaturbedienung, ausreichender Kontrast und verständliche Farben/Zahlen |
 | T23 | CPU-/RAM-Gewichtung, fehlende Messtage, aktuelle Platte und 90-Tage-Ereignisdeduplizierung einschließlich vieler Wiederholungen; keine erfundene historische Abdeckung |
 | T24 | Listentreffer, echter Nichttreffer, Timeout, Zugangs-/Lizenz-/Resolverfehler getrennt; unerreichbare Quelle ergibt niemals grüne Entwarnung |
-| T25 | Frische README-Installation ohne Insiderwissen; alle Optionen und Abhängigkeiten nachvollziehbar; ausführbare Dokumentationsbeispiele enthalten keine echten Secrets; SPEC.md und PROMPT.md entsprechen dem Release und enthalten nach Abschnitt 24.1 keine überholten oder als Verlauf nachgezeichneten Aussagen |
+| T25 | Frische README-Installation ohne Insiderwissen; alle Optionen und Abhängigkeiten nachvollziehbar; ausführbare Dokumentationsbeispiele enthalten keine echten Secrets; erster README-Teil ohne Fachbegriffe verständlich; SPEC.md, PROMPT.md und README.md entsprechen dem Release und enthalten nach Abschnitt 24.1 keine überholten oder als Verlauf nachgezeichneten Aussagen |
 | T26 | Vollprofil mit drei Konten/20 GB, sieben Listen, Mail/VPN/Tor und definierter Parallel-/Spitzenlast; Messbericht enthält Istwerte und begründete Unterstützung oder tatsächliche Blockade; zusätzlich RAM-Messung je Abwahl von Etherpad, DNS-Filterlisten und Tor-Modus; Ab- und Wiederanwahl jeder wählbaren Komponente ohne Datenverlust, Tor-Peers bleiben bei abgewähltem Tor gesperrt |
 | T27 | Gültige Herausgeber-SSHSIG akzeptieren; fehlende/fremde/manipulierte Signatur, falschen Namespace/Prinzipal, ausgetauschtes Artefakt, Schlüsselersatz vom Download, Rückstufung und Replay einer älteren Version ablehnen; alte gültige Freigabe ohne Ablaufprüfung akzeptieren und Altershinweis anzeigen; Signatur eines anderen Ed25519-Schlüssels mit Kommentar `diplomendstadium` ablehnen; signiertes Update, das einen zusätzlichen oder anderen Release-Schlüssel einführen will, ablehnen; Build-/Testabbruch bei abweichender Schlüsselkonstante; Manipulation am GitHub-Repository (geänderte Dateien, neue Quelle, fremder Upstream-Schlüssel im Repository statt im signierten Rahmen) führt zu keiner Installation; vor Ablehnung keine dauerhaften Änderungen |
 | T28 | v0.1 als erste Freigabe; numerische Reihenfolge v0.9/v0.10, v2.39/v2.100 und v2.999/v10.0 sowie Komponenten weit oberhalb 64 Bit korrekt; führende Nullen, dritte Komponente, Suffixe und gleiche Version mit anderem Manifest zurückweisen |
@@ -2170,13 +2170,17 @@ von codierter oder an anderer Stelle persistierter Information.
 
 ## 24. Dokumentation und Freigabe
 
-README beginnt mit einer einfachen Erklärung des Produkts. Anschließend
-Voraussetzungen und zwingende Abbruchprüfungen, konkrete DNS-/Port-25-Hilfe,
-SSH-Zugang, den Release-Public-Key mit Fingerprint aus Abschnitt 5.6 und dessen
-unabhängigen Abgleich, die Signaturprüfung des Installers vor seiner Ausführung,
-Optionen, ersten Login, TOTP, täglichen Betrieb, Signaturstatus, Sicherung und
-Restore Schritt für Schritt erläutern. Alle Optionen, Defaults und Auswirkungen
+README.md hat zwei Teile. Der erste Teil beschreibt das Projekt in einfacher,
+nichttechnischer Sprache für alle: was FamilienWölkchen ist, was es bietet, für
+wen es gedacht ist, welche Grenzen es hat und wie weit die Entwicklung ist. Der
+zweite Teil erklärt Betreibern Installation und Nutzung ausführlich und Schritt
+für Schritt: Voraussetzungen und zwingende Abbruchprüfungen, konkrete
+DNS-/Port-25-Hilfe, SSH-Zugang, den Release-Public-Key mit Fingerprint aus
+Abschnitt 5.6 und dessen unabhängigen Abgleich, die Signaturprüfung des Installers
+vor seiner Ausführung, Optionen, ersten Login, TOTP, täglichen Betrieb,
+Signaturstatus, Sicherung und Restore. Alle Optionen, Defaults und Auswirkungen
 aus einer mit der Implementierung synchron gehaltenen Liste dokumentieren.
+Solange es keine installierbare Freigabe gibt, sagt der zweite Teil das klar.
 
 SPEC.md beschreibt vollständig und eigenständig den aktuellen Produktplan und
 Entwicklungsstand: Anforderungen, Stufen, Schnittstellen, Grenzwerte, Datenschemata,
@@ -2196,17 +2200,18 @@ Rechtskonformitätssiegel. Ein prüfbarer Zustand ist keine Garantie allgemeiner
 Angriffsfreiheit. Grenzen von SMTP-TLS, Torrent-Erkennung, fremdem DoH, Tor-UDP
 und externen Kopien in einfacher Sprache erklären.
 
-### 24.1 SPEC.md und PROMPT.md zeigen ausschließlich die aktuelle Fassung
+### 24.1 SPEC.md, PROMPT.md und README.md zeigen ausschließlich die aktuelle Fassung
 
 Nach jeder Änderung an Produktplan oder Softwarestand – jeder Stufe, jedem Update,
-jeder Freigabe und jeder Planänderung durch den Herausgeber – werden SPEC.md und
-PROMPT.md im selben Arbeitsschritt aktualisiert, spätestens vor dem Commit, der
-die Änderung enthält. Danach beschreiben beide Dateien vollständig und
-ausschließlich den aktuellen Stand; Kopfangaben zu Stand und Implementierungsstatus
-werden mit angepasst.
+jeder Freigabe und jeder Planänderung durch den Herausgeber – werden SPEC.md,
+PROMPT.md und README.md im selben Arbeitsschritt aktualisiert, spätestens vor dem
+Commit, der die Änderung enthält. Danach beschreiben alle drei Dateien vollständig
+und ausschließlich den aktuellen Stand; Kopfangaben zu Stand und
+Implementierungsstatus werden mit angepasst. README.md folgt dabei dem
+zweiteiligen Aufbau aus Abschnitt 24.
 
 Überholte Aussagen werden entfernt oder durch die geltende Regel ersetzt, nicht
-nachgezeichnet. In SPEC.md und PROMPT.md stehen daher keine Änderungslisten,
+nachgezeichnet. In SPEC.md, PROMPT.md und README.md stehen daher keine Änderungslisten,
 Versionsvergleiche, durchgestrichenen oder als „alt“ markierten Passagen und keine
 Formulierungen wie „früher“, „neu“, „nicht mehr“ oder „geändert gegenüber“, sofern
 sie sich auf frühere Fassungen dieser Dokumente oder des Plans beziehen. Die

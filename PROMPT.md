@@ -19,8 +19,8 @@ Besonders wichtig und nie zu umgehen:
   (SPEC.md Abschnitt 26).
 - Eigener Code steht unter MIT; freie Komponenten jeder OSI-Lizenz sind erlaubt,
   ihre Lizenzpflichten werden erfüllt (SPEC.md Abschnitt 5.4).
-- Nach jeder Änderung SPEC.md und diese Datei so aktualisieren, dass sie
-  ausschließlich die aktuelle Fassung beschreiben, ohne überholte Aussagen
+- Nach jeder Änderung SPEC.md, README.md und diese Datei so aktualisieren, dass
+  sie ausschließlich die aktuelle Fassung beschreiben, ohne überholte Aussagen
   oder nachgezeichneten Verlauf (SPEC.md Abschnitt 24.1).
 
 ## Erster konkreter Implementierungsauftrag
