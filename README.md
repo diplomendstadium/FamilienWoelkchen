@@ -93,6 +93,13 @@ Geplante Voraussetzungen (Einzelheiten in [SPEC.md](SPEC.md), Abschnitte 2 und 9
 Die Installation prüft diese Voraussetzungen zuerst und bricht mit einer
 verständlichen Erklärung ab, wenn etwas Zwingendes fehlt; bei Port 25 warnt sie nur.
 
+Wenn die Installation Firewall oder SSH umstellt, bittet sie dich, ein **zweites
+Terminal** zu öffnen, dich dort neu per SSH anzumelden und
+`sudo familienwoelkchen install --ssh-bestaetigen` einzugeben. So ist bewiesen, dass
+du nach der Umstellung noch hineinkommst. Bestätigst du nicht innerhalb von
+9 Minuten (einstellbar 2 bis 30), nimmt der Server die Umstellung von selbst zurück,
+auch wenn die Verbindung abgebrochen ist.
+
 Geht der Zugang zu einer Verwaltungsseite verloren, etwa mit dem Handy samt
 Wiederherstellungscodes, setzt ein Befehl, den nur Root auf dem Server ausführen
 kann, den Zugang zurück. Einen Weg über die Webseite gibt es dafür bewusst nicht.

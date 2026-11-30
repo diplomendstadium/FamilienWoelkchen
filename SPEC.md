@@ -13,8 +13,9 @@ HTTPS über TLS-ALPN-01 mit HSTS, unbound mit DNSSEC und chrony mit NTS (6.1),
 Dienstkonten, der Systembroker mit fester Operationsliste, die Rohlogvermeidung
 (8.2) und der Autostart. Beschreibung von Freigabeformat und Startskript in
 [docs/freigabeformat.md](docs/freigabeformat.md), Dienstkonten und Rechte in
-[docs/s1/dienstkonten.md](docs/s1/dienstkonten.md). S2 beginnt nach Zustimmung des
-Herausgebers. Noch nichts auf einem vServer geprüft; es gibt keine Freigabe.
+[docs/s1/dienstkonten.md](docs/s1/dienstkonten.md). Die Vorschläge V1 bis V7 aus dem
+S1-Bericht sind übernommen. S2 (eigene Verwaltung) ist in Arbeit. Noch nichts auf
+einem vServer geprüft; es gibt keine Freigabe.
 
 ## 0. Kernregeln
 
@@ -762,7 +763,8 @@ sind drei unabhängige Betreiber, in S0 mit NTS geprüft: `ptbtime1.ptb.de` und
 `ptbtime2.ptb.de` (Physikalisch-Technische Bundesanstalt), `nts.netnod.se` (Netnod)
 und `time.cloudflare.com` (Cloudflare), jeweils mit der Option `nts`.
 Unauthentisiertes NTP ist kein Ausweichweg; eine nicht synchronisierte Uhr melden
-Vorprüfung und Selbsttest.
+Vorprüfung und Selbsttest. Weicht die Systemuhr vor der Installation mehr als
+1 Sekunde von der NTS-Zeit ab, bricht die Vorprüfung ab.
 
 ## 7. Anmeldung, Passwörter, TOTP und Sitzungen
 
@@ -1019,7 +1021,12 @@ und jede Nutzung erzeugt ein Ereignis ohne Inhalt. Es gibt keinen Webzugriff und
 keine Brokeroperation dafür.
 
 SSH-/PAM-Loginhistorien, wtmp, btmp, lastlog, Firewall-LOG/NFLOG, Paketcaptures,
-Proxy-Fehlerdateien und Crashdumps gehören zur Prüfung. Kein unverschlüsselter
+Proxy-Fehlerdateien und Crashdumps gehören zur Prüfung. Zulässig bleiben die
+Protokolle der Paketverwaltung (`/var/log/apt`, `/var/log/dpkg.log`,
+`/var/log/unattended-upgrades`); sie enthalten Paketnamen und -versionen, keine
+Verbindungs- oder Clientdaten. cloud-init schreibt nach Syslog, das nichts speichert;
+die bei jedem Start angelegte Datei `/var/log/cloud-init.log` bleibt leer, was der
+Selbsttest prüft. Kein unverschlüsselter
 Disk-Swap, keine Hibernation oder Core-Dumps. Falls überhaupt Swap benötigt wird,
 nur ein begrenzter RAM-basierter zram-Bereich und kein Auslagern auf persistenten
 Datenträger. Zram ist keine Erweiterung der tatsächlich vorhandenen RAM-Kapazität.
@@ -1078,7 +1085,13 @@ Mailempfang und -versand bleiben dann bis zum Nachweis inaktiv (Abschnitt 9.2).
 Die Vorprüfung erfolgt vor dauerhaften Paket-, Konto-, Konfigurations-, Firewall-,
 SSH- oder Datenbankänderungen. Zulässig sind begrenzte schreibgeschützte Abfragen,
 private temporäre Prüfdateien und kurzlebige Testlistener. Diese werden bei Erfolg,
-Fehler und Abbruch entfernt. Fällt eine erst durch reale Einrichtung beweisbare
+Fehler und Abbruch entfernt. Ausdrücklich zulässig sind außerdem: das Aktualisieren
+der APT-Paketlisten (`apt-get update`, ändert nur `/var/lib/apt/lists`); das Laden
+signierter Debian-Pakete über den bisherigen Resolver des Systems in einen
+temporären Prüfbereich, ohne sie zu installieren, um mit entpacktem unbound und
+chrony den lokalen validierenden Resolver und die NTS-Zeit nachzuweisen; und ein
+Prüfkonto bei der Staging-Umgebung von Let's Encrypt für den TLS-ALPN-01-Nachweis,
+das danach deaktiviert wird. Fällt eine erst durch reale Einrichtung beweisbare
 Voraussetzung aus, den Einrichtungsablauf an dieser Stelle stoppen, sichere eigene
 Änderungen zurücknehmen und niemals Erfolg oder vollständige Betriebsbereitschaft melden.
 
@@ -1092,14 +1105,14 @@ Die eigentliche Installation startet ohne erfolgreiche vollständige Vorprüfung
 |---|---|
 | System | Debian 13/trixie, amd64, ausreichende Rechte und unterstützter Kernel; bei anderer Plattform Abbruch mit Installationshinweis |
 | Virtualisierung und Kernel | Vollwertige VM mit eigenem Kernel; WireGuard-Kernelmodul, nftables, cgroups v2 und die benötigten systemd-Sandboxfunktionen nachweisbar nutzbar; Container-vServer führen zum Abbruch mit Erklärung |
-| Ressourcen | Gewählte Komponenten passen zum tatsächlich nutzbaren RAM: vollständiges Profil ab ungefähr 4 GB, darunter nur die gemessene 2-GB-Auswahl (Abschnitt 20.1), sonst Abbruch mit Hinweis auf Abwahl oder mehr RAM; nutzbarer Platz/Inodes und funktionierendes hartes Budget; vollständiger Installations-/Transaktionsbedarf plus Reserve muss passen |
-| Werkzeuge und Zeit | Erforderliche Bootstrap-/SSH-Signatur-/Netzprüfwerkzeuge vorhanden; über NTS synchronisierte Uhr (Abschnitt 6.1), funktionierender lokaler validierender Resolver, gültige CA-Basis und kein unsicherer TLS-Zwangsfallback |
+| Ressourcen | Gewählte Komponenten passen zum tatsächlich nutzbaren RAM: vollständiges Profil ab MemTotal 3,5 GiB (ein 4-GB-Server meldet etwa 3,8 GiB), darunter ab 1,75 GiB nur die gemessene 2-GB-Auswahl (Abschnitt 20.1), sonst Abbruch mit Hinweis auf Abwahl oder mehr RAM; nutzbarer Platz für den Plattenplan aus Abschnitt 20.1 (Arbeitsbudget 32,1 GiB), mindestens 500 000 freie Inodes und funktionierendes hartes Budget; vollständiger Installations-/Transaktionsbedarf plus Reserve muss passen |
+| Werkzeuge und Zeit | Erforderliche Bootstrap-/SSH-Signatur-/Netzprüfwerkzeuge vorhanden; über NTS synchronisierte Uhr (Abschnitt 6.1), Abbruch bei mehr als 1 Sekunde Abweichung der Systemuhr von der NTS-Zeit; funktionierender lokaler validierender Resolver, gültige CA-Basis und kein unsicherer TLS-Zwangsfallback |
 | Releasevertrauen | Fest enthaltener Herausgeberschlüssel stimmt exakt mit Abschnitt 5.6 überein (Fingerprint `SHA256:mzHq6epzcWtE9VQ/PkTDnvyLFMMGCJrnWschteKKcRk`), gültige SSHSIG-Freigabe und vollständige unveränderte Installationsartefakte |
 | Administration | Verwendbarer vorhandener administrativer SSH-Public-Key; bestehender Zugriff bleibt erhalten; keine notwendige fremde Installation wird überschrieben |
 | Domain | Hauptdomain und www., cloud., mail., vpn., admin. sowie pad. bei gewähltem Etherpad lösen über A auf die öffentliche IPv4 des Zielservers auf; mit aktiviertem IPv6 zusätzlich über AAAA auf dessen IPv6, ohne IPv6 existiert für diese Namen kein AAAA |
 | DNS-Sonderfälle | CNAME-Ketten begrenzt korrekt auflösen; falsche, zusätzliche fremde oder veraltete A-/AAAA-Ziele, NXDOMAIN, noch ausstehende Delegation und DNSSEC-Fehler führen zum Abbruch; CAA muss den vorgesehenen Zertifikatsaussteller zulassen |
 | Öffentliche Pfade | Erforderliches Routing/Firewall, freie oder eindeutig eigene Portbelegung einschließlich TCP 465 und 993 sowie externer Nachweis für TCP 443 über die Zertifikatsausstellung; WireGuard-UDP gemäß vorgesehenem Prüfdialog |
-| SMTP ausgehend (Warnung) | Tatsächliche TCP-Verbindung auf Port 25 zu mindestens zwei voneinander unabhängigen dokumentierten geeigneten SMTP-Prüfzielen; verwendete IP-Familien getrennt prüfen; keine Mail zur bloßen Portprüfung versenden. Ein Fehlschlag führt zu deutlicher Warnung statt Abbruch; Mailempfang und -versand bleiben inaktiv |
+| SMTP ausgehend (Warnung) | Tatsächliche TCP-Verbindung auf Port 25 zu mindestens zwei voneinander unabhängigen dokumentierten geeigneten SMTP-Prüfzielen; Prüfziele sind die Mailserver (MX mit niedrigster Präferenz) von posteo.de, gmx.net und mailbox.org; nachgewiesen ist Port 25, wenn je verwendeter IP-Familie mindestens zwei davon die SMTP-Begrüßung senden; danach nur `QUIT`, keine Mail zur bloßen Portprüfung versenden. Ein Fehlschlag führt zu deutlicher Warnung statt Abbruch; Mailempfang und -versand bleiben inaktiv |
 | SMTP eingehend (Warnung) | Auf eigener IPv4 und gegebenenfalls IPv6 bindbarer Port 25 und offene lokale Firewall; die externe Erreichbarkeit belegt erst die Testmail aus Abschnitt 15.1. Ein Fehlschlag oder fehlender Nachweis führt zu deutlicher Warnung statt Abbruch; Mailempfang und -versand bleiben bis zum Nachweis inaktiv; kein Schluss allein aus einer funktionierenden ausgehenden Verbindung |
 | Zertifikate | Erreichbarer TLS-ALPN-01-Pfad auf 443, funktionierende Auflösung und Ausstellerkommunikation; die erfolgreiche Ausstellung gilt als externer Nachweis für TCP 443; eine nicht mögliche Zertifikatsausstellung beendet die Einrichtung |
 
@@ -1168,7 +1181,12 @@ und dem Anlegen produktiver Daten. Wiederholung setzt keine Zugangsdaten zurück
 Erst nach erfolgreicher Vorprüfung die vollständig verifizierten Pakete und
 Komponenten installieren. Konfiguration vor Austausch validieren und atomar
 installieren. Netzwerk-/SSH-Änderungen schützen durch einen getesteten lokalen
-Rollbacktimer gegen Lockout, ohne einen Passwortzugang zu öffnen. Abgebrochene
+Rollbacktimer gegen Lockout, ohne einen Passwortzugang zu öffnen. Bestätigt wird
+eine solche Änderung nur aus einer neuen SSH-Sitzung, die nach der Änderung
+aufgebaut wurde (`familienwoelkchen install --ssh-bestaetigen`); die Frist beträgt
+standardmäßig 9 Minuten und ist mit `--ssh-bestaetigungsfrist` zwischen 2 und 30
+Minuten einstellbar. Ohne Bestätigung nimmt ein systemd-Timer die Änderung zurück,
+auch wenn der Installer nicht mehr läuft. Abgebrochene
 Installation reparierbar und erneut ausführbar halten; vorhandene Schlüssel,
 Passwörter und Daten nicht überschreiben.
 
@@ -2562,12 +2580,32 @@ MariaDB-Pufferpool 64 MiB statt 128 MiB, vier statt sechs PHP-Worker, Opcache 64
 führt unter Last zum Abbruch und ist nicht zulässig. S9 bestätigt die Werte mit
 eigener Verwaltung und Referenzlast.
 
+RAM-Schwellen der Vorprüfung (gemessen als MemTotal): vollständiges Profil ab
+3,5 GiB, 2-GB-Auswahl ab 1,75 GiB, darunter Abbruch.
+
 Plattenplanung erfasst tatsächlichen OS-/Codebedarf, ungefähr 20 GB Nutzdateien,
 die Summe der Postfachkontingente (Standard 1 GB je Postfach),
 alle Komponentenbudgets, temporäre Transaktionskopien, alte/neue Releaseartefakte,
 Wartungscheckpoint und mindestens 4 GiB Reserve. Nicht mit vermuteter starker
 Kompression von Bildern oder Videos rechnen. Die 40-GB-Eignung ist mit schwer
 komprimierbaren Testdaten nachzuweisen. Keine lokale Vollkopie dieser Nutzdaten.
+
+Arbeitsbudget der Erstinstallation (S1, Aufstellung in
+[docs/s1/plattenplan.md](docs/s1/plattenplan.md); S9 bestätigt mit Messung), gemessen
+als für unprivilegierte Dienste nutzbarer Platz auf dem Dateisystem von `/var/lib`:
+
+| Posten | Budget |
+|---|---|
+| Nextcloud-Nutzdateien | 20 GB (18,6 GiB) |
+| Sammelpostfach (Standardkontingent) | 1 GB (0,9 GiB) |
+| Etherpad-Daten | 1 GiB |
+| Programme, Pakete und Komponenten | 3 GiB |
+| Freigabeartefakte alt/neu, Updatepakete, Wartungscheckpoint | 3 GiB |
+| Datenbanken, Ereignisse, Filterlisten, Warteschlange | 1,5 GiB |
+| Sicherheitsreserve des Festplattenschutzes | 4 GiB |
+| **Summe (Mindestwert der Vorprüfung)** | **32,1 GiB** |
+
+Zusätzlich mindestens 500 000 freie Inodes.
 
 ### 20.2 Referenzlast und Zielwerte
 

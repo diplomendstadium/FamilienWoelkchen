@@ -162,6 +162,10 @@ cloud-init die Rechte der Datei setzt).
 Statusangaben in SPEC.md, README.md und DEPENDENCIES.md sind eigenständig nachgeführt
 (SPEC.md 24.1); PROMPT.md braucht keine Änderung.
 
+**Entscheidung des Herausgebers (30. November 2026):** V1 bis V7 wie empfohlen
+angenommen (V1 A, V2 A, V3, V4, V5, V6 A, V7 A) und in SPEC.md 6.1, 8.2, 9.1, 9.2, 9.4
+und 20.1 sowie README Teil 2 eingearbeitet.
+
 ## 6. Plan für S2 – Eigene Verwaltung
 
 Umfang laut SPEC.md 22.2: drei getrennte Anmeldedomänen, Erstwechsel, TOTP mit zehn
