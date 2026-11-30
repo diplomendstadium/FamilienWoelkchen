@@ -99,6 +99,22 @@ OSI-anerkannt), rspamd 3.12.1 (Inhaltsfilter), Caddy 2.6.2 und Node.js 20.19
 |---|---|---|---|---|
 | Etherpad | 3.3.22 | https://github.com/ether/etherpad-lite/tree/v3.3.22 , Abhängigkeiten aus https://registry.npmjs.org/ laut `pnpm-lock.yaml` | Apache-2.0; Komponente als Ganzes GPL-3.0-or-later | 604 produktive Paketversionen mit Version, Lizenz und Integritätswert in [docs/s0/etherpad-3.3.22-npm-lizenzen.json](docs/s0/etherpad-3.3.22-npm-lizenzen.json); Sicherheitsupdates nur über neue Freigaben |
 
+### Vorgeschlagen in S0 Teilpaket C (noch nicht entschieden)
+
+Siehe [docs/s0/teilpaket-c.md](docs/s0/teilpaket-c.md). Erst nach Zustimmung des
+Herausgebers übernehmen diese Einträge den Status „gewählt“ und gelangen in den
+Komponentenrahmen.
+
+| Komponente | Version | Zweck | Entscheidung | SPDX-Lizenz laut Debian-`copyright` |
+|---|---|---|---|---|
+| Valkey (`valkey-server`) | 8.1.1+dfsg1-3+deb13u3 | Brute-Force- und Ratenbegrenzungsdaten von Nextcloud nur im RAM | E-C2 | BSD-3-Clause |
+| PHP-Redis (`php8.4-redis`) | 6.2.0-1 | Anbindung von Nextcloud an Valkey | E-C2 | PHP-3.01 |
+| Integrationsapp `fw_erstwechsel` (eigener Code, Nextcloud-App) | – | erzwungener Erstwechsel, Zeichenlänge | E-C1 | AGPL-3.0-or-later (Vorschlag) |
+
+Zusätzlich nötig, ohne Entscheidung: `dns-root-data` 2025080400~deb13u1 (Debian,
+Vertrauensanker für unbound; Daten unter ICANN-Public). Es wird bei
+`--no-install-recommends` nicht mitinstalliert.
+
 ## Daten von Dritten (nicht weiterverteilt)
 
 Die Instanz lädt diese Daten selbst; FamilienWölkchen liefert sie nicht aus.

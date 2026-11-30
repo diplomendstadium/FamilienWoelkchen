@@ -1,0 +1,3 @@
+#!/bin/sh
+# occ in der Labor-VM als www-data; Umgebungsvariable OC_PASS wird durchgereicht.
+exec sudo -u www-data env OC_PASS="${OC_PASS:-}" php /var/www/nextcloud/occ "$@"

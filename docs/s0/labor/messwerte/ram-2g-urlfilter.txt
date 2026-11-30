@@ -1,0 +1,19 @@
+MemTotal 1974 MiB, /tmp (tmpfs) belegt 4M
+Dienst                anon_leer anon_max file_max (MiB)
+caddy                      65       65       45
+php8.4-fpm                 10       50      185
+mariadb                   122      122        0
+valkey-server               5        5        3
+etherpad                  242      276       26
+postfix                     6        7        9
+dovecot                     5       70       13
+fw-milter                   6        7        4
+tor@default                13       13        0
+unbound                    17       20        5
+chrony                      1        1        3
+fw-dnsfilter              342      362       35
+systemd-journald            1        1       36
+Summe anon                835      999
+MemAvailable: Leerlauf 794 MiB, Minimum unter Last 571 MiB; belegt (Total-Available) Leerlauf 1180 MiB, Spitze 1403 MiB
+Swap: 0 MiB; OOM-Ereignisse: 0
+Neustarts während der Messung: 

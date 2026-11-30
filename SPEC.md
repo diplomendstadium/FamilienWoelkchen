@@ -9,7 +9,10 @@ SSHSIG-Freigabeprüfer, Komponentenrahmen, `tools/release` mit Testbuild-Trennun
 (Beschreibung in [docs/freigabeformat.md](docs/freigabeformat.md)). Teilpaket B (Komponenten-,
 Versions- und Lizenzmatrix mit Bezugswegen) ist abgeschlossen und vom Herausgeber angenommen
 ([docs/s0/teilpaket-b.md](docs/s0/teilpaket-b.md), DEPENDENCIES.md, Komponentenrahmen in
-`release/component-frame.json`). Noch nichts auf einem vServer
+`release/component-frame.json`). Teilpaket C (Nachweise der kritischen Schnittstellen,
+RAM-Messung für 4 GB und 2 GB, hartes Plattenbudget) ist in einer lokalen Labor-VM durchgeführt;
+die Entscheidungen E-C1 bis E-C10 liegen dem Herausgeber vor
+([docs/s0/teilpaket-c.md](docs/s0/teilpaket-c.md)). Noch nichts auf einem vServer
 geprüft; es gibt keine Freigabe.
 
 ## 0. Kernregeln

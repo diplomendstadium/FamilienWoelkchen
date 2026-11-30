@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<!-- Labor-Prototyp für den S0-Nachweis „Nextcloud-Erstwechsel“; nicht Teil einer Freigabe. -->
+<info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
+	<id>fw_erstwechsel</id>
+	<name>FamilienWölkchen Erstwechsel (Labor)</name>
+	<summary>Sperrt alle Zugänge bis zum Wechsel des Initialpassworts</summary>
+	<description>Labor-Prototyp</description>
+	<version>0.0.1</version>
+	<licence>agpl</licence>
+	<author>FamilienWölkchen</author>
+	<namespace>FwErstwechsel</namespace>
+	<category>security</category>
+	<bugs>https://example.invalid/</bugs>
+	<dependencies>
+		<nextcloud min-version="35" max-version="35"/>
+	</dependencies>
+</info>
