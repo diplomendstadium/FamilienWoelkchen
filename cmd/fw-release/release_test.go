@@ -1,7 +1,9 @@
 package main
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"io"
 	"os"
 	"os/exec"
@@ -121,6 +123,36 @@ func TestTestbuildRoundTrip(t *testing.T) {
 	if err := e.verify(out); err != nil {
 		t.Fatalf("verify: %v", err)
 	}
+
+	t.Run("Lizenzhinweise im Programmarchiv", func(t *testing.T) {
+		f, err := os.Open(filepath.Join(out, "familienwoelkchen-v0.1-linux-amd64.tar.gz"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		gz, err := gzip.NewReader(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tr := tar.NewReader(gz)
+		var notices string
+		for {
+			h, err := tr.Next()
+			if err != nil {
+				break
+			}
+			if strings.HasSuffix(h.Name, "/"+NoticesName) {
+				b, _ := io.ReadAll(tr)
+				notices = string(b)
+			}
+		}
+		for _, want := range []string{"Go-Standardbibliothek", "github.com/pquerna/otp v1.5.0 (Apache-2.0)", "--- NOTICE ---", "Paul Querna",
+			"modernc.org/sqlite v1.63.0", "--- LICENSE-SQLITE ---", "github.com/miekg/dns", "golang.org/x/crypto"} {
+			if !strings.Contains(notices, want) {
+				t.Errorf("%s ohne %q", NoticesName, want)
+			}
+		}
+	})
 
 	t.Run("reproduzierbar", func(t *testing.T) {
 		out2 := filepath.Join(t.TempDir(), "out2")

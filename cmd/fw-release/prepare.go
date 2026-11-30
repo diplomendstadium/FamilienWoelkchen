@@ -245,6 +245,10 @@ func prepare(o prepareOpts) (*prepared, error) {
 	if err != nil {
 		return nil, err
 	}
+	notices, err := makeNotices(src, bin, licenses)
+	if err != nil {
+		return nil, err
+	}
 
 	// Programmarchiv.
 	root := "familienwoelkchen-" + v.String()
@@ -260,6 +264,7 @@ func prepare(o prepareOpts) (*prepared, error) {
 		{name: root + "/bin/familienwoelkchen", mode: 0o755, data: binData},
 		{name: root + "/BUILDINFO.json", mode: 0o644, data: append(biJSON, '\n')},
 		{name: root + "/LICENSE", mode: 0o644, data: docs["LICENSE"]},
+		{name: root + "/" + NoticesName, mode: 0o644, data: notices},
 	}, commitTime); err != nil {
 		return nil, err
 	}

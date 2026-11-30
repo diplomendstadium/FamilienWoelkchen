@@ -509,7 +509,7 @@ func extractProgram(archive, dir, ver string) error {
 		return err
 	}
 	prefix := "familienwoelkchen-" + ver + "/"
-	allowed := map[string]os.FileMode{"bin/familienwoelkchen": 0o755, "BUILDINFO.json": 0o644, "LICENSE": 0o644}
+	allowed := map[string]os.FileMode{"bin/familienwoelkchen": 0o755, "BUILDINFO.json": 0o644, "LICENSE": 0o644, "THIRD_PARTY_NOTICES.txt": 0o644}
 	tr := tar.NewReader(gz)
 	for _, d := range []string{OptDir, dir, filepath.Join(dir, "bin")} {
 		if err := os.MkdirAll(d, 0o755); err != nil {

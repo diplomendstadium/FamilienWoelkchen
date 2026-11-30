@@ -1,7 +1,7 @@
 # Abhängigkeiten von FamilienWölkchen
 
-Stand: 30. November 2026. S0 abgeschlossen; S1 (sicherer Basishost) umgesetzt und
-in lokalen VMs geprüft, Stufenbericht in [docs/s1/stufenbericht.md](docs/s1/stufenbericht.md).
+Stand: 30. November 2026. S0 und S1 abgeschlossen; S2 (eigene Verwaltung) umgesetzt
+und in lokalen VMs geprüft, Stufenbericht in [docs/s2/stufenbericht.md](docs/s2/stufenbericht.md).
 Diese Liste erfasst jede direkte und transitive Abhängigkeit mit genauer Version,
 Zweck, Herkunft und SPDX-Lizenz (SPEC.md Abschnitt 5.4). Die maschinenlesbare
 Fassung ist die `sbom.json` jeder Freigabe; `release/go-licenses.json` ordnet jedem
@@ -16,7 +16,7 @@ Die Auswahl beruht auf der Recherche in
 
 | Programm | Bestandteile | Gesamtlizenz | Status |
 |---|---|---|---|
-| `familienwoelkchen` (Programmarchiv) | eigener Code, Go-Standardbibliothek, `miekg/dns`, `golang.org/x/crypto`, `golang.org/x/net`, `golang.org/x/sys`; eingebettet der öffentliche Signaturschlüssel der Caddy-APT-Quelle (Daten) | MIT (eigener Code); alle einkompilierten Module BSD-3-Clause und damit verträglich | umgesetzt |
+| `familienwoelkchen` (Programmarchiv) | eigener Code, Go-Standardbibliothek und die einkompilierten Module unten; eingebettet der öffentliche Signaturschlüssel der Caddy-APT-Quelle (Daten) | MIT (eigener Code); einkompiliert BSD-3-Clause, MIT, Apache-2.0 und SQLite (gemeinfrei, SPDX `blessing`), alle verträglich; Lizenztexte und NOTICE-Dateien liegen als `THIRD_PARTY_NOTICES.txt` im Programmarchiv | umgesetzt |
 | `familienwoelkchen-install.sh` (Startskript) | eigener Code | MIT | umgesetzt |
 | DNS-Filterdienst (eigenes Go-Programm oder Teil des Programmarchivs) | eigener Code, dnsproxy (Apache-2.0), urlfilter (GPL-3.0) | GPL-3.0 für das Programm, das urlfilter einkompiliert | gewählt; Zuschnitt in S6 |
 | Mail-Milter (Absenderkorrektur, DKIM, SPF, DMARC) | eigener Code, go-milter (BSD-2-Clause), go-msgauth (MIT), spf (MIT) | MIT | gewählt |
@@ -25,19 +25,30 @@ Die Auswahl beruht auf der Recherche in
 ## Einkompilierte Go-Module
 
 Umgesetzt (in `familienwoelkchen` einkompiliert; Prüfsummen in `go.sum`, Lizenzzuordnung
-in `release/go-licenses.json`, maschinenlesbar in der `sbom.json` jeder Freigabe):
+in `release/go-licenses.json`, maschinenlesbar in der `sbom.json` jeder Freigabe;
+Lizenz- und NOTICE-Texte aus dem Modulcache in `THIRD_PARTY_NOTICES.txt` des
+Programmarchivs):
 
 | Modul | Version | Zweck | Herkunft | SPDX-Lizenz |
 |---|---|---|---|---|
-| Go-Standardbibliothek (`stdlib`) | 1.27.4 | Laufzeit, JSON, tar/gzip, TLS, SHA-256 | https://go.dev/ (offizielle Toolchain, E-B5) | BSD-3-Clause |
+| Go-Standardbibliothek (`stdlib`) | 1.27.4 | Laufzeit, JSON, tar/gzip, TLS, SHA-256, HTTP-Server, Vorlagen | https://go.dev/ (offizielle Toolchain, E-B5) | BSD-3-Clause |
 | `github.com/miekg/dns` | v1.1.72 | DNS-Nachrichten der Vorprüfung (A/AAAA/CNAME, CAA, PTR, DNSSEC-Status) | https://proxy.golang.org/ | BSD-3-Clause |
-| `golang.org/x/crypto` | v0.59.0 | ACME-Client (`acme`) für den TLS-ALPN-01-Nachweis der Vorprüfung | https://proxy.golang.org/ | BSD-3-Clause |
+| `golang.org/x/crypto` | v0.59.0 | ACME-Client (`acme`) der Vorprüfung; Argon2id (`argon2`) für Verwaltungspasswörter; XChaCha20-Poly1305 (`chacha20poly1305`) für TOTP-Seeds | https://proxy.golang.org/ | BSD-3-Clause |
 | `golang.org/x/net` | v0.63.0 | von `miekg/dns` genutzt (IPv4/IPv6-Socketoptionen) | https://proxy.golang.org/ | BSD-3-Clause |
 | `golang.org/x/sys` | v0.50.0 | Terminal, `statfs`/`fallocate`, Systemaufrufe | https://proxy.golang.org/ | BSD-3-Clause |
+| `github.com/pquerna/otp` | v1.5.0 | TOTP nach RFC 6238 (Codeerzeugung, otpauth-URI, QR-Bild); Pflegezustand in S2 geprüft: letzte Sicherheitskorrektur Dezember 2024, nicht archiviert, keine OSV-Meldung | https://proxy.golang.org/ | Apache-2.0 (mit NOTICE) |
+| `github.com/boombuler/barcode` | v1.1.0 | QR-Code-Erzeugung für `pquerna/otp` (lokal, kein Fremddienst) | https://proxy.golang.org/ | MIT |
+| `modernc.org/sqlite` | v1.63.0 | SQLite ohne cgo für Verwaltungs- und Ereignisdatenbanken | https://proxy.golang.org/ | BSD-3-Clause AND blessing (SQLite gemeinfrei) |
+| `modernc.org/libc` | v1.80.1 | C-Laufzeit für `modernc.org/sqlite` (enthält Teile von musl, go-netdb, nixpkgs) | https://proxy.golang.org/ | BSD-3-Clause AND MIT |
+| `modernc.org/mathutil` | v1.7.1 | von `modernc.org/libc` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
+| `modernc.org/memory` | v1.12.1 | Speicherverwaltung von `modernc.org/libc` | https://proxy.golang.org/ | BSD-3-Clause |
+| `github.com/dustin/go-humanize` | v1.1.0 | von `modernc.org/libc` genutzt | https://proxy.golang.org/ | MIT |
+| `github.com/google/uuid` | v1.6.0 | von `modernc.org/libc` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
+| `github.com/remyoudompheng/bigfft` | v0.0.0-20230129092748-24d4a6f8daec | von `modernc.org/mathutil` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
 
-Nur beim Bauen aufgelöst, nicht einkompiliert (indirekte Anforderungen von
-`miekg/dns`): `golang.org/x/mod` v0.31.0, `golang.org/x/sync` v0.19.0,
-`golang.org/x/tools` v0.40.0 (alle BSD-3-Clause).
+Nur beim Bauen aufgelöst, nicht einkompiliert: `golang.org/x/mod` v0.42.0,
+`golang.org/x/sync` v0.24.0, `golang.org/x/tools` v0.52.0, `github.com/mattn/go-isatty`
+v0.0.24, `github.com/ncruces/go-strftime` v1.1.0 (BSD-3-Clause bzw. MIT).
 
 Gewählt, noch nicht eingebunden (Herkunft jeweils https://proxy.golang.org/; exakte transitive Stände
 folgen mit `go.sum` beim Einbinden):
@@ -48,9 +59,6 @@ folgen mit `go.sum` beim Einbinden):
 | `github.com/AdguardTeam/urlfilter` | v0.23.4 | Parser der Filterlisten (Abgleich in eigener kompakter Tabelle) | GPL-3.0 |
 | `filippo.io/age` | v1.3.2 | Sicherungsverschlüsselung | BSD-3-Clause |
 | `golang.zx2c4.com/wireguard/wgctrl` | v0.0.0-20241231184526-a9ab2273dd10 | WireGuard-Steuerung | MIT |
-| `modernc.org/sqlite` | v1.63.0 | Datenbanken eigener Dienste | BSD-3-Clause |
-| `github.com/pquerna/otp` | v1.5.0 | TOTP (RFC 6238) | Apache-2.0 |
-| `golang.org/x/crypto` | v0.59.0 (bereits eingebunden) | zusätzlich Argon2id | BSD-3-Clause |
 | `golang.org/x/net` | v0.63.0 (bereits eingebunden) | zusätzlich IDNA | BSD-3-Clause |
 | `github.com/emersion/go-milter` | v0.5.0 | Milter-Protokoll | BSD-2-Clause |
 | `github.com/emersion/go-msgauth` | v0.7.1 | DKIM, DMARC, Authentication-Results | MIT |

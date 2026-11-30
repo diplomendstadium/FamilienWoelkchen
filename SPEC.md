@@ -3,19 +3,21 @@
 Geplante erste Softwareversion: **v0.1**. Stand: 30. November 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
-Implementierungsstatus: S0 abgeschlossen ([docs/s0/stufenbericht.md](docs/s0/stufenbericht.md)).
-S1 (sicherer Basishost) ist umgesetzt und in lokalen VMs mit Testbuilds geprüft;
-Stufenbericht mit Nachweisen und Vorschlägen in [docs/s1/stufenbericht.md](docs/s1/stufenbericht.md).
-Umgesetzt sind die verbindliche Vorprüfung (Abschnitte 9.1 bis 9.3, ohne dauerhafte
-Änderung in einer temporären Prüfumgebung), das Startskript, der wiederholbare
+Implementierungsstatus: S0 und S1 abgeschlossen ([docs/s0/stufenbericht.md](docs/s0/stufenbericht.md),
+[docs/s1/stufenbericht.md](docs/s1/stufenbericht.md)); die Vorschläge V1 bis V7 aus S1
+sind übernommen. S1 lieferte Vorprüfung (9.1 bis 9.3), Startskript, wiederholbaren
 Installer mit Fortschrittsanzeige (9.4 bis 9.6), SSH nur mit Schlüssel, Firewall,
-HTTPS über TLS-ALPN-01 mit HSTS, unbound mit DNSSEC und chrony mit NTS (6.1),
-Dienstkonten, der Systembroker mit fester Operationsliste, die Rohlogvermeidung
-(8.2) und der Autostart. Beschreibung von Freigabeformat und Startskript in
-[docs/freigabeformat.md](docs/freigabeformat.md), Dienstkonten und Rechte in
-[docs/s1/dienstkonten.md](docs/s1/dienstkonten.md). Die Vorschläge V1 bis V7 aus dem
-S1-Bericht sind übernommen. S2 (eigene Verwaltung) ist in Arbeit. Noch nichts auf
-einem vServer geprüft; es gibt keine Freigabe.
+HTTPS über TLS-ALPN-01 mit HSTS, unbound mit DNSSEC, chrony mit NTS (6.1),
+Dienstkonten, Systembroker, Rohlogvermeidung (8.2) und Autostart.
+S2 (eigene Verwaltung) ist umgesetzt und in lokalen VMs mit Testbuilds geprüft;
+Stufenbericht in [docs/s2/stufenbericht.md](docs/s2/stufenbericht.md): drei getrennte
+Verwaltungsoberflächen unter eigenen Dienstkonten (7.1), Argon2id, TOTP und
+Wiederherstellungscodes (7.2, 7.3), Sitzungen mit CSRF- und Origin-Prüfung (7.4),
+Anmeldeschutz mit /64-Bündelung und Tunnelkontingent (7.5), Root-Notfallbefehl
+`account-reset` (7.3), typisierte Ereignisse (8.2), Startseite (10.1) und dunkle
+Grundoberfläche. Freigabeformat und Startskript: [docs/freigabeformat.md](docs/freigabeformat.md);
+Dienstkonten und Rechte: [docs/dienstkonten.md](docs/dienstkonten.md). S3 beginnt nach
+Zustimmung des Herausgebers. Noch nichts auf einem vServer geprüft; es gibt keine Freigabe.
 
 ## 0. Kernregeln
 

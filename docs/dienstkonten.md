@@ -1,0 +1,97 @@
+# Dienstkonten, Dateirechte und Berechtigungen (Stand S2)
+
+SPEC.md 5.2 verlangt dokumentierte Identitäten, Dateirechte und tatsächliche
+Berechtigungen je Sicherheitsdomäne. Diese Datei beschreibt den Stand nach S2 und
+wird mit jeder Stufe fortgeschrieben (bis S1 unter `docs/s1/dienstkonten.md`).
+
+## Konten
+
+| Konto | Art | Sicherheitsdomäne | Gruppen | Seit |
+|---|---|---|---|---|
+| `root` | System | Installer, Systembroker, Rücknahmetimer, Notfallbefehl `account-reset` | – | Debian |
+| `caddy` | Paket `caddy` | TLS-Frontend | `caddy` | S1 |
+| `unbound` | Paket `unbound` | Resolver des Hosts | `unbound` | S1 |
+| `_chrony` | Paket `chrony` | Zeit des Hosts | `_chrony` | S1 |
+| `fw-admin` | eigenes Systemkonto | Adminoberfläche (Dienst seit S2) | `fw-admin`, `fw-broker` | S1 |
+| `fw-mail` | eigenes Systemkonto | Mailoberfläche (Dienst seit S2) | `fw-mail`, `fw-broker` | S1 |
+| `fw-vpn` | eigenes Systemkonto | VPN-Oberfläche (Dienst seit S2) | `fw-vpn`, `fw-broker` | S1 |
+| `fw-monitor` | eigenes Systemkonto | Überwachung und Selbsttest (Dienst ab S3) | `fw-monitor`, `fw-broker` | S1 |
+
+Die eigenen Konten sind Systemkonten ohne Heimatverzeichnis (`/nonexistent`), mit
+Shell `/usr/sbin/nologin` und gesperrtem Passwort (`usermod --lock`). Die Gruppe
+`fw-broker` öffnet nur den Zugang zum Broker-Socket; welche Operation ein Konto
+aufrufen darf, entscheidet der Broker nach der Identität des Aufrufers.
+
+## Dienste, Sandboxen und Rechte
+
+| Dienst | Läuft als | Wichtigste Grenzen | Schreibbar |
+|---|---|---|---|
+| `familienwoelkchen-broker` | root ohne Capabilities, Gruppe `fw-broker` | `CapabilityBoundingSet=` (leer), `PrivateNetwork`, `IPAddressDeny=any`, `RestrictAddressFamilies=AF_UNIX`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, `MemoryDenyWriteExecute`, Systemaufruffilter `@system-service` ohne `@privileged`, ausdrücklich erlaubt nur `fchown`/`fchownat` (SQLite als root; ohne `CAP_CHOWN` wirkungslos für Eigentümerwechsel), `MemoryMax=64M`, `TasksMax=32` | `/run/familienwoelkchen`, `/var/lib/familienwoelkchen-betrieb` |
+| `familienwoelkchen-verwaltung@{admin,mail,vpn}` | `fw-admin`, `fw-mail`, `fw-vpn` | keine Capabilities, `PrivateNetwork` (nur Loopback), `IPAddressDeny=any`, `RestrictAddressFamilies=AF_UNIX`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, `ProtectProc=invisible`, `ProcSubset=pid`, `MemoryDenyWriteExecute`, Systemaufruffilter `@system-service` ohne `@privileged`, `UMask=0077`, `MemoryHigh=96M`, `MemoryMax=128M`, `TasksMax=32`; TOTP-Schutzschlüssel nur über `LoadCredential=`; `systemd-analyze security`: 0.5 (SAFE) | nur das eigene `/var/lib/familienwoelkchen-<zugang>` |
+| `familienwoelkchen-verwaltung@….socket` | systemd | Socket `/run/familienwoelkchen-web/<zugang>.sock`, `root:caddy` 0660; nur Caddy und root verbinden | – |
+| `caddy` | `caddy` | `ProtectSystem=strict`, `CapabilityBoundingSet=CAP_NET_BIND_SERVICE`, `NoNewPrivileges`, Systemaufruffilter, `MemoryMax=192M`; startet nur nach `nftables.service` (`Requires`) | `/var/lib/caddy`, `/run/caddy` |
+| `unbound` | `unbound` (Debian-Unit) | nur Loopback, kein Querylog | Debian-Vorgabe |
+| `chrony` | `_chrony` (Debian-Unit) | kein NTP-Server (`port 0`), kein Befehlsport über Netz (`cmdport 0`) | Debian-Vorgabe |
+| `nftables` | root (einmaliges Laden) | – | – |
+
+Sandbox-Negativtests (`docs/s1/labor/basishost-pruefen.sh`, `docs/s2/labor/abnahme.sh`):
+Schreibversuch aus dem Mount-Namensraum von Broker, Caddy und Verwaltung nach `/etc`
+scheitert; Broker und Verwaltung haben keine Netzwerkschnittstelle außer Loopback und
+keine wirksamen Capabilities; als `fw-admin` sind der Schlüsseldateipfad, fremde
+Verwaltungsdatenbanken und `/var/lib/familienwoelkchen` nicht lesbar; `fw-mail` kann
+den Socket der Adminoberfläche nicht öffnen.
+
+## Verwaltungsoberflächen (S2)
+
+Je Zugang eine eigene Instanz desselben Programms (`familienwoelkchen verwaltung
+--dienst <zugang>`) mit eigener SQLite-Datenbank, eigenem Sitzungsspeicher im RAM und
+eigenem Cookie `__Host-fw-<zugang>`. Keine Instanz kann Prüfwerte, Faktoren oder
+Sitzungen einer anderen lesen. Caddy leitet `admin.`, `mail.` und `vpn.` an den
+jeweiligen Socket weiter und setzt `X-FW-Client-IP` auf die Clientadresse; ein
+mitgeschickter gleichnamiger Header wird ersetzt. Die Adresse dient nur flüchtig den
+Anmeldegrenzen im RAM und wird nie gespeichert.
+
+Passwortprüfungen (Argon2id, 64 MiB) laufen systemweit nacheinander: Alle drei
+Dienste sperren dafür `/run/familienwoelkchen-argon2.lock` (`root:root` 0644,
+`flock` auf einem lesend geöffneten Deskriptor). Wer länger als drei Sekunden wartet,
+erhält die Bitte um einen neuen Versuch statt einer Warteschlange.
+
+Der Root-Notfallbefehl `familienwoelkchen account-reset <zugang>` und der Installer
+schreiben die Datenbank eines Zugangs nie selbst: Sie starten das installierte
+Programm (`verwaltung-konto`) mit der UID des Dienstkontos und übergeben nur den
+Argon2id-Prüfwert über stdin. So entstehen keine SQLite-Hilfsdateien im Besitz von
+root, und das Klartextpasswort verlässt den Root-Prozess nicht.
+
+## Systembroker
+
+Einziger Zugang: `/run/familienwoelkchen/broker.sock`, `root:fw-broker`, Modus 0660;
+Verzeichnis `root:fw-broker` 0750. Prüfung je Verbindung: Aufrufer per `SO_PEERCRED`,
+eine JSON-Zeile höchstens 4 KiB, strenges Schema (keine Zusatzfelder, keine doppelten
+Schlüssel), Operation aus fester Liste, Berechtigung nach Kontoname, höchstens acht
+gleichzeitige Verbindungen, Zeitgrenzen 5 s (Ein-/Ausgabe) und 30 s (Operation).
+
+| Operation | Argumente | Erlaubt für | Wirkung |
+|---|---|---|---|
+| `status.dienste` | keine | `root`, `fw-admin`, `fw-monitor` | Zustand der festen Unit-Liste (nftables, unbound, chrony, caddy, ssh, Broker, drei Verwaltungsdienste) |
+| `status.installation` | keine | `root`, `fw-admin`, `fw-monitor` | Phase und Version der Installation |
+| `ereignis.melden` | `code` (Form `^[A-Z][A-Z0-9_]{1,63}$`) | `root`, `fw-admin`, `fw-mail`, `fw-vpn`, `fw-monitor` | vermerkt ein typisiertes Ereignis; die Komponente ergibt sich aus dem Aufrufer, nie aus der Anfrage; Codes anderer Komponenten und Root-Codes (`ACCOUNT_EMERGENCY_RESET`) werden abgelehnt, unbekannte Codes als `EVENT_UNBEKANNT` gespeichert |
+| `ereignisse.liste` | keine | `root`, `fw-admin`, `fw-monitor` | höchstens 200 Ereignisse der letzten 90 Tage |
+
+Keine Operation nimmt Befehle, Pfade, Unit-Namen, Schnittstellen oder URLs an.
+Notfallbefehl für Zugänge und Live-Diagnose (S3) sind nie Brokeroperationen.
+
+## Dateien und Verzeichnisse der Installation
+
+| Pfad | Eigentümer, Modus | Inhalt |
+|---|---|---|
+| `/opt/familienwoelkchen/vX.Y/` | root, 0755 | entpacktes Programmarchiv der geprüften Freigabe |
+| `/usr/local/sbin/familienwoelkchen` | Symlink | aktuelles Programm |
+| `/var/lib/familienwoelkchen/` | root, 0700 | `installation.json` (Zustand), `freigaben/vX.Y/` (geprüfte Freigabedateien), `sicherung/` (Ursprungszustand geänderter Systemdateien, Vorzustand der letzten Netzänderung) |
+| `/var/lib/familienwoelkchen-{admin,mail,vpn}/` | `fw-<zugang>`, 0700 | `verwaltung.db` (+ `-wal`, `-shm`), 0600: Passwortprüfwert, verschlüsseltes TOTP-Seed, Prüfwerte der Wiederherstellungscodes, letzter akzeptierter Zeitschritt |
+| `/var/lib/familienwoelkchen-betrieb/` | root:fw-broker, 0700 | `betrieb.db`: typisierte Ereignisse (Code, Komponente, Schwere, Zeiten, Anzahl) |
+| `/var/lib/familienwoelkchen-startseite/` | root, 0755/0644 | statische Startseite und Stylesheet |
+| `/etc/familienwoelkchen/` | root, 0755 | `verwaltung.json` (0644, Domain und Tunnelnetze, keine Geheimnisse); nur im Testbuild `testlabor.json` (0600) |
+| `/etc/familienwoelkchen/geheim/` | root, 0700 | `totp-<zugang>.key` (0600): Schlüssel für die TOTP-Seeds; wird nie ersetzt |
+| `/run/familienwoelkchen-web/` | root, 0755 | Sockets der Verwaltungsoberflächen (`root:caddy` 0660) |
+| `/run/familienwoelkchen-argon2.lock` | root, 0644 | gemeinsame Sperre der Passwortprüfung |
+| `/run/familienwoelkchen-install/` | root, 0700 | Zeitpunkt einer wartenden Netzänderung und deren Bestätigung |

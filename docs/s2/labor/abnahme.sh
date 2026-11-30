@@ -11,7 +11,7 @@ rel=$1; z=s2-ziel; n=s1-netz
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 fails=0
 pruef() { if [ "$1" = 0 ]; then echo "OK      $2"; else echo "FEHLER  $2"; fails=$((fails+1)); fi; }
-phase() { "$V" ssh "$n" "python3 -I /home/labor/verwaltung-pruefen.py $*" > "$tmp/p" 2>&1; r=$?; grep -c '^OK' "$tmp/p" | sed "s/^/Prüfungen OK ($1): /"; grep -v '^OK' "$tmp/p" | grep -v '^Fehler: 0'; [ $r -eq 0 ] || fails=$((fails+1)); }
+phase() { label=$1; shift; "$V" ssh "$n" "python3 -I /home/labor/verwaltung-pruefen.py $*" > "$tmp/p" 2>&1; r=$?; grep -c '^OK' "$tmp/p" | sed "s/^/Prüfungen OK ($label): /"; grep -v '^OK' "$tmp/p" | grep -v '^Fehler: 0'; [ $r -eq 0 ] || fails=$((fails+1)); }
 innen() { "$V" ssh "$z" "$@"; }
 
 echo "== Frische Ziel-VM"
@@ -72,6 +72,9 @@ echo "== Neustart"
 innen 'sudo systemctl reboot' 2>/dev/null; sleep 20; until innen true 2>/dev/null; do sleep 3; done; sleep 10
 phase nach-neustart nach-neustart
 innen 'for d in admin mail vpn; do p=$(systemctl show -p MainPID --value familienwoelkchen-verwaltung@$d); f="/sys/fs/cgroup/system.slice/system-familienwoelkchen\x2dverwaltung.slice/familienwoelkchen-verwaltung@$d.service"; echo "$d: Spitze $(sudo grep VmHWM /proc/$p/status | tr -s " \t" " "), jetzt anon $(( $(sed -n "s/^anon //p" $f/memory.stat) / 1048576 )) MiB"; done'
+
+innen 'tar -tzf /home/labor/freigabe/familienwoelkchen-v0.1-linux-amd64.tar.gz | grep -q THIRD_PARTY_NOTICES.txt && test -s /opt/familienwoelkchen/v0.1/THIRD_PARTY_NOTICES.txt'
+pruef $? "Lizenzhinweise im Programmarchiv und installiert"
 
 echo "== S1-Basishostprüfung (Regression)"
 "$here/../../s1/labor/basishost-pruefen.sh" "$z" "$n" > "$tmp/b" 2>&1; echo "Prüfungen OK: $(grep -c '^OK' "$tmp/b")"; grep '^FEHLER' "$tmp/b"; grep -q '^Fehler: 0' "$tmp/b" || fails=$((fails+1))

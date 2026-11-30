@@ -65,10 +65,14 @@ zuerst alle Voraussetzungen, ohne etwas zu verändern, und bricht mit einer
 verständlichen Erklärung ab, wenn etwas fehlt. Danach richtet sie Firewall,
 verschlüsselte Webadressen, sichere Zeit und eine eigene Namensauflösung ein, schreibt
 keine Protokolle mit Besucherdaten und schützt sich davor, dass du dich beim
-Einrichten aus deinem Server aussperrst. Das ist bisher nur in einer Testumgebung auf
-dem Entwicklungsrechner geprüft. Die eigentlichen Dienste wie Dateiablage, E-Mail und
-VPN folgen in den nächsten Schritten. Der vollständige Plan steht in
-[SPEC.md](SPEC.md). Die erste Version wird v0.1 heißen.
+Einrichten aus deinem Server aussperrst. Neu sind die drei Verwaltungsbereiche
+(Admin, Mail, VPN) mit je eigenem Passwort und zweitem Faktor per Authenticator-App,
+Schutz gegen das Durchprobieren von Passwörtern, ein Notfallbefehl für verlorene
+Zugänge und eine schlichte dunkle Startseite. Die Verwaltungsbereiche enthalten bisher
+nur Anmeldung, Kontoverwaltung und (im Adminbereich) den Zustand der Dienste. Das ist
+bisher nur in einer Testumgebung auf dem Entwicklungsrechner geprüft. Die eigentlichen
+Dienste wie Dateiablage, E-Mail und VPN folgen in den nächsten Schritten. Der
+vollständige Plan steht in [SPEC.md](SPEC.md). Die erste Version wird v0.1 heißen.
 
 ## Teil 2: Für Betreiber – Installation und Nutzung
 
