@@ -821,6 +821,9 @@ unter die zum Releasezeitpunkt empfohlene Mindestkonfiguration absinken; als
 Planungsuntergrenze gelten 19 MiB, zwei Iterationen, Parallelität eins. Ein niedriger
 RAM-Bedarf rechtfertigt weder schnelle Passworthashes noch Klartextspeicherung.
 Hashprüfung wird vor der Berechnung global und pro Zugang begrenzt.
+Messung S2 (lokale VM, 2 vCPU, 4 GB): Mit 64 MiB, drei Iterationen und Parallelität
+eins dauert eine abgelehnte Anmeldung einschließlich TLS und Caddy etwa 0,12 Sekunden;
+die Standardparameter bleiben.
 
 TLS-/ACME-Schlüssel, TOTP-Seeds, WireGuard-Serverkey, interne Dienstzugänge,
 DKIM-Schlüssel und der Schlüssel für die Absenderzuordnung müssen funktional
@@ -2545,7 +2548,7 @@ Begrenzung; die Summe individueller Maximalwerte ist kein Nachweis eines passend
 | DNS/Filter gemeinsam | ungefähr 256 MiB (S0 gemessen mit den sechs Listen und kompakter Tabelle: 75–109 MiB einschließlich unbound; Rest ist Reserve für den Listenwechsel) |
 | Tor | ungefähr 96 MiB |
 | Mailserver (Postfix, Dovecot, DKIM/Policy, Adapter) | ungefähr 192 MiB |
-| Eigene Verwaltung, Schutzschichten und TLS | ungefähr 160 MiB |
+| Eigene Verwaltung, Schutzschichten und TLS | ungefähr 160 MiB (S2 gemessen: drei Verwaltungsdienste je etwa 15–17 MiB RSS, Caddy 48 MiB, Broker 13 MiB, zusammen etwa 110 MiB im Leerlauf; während einer Passwortprüfung, systemweit höchstens eine gleichzeitig, kurzzeitig etwa 175 MiB) |
 
 Nicht alle genannten Zielwerte sind beliebig gleichzeitig ausschöpfbar. Gesamt-
 RSS, geteilter Cache und Kernelverbrauch sind zusammen zu messen. Anfangs begrenzte
