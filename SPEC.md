@@ -3,7 +3,11 @@
 Geplante erste Softwareversion: **v0.1**. Stand: 30. November 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
-Implementierungsstatus: Noch keine Software implementiert oder auf einem vServer geprüft.
+Implementierungsstatus: S0 in Arbeit (Teilstand). Teilpaket A (Codebasis) ist umgesetzt und lokal
+geprüft: Release-Schlüsselkonstante mit Konsistenzprüfung, Versionsparser, Manifestformat,
+SSHSIG-Freigabeprüfer, Komponentenrahmen, `tools/release` mit Testbuild-Trennung und Startskript
+(Beschreibung in [docs/freigabeformat.md](docs/freigabeformat.md)). Noch nichts auf einem vServer
+geprüft; es gibt keine Freigabe.
 
 ## 0. Kernregeln
 
