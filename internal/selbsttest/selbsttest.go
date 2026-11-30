@@ -229,7 +229,7 @@ func (r *runner) rohlogs(ctx context.Context) {
 func (r *runner) vorpruefung(ctx context.Context) {
 	si := r.st.Inputs
 	in := preflight.Inputs{Domain: si.Domain, IPv4: si.IPv4, IPv6: map[bool]string{true: "ja", false: "nein"}[si.UseIPv6],
-		Etherpad: si.Etherpad, SSHPort: si.SSHPort, Installed: true}
+		Etherpad: si.Etherpad, SSHPort: si.SSHPort, Installed: true, SSHKonten: anmeldekonten()}
 	if r.st.Version != "" {
 		in.ReleaseDir = install.ReleasesDir + "/" + r.st.Version
 		if v, err := version.Parse(r.st.Version); err == nil {
@@ -407,4 +407,29 @@ func (r *runner) offen() {
 	r.add(Pruefung{Bereich: "Komponenten", Titel: "Nextcloud, Etherpad, Mail, WireGuard, DNS-Filter und Tor", Status: NichtPruefbar,
 		Text:    "Diese Komponenten sind in diesem Entwicklungsstand noch nicht enthalten; ihre Prüfungen kommen mit ihnen.",
 		Schritt: "Keine Handlung nötig."})
+}
+
+// anmeldekonten sind root und alle Personenkonten (UID ab 1000) mit
+// Anmelde-Shell: Über eines davon meldet sich der Betreiber per Schlüssel an.
+func anmeldekonten() []string {
+	b, err := os.ReadFile("/etc/passwd")
+	if err != nil {
+		return nil
+	}
+	out := []string{"root"}
+	for _, l := range strings.Split(string(b), "\n") {
+		f := strings.Split(l, ":")
+		if len(f) < 7 || f[0] == "root" {
+			continue
+		}
+		uid, err := strconv.Atoi(f[2])
+		if err != nil || uid < 1000 || uid >= 60000 || strings.HasSuffix(f[6], "nologin") || strings.HasSuffix(f[6], "false") {
+			continue
+		}
+		out = append(out, f[0])
+		if len(out) >= 50 {
+			break
+		}
+	}
+	return out
 }

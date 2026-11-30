@@ -42,7 +42,6 @@ const (
 const (
 	MaxDatagramm    = 16 << 10
 	MaxZeilenSek    = 2000
-	SitzungMax      = 60 * time.Minute
 	SitzungPuffer   = 512
 	MeldeIntervall  = 30 * time.Second
 	EreignisAbstand = time.Minute
@@ -150,6 +149,9 @@ func Bereinigen(b []byte) string {
 	}
 	return sb.String()
 }
+
+// SitzungMax begrenzt eine Live-Diagnose (SPEC.md 8.2; nur Tests ändern sie).
+var SitzungMax = 60 * time.Minute
 
 // Broker meldet an den Systembroker (im Test ersetzbar).
 type Broker func(ctx context.Context, op string, args any) error

@@ -13,7 +13,8 @@
 <a class="marke" href="/">FamilienWölkchen<span>{{.DienstTitel}}</span></a>
 {{if .Voll}}<nav aria-label="Hauptmenü">
 <a href="/">Übersicht</a>
-{{if eq .Dienst "admin"}}<a href="/selbsttest">Selbsttest</a>
+{{if eq .Dienst "admin"}}<a href="/updates">Updates</a>
+<a href="/selbsttest">Selbsttest</a>
 <a href="/benachrichtigungen">Benachrichtigungen</a>
 {{end}}<a href="/konto">Konto und Sicherheit</a>
 <form method="post" action="/abmelden"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="link" type="submit">Abmelden</button></form>

@@ -32,6 +32,15 @@ type Config struct {
 	// TunnelNetze simuliert die internen WireGuard-Netze für das getrennte
 	// Anmeldekontingent der Verwaltung, solange es WireGuard noch nicht gibt (bis S6).
 	TunnelNetze []string `json:"tunnel_netze,omitempty"`
+	// FreigabeQuelle ersetzt GitHub als Bezugsquelle für U1-Freigaben durch
+	// einen Laborserver (Testbuild-Freigaben, nie veröffentlicht). Geprüft
+	// wird unverändert mit dem eingebauten Testschlüssel.
+	FreigabeQuelle string `json:"freigabe_quelle,omitempty"`
+	// OSVURL ersetzt die API von osv.dev für Fehlerfälle des Lückenabgleichs.
+	OSVURL string `json:"osv_url,omitempty"`
+	// Fehlerinjektion löst im Testbuild gezielt einen Fehler aus
+	// (etwa "update-migration"), um Rückwege zu prüfen.
+	Fehlerinjektion string `json:"fehlerinjektion,omitempty"`
 }
 
 // Stubzone ist eine an Labor-Nameserver delegierte Zone.

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"errors"
+	"io"
 	"net"
 	"path/filepath"
 	"strings"
@@ -178,5 +179,30 @@ func TestEreignisseBegrenzt(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 	if !br.has("ereignis.melden:PROTOKOLL_UEBERLAST") {
 		t.Fatal("Überlast nicht gemeldet")
+	}
+}
+
+func TestDiagnoseEndetNachHoechstdauer(t *testing.T) {
+	alt := SitzungMax
+	SitzungMax = 300 * time.Millisecond
+	defer func() { SitzungMax = alt }()
+	br := &fakeBroker{}
+	d := &Dienst{Broker: br.call, UID: func(*net.UnixConn) (uint32, error) { return 0, nil }}
+	p := diagnoseServer(t, d)
+	c, r, l := dial(t, p, "system")
+	if l != "OK\n" {
+		t.Fatal(l)
+	}
+	defer c.Close()
+	c.SetReadDeadline(time.Now().Add(3 * time.Second))
+	rest, _ := io.ReadAll(r)
+	if !strings.Contains(string(rest), "nach 60 Minuten beendet") {
+		t.Fatalf("%q", rest)
+	}
+	for i := 0; i < 50 && !br.has("diagnose.melden:ende"); i++ {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if !br.has("diagnose.melden:ende") {
+		t.Fatal("Ende nicht gemeldet")
 	}
 }

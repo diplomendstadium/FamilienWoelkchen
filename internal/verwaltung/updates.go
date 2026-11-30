@@ -1,0 +1,371 @@
+package verwaltung
+
+// Adminseite „Updates“ (SPEC.md 18.2 bis 18.5): installierte und gefundene
+// Freigaben mit Termin, Wartezeit, Uhrzeit des Wartungslaufs, Debian-Updates
+// und Lückenabgleich. Sofortinstallation, Wartezeit und Abschalten des
+// Lückenabgleichs verlangen eine frische Bestätigung (SPEC.md 7.4).
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
+)
+
+type updatesRoh struct {
+	Testbuild        bool   `json:"testbuild"`
+	VerzoegerungTage int    `json:"verzoegerung_tage"`
+	Uhrzeit          string `json:"uhrzeit"`
+	LueckeAktiv      bool   `json:"luecke_aktiv"`
+	Fehlgeschlagen   string `json:"fehlgeschlagen"`
+	Stand            *struct {
+		Installiert           string `json:"installiert"`
+		InstalliertVeroeff    int64  `json:"installiert_veroeffentlicht"`
+		Hoechste              string `json:"hoechste"`
+		LetztePruefung        int64  `json:"letzte_pruefung"`
+		LetzterErfolg         int64  `json:"letzter_erfolg"`
+		LetzterZustand        string `json:"letzter_zustand"`
+		FehlgeschlagenInFolge int    `json:"fehlgeschlagen_in_folge"`
+	} `json:"stand"`
+	Kandidaten []struct {
+		Version          string `json:"version"`
+		Veroeffentlicht  int64  `json:"veroeffentlicht"`
+		ErstmalsGeprueft int64  `json:"erstmals_geprueft"`
+	} `json:"kandidaten"`
+	Termin *struct {
+		Version    string `json:"version"`
+		Zeit       int64  `json:"zeit"`
+		Obergrenze bool   `json:"obergrenze"`
+	} `json:"termin"`
+	U2 *struct {
+		Zeit     int64 `json:"zeit"`
+		Ergebnis struct {
+			Zustand string   `json:"zustand"`
+			Pakete  int      `json:"pakete"`
+			Grund   string   `json:"grund"`
+			Befunde []string `json:"befunde"`
+		} `json:"ergebnis"`
+	} `json:"u2"`
+	Luecke *struct {
+		Ergebnisse []struct {
+			Oekosystem string
+			Name       string
+			Version    string
+			Zustand    string
+			IDs        []string
+			Schwere    string
+		} `json:"ergebnisse"`
+		Geprueft int64 `json:"geprueft"`
+	} `json:"luecke"`
+	JobWartung *job.Job `json:"job_wartung"`
+	JobSofort  *job.Job `json:"job_update-sofort"`
+	JobLuecke  *job.Job `json:"job_lueckenabgleich"`
+}
+
+type zeileKV struct{ Name, Wert, Klasse string }
+
+type luecke struct {
+	Name, Version, IDs, Schwere string
+}
+
+type updatesDaten struct {
+	BrokerFehler   bool
+	Testbuild      bool
+	Installiert    string
+	InstVeroeff    string
+	LetztePruefung string
+	PruefHinweis   string
+	Kandidaten     []zeileKV
+	Termin         string
+	Fehlgeschlagen string
+	Tage           []int
+	Verzoegerung   int
+	Uhrzeiten      []string
+	Uhrzeit        string
+	U2             string
+	U2Klasse       string
+	U2Befunde      []string
+	LetzterLauf    string
+	LetzterKlasse  string
+	Laeuft         *job.Job
+	LaeuftSchritt  string
+	LaeuftProzent  int
+	OhneRueckm     string
+	LueckeAktiv    bool
+	LueckeStand    string
+	LueckeKlasse   string
+	Luecken        []luecke
+}
+
+func datum(u int64) string {
+	if u <= 0 {
+		return "–"
+	}
+	return zeit(time.Unix(u, 0)) + " Uhr"
+}
+
+var u1Text = map[string]string{
+	"keine": "keine neue Freigabe", "geplant": "geplant", "installiert": "erfolgreich installiert",
+	"zurueckgestellt": "zurückgestellt", "zurueckgenommen": "fehlgeschlagen, auf den vorherigen Stand zurückgenommen",
+	"offen": "fehlgeschlagen, Rücknahme nicht vollständig", "fehler": "fehlgeschlagen",
+}
+
+var u2Text = map[string]string{
+	"keine": "keine Updates verfügbar", "installiert": "installiert", "zurueckgestellt": "zurückgestellt", "fehler": "fehlgeschlagen",
+}
+
+func (s *Server) updatesDaten(ctx context.Context) (updatesDaten, int) {
+	var d updatesDaten
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	r, err := s.cfg.Broker(ctx, "status.updates", nil)
+	if err != nil || !r.OK {
+		d.BrokerFehler = true
+		return d, 0
+	}
+	b, _ := json.Marshal(r.Daten)
+	var u updatesRoh
+	if json.Unmarshal(b, &u) != nil {
+		d.BrokerFehler = true
+		return d, 0
+	}
+	now := s.cfg.Now()
+	d.Testbuild = u.Testbuild
+	d.Verzoegerung, d.Uhrzeit, d.LueckeAktiv, d.Fehlgeschlagen = u.VerzoegerungTage, u.Uhrzeit, u.LueckeAktiv, u.Fehlgeschlagen
+	for i := 0; i <= 30; i++ {
+		d.Tage = append(d.Tage, i)
+	}
+	for h := 0; h < 24; h++ {
+		d.Uhrzeiten = append(d.Uhrzeiten, fmt.Sprintf("%02d:00", h), fmt.Sprintf("%02d:30", h))
+	}
+	if st := u.Stand; st != nil {
+		d.Installiert, d.InstVeroeff = st.Installiert, datum(st.InstalliertVeroeff)
+		d.LetztePruefung = datum(st.LetztePruefung)
+		if st.LetzterZustand != "" && st.LetzterZustand != "ok" {
+			d.LetztePruefung += " (Quelle nicht erreichbar)"
+		}
+		if st.FehlgeschlagenInFolge >= 3 {
+			d.PruefHinweis = "Die Updateprüfung ist mehrmals nacheinander fehlgeschlagen. Bitte die Freigabelage beim Herausgeber über einen unabhängigen Weg prüfen."
+		}
+		neueste := st.InstalliertVeroeff
+		for _, k := range u.Kandidaten {
+			if k.Veroeffentlicht > neueste {
+				neueste = k.Veroeffentlicht
+			}
+		}
+		if neueste > 0 && now.Sub(time.Unix(neueste, 0)) > 180*24*time.Hour {
+			d.PruefHinweis = "Die neueste gefundene Freigabe ist älter als 180 Tage. Bitte die Freigabelage beim Herausgeber prüfen; das blockiert nichts."
+		}
+	}
+	for _, k := range u.Kandidaten {
+		d.Kandidaten = append(d.Kandidaten, zeileKV{k.Version, "veröffentlicht " + datum(k.Veroeffentlicht) + ", hier geprüft seit " + datum(k.ErstmalsGeprueft), ""})
+	}
+	if t := u.Termin; t != nil {
+		d.Termin = "Automatische Installation von " + t.Version + " am " + datum(t.Zeit)
+		if t.Obergrenze {
+			d.Termin += " (30-Tage-Obergrenze ab der ältesten gefundenen Freigabe)"
+		}
+		d.Termin += "."
+	}
+	if u.U2 != nil {
+		e := u.U2.Ergebnis
+		d.U2 = datum(u.U2.Zeit) + ": " + u2Text[e.Zustand]
+		if e.Pakete > 0 {
+			d.U2 += fmt.Sprintf(" (%d Pakete)", e.Pakete)
+		}
+		d.U2Klasse = map[string]string{"keine": "gut", "installiert": "gut", "zurueckgestellt": "warn"}[e.Zustand]
+		if d.U2Klasse == "" {
+			d.U2Klasse = "schlecht"
+		}
+		d.U2Befunde = e.Befunde
+	} else {
+		d.U2, d.U2Klasse = "noch kein Wartungslauf", "warn"
+	}
+	// Letzter abgeschlossener oder laufender Updateauftrag.
+	var letzter *job.Job
+	for _, j := range []*job.Job{u.JobWartung, u.JobSofort} {
+		if j != nil && (letzter == nil || j.Erstellt > letzter.Erstellt) {
+			letzter = j
+		}
+	}
+	refresh := 0
+	if letzter != nil {
+		if !job.IsFinal(letzter.Zustand) {
+			d.Laeuft = letzter
+			if letzter.Schritt < len(job.WartungSchritte) {
+				d.LaeuftSchritt = fmt.Sprintf("Schritt %d von %d: %s", letzter.Schritt+1, len(job.WartungSchritte), job.WartungSchritte[letzter.Schritt])
+			}
+			if letzter.Fortschritt > 0 {
+				d.LaeuftProzent = letzter.Fortschritt / 10
+			}
+			if letzter.Herzschlag > 0 && now.Sub(time.Unix(letzter.Herzschlag, 0)) > job.OhneRueckmeldung {
+				d.OhneRueckm = dauerText(now.Unix() - letzter.Herzschlag)
+			}
+			refresh = 5
+		} else {
+			var e struct {
+				U1 struct{ Zustand, Version, Grund string }
+			}
+			json.Unmarshal([]byte(letzter.Ergebnis), &e)
+			d.LetzterLauf = datum(letzter.Erstellt) + ": " + job.ZustandText[letzter.Zustand]
+			if t := u1Text[e.U1.Zustand]; t != "" {
+				d.LetzterLauf += "; FamilienWölkchen: " + t
+				if e.U1.Version != "" && e.U1.Zustand != "keine" {
+					d.LetzterLauf += " (" + e.U1.Version + ")"
+				}
+			}
+			if letzter.Fehlercode != "" {
+				d.LetzterLauf += " – Code " + letzter.Fehlercode
+			}
+			d.LetzterKlasse = map[string]string{job.Succeeded: "gut", job.Cancelled: "warn"}[letzter.Zustand]
+			if d.LetzterKlasse == "" {
+				d.LetzterKlasse = "schlecht"
+			}
+		}
+	}
+	// Lückenabgleich: Fehler sind nie eine Entwarnung.
+	switch {
+	case !u.LueckeAktiv:
+		d.LueckeStand, d.LueckeKlasse = "nicht geprüft (abgeschaltet)", "warn"
+	case u.Luecke == nil || len(u.Luecke.Ergebnisse) == 0:
+		d.LueckeStand, d.LueckeKlasse = "noch nicht geprüft", "warn"
+	default:
+		betroffen, fehler := 0, 0
+		for _, e := range u.Luecke.Ergebnisse {
+			switch e.Zustand {
+			case "betroffen":
+				betroffen++
+				ids := ""
+				for i, id := range e.IDs {
+					if i > 0 {
+						ids += ", "
+					}
+					ids += id
+				}
+				d.Luecken = append(d.Luecken, luecke{e.Name, e.Version, ids, e.Schwere})
+			case "fehler":
+				fehler++
+			}
+		}
+		stand := "geprüft " + datum(u.Luecke.Geprueft) + ": "
+		switch {
+		case fehler > 0:
+			d.LueckeStand, d.LueckeKlasse = stand+"Abgleich fehlgeschlagen – das ist keine Entwarnung", "schlecht"
+		case betroffen > 0:
+			d.LueckeStand, d.LueckeKlasse = stand+fmt.Sprintf("%d Bestandteile betroffen", betroffen), "schlecht"
+		default:
+			d.LueckeStand, d.LueckeKlasse = stand+fmt.Sprintf("keine bekannte Lücke in %d Bestandteilen", len(u.Luecke.Ergebnisse)), "gut"
+		}
+	}
+	return d, refresh
+}
+
+func (s *Server) updatesSeite(w http.ResponseWriter, r *http.Request) {
+	ss, ok := s.adminVoll(w, r)
+	if !ok {
+		return
+	}
+	d, refresh := s.updatesDaten(r.Context())
+	s.renderRefresh(w, http.StatusOK, "updates", "Updates", ss, "", d, refresh)
+}
+
+// adminSensibel verlangt zusätzlich eine höchstens fünf Minuten alte Bestätigung.
+func (s *Server) adminSensibel(w http.ResponseWriter, r *http.Request, felder ...string) (*Sitzung, map[string]string, bool) {
+	ss, f, ok := s.adminPost(w, r, felder...)
+	if !ok {
+		return nil, nil, false
+	}
+	if !s.frisch(ss) {
+		ss.Hinweis = "Bitte zuerst mit Passwort und Code bestätigen; danach unter „Updates“ die Aktion erneut auslösen."
+		redirect(w, r, "/bestaetigen")
+		return nil, nil, false
+	}
+	return ss, f, true
+}
+
+func (s *Server) updatesSofort(w http.ResponseWriter, r *http.Request) {
+	ss, _, ok := s.adminSensibel(w, r)
+	if !ok {
+		return
+	}
+	if _, ok := s.brokerOK(r.Context(), "job.starten", map[string]string{"art": "update-sofort"}); !ok {
+		ss.Hinweis = "Das Update konnte nicht gestartet werden (Systembroker nicht erreichbar)."
+	} else {
+		ss.Hinweis = "Gestartet: Neue Freigaben werden geprüft und die höchste gültige sofort installiert, danach die Debian-Updates."
+	}
+	redirect(w, r, "/updates")
+}
+
+func (s *Server) updatesVerzoegerung(w http.ResponseWriter, r *http.Request) {
+	ss, f, ok := s.adminSensibel(w, r, "tage")
+	if !ok {
+		return
+	}
+	n, err := strconv.Atoi(f["tage"])
+	if err != nil || n < 0 || n > 30 {
+		s.fehler(w, r, http.StatusBadRequest, "Die Wartezeit muss zwischen 0 und 30 Tagen liegen.")
+		return
+	}
+	if _, ok := s.brokerOK(r.Context(), "updates.verzoegerung", map[string]int{"tage": n}); ok {
+		ss.Hinweis = "Wartezeit gespeichert."
+	} else {
+		ss.Hinweis = "Nicht gespeichert (Systembroker nicht erreichbar)."
+	}
+	redirect(w, r, "/updates")
+}
+
+func (s *Server) updatesUhrzeit(w http.ResponseWriter, r *http.Request) {
+	ss, f, ok := s.adminPost(w, r, "uhrzeit")
+	if !ok {
+		return
+	}
+	if !uhrzeitGueltig(f["uhrzeit"]) {
+		s.fehler(w, r, http.StatusBadRequest, "Ungültige Uhrzeit.")
+		return
+	}
+	if _, ok := s.brokerOK(r.Context(), "updates.uhrzeit", map[string]string{"uhrzeit": f["uhrzeit"]}); ok {
+		ss.Hinweis = "Uhrzeit des Wartungslaufs gespeichert."
+	} else {
+		ss.Hinweis = "Nicht gespeichert (Systembroker nicht erreichbar)."
+	}
+	redirect(w, r, "/updates")
+}
+
+func uhrzeitGueltig(u string) bool {
+	if len(u) != 5 || u[2] != ':' || (u[3:] != "00" && u[3:] != "30") {
+		return false
+	}
+	h, err := strconv.Atoi(u[:2])
+	return err == nil && h >= 0 && h <= 23
+}
+
+func (s *Server) updatesLuecke(w http.ResponseWriter, r *http.Request) {
+	ss, f, ok := s.adminPost(w, r, "an")
+	if !ok {
+		return
+	}
+	if f["an"] != "ja" && f["an"] != "nein" {
+		s.fehler(w, r, http.StatusBadRequest, "Ungültige Auswahl.")
+		return
+	}
+	// Abschalten schwächt die Überwachung: nur mit frischer Bestätigung.
+	if f["an"] == "nein" && !s.frisch(ss) {
+		ss.Hinweis = "Bitte zuerst mit Passwort und Code bestätigen; danach unter „Updates“ die Aktion erneut auslösen."
+		redirect(w, r, "/bestaetigen")
+		return
+	}
+	if _, ok := s.brokerOK(r.Context(), "luecke.aktiv", map[string]bool{"an": f["an"] == "ja"}); ok {
+		ss.Hinweis = "Gespeichert."
+		if f["an"] == "ja" {
+			s.brokerOK(r.Context(), "job.starten", map[string]string{"art": "lueckenabgleich"})
+			ss.Hinweis = "Eingeschaltet; der Abgleich läuft jetzt einmal."
+		}
+	} else {
+		ss.Hinweis = "Nicht gespeichert (Systembroker nicht erreichbar)."
+	}
+	redirect(w, r, "/updates")
+}

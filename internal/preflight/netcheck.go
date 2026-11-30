@@ -325,6 +325,9 @@ func (p *runner) checkSSHKey(ctx context.Context) {
 	if su := os.Getenv("SUDO_USER"); su != "" && su != "root" {
 		accounts = append(accounts, su)
 	}
+	if len(p.in.SSHKonten) > 0 {
+		accounts = p.in.SSHKonten
+	}
 	var found []string
 	for _, acc := range accounts {
 		u, err := user.Lookup(acc)

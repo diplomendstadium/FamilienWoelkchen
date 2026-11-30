@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -22,11 +23,14 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/broker"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/ereignis"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/labor"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/metrik"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/progress"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/protokoll"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/selbsttest"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 )
 
 func brokerOp(ctx context.Context, op string, args any) error {
@@ -95,34 +99,56 @@ func jobsCmd(stderr io.Writer) int {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	// Testbuild: dasselbe Laborprofil wie der Installer (öffentliche
+	// Labornetze, Labor-CA, Testzone); Releasebuilds kennen kein Profil.
+	if labor.Available && labor.Active() == nil {
+		if _, err := os.Stat(install.LaborFile); err == nil {
+			if err := labor.Load(install.LaborFile); err != nil {
+				fmt.Fprintln(stderr, "Laborprofil unlesbar:", err)
+				return 1
+			}
+		}
+	}
 	db, err := betriebdb.Open(betriebdb.Path)
 	if err != nil {
 		fmt.Fprintln(stderr, "Betriebsspeicher:", err)
 		return 1
 	}
 	defer db.Close()
-	ev := ereignis.New(db, nil)
-	js := &job.Store{DB: db}
+	l := &laufzeit{db: db, js: &job.Store{DB: db}, ev: ereignis.New(db, nil)}
+	defer func() { l.db.Close() }()
 	// Verwaiste Jobs (Absturz, Neustart) anhand ihres Checkpoints beenden.
-	verwaist, err := js.Verwaist(ctx)
+	verwaist, err := l.js.Verwaist(ctx)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
 	for _, j := range verwaist {
-		js.Abschluss(ctx, j.ID, job.Failed, "JOB_UNTERBROCHEN", "")
-		ev.RecordParam(ctx, "JOB_UNTERBROCHEN", "system", j.Art)
+		if j.Zustand == job.RollingBack || j.Checkpoint == "u1-installation" || j.Checkpoint == "u2-installation" {
+			// Mitten in einer Installation unterbrochen: kein Erfolg behaupten.
+			l.ev.RecordParam(ctx, "U1_UPDATE_FEHLGESCHLAGEN", "system", "offen")
+		}
+		l.js.Abschluss(ctx, j.ID, job.Failed, "JOB_UNTERBROCHEN", "")
+		l.ev.RecordParam(ctx, "JOB_UNTERBROCHEN", "system", j.Art)
 	}
+	zeitplan(ctx, l, time.Now())
+	neustart := false
 	for ctx.Err() == nil {
-		j, err := js.Naechster(ctx)
+		j, err := l.js.Naechster(ctx)
 		if errors.Is(err, job.ErrNichtDa) {
-			return 0
+			break
 		}
 		if err != nil {
 			fmt.Fprintln(stderr, err)
 			return 1
 		}
-		ausfuehren(ctx, js, ev, j)
+		neustart = ausfuehren(ctx, l, j) || neustart
+	}
+	if neustart {
+		// Einmal kontrolliert neu starten (SPEC.md 18.4), mit einer Minute
+		// Vorlauf, damit Anzeigen den Abschluss noch zeigen.
+		sysx.Run(context.Background(), sysx.Cmd{Prog: "systemd-run", Args: []string{"--on-active=60", "--unit=familienwoelkchen-neustart",
+			"--description=FamilienWölkchen: Neustart nach Updates", "systemctl", "reboot"}, Timeout: 30 * time.Second})
 	}
 	return 0
 }
@@ -138,8 +164,14 @@ func (f *jobFortschritt) Schritt(i int) { f.js.Fortschritt(f.ctx, f.id, i, i*100
 func (f *jobFortschritt) Herzschlag()   { f.js.Herzschlag(f.ctx, f.id) }
 func (f *jobFortschritt) Abbruch() bool { return f.js.AbbruchGewuenscht(f.ctx, f.id) }
 
-func ausfuehren(ctx context.Context, js *job.Store, ev *ereignis.Store, j job.Job) {
-	jctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+// ausfuehren führt einen Auftrag aus und meldet, ob danach ein Neustart nötig ist.
+func ausfuehren(ctx context.Context, l *laufzeit, j job.Job) bool {
+	art := job.Arten[j.Art]
+	limit := 10 * time.Minute
+	if art.Exklusiv {
+		limit = 3 * time.Hour
+	}
+	jctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	// Herzschlag alle zwei Sekunden, solange der Ausführer lebt.
 	stopBeat := make(chan struct{})
@@ -152,55 +184,71 @@ func ausfuehren(ctx context.Context, js *job.Store, ev *ereignis.Store, j job.Jo
 			case <-stopBeat:
 				return
 			case <-t.C:
-				js.Herzschlag(context.Background(), j.ID)
+				l.js.Herzschlag(context.Background(), j.ID)
 			}
 		}
 	}()
-	fail := func(code string) {
-		js.Abschluss(context.Background(), j.ID, job.Failed, code, "")
-		ev.RecordParam(context.Background(), "JOB_FEHLGESCHLAGEN", "system", j.Art)
+	beat := func() { l.js.Herzschlag(context.Background(), j.ID) }
+	abschluss := func(zustand, code, ergebnis string) {
+		bg := context.Background()
+		if zustand == job.RolledBack {
+			l.js.Setze(bg, j.ID, job.RollingBack)
+		}
+		if cur, err := l.js.Holen(bg, j.ID); err == nil && cur.Zustand == job.CancelRequested && zustand == job.Succeeded {
+			zustand = job.Succeeded // abgeschlossen, bevor der Abbruchwunsch wirken konnte
+		}
+		l.js.Abschluss(bg, j.ID, zustand, code, ergebnis)
+		if zustand == job.Failed {
+			l.ev.RecordParam(bg, "JOB_FEHLGESCHLAGEN", "system", j.Art)
+		}
+	}
+	if err := l.js.Setze(jctx, j.ID, job.Running); err != nil {
+		abschluss(job.Failed, "JOB_ZUSTAND", "")
+		return false
 	}
 	switch j.Art {
 	case "selbsttest":
-		if err := js.Setze(jctx, j.ID, job.Running); err != nil {
-			fail("JOB_ZUSTAND")
-			return
-		}
-		fp := &jobFortschritt{ctx: jctx, js: js, id: j.ID, n: len(job.Arten[j.Art].Schritte)}
-		erg, err := selbsttest.Ausfuehren(jctx, fp)
-		if errors.Is(err, context.Canceled) && fp.Abbruch() {
-			js.Abschluss(context.Background(), j.ID, job.Cancelled, "", "")
-			return
-		}
-		if err != nil {
-			fail("SELBSTTEST_FEHLER")
-			return
-		}
-		cur, _ := js.Holen(jctx, j.ID)
-		if cur.Zustand == job.CancelRequested {
-			js.Abschluss(context.Background(), j.ID, job.Cancelled, "", "")
-			return
-		}
-		js.Setze(jctx, j.ID, job.Verifying)
-		b, err := json.Marshal(erg)
-		if err != nil || len(b) > 65536 {
-			fail("SELBSTTEST_ERGEBNIS_ZU_GROSS")
-			return
-		}
-		if erg.Anzahl(selbsttest.Problem) > 0 {
-			ev.RecordParam(jctx, "SELBSTTEST_PROBLEME", "system", "")
-		} else {
-			ev.ResolveParam(jctx, "SELBSTTEST_PROBLEME", "system", "")
-		}
-		if erg.ZertifikatTage >= 0 && erg.ZertifikatTage < 14 {
-			ev.RecordParam(jctx, "ZERTIFIKAT_LAEUFT_AB", "system", "")
-		} else if erg.ZertifikatTage >= 14 {
-			ev.ResolveParam(jctx, "ZERTIFIKAT_LAEUFT_AB", "system", "")
-		}
-		js.Abschluss(context.Background(), j.ID, job.Succeeded, "", string(b))
+		abschluss(selbsttestAusfuehren(jctx, l, j))
+	case "wartung", "update-sofort":
+		z, c, e := wartungAusfuehren(jctx, l, j, j.Art == "update-sofort", beat)
+		abschluss(z, c, e)
+		return z == job.Succeeded && strings.Contains(e, `"neustart":true`)
+	case "lueckenabgleich":
+		abschluss(lueckenabgleichAusfuehren(jctx, l, j))
 	default:
-		fail("JOB_ART_UNBEKANNT")
+		abschluss(job.Failed, "JOB_ART_UNBEKANNT", "")
 	}
+	return false
+}
+
+func selbsttestAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (string, string, string) {
+	fp := &jobFortschritt{ctx: ctx, js: l.js, id: j.ID, n: len(job.Arten[j.Art].Schritte)}
+	erg, err := selbsttest.Ausfuehren(ctx, fp)
+	if errors.Is(err, context.Canceled) && fp.Abbruch() {
+		return job.Cancelled, "", ""
+	}
+	if err != nil {
+		return job.Failed, "SELBSTTEST_FEHLER", ""
+	}
+	if cur, _ := l.js.Holen(ctx, j.ID); cur.Zustand == job.CancelRequested {
+		return job.Cancelled, "", ""
+	}
+	l.js.Setze(ctx, j.ID, job.Verifying)
+	b, err := json.Marshal(erg)
+	if err != nil || len(b) > 65536 {
+		return job.Failed, "SELBSTTEST_ERGEBNIS_ZU_GROSS", ""
+	}
+	if erg.Anzahl(selbsttest.Problem) > 0 {
+		l.ev.RecordParam(ctx, "SELBSTTEST_PROBLEME", "system", "")
+	} else {
+		l.ev.ResolveParam(ctx, "SELBSTTEST_PROBLEME", "system", "")
+	}
+	if erg.ZertifikatTage >= 0 && erg.ZertifikatTage < 14 {
+		l.ev.RecordParam(ctx, "ZERTIFIKAT_LAEUFT_AB", "system", "")
+	} else if erg.ZertifikatTage >= 14 {
+		l.ev.ResolveParam(ctx, "ZERTIFIKAT_LAEUFT_AB", "system", "")
+	}
+	return job.Succeeded, "", string(b)
 }
 
 // --- Selbsttest im Terminal (root) ------------------------------------------
@@ -246,6 +294,56 @@ func selbsttestCmd(stdout, stderr io.Writer) int {
 	return 0
 }
 
+// updateCmd prüft sofort auf neue Freigaben, installiert die höchste gültige
+// ohne Wartezeit und danach die Debian-Updates (derselbe Ablauf wie der
+// tägliche Wartungslauf, SPEC.md 18.4), mit Fortschrittsanzeige.
+func updateCmd(stdout, stderr io.Writer) int {
+	if os.Geteuid() != 0 {
+		fmt.Fprintln(stderr, "Das Update im Terminal läuft nur als root (sudo).")
+		return 2
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	r, err := broker.Call(ctx, "job.starten", map[string]string{"art": "update-sofort"})
+	if err != nil || !r.OK {
+		fmt.Fprintln(stderr, "Das Update konnte nicht gestartet werden: Systembroker nicht erreichbar.")
+		return 1
+	}
+	var start struct {
+		ID             int64 `json:"id"`
+		BereitsLaufend bool  `json:"bereits_laufend"`
+	}
+	b, _ := json.Marshal(r.Daten)
+	json.Unmarshal(b, &start)
+	if start.BereitsLaufend {
+		fmt.Fprintln(stdout, "Es läuft bereits ein Update; dessen Fortschritt wird angezeigt.")
+	}
+	j, ok := folgeJob(ctx, stdout, start.ID)
+	if !ok {
+		return 1
+	}
+	var e struct {
+		U1 struct{ Zustand, Version, Grund string }
+		U2 struct {
+			Zustand string
+			Pakete  int
+			Grund   string
+		}
+		Neustart bool
+	}
+	json.Unmarshal([]byte(j.Ergebnis), &e)
+	fmt.Fprintf(stdout, "FamilienWölkchen: %s %s %s\n", e.U1.Zustand, e.U1.Version, e.U1.Grund)
+	fmt.Fprintf(stdout, "Debian-Updates: %s (%d Pakete) %s\n", e.U2.Zustand, e.U2.Pakete, e.U2.Grund)
+	if e.Neustart {
+		fmt.Fprintln(stdout, "Der Server startet in einer Minute einmal neu, damit die Updates wirksam werden.")
+	}
+	if j.Zustand != job.Succeeded {
+		fmt.Fprintf(stdout, "Auftrag %s (%s).\n", job.ZustandText[j.Zustand], j.Fehlercode)
+		return 1
+	}
+	return 0
+}
+
 // folgeJob zeigt den Fortschritt eines Jobs mit der Terminalanzeige (SPEC.md
 // 9.6): Die Animation bewegt sich nur, solange der Ausführer Herzschläge
 // schreibt; bleiben sie aus, erscheint der Hinweis ohne Rückmeldung.
@@ -276,6 +374,7 @@ func folgeJob(ctx context.Context, stdout io.Writer, id int64) (job.Job, bool) {
 	schritt, beat := -1, int64(0)
 	t := time.NewTicker(time.Second)
 	defer t.Stop()
+	var brokerWeg time.Time
 	for {
 		if j.Schritt != schritt && j.Schritt < len(steps) && j.Zustand != job.Queued {
 			schritt = j.Schritt
@@ -297,9 +396,18 @@ func folgeJob(ctx context.Context, stdout io.Writer, id int64) (job.Job, bool) {
 		case <-t.C:
 		}
 		if !hole() {
-			disp.Finish(false, "Systembroker nicht erreichbar")
-			return j, false
+			// Updates starten den Broker planmäßig neu: kurze Ausfälle abwarten.
+			if brokerWeg.IsZero() {
+				brokerWeg = time.Now()
+				disp.Println("Der Systembroker startet gerade neu (Teil der Wartung); die Anzeige wartet.")
+			}
+			if time.Since(brokerWeg) > 5*time.Minute {
+				disp.Finish(false, "Systembroker nicht erreichbar")
+				return j, false
+			}
+			continue
 		}
+		brokerWeg = time.Time{}
 	}
 }
 

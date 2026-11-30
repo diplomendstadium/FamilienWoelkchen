@@ -5,6 +5,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/labor"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/protokoll"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 )
@@ -16,6 +17,10 @@ var betriebUnitsAktiv = []string{"familienwoelkchen-protokoll.socket", "familien
 // stepBetrieb richtet Überwachung, Jobausführer und vorangestellte
 // Protokollauswertung ein (S3; SPEC.md 8.2, 16, 19, 21.3).
 func (in *installer) stepBetrieb(ctx context.Context) error {
+	if c := labor.Active(); c != nil && in.opt.Update && c.Fehlerinjektion == "update-migration" {
+		// Nur Testbuild: gezielter Fehler mitten im Update, um den Rückweg zu prüfen.
+		return failStep(ExitStep, "Fehlerinjektion update-migration (Labor)")
+	}
 	in.disp.Activity("Dienste des Betriebs einrichten")
 	changed := false
 	for _, f := range []struct{ path, src string }{
@@ -50,6 +55,11 @@ func (in *installer) stepBetrieb(ctx context.Context) error {
 					"Den Aufruf wiederholen. Bleibt der Fehler, zeigt „systemctl status "+svc+"“ den Exitcode.")
 			}
 		}
+	}
+	// Paketupdates koordiniert ausschließlich der Wartungsplan (SPEC.md 18.3):
+	// apt-daily und unattended-upgrades laufen nicht unabhängig davon.
+	for _, t := range []string{"apt-daily.timer", "apt-daily-upgrade.timer"} {
+		sysx.Run(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"disable", "--now", t}, Timeout: time.Minute})
 	}
 	return waitFor(ctx, 20*time.Second, func() bool {
 		if _, err := os.Stat(protokoll.DiagnoseSocket); err != nil {

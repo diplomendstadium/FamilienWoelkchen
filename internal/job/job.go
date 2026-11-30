@@ -81,7 +81,28 @@ type Art struct {
 var Arten = map[string]Art{
 	"selbsttest": {Name: "Selbsttest", Komponente: "system", Abbrechbar: true,
 		Schritte: []string{"Systemzustand und Dienste", "Vorprüfung gegen die laufende Installation", "Zertifikate, Firewall und SSH", "Ergebnis zusammenstellen"}},
+	"wartung":       {Name: "Wartung und Updates", Komponente: "system", Abbrechbar: true, Exklusiv: true, Schritte: WartungSchritte},
+	"update-sofort": {Name: "Update jetzt installieren", Komponente: "system", Abbrechbar: true, Exklusiv: true, Schritte: WartungSchritte},
+	"lueckenabgleich": {Name: "Lückenabgleich", Komponente: "system", Abbrechbar: true,
+		Schritte: []string{"Bestandteile aus der SBOM lesen", "Abgleich mit osv.dev", "Ergebnis speichern"}},
 }
+
+// WartungSchritte sind die Schritte des Wartungslaufs (SPEC.md 18.4).
+var WartungSchritte = []string{
+	"Neue FamilienWölkchen-Freigaben prüfen", "Debian-Updates ermitteln und prüfen", "Wartungscheckpoint",
+	"FamilienWölkchen aktualisieren", "Ergebnis prüfen", "Debian-Updates installieren", "Aufräumen",
+}
+
+// Schrittindizes des Wartungslaufs.
+const (
+	WSFreigaben = iota
+	WSDebianErmitteln
+	WSCheckpoint
+	WSAktualisieren
+	WSPruefen
+	WSDebianInstallieren
+	WSAufraeumen
+)
 
 // Job ist ein gespeicherter Job.
 type Job struct {

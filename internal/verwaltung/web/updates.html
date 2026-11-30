@@ -1,0 +1,52 @@
+{{define "inhalt"}}<h1>Updates</h1>
+{{with .Daten}}{{if .BrokerFehler}}<p class="meldung warnung">Der Systembroker ist nicht erreichbar; der Updatestand ist gerade nicht abrufbar.</p>
+{{else}}
+{{if .Testbuild}}<p class="meldung warnung"><strong>Testbuild:</strong> Diese Instanz vertraut nur dem Testschlüssel und nie echten Freigaben.</p>{{end}}
+<div class="karte">
+<h2>FamilienWölkchen</h2>
+<p>Installiert: <strong>{{.Installiert}}</strong>, veröffentlicht {{.InstVeroeff}}.</p>
+<p class="leise">Letzte Prüfung auf neue Freigaben: {{.LetztePruefung}}. Jede Freigabe wird vor der Installation mit dem fest eingebauten Herausgeberschlüssel geprüft.</p>
+{{if .PruefHinweis}}<p class="meldung warnung">{{.PruefHinweis}}</p>{{end}}
+{{if .Kandidaten}}<p>Gefundene, gültig signierte Freigaben:</p><ul>{{range .Kandidaten}}<li><strong>{{.Name}}</strong> – {{.Wert}}</li>{{end}}</ul>
+{{if .Termin}}<p><span class="zustand warn">{{.Termin}}</span></p>{{end}}
+{{if .Fehlgeschlagen}}<p class="meldung warnung">Die Installation von {{.Fehlgeschlagen}} ist fehlgeschlagen und wurde zurückgenommen. Sie wird nicht automatisch wiederholt; eine höhere Freigabe oder „Jetzt installieren“ versucht es erneut.</p>{{end}}
+{{else}}<p><span class="zustand gut">Keine neuere Freigabe gefunden.</span></p>{{end}}
+{{if .Laeuft}}<div role="status"><p><strong>Update läuft</strong> – {{.LaeuftSchritt}}</p>
+<svg class="balken" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect class="spur" width="100" height="4"/><rect class="wert" width="{{.LaeuftProzent}}" height="4"/></svg>
+<p class="leise">{{.LaeuftProzent}} % · Die Seite lädt sich alle fünf Sekunden neu.</p>
+{{if .OhneRueckm}}<p class="meldung warnung">Seit {{.OhneRueckm}} keine Rückmeldung vom Ausführungsdienst.</p>{{end}}</div>
+{{else}}<form method="post" action="/updates/sofort"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit">Jetzt prüfen und installieren</button></form>
+<p class="leise">Installiert die höchste gültige Freigabe ohne Wartezeit, danach die Debian-Updates. Verlangt eine frische Bestätigung mit Passwort und Code.</p>{{end}}
+{{if .LetzterLauf}}<p><span class="zustand {{.LetzterKlasse}}">Letzter Lauf {{.LetzterLauf}}</span></p>{{end}}
+</div>
+
+<div class="karte">
+<h2>Wartezeit und Wartungslauf</h2>
+<p>Neue Freigaben installiert der Server erst nach einer Wartezeit ab dem Zeitpunkt, zu dem er sie selbst geprüft hat – nicht ab dem Veröffentlichungsdatum. Spätestens 30 Tage nach der ältesten gefundenen Freigabe installiert er die höchste gültige.</p>
+<form method="post" action="/updates/verzoegerung"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+<label for="tage">Wartezeit in Tagen</label>
+<select id="tage" name="tage">{{range .Tage}}<option value="{{.}}"{{if eq . $.Daten.Verzoegerung}} selected{{end}}>{{.}}</option>{{end}}</select>
+<button class="zweit" type="submit">Wartezeit speichern</button></form>
+<form method="post" action="/updates/uhrzeit"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+<label for="uhrzeit">Täglicher Wartungslauf (Uhrzeit in Deutschland)</label>
+<select id="uhrzeit" name="uhrzeit">{{range .Uhrzeiten}}<option value="{{.}}"{{if eq . $.Daten.Uhrzeit}} selected{{end}}>{{.}} Uhr</option>{{end}}</select>
+<button class="zweit" type="submit">Uhrzeit speichern</button></form>
+</div>
+
+<div class="karte">
+<h2>Debian-Updates</h2>
+<p><span class="zustand {{.U2Klasse}}">Letzter Lauf {{.U2}}</span></p>
+{{if .U2Befunde}}<p>Zurückgestellt, weil:</p><ul>{{range .U2Befunde}}<li><code>{{.}}</code></li>{{end}}</ul>{{end}}
+<p class="leise">Debian-Updates kommen direkt von Debian (signiert) und werden im täglichen Wartungslauf ohne Wartezeit installiert. Pakete aus fremden Quellen, Paketentfernungen und neue Hauptversionen außerhalb des Komponentenrahmens werden zurückgestellt.</p>
+</div>
+
+<div class="karte">
+<h2>Lückenabgleich</h2>
+<p><span class="zustand {{.LueckeKlasse}}">{{.LueckeStand}}</span></p>
+{{if .Luecken}}<table><thead><tr><th scope="col">Bestandteil</th><th scope="col">Kennung</th><th scope="col">Schwere</th></tr></thead><tbody>
+{{range .Luecken}}<tr><td>{{.Name}} {{.Version}}</td><td>{{.IDs}}</td><td>{{.Schwere}}</td></tr>{{end}}</tbody></table>
+<p class="leise">Fehlalarme sind möglich, etwa wenn der betroffene Programmteil gar nicht genutzt wird. Liegt eine höhere Freigabe vor, sie sofort installieren.</p>{{end}}
+<p class="leise">Einmal täglich fragt der Server bei osv.dev nach bekannten Lücken in seinen eigenen Bestandteilen. Dabei erfährt osv.dev, welche Versionen auf dieser Server-Adresse laufen, aber nichts über Nutzer oder Inhalte.</p>
+<form method="post" action="/updates/luecke"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="an" value="{{if .LueckeAktiv}}nein{{else}}ja{{end}}"><button class="zweit" type="submit">{{if .LueckeAktiv}}Lückenabgleich abschalten{{else}}Lückenabgleich einschalten{{end}}</button></form>
+</div>
+{{end}}{{end}}{{end}}

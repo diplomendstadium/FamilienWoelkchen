@@ -1,0 +1,94 @@
+package ereignis
+
+// Ereigniscodes der Updates (U1, U2) und des Lückenabgleichs (SPEC.md 18).
+
+// U1Ablehnung nennt den Grund einer abgelehnten Freigabe.
+var U1Ablehnung = map[string]string{
+	"signatur": "ungültige Herausgebersignatur", "manifest": "ungültiges Manifest", "buildart": "falsche Build-Art (Testbuild/Release)",
+	"version": "keine höhere Version (Rückstufung oder Wiederholung)", "pfad": "kein Updatepfad von der installierten Version",
+	"nutzlast": "Datei passt nicht zu Hash oder Größe", "anker": "Programm enthält einen anderen Schlüssel", "groesse": "Datei zu groß",
+}
+
+// UpdateGrund nennt den Grund einer zurückgestellten oder fehlgeschlagenen Aktualisierung.
+var UpdateGrund = map[string]string{
+	"platz": "nicht genug freier Platz", "netz": "Firewall oder SSH würden sich ändern (Bestätigung im Terminal nötig)",
+	"job": "anderer Auftrag läuft", "checkpoint": "Wartungscheckpoint nicht möglich", "zurueckgenommen": "auf den vorherigen Stand zurückgenommen",
+	"offen": "Rücknahme nicht vollständig möglich", "quelle": "Paket aus nicht erlaubter Quelle", "entfernung": "Paketentfernung nötig",
+	"hauptversion": "Hauptversion außerhalb des Komponentenrahmens", "apt": "Paketverwaltung meldet einen Fehler",
+	"dienst": "Dienst nach dem Update nicht funktionsfähig", "signatur": "Paketquelle nicht authentisch",
+}
+
+var katalogUpdates = map[string]Def{
+	"U1_FREIGABE_GEFUNDEN": {
+		Schwere: Hinweis, Komponenten: []string{"system"}, Art: "freigabe",
+		Titel:      "Neue FamilienWölkchen-Freigabe gefunden",
+		Erklaerung: "Eine neue, gültig signierte Freigabe wurde vollständig geprüft. Sie wird nach der eingestellten Wartezeit automatisch installiert.",
+		Abhilfe:    "Termin und Versionshinweise stehen im Adminbereich unter „Updates“. Dort kannst du sie auch sofort installieren.",
+	},
+	"U1_FREIGABE_ABGELEHNT": {
+		Schwere: Problem, Sicherheit: true, Komponenten: []string{"system"}, Params: U1Ablehnung, Art: "sicherheit",
+		Titel:      "Angebotene Freigabe abgelehnt",
+		Erklaerung: "Eine als FamilienWölkchen-Update angebotene Freigabe hat die Prüfung nicht bestanden und wurde nicht installiert. Die installierte Version läuft unverändert weiter.",
+		Abhilfe:    "Nichts installieren, was nicht über den normalen Updateweg kommt. Hält der Fehler an, kann der Verteilweg manipuliert sein: Freigabelage beim Herausgeber über einen unabhängigen Weg prüfen.",
+	},
+	"U1_PRUEFUNG_FEHLGESCHLAGEN": {
+		Schwere: Hinweis, Komponenten: []string{"system"}, Art: "update",
+		Titel:      "Updateprüfung wiederholt fehlgeschlagen",
+		Erklaerung: "Die Bezugsquelle der Freigaben war mehrmals nacheinander nicht erreichbar. Die installierte Version läuft unverändert weiter.",
+		Abhilfe:    "Ausgehende HTTPS-Verbindungen zu github.com erlauben. Hält der Zustand an, die Freigabelage beim Herausgeber prüfen.",
+	},
+	"U1_ALTE_FREIGABE": {
+		Schwere: Hinweis, Komponenten: []string{"system"},
+		Titel:      "Neueste gefundene Freigabe ist älter als 180 Tage",
+		Erklaerung: "Freigaben laufen nicht ab; eine lange Pause kann aber bedeuten, dass neuere Freigaben zurückgehalten werden.",
+		Abhilfe:    "Die Freigabelage beim Herausgeber über einen unabhängigen Weg prüfen. Dieser Hinweis blockiert nichts.",
+	},
+	"U1_UPDATE_ZURUECKGESTELLT": {
+		Schwere: Warnung, Komponenten: []string{"system"}, Params: UpdateGrund, Art: "update",
+		Titel:      "FamilienWölkchen-Update zurückgestellt",
+		Erklaerung: "Ein fälliges Update wurde nicht begonnen. Die installierte Version läuft unverändert weiter; der nächste Wartungslauf versucht es erneut.",
+		Abhilfe:    "Den genannten Grund beheben. Ändert ein Update Firewall oder SSH, im Terminal „sudo familienwoelkchen update“ ausführen und die SSH-Bestätigung aus einer zweiten Verbindung geben.",
+	},
+	"U1_UPDATE_FEHLGESCHLAGEN": {
+		Schwere: Problem, Komponenten: []string{"system"}, Params: UpdateGrund, Art: "update",
+		Titel:      "FamilienWölkchen-Update fehlgeschlagen",
+		Erklaerung: "Das Update ließ sich nicht vollständig anwenden. Wo möglich wurde auf den vorherigen Stand zurückgenommen.",
+		Abhilfe:    "Im Adminbereich unter „Updates“ den Fehlercode ansehen. Bei „Rücknahme nicht vollständig möglich“ im Terminal „sudo familienwoelkchen install“ ausführen.",
+	},
+	"U2_UPDATE_ZURUECKGESTELLT": {
+		Schwere: Warnung, Komponenten: []string{"system"}, Params: UpdateGrund, Art: "update",
+		Titel:      "Debian-Updates zurückgestellt",
+		Erklaerung: "Verfügbare Paketupdates wurden nicht installiert, weil die geplante Pakettransaktion gegen den Komponentenrahmen verstößt.",
+		Abhilfe:    "Fremde Paketquellen aus /etc/apt entfernen; eine neue Hauptversion kommt erst mit einer neuen FamilienWölkchen-Freigabe.",
+	},
+	"U2_UPDATE_FEHLGESCHLAGEN": {
+		Schwere: Problem, Komponenten: []string{"system"}, Params: UpdateGrund, Art: "update",
+		Titel:      "Debian-Updates fehlgeschlagen",
+		Erklaerung: "Die Paketverwaltung konnte die Updates nicht authentifizieren oder nicht anwenden.",
+		Abhilfe:    "Im Terminal „sudo apt-get update“ ausführen und die Meldung lesen; danach „sudo familienwoelkchen update“.",
+	},
+	"U2_NEUSTART": {
+		Schwere: Hinweis, Komponenten: []string{"system"},
+		Titel:      "Server nach Updates neu gestartet",
+		Erklaerung: "Ein installiertes Update (etwa ein neuer Kernel) wurde erst mit einem Neustart wirksam. Der Server hat einmal kontrolliert neu gestartet.",
+		Abhilfe:    "Keine Handlung nötig.",
+	},
+	"LUECKE_GEFUNDEN": {
+		Schwere: Problem, Sicherheit: true, Komponenten: []string{"system"}, Art: "sicherheit",
+		Titel:      "Bekannte Sicherheitslücke in einem Bestandteil",
+		Erklaerung: "Der Lückenabgleich mit osv.dev hat für mindestens einen Bestandteil der installierten Freigabe eine bekannte Schwachstelle gefunden. Fehlalarme, etwa für nicht genutzte Programmteile, sind möglich.",
+		Abhilfe:    "Im Adminbereich unter „Updates“ Kennung und Schwere ansehen. Liegt eine höhere Freigabe vor, sie sofort installieren; sonst auf eine neue Freigabe des Herausgebers achten.",
+	},
+	"LUECKE_PRUEFUNG_FEHLER": {
+		Schwere: Hinweis, Komponenten: []string{"system"},
+		Titel:      "Lückenabgleich nicht möglich",
+		Erklaerung: "osv.dev war nicht erreichbar oder antwortete fehlerhaft. Das ist keine Entwarnung.",
+		Abhilfe:    "Ausgehende HTTPS-Verbindungen zu api.osv.dev erlauben. Der nächste tägliche Lauf versucht es erneut.",
+	},
+}
+
+func init() {
+	for k, v := range katalogUpdates {
+		Katalog[k] = v
+	}
+}

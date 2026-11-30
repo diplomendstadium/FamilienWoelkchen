@@ -36,6 +36,12 @@ type Inputs struct {
 	// Known ist der gespeicherte Freigabezustand einer bestehenden
 	// Installation; eine Wiederholung akzeptiert nur genau diese Freigabe.
 	Known *releaseverify.State
+	// Update: höhere Freigabe für eine bestehende Installation (Prüfung im
+	// Updatemodus statt „genau die installierte Freigabe“).
+	Update bool
+	// SSHKonten ersetzt die Konten der Schlüsselprüfung (root und SUDO_USER),
+	// etwa im Selbsttest, der ohne aufrufende Person läuft.
+	SSHKonten []string
 }
 
 // Facts sind die sicher ermittelten Werte für die Installation.
@@ -243,9 +249,13 @@ func (p *runner) checkTrust(ctx context.Context) {
 	if p.in.Known != nil {
 		known = *p.in.Known
 	}
+	mode := releaseverify.ModeInstall
+	if p.in.Update {
+		mode = releaseverify.ModeUpdate
+	}
 	res, err := releaseverify.New().Verify(ctx, releaseverify.Candidate{Manifest: man, Signature: sig, PayloadDir: p.in.ReleaseDir},
-		known, releaseverify.ModeInstall)
-	if err == nil && p.in.Known != nil && !res.SameAsHighest {
+		known, mode)
+	if err == nil && p.in.Known != nil && !p.in.Update && !res.SameAsHighest {
 		p.fail(Result{Code: "PF_TRUST_ANDERE_FREIGABE", Bereich: "Freigabe", Voraussetzung: "Geprüfte Freigabe",
 			Beobachtet: fmt.Sprintf("installiert ist %s, angegeben wurde %s", p.in.Known.InstalledVersion, res.Manifest.Version),
 			Soll:       "eine Wiederholung oder Reparatur verwendet genau die installierte Freigabe",

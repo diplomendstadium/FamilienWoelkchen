@@ -1,21 +1,22 @@
-# Dienstkonten, Dateirechte und Berechtigungen (Stand S2)
+# Dienstkonten, Dateirechte und Berechtigungen (Stand S3)
 
 SPEC.md 5.2 verlangt dokumentierte Identitäten, Dateirechte und tatsächliche
-Berechtigungen je Sicherheitsdomäne. Diese Datei beschreibt den Stand nach S2 und
+Berechtigungen je Sicherheitsdomäne. Diese Datei beschreibt den aktuellen Stand und
 wird mit jeder Stufe fortgeschrieben (bis S1 unter `docs/s1/dienstkonten.md`).
 
 ## Konten
 
 | Konto | Art | Sicherheitsdomäne | Gruppen | Seit |
 |---|---|---|---|---|
-| `root` | System | Installer, Systembroker, Rücknahmetimer, Notfallbefehl `account-reset` | – | Debian |
+| `root` | System | Installer, Systembroker, Rücknahmetimer, Jobausführer, Notfallbefehl `account-reset`, Live-Diagnose | – | Debian |
 | `caddy` | Paket `caddy` | TLS-Frontend | `caddy` | S1 |
 | `unbound` | Paket `unbound` | Resolver des Hosts | `unbound` | S1 |
 | `_chrony` | Paket `chrony` | Zeit des Hosts | `_chrony` | S1 |
 | `fw-admin` | eigenes Systemkonto | Adminoberfläche (Dienst seit S2) | `fw-admin`, `fw-broker` | S1 |
 | `fw-mail` | eigenes Systemkonto | Mailoberfläche (Dienst seit S2) | `fw-mail`, `fw-broker` | S1 |
 | `fw-vpn` | eigenes Systemkonto | VPN-Oberfläche (Dienst seit S2) | `fw-vpn`, `fw-broker` | S1 |
-| `fw-monitor` | eigenes Systemkonto | Überwachung und Selbsttest (Dienst ab S3) | `fw-monitor`, `fw-broker` | S1 |
+| `fw-monitor` | eigenes Systemkonto | Überwachung: Metriken, Festplattenschutz, Dienst- und Benachrichtigungsprüfung (Dienst seit S3) | `fw-monitor`, `fw-broker` | S1 |
+| `fw-protokoll` | eigenes Systemkonto | vorangestellte Protokollauswertung und Live-Diagnose | `fw-protokoll`, `fw-broker` | S3 |
 
 Die eigenen Konten sind Systemkonten ohne Heimatverzeichnis (`/nonexistent`), mit
 Shell `/usr/sbin/nologin` und gesperrtem Passwort (`usermod --lock`). Die Gruppe
@@ -33,6 +34,10 @@ aufrufen darf, entscheidet der Broker nach der Identität des Aufrufers.
 | `unbound` | `unbound` (Debian-Unit) | nur Loopback, kein Querylog | Debian-Vorgabe |
 | `chrony` | `_chrony` (Debian-Unit) | kein NTP-Server (`port 0`), kein Befehlsport über Netz (`cmdport 0`) | Debian-Vorgabe |
 | `nftables` | root (einmaliges Laden) | – | – |
+| `familienwoelkchen-monitor` | `fw-monitor` | wie die Verwaltung (keine Capabilities, nur Loopback, `ProtectSystem=strict`, Systemaufruffilter), aber ohne `ProcSubset=pid`, weil sie `/proc/stat` und `/proc/meminfo` liest; `MemoryMax=32M`, `TasksMax=16` | nichts; schreibt nur über Brokeroperationen |
+| `familienwoelkchen-protokoll.socket` | systemd | Datagramm-Socket `/run/systemd/journal/syslog`, `root:root` 0600: nur root (journald) schreibt; `Conflicts=syslog.socket` | – |
+| `familienwoelkchen-protokoll` | `fw-protokoll` | wie die Verwaltung (keine Capabilities, nur Loopback, `ProcSubset=pid`), `MemoryMax=32M`; höchstens 2 000 Zeilen je Sekunde, darüber verworfen | nur `/run/familienwoelkchen-protokoll` (0700) mit dem Diagnosesocket (0600) |
+| `familienwoelkchen-jobs` | root | startet bei Bedarf (Broker, minütlicher Timer, Boot) und endet ohne wartende Aufträge; feste Jobarten, keine Programmargumente; `ProtectHome`, `PrivateTmp`, `MemoryMax=256M`, `TasksMax=64`. Volle Root-Rechte, weil der Selbsttest Firewall, wirksame SSH-Konfiguration und Kernelfunktionen (WireGuard-Testschnittstelle, Sandbox-Testunit) wie die Vorprüfung liest | `betrieb.db` |
 
 Sandbox-Negativtests (`docs/s1/labor/basishost-pruefen.sh`, `docs/s2/labor/abnahme.sh`):
 Schreibversuch aus dem Mount-Namensraum von Broker, Caddy und Verwaltung nach `/etc`
@@ -72,13 +77,37 @@ gleichzeitige Verbindungen, Zeitgrenzen 5 s (Ein-/Ausgabe) und 30 s (Operation).
 
 | Operation | Argumente | Erlaubt für | Wirkung |
 |---|---|---|---|
-| `status.dienste` | keine | `root`, `fw-admin`, `fw-monitor` | Zustand der festen Unit-Liste (nftables, unbound, chrony, caddy, ssh, Broker, drei Verwaltungsdienste) |
+| `status.dienste` | keine | `root`, `fw-admin`, `fw-monitor` | Zustand der festen Unit-Liste (nftables, unbound, chrony, caddy, ssh, Broker, drei Verwaltungsdienste, Überwachung, Protokollauswertung) |
 | `status.installation` | keine | `root`, `fw-admin`, `fw-monitor` | Phase und Version der Installation |
 | `ereignis.melden` | `code` (Form `^[A-Z][A-Z0-9_]{1,63}$`) | `root`, `fw-admin`, `fw-mail`, `fw-vpn`, `fw-monitor` | vermerkt ein typisiertes Ereignis; die Komponente ergibt sich aus dem Aufrufer, nie aus der Anfrage; Codes anderer Komponenten und Root-Codes (`ACCOUNT_EMERGENCY_RESET`) werden abgelehnt, unbekannte Codes als `EVENT_UNBEKANNT` gespeichert |
 | `ereignisse.liste` | keine | `root`, `fw-admin`, `fw-monitor` | höchstens 200 Ereignisse der letzten 90 Tage |
+| `ereignis.behoben` | `code`, `komponente`, `param` (nur Allowlistwerte) | `root`, `fw-admin` | markiert ein offenes Ereignis als behoben |
+| `metrik.melden` | `minute`, `cpu`, `ram` (Promille 0–1000), `sekunden` (1–60) | `fw-monitor` | speichert einen Minutenwert (höchstens zehn Minuten alt, nie überschreibend), entfernt Werte älter als sieben Tage |
+| `platte.pruefen` | keine | `root`, `fw-monitor` | misst `/var/lib` selbst (statvfs) und führt den Festplattenschutz D0–D4; der Aufrufer liefert keine Messwerte |
+| `platte.enospc` | keine | `root`, `fw-admin`, `fw-mail`, `fw-vpn`, `fw-monitor` | meldet einen Schreibfehler „kein Platz“; sofort D4 |
+| `dienste.pruefen` | keine | `root`, `fw-monitor` | prüft die feste Unit-Liste und öffnet/schließt `DIENST_AUSGEFALLEN` |
+| `status.betrieb` | keine | `root`, `fw-admin` | Siebentagesmittel, Platte, laufende Live-Diagnose, Benachrichtigungsweg, letzter Selbsttest |
+| `job.starten` | `art` (feste Liste: `selbsttest`) | `root`, `fw-admin` | legt einen Auftrag an (oder liefert den laufenden gleicher Art) und startet den Jobausführer |
+| `job.status`, `job.abbrechen` | `id` | `root`, `fw-admin` | Zustand eines Auftrags; Abbruchwunsch (nur in abbrechbaren Abschnitten) |
+| `jobs.liste` | keine | `root`, `fw-admin` | die 20 neuesten Aufträge ohne Ergebnisinhalt |
+| `benachrichtigung.einstellen` | `art`, `an` | `root`, `fw-admin` | schaltet eine abschaltbare Hinweisart; Sicherheitsereignisse nicht |
+| `benachrichtigung.pruefen` | keine | `root`, `fw-monitor` | verschickt fällige Benachrichtigungen (ohne Mailweg: vermerkt) |
+| `diagnose.melden` | `dienst` (Allowlist), `zustand` (`beginn`, `laeuft`, `ende`) | `fw-protokoll` | vermerkt `DIAGNOSE_LIVE` und zeigt den laufenden Abgriff an; ohne Lebenszeichen nach 90 s nicht mehr aktiv |
 
 Keine Operation nimmt Befehle, Pfade, Unit-Namen, Schnittstellen oder URLs an.
-Notfallbefehl für Zugänge und Live-Diagnose (S3) sind nie Brokeroperationen.
+Notfallbefehl für Zugänge und Live-Diagnose sind nie Brokeroperationen; die
+Live-Diagnose meldet dem Broker nur Beginn, Lebenszeichen und Ende.
+
+## Live-Diagnose (S3)
+
+`sudo familienwoelkchen diagnose DIENST` verbindet sich mit
+`/run/familienwoelkchen-protokoll/diagnose.sock`. Den Socket kann außer root nur
+`fw-protokoll` öffnen; der Dienst prüft zusätzlich per `SO_PEERCRED`, dass der
+Aufrufer UID 0 hat. Der Befehl verlangt ein Terminal als Ausgabe (keine Umleitung in
+Dateien). Erst wenn der Broker das Ereignis `DIAGNOSE_LIVE` vermerkt hat, fließen
+Zeilen; Steuerzeichen werden sichtbar ersetzt, damit fremde Rohausgaben das
+Root-Terminal nicht steuern. Höchstens eine Diagnose gleichzeitig, Ende spätestens
+nach 60 Minuten, nichts wird gespeichert.
 
 ## Dateien und Verzeichnisse der Installation
 
@@ -88,10 +117,11 @@ Notfallbefehl für Zugänge und Live-Diagnose (S3) sind nie Brokeroperationen.
 | `/usr/local/sbin/familienwoelkchen` | Symlink | aktuelles Programm |
 | `/var/lib/familienwoelkchen/` | root, 0700 | `installation.json` (Zustand), `freigaben/vX.Y/` (geprüfte Freigabedateien), `sicherung/` (Ursprungszustand geänderter Systemdateien, Vorzustand der letzten Netzänderung) |
 | `/var/lib/familienwoelkchen-{admin,mail,vpn}/` | `fw-<zugang>`, 0700 | `verwaltung.db` (+ `-wal`, `-shm`), 0600: Passwortprüfwert, verschlüsseltes TOTP-Seed, Prüfwerte der Wiederherstellungscodes, letzter akzeptierter Zeitschritt |
-| `/var/lib/familienwoelkchen-betrieb/` | root:fw-broker, 0700 | `betrieb.db`: typisierte Ereignisse (Code, Komponente, Schwere, Zeiten, Anzahl) |
+| `/var/lib/familienwoelkchen-betrieb/` | root:fw-broker, 0700 | `betrieb.db`: typisierte Ereignisse (Code, Komponente, Allowlist-Parameter, Schwere, Zeiten, Anzahl), Aufträge, Minutenmetriken (sieben Tage), Platzreservierungen, Benachrichtigungsstand und Einstellungen. Schreiben nur root (Broker, Jobausführer); als root-Datei darf sie die für root reservierten Blöcke nutzen, die den Diensten nie zur Verfügung stehen |
 | `/var/lib/familienwoelkchen-startseite/` | root, 0755/0644 | statische Startseite und Stylesheet |
 | `/etc/familienwoelkchen/` | root, 0755 | `verwaltung.json` (0644, Domain und Tunnelnetze, keine Geheimnisse); nur im Testbuild `testlabor.json` (0600) |
 | `/etc/familienwoelkchen/geheim/` | root, 0700 | `totp-<zugang>.key` (0600): Schlüssel für die TOTP-Seeds; wird nie ersetzt |
 | `/run/familienwoelkchen-web/` | root, 0755 | Sockets der Verwaltungsoberflächen (`root:caddy` 0660) |
 | `/run/familienwoelkchen-argon2.lock` | root, 0644 | gemeinsame Sperre der Passwortprüfung |
 | `/run/familienwoelkchen-install/` | root, 0700 | Zeitpunkt einer wartenden Netzänderung und deren Bestätigung |
+| `/run/familienwoelkchen-protokoll/` | `fw-protokoll`, 0700 | Diagnosesocket (0600) |

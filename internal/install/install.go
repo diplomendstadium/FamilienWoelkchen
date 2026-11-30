@@ -47,6 +47,9 @@ const (
 	ExitStep          = 11
 	ExitSSHNotConfirm = 12
 	ExitCertificate   = 13
+	// ExitUpdateNetz: Ein Update würde Firewall oder SSH ändern; das braucht
+	// die Bestätigung aus einer zweiten SSH-Sitzung. Nichts wurde verändert.
+	ExitUpdateNetz = 14
 )
 
 // Options steuert einen Aufruf.
@@ -71,6 +74,11 @@ type Options struct {
 	// ZugangsdatenFD ist ein ausdrücklich übergebener Dateideskriptor für die
 	// Initialpasswörter ohne interaktives Terminal (SPEC.md 7.1, 9.4).
 	ZugangsdatenFD int
+	// Update übernimmt eine höhere geprüfte Freigabe in eine bestehende
+	// Installation (U1, SPEC.md 18.2). Dieselben Prüfungen wie sonst; ändert
+	// sich die Firewall- oder SSH-Konfiguration, endet der Aufruf vor jeder
+	// Änderung mit ExitUpdateNetz.
+	Update bool
 }
 
 type installer struct {
@@ -115,6 +123,10 @@ func Run(ctx context.Context, opt Options) int {
 		return ExitStep
 	}
 	in.st = st
+	if opt.Update && (st == nil || st.Steps["zugaenge"] != "erledigt" || opt.ReleaseDir == "") {
+		fmt.Fprintln(in.out, "--aktualisieren setzt eine vollständige Installation und --release-dir voraus.")
+		return ExitUsage
+	}
 	if code := in.resolveInputs(); code != 0 {
 		return code
 	}
@@ -136,7 +148,7 @@ Es wurde nichts verändert.`)
 	pin := preflight.Inputs{
 		Domain: in.opt.Domain, IPv4: in.opt.IPv4, IPv6: in.opt.IPv6, Etherpad: !in.opt.NoEtherpad,
 		SSHPort: in.opt.SSHPort, ReleaseDir: in.opt.ReleaseDir,
-		Installed: in.st != nil && in.st.Steps["zeit"] == "erledigt",
+		Installed: in.st != nil && in.st.Steps["zeit"] == "erledigt", Update: opt.Update,
 	}
 	if in.st != nil && in.st.Version != "" {
 		v, err := version.Parse(in.st.Version)
@@ -161,6 +173,16 @@ Es wurde nichts verändert.`)
 	}
 	in.facts = facts
 	in.rel = facts.Release
+	if opt.Update {
+		// Vor jeder Änderung: Ein Update, das Firewall oder SSH ändert, braucht
+		// die Bestätigung aus einer zweiten SSH-Sitzung und läuft daher nicht
+		// unbeaufsichtigt (SPEC.md 9.4, 18.4).
+		if aendert, err := in.netzAenderung(ctx); err != nil || aendert {
+			fmt.Fprintln(in.out, "Dieses Update ändert Firewall oder SSH und wird deshalb nicht automatisch installiert.")
+			fmt.Fprintln(in.out, "Im Terminal „sudo familienwoelkchen install --release-dir "+opt.ReleaseDir+"“ ausführen und aus einer zweiten SSH-Verbindung bestätigen.")
+			return ExitUpdateNetz
+		}
+	}
 	return in.install(ctx)
 }
 
@@ -497,6 +519,10 @@ func copyNoFollow(src, dst string) error {
 	_, err = sysx.WriteFileAtomic(dst, b, 0o600, 0, 0)
 	return err
 }
+
+// ExtractProgram entpackt das Programmarchiv einer bereits vollständig
+// geprüften Freigabe (Updateweg).
+func ExtractProgram(archive, dir, ver string) error { return extractProgram(archive, dir, ver) }
 
 // extractProgram entpackt genau die erwarteten Dateien des Programmarchivs.
 func extractProgram(archive, dir, ver string) error {

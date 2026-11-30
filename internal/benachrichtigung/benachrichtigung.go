@@ -33,10 +33,12 @@ var Arten = map[string]ArtInfo{
 	"platte":     {"Festplattenschutz ab Stufe D1", true},
 	"dienste":    {"Ausgefallene Dienste", true},
 	"zertifikat": {"Zertifikatsablauf und Fehler bei der Ausstellung", true},
+	"update":     {"Fehlgeschlagene oder zurückgestellte Updates", false},
+	"freigabe":   {"Gefundene FamilienWölkchen-Freigabe mit Installationstermin", true},
 }
 
 // ArtReihenfolge ist die Anzeigereihenfolge.
-var ArtReihenfolge = []string{"sicherheit", "platte", "dienste", "zertifikat"}
+var ArtReihenfolge = []string{"sicherheit", "update", "freigabe", "platte", "dienste", "zertifikat"}
 
 var berlin = mustLoc("Europe/Berlin")
 

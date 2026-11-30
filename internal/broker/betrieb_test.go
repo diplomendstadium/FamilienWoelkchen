@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"testing"
 	"time"
 
@@ -12,6 +13,8 @@ import (
 
 func betriebUmgebung(t *testing.T) *time.Time {
 	EventPath = t.TempDir() + "/betrieb.db"
+	InstallState = t.TempDir() + "/installation.json"
+	os.WriteFile(InstallState, []byte(`{"phase":"fertig","eingaben":{"domain":"familie.test"}}`), 0o600)
 	now := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
 	Now = func() time.Time { return now }
 	frei := uint64(20 << 30)
@@ -86,6 +89,12 @@ func TestBetriebAblauf(t *testing.T) {
 	if r := call(t, "fw-monitor", "metrik.melden", map[string]int64{"minute": min, "cpu": 250, "ram": 600, "sekunden": 60}); !r.OK {
 		t.Fatal(r)
 	}
+	// Während einer Installation keine Ausfallmeldungen.
+	os.WriteFile(InstallState, []byte(`{"phase":"unvollstaendig"}`), 0o600)
+	if r := call(t, "fw-monitor", "dienste.pruefen", nil); !r.OK || len(r.Daten.(map[string]any)["ausgefallen"].([]string)) != 0 {
+		t.Fatal(r)
+	}
+	os.WriteFile(InstallState, []byte(`{"phase":"fertig","eingaben":{"domain":"familie.test"}}`), 0o600)
 	if r := call(t, "fw-monitor", "dienste.pruefen", nil); !r.OK {
 		t.Fatal(r)
 	}

@@ -38,6 +38,10 @@ type betriebDaten struct {
 	OffeneBenachr    int
 	SelbsttestText   string
 	SelbsttestKlasse string
+	UpdatesText      string
+	UpdatesKlasse    string
+	LueckeText       string
+	LueckeKlasse     string
 
 	roh rohBetrieb
 }
@@ -159,6 +163,16 @@ func (s *Server) betrieb(ctx context.Context) *betriebDaten {
 		d.DiagnoseSeit = zeit(time.Unix(d.roh.Diagnose.Seit, 0))
 	}
 	d.Mailweg, d.OffeneBenachr = d.roh.Benachrichtigung.Weg, d.roh.Benachrichtigung.Offen
+	if u, _ := s.updatesDaten(ctx); !u.BrokerFehler {
+		d.UpdatesText, d.UpdatesKlasse = "FamilienWölkchen "+u.Installiert+": keine neuere Freigabe gefunden.", "gut"
+		if u.Termin != "" {
+			d.UpdatesText, d.UpdatesKlasse = u.Termin, "warn"
+		}
+		if u.LetzterKlasse == "schlecht" {
+			d.UpdatesText, d.UpdatesKlasse = "Letzter Updatelauf "+u.LetzterLauf, "schlecht"
+		}
+		d.LueckeText, d.LueckeKlasse = "Lückenabgleich: "+u.LueckeStand+".", u.LueckeKlasse
+	}
 	if j := d.roh.Selbsttest; j != nil {
 		d.SelbsttestText, d.SelbsttestKlasse = selbsttestKurz(*j)
 	} else {

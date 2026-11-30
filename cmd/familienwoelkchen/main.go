@@ -79,6 +79,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return protokollCmd(stderr)
 	case "selbsttest":
 		return selbsttestCmd(stdout, stderr)
+	case "update":
+		return updateCmd(stdout, stderr)
 	case "diagnose":
 		return diagnoseCmd(args[1:], stdout, stderr)
 	default:
@@ -95,6 +97,7 @@ func usage(w io.Writer) {
   familienwoelkchen install --ssh-bestaetigen
   familienwoelkchen status
   sudo familienwoelkchen selbsttest
+  sudo familienwoelkchen update
   sudo familienwoelkchen diagnose caddy|unbound|chrony|ssh|familienwoelkchen|system
   sudo familienwoelkchen account-reset admin|mail|vpn|nextcloud-hausmeister`)
 }
@@ -117,6 +120,7 @@ func installCmd(args []string, stdout, stderr io.Writer) int {
 	fs.BoolVar(&o.NonInteractive, "nicht-interaktiv", false, "keine Rückfragen; strukturierte Statusereignisse")
 	frist := fs.Int("ssh-bestaetigungsfrist", 9, "Minuten für die Bestätigung einer Firewall-/SSH-Änderung (2 bis 30)")
 	fs.StringVar(&o.FingerprintOK, "fingerprint-bestaetigt", "", "Fingerprint des Vertrauensankers nach eigenem Abgleich (nur mit --nicht-interaktiv)")
+	fs.BoolVar(&o.Update, "aktualisieren", false, "höhere geprüfte Freigabe aus --release-dir übernehmen (Updateweg; dieselben Prüfungen)")
 	fs.IntVar(&o.ZugangsdatenFD, "zugangsdaten-fd", 0, "Dateideskriptor für die einmalige Ausgabe der Initialpasswörter ohne Terminal (etwa 3 mit 3>datei)")
 	var laborFile string
 	if labor.Available {

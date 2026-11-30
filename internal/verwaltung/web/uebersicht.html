@@ -13,6 +13,8 @@
 <div class="karte">
 <p><span class="zustand {{.PlatteKlasse}}">Festplattenschutz Stufe {{.PlatteStufe}} ({{.PlatteName}})</span>{{if .PlatteSeit}} seit {{.PlatteSeit}} Uhr{{end}}.</p>
 <p><span class="zustand {{.SelbsttestKlasse}}">{{.SelbsttestText}}</span> <a href="/selbsttest">Zum Selbsttest</a></p>
+{{if .UpdatesText}}<p><span class="zustand {{.UpdatesKlasse}}">{{.UpdatesText}}</span> <a href="/updates">Zu den Updates</a></p>
+<p><span class="zustand {{.LueckeKlasse}}">{{.LueckeText}}</span></p>{{end}}
 <p class="leise">Benachrichtigungen: {{.Mailweg}}{{if .OffeneBenachr}} {{.OffeneBenachr}} Ereignisse warten auf Zustellung.{{end}} <a href="/benachrichtigungen">Einstellungen</a></p>
 </div>
 {{else}}<p class="meldung warnung">Kennzahlen, Festplattenschutz und Selbsttest sind ohne Systembroker nicht abrufbar.</p>{{end}}

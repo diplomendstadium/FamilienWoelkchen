@@ -29,6 +29,22 @@ const (
 // stepNetwork setzt Firewall und SSH-Härtung. Eine Änderung wird erst nach
 // einer neuen SSH-Anmeldung bestätigt; ohne Bestätigung nimmt ein unabhängiger
 // systemd-Timer sie zurück, auch wenn der Installer oder die Sitzung abbricht.
+// netzAenderung meldet, ob stepNetwork Firewall oder SSH ändern würde.
+func (in *installer) netzAenderung(ctx context.Context) (bool, error) {
+	data := map[string]any{"SSHPort": in.st.Inputs.SSHPort, "IPv6": in.st.Inputs.UseIPv6}
+	nft, err := render("nftables.conf.tmpl", data)
+	if err != nil {
+		return true, err
+	}
+	sshd, err := render("sshd.conf.tmpl", data)
+	if err != nil {
+		return true, err
+	}
+	curNft, _ := os.ReadFile(nftConf)
+	curSshd, _ := os.ReadFile(sshdDropin)
+	return string(curNft) != string(nft) || string(curSshd) != string(sshd), nil
+}
+
 func (in *installer) stepNetwork(ctx context.Context) error {
 	data := map[string]any{"SSHPort": in.st.Inputs.SSHPort, "IPv6": in.st.Inputs.UseIPv6}
 	nft, err := render("nftables.conf.tmpl", data)

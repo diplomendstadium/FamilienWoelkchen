@@ -177,21 +177,24 @@ func diagnoseDaten() map[string]any {
 	return map[string]any{"aktiv": true, "dienst": diDienst, "seit": diSeit.Unix()}
 }
 
-func domain() string {
-	b, err := os.ReadFile(InstallState)
-	if err != nil {
-		return ""
-	}
-	var s struct {
-		Eingaben struct {
-			Domain string `json:"domain"`
-		} `json:"eingaben"`
-	}
-	if json.Unmarshal(b, &s) != nil {
-		return ""
-	}
-	return s.Eingaben.Domain
+type installStand struct {
+	Phase    string `json:"phase"`
+	Eingaben struct {
+		Domain string `json:"domain"`
+	} `json:"eingaben"`
 }
+
+func leseInstallStand() installStand {
+	var s installStand
+	if b, err := os.ReadFile(InstallState); err == nil {
+		json.Unmarshal(b, &s)
+	}
+	return s
+}
+
+func domain() string { return leseInstallStand().Eingaben.Domain }
+
+func phase() string { return leseInstallStand().Phase }
 
 var herkunft = map[string]string{"root": "root", "fw-admin": "admin"}
 
@@ -257,6 +260,11 @@ func init() {
 			run: func(ctx context.Context, raw json.RawMessage) (any, error) {
 				if err := noArgs(raw); err != nil {
 					return nil, err
+				}
+				// Während einer Installation oder Wiederholung starten Dienste
+				// planmäßig neu oder existieren noch nicht: keine Ausfallmeldung.
+				if phase() != "fertig" {
+					return map[string]any{"ausgefallen": []string{}, "uebersprungen": "installation"}, nil
 				}
 				st, err := events()
 				if err != nil {

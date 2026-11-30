@@ -11,7 +11,9 @@
 package betriebdb
 
 import (
+	"context"
 	"database/sql"
+	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sqlitex"
 )
@@ -97,6 +99,37 @@ var Migrations = []string{
 		value TEXT NOT NULL CHECK (length(value) <= 4096),
 		updated_at INTEGER NOT NULL
 	);`,
+
+	// S3: Freigabestand, U1-Kandidaten und Lückenabgleich (SPEC.md 21.1).
+	`CREATE TABLE release_state (
+		id INTEGER PRIMARY KEY CHECK (id = 1),
+		installed_version TEXT NOT NULL CHECK (length(installed_version) <= 64),
+		installed_manifest_sha256 TEXT NOT NULL CHECK (length(installed_manifest_sha256) <= 64),
+		highest_authenticated_version TEXT NOT NULL CHECK (length(highest_authenticated_version) <= 64),
+		highest_manifest_sha256 TEXT NOT NULL CHECK (length(highest_manifest_sha256) <= 64),
+		installed_published_at INTEGER NOT NULL DEFAULT 0,
+		last_check_at INTEGER NOT NULL DEFAULT 0,
+		last_check_state TEXT NOT NULL DEFAULT '' CHECK (length(last_check_state) <= 64),
+		last_success_at INTEGER NOT NULL DEFAULT 0,
+		failed_checks INTEGER NOT NULL DEFAULT 0
+	);
+	CREATE TABLE release_candidate (
+		version TEXT PRIMARY KEY CHECK (length(version) <= 64),
+		manifest_sha256 TEXT NOT NULL CHECK (length(manifest_sha256) = 64),
+		published_at INTEGER NOT NULL,
+		first_authenticated_at INTEGER NOT NULL,
+		scheduled_at INTEGER
+	);
+	CREATE TABLE vuln_result (
+		ecosystem TEXT NOT NULL CHECK (length(ecosystem) <= 16),
+		component TEXT NOT NULL CHECK (length(component) <= 256),
+		version TEXT NOT NULL CHECK (length(version) <= 128),
+		state TEXT NOT NULL CHECK (state IN ('betroffen','nicht_betroffen','fehler','nicht_geprueft')),
+		ids TEXT NOT NULL DEFAULT '' CHECK (length(ids) <= 4096),
+		severity TEXT NOT NULL DEFAULT '' CHECK (length(severity) <= 32),
+		checked_at INTEGER NOT NULL,
+		PRIMARY KEY (ecosystem, component)
+	);`,
 }
 
 // Open öffnet den Betriebsspeicher und bringt das Schema auf den neuesten Stand.
@@ -110,4 +143,20 @@ func Open(path string) (*sql.DB, error) {
 		return nil, err
 	}
 	return db, nil
+}
+
+// Einstellung liest einen Wert aus setting (def ohne Eintrag).
+func Einstellung(ctx context.Context, db *sql.DB, key, def string) string {
+	var v string
+	if err := db.QueryRowContext(ctx, `SELECT value FROM setting WHERE key = ?`, key).Scan(&v); err != nil {
+		return def
+	}
+	return v
+}
+
+// SetzeEinstellung schreibt einen Wert.
+func SetzeEinstellung(ctx context.Context, db *sql.DB, key, value string, now time.Time) error {
+	_, err := db.ExecContext(ctx, `INSERT INTO setting (key, value, updated_at) VALUES (?, ?, ?)
+		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, key, value, now.Unix())
+	return err
 }

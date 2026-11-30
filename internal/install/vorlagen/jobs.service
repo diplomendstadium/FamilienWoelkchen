@@ -15,7 +15,7 @@ ExecStart=/usr/local/sbin/familienwoelkchen jobs-ausfuehren
 User=root
 UMask=0077
 Environment=GOMEMLIMIT=192MiB
-ProtectHome=yes
+ProtectHome=read-only
 PrivateTmp=yes
 KeyringMode=private
 LockPersonality=yes

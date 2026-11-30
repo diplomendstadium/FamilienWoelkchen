@@ -119,12 +119,14 @@ func New() *Verifier {
 // Anchor liefert den Vertrauensanker zur Anzeige.
 func (v *Verifier) Anchor() releasekey.Key { return v.anchor }
 
-// Verify prüft eine Kandidatenfreigabe vollständig.
-func (v *Verifier) Verify(ctx context.Context, c Candidate, st State, mode Mode) (*Result, error) {
-	if len(c.Manifest) > manifest.MaxBytes {
+// VerifyManifest prüft nur Signatur, Format und Build-Art eines Manifests.
+// Der Updateweg braucht das, um zu erfahren, welche Nutzlastdateien mit
+// welcher Größe er laden darf; installiert wird erst nach Verify.
+func (v *Verifier) VerifyManifest(ctx context.Context, man, sig []byte) (*manifest.Manifest, error) {
+	if len(man) > manifest.MaxBytes {
 		return nil, fail(CodeInputTooLarge, errors.New("Manifest größer als 256 KiB"))
 	}
-	if len(c.Signature) > sshsig.MaxSignatureBytes {
+	if len(sig) > sshsig.MaxSignatureBytes {
 		return nil, fail(CodeInputTooLarge, errors.New("Signaturdatei zu groß"))
 	}
 
@@ -134,20 +136,29 @@ func (v *Verifier) Verify(ctx context.Context, c Candidate, st State, mode Mode)
 		Principal:      releasekey.Principal,
 		Namespace:      releasekey.ReleaseNamespace,
 		Fingerprint:    v.anchor.Fingerprint(),
-		Signature:      c.Signature,
-		Message:        c.Manifest,
+		Signature:      sig,
+		Message:        man,
 	})
 	if err != nil {
 		return nil, fail(CodeSignature, err)
 	}
 
 	// 2. Erst jetzt streng parsen.
-	m, err := manifest.Parse(c.Manifest)
+	m, err := manifest.Parse(man)
 	if err != nil {
 		return nil, fail(CodeManifest, err)
 	}
 	if m.BuildKind != v.buildKind {
 		return nil, fail(CodeBuildKind, fmt.Errorf("Freigabe ist %s, dieses Programm ist %s", m.BuildKind, v.buildKind))
+	}
+	return m, nil
+}
+
+// Verify prüft eine Kandidatenfreigabe vollständig.
+func (v *Verifier) Verify(ctx context.Context, c Candidate, st State, mode Mode) (*Result, error) {
+	m, err := v.VerifyManifest(ctx, c.Manifest, c.Signature)
+	if err != nil {
+		return nil, err
 	}
 	sum := manifest.SHA256Hex(c.Manifest)
 

@@ -92,3 +92,5 @@ footer { max-width: 46rem; margin: 0 auto; padding: 0 1rem 2rem; color: var(--le
 .unsichtbar { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 td form { margin: 0; }
 td button { margin-top: 0; }
+select { font: inherit; color: var(--text); background: var(--grund); border: 1px solid var(--rand); border-radius: .4rem; padding: .5rem .6rem; }
+form + form { margin-top: .5rem; }
