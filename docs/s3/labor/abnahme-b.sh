@@ -48,8 +48,8 @@ done
 "$V" ssh "$n" 'cp -r /home/labor/freigaben/v0.2 /home/labor/freigaben/v0.8 && sed -i "1s/^./X/" /home/labor/freigaben/v0.8/SPEC.md'
 "$V" ssh "$n" 'mv /home/labor/freigaben/fremd-v0.9 /home/labor/freigaben/v0.9; mv /home/labor/freigaben/v0.4-netz /home/labor/freigaben/v0.4'
 "$V" ssh "$n" 'sudo systemctl stop fw-freigaben 2>/dev/null; sudo systemd-run --unit=fw-freigaben --collect -p User=labor python3 -m http.server 8080 --bind 198.51.100.2 --directory /home/labor/freigaben >/dev/null'
-sleep 5; pruef $("$V" ssh "$n" 'curl -sf http://198.51.100.2:8080/freigaben.json' >/dev/null; echo $?) "Laborserver erreichbar"
 quelle
+sleep 5; pruef $("$V" ssh "$n" 'curl -sf http://198.51.100.2:8080/freigaben.json' >/dev/null; echo $?) "Laborserver erreichbar"
 
 echo "== Frische Ziel-VM mit v0.1"
 "$V" rm "$z" 2>/dev/null; "$V" start "$z" 4096 2243 40 198.51.100.10 | tail -1
@@ -94,16 +94,17 @@ pruef $([ $rc != 0 ] && [ "$(version)" = v0.1 ] && innen 'readlink /usr/local/sb
 for d in admin mail vpn; do innen "sudo sha256sum /var/lib/familienwoelkchen-$d/verwaltung.db"; done > "$tmp/db2"
 pruef $(cmp -s "$tmp/db1" "$tmp/db2" && innen 'systemctl is-active familienwoelkchen-verwaltung@admin familienwoelkchen-broker caddy | grep -c active' | grep -qx 3; echo $?) "Datenbanken unverändert, Dienste aktiv"
 pruef $(offen | grep -q "U1_UPDATE_FEHLGESCHLAGEN/zurueckgenommen" && br jobs.liste | feld "d[0]['zustand']" | grep -qx rolled_back; echo $?) "Auftrag rolled_back mit Ereignis"
-pruef $(grep -a -q "Update jetzt installieren" "$tmp/u" && grep -a -q "Wartungscheckpoint" "$tmp/u"; echo $?) "Fortschrittsanzeige im Terminal mit Schritten"
+pruef $(grep -a -q "von 7: Neue FamilienWölkchen-Freigaben prüfen" "$tmp/u" && grep -a -q "Systembroker startet gerade neu" "$tmp/u"; echo $?) "Fortschrittsanzeige im Terminal mit Schritten, wartet über den Brokerneustart"
 
 echo "== Sofortupdate auf v0.2"
 profil fehlerinjektion null
 innen "sudo script -qec 'familienwoelkchen update' /dev/null" > "$tmp/u" 2>&1; rc=$?
 tr -d '\r' < "$tmp/u" | grep -a -E "FamilienWölkchen:|Debian" | tail -2
-pruef $([ $rc = 0 ] && [ "$(version)" = v0.2 ] && innen 'familienwoelkchen version' | grep -q v0.2; echo $?) "v0.2 installiert und aktiv"
+pruef $([ $rc = 0 ] && [ "$(version)" = v0.2 ] && innen '/usr/local/sbin/familienwoelkchen version' | grep -q v0.2; echo $?) "v0.2 installiert und aktiv"
 pruef $(br status.updates | feld "d['stand']['installiert'], d['stand']['hoechste'], d.get('kandidaten')" | grep -qx "v0.2 v0.2 None"; echo $?) "Freigabestand v0.2, keine offenen Kandidaten"
 pruef $(innen 'systemctl is-active familienwoelkchen-broker familienwoelkchen-monitor familienwoelkchen-protokoll familienwoelkchen-verwaltung@admin caddy | grep -c active' | grep -qx 5; echo $?) "alle Dienste nach dem Update aktiv"
 pruef $(innen 'sudo ls /var/lib/familienwoelkchen/checkpoint | wc -l' | grep -qv '^0$'; echo $?) "Wartungscheckpoint vorhanden (höchstens 48 Stunden)"
+sleep 5; innen 'echo "  Speicherspitze des Jobausführers beim Update: $(( $(systemctl show -p MemoryPeak --value familienwoelkchen-jobs) / 1048576 )) MiB"'
 
 echo "== Rückstufung und Wiederholung"
 quelle v0.1 v0.2

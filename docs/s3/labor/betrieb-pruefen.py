@@ -85,6 +85,7 @@ def roh_post(b, path, form):
     import http.client, socket, urllib.parse
     conn = http.client.HTTPSConnection(s2.ZIEL, 443, context=s2.ctx(), source_address=(b.quelle, 0), timeout=60)
     conn._create_connection = lambda addr, timeout, src: socket.create_connection((s2.ZIEL, 443), timeout, src)
+    conn.host = b.host
     h = {"Host": b.host, "User-Agent": "fw-labor-pruefung", "Origin": "https://" + b.host,
          "Content-Type": "application/x-www-form-urlencoded", "Cookie": "; ".join(f"{k}={v}" for k, v in b.cookies.items())}
     conn.request("POST", path, body=urllib.parse.urlencode(form), headers=h)

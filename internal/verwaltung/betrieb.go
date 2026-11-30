@@ -48,8 +48,12 @@ type betriebDaten struct {
 
 type rohBetrieb struct {
 	Metrik struct {
-		CPU, RAM                          int
-		Messzeit, Zeitraum, Luecke, Erste int64
+		CPU      int   `json:"cpu"`
+		RAM      int   `json:"ram"`
+		Messzeit int64 `json:"messzeit"`
+		Zeitraum int64 `json:"zeitraum"`
+		Luecke   int64 `json:"luecke"`
+		Erste    int64 `json:"erste"`
 	} `json:"metrik"`
 	Platte struct {
 		Stufe        string `json:"stufe"`
@@ -62,9 +66,9 @@ type rohBetrieb struct {
 		InodenGesamt uint64 `json:"inoden_gesamt"`
 	} `json:"platte"`
 	Diagnose struct {
-		Aktiv  bool
-		Dienst string
-		Seit   int64
+		Aktiv  bool   `json:"aktiv"`
+		Dienst string `json:"dienst,omitempty"`
+		Seit   int64  `json:"seit,omitempty"`
 	} `json:"diagnose"`
 	Benachrichtigung struct {
 		Weg   string

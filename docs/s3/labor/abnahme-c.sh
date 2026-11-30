@@ -55,8 +55,8 @@ echo "== Einstellung, Schlüssel, kleine Sicherung, Download"
 br updates.verzoegerung '{"tage":9}' >/dev/null
 for d in admin mail vpn; do innen "sudo sha256sum /var/lib/familienwoelkchen-$d/verwaltung.db"; done > "$tmp/db1"
 phase sicherung sicherung
-innen 'sudo stat -c "%U:%G %a" /var/lib/familienwoelkchen-admin/sicherungen /var/lib/familienwoelkchen-admin/sicherungen/*.age' > "$tmp/r"; cat "$tmp/r"
-pruef $(grep -c "^fw-admin:fw-admin 7\?00\?" "$tmp/r" | grep -qx 2 && grep -q "700" "$tmp/r" && grep -q "600" "$tmp/r"; echo $?) "Ablage nur für fw-admin (0700/0600)"
+innen 'sudo sh -c "stat -c \"%U:%G %a\" /var/lib/familienwoelkchen-admin/sicherungen /var/lib/familienwoelkchen-admin/sicherungen/*.age"' > "$tmp/r"; cat "$tmp/r"
+pruef $(grep -qx "fw-admin:fw-admin 700" "$tmp/r" && grep -qx "fw-admin:fw-admin 600" "$tmp/r"; echo $?) "Ablage nur für fw-admin (0700/0600)"
 br status.sicherung | feld "[(a['laeuft_ab']-a['erstellt'], a['zustand']) for a in d['archive']]" > "$tmp/f"; cat "$tmp/f"
 pruef $(grep -q "(172800, 'bereit')" "$tmp/f"; echo $?) "Frist genau 48 Stunden"
 "$V" scp "$n" vm:/home/labor/s3-sicherung.age "$tmp/s.age"
