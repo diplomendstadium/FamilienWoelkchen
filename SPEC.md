@@ -1,6 +1,6 @@
 # FamilienWölkchen – Produktspezifikation
 
-Geplante erste Softwareversion: **v0.1**. Stand: 29. November 2026.
+Geplante erste Softwareversion: **v0.1**. Stand: 30. November 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 Implementierungsstatus: Noch keine Software implementiert oder auf einem vServer geprüft.
@@ -152,7 +152,7 @@ dem Betreiber erklärt; die Installation setzt keine ungefragte Anbieterberechti
 
 ### 2.3 Zeit- und Löschregeln
 
-Pads: drei Kalendermonate nach letzter Bearbeitung; Pads ohne echte Inhaltsänderung
+Pads: zwei Kalendermonate nach letzter Bearbeitung; Pads ohne echte Inhaltsänderung
 nach der Neuanlage 24 Stunden nach Anlage. Mailkontakte: gleitende 90 Tage
 nach letzter erfolgreicher Aktivität. VPN-Verkehr: gleitend 14 mal 24 Stunden.
 Keine automatische Löschung von Nutzdaten zur Platzgewinnung und kein E-Mail-
@@ -916,7 +916,7 @@ ob eine solche Ergänzung die Datenschutz- und Kompatibilitätsprüfung besteht.
 | Konten | Passwortprüfwerte, Faktorstatus, geschützte Seeds, Codeprüfwerte, notwendige Sperr-/Replaywerte | Bis Kontoentfernung; Ersetzung atomar |
 | Sitzungen/Limiter | Zufällige Tokens/Prüfwerte und begrenzte Versuchszähler | RAM bis Ablauf; keine Sicherung |
 | Nextcloud | Nutzerdateien, Konten und erforderliche Metadaten | Bis Nutzerlöschung bzw. Dateilöschung; Backupausnahme beachten |
-| Pads | Inhalte, für Etherpad nötige Revisionen und pseudonyme Autoren, Anlage, letzte echte Änderung, Sperrstatus | Drei Kalendermonate nach letzter Bearbeitung; ohne echte Inhaltsänderung nach der Neuanlage 24 Stunden nach Anlage; sofort bei Admin-Löschung |
+| Pads | Inhalte, für Etherpad nötige Revisionen und pseudonyme Autoren, Anlage, letzte echte Änderung, Sperrstatus | Zwei Kalendermonate nach letzter Bearbeitung; ohne echte Inhaltsänderung nach der Neuanlage 24 Stunden nach Anlage; sofort bei Admin-Löschung |
 | Padaufrufe | Nur padbezogene Monatszähler, keine Besucheridentität | Laufender und vorheriger Kalendermonat; bei Padlöschung entfernen |
 | Maildomains/Aliase | Domain, Ziel, Alias, Sperrstatus, Erstellung, letzte erfolgreiche Weiterleitung und Summenzähler | Solange konfiguriert; keine Einzelmailliste |
 | Mailantwortkontakt | Verschlüsselte Rückadresse, Aliasbezug, zufälliger Antworttoken-Prüfwert und Ablauf | 90 Tage nach letzter erfolgreicher zugehöriger Weiterleitung oder Antwort |
@@ -1372,22 +1372,22 @@ Verbindlicher einfacher Standardtext neuer Pads:
 > Alle, die den Link kennen oder den Namen erraten, können mitlesen und den Text
 > bearbeiten. Schreibe hier deshalb keine vertraulichen Informationen hinein.
 >
-> Dieses Pad wird drei Monate nach der letzten Bearbeitung automatisch gelöscht.
+> Dieses Pad wird zwei Monate nach der letzten Bearbeitung automatisch gelöscht.
 > Bleibt es unbearbeitet, wird es schon nach einem Tag gelöscht.
 
 ### 11.2 Fristen und Löschung
 
 last_edited_at wird nur bei einer echten Inhaltsänderung aktualisiert, nicht durch
 Öffnen, Statistik, Websocket-Heartbeat oder Wartungszugriff. Neuanlage zählt als
-erste Änderung. Drei Kalendermonate werden in Europe/Berlin berechnet: Zielmonat
-plus drei, Tag auf dessen letzten gültigen Tag begrenzen, Uhrzeit beibehalten.
+erste Änderung. Zwei Kalendermonate werden in Europe/Berlin berechnet: Zielmonat
+plus zwei, Tag auf dessen letzten gültigen Tag begrenzen, Uhrzeit beibehalten.
 Bei einer nicht existierenden Sommerzeit-Uhrzeit den ersten gültigen Zeitpunkt
 danach, bei einer doppeldeutigen Uhrzeit den früheren Zeitpunkt verwenden. Den
 berechneten Ablaufzeitpunkt eindeutig in UTC speichern. Kein ungeprüftes Addieren
-von 90 Tagen und kein Datumslibrary-Überlauf in den Folgemonat.
+von 60 Tagen und kein Datumslibrary-Überlauf in den Folgemonat.
 
 Erhält ein Pad nach seiner Neuanlage keine echte Inhaltsänderung, läuft es 24 Stunden
-nach der Anlage ab. Die erste echte Änderung setzt die reguläre Drei-Monats-Frist.
+nach der Anlage ab. Die erste echte Änderung setzt die reguläre Zwei-Monats-Frist.
 So verschwinden massenhaft angelegte leere Pads schnell, und ein später erneut
 aufgerufener Name wird einfach wieder angelegt.
 
@@ -1418,7 +1418,7 @@ Padlöschung entfernt dessen Statistik; ein Link zu einem gelöschten Pad soll
 nicht durch die Rangliste unbeabsichtigt ein neues Pad gleichen Namens erzeugen.
 Maximal laufender und vorheriger Monatszähler. Bei fehlendem Vormonat klare Anzeige.
 
-Anfängliche Schutzwerte für die Referenzabnahme: 1.000 Pads insgesamt, 1 MiB Text
+Anfängliche Schutzwerte für die Referenzabnahme: 1.000 Pads insgesamt, 256 KiB Text
 je Pad, begrenztes Gesamt-Datenbankbudget inklusive Revisionen und Chat, 30
 gleichzeitige Editorverbindungen und begrenzte Nachrichten-/Änderungsrate. Grenzwerte
 nach Messung dokumentieren. Ein Textlimit allein begrenzt keine endlose
@@ -1543,15 +1543,14 @@ Standardquellen:
 | L1 | https://raw.githubusercontent.com/StevenBlack/hosts/master/alternates/porn/hosts | Hosts; Sammelquellen und deren Lizenzen berücksichtigen |
 | L2 | https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/multi.txt | Adblock/DNS; passende Semantik prüfen |
 | L3 | https://adaway.org/hosts.txt | Hosts; Datenlizenz CC BY 3.0 berücksichtigen |
-| L4 | https://raw.githubusercontent.com/chadmayfield/my-pihole-blocklists/master/lists/pi_blocklist_porn_top1m.list | Domainliste aus seit 2021 archiviertem Repository; sichtbar als nicht gepflegte Quelle kennzeichnen |
-| L5 | https://nsfw.oisd.nl | DNS-/Adblockformat prüfen |
-| L6 | https://small.oisd.nl | DNS-/Adblockformat prüfen |
-| L7 | https://blocklistproject.github.io/Lists/porn.txt | Hosts-/Domainformat prüfen |
+| L4 | https://nsfw.oisd.nl | DNS-/Adblockformat prüfen |
+| L5 | https://small.oisd.nl | DNS-/Adblockformat prüfen |
+| L6 | https://blocklistproject.github.io/Lists/porn.txt | Hosts-/Domainformat prüfen |
 
-Alle sieben Quellen gehören zur Standardkonfiguration. Damit sperrt der
-Standard neben Werbung und Schadseiten über L1, L4, L5 und L7 auch Erwachseneninhalte,
+Alle sechs Quellen gehören zur Standardkonfiguration. Damit sperrt der
+Standard neben Werbung und Schadseiten über L1, L4 und L6 auch Erwachseneninhalte,
 und zwar für alle VPN-Geräte gleichermaßen; README und VPN-Oberfläche sagen das
-ausdrücklich. Die archivierte Quelle L4 ist eine bekannte Datenqualitätsgrenze. Downloads werden
+ausdrücklich. Downloads werden
 nicht allein wegen erfolgreichem HTTP-Abruf als inhaltlich aktuell dargestellt.
 Der Betreiber kann jede Liste grafisch deaktivieren, entfernen oder ersetzen.
 Lizenz und Nutzungsrechte müssen vor Weiterverteilung von Daten geprüft werden;
@@ -1561,7 +1560,7 @@ Listen täglich außerhalb des Update-/Backup-Konflikts aktualisieren, Standard
 03:00 Uhr mit begrenzter zufälliger Verschiebung. Pro Quelle Timeout, maximale
 komprimierte und entpackte Größe, erlaubte Formate, Redirectlimit und höchstens
 zwei parallele Downloads. Zum Ausgangspunkt 64 MiB je Quelldownload und 256 MiB
-gesamt entpackte Quellen; S0 muss nachweisen, dass die sieben tatsächlichen
+gesamt entpackte Quellen; S0 muss nachweisen, dass die sechs tatsächlichen
 Standardlisten damit und mit dem RAM-Budget nutzbar sind. Andernfalls Grenze mit
 Messung anpassen oder Unterstützungsproblem offen ausweisen, nicht Daten abschneiden.
 
@@ -1575,9 +1574,29 @@ nach erfolgreicher Validierung atomar aktivieren; Änderung darf den Tor-Schutz 
 
 ### 13.2 Resolver und Ausfallregeln
 
-Standard primär https://dns.adguard-dns.com/dns-query, Ausweichserver
-https://dns.quad9.net/dns-query. Bei Ausfall beider: gültigen Cache benutzen, sonst
-SERVFAIL; kein unverschlüsselter oder ungefilterter direkter Fallback.
+Standardreihenfolge:
+
+| Rang | Resolver | Einsatz |
+|---|---|---|
+| 1 | https://dns.adguard-dns.com/dns-query | Primär |
+| 2 | https://family.cloudflare-dns.com/dns-query | Ausweichserver, wenn Rang 1 nicht erreichbar ist |
+| 3 | https://dns.quad9.net/dns-query | Letzter Notanker, nur wenn Rang 1 und Rang 2 beide nicht erreichbar sind |
+
+Ein Resolver späteren Rangs wird nur gefragt, wenn alle früheren für diese Anfrage
+nicht erreichbar sind; sobald ein früherer Rang wieder antwortet, geht der Verkehr
+zu ihm zurück. Eine reguläre Upstream-Antwort einschließlich NXDOMAIN oder einer
+Sperrantwort gilt als erreichbar und löst keinen Wechsel aus. Die VPN-Oberfläche
+zeigt deutlich an, solange der Notanker auf Rang 3 Anfragen beantwortet. Bei
+Ausfall aller drei: gültigen Cache benutzen, sonst SERVFAIL; kein unverschlüsselter
+oder ungefilterter direkter Fallback.
+
+Jeder konfigurierte Resolver wird auch ohne Clientverkehr alle fünf Minuten mit
+einer festen, nicht nutzerbezogenen Testanfrage geprüft, damit der Ausfall eines
+gerade unbenutzten Ausweichservers auffällt. Ist ein Resolver seit mehr als einer
+Stunde ununterbrochen nicht erreichbar, erscheint ein Eintrag in der Fehlerübersicht
+(Abschnitt 16.3) und der Betreiber wird benachrichtigt (Abschnitt 16.4). Wird der
+Resolver wieder erreichbar, markiert die Fehlerübersicht den Eintrag als behoben.
+Die Prüfung erfolgt getrennt je Ausgangspfad, bei gewähltem Tor-Modus also auch über Tor.
 
 TLS-Zertifikate vollständig prüfen, SNI korrekt setzen, Zieladressen begrenzen,
 kein EDNS Client Subnet mit Clientinformationen senden. Resolverhostnamen müssen
@@ -1814,7 +1833,7 @@ Es ist kein Exactly-once-Mailtransport versprechbar: Geht eine entfernte finale
 SMTP-Bestätigung verloren, kann ein Wiederholungsversuch eine doppelte Zustellung
 erzeugen. Lokale Zähler und Jobabwicklung werden dennoch transaktional und idempotent gestaltet.
 
-Ausgangsgrenzen: 1.000 Aliase pro Domain, 100 neue Aliase pro Domain und Tag,
+Ausgangsgrenzen: 1.000 Aliase pro Domain, 20 neue Aliase pro Domain und Tag,
 25 MiB Nachrichtengröße, höchstens begrenzte Empfänger pro Nachricht und ein
 512-MiB-Gesamtbudget für die Warteschlange. Für den kleinen erwarteten Betrieb
 kalibrieren und grafisch anzeigen. Ist die Grenze für neue Aliase pro Tag oder je
@@ -1958,7 +1977,7 @@ Benachrichtigt wird mindestens bei fehlgeschlagenem, zurückgestelltem oder
 abgelehntem U1- oder U2-Update, gefundener U1-Freigabe mit Installationstermin,
 Festplattenschutz ab Stufe D1, Zertifikatsablauf in weniger als 14 Tagen, Eintrag
 auf einer Reputationsliste, Fund im Lückenabgleich (Abschnitt 18.5), erreichter
-Alias- oder Padgrenze, Root-Notfallzurücksetzung (Abschnitt 7.3), laufender
+Alias- oder Padgrenze, seit mehr als einer Stunde nicht erreichbarem DNS-Resolver (Abschnitt 13.2), Root-Notfallzurücksetzung (Abschnitt 7.3), laufender
 Live-Diagnose (Abschnitt 8.2) und Backup-Erinnerung (Abschnitt 17.2). Hinweisarten
 ohne Sicherheitsbezug sind im Adminpanel abschaltbar; Sicherheitsereignisse nicht.
 
@@ -2345,7 +2364,7 @@ Begrenzung; die Summe individueller Maximalwerte ist kein Nachweis eines passend
 | Nextcloud/PHP und lokaler Webserver | ungefähr 384 MiB bei begrenzter Workerzahl |
 | Nextcloud-Datenbank/Cache | ungefähr 192 MiB |
 | Etherpad | ungefähr 192 MiB |
-| DNS/Filter gemeinsam | ungefähr 256 MiB; tatsächliche sieben Listen messen |
+| DNS/Filter gemeinsam | ungefähr 256 MiB; tatsächliche sechs Listen messen |
 | Tor | ungefähr 96 MiB |
 | Mailtransport und Relayadapter | ungefähr 128 MiB |
 | Eigene Verwaltung, Schutzschichten und TLS | ungefähr 160 MiB |
@@ -2529,7 +2548,7 @@ fragt er auch innerhalb einer Stufe gezielt beim Herausgeber nach.
 
 | Stufe | Abgegrenztes Ergebnis | Eintritt/Abnahme |
 |---|---|---|
-| S0 – Machbarkeit und Freigabematrix | Konkrete Upstream-Versionen/Lizenzen, Gesamtlizenz und Lizenzpflichten je ausgeliefertem Programm; Sicherheits-/Datenplan; geprüfte SSHSIG-Freigabe, Komponentenrahmen und Bezugsweg je externer Komponente, Versionsparser, Releasewerkzeuge mit Testbuild-Prüfung; Hooks, Speicherverfahren und Ressourcenmessung | Nachweise für SSHSIG-Prüfung, Testbuild-Trennung, Komponentenrahmen und Upstream-Authentifizierung je Bezugsweg, große vX.Y-Werte, Nextcloud-Erstwechsel/Passwortspeicherung/getrennte Linkpasswortlänge/Außenkontakte, DNS-Zähler ohne Querylogs, Tor-DNS, Mail-Zustellstatus, Sperrlisten-Nutzungsbedingungen, sieben Listen, RAM-Bedarf für 4 GB und 2 GB und hartes Plattenbudget |
+| S0 – Machbarkeit und Freigabematrix | Konkrete Upstream-Versionen/Lizenzen, Gesamtlizenz und Lizenzpflichten je ausgeliefertem Programm; Sicherheits-/Datenplan; geprüfte SSHSIG-Freigabe, Komponentenrahmen und Bezugsweg je externer Komponente, Versionsparser, Releasewerkzeuge mit Testbuild-Prüfung; Hooks, Speicherverfahren und Ressourcenmessung | Nachweise für SSHSIG-Prüfung, Testbuild-Trennung, Komponentenrahmen und Upstream-Authentifizierung je Bezugsweg, große vX.Y-Werte, Nextcloud-Erstwechsel/Passwortspeicherung/getrennte Linkpasswortlänge/Außenkontakte, DNS-Zähler ohne Querylogs, Tor-DNS, Mail-Zustellstatus, Sperrlisten-Nutzungsbedingungen, sechs Listen, RAM-Bedarf für 4 GB und 2 GB und hartes Plattenbudget |
 | S1 – Sicherer Basishost | Verbindliche Vorprüfung, Startskript, Installer, SSH, Firewall, HTTPS, lokaler Resolver und NTS, Dienstkonten, Broker, Rohlogvermeidung und Autostart | Falsches DNS, fehlende Werkzeuge/Ressourcen und nicht prüfbare öffentliche Pfade verursachen Abbruch vor dauerhaften Änderungen; Port-25-Problem erzeugt nur Warnung; erfolgreiche Installation, Wiederholung, Sandbox-Negativtests und Reboot |
 | S2 – Eigene Verwaltung | Drei getrennte Anmeldedomänen, Erstwechsel, TOTP/Codes, Root-Notfallbefehl, sichere Sitzungen, Loginschutz mit /64-Bündelung und VPN-Kontingent, Dark-Mode-Grundoberfläche, Startseite und typisierte Ereignisse | Parallele Codeverwendung, Sitzungs-/CSRF-/Objektrechte, Sperrzustände und Notfallzurücksetzung geprüft; keine zweite Oberfläche umgeht den Faktor einer anderen |
 | S3 – Betrieb und Sicherungsgrundlage | Jobengine, Speicherautomat, Metriken, Selbsttests, Benachrichtigungen, Live-Diagnose, tägliche Updatepipeline für signierte U1-Updates mit Verzögerung und rahmengebundene U2-Updates, Lückenabgleich, kleine Backups, Backup-Erinnerung und Restoregrundlage | SSH-Signatur-/Hash-/Versionsfehler blockieren U1, Upstream-Signatur-/Quellen-/Rahmenfehler blockieren U2; Verzögerungsregeln; ENOSPC-, Inoden-, Update-, Reboot- und Backupabbrüche; kleiner frischer Restore |
@@ -2587,10 +2606,10 @@ der Herausgeber die vorbereiteten Befehle selbst aus und meldet die Ausgabe zur�
 | T08 | U1-Updates sowie Debian- und Nextcloud-Updates (U2) jeweils mit vollständigem Erfolg, ungültiger Herausgeber- bzw. Upstream-Signatur, sehr alter, aber gültiger Freigabe (wird installiert), Paket aus nicht erlaubter Quelle, Hauptversion außerhalb des Komponentenrahmens, unterbrochenem Download, fehlendem Platz, kaputter Migration und Reboot prüfen; kein behaupteter Checkpoint ohne sicheren Rückweg; U1-Verzögerung ab erstem Sichten, höhere Freigabe in der Wartezeit ersetzt die ältere, 30-Tage-Obergrenze, gefälschte Veröffentlichungszeit verkürzt nichts, manuelle Sofortinstallation, Neuinstallation ohne Verzögerung; Installation aus lokalen Dateien mit denselben Prüfungen |
 | T09 | Alle Speicherstufen, schnelle parallele Uploads, Inodenmangel, Queue-/DB-WAL-Spitzen und Wiederanlauf prüfen; Nextcloud verbraucht nie die 4-GiB-Reserve durch eigene angenommene Writes |
 | T10 | hausmeister/Notes, sichere Erstanmeldung, Mindestlänge, deaktivierter Papierkorb und Versionen; Löschung verschwindet live, keine liegengebliebenen Uploadreste oder unbemerkten IP-Versuchstabellen |
-| T11 | Pad direkt neu öffnen, gemeinsam ändern, nur lesen, Ablauf mit Monatsende/Schaltjahr/Sommerzeit, gleichzeitig schreiben/löschen und Reboot; alle Inhalte/Revisionen entfernt, Frist nicht durch Lesen verlängert; unbearbeitetes Pad nach 24 Stunden entfernt, erste echte Änderung setzt die Drei-Monats-Frist; Admin-Sperre wirkt sofort auch auf offene Editorverbindungen, gesperrter Name wird nicht neu angelegt, Entsperren stellt her; Admin-Löschung entfernt vollständig; beides nur mit frischer Bestätigung |
+| T11 | Pad direkt neu öffnen, gemeinsam ändern, nur lesen, Ablauf mit Monatsende/Schaltjahr/Sommerzeit, gleichzeitig schreiben/löschen und Reboot; alle Inhalte/Revisionen entfernt, Frist nicht durch Lesen verlängert; unbearbeitetes Pad nach 24 Stunden entfernt, erste echte Änderung setzt die Zwei-Monats-Frist; Admin-Sperre wirkt sofort auch auf offene Editorverbindungen, gesperrter Name wird nicht neu angelegt, Entsperren stellt her; Admin-Löschung entfernt vollständig; beides nur mit frischer Bestätigung |
 | T12 | Monatswechsel, Nullwerte, Ranggleichstand und gelöschte Pads; korrekte Topliste ohne Besucherkennungen und ohne Links zu gelöschten Inhalten |
 | T13 | Clientkonfiguration/QR, IPv4/IPv6 sowie Server ohne IPv6 (IPv6 im Tunnel geschlossen gesperrt), Peeradressspoofing, Peer-zu-Peer, private Hostnetze, sofortiger Widerruf/Ablauf einschließlich bestehender Verbindungen und Zählerreset prüfen |
-| T14 | Alle Listenformate, unverfügbare/leere/manipulierte/zu große Quelle, atomarer Wechsel, DoH-Zertifikat-/Bootstrap-/Primär-/Fallbackfehler, Cachegültigkeit und alle Statistiknenner; kein persistenter Querylog |
+| T14 | Alle Listenformate, unverfügbare/leere/manipulierte/zu große Quelle, atomarer Wechsel, DoH-Zertifikat-/Bootstrap-/Primär-/Fallbackfehler, Rangfolge AdGuard → Cloudflare Family → Quad9 mit Quad9 nur bei Ausfall beider vorderen und Rückkehr zum früheren Rang, Warnung in Fehlerübersicht und per Mail erst nach mehr als einer Stunde Ausfall eines Resolvers, Cachegültigkeit und alle Statistiknenner; kein persistenter Querylog |
 | T15 | Tor stoppen, Boot/reload/Moduswechsel/Conntrack/TCP/UDP/IPv6/DNS-Fehler verursachen; äußere Beobachtung zeigt keine direkten Tor-Peer-Nutzdaten; direkter DoH-Hostfallback ausgeschlossen |
 | T16 | Bekannte Torrent-Testmuster werden begrenzt; legitime kontrollierte Verbindungen bleiben nutzbar; Umgehungsgrenzen sind dokumentiert statt als bestandene Vollsperre bezeichnet |
 | T17 | Domain/TXT/Zielbestätigung, Catchall-Neuanlage, Aliasstatistik und gemischte gesperrte/erlaubte Empfänger; keine Mail an unbestätigtes fremdes Ziel, keine Sperr-Bounces; Hauptdomain nach Installation automatisch vorhanden, ohne Zielbestätigung/MX inaktiv, MX auf fremden Server erkannt, nicht entfernbar, deaktivierte Annahme lehnt ab, postmaster@/abuse@ immer zugestellt, interne Adressen unter mail.HAUPTDOMAIN kollidieren nicht mit Catchall; Catchall aus lehnt unbekannte Adressen ab, manuell angelegte Aliase funktionieren, nur nie benutzte Aliase löschbar, erreichte Aliasgrenze lehnt neue Adressen vorübergehend ab; Relay ohne Port-25-Nachweis inaktiv, Prüfadresse belegt eingehende Erreichbarkeit und verwirft den Inhalt; Basisprüfung: Sperrlistentreffer abgelehnt, Sperrlistenfehler weder Treffer noch Entwarnung, DMARC-Fehlschlag bei p=reject abgelehnt, keine Rückläufer, nur Summenzähler gespeichert |
@@ -2602,7 +2621,7 @@ der Herausgeber die vorbereiteten Befehle selbst aus und meldet die Ausgabe zur�
 | T23 | CPU-/RAM-Gewichtung, fehlende Messtage, aktuelle Platte und 90-Tage-Ereignisdeduplizierung einschließlich vieler Wiederholungen; keine erfundene historische Abdeckung |
 | T24 | Listentreffer, echter Nichttreffer, Timeout, Zugangs-/Lizenz-/Resolverfehler getrennt; unerreichbare Quelle ergibt niemals grüne Entwarnung |
 | T25 | Frische README-Installation ohne Insiderwissen; alle Optionen und Abhängigkeiten nachvollziehbar; ausführbare Dokumentationsbeispiele enthalten keine echten Secrets; erster README-Teil ohne Fachbegriffe verständlich; SPEC.md, PROMPT.md und README.md entsprechen dem Release und enthalten nach Abschnitt 24.1 keine überholten oder als Verlauf nachgezeichneten Aussagen |
-| T26 | Vollprofil mit drei Konten/20 GB, sieben Listen, Mail/VPN/Tor und definierter Parallel-/Spitzenlast auf der Standardreferenz; Messbericht enthält Istwerte und begründete Unterstützung oder tatsächliche Blockade; zusätzlich RAM-Messung je Abwahl von Etherpad, DNS-Filterlisten und Tor-Modus und Nachweis der 2-GB-Auswahl; Ab- und Wiederanwahl jeder wählbaren Komponente ohne unbestätigten Datenverlust: Etherpad-Abwahl löscht Pads erst nach Bestätigung, Wiederanwahl beginnt leer; Tor-Peers bleiben bei abgewähltem Tor gesperrt |
+| T26 | Vollprofil mit drei Konten/20 GB, sechs Listen, Mail/VPN/Tor und definierter Parallel-/Spitzenlast auf der Standardreferenz; Messbericht enthält Istwerte und begründete Unterstützung oder tatsächliche Blockade; zusätzlich RAM-Messung je Abwahl von Etherpad, DNS-Filterlisten und Tor-Modus und Nachweis der 2-GB-Auswahl; Ab- und Wiederanwahl jeder wählbaren Komponente ohne unbestätigten Datenverlust: Etherpad-Abwahl löscht Pads erst nach Bestätigung, Wiederanwahl beginnt leer; Tor-Peers bleiben bei abgewähltem Tor gesperrt |
 | T27 | Gültige Herausgeber-SSHSIG akzeptieren; fehlende/fremde/manipulierte Signatur, falschen Namespace/Prinzipal, ausgetauschtes Artefakt, Schlüsselersatz vom Download, Rückstufung und Replay einer älteren Version ablehnen; alte gültige Freigabe ohne Ablaufprüfung akzeptieren und Altershinweis anzeigen; Signatur eines anderen Ed25519-Schlüssels mit Kommentar `diplomendstadium` ablehnen; signiertes Update, das einen zusätzlichen oder anderen Release-Schlüssel einführen will, ablehnen; Build-/Testabbruch bei abweichender Schlüsselkonstante; Manipulation am GitHub-Repository (geänderte Dateien, neue Quelle, fremder Upstream-Schlüssel im Repository statt im signierten Rahmen) führt zu keiner Installation; vor Ablehnung keine dauerhaften Änderungen; Releasebuild mit Testbuild-Schalter oder Testschlüssel bricht ab, Produktivinstanz lehnt Testbuild-Freigaben ab; eine Signatur im Namespace familienwoelkchen-bootstrap wird von der Instanz nie als Freigabesignatur akzeptiert; das Startskript lässt sich mit den README-Befehlen auf frischem Debian 13 prüfen und verweigert den Start bei abweichender Nutzlast |
 | T28 | v0.1 als erste Freigabe; numerische Reihenfolge v0.9/v0.10, v2.39/v2.100 und v2.999/v10.0 sowie Komponenten weit oberhalb 64 Bit korrekt; führende Nullen, dritte Komponente, Suffixe und gleiche Version mit anderem Manifest zurückweisen |
 | T29 | Für jede zwingende Vorprüfung einen Fehler injizieren: insbesondere Haupt-/Subdomain, falsches AAAA, fehlende Zertifikatsausstellung, nicht synchronisierte Uhr und ausgefallener lokaler Resolver; sofortiger Abbruch mit Exitcode, präziser Hilfe und ohne produktive Pakete/Konten/Firewalländerungen; bereinigte Wiederholung besteht; Port 25 eingehend oder ausgehend gesperrt erzeugt nur Warnung, Installation läuft weiter, Relay bleibt bis zum Nachweis inaktiv und wird danach aktiv; Container-vServer und fehlendes WireGuard-Modul führen zum Abbruch; Server ohne IPv6 mit verbliebenem AAAA-Eintrag bricht ab, ohne AAAA besteht; fehlender oder falscher PTR erzeugt nur Warnung und dauerhaften Panelhinweis, der nach Korrektur verschwindet |
@@ -2706,7 +2725,7 @@ ersetzt keine Prüfung der tatsächlich gepinnten Version.
 | WireGuard | https://www.wireguard.com/quickstart/ – Schlüssel, Peerbetrieb und Keepalives |
 | Tor | https://spec.torproject.org/socks-extensions.html – TCP, DNS und nicht unterstütztes UDP ASSOCIATE |
 | DNS-Grundlage | https://github.com/AdguardTeam/dnsproxy und https://github.com/AdguardTeam/urlfilter – vorhandene Proxy-/Filterbibliotheken und deren Lizenzen |
-| DNS-Provider | https://adguard-dns.io/en/public-dns.html und https://docs.quad9.net/services/ – konkrete verschlüsselte Endpunkte |
+| DNS-Provider | https://adguard-dns.io/en/public-dns.html, https://developers.cloudflare.com/1.1.1.1/setup/#1111-for-families und https://docs.quad9.net/services/ – konkrete verschlüsselte Endpunkte und Bootstrapadressen |
 | SMTP-TLS | https://www.rfc-editor.org/rfc/rfc3207.html und https://www.rfc-editor.org/rfc/rfc8689.html – STARTTLS und erzwungene Transportverschlüsselung |
 | Mailweiterleitung | https://www.rfc-editor.org/rfc/rfc7960.html – Authentifizierungs-/DMARC-Grenzen indirekter Mailflüsse |
 | Bestehender Alias-Stack | https://github.com/simple-login/app – Alternative prüfen statt eigene SMTP-/Kryptofunktionen entwickeln |
@@ -2720,7 +2739,6 @@ ersetzt keine Prüfung der tatsächlich gepinnten Version.
 | Postfix-TLS | https://www.postfix.org/TLS_README.html – Sicherheitsstufen encrypt, dane und secure sowie Richtlinien je Ziel |
 | Lückenabgleich | https://google.github.io/osv.dev/api/ – Abfrage-API, gebündelte Abfragen und Ökosystemnamen |
 | DNS-Sperrlisten für Mail | Nutzungsbedingungen der in S0 gewählten Listen (etwa Spamhaus); konkrete Seiten und Zugriffsdatum in S0 festhalten |
-| Liste L4 | https://github.com/chadmayfield/my-pihole-blocklists – seit 2021 archivierte Quelle, nicht als aktuell gepflegt ausgeben |
 | Listenrechte | https://github.com/StevenBlack/hosts, https://github.com/hagezi/dns-blocklists, https://adaway.org/hosts.txt, https://github.com/sjhgvr/oisd/blob/main/LICENSE und https://github.com/blocklistproject/Lists – Herkunft und jeweilige Datenlizenzen |
 
 ## 26. Releasevorbereitung, SSH-Signierung und Veröffentlichung

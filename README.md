@@ -1,6 +1,6 @@
 # FamilienWölkchen ☁️
 
-Stand: 29. November 2026. Lizenz: [MIT](LICENSE).
+Stand: 30. November 2026. Lizenz: [MIT](LICENSE).
 
 ## Teil 1: Worum geht es?
 
@@ -17,7 +17,7 @@ Geplant ist:
   nur mit Passwort und höchstens 14 Tage lang; den Link gibst du selbst weiter,
   die Cloud verschickt keine E-Mails.
 - **Gemeinsame Textseiten** (mit Etherpad): Jeder kann ohne Anmeldung zusammen an
-  einem Text schreiben. Eine Seite wird drei Monate nach ihrer letzten Änderung
+  einem Text schreiben. Eine Seite wird zwei Monate nach ihrer letzten Änderung
   automatisch gelöscht, eine Seite, in die nie etwas geschrieben wurde, schon nach
   einem Tag.
 - **Sicheres Surfen unterwegs** (mit WireGuard): Handy oder Laptop verbinden sich
