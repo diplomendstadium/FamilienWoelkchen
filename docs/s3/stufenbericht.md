@@ -19,9 +19,8 @@ S3 lief in drei Teilpaketen mit je einem kurzen Zwischenbericht:
 Pakete `job`, `platte`, `metrik`, `benachrichtigung`, `protokoll`, `betriebdb`, `u1`,
 `u2`, `luecke`, `wartungsplan`, `sicherung`; Broker- und Oberflächentests erweitert.
 
-**Laborabnahmen** (`docs/s3/labor/`, je frische Ziel-VM): A im letzten vollständigen Lauf
-bestanden bis auf die seither korrigierten Feldnamen der Metrik-API (Wiederholung lief
-beim Commit noch), B 31 von 32 (offen: Textprüfung der Terminalanzeige), C 16 von 16.
+**Laborabnahmen** (`docs/s3/labor/`, je frische Ziel-VM): A ohne Fehler (32 Prüfungen,
+7 + 20 von außen, S1-Regression 57/57), B 31 von 32 (offen: Textprüfung der Terminalanzeige), C 16 von 16.
 Details in den Zwischenberichten; Protokolle lokal unter `~/.cache/fw-labor/s3/`.
 
 Abgedeckte Tests aus SPEC.md 23 (Anteil S3): T06 (beendete Live-Diagnose hinterlässt

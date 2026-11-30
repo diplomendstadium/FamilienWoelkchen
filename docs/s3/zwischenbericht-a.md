@@ -19,11 +19,9 @@ Neue Dienstkonten/Dienste und Brokeroperationen: [docs/dienstkonten.md](../diens
 ## Nachweise
 
 Go-Tests für alle neuen Pakete, Race-Detektor für nebenläufige Teile.
-Laborabnahme [labor/abnahme-a.sh](labor/abnahme-a.sh): im letzten vollständigen Lauf
-32 Prüfungen auf der Ziel-VM, 7 + 12 Prüfungen der Adminseiten von außen und die
-S1-Basishostprüfung (57/57) bestanden; einziger Befund waren die Feldnamen von
-`/api/v1/metriken` (Großschreibung), seither korrigiert. Der Wiederholungslauf mit
-dieser Korrektur lief beim Commit noch. Gemessen: Überwachung etwa 12 MiB,
+Laborabnahme [labor/abnahme-a.sh](labor/abnahme-a.sh): 0 Fehler: 32 Prüfungen auf
+der Ziel-VM, 7 + 20 Prüfungen der Adminseiten von außen und die S1-Basishostprüfung
+(57/57) bestanden. Gemessen: Überwachung etwa 12 MiB,
 Protokollauswertung etwa 14 MiB, Broker 16 MiB (cgroup-Speicher).
 
 Im Labor gefunden und behoben: Selbsttest sah die SSH-Schlüssel nicht
