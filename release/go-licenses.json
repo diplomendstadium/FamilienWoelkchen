@@ -1,1 +1,6 @@
-{}
+{
+  "github.com/miekg/dns": "BSD-3-Clause",
+  "golang.org/x/crypto": "BSD-3-Clause",
+  "golang.org/x/net": "BSD-3-Clause",
+  "golang.org/x/sys": "BSD-3-Clause"
+}

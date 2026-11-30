@@ -1,0 +1,6 @@
+# FamilienWölkchen – Caddy aus dem Komponentenrahmen (Quelle „caddy“).
+Types: deb
+URIs: https://dl.cloudsmith.io/public/caddy/stable/deb/debian/
+Suites: any-version
+Components: main
+Signed-By: /etc/apt/keyrings/familienwoelkchen-caddy.asc

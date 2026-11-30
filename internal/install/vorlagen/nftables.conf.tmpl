@@ -1,0 +1,35 @@
+#!/usr/sbin/nft -f
+# FamilienWölkchen – Firewall des Hosts (SPEC.md Abschnitt 6).
+# Erzeugt vom Installer; Änderungen von Hand werden bei der nächsten
+# Installation oder Reparatur überschrieben. Keine LOG-/NFLOG-Regeln (SPEC.md 8.2).
+
+flush ruleset
+
+table inet familienwoelkchen {
+	chain input {
+		type filter hook input priority filter; policy drop;
+		iif "lo" accept
+		ct state invalid drop
+		# Ab S6 stehen Peer-Sperren vor dieser Regel (SPEC.md 6, letzter Absatz).
+		ct state established,related accept
+		meta l4proto icmp icmp type { echo-request, destination-unreachable, time-exceeded, parameter-problem } limit rate 50/second accept
+		# Notwendiges lokales ICMPv6: Neighbor Discovery und Router Advertisements.
+		meta l4proto ipv6-icmp icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert } ip6 hoplimit 255 accept
+{{- if .IPv6}}
+		meta l4proto ipv6-icmp icmpv6 type { echo-request, destination-unreachable, packet-too-big, time-exceeded, parameter-problem } limit rate 50/second accept
+{{- else}}
+		# Server ohne IPv6: alles übrige IPv6 bleibt gesperrt.
+		meta nfproto ipv6 drop
+{{- end}}
+		tcp dport {{.SSHPort}} accept comment "SSH (nur Schlüssel)"
+		tcp dport 443 accept comment "HTTPS"
+	}
+
+	chain forward {
+		type filter hook forward priority filter; policy drop;
+	}
+
+	chain output {
+		type filter hook output priority filter; policy accept;
+	}
+}

@@ -1,0 +1,19 @@
+# FamilienWölkchen – SSH nur mit Schlüssel (SPEC.md 3.4 Regel 3, T02).
+# Erzeugt vom Installer. Diese Datei steht vor allen anderen in sshd_config.d;
+# bei sshd gilt der erste gefundene Wert.
+Port {{.SSHPort}}
+AddressFamily {{if .IPv6}}any{{else}}inet{{end}}
+PubkeyAuthentication yes
+AuthenticationMethods publickey
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitEmptyPasswords no
+HostbasedAuthentication no
+PermitRootLogin prohibit-password
+X11Forwarding no
+PermitTunnel no
+GatewayPorts no
+PrintLastLog no
+MaxAuthTries 4
+LoginGraceTime 30
+MaxStartups 10:30:60

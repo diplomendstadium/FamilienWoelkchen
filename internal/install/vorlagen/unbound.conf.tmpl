@@ -1,0 +1,31 @@
+# FamilienWölkchen – lokaler rekursiver Resolver für den Eigenbedarf des Hosts
+# (SPEC.md 6.1). Nur Loopback, DNSSEC-Validierung, QNAME-Minimierung, kein
+# Querylog, Cache nur im RAM mit festem Budget.
+server:
+	interface: 127.0.0.1
+	interface: ::1
+	port: 53
+	access-control: 127.0.0.0/8 allow
+	access-control: ::1/128 allow
+	do-ip6: {{if .IPv6}}yes{{else}}no{{end}}
+	qname-minimisation: yes
+	harden-glue: yes
+	harden-dnssec-stripped: yes
+	harden-below-nxdomain: yes
+	harden-referral-path: no
+	use-caps-for-id: no
+	hide-identity: yes
+	hide-version: yes
+	verbosity: 0
+	log-queries: no
+	log-replies: no
+	log-servfail: no
+	log-local-actions: no
+	statistics-interval: 0
+	extended-statistics: no
+	num-threads: 1
+	msg-cache-size: 8m
+	rrset-cache-size: 16m
+	key-cache-size: 4m
+	neg-cache-size: 1m
+	so-sndbuf: 0

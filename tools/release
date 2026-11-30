@@ -5,5 +5,5 @@
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 mkdir -p "$root/.cache"
-GOTOOLCHAIN=local GOWORK=off go -C "$root" build -trimpath -o "$root/.cache/fw-release" ./cmd/fw-release
+GOTOOLCHAIN=$(sed -n "s/^toolchain //p" "$root/go.mod") GOWORK=off go -C "$root" build -trimpath -o "$root/.cache/fw-release" ./cmd/fw-release
 exec "$root/.cache/fw-release" "$@"

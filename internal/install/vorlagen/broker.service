@@ -1,0 +1,49 @@
+# FamilienWölkchen – lokaler Systembroker (SPEC.md 3.4 Regel 4, 5.2).
+# Nur über den Unix-Socket /run/familienwoelkchen/broker.sock erreichbar; feste
+# Operationsliste, keine allgemeine Kommandoausführung.
+[Unit]
+Description=FamilienWölkchen Systembroker
+After=local-fs.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/familienwoelkchen broker
+User=root
+Group=fw-broker
+UMask=0007
+RuntimeDirectory=familienwoelkchen
+RuntimeDirectoryMode=0750
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+IPAddressDeny=any
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+DevicePolicy=closed
+MemoryHigh=48M
+MemoryMax=64M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

@@ -4,8 +4,9 @@
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
-export GOTOOLCHAIN=local GOWORK=off
-unformatted=$(gofmt -l .)
+toolchain=$(sed -n "s/^toolchain //p" go.mod)
+export GOTOOLCHAIN="$toolchain" GOWORK=off GOFLAGS=-mod=readonly
+unformatted=$("$(go env GOROOT)/bin/gofmt" -l .)
 if [ -n "$unformatted" ]; then
 	printf 'Nicht gofmt-formatiert:\n%s\n' "$unformatted" >&2
 	exit 1
@@ -19,5 +20,5 @@ ssh-keygen -q -t ed25519 -N '' -C familienwoelkchen-testbuild -f "$tmp/k"
 key=$(cut -d' ' -f1,2 "$tmp/k.pub")
 go test -count=1 -tags fw_testbuild \
 	-ldflags "-X 'github.com/diplomendstadium/FamilienWoelkchen/internal/releasekey.testPublicKey=$key'" \
-	./internal/releasekey ./internal/version ./internal/manifest
+	./internal/releasekey ./internal/version ./internal/manifest ./internal/labor ./internal/preflight
 echo "tools/test: alle Prüfungen bestanden"

@@ -107,13 +107,29 @@ func goBuild(srcDir, pkg, out string, tags []string, ldflags string) error {
 	cmd := exec.CommandContext(ctx, "go", args...)
 	cmd.Dir = srcDir
 	cmd.Env = append(filteredEnv("GOFLAGS", "GOOS", "GOARCH", "CGO_ENABLED", "GOTOOLCHAIN", "GOWORK", "GOAMD64", "GOEXPERIMENT"),
-		"CGO_ENABLED=0", "GOOS=linux", "GOARCH=amd64", "GOAMD64=v1", "GOTOOLCHAIN=local", "GOWORK=off", "GOFLAGS=-mod=readonly")
+		"CGO_ENABLED=0", "GOOS=linux", "GOARCH=amd64", "GOAMD64=v1", "GOTOOLCHAIN="+pinnedToolchain(srcDir), "GOWORK=off", "GOFLAGS=-mod=readonly")
 	var errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &errb, &errb
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("go build %s: %v\n%s", pkg, err, errb.String())
 	}
 	return nil
+}
+
+// pinnedToolchain liest die in go.mod fest gewählte Toolchain (E-B5). Der Build
+// verwendet genau diese Version; fehlt die Zeile, schlägt der Build fehl, statt
+// still eine lokale Toolchain zu nehmen.
+func pinnedToolchain(srcDir string) string {
+	b, err := os.ReadFile(filepath.Join(srcDir, "go.mod"))
+	if err != nil {
+		return "unbekannt"
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		if v, ok := strings.CutPrefix(strings.TrimSpace(line), "toolchain "); ok {
+			return strings.TrimSpace(v)
+		}
+	}
+	return "unbekannt"
 }
 
 func filteredEnv(drop ...string) []string {

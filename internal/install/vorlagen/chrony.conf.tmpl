@@ -1,0 +1,13 @@
+# FamilienWölkchen – Systemzeit ausschließlich über NTS (SPEC.md 6.1).
+# Unauthentisiertes NTP und per DHCP gelieferte Zeitserver sind kein Ausweichweg.
+{{- range .NTS}}
+server {{.}} iburst nts
+{{- end}}
+ntsdumpdir /var/lib/chrony
+driftfile /var/lib/chrony/chrony.drift
+makestep 1 3
+rtcsync
+leapseclist /usr/share/zoneinfo/leap-seconds.list
+# Kein NTP-Server für andere und kein Befehlsport über das Netz.
+port 0
+cmdport 0

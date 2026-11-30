@@ -1,0 +1,131 @@
+package install
+
+import (
+	"bufio"
+	"bytes"
+	"crypto/sha1"
+	"encoding/base64"
+	"encoding/hex"
+	"strings"
+	"testing"
+)
+
+func TestDropBackports(t *testing.T) {
+	in := "Types: deb\nSuites: trixie trixie-updates trixie-backports\nComponents: main\n"
+	out := string(dropBackports("debian.sources", []byte(in)))
+	if strings.Contains(out, "backports") || !strings.Contains(out, "Suites: trixie trixie-updates\n") {
+		t.Fatal(out)
+	}
+	l := "deb http://deb.debian.org/debian trixie-backports main\ndeb http://deb.debian.org/debian trixie main\n"
+	out = string(dropBackports("sources.list", []byte(l)))
+	if !strings.HasPrefix(out, "# FamilienWölkchen") || !strings.Contains(out, "\ndeb http://deb.debian.org/debian trixie main") {
+		t.Fatal(out)
+	}
+}
+
+func TestFixNSSHosts(t *testing.T) {
+	out := string(fixNSSHosts([]byte("passwd: files\nhosts:          files myhostname resolve [!UNAVAIL=return] dns\n")))
+	if !strings.Contains(out, "hosts:          files myhostname dns\n") {
+		t.Fatal(out)
+	}
+	if out := string(fixNSSHosts([]byte("hosts: files resolve\n"))); !strings.Contains(out, "files dns") {
+		t.Fatal(out)
+	}
+}
+
+func TestTemplates(t *testing.T) {
+	for _, v6 := range []bool{false, true} {
+		nft, err := render("nftables.conf.tmpl", map[string]any{"SSHPort": 2222, "IPv6": v6})
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := string(nft)
+		if !strings.Contains(s, "tcp dport 2222 accept") || !strings.Contains(s, "policy drop") || strings.Contains(s, " log ") {
+			t.Fatal(s)
+		}
+		if strings.Contains(s, "meta nfproto ipv6 drop") == v6 {
+			t.Fatalf("IPv6-Sperre falsch für v6=%v", v6)
+		}
+		sshd, err := render("sshd.conf.tmpl", map[string]any{"SSHPort": 22, "IPv6": v6})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{"PasswordAuthentication no", "KbdInteractiveAuthentication no", "AuthenticationMethods publickey", "PrintLastLog no"} {
+			if !strings.Contains(string(sshd), want) {
+				t.Fatal(want)
+			}
+		}
+	}
+	inst := &installer{st: &State{Inputs: StoredInputs{Domain: "familie.test", IPv4: "198.51.100.10", Etherpad: true}}}
+	cf, err := inst.caddyfile(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(cf)
+	for _, want := range []string{"https://familie.test, https://www.familie.test", "https://pad.familie.test", "disable_http_challenge", "disable_redirects", "admin unix//run/caddy/admin.sock", "default_bind 198.51.100.10", "-Server"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("Caddyfile ohne %q", want)
+		}
+	}
+	if strings.Contains(s, "Strict-Transport-Security") {
+		t.Error("HSTS vor der Erstprüfung")
+	}
+	if cf, _ = inst.caddyfile(true); !strings.Contains(string(cf), "Strict-Transport-Security") {
+		t.Error("HSTS fehlt")
+	}
+}
+
+// TestCaddyKeyFingerprint prüft, dass der eingebettete Schlüssel der Caddy-
+// Quelle den Fingerprint aus dem Komponentenrahmen hat (OpenPGP v4:
+// SHA-1 über 0x99, Länge und Public-Key-Paket).
+func TestCaddyKeyFingerprint(t *testing.T) {
+	var b64 strings.Builder
+	sc := bufio.NewScanner(bytes.NewReader(file("caddy-archive-keyring.asc")))
+	body := false
+	for sc.Scan() {
+		l := sc.Text()
+		switch {
+		case strings.HasPrefix(l, "-----BEGIN"):
+			body = false
+			for sc.Scan() && sc.Text() != "" {
+			}
+			body = true
+		case strings.HasPrefix(l, "-----END") || strings.HasPrefix(l, "="):
+			body = false
+		case body:
+			b64.WriteString(l)
+		}
+	}
+	raw, err := base64.StdEncoding.DecodeString(b64.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pkt []byte
+	switch {
+	case raw[0]&0xC0 == 0xC0 && raw[0]&0x3F == 6: // neues Format
+		n := int(raw[1])
+		off := 2
+		if n >= 192 && n < 224 {
+			n = (n-192)<<8 + int(raw[2]) + 192
+			off = 3
+		}
+		pkt = raw[off : off+n]
+	case raw[0]&0x80 != 0 && (raw[0]>>2)&0xF == 6: // altes Format
+		switch raw[0] & 3 {
+		case 0:
+			pkt = raw[2 : 2+int(raw[1])]
+		case 1:
+			n := int(raw[1])<<8 | int(raw[2])
+			pkt = raw[3 : 3+n]
+		}
+	}
+	if pkt == nil || pkt[0] != 4 {
+		t.Fatal("kein OpenPGP-v4-Public-Key-Paket")
+	}
+	h := sha1.New()
+	h.Write([]byte{0x99, byte(len(pkt) >> 8), byte(len(pkt))})
+	h.Write(pkt)
+	if got := strings.ToUpper(hex.EncodeToString(h.Sum(nil))); got != "65760C51EDEA2017CEA2CA15155B6D79CA56EA34" {
+		t.Fatalf("Fingerprint %s passt nicht zum Komponentenrahmen", got)
+	}
+}

@@ -7,11 +7,17 @@
 # eingebetteten Größen und SHA256-Werte und startet erst dann den Installer,
 # der zusätzlich die vollständige signierte Manifestprüfung ausführt.
 #
-# Aufruf als root:   sh familienwoelkchen-install.sh
-# Nur prüfen:        sh familienwoelkchen-install.sh --nur-pruefen
+# Installation als root:  sh familienwoelkchen-install.sh --domain DEINEDOMAIN.de [Optionen]
+# Nur die Vorprüfung:     sh familienwoelkchen-install.sh --vorpruefung --domain DEINEDOMAIN.de [Optionen]
+# Nur die Dateien prüfen: sh familienwoelkchen-install.sh --nur-pruefen
+# Optionen des Installers: README.md Teil 2 oder „--hilfe“.
 
 set -eu
 umask 077
+# Eigene Prüfungen mit fester Locale; der Installer erhält die ursprüngliche
+# Locale zurück (UTF-8-Anzeige, SPEC.md 9.6).
+FW_ORIG_LC_ALL=${LC_ALL-}
+FW_ORIG_LC_ALL_SET=${LC_ALL+1}
 LC_ALL=C
 export LC_ALL
 
@@ -37,12 +43,18 @@ fail() {
 }
 
 CHECK_ONLY=0
+PREFLIGHT=''
 case "${1:-}" in
-	'') ;;
-	--nur-pruefen) CHECK_ONLY=1 ;;
-	*) fail "unbekannte Option: $1" "Ohne Option aufrufen oder --nur-pruefen verwenden." 2 ;;
+	--nur-pruefen)
+		CHECK_ONLY=1
+		shift
+		[ $# -eq 0 ] || fail "--nur-pruefen erwartet keine weiteren Optionen" "Nur --nur-pruefen angeben." 2
+		;;
+	--vorpruefung)
+		PREFLIGHT='--check'
+		shift
+		;;
 esac
-[ $# -le 1 ] || fail "zu viele Argumente" "Ohne Option aufrufen oder --nur-pruefen verwenden." 2
 
 for tool in ssh-keygen sha256sum tar gzip mktemp wc awk cp mkdir rm uname; do
 	command -v "$tool" >/dev/null 2>&1 || fail "das Werkzeug $tool fehlt" \
@@ -111,6 +123,9 @@ while read -r name size sum; do
 done <<EOF_PAYLOAD
 $FW_PAYLOAD
 EOF_PAYLOAD
+# Das Startskript kann seinen eigenen Hash nicht enthalten; der Installer prüft
+# die Kopie gegen das signierte Manifest.
+fetch familienwoelkchen-install.sh 1048576
 fetch release.json 262144
 fetch release.json.sig 16384
 printf 'Alle Nutzlastdateien von FamilienWölkchen %s stimmen mit dem Startskript überein.\n' "$FW_VERSION"
@@ -125,7 +140,8 @@ fi
 mkdir "$STAGE/program"
 tar -xzf "$STAGE/release/$FW_PROGRAM" -C "$STAGE/program" --no-same-owner ||
 	fail "Programmarchiv nicht entpackbar" "Freier Platz unter ${TMPDIR:-/tmp} prüfen." 10
+if [ -n "$FW_ORIG_LC_ALL_SET" ]; then LC_ALL=$FW_ORIG_LC_ALL; export LC_ALL; else unset LC_ALL; fi
 set +e
-"$STAGE/program/familienwoelkchen-$FW_VERSION/bin/familienwoelkchen" install --release-dir "$STAGE/release"
+"$STAGE/program/familienwoelkchen-$FW_VERSION/bin/familienwoelkchen" install $PREFLIGHT --release-dir "$STAGE/release" "$@"
 rc=$?
 exit "$rc"

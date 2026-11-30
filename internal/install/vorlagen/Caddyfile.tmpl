@@ -1,0 +1,40 @@
+# FamilienWölkchen – öffentliches TLS-Frontend (SPEC.md 6).
+# Erzeugt vom Installer. Nur Port 443; Port 80, HTTP-Weiterleitung und
+# HTTP-01 sind abgeschaltet; Zertifikate über TLS-ALPN-01. Keine Access-Logs.
+{
+	admin unix//run/caddy/admin.sock
+	default_bind {{.BindAddrs}}
+	auto_https disable_redirects
+	{{- if .Contact}}
+	email {{.Contact}}
+	{{- end}}
+	cert_issuer acme {
+		dir {{.ACMEDir}}
+		disable_http_challenge
+		{{- if .ACMERoot}}
+		trusted_roots {{.ACMERoot}}
+		{{- end}}
+	}
+	servers {
+		protocols h1 h2
+		strict_sni_host on
+	}
+	log default {
+		output stderr
+		level WARN
+	}
+}
+
+{{.SiteList}} {
+	header {
+		{{- if .HSTS}}
+		Strict-Transport-Security "max-age=31536000"
+		{{- end}}
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+		-Server
+	}
+	respond "FamilienWölkchen wird eingerichtet. Die Dienste folgen mit den nächsten Entwicklungsstufen." 200
+}

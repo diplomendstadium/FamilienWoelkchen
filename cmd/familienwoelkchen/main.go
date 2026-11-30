@@ -1,18 +1,25 @@
-// Command familienwoelkchen ist das Programm auf dem Server. In S0 enthält es
-// nur die Versionsausgabe und den Freigabeprüfer; Installer, account-reset und
-// diagnose folgen in späteren Stufen.
+// Command familienwoelkchen ist das Programm auf dem Server: Versionsausgabe,
+// Freigabeprüfer, Vorprüfung und Installer des Basishosts, Systembroker und
+// Statusausgabe. account-reset und diagnose folgen in späteren Stufen.
 package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"path/filepath"
+	"syscall"
+	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/broker"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/buildinfo"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/labor"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/manifest"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/releasekey"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/releaseverify"
@@ -38,8 +45,24 @@ func run(args []string, stdout, stderr io.Writer) int {
 	case "verify-release":
 		return verifyRelease(args[1:], stdout, stderr)
 	case "install":
-		fmt.Fprintln(stderr, "Der Installer ist noch nicht implementiert (Stufe S1). Es wurden keine Änderungen vorgenommen.")
-		return 3
+		return installCmd(args[1:], stdout, stderr)
+	case "broker":
+		return brokerCmd(stderr)
+	case "broker-anfrage":
+		return brokerRequest(args[1:], stdout, stderr)
+	case "netz-rollback":
+		if os.Geteuid() != 0 {
+			fmt.Fprintln(stderr, "nur als root")
+			return 2
+		}
+		if err := install.NetRollback(context.Background()); err != nil {
+			fmt.Fprintln(stderr, "Rücknahme unvollständig:", err)
+			return 1
+		}
+		fmt.Fprintln(stdout, "Firewall- und SSH-Änderung zurückgenommen.")
+		return 0
+	case "status":
+		return status(stdout, stderr)
 	default:
 		usage(stderr)
 		return 2
@@ -47,7 +70,148 @@ func run(args []string, stdout, stderr io.Writer) int {
 }
 
 func usage(w io.Writer) {
-	fmt.Fprintln(w, "Aufruf: familienwoelkchen version | verify-release --dir VERZEICHNIS")
+	fmt.Fprintln(w, `Aufruf:
+  familienwoelkchen version
+  familienwoelkchen verify-release --dir VERZEICHNIS
+  familienwoelkchen install [--check] [--domain DOMAIN] [--ipv6 ja|nein] [weitere Optionen, siehe install --hilfe]
+  familienwoelkchen install --ssh-bestaetigen
+  familienwoelkchen status`)
+}
+
+func installCmd(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("install", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	var o install.Options
+	check := fs.Bool("check", false, "nur die Vorprüfung ausführen (keine Änderungen)")
+	confirm := fs.Bool("ssh-bestaetigen", false, "Firewall-/SSH-Änderung aus einer neuen SSH-Sitzung bestätigen")
+	fs.StringVar(&o.Domain, "domain", "", "Hauptdomain der Instanz")
+	fs.StringVar(&o.IPv4, "ipv4", "", "öffentliche IPv4, falls der Server mehrere hat")
+	fs.StringVar(&o.IPv6, "ipv6", "", "IPv6 nutzen: ja oder nein")
+	fs.BoolVar(&o.NoEtherpad, "ohne-etherpad", false, "Etherpad abwählen")
+	fs.BoolVar(&o.NoDNSFilter, "ohne-dnsfilter", false, "DNS-Filterlisten abwählen")
+	fs.BoolVar(&o.NoTor, "ohne-tor", false, "Tor-Modus abwählen")
+	fs.IntVar(&o.SSHPort, "ssh-port", 0, "SSH-Port (Standard: der aktuelle Port)")
+	fs.StringVar(&o.Contact, "zertifikatskontakt", "", "Mailadresse für Let's Encrypt (optional)")
+	fs.StringVar(&o.ReleaseDir, "release-dir", "", "Verzeichnis der geprüften Freigabe (setzt das Startskript)")
+	fs.BoolVar(&o.NonInteractive, "nicht-interaktiv", false, "keine Rückfragen; strukturierte Statusereignisse")
+	frist := fs.Int("ssh-bestaetigungsfrist", 9, "Minuten für die Bestätigung einer Firewall-/SSH-Änderung (2 bis 30)")
+	fs.StringVar(&o.FingerprintOK, "fingerprint-bestaetigt", "", "Fingerprint des Vertrauensankers nach eigenem Abgleich (nur mit --nicht-interaktiv)")
+	var laborFile string
+	if labor.Available {
+		fs.StringVar(&laborFile, "testlabor", "", "Laborprofil (nur Testbuild)")
+	}
+	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
+		return install.ExitUsage
+	}
+	if *confirm {
+		if err := install.ConfirmSSH(); err != nil {
+			fmt.Fprintln(stderr, "Nicht bestätigt:", err)
+			return 1
+		}
+		fmt.Fprintln(stdout, "Bestätigt: Die neue SSH-Verbindung funktioniert. Die Installation setzt fort.")
+		return 0
+	}
+	if os.Geteuid() != 0 {
+		fmt.Fprintln(stderr, "Die Installation und die Vorprüfung laufen nur als root (sudo -i).")
+		return install.ExitUsage
+	}
+	if laborFile != "" {
+		if err := labor.Load(laborFile); err != nil {
+			fmt.Fprintln(stderr, err)
+			return install.ExitUsage
+		}
+		abs, _ := filepath.Abs(laborFile)
+		install.SetLaborSource(abs)
+	}
+	if *frist < 2 || *frist > 30 {
+		fmt.Fprintln(stderr, "--ssh-bestaetigungsfrist erwartet 2 bis 30 Minuten.")
+		return install.ExitUsage
+	}
+	o.ConfirmTimeout = time.Duration(*frist) * time.Minute
+	o.CheckOnly = *check
+	o.Out = stdout
+	o.ForceStructured = o.NonInteractive
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	defer stop()
+	return install.Run(ctx, o)
+}
+
+func brokerCmd(stderr io.Writer) int {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	s, err := broker.Listen(broker.SocketPath)
+	if err != nil {
+		fmt.Fprintln(stderr, "Broker-Socket nicht anlegbar:", err)
+		return 1
+	}
+	if err := s.Serve(ctx); err != nil {
+		fmt.Fprintln(stderr, "Broker beendet:", err)
+		return 1
+	}
+	return 0
+}
+
+// brokerRequest sendet eine Operation ohne Argumente (Prüf- und Testhilfe).
+// Mit --roh wird die Zeile unverändert gesendet.
+func brokerRequest(args []string, stdout, stderr io.Writer) int {
+	if len(args) != 1 && !(len(args) == 2 && args[0] == "--roh") {
+		fmt.Fprintln(stderr, "Aufruf: familienwoelkchen broker-anfrage OPERATION | --roh ZEILE")
+		return 2
+	}
+	var resp broker.Response
+	var err error
+	if args[0] == "--roh" {
+		resp, err = broker.CallRaw(context.Background(), []byte(args[1]+"\n"))
+	} else {
+		resp, err = broker.Call(context.Background(), args[0], nil)
+	}
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	b, _ := json.Marshal(resp)
+	fmt.Fprintln(stdout, string(b))
+	if !resp.OK {
+		return 1
+	}
+	return 0
+}
+
+func status(stdout, stderr io.Writer) int {
+	st, err := install.LoadState()
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	if st == nil {
+		fmt.Fprintln(stdout, "FamilienWölkchen ist auf diesem Server nicht installiert.")
+		return 1
+	}
+	fmt.Fprintln(stdout, buildinfo.Describe())
+	fmt.Fprintf(stdout, "Installierte Freigabe: %s (%s)\n", st.Version, st.BuildKind)
+	if st.Phase == install.PhaseComplete {
+		fmt.Fprintln(stdout, "Installation: vollständig")
+	} else {
+		fmt.Fprintln(stdout, "Installation: UNVOLLSTÄNDIG – bitte „familienwoelkchen install“ erneut ausführen; die Vorprüfung läuft dabei erneut.")
+	}
+	fmt.Fprintf(stdout, "Domain: %s, IPv6: %v, SSH-Port: %d\n", st.Inputs.Domain, st.Inputs.UseIPv6, st.Inputs.SSHPort)
+	for _, k := range []string{"freigabe", "paketquellen", "pakete", "rohlogs", "resolver", "zeit", "dienstkonten", "broker", "netz", "https", "abschluss"} {
+		v := st.Steps[k]
+		if v == "" {
+			v = "offen"
+		}
+		fmt.Fprintf(stdout, "  %-13s %s\n", k, v)
+	}
+	if resp, err := broker.Call(context.Background(), "status.dienste", nil); err == nil && resp.OK {
+		b, _ := json.Marshal(resp.Daten)
+		fmt.Fprintln(stdout, "Dienste:", string(b))
+	} else if os.Geteuid() == 0 {
+		fmt.Fprintln(stdout, "Dienste: Broker nicht erreichbar")
+	}
+	if st.Phase != install.PhaseComplete {
+		return 3
+	}
+	return 0
 }
 
 // verifyRelease prüft eine lokal bereitgestellte Freigabe mit dem eingebauten
