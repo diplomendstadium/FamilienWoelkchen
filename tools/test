@@ -1,0 +1,23 @@
+#!/bin/sh
+# tools/test – vollständige lokale Prüfung: Format, vet, Releasebuild-Tests und
+# Testbuild-Tests mit einem frisch erzeugten, sofort wieder gelöschten Testschlüssel.
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$root"
+export GOTOOLCHAIN=local GOWORK=off
+unformatted=$(gofmt -l .)
+if [ -n "$unformatted" ]; then
+	printf 'Nicht gofmt-formatiert:\n%s\n' "$unformatted" >&2
+	exit 1
+fi
+go vet ./...
+go vet -tags fw_testbuild ./...
+go test -count=1 ./...
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+ssh-keygen -q -t ed25519 -N '' -C familienwoelkchen-testbuild -f "$tmp/k"
+key=$(cut -d' ' -f1,2 "$tmp/k.pub")
+go test -count=1 -tags fw_testbuild \
+	-ldflags "-X 'github.com/diplomendstadium/FamilienWoelkchen/internal/releasekey.testPublicKey=$key'" \
+	./internal/releasekey ./internal/version ./internal/manifest
+echo "tools/test: alle Prüfungen bestanden"

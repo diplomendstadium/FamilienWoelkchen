@@ -1,0 +1,549 @@
+package main
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"debug/buildinfo"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/artifactscan"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/componentframe"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/manifest"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/releasekey"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/version"
+)
+
+const modulePath = "github.com/diplomendstadium/FamilienWoelkchen"
+
+var (
+	commitRe   = regexp.MustCompile(`^[0-9a-f]{40}$`)
+	identityRe = regexp.MustCompile(`^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$`)
+)
+
+// policy ist release/release-policy.json.
+type policy struct {
+	FreshInstall              bool                 `json:"fresh_install"`
+	UpdateFromMinimumVersion  string               `json:"update_from_minimum_version"`
+	RestoreFromMinimumVersion string               `json:"restore_from_minimum_version"`
+	RequiredFreeBytes         json.Number          `json:"required_free_bytes"`
+	CheckpointRequired        bool                 `json:"checkpoint_required"`
+	Migrations                []manifest.Migration `json:"migrations"`
+}
+
+type prepareOpts struct {
+	version, commit, pubKeyPath, gitIdentity, output, remote string
+	testbuild                                                bool
+	testUpdateFrom                                           string
+}
+
+func cmdPrepare(args []string, stdout, stderr io.Writer) error {
+	var o prepareOpts
+	fs := flag.NewFlagSet("prepare", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	fs.StringVar(&o.version, "version", "", "Produktversion vX.Y")
+	fs.StringVar(&o.commit, "commit", "", "vollständige, geprüfte Commit-ID (muss HEAD sein)")
+	fs.StringVar(&o.pubKeyPath, "signing-public-key", "", "Public-Key-Datei des Signierschlüssels (.pub)")
+	fs.StringVar(&o.gitIdentity, "git-signer-identity", "", "Git-Tagger-Prinzipal für allowed_signers.git")
+	fs.StringVar(&o.output, "output", "", "neues, leeres Ausgabeverzeichnis")
+	fs.StringVar(&o.remote, "remote", "origin", "Git-Remote für die Prüfung bereits veröffentlichter Tags")
+	fs.BoolVar(&o.testbuild, "testbuild", false, "Testbuild mit Testschlüssel bauen (nie veröffentlichen)")
+	fs.StringVar(&o.testUpdateFrom, "test-update-from", "", "nur Testbuild: Updatepfad ab dieser Version anbieten")
+	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
+		return errUsage
+	}
+	if o.version == "" || o.commit == "" || o.pubKeyPath == "" || o.output == "" || (!o.testbuild && o.gitIdentity == "") {
+		fmt.Fprintln(stderr, "prepare benötigt --version, --commit, --signing-public-key, --output und für Releases --git-signer-identity")
+		return errUsage
+	}
+	res, err := prepare(o)
+	if err != nil {
+		return err
+	}
+	kind := "Releasebuild"
+	if o.testbuild {
+		kind = "TESTBUILD (nie veröffentlichen)"
+	}
+	fmt.Fprintf(stdout, "%s %s aus Commit %s vorbereitet in %s\n", kind, o.version, o.commit, o.output)
+	fmt.Fprintf(stdout, "Vertrauensanker: %s\n", res.anchor.Fingerprint())
+	fmt.Fprintf(stdout, "Manifest-SHA256: %s\n", res.manifestSHA)
+	fmt.Fprintln(stdout, "Nutzlast:")
+	for _, f := range res.manifest.Payload {
+		fmt.Fprintf(stdout, "  %-48s %12s  %s\n", f.Name, f.Size, f.SHA256)
+	}
+	fmt.Fprintln(stdout, "Noch nicht signiert. Prüfe den Fingerprint gegen deinen eigenen Schlüssel, bevor du signierst.")
+	return nil
+}
+
+type prepared struct {
+	manifest    *manifest.Manifest
+	manifestSHA string
+	anchor      releasekey.Key
+}
+
+func prepare(o prepareOpts) (*prepared, error) {
+	repo, err := git(".", "rev-parse", "--show-toplevel")
+	if err != nil {
+		return nil, err
+	}
+	repo = strings.TrimSpace(repo)
+
+	// Version und Commit.
+	v, err := version.Parse(o.version)
+	if err != nil {
+		return nil, err
+	}
+	if !commitRe.MatchString(o.commit) {
+		return nil, errors.New("--commit muss eine vollständige 40-stellige Commit-ID sein")
+	}
+	head, err := git(repo, "rev-parse", "--verify", "HEAD^{commit}")
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(head) != o.commit {
+		return nil, fmt.Errorf("--commit %s ist nicht HEAD (%s); nur den geprüften, ausgecheckten Commit vorbereiten", o.commit, strings.TrimSpace(head))
+	}
+	status, err := git(repo, "status", "--porcelain", "--untracked-files=normal")
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(status) != "" {
+		return nil, errDirtyRepo
+	}
+
+	// Signierschlüssel: nur Public-Key, exakt Release-Schlüssel (Release)
+	// bzw. ausdrücklich nicht der Release-Schlüssel (Testbuild).
+	pubBytes, err := readLimited(o.pubKeyPath, 8<<10)
+	if err != nil {
+		return nil, err
+	}
+	if bytes.Contains(pubBytes, []byte("PRIVATE KEY")) {
+		return nil, errors.New("--signing-public-key zeigt auf einen privaten Schlüssel; nur die .pub-Datei angeben")
+	}
+	anchor, err := releasekey.ParseAuthorizedKey(string(bytes.TrimSpace(pubBytes)))
+	if err != nil {
+		return nil, err
+	}
+	buildKind := manifest.BuildRelease
+	if o.testbuild {
+		buildKind = manifest.BuildTestbuild
+		if releasekey.IsRelease(anchor) {
+			return nil, errors.New("Testbuilds dürfen nicht mit dem Release-Schlüssel gebaut werden")
+		}
+	} else {
+		if !releasekey.IsRelease(anchor) {
+			return nil, fmt.Errorf("Signierschlüssel %s ist nicht der Release-Schlüssel %s", anchor.Fingerprint(), releasekey.ReleaseFingerprint)
+		}
+		if o.testUpdateFrom != "" {
+			return nil, errors.New("--test-update-from ist nur für Testbuilds zulässig")
+		}
+		if !identityRe.MatchString(o.gitIdentity) {
+			return nil, errors.New("--git-signer-identity muss eine E-Mail-artige Kennung ohne Leerzeichen sein")
+		}
+		if err := checkUnpublished(repo, o.remote, v); err != nil {
+			return nil, err
+		}
+	}
+
+	// Ausgabeverzeichnis: neu oder leer; nichts wird überschrieben.
+	if err := prepareOutputDir(o.output); err != nil {
+		return nil, err
+	}
+
+	work, err := os.MkdirTemp("", "fw-release-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(work)
+	src := filepath.Join(work, "src")
+	if err := extractCommit(repo, o.commit, src); err != nil {
+		return nil, err
+	}
+	ctimeStr, err := git(repo, "show", "-s", "--format=%ct", o.commit)
+	if err != nil {
+		return nil, err
+	}
+	ctime, err := strconv.ParseInt(strings.TrimSpace(ctimeStr), 10, 64)
+	if err != nil {
+		return nil, err
+	}
+	commitTime := time.Unix(ctime, 0).UTC()
+
+	// Eingaben aus dem Commit.
+	var frame componentframe.Frame
+	if err := decodeFile(filepath.Join(src, "release", "component-frame.json"), &frame); err != nil {
+		return nil, fmt.Errorf("Komponentenrahmen: %w", err)
+	}
+	if err := frame.Validate(); err != nil {
+		return nil, err
+	}
+	var pol policy
+	if err := decodeFile(filepath.Join(src, "release", "release-policy.json"), &pol); err != nil {
+		return nil, fmt.Errorf("Freigaberegeln: %w", err)
+	}
+	if o.testbuild && o.testUpdateFrom != "" {
+		pol.UpdateFromMinimumVersion = o.testUpdateFrom
+	}
+	licenses := map[string]string{}
+	if err := decodeFile(filepath.Join(src, "release", "go-licenses.json"), &licenses); err != nil {
+		return nil, fmt.Errorf("Lizenzliste: %w", err)
+	}
+	tmpl, err := readLimited(filepath.Join(src, "release", "familienwoelkchen-install.sh.in"), 64<<10)
+	if err != nil {
+		return nil, err
+	}
+	docs := map[string][]byte{}
+	for _, d := range manifest.RequiredDocuments {
+		p := filepath.Join(src, d)
+		if d == "RELEASE_NOTES.md" {
+			p = filepath.Join(src, "release-notes", v.String()+".md")
+		}
+		b, err := readLimited(p, 4<<20)
+		if err != nil {
+			if d == "RELEASE_NOTES.md" && o.testbuild && errors.Is(err, os.ErrNotExist) {
+				b = []byte("# FamilienWölkchen " + v.String() + " – TESTBUILD\n\nNur für Testinstanzen. Nie veröffentlichen.\n")
+			} else {
+				return nil, fmt.Errorf("Dokument %s: %w", d, err)
+			}
+		}
+		docs[d] = b
+	}
+
+	// Programme bauen.
+	gover, err := goVersion()
+	if err != nil {
+		return nil, err
+	}
+	bin := filepath.Join(work, "familienwoelkchen")
+	ld := fmt.Sprintf("-s -w -buildid= -X %s/internal/buildinfo.version=%s -X %s/internal/buildinfo.sourceCommit=%s",
+		modulePath, v, modulePath, o.commit)
+	var tags []string
+	if o.testbuild {
+		tags = []string{"fw_testbuild"}
+		ld += fmt.Sprintf(" -X '%s/internal/releasekey.testPublicKey=%s'", modulePath, anchor.String())
+	}
+	if err := goBuild(src, "./cmd/familienwoelkchen", bin, tags, ld); err != nil {
+		return nil, err
+	}
+	binData, err := os.ReadFile(bin)
+	if err != nil {
+		return nil, err
+	}
+	sbom, err := makeSBOM(bin, v, o.commit, commitTime, gover, licenses)
+	if err != nil {
+		return nil, err
+	}
+
+	// Programmarchiv.
+	root := "familienwoelkchen-" + v.String()
+	bi := artifactscan.BuildInfo{
+		Product: "familienwoelkchen", Version: v.String(), SourceCommit: o.commit,
+		BuildKind: buildKind, TrustAnchor: anchor.String(), Fingerprint: anchor.Fingerprint(), GoVersion: gover,
+	}
+	biJSON, _ := json.MarshalIndent(bi, "", "  ")
+	var prog bytes.Buffer
+	if err := writeTarGz(&prog, []tarEntry{
+		{name: root, mode: 0o755, dir: true},
+		{name: root + "/bin", mode: 0o755, dir: true},
+		{name: root + "/bin/familienwoelkchen", mode: 0o755, data: binData},
+		{name: root + "/BUILDINFO.json", mode: 0o644, data: append(biJSON, '\n')},
+		{name: root + "/LICENSE", mode: 0o644, data: docs["LICENSE"]},
+	}, commitTime); err != nil {
+		return nil, err
+	}
+
+	// Quellarchiv des eigenen Codes der exakten Revision.
+	srcTar, err := gitBytes(repo, "archive", "--format=tar", "--prefix="+root+"-source/", o.commit)
+	if err != nil {
+		return nil, err
+	}
+	srcGz, err := gzipBytes(srcTar)
+	if err != nil {
+		return nil, err
+	}
+
+	files := map[string][]byte{
+		manifest.ProgramName(v): prog.Bytes(),
+		manifest.SourceName(v):  srcGz,
+		manifest.SBOMName:       sbom,
+	}
+	for d, b := range docs {
+		files[d] = b
+	}
+	payload := []manifest.File{
+		fileEntry(manifest.ProgramName(v), manifest.RoleProgram, prog.Bytes()),
+		fileEntry(manifest.SourceName(v), manifest.RoleSource, srcGz),
+		fileEntry(manifest.SBOMName, manifest.RoleSBOM, sbom),
+	}
+	for _, d := range manifest.RequiredDocuments {
+		payload = append(payload, fileEntry(d, manifest.RoleDocument, docs[d]))
+	}
+	boot, err := renderBootstrap(tmpl, v, buildKind, anchor, manifest.ProgramName(v), payload)
+	if err != nil {
+		return nil, err
+	}
+	files[manifest.BootstrapName] = boot
+	payload = append(payload, fileEntry(manifest.BootstrapName, manifest.RoleBootstrap, boot))
+	sort.Slice(payload, func(i, j int) bool { return payload[i].Name < payload[j].Name })
+
+	published := time.Now().UTC()
+	if s := os.Getenv("SOURCE_DATE_EPOCH"); s != "" {
+		n, err := strconv.ParseInt(s, 10, 64)
+		if err != nil {
+			return nil, errors.New("SOURCE_DATE_EPOCH ungültig")
+		}
+		published = time.Unix(n, 0).UTC()
+	}
+	if pol.Migrations == nil {
+		pol.Migrations = []manifest.Migration{}
+	}
+	m := &manifest.Manifest{
+		Schema: manifest.Schema, Repository: releasekey.Repository, Version: v, SourceCommit: o.commit,
+		BuildKind: buildKind, PublishedAt: published.Format("2006-01-02T15:04:05Z"),
+		Target: manifest.Target{OS: "debian", OSVersion: "13", Arch: "amd64"},
+		Paths: manifest.Paths{
+			FreshInstall: pol.FreshInstall, UpdateFromMinimumVersion: pol.UpdateFromMinimumVersion,
+			RestoreFromMinimumVersion: pol.RestoreFromMinimumVersion,
+		},
+		Payload: payload, ComponentFrame: frame,
+		Maintenance: manifest.Maintenance{RequiredFreeBytes: pol.RequiredFreeBytes, CheckpointRequired: pol.CheckpointRequired, Migrations: pol.Migrations},
+	}
+	if m.ComponentFrame.APTSources == nil {
+		m.ComponentFrame.APTSources = []componentframe.APTSource{}
+	}
+	if m.ComponentFrame.Downloads == nil {
+		m.ComponentFrame.Downloads = []componentframe.Download{}
+	}
+	if m.ComponentFrame.Components == nil {
+		m.ComponentFrame.Components = []componentframe.Component{}
+	}
+	manBytes, err := manifest.Marshal(m)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := manifest.Parse(manBytes); err != nil {
+		return nil, fmt.Errorf("erzeugtes Manifest besteht die eigene Prüfung nicht: %w", err)
+	}
+
+	// Schreiben (nie überschreiben).
+	for name, b := range files {
+		mode := os.FileMode(0o644)
+		if name == manifest.BootstrapName {
+			mode = 0o755
+		}
+		if err := writeNew(filepath.Join(o.output, name), b, mode); err != nil {
+			return nil, err
+		}
+	}
+	if err := writeNew(filepath.Join(o.output, manifest.ManifestName), manBytes, 0o644); err != nil {
+		return nil, err
+	}
+	as := map[string]string{
+		"allowed_signers.release":   anchor.AllowedSignersLine(releasekey.Principal, releasekey.ReleaseNamespace),
+		"allowed_signers.bootstrap": anchor.AllowedSignersLine(releasekey.Principal, releasekey.BootstrapNamespace),
+	}
+	if o.gitIdentity != "" {
+		as["allowed_signers.git"] = anchor.AllowedSignersLine(o.gitIdentity, "git")
+	}
+	for name, line := range as {
+		if err := writeNew(filepath.Join(o.output, name), []byte(line+"\n"), 0o644); err != nil {
+			return nil, err
+		}
+	}
+
+	// Selbstprüfung am fertigen Artefakt (Testbuild-Trennung, Hashes).
+	if err := m.VerifyPayload(o.output); err != nil {
+		return nil, err
+	}
+	if err := checkProgramArchive(filepath.Join(o.output, manifest.ProgramName(v)), anchor, buildKind, v.String(), o.commit); err != nil {
+		return nil, err
+	}
+	return &prepared{manifest: m, manifestSHA: manifest.SHA256Hex(manBytes), anchor: anchor}, nil
+}
+
+func fileEntry(name, role string, b []byte) manifest.File {
+	return manifest.File{Name: name, Role: role, SHA256: sha256Hex(b), Size: json.Number(strconv.Itoa(len(b)))}
+}
+
+func decodeFile(p string, v any) error {
+	b, err := readLimited(p, 256<<10)
+	if err != nil {
+		return err
+	}
+	return strictjson.Decode(b, 256<<10, v)
+}
+
+func prepareOutputDir(p string) error {
+	st, err := os.Lstat(p)
+	if errors.Is(err, os.ErrNotExist) {
+		return os.MkdirAll(p, 0o755)
+	}
+	if err != nil {
+		return err
+	}
+	if !st.IsDir() {
+		return fmt.Errorf("%s ist kein Verzeichnis", p)
+	}
+	ents, err := os.ReadDir(p)
+	if err != nil {
+		return err
+	}
+	if len(ents) != 0 {
+		return fmt.Errorf("Ausgabeverzeichnis %s ist nicht leer; vorhandene Artefakte werden nie überschrieben", p)
+	}
+	return nil
+}
+
+// checkUnpublished verlangt, dass die Version weder lokal noch auf dem
+// Remote als Tag existiert. Ist der Remote nicht erreichbar, wird abgebrochen.
+func checkUnpublished(repo, remote string, v version.Version) error {
+	local, err := git(repo, "tag", "--list", v.String())
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(local) != "" {
+		return fmt.Errorf("Tag %s existiert bereits lokal; veröffentlichte Versionen werden nie neu vorbereitet", v)
+	}
+	out, err := git(repo, "ls-remote", "--tags", remote, "refs/tags/"+v.String())
+	if err != nil {
+		return fmt.Errorf("Tags auf %s nicht prüfbar (%v); ohne diese Prüfung keine Vorbereitung", remote, err)
+	}
+	if strings.TrimSpace(out) != "" {
+		return fmt.Errorf("Tag %s existiert bereits auf %s", v, remote)
+	}
+	return nil
+}
+
+func checkProgramArchive(p string, anchor releasekey.Key, buildKind, ver, commit string) error {
+	f, err := os.Open(p)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	rep, err := artifactscan.ScanArchive(f)
+	if err != nil {
+		return err
+	}
+	return rep.CheckAnchor(anchor, buildKind, ver, commit)
+}
+
+// renderBootstrap setzt Version, Anker und Nutzlastliste in die Vorlage ein.
+func renderBootstrap(tmpl []byte, v version.Version, kind string, anchor releasekey.Key, program string, payload []manifest.File) ([]byte, error) {
+	var lines []string
+	for _, f := range payload {
+		lines = append(lines, fmt.Sprintf("%s %s %s", f.Name, f.Size, f.SHA256))
+	}
+	sort.Strings(lines)
+	r := strings.NewReplacer(
+		"@@VERSION@@", v.String(),
+		"@@BUILD_KIND@@", kind,
+		"@@TRUST_ANCHOR@@", anchor.String(),
+		"@@TRUST_FINGERPRINT@@", anchor.Fingerprint(),
+		"@@PROGRAM@@", program,
+		"@@PAYLOAD@@", strings.Join(lines, "\n"),
+	)
+	out := r.Replace(string(tmpl))
+	if strings.Contains(out, "@@") {
+		return nil, errors.New("Startskriptvorlage enthält unbekannte Platzhalter")
+	}
+	return []byte(out), nil
+}
+
+// makeSBOM erzeugt eine reproduzierbare CycloneDX-1.6-SBOM aus den
+// Modulangaben des gebauten Programms.
+func makeSBOM(bin string, v version.Version, commit string, t time.Time, gover string, licenses map[string]string) ([]byte, error) {
+	info, err := buildinfo.ReadFile(bin)
+	if err != nil {
+		return nil, err
+	}
+	type lic struct {
+		License struct {
+			ID string `json:"id"`
+		} `json:"license"`
+	}
+	mkLic := func(id string) []lic { var l lic; l.License.ID = id; return []lic{l} }
+	type hash struct {
+		Alg     string `json:"alg"`
+		Content string `json:"content"`
+	}
+	type comp struct {
+		Type     string `json:"type"`
+		BOMRef   string `json:"bom-ref"`
+		Name     string `json:"name"`
+		Version  string `json:"version"`
+		PURL     string `json:"purl"`
+		Licenses []lic  `json:"licenses"`
+		Hashes   []hash `json:"hashes,omitempty"`
+	}
+	stdver := strings.TrimPrefix(gover, "go")
+	comps := []comp{{Type: "library", BOMRef: "pkg:golang/stdlib@" + stdver, Name: "stdlib", Version: stdver,
+		PURL: "pkg:golang/stdlib@" + stdver, Licenses: mkLic("BSD-3-Clause")}}
+	for _, d := range info.Deps {
+		m := d
+		if d.Replace != nil {
+			m = d.Replace
+		}
+		id, ok := licenses[m.Path]
+		if !ok {
+			return nil, fmt.Errorf("Go-Modul %s hat keinen Eintrag in release/go-licenses.json", m.Path)
+		}
+		c := comp{Type: "library", BOMRef: "pkg:golang/" + m.Path + "@" + m.Version, Name: m.Path, Version: m.Version,
+			PURL: "pkg:golang/" + m.Path + "@" + m.Version, Licenses: mkLic(id)}
+		if h := goSumToHex(m.Sum); h != "" {
+			c.Hashes = []hash{{Alg: "SHA-256", Content: h}}
+		}
+		comps = append(comps, c)
+	}
+	sort.Slice(comps[1:], func(i, j int) bool { return comps[1+i].Name < comps[1+j].Name })
+	serial := sha256.Sum256([]byte("familienwoelkchen-sbom:" + v.String() + ":" + commit))
+	u := serial[:16]
+	u[6] = (u[6] & 0x0f) | 0x50
+	u[8] = (u[8] & 0x3f) | 0x80
+	doc := map[string]any{
+		"bomFormat":    "CycloneDX",
+		"specVersion":  "1.6",
+		"serialNumber": fmt.Sprintf("urn:uuid:%x-%x-%x-%x-%x", u[0:4], u[4:6], u[6:8], u[8:10], u[10:16]),
+		"version":      1,
+		"metadata": map[string]any{
+			"timestamp": t.Format("2006-01-02T15:04:05Z"),
+			"tools":     map[string]any{"components": []map[string]string{{"type": "application", "name": "go", "version": gover}}},
+			"component": map[string]any{
+				"type": "application", "bom-ref": "familienwoelkchen", "name": "familienwoelkchen", "version": v.String(),
+				"purl":       "pkg:github/diplomendstadium/FamilienWoelkchen@" + v.String(),
+				"licenses":   mkLic("MIT"),
+				"properties": []map[string]string{{"name": "familienwoelkchen:source_commit", "value": commit}},
+			},
+		},
+		"components": comps,
+	}
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(doc); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+// goSumToHex wandelt einen go.sum-Hash "h1:BASE64" in Hex.
+func goSumToHex(s string) string {
+	b64 := strings.TrimPrefix(s, "h1:")
+	raw, err := base64.StdEncoding.DecodeString(b64)
+	if err != nil {
+		return ""
+	}
+	return fmt.Sprintf("%x", raw)
+}

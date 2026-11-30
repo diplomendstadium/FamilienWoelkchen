@@ -1,0 +1,393 @@
+package main
+
+import (
+	"bytes"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/artifactscan"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/manifest"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/releasekey"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/testutil"
+)
+
+// T27/T30 (lokaler Teil): Releasewerkzeug in einer isolierten Prüfumgebung.
+// Jeder Test arbeitet auf einer Kopie des aktuellen Arbeitsbaums in einem
+// temporären Git-Repository mit lokalem Bare-Remote.
+
+type env struct {
+	repo, origin, commit string
+	key                  testutil.Key
+	pub                  string
+}
+
+func newEnv(t *testing.T) *env {
+	t.Helper()
+	if testing.Short() {
+		t.Skip("baut Programme; nicht im Kurzmodus")
+	}
+	src, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := t.TempDir()
+	e := &env{repo: filepath.Join(base, "repo"), origin: filepath.Join(base, "origin.git"), key: testutil.NewKey(t, "familienwoelkchen-testbuild")}
+	e.pub = e.key.Private + ".pub"
+	files, err := git(src, "ls-files", "-co", "--exclude-standard", "-z")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range strings.Split(strings.TrimRight(files, "\x00"), "\x00") {
+		b, err := os.ReadFile(filepath.Join(src, f))
+		if err != nil {
+			if os.IsNotExist(err) {
+				continue
+			}
+			t.Fatal(err)
+		}
+		st, _ := os.Stat(filepath.Join(src, f))
+		os.MkdirAll(filepath.Dir(filepath.Join(e.repo, f)), 0o755)
+		if err := os.WriteFile(filepath.Join(e.repo, f), b, st.Mode().Perm()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(e.repo, "release-notes", "v0.1.md")); os.IsNotExist(err) {
+		os.MkdirAll(filepath.Join(e.repo, "release-notes"), 0o755)
+		os.WriteFile(filepath.Join(e.repo, "release-notes", "v0.1.md"), []byte("# FamilienWölkchen v0.1 (Testumgebung)\n"), 0o644)
+	}
+	runCmd(t, base, "git", "init", "-q", "--bare", e.origin)
+	runCmd(t, e.repo, "git", "init", "-q", "-b", "main")
+	runCmd(t, e.repo, "git", "add", "-A")
+	runCmd(t, e.repo, "git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "Testcommit")
+	runCmd(t, e.repo, "git", "remote", "add", "origin", e.origin)
+	runCmd(t, e.repo, "git", "push", "-q", "origin", "main")
+	e.commit = strings.TrimSpace(runCmd(t, e.repo, "git", "rev-parse", "HEAD"))
+	t.Chdir(e.repo)
+	t.Setenv("SOURCE_DATE_EPOCH", "1764475200")
+	return e
+}
+
+func runCmd(t *testing.T, dir string, name string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command(name, args...)
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%s %v: %v\n%s", name, args, err, out)
+	}
+	return string(out)
+}
+
+func (e *env) prepareTest(t *testing.T, out string) {
+	t.Helper()
+	if _, err := prepare(prepareOpts{version: "v0.1", commit: e.commit, pubKeyPath: e.pub, output: out, testbuild: true, remote: "origin"}); err != nil {
+		t.Fatalf("prepare: %v", err)
+	}
+	if err := cmdSignTest([]string{"--key", e.key.Private, "--dir", out}, io.Discard, io.Discard); err != nil {
+		t.Fatalf("sign-test: %v", err)
+	}
+}
+
+func (e *env) verify(out string) error {
+	_, err := verifyRelease(verifyOpts{
+		manifest: filepath.Join(out, "release.json"), signature: filepath.Join(out, "release.json.sig"),
+		allowed: filepath.Join(out, "allowed_signers.release"), bootAllowed: filepath.Join(out, "allowed_signers.bootstrap"),
+		dir: out, testPub: e.pub,
+	}, true)
+	return err
+}
+
+func copyDir(t *testing.T, from string) string {
+	t.Helper()
+	to := t.TempDir()
+	ents, _ := os.ReadDir(from)
+	for _, e := range ents {
+		b, _ := os.ReadFile(filepath.Join(from, e.Name()))
+		st, _ := os.Stat(filepath.Join(from, e.Name()))
+		os.WriteFile(filepath.Join(to, e.Name()), b, st.Mode().Perm())
+	}
+	return to
+}
+
+func TestTestbuildRoundTrip(t *testing.T) {
+	e := newEnv(t)
+	out := filepath.Join(t.TempDir(), "out")
+	e.prepareTest(t, out)
+	if err := e.verify(out); err != nil {
+		t.Fatalf("verify: %v", err)
+	}
+
+	t.Run("reproduzierbar", func(t *testing.T) {
+		out2 := filepath.Join(t.TempDir(), "out2")
+		if _, err := prepare(prepareOpts{version: "v0.1", commit: e.commit, pubKeyPath: e.pub, output: out2, testbuild: true}); err != nil {
+			t.Fatal(err)
+		}
+		ents, _ := os.ReadDir(out2)
+		if len(ents) < 12 {
+			t.Fatalf("zu wenige Dateien: %d", len(ents))
+		}
+		for _, f := range ents {
+			a, _ := os.ReadFile(filepath.Join(out, f.Name()))
+			b, _ := os.ReadFile(filepath.Join(out2, f.Name()))
+			if !bytes.Equal(a, b) {
+				t.Errorf("%s ist nicht reproduzierbar", f.Name())
+			}
+		}
+	})
+
+	t.Run("Startskript prüft Nutzlast", func(t *testing.T) {
+		if out := runSh(t, out, 0); !strings.Contains(out, "stimmen mit dem Startskript überein") || !strings.Contains(out, "TESTBUILD") {
+			t.Fatalf("Ausgabe: %s", out)
+		}
+		bad := copyDir(t, out)
+		p := filepath.Join(bad, "README.md")
+		b, _ := os.ReadFile(p)
+		b[10] ^= 1
+		os.WriteFile(p, b, 0o644)
+		runSh(t, bad, 8)
+		missing := copyDir(t, out)
+		os.Remove(filepath.Join(missing, "SPEC.md"))
+		runSh(t, missing, 7) // Testbuilds laden nie aus dem Netz nach
+		link := copyDir(t, out)
+		os.Remove(filepath.Join(link, "LICENSE"))
+		os.Symlink(filepath.Join(out, "LICENSE"), filepath.Join(link, "LICENSE"))
+		runSh(t, link, 7)
+		forged := copyDir(t, out)
+		sp := filepath.Join(forged, manifest.BootstrapName)
+		s, _ := os.ReadFile(sp)
+		other := testutil.NewKey(t, "x")
+		s = bytes.Replace(s, []byte("FW_TRUST_ANCHOR='"+e.key.Public.String()), []byte("FW_TRUST_ANCHOR='"+other.Public.String()), 1)
+		os.WriteFile(sp, s, 0o755)
+		runSh(t, forged, 6)
+	})
+
+	t.Run("verify lehnt Manipulationen ab", func(t *testing.T) {
+		cases := map[string]func(dir string){
+			"zusätzliche Datei": func(d string) { os.WriteFile(filepath.Join(d, "evil.sh"), []byte("x"), 0o644) },
+			"Signatur fehlt":    func(d string) { os.Remove(filepath.Join(d, "familienwoelkchen-install.sh.sig")) },
+			"SBOM verändert":    func(d string) { os.WriteFile(filepath.Join(d, "sbom.json"), []byte("{}"), 0o644) },
+			"Startskript neu signiert, aber verändert": func(d string) {
+				p := filepath.Join(d, manifest.BootstrapName)
+				b, _ := os.ReadFile(p)
+				b = append(b, []byte("\n# geändert\n")...)
+				os.WriteFile(p, b, 0o755)
+				os.Remove(p + ".sig")
+				runCmd(t, d, "ssh-keygen", "-Y", "sign", "-f", e.key.Private, "-n", releasekey.BootstrapNamespace, p)
+			},
+			"Signaturen vertauscht": func(d string) {
+				a, _ := os.ReadFile(filepath.Join(d, "release.json.sig"))
+				b, _ := os.ReadFile(filepath.Join(d, "familienwoelkchen-install.sh.sig"))
+				os.WriteFile(filepath.Join(d, "release.json.sig"), b, 0o644)
+				os.WriteFile(filepath.Join(d, "familienwoelkchen-install.sh.sig"), a, 0o644)
+			},
+			"allowed_signers mit Zusatzschlüssel": func(d string) {
+				other := testutil.NewKey(t, "x")
+				f, _ := os.OpenFile(filepath.Join(d, "allowed_signers.release"), os.O_APPEND|os.O_WRONLY, 0)
+				f.WriteString(other.Public.AllowedSignersLine(releasekey.Principal, releasekey.ReleaseNamespace) + "\n")
+				f.Close()
+			},
+		}
+		for name, mut := range cases {
+			d := copyDir(t, out)
+			mut(d)
+			if err := e.verify(d); err == nil {
+				t.Errorf("%s: verify hätte abbrechen müssen", name)
+			}
+		}
+		// Release-Prüfung (ohne Testschlüssel) lehnt den Testbuild ab.
+		if _, err := verifyRelease(verifyOpts{manifest: filepath.Join(out, "release.json"), signature: filepath.Join(out, "release.json.sig"),
+			allowed: filepath.Join(out, "allowed_signers.release"), bootAllowed: filepath.Join(out, "allowed_signers.bootstrap"), dir: out}, true); err == nil {
+			t.Error("Testbuild als Release akzeptiert")
+		}
+	})
+
+	t.Run("verify-published", func(t *testing.T) {
+		runCmd(t, e.repo, "git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "tag", "-a", "v0.1", "-m", "v0.1", e.commit)
+		runCmd(t, e.repo, "git", "push", "-q", "origin", "refs/tags/v0.1")
+		m, _ := manifest.Parse(mustRead(t, filepath.Join(out, "release.json")))
+		served := t.TempDir()
+		for _, n := range assetNames(m) {
+			b := mustRead(t, filepath.Join(out, n))
+			os.WriteFile(filepath.Join(served, n), b, 0o644)
+		}
+		GH = fakeGH(t, served)
+		opts := publishedOpts{repo: releasekey.Repository, version: "v0.1", manifest: filepath.Join(out, "release.json"),
+			allowed: filepath.Join(out, "allowed_signers.release"), remote: "origin", includeDraft: true, testPub: e.pub}
+		if msg, err := verifyPublished(opts); err != nil || !strings.Contains(msg, "Draft") {
+			t.Fatalf("verify-published: %v %s", err, msg)
+		}
+		noDraft := opts
+		noDraft.includeDraft = false
+		if _, err := verifyPublished(noDraft); err == nil {
+			t.Error("Draft ohne --include-draft akzeptiert")
+		}
+		os.WriteFile(filepath.Join(served, "SPEC.md"), []byte("manipuliert"), 0o644)
+		if _, err := verifyPublished(opts); err == nil {
+			t.Error("manipuliertes Asset akzeptiert")
+		}
+		os.WriteFile(filepath.Join(served, "SPEC.md"), mustRead(t, filepath.Join(out, "SPEC.md")), 0o644)
+		os.WriteFile(filepath.Join(served, "id_ed25519"), []byte("privat"), 0o600)
+		if _, err := verifyPublished(opts); err == nil {
+			t.Error("zusätzliches Asset akzeptiert")
+		}
+	})
+}
+
+func mustRead(t *testing.T, p string) []byte {
+	b, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// fakeGH ersetzt das GitHub-CLI: Es liefert die Dateien aus served als Draft aus.
+func fakeGH(t *testing.T, served string) string {
+	p := filepath.Join(t.TempDir(), "gh")
+	script := `#!/bin/sh
+set -eu
+case "$1 $2" in
+"release view")
+	names=$(ls "` + served + `" | LC_ALL=C sort | paste -sd, -)
+	printf 'true\t%s\t%s\n' "$3" "$names" ;;
+"release download")
+	while [ $# -gt 0 ]; do [ "$1" = --dir ] && dir=$2; shift; done
+	cp "` + served + `"/* "$dir"/ ;;
+*) exit 9 ;;
+esac
+`
+	if err := os.WriteFile(p, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// runSh führt das Startskript im Nur-Prüfen-Modus aus und erwartet rc.
+func runSh(t *testing.T, dir string, rc int) string {
+	t.Helper()
+	cmd := exec.Command("sh", filepath.Join(dir, manifest.BootstrapName), "--nur-pruefen")
+	cmd.Env = append(os.Environ(), "TMPDIR="+t.TempDir())
+	out, err := cmd.CombinedOutput()
+	got := 0
+	if ee, ok := err.(*exec.ExitError); ok {
+		got = ee.ExitCode()
+	} else if err != nil {
+		t.Fatal(err)
+	}
+	if got != rc {
+		t.Fatalf("Startskript in %s: Exitcode %d, erwartet %d\n%s", dir, got, rc, out)
+	}
+	return string(out)
+}
+
+func TestPrepareRefusals(t *testing.T) {
+	e := newEnv(t)
+	relPub := filepath.Join(t.TempDir(), "release.pub")
+	os.WriteFile(relPub, []byte(releasekey.ReleasePublicKey+" diplomendstadium\n"), 0o644)
+	out := func() string { return filepath.Join(t.TempDir(), "out") }
+	base := prepareOpts{version: "v0.1", commit: e.commit, pubKeyPath: relPub, gitIdentity: "release@example.invalid", remote: "origin"}
+
+	cases := map[string]func(o *prepareOpts){
+		"Release mit Testschlüssel":       func(o *prepareOpts) { o.pubKeyPath = e.pub },
+		"Testbuild mit Release-Schlüssel": func(o *prepareOpts) { o.testbuild = true },
+		"privater Schlüssel statt .pub":   func(o *prepareOpts) { o.pubKeyPath = e.key.Private },
+		"Commit ist nicht HEAD":           func(o *prepareOpts) { o.commit = strings.Repeat("0", 40) },
+		"kurzer Commit":                   func(o *prepareOpts) { o.commit = e.commit[:12] },
+		"Version mit drei Komponenten":    func(o *prepareOpts) { o.version = "v0.1.0" },
+		"Version mit führender Null":      func(o *prepareOpts) { o.version = "v0.01" },
+		"Testpfad im Release":             func(o *prepareOpts) { o.testUpdateFrom = "v0.0" },
+		"Identität mit Leerzeichen":       func(o *prepareOpts) { o.gitIdentity = "a b@example.invalid" },
+		"Remote nicht erreichbar":         func(o *prepareOpts) { o.remote = "/nicht/vorhanden.git" },
+	}
+	for name, mut := range cases {
+		o := base
+		o.output = out()
+		mut(&o)
+		if _, err := prepare(o); err == nil {
+			t.Errorf("%s: prepare hätte abbrechen müssen", name)
+		}
+	}
+
+	// Nicht leeres Ausgabeverzeichnis.
+	o := base
+	o.output = out()
+	os.MkdirAll(o.output, 0o755)
+	os.WriteFile(filepath.Join(o.output, "release.json"), []byte("alt"), 0o644)
+	if _, err := prepare(o); err == nil {
+		t.Error("vorhandenes Artefakt überschrieben")
+	}
+	if b, _ := os.ReadFile(filepath.Join(o.output, "release.json")); string(b) != "alt" {
+		t.Error("vorhandene Datei verändert")
+	}
+
+	// Releasebuild mit Release-Public-Key (ohne Signatur) gelingt und enthält
+	// ausschließlich den Release-Schlüssel und keine Testbuild-Markierung.
+	o = base
+	o.output = out()
+	if _, err := prepare(o); err != nil {
+		t.Fatalf("Release-prepare: %v", err)
+	}
+	f, _ := os.Open(filepath.Join(o.output, "familienwoelkchen-v0.1-linux-amd64.tar.gz"))
+	rep, err := artifactscan.ScanArchive(f)
+	f.Close()
+	if err != nil || rep.TestbuildMark || len(rep.Keys) != 1 || !releasekey.IsRelease(rep.Keys[0]) {
+		t.Fatalf("Releaseartefakt: %v %+v", err, rep)
+	}
+	if as := string(mustRead(t, filepath.Join(o.output, "allowed_signers.release"))); as != releasekey.ReleaseAllowedSignersLine()+"\n" {
+		t.Fatalf("allowed_signers.release: %q", as)
+	}
+	if as := string(mustRead(t, filepath.Join(o.output, "allowed_signers.git"))); !strings.HasPrefix(as, `release@example.invalid namespaces="git" `+releasekey.ReleasePublicKey) {
+		t.Fatalf("allowed_signers.git: %q", as)
+	}
+	// Ohne Signatur des Herausgebers ist die Freigabe ungültig.
+	if _, err := verifyRelease(verifyOpts{manifest: filepath.Join(o.output, "release.json"), signature: filepath.Join(o.output, "release.json.sig"),
+		allowed: filepath.Join(o.output, "allowed_signers.release"), bootAllowed: filepath.Join(o.output, "allowed_signers.bootstrap"), dir: o.output}, true); err == nil {
+		t.Error("unsignierte Releasefreigabe akzeptiert")
+	}
+	// Der Releasebuild weist sich nicht als Testbuild aus.
+	pdir := t.TempDir()
+	runCmd(t, pdir, "tar", "-xzf", filepath.Join(o.output, "familienwoelkchen-v0.1-linux-amd64.tar.gz"))
+	ver := runCmd(t, pdir, filepath.Join(pdir, "familienwoelkchen-v0.1", "bin", "familienwoelkchen"), "version")
+	if strings.Contains(ver, "TESTBUILD") || !strings.Contains(ver, releasekey.ReleaseFingerprint) || !strings.Contains(ver, "Build-Art: release") {
+		t.Fatalf("Versionsausgabe: %s", ver)
+	}
+
+	// Bereits vergebener Tag (lokal bzw. auf dem Remote).
+	runCmd(t, e.repo, "git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "tag", "-a", "v0.1", "-m", "v0.1")
+	o = base
+	o.output = out()
+	if _, err := prepare(o); err == nil {
+		t.Error("lokal vorhandener Tag nicht erkannt")
+	}
+	runCmd(t, e.repo, "git", "push", "-q", "origin", "refs/tags/v0.1")
+	runCmd(t, e.repo, "git", "tag", "-d", "v0.1")
+	if _, err := prepare(o); err == nil {
+		t.Error("Tag auf dem Remote nicht erkannt")
+	}
+
+	// Uncommittete Änderung.
+	os.WriteFile(filepath.Join(e.repo, "neu.txt"), []byte("x"), 0o644)
+	o = base
+	o.version = "v0.2"
+	o.output = out()
+	if _, err := prepare(o); err == nil {
+		t.Error("unsauberes Repository nicht erkannt")
+	}
+}
+
+// Der Testbuild-Binärcode trägt Markierung und Testschlüssel; der Releasebuild
+// (dieser Testlauf) kennt keine Markierung.
+func TestAssetListIsExact(t *testing.T) {
+	m := &manifest.Manifest{Payload: []manifest.File{{Name: "b"}, {Name: "a"}}}
+	got := assetNames(m)
+	want := []string{"a", "b", "familienwoelkchen-install.sh.sig", "release.json", "release.json.sig"}
+	sort.Strings(want)
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("%v", got)
+	}
+}

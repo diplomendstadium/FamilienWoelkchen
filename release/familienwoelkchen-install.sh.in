@@ -1,0 +1,131 @@
+#!/bin/sh
+# FamilienWölkchen – Startskript @@VERSION@@ (@@BUILD_KIND@@)
+#
+# Prüfe dieses Skript vor dem ersten Ausführen selbst mit OpenSSH, wie in
+# README.md Teil 2 beschrieben (Namespace familienwoelkchen-bootstrap).
+# Das Skript prüft danach jede Nutzlastdatei dieser Freigabe gegen die unten
+# eingebetteten Größen und SHA256-Werte und startet erst dann den Installer,
+# der zusätzlich die vollständige signierte Manifestprüfung ausführt.
+#
+# Aufruf als root:   sh familienwoelkchen-install.sh
+# Nur prüfen:        sh familienwoelkchen-install.sh --nur-pruefen
+
+set -eu
+umask 077
+LC_ALL=C
+export LC_ALL
+
+FW_VERSION='@@VERSION@@'
+FW_BUILD_KIND='@@BUILD_KIND@@'
+FW_REPOSITORY='diplomendstadium/FamilienWoelkchen'
+FW_TRUST_ANCHOR='@@TRUST_ANCHOR@@'
+FW_TRUST_FINGERPRINT='@@TRUST_FINGERPRINT@@'
+FW_RELEASE_FINGERPRINT='SHA256:mzHq6epzcWtE9VQ/PkTDnvyLFMMGCJrnWschteKKcRk'
+FW_PROGRAM='@@PROGRAM@@'
+
+# Nutzlastdateien dieser Freigabe: Name, Größe in Bytes, SHA256
+FW_PAYLOAD='
+@@PAYLOAD@@
+'
+
+fail() {
+	printf '\nFamilienWölkchen-Start abgebrochen: %s\n' "$1" >&2
+	if [ -n "${2:-}" ]; then
+		printf 'Abhilfe: %s\n' "$2" >&2
+	fi
+	exit "${3:-1}"
+}
+
+CHECK_ONLY=0
+case "${1:-}" in
+	'') ;;
+	--nur-pruefen) CHECK_ONLY=1 ;;
+	*) fail "unbekannte Option: $1" "Ohne Option aufrufen oder --nur-pruefen verwenden." 2 ;;
+esac
+[ $# -le 1 ] || fail "zu viele Argumente" "Ohne Option aufrufen oder --nur-pruefen verwenden." 2
+
+for tool in ssh-keygen sha256sum tar gzip mktemp wc awk cp mkdir rm uname; do
+	command -v "$tool" >/dev/null 2>&1 || fail "das Werkzeug $tool fehlt" \
+		"Auf Debian 13 mit apt install openssh-client coreutils tar gzip gawk nachinstallieren." 4
+done
+
+# 1. Eingebetteten Vertrauensanker prüfen.
+STAGE=$(mktemp -d "${TMPDIR:-/tmp}/familienwoelkchen-start.XXXXXXXX") ||
+	fail "kein privates Stagingverzeichnis anlegbar" "Freien Platz unter ${TMPDIR:-/tmp} prüfen." 5
+cleanup() { rm -rf "$STAGE"; }
+trap cleanup EXIT
+trap 'exit 130' INT TERM HUP
+
+printf '%s\n' "$FW_TRUST_ANCHOR" >"$STAGE/anchor.pub"
+fpr=$(ssh-keygen -l -E sha256 -f "$STAGE/anchor.pub" 2>/dev/null | awk '{print $2}') ||
+	fail "eingebetteter Schlüssel ist nicht lesbar" "Startskript erneut aus der Freigabe beziehen und prüfen." 6
+[ "$fpr" = "$FW_TRUST_FINGERPRINT" ] ||
+	fail "eingebetteter Schlüssel passt nicht zu seinem Fingerprint" "Startskript erneut aus der Freigabe beziehen und prüfen." 6
+case "$FW_BUILD_KIND" in
+	release)
+		[ "$fpr" = "$FW_RELEASE_FINGERPRINT" ] ||
+			fail "eingebetteter Schlüssel ist nicht der Release-Schlüssel" "Dieses Skript nicht verwenden." 6
+		;;
+	testbuild)
+		[ "$fpr" != "$FW_RELEASE_FINGERPRINT" ] ||
+			fail "Testbuild mit Release-Schlüssel" "Dieses Skript nicht verwenden." 6
+		printf '%s\n' '*** TESTBUILD – nur für Testinstanzen, nie für den Produktivbetrieb ***' >&2
+		;;
+	*) fail "unbekannte Build-Art" "Dieses Skript nicht verwenden." 6 ;;
+esac
+
+# 2. Nutzlast aus dem Skriptverzeichnis übernehmen oder größenbegrenzt laden.
+SRC_DIR=$(cd "$(dirname "$0")" && pwd)
+mkdir "$STAGE/release"
+BASE_URL="https://github.com/$FW_REPOSITORY/releases/download/$FW_VERSION"
+
+fetch() { # fetch NAME MAXBYTES
+	dst="$STAGE/release/$1"
+	if [ -f "$SRC_DIR/$1" ] && [ ! -L "$SRC_DIR/$1" ]; then
+		cp "$SRC_DIR/$1" "$dst"
+		return 0
+	fi
+	[ "$FW_BUILD_KIND" = release ] ||
+		fail "$1 fehlt neben dem Skript" "Testbuilds werden nie veröffentlicht; alle Dateien lokal bereitstellen." 7
+	if command -v curl >/dev/null 2>&1; then
+		curl --proto '=https' --tlsv1.2 -fsSL --max-filesize "$2" --max-time 900 -o "$dst" "$BASE_URL/$1" ||
+			fail "Download von $1 fehlgeschlagen" "Netzwerk prüfen oder alle Freigabedateien neben das Skript legen." 7
+	elif command -v wget >/dev/null 2>&1; then
+		wget -q --https-only --timeout=60 -O "$dst" "$BASE_URL/$1" ||
+			fail "Download von $1 fehlgeschlagen" "Netzwerk prüfen oder alle Freigabedateien neben das Skript legen." 7
+	else
+		fail "$1 fehlt und weder curl noch wget sind vorhanden" "Alle Freigabedateien neben das Skript legen." 7
+	fi
+	size=$(wc -c <"$dst")
+	[ "$size" -le "$2" ] || fail "$1 ist größer als erlaubt" "Freigabedateien erneut beziehen." 7
+}
+
+while read -r name size sum; do
+	[ -n "$name" ] || continue
+	fetch "$name" "$size"
+	got=$(wc -c <"$STAGE/release/$name")
+	[ "$got" -eq "$size" ] ||
+		fail "$name hat $got statt $size Bytes" "Freigabedateien erneut beziehen; nichts wurde installiert." 8
+	printf '%s  %s\n' "$sum" "$STAGE/release/$name" | sha256sum -c --status - ||
+		fail "$name stimmt nicht mit der Freigabe überein" "Freigabedateien erneut beziehen; nichts wurde installiert." 8
+done <<EOF_PAYLOAD
+$FW_PAYLOAD
+EOF_PAYLOAD
+fetch release.json 262144
+fetch release.json.sig 16384
+printf 'Alle Nutzlastdateien von FamilienWölkchen %s stimmen mit dem Startskript überein.\n' "$FW_VERSION"
+
+if [ "$CHECK_ONLY" -eq 1 ]; then
+	exit 0
+fi
+
+# 3. Erst jetzt den Installer aus der geprüften Nutzlast starten.
+[ "$(uname -m)" = x86_64 ] || fail "nur amd64 wird unterstützt" "Einen amd64-Server verwenden." 9
+[ "$(id -u)" -eq 0 ] || fail "Installation nur als root möglich" "Mit sudo -i root werden und erneut starten." 9
+mkdir "$STAGE/program"
+tar -xzf "$STAGE/release/$FW_PROGRAM" -C "$STAGE/program" --no-same-owner ||
+	fail "Programmarchiv nicht entpackbar" "Freier Platz unter ${TMPDIR:-/tmp} prüfen." 10
+set +e
+"$STAGE/program/familienwoelkchen-$FW_VERSION/bin/familienwoelkchen" install --release-dir "$STAGE/release"
+rc=$?
+exit "$rc"

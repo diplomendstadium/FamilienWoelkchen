@@ -1,0 +1,8 @@
+{
+  "fresh_install": true,
+  "update_from_minimum_version": "",
+  "restore_from_minimum_version": "v0.1",
+  "required_free_bytes": 2147483648,
+  "checkpoint_required": true,
+  "migrations": []
+}
