@@ -79,6 +79,24 @@ var katalogUpdates = map[string]Def{
 		Erklaerung: "Der Lückenabgleich mit osv.dev hat für mindestens einen Bestandteil der installierten Freigabe eine bekannte Schwachstelle gefunden. Fehlalarme, etwa für nicht genutzte Programmteile, sind möglich.",
 		Abhilfe:    "Im Adminbereich unter „Updates“ Kennung und Schwere ansehen. Liegt eine höhere Freigabe vor, sie sofort installieren; sonst auf eine neue Freigabe des Herausgebers achten.",
 	},
+	"BACKUP_ERINNERUNG": {
+		Schwere: Warnung, Komponenten: []string{"system"}, Art: "sicherung",
+		Titel:      "Vollbackup fällig",
+		Erklaerung: "Das letzte vollständig heruntergeladene Vollbackup ist älter als die eingestellte Frist, oder es gab noch keines. Gelöschte Nextcloud-Dateien sind ohne Sicherung sofort verloren, weil Papierkorb und Versionen abgeschaltet sind.",
+		Abhilfe:    "Im Adminbereich unter „Sicherung“ ein Vollbackup herunterladen und getrennt vom Server aufbewahren, zusammen mit dem privaten Sicherungsschlüssel an einem anderen Ort.",
+	},
+	"SICHERUNG_LOESCHFEHLER": {
+		Schwere: Problem, Komponenten: []string{"system"}, Art: "sicherung",
+		Titel:      "Abgelaufenes Sicherungsarchiv nicht gelöscht",
+		Erklaerung: "Ein lokales Sicherungsarchiv ist nach 48 Stunden abgelaufen, ließ sich aber nicht löschen. Der Zugriff darauf ist gesperrt; die Bereinigung versucht es jede Minute erneut.",
+		Abhilfe:    "Festplatte und Rechte unter /var/lib/familienwoelkchen-admin/sicherungen prüfen.",
+	},
+	"SICHERUNG_WIEDERHERGESTELLT": {
+		Schwere: Warnung, Sicherheit: true, NurRoot: true, Komponenten: []string{"system"}, Art: "sicherheit",
+		Titel:      "Sicherung wiederhergestellt",
+		Erklaerung: "Jemand mit Root-Rechten hat Daten aus einer Sicherung wiederhergestellt. Eine Sicherung kann ältere Einstellungen zurückbringen.",
+		Abhilfe:    "Warst du das selbst, die wiederhergestellten Einstellungen im Adminbereich prüfen. Sonst hat eine fremde Person Root-Zugriff.",
+	},
 	"LUECKE_PRUEFUNG_FEHLER": {
 		Schwere: Hinweis, Komponenten: []string{"system"},
 		Titel:      "Lückenabgleich nicht möglich",

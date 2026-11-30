@@ -1,0 +1,148 @@
+package sicherung
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"regexp"
+	"time"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
+)
+
+// Adapter sichert und stellt eine Komponente wieder her. Jede Komponente
+// bringt ihren eigenen Adapter mit (Nextcloud, Etherpad, Mail und VPN folgen
+// mit ihren Stufen).
+type Adapter interface {
+	Name() string
+	Titel() string
+	Schema() int
+	Sichern(ctx context.Context) ([]Datei, error)
+	// Pruefen prüft die Dateien vollständig, ohne etwas zu ändern.
+	Pruefen(k Komponente, dateien map[string][]byte) error
+	Wiederherstellen(ctx context.Context, dateien map[string][]byte) error
+}
+
+// Ausschluesse stehen in jedem Manifest (SPEC.md 17.1, 17.5).
+var Ausschluesse = []string{
+	"Zugangsdaten der Verwaltungszugänge admin, mail und vpn (werden nie gesichert; nach einer Wiederherstellung gelten die der neuen Installation)",
+	"Sitzungen, Anmeldegrenzen und Wiederherstellungscodes",
+	"Ereignisse, Metriken, Aufträge und Benachrichtigungsstand",
+	"Release-Schlüssel und Freigabestand (werden nie aus einer Sicherung übernommen)",
+	"Empfängerschlüssel der Sicherung",
+	"Nextcloud, Etherpad, Mail und VPN: in dieser Version noch nicht enthalten",
+}
+
+// Betrieb sichert die Betriebseinstellungen der Adminoberfläche.
+type Betrieb struct {
+	DB  *sql.DB
+	Now func() time.Time
+}
+
+func (Betrieb) Name() string { return "betrieb" }
+func (Betrieb) Titel() string {
+	return "Betriebseinstellungen (Updates, Wartung, Benachrichtigungen, Erinnerung)"
+}
+func (Betrieb) Schema() int { return 1 }
+
+// einstellungRe sind die sicherbaren Einstellungen: keine Geheimnisse,
+// keine Zugangsdaten, keine Zustände.
+var einstellungRe = regexp.MustCompile(`^(benachrichtigung\.art\.[a-z]{1,16}|u1\.verzoegerung_tage|wartung\.uhrzeit|luecke\.aktiv|sicherung\.erinnerung_tage)$`)
+var wertRe = regexp.MustCompile(`^[a-z0-9:]{1,8}$`)
+
+func (b Betrieb) Sichern(ctx context.Context) ([]Datei, error) {
+	rows, err := b.DB.QueryContext(ctx, `SELECT key, value FROM setting ORDER BY key`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
+			return nil, err
+		}
+		if einstellungRe.MatchString(k) && wertRe.MatchString(v) {
+			out[k] = v
+		}
+	}
+	j, _ := json.MarshalIndent(out, "", " ")
+	return []Datei{{Name: "einstellungen.json", Daten: j}}, rows.Err()
+}
+
+func (b Betrieb) lese(dateien map[string][]byte) (map[string]string, error) {
+	j, ok := dateien["einstellungen.json"]
+	if !ok || len(dateien) != 1 {
+		return nil, ErrInhalt
+	}
+	var m map[string]string
+	if err := json.Unmarshal(j, &m); err != nil {
+		return nil, ErrFormat
+	}
+	for k, v := range m {
+		if !einstellungRe.MatchString(k) || !wertRe.MatchString(v) {
+			return nil, fmt.Errorf("%w (Einstellung %q)", ErrInhalt, k)
+		}
+	}
+	return m, nil
+}
+
+func (b Betrieb) Pruefen(k Komponente, dateien map[string][]byte) error {
+	if k.Schema != b.Schema() {
+		return ErrVersion
+	}
+	_, err := b.lese(dateien)
+	return err
+}
+
+func (b Betrieb) Wiederherstellen(ctx context.Context, dateien map[string][]byte) error {
+	m, err := b.lese(dateien)
+	if err != nil {
+		return err
+	}
+	now := time.Now()
+	if b.Now != nil {
+		now = b.Now()
+	}
+	for k, v := range m {
+		if err := betriebdb.SetzeEinstellung(ctx, b.DB, k, v, now); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Pruefen prüft ein gelesenes Archiv gegen die verfügbaren Adapter und die
+// Versionsuntergrenze (SPEC.md 17.5): Die Installation muss mindestens die
+// höchste in der Sicherung authentifizierte Freigabe haben.
+func PruefeWiederherstellung(in *Inhalt, adapter map[string]Adapter, installiert string, vergleiche func(a, b string) int) error {
+	if in.Manifest.HoechsteFreigabe != "" && vergleiche(installiert, in.Manifest.HoechsteFreigabe) < 0 {
+		return fmt.Errorf("%w: Die Sicherung stammt von %s; zuerst auf mindestens diese Version aktualisieren", ErrVersion, in.Manifest.HoechsteFreigabe)
+	}
+	if len(in.Manifest.Komponenten) == 0 {
+		return ErrInhalt
+	}
+	for _, k := range in.Manifest.Komponenten {
+		a, ok := adapter[k.Name]
+		if !ok {
+			return fmt.Errorf("%w: Komponente %q wird von dieser Version nicht unterstützt", ErrVersion, k.Name)
+		}
+		if err := a.Pruefen(k, in.Dateien[k.Name]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ErrKeinEmpfaenger meldet, dass noch kein Empfängerschlüssel hinterlegt ist.
+var ErrKeinEmpfaenger = errors.New("SICHERUNG_KEIN_EMPFAENGER: kein Empfängerschlüssel hinterlegt")
+
+// Kurz zeigt einen Empfänger gekürzt (zur Wiedererkennung).
+func Kurz(e string) string {
+	if len(e) < 20 {
+		return e
+	}
+	return e[:12] + "…" + e[len(e)-8:]
+}

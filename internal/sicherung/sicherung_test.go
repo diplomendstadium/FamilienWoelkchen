@@ -1,0 +1,196 @@
+package sicherung
+
+import (
+	"archive/tar"
+	"bytes"
+	"context"
+	"errors"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"os"
+
+	"filippo.io/age"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/version"
+)
+
+func cmp(a, b string) int { return version.Compare(version.MustParse(a), version.MustParse(b)) }
+
+func archiv(t *testing.T, empf *age.X25519Recipient, ver string, dateien map[string][]Datei) []byte {
+	var buf bytes.Buffer
+	m := Manifest{Art: "klein", Erstellt: time.Now().UTC().Format(time.RFC3339), Programmversion: ver, HoechsteFreigabe: ver,
+		Komponenten: []Komponente{{Name: "betrieb", Schema: 1}}, Ausschluesse: Ausschluesse}
+	if err := Schreiben(&buf, empf, m, dateien); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func TestSichernUndWiederherstellen(t *testing.T) {
+	ctx := context.Background()
+	db, _ := betriebdb.Open(filepath.Join(t.TempDir(), "a.db"))
+	defer db.Close()
+	now := time.Now()
+	betriebdb.SetzeEinstellung(ctx, db, "u1.verzoegerung_tage", "7", now)
+	betriebdb.SetzeEinstellung(ctx, db, "benachrichtigung.art.platte", "aus", now)
+	betriebdb.SetzeEinstellung(ctx, db, "sicherung.empfaenger", "age1geheim", now) // nicht sichern
+	betriebdb.SetzeEinstellung(ctx, db, "u1.fehlgeschlagen", "v0.2", now)          // Zustand, nicht sichern
+	ds, err := Betrieb{DB: db}.Sichern(ctx)
+	if err != nil || strings.Contains(string(ds[0].Daten), "age1") || strings.Contains(string(ds[0].Daten), "fehlgeschlagen") {
+		t.Fatal(string(ds[0].Daten), err)
+	}
+	priv, empf, _ := NeuerSchluessel()
+	r, _ := ParseEmpfaenger(empf)
+	a := archiv(t, r, "v0.2", map[string][]Datei{"betrieb": ds})
+	if bytes.Contains(a, []byte("verzoegerung")) {
+		t.Fatal("Archiv nicht verschlüsselt")
+	}
+	id, _ := ParseSchluessel(priv)
+	in, err := Lesen(bytes.NewReader(a), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ziel, _ := betriebdb.Open(filepath.Join(t.TempDir(), "b.db"))
+	defer ziel.Close()
+	ad := map[string]Adapter{"betrieb": Betrieb{DB: ziel}}
+	// Versionsuntergrenze: eine Installation unter der Sicherung lehnt ab.
+	if err := PruefeWiederherstellung(in, ad, "v0.1", cmp); !errors.Is(err, ErrVersion) {
+		t.Fatal(err)
+	}
+	if err := PruefeWiederherstellung(in, ad, "v0.2", cmp); err != nil {
+		t.Fatal(err)
+	}
+	if err := ad["betrieb"].Wiederherstellen(ctx, in.Dateien["betrieb"]); err != nil {
+		t.Fatal(err)
+	}
+	if betriebdb.Einstellung(ctx, ziel, "u1.verzoegerung_tage", "") != "7" || betriebdb.Einstellung(ctx, ziel, "sicherung.empfaenger", "") != "" {
+		t.Fatal("Wiederherstellung falsch")
+	}
+}
+
+func TestFalscherSchluesselUndManipulation(t *testing.T) {
+	_, empf, _ := NeuerSchluessel()
+	r, _ := ParseEmpfaenger(empf)
+	a := archiv(t, r, "v0.1", map[string][]Datei{"betrieb": {{Name: "einstellungen.json", Daten: []byte(`{}`)}}})
+	fremd, _, _ := NeuerSchluessel()
+	fid, _ := ParseSchluessel(fremd)
+	if _, err := Lesen(bytes.NewReader(a), fid); !errors.Is(err, ErrSchluessel) {
+		t.Fatal(err)
+	}
+	// Verändertes Chiffrat: age erkennt die Manipulation.
+	priv2, empf2, _ := NeuerSchluessel()
+	r2, _ := ParseEmpfaenger(empf2)
+	id2, _ := ParseSchluessel(priv2)
+	a2 := archiv(t, r2, "v0.1", map[string][]Datei{"betrieb": {{Name: "einstellungen.json", Daten: []byte(`{}`)}}})
+	a2[len(a2)-20] ^= 1
+	if _, err := Lesen(bytes.NewReader(a2), id2); err == nil {
+		t.Fatal("manipuliertes Archiv angenommen")
+	}
+	if _, err := ParseEmpfaenger("age1plugin1xyz"); err == nil {
+		t.Fatal("Plugin-Empfänger angenommen")
+	}
+}
+
+// roh baut ein Archiv mit beliebigen tar-Einträgen (Angriffsfälle).
+func roh(t *testing.T, empf *age.X25519Recipient, eintraege func(tw *tar.Writer)) []byte {
+	var buf bytes.Buffer
+	enc, _ := age.Encrypt(&buf, empf)
+	tw := tar.NewWriter(enc)
+	eintraege(tw)
+	tw.Close()
+	enc.Close()
+	return buf.Bytes()
+}
+
+func TestTraversalSymlinkUndBombe(t *testing.T) {
+	priv, empf, _ := NeuerSchluessel()
+	r, _ := ParseEmpfaenger(empf)
+	id, _ := ParseSchluessel(priv)
+	manifest := []byte(`{"format":"` + Format + `","art":"klein","erstellt":"x","konsistenz":"x","programmversion":"v0.1","hoechste_freigabe":"v0.1","domain":"","komponenten":[{"name":"betrieb","schema":1,"dateien":[]}],"ausschluesse":[],"fristen":{}}`)
+	add := func(tw *tar.Writer, name string, typ byte, b []byte, size int64) {
+		tw.WriteHeader(&tar.Header{Name: name, Typeflag: typ, Size: size, Mode: 0o600, Linkname: "/etc/shadow"})
+		tw.Write(b)
+	}
+	faelle := map[string]func(tw *tar.Writer){
+		"traversal": func(tw *tar.Writer) {
+			add(tw, ManifestName, tar.TypeReg, manifest, int64(len(manifest)))
+			add(tw, "../../etc/cron.d/x", tar.TypeReg, []byte("x"), 1)
+		},
+		"absolut": func(tw *tar.Writer) {
+			add(tw, ManifestName, tar.TypeReg, manifest, int64(len(manifest)))
+			add(tw, "/etc/passwd", tar.TypeReg, []byte("x"), 1)
+		},
+		"symlink": func(tw *tar.Writer) {
+			add(tw, ManifestName, tar.TypeReg, manifest, int64(len(manifest)))
+			add(tw, "betrieb/link", tar.TypeSymlink, nil, 0)
+		},
+		"bombe": func(tw *tar.Writer) {
+			add(tw, ManifestName, tar.TypeReg, manifest, int64(len(manifest)))
+			z := make([]byte, 1<<20)
+			tw.WriteHeader(&tar.Header{Name: "betrieb/gross", Typeflag: tar.TypeReg, Size: MaxDatei + 1, Mode: 0o600})
+			for i := 0; i < 2; i++ {
+				tw.Write(z)
+			}
+		},
+		"ueberzaehlig": func(tw *tar.Writer) {
+			add(tw, ManifestName, tar.TypeReg, manifest, int64(len(manifest)))
+			add(tw, "betrieb/extra.json", tar.TypeReg, []byte("{}"), 2)
+		},
+		"manifest-fehlt": func(tw *tar.Writer) { add(tw, "betrieb/a.json", tar.TypeReg, []byte("{}"), 2) },
+		"falsches-format": func(tw *tar.Writer) {
+			m := bytes.Replace(manifest, []byte(Format), []byte("familienwoelkchen-sicherung/9"), 1)
+			add(tw, ManifestName, tar.TypeReg, m, int64(len(m)))
+		},
+	}
+	for name, f := range faelle {
+		if _, err := Lesen(bytes.NewReader(roh(t, r, f)), id); err == nil {
+			t.Errorf("%s angenommen", name)
+		}
+	}
+}
+
+func TestAblageFristUndGrenzen(t *testing.T) {
+	ctx := context.Background()
+	db, _ := betriebdb.Open(filepath.Join(t.TempDir(), "a.db"))
+	defer db.Close()
+	dir := filepath.Join(t.TempDir(), "sicherungen")
+	_, empf, _ := NeuerSchluessel()
+	r, _ := ParseEmpfaenger(empf)
+	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	uid, gid := osGetuid(), osGetgid()
+	a, err := Erstellen(ctx, db, dir, uid, gid, r, Manifest{Programmversion: "v0.1"}, []Adapter{Betrieb{DB: db}}, now)
+	if err != nil || a.LaeuftAb != now.Add(48*time.Hour).Unix() || !GueltigerDateiname(a.Datei) {
+		t.Fatal(a, err)
+	}
+	if _, err := Holen(ctx, db, a.ID, now.Add(47*time.Hour)); err != nil {
+		t.Fatal("vor Ablauf nicht abrufbar")
+	}
+	// Genau nach 48 Stunden: Zugriff endet, auch wenn die Bereinigung noch nicht lief.
+	if _, err := Holen(ctx, db, a.ID, now.Add(48*time.Hour)); !errors.Is(err, ErrNichtVerfuegbar) {
+		t.Fatal("nach Ablauf abrufbar")
+	}
+	l, _ := Liste(ctx, db, now.Add(48*time.Hour))
+	if l[0].Zustand != "gesperrt" || l[0].Datei != "" {
+		t.Fatal(l)
+	}
+	g, f, err := Bereinigen(ctx, db, dir, now.Add(48*time.Hour))
+	if err != nil || g != 1 || f != 0 {
+		t.Fatal(g, f, err)
+	}
+	if ents, _ := os.ReadDir(dir); len(ents) != 0 {
+		t.Fatal("Datei nicht gelöscht")
+	}
+	// Ablage voll: 512 MiB insgesamt.
+	db.Exec(`INSERT INTO backup (kind, state, file, components, bytes, created_at, expires_at) VALUES ('klein','bereit','x',' ',?,?,?)`,
+		MaxKleinGesamt-100, now.Unix(), now.Add(time.Hour).Unix())
+	if _, err := Erstellen(ctx, db, dir, uid, gid, r, Manifest{Programmversion: "v0.1"}, []Adapter{Betrieb{DB: db}}, now); !errors.Is(err, ErrZuGross) {
+		t.Fatal("Ablagegrenze nicht durchgesetzt", err)
+	}
+}
+
+func osGetuid() int { return os.Getuid() }
+func osGetgid() int { return os.Getgid() }

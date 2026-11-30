@@ -49,6 +49,12 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /updates/verzoegerung", s.updatesVerzoegerung)
 	m.HandleFunc("POST /updates/uhrzeit", s.updatesUhrzeit)
 	m.HandleFunc("POST /updates/luecke", s.updatesLuecke)
+	m.HandleFunc("GET /sicherung", s.sicherungSeite)
+	m.HandleFunc("POST /sicherung/schluessel", s.sicherungSchluessel)
+	m.HandleFunc("POST /sicherung/empfaenger", s.sicherungEmpfaenger)
+	m.HandleFunc("POST /sicherung/erstellen", s.sicherungErstellen)
+	m.HandleFunc("POST /sicherung/erinnerung", s.sicherungErinnerung)
+	m.HandleFunc("POST /sicherung/herunterladen", s.sicherungHerunterladen)
 	m.HandleFunc("GET /api/v1/metriken", s.apiMetriken)
 	m.HandleFunc("GET /api/v1/jobs", s.apiJobs)
 	m.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {

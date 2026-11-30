@@ -45,10 +45,14 @@ Programmarchivs):
 | `github.com/dustin/go-humanize` | v1.1.0 | von `modernc.org/libc` genutzt | https://proxy.golang.org/ | MIT |
 | `github.com/google/uuid` | v1.6.0 | von `modernc.org/libc` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
 | `github.com/remyoudompheng/bigfft` | v0.0.0-20230129092748-24d4a6f8daec | von `modernc.org/mathutil` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
+| `filippo.io/age` | v1.3.2 | Verschlüsselung der Sicherungen (nur X25519-Empfänger, keine Plugins); in S3 geprüft: aktuelle Version, keine OSV-Meldung für v1.3.2 (die Meldung GHSA-32gq-x56h-299c zu Plugin-Namen betrifft ältere Versionen und Plugins, die FamilienWölkchen nicht verwendet) | https://proxy.golang.org/ | BSD-3-Clause |
+| `filippo.io/hpke` | v0.4.0 | von `filippo.io/age` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
 
-Nur beim Bauen aufgelöst, nicht einkompiliert: `golang.org/x/mod` v0.42.0,
-`golang.org/x/sync` v0.24.0, `golang.org/x/tools` v0.52.0, `github.com/mattn/go-isatty`
-v0.0.24, `github.com/ncruces/go-strftime` v1.1.0 (BSD-3-Clause bzw. MIT).
+Nur beim Bauen oder für Tests aufgelöst, nicht einkompiliert: `golang.org/x/mod` v0.42.0,
+`golang.org/x/sync` v0.24.0, `golang.org/x/tools` v0.52.0, `golang.org/x/term` v0.48.0,
+`github.com/mattn/go-isatty` v0.0.24, `github.com/ncruces/go-strftime` v1.1.0 (BSD-3-Clause
+bzw. MIT) sowie `c2sp.org/CCTV/age` (nur Testvektoren der age-eigenen Tests, in
+`go.sum` verzeichnet).
 
 Gewählt, noch nicht eingebunden (Herkunft jeweils https://proxy.golang.org/; exakte transitive Stände
 folgen mit `go.sum` beim Einbinden):
@@ -57,7 +61,6 @@ folgen mit `go.sum` beim Einbinden):
 |---|---|---|---|
 | `github.com/AdguardTeam/dnsproxy` | v0.86.0 | DNS-Weiterleitung, DoH/DoT, Cache | Apache-2.0 |
 | `github.com/AdguardTeam/urlfilter` | v0.23.4 | Parser der Filterlisten (Abgleich in eigener kompakter Tabelle) | GPL-3.0 |
-| `filippo.io/age` | v1.3.2 | Sicherungsverschlüsselung | BSD-3-Clause |
 | `golang.zx2c4.com/wireguard/wgctrl` | v0.0.0-20241231184526-a9ab2273dd10 | WireGuard-Steuerung | MIT |
 | `golang.org/x/net` | v0.63.0 (bereits eingebunden) | zusätzlich IDNA | BSD-3-Clause |
 | `github.com/emersion/go-milter` | v0.5.0 | Milter-Protokoll | BSD-2-Clause |

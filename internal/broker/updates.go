@@ -64,6 +64,9 @@ func init() {
 					if t, ok := u1.Plan(s.Installiert, ks, time.Duration(tage)*24*time.Hour); ok {
 						out["termin"] = map[string]any{"version": t.Version.String(), "zeit": t.Zeit.Unix(), "obergrenze": t.Obergrenze}
 					}
+				} else if v := leseInstallStand().Version; v != "" {
+					// Vor dem ersten Wartungslauf: installierte Version aus dem Installationszustand.
+					out["stand"] = map[string]any{"installiert": v, "hoechste": v}
 				}
 				var u2 json.RawMessage
 				if v := betriebdb.Einstellung(ctx, db, "u2.letzter", ""); v != "" && json.Valid([]byte(v)) {

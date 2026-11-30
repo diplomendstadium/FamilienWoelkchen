@@ -81,6 +81,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return selbsttestCmd(stdout, stderr)
 	case "update":
 		return updateCmd(stdout, stderr)
+	case "restore":
+		return restoreCmd(args[1:], stdout, stderr)
 	case "diagnose":
 		return diagnoseCmd(args[1:], stdout, stderr)
 	default:
@@ -98,6 +100,7 @@ func usage(w io.Writer) {
   familienwoelkchen status
   sudo familienwoelkchen selbsttest
   sudo familienwoelkchen update
+  sudo familienwoelkchen restore --archiv DATEI.age
   sudo familienwoelkchen diagnose caddy|unbound|chrony|ssh|familienwoelkchen|system
   sudo familienwoelkchen account-reset admin|mail|vpn|nextcloud-hausmeister`)
 }

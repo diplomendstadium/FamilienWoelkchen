@@ -132,6 +132,7 @@ func jobsCmd(stderr io.Writer) int {
 		l.ev.RecordParam(ctx, "JOB_UNTERBROCHEN", "system", j.Art)
 	}
 	zeitplan(ctx, l, time.Now())
+	sicherungZeitplan(ctx, l, time.Now())
 	neustart := false
 	for ctx.Err() == nil {
 		j, err := l.js.Naechster(ctx)
@@ -215,6 +216,8 @@ func ausfuehren(ctx context.Context, l *laufzeit, j job.Job) bool {
 		return z == job.Succeeded && strings.Contains(e, `"neustart":true`)
 	case "lueckenabgleich":
 		abschluss(lueckenabgleichAusfuehren(jctx, l, j))
+	case "sicherung-klein":
+		abschluss(sicherungAusfuehren(jctx, l, j))
 	default:
 		abschluss(job.Failed, "JOB_ART_UNBEKANNT", "")
 	}

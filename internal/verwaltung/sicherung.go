@@ -1,0 +1,241 @@
+package verwaltung
+
+// Adminseite „Sicherung“ (SPEC.md 17): Empfängerschlüssel, kleine lokale
+// Archive mit 48-Stunden-Frist, Download nur mit frischer Bestätigung,
+// Erinnerung an das Vollbackup.
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+	"syscall"
+	"time"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
+)
+
+// archivDir ist das Verzeichnis der lokalen Archive (Tests ersetzen es).
+var archivDir = sicherung.ArchivDir
+
+type archivZeile struct {
+	ID                                int64
+	Erstellt, LaeuftAb, Groesse, Text string
+	Abrufbar                          bool
+}
+
+type sicherungDaten struct {
+	BrokerFehler      bool
+	EmpfaengerGesetzt bool
+	Empfaenger        string
+	NeuerSchluessel   string // nur unmittelbar nach dem Erzeugen, nie gespeichert
+	NeuerEmpfaenger   string
+	Archive           []archivZeile
+	Laeuft            bool
+	JobText           string
+	JobKlasse         string
+	LetztesVoll       string
+	Faellig           bool
+	Tage              int
+	TageAuswahl       []int
+	Komponenten       []string
+	Ausschluesse      []string
+}
+
+func groesseText(b int64) string {
+	switch {
+	case b < 1<<10:
+		return fmt.Sprintf("%d Byte", b)
+	case b < 1<<20:
+		return fmt.Sprintf("%.1f KiB", float64(b)/(1<<10))
+	}
+	return fmt.Sprintf("%.1f MiB", float64(b)/(1<<20))
+}
+
+func (s *Server) sicherungDaten(ctx context.Context) (sicherungDaten, int) {
+	d := sicherungDaten{Ausschluesse: sicherung.Ausschluesse,
+		Komponenten: []string{sicherung.Betrieb{}.Titel()}}
+	for _, t := range []int{7, 14, 21, 30, 45, 60, 90} {
+		d.TageAuswahl = append(d.TageAuswahl, t)
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	r, err := s.cfg.Broker(ctx, "status.sicherung", nil)
+	if err != nil || !r.OK {
+		d.BrokerFehler = true
+		return d, 0
+	}
+	b, _ := json.Marshal(r.Daten)
+	var roh struct {
+		Empfaenger        string             `json:"empfaenger"`
+		EmpfaengerGesetzt bool               `json:"empfaenger_gesetzt"`
+		ErinnerungTage    int                `json:"erinnerung_tage"`
+		LetztesVoll       int64              `json:"letztes_voll"`
+		Faellig           bool               `json:"erinnerung_faellig"`
+		Archive           []sicherung.Archiv `json:"archive"`
+		Job               *job.Job           `json:"job"`
+	}
+	if json.Unmarshal(b, &roh) != nil {
+		d.BrokerFehler = true
+		return d, 0
+	}
+	d.EmpfaengerGesetzt, d.Empfaenger, d.Tage, d.Faellig = roh.EmpfaengerGesetzt, roh.Empfaenger, roh.ErinnerungTage, roh.Faellig
+	d.LetztesVoll = "noch keines"
+	if roh.LetztesVoll > 0 {
+		d.LetztesVoll = datum(roh.LetztesVoll)
+	}
+	now := s.cfg.Now()
+	for _, a := range roh.Archive {
+		z := archivZeile{ID: a.ID, Erstellt: datum(a.Erstellt), LaeuftAb: datum(a.LaeuftAb), Groesse: groesseText(a.Bytes)}
+		switch {
+		case a.Zustand == "bereit" && now.Unix() < a.LaeuftAb:
+			z.Abrufbar, z.Text = true, "abrufbar bis "+z.LaeuftAb
+		case a.Zustand == "geloescht":
+			z.Text = "nach 48 Stunden gelöscht"
+		default:
+			z.Text = "abgelaufen, Zugriff gesperrt"
+		}
+		d.Archive = append(d.Archive, z)
+	}
+	refresh := 0
+	if j := roh.Job; j != nil {
+		switch {
+		case !job.IsFinal(j.Zustand):
+			d.Laeuft, d.JobText, d.JobKlasse, refresh = true, "Sicherung wird erstellt …", "warn", 3
+		case j.Zustand == job.Failed:
+			d.JobText, d.JobKlasse = "Letzte Sicherung fehlgeschlagen ("+j.Fehlercode+").", "schlecht"
+			if j.Fehlercode == "SICHERUNG_KEIN_EMPFAENGER" {
+				d.JobText = "Letzte Sicherung fehlgeschlagen: Es ist noch kein Empfängerschlüssel hinterlegt."
+			}
+			if j.Fehlercode == "SICHERUNG_ZU_GROSS" {
+				d.JobText = "Letzte Sicherung fehlgeschlagen: Das Archiv wäre größer als 256 MiB oder die Ablage (512 MiB) ist voll. Es wird nicht gekürzt; bitte ältere Archive ablaufen lassen oder das Vollbackup verwenden."
+			}
+		}
+	}
+	return d, refresh
+}
+
+func (s *Server) sicherungSeite(w http.ResponseWriter, r *http.Request) {
+	ss, ok := s.adminVoll(w, r)
+	if !ok {
+		return
+	}
+	d, refresh := s.sicherungDaten(r.Context())
+	s.renderRefresh(w, http.StatusOK, "sicherung", "Sicherung", ss, "", d, refresh)
+}
+
+// sicherungSchluessel erzeugt ein Schlüsselpaar, hinterlegt nur den
+// öffentlichen Empfänger und zeigt den privaten Schlüssel genau einmal.
+func (s *Server) sicherungSchluessel(w http.ResponseWriter, r *http.Request) {
+	ss, _, ok := s.adminSensibel(w, r)
+	if !ok {
+		return
+	}
+	priv, empf, err := sicherung.NeuerSchluessel()
+	if err != nil {
+		s.fehler(w, r, http.StatusInternalServerError, "Schlüssel konnte nicht erzeugt werden.")
+		return
+	}
+	if _, ok := s.brokerOK(r.Context(), "sicherung.empfaenger", map[string]string{"empfaenger": empf}); !ok {
+		s.fehler(w, r, http.StatusServiceUnavailable, "Der Systembroker ist nicht erreichbar; es wurde kein Schlüssel hinterlegt.")
+		return
+	}
+	d, _ := s.sicherungDaten(r.Context())
+	d.NeuerSchluessel, d.NeuerEmpfaenger = priv, empf
+	s.render(w, http.StatusOK, "sicherung", "Sicherung", ss, "", d)
+}
+
+func (s *Server) sicherungEmpfaenger(w http.ResponseWriter, r *http.Request) {
+	ss, f, ok := s.adminSensibel(w, r, "empfaenger")
+	if !ok {
+		return
+	}
+	if _, err := sicherung.ParseEmpfaenger(f["empfaenger"]); err != nil {
+		s.fehler(w, r, http.StatusBadRequest, "Das ist kein age-Empfänger (beginnt mit age1).")
+		return
+	}
+	if _, ok := s.brokerOK(r.Context(), "sicherung.empfaenger", map[string]string{"empfaenger": f["empfaenger"]}); ok {
+		ss.Hinweis = "Empfänger gespeichert. Neue Sicherungen sind nur mit dem zugehörigen privaten Schlüssel lesbar."
+	} else {
+		ss.Hinweis = "Nicht gespeichert (Systembroker nicht erreichbar)."
+	}
+	redirect(w, r, "/sicherung")
+}
+
+func (s *Server) sicherungErstellen(w http.ResponseWriter, r *http.Request) {
+	ss, _, ok := s.adminPost(w, r)
+	if !ok {
+		return
+	}
+	if _, ok := s.brokerOK(r.Context(), "job.starten", map[string]string{"art": "sicherung-klein"}); !ok {
+		ss.Hinweis = "Die Sicherung konnte nicht gestartet werden (Systembroker nicht erreichbar)."
+	}
+	redirect(w, r, "/sicherung")
+}
+
+func (s *Server) sicherungErinnerung(w http.ResponseWriter, r *http.Request) {
+	ss, f, ok := s.adminPost(w, r, "tage")
+	if !ok {
+		return
+	}
+	n, err := strconv.Atoi(f["tage"])
+	if err != nil || n < 7 || n > 90 {
+		s.fehler(w, r, http.StatusBadRequest, "Die Frist muss zwischen 7 und 90 Tagen liegen.")
+		return
+	}
+	if _, ok := s.brokerOK(r.Context(), "sicherung.erinnerung", map[string]int{"tage": n}); ok {
+		ss.Hinweis = "Frist gespeichert."
+	}
+	redirect(w, r, "/sicherung")
+}
+
+// sicherungHerunterladen liefert ein Archiv nach frischer Bestätigung aus
+// (SPEC.md 17.3): keine statischen Pfade, kein Geheimnis in der URL.
+func (s *Server) sicherungHerunterladen(w http.ResponseWriter, r *http.Request) {
+	_, f, ok := s.adminSensibel(w, r, "id")
+	if !ok {
+		return
+	}
+	id, err := strconv.ParseInt(f["id"], 10, 64)
+	if err != nil || id <= 0 {
+		s.fehler(w, r, http.StatusBadRequest, "Unbekanntes Archiv.")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	resp, err := s.cfg.Broker(ctx, "sicherung.datei", map[string]int64{"id": id})
+	cancel()
+	if err != nil || !resp.OK {
+		s.fehler(w, r, http.StatusNotFound, "Das Archiv ist abgelaufen, gelöscht oder unbekannt.")
+		return
+	}
+	b, _ := json.Marshal(resp.Daten)
+	var a sicherung.Archiv
+	if json.Unmarshal(b, &a) != nil || !sicherung.GueltigerDateiname(a.Datei) {
+		s.fehler(w, r, http.StatusNotFound, "Das Archiv ist nicht verfügbar.")
+		return
+	}
+	fd, err := syscall.Open(filepath.Join(archivDir, a.Datei), syscall.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0)
+	if err != nil {
+		s.fehler(w, r, http.StatusNotFound, "Das Archiv ist nicht verfügbar.")
+		return
+	}
+	file := os.NewFile(uintptr(fd), a.Datei)
+	defer file.Close()
+	st, err := file.Stat()
+	if err != nil || !st.Mode().IsRegular() || st.Size() != a.Bytes {
+		s.fehler(w, r, http.StatusNotFound, "Das Archiv ist nicht verfügbar.")
+		return
+	}
+	name := "familienwoelkchen-sicherung-" + time.Unix(a.Erstellt, 0).In(berlin).Format("2006-01-02-1504") + ".age"
+	h := w.Header()
+	h.Set("Content-Type", "application/octet-stream")
+	h.Set("Content-Disposition", `attachment; filename="`+name+`"`)
+	h.Set("Content-Length", strconv.FormatInt(st.Size(), 10))
+	http.NewResponseController(w).SetWriteDeadline(time.Now().Add(30 * time.Minute))
+	io.Copy(w, file)
+}

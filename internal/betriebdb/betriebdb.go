@@ -130,6 +130,19 @@ var Migrations = []string{
 		checked_at INTEGER NOT NULL,
 		PRIMARY KEY (ecosystem, component)
 	);`,
+
+	// S3: Sicherungsarchive (backup_manifest, SPEC.md 17, 21.1).
+	`CREATE TABLE backup (
+		id INTEGER PRIMARY KEY,
+		kind TEXT NOT NULL CHECK (kind IN ('klein','voll')),
+		state TEXT NOT NULL CHECK (state IN ('bereit','geloescht','gesperrt','ausgeliefert','abgebrochen')),
+		file TEXT NOT NULL DEFAULT '' CHECK (length(file) <= 64),
+		components TEXT NOT NULL CHECK (length(components) <= 512),
+		bytes INTEGER NOT NULL DEFAULT 0,
+		created_at INTEGER NOT NULL,
+		expires_at INTEGER NOT NULL
+	);
+	CREATE INDEX backup_state ON backup (state, expires_at);`,
 }
 
 // Open öffnet den Betriebsspeicher und bringt das Schema auf den neuesten Stand.

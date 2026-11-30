@@ -85,6 +85,8 @@ var Arten = map[string]Art{
 	"update-sofort": {Name: "Update jetzt installieren", Komponente: "system", Abbrechbar: true, Exklusiv: true, Schritte: WartungSchritte},
 	"lueckenabgleich": {Name: "Lückenabgleich", Komponente: "system", Abbrechbar: true,
 		Schritte: []string{"Bestandteile aus der SBOM lesen", "Abgleich mit osv.dev", "Ergebnis speichern"}},
+	"sicherung-klein": {Name: "Kleine Sicherung", Komponente: "system", Abbrechbar: true, Exklusiv: true,
+		Schritte: []string{"Größe prüfen und Platz reservieren", "Komponenten sichern", "Verschlüsseln und bereitstellen"}},
 }
 
 // WartungSchritte sind die Schritte des Wartungslaufs (SPEC.md 18.4).

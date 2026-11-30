@@ -84,9 +84,9 @@ func AusSBOM(b []byte) ([]Abfrage, error) {
 // Ergebnis je Bestandteil.
 type Ergebnis struct {
 	Abfrage
-	Zustand string
-	IDs     []string
-	Schwere string
+	Zustand string   `json:"zustand"`
+	IDs     []string `json:"ids"`
+	Schwere string   `json:"schwere"`
 }
 
 func client() *http.Client {

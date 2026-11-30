@@ -179,6 +179,7 @@ func diagnoseDaten() map[string]any {
 
 type installStand struct {
 	Phase    string `json:"phase"`
+	Version  string `json:"version"`
 	Eingaben struct {
 		Domain string `json:"domain"`
 	} `json:"eingaben"`

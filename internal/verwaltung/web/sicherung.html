@@ -1,0 +1,51 @@
+{{define "inhalt"}}<h1>Sicherung</h1>
+{{with .Daten}}{{if .BrokerFehler}}<p class="meldung warnung">Der Systembroker ist nicht erreichbar; die Sicherung ist gerade nicht abrufbar.</p>
+{{else}}
+{{if .NeuerSchluessel}}<div class="karte" role="alert">
+<h2>Dein privater Sicherungsschlüssel</h2>
+<p><strong>Nur jetzt sichtbar.</strong> Speichere ihn sofort getrennt vom Server, etwa in deinem Passwortmanager und zusätzlich auf Papier. Der Server bewahrt ihn nicht auf; ohne ihn lassen sich deine Sicherungen nicht wiederherstellen.</p>
+<p class="geheim">{{.NeuerSchluessel}}</p>
+<p class="leise">Öffentlicher Empfänger (darf jeder kennen): <code>{{.NeuerEmpfaenger}}</code></p>
+</div>{{end}}
+
+<div class="karte">
+<h2>Empfängerschlüssel</h2>
+{{if .EmpfaengerGesetzt}}<p><span class="zustand gut">Hinterlegt: <code>{{.Empfaenger}}</code></span></p>
+{{else}}<p><span class="zustand warn">Noch kein Empfängerschlüssel hinterlegt.</span> Ohne ihn kann der Server keine Sicherung verschlüsseln.</p>{{end}}
+<p class="leise">Sicherungen werden mit age an diesen öffentlichen Schlüssel verschlüsselt. Der Server kennt nur ihn; entschlüsseln kann nur, wer den privaten Schlüssel hat. Ändern verlangt eine frische Bestätigung mit Passwort und Code.</p>
+<form method="post" action="/sicherung/schluessel"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit">{{if .EmpfaengerGesetzt}}Neuen Schlüssel erzeugen{{else}}Schlüssel erzeugen{{end}}</button></form>
+<form method="post" action="/sicherung/empfaenger"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+<label for="empfaenger">Oder eigenen age-Empfänger eintragen (age1…)</label>
+<input type="text" id="empfaenger" name="empfaenger" autocomplete="off" spellcheck="false" maxlength="100">
+<button class="zweit" type="submit">Empfänger speichern</button></form>
+</div>
+
+<div class="karte">
+<h2>Kleine Sicherung</h2>
+<p>Erstellt ein verschlüsseltes Archiv auf dem Server, das du 48 Stunden lang herunterladen kannst; danach wird es gelöscht. Höchstens 256 MiB je Archiv und 512 MiB insgesamt.</p>
+<p>Enthalten: {{range .Komponenten}}{{.}}{{end}}.</p>
+<details><summary>Was nie enthalten ist</summary><ul>{{range .Ausschluesse}}<li>{{.}}</li>{{end}}</ul></details>
+{{if .JobText}}<p><span class="zustand {{.JobKlasse}}">{{.JobText}}</span></p>{{end}}
+{{if not .Laeuft}}<form method="post" action="/sicherung/erstellen"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit"{{if not .EmpfaengerGesetzt}} disabled{{end}}>Kleine Sicherung erstellen</button></form>{{end}}
+{{if .Archive}}<table><thead><tr><th scope="col">Erstellt</th><th scope="col">Größe</th><th scope="col">Zustand</th><th scope="col"><span class="unsichtbar">Aktion</span></th></tr></thead><tbody>
+{{range .Archive}}<tr><td>{{.Erstellt}}</td><td>{{.Groesse}}</td><td>{{.Text}}</td><td>{{if .Abrufbar}}<form method="post" action="/sicherung/herunterladen"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button class="zweit" type="submit">Herunterladen</button></form>{{end}}</td></tr>{{end}}
+</tbody></table>
+<p class="leise">Herunterladen verlangt eine frische Bestätigung. Heruntergeladene Archive liegen außerhalb der automatischen Löschung; bewahre sie sicher auf.</p>{{end}}
+</div>
+
+<div class="karte">
+<h2>Vollbackup</h2>
+<p>Letztes vollständig heruntergeladenes Vollbackup: <strong>{{.LetztesVoll}}</strong>.</p>
+{{if .Faellig}}<p class="meldung warnung">Ein Vollbackup ist fällig. Weil Papierkorb und Dateiversionen in Nextcloud abgeschaltet sind, sind gelöschte Dateien ohne Sicherung sofort verloren.</p>{{end}}
+<p class="leise">Das Vollbackup wird direkt verschlüsselt an deinen Browser gestreamt; es kommt mit den Komponenten Nextcloud, Etherpad, Mail und VPN.</p>
+<form method="post" action="/sicherung/erinnerung"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+<label for="tage">Erinnern, wenn das letzte Vollbackup älter ist als</label>
+<select id="tage" name="tage">{{range .TageAuswahl}}<option value="{{.}}"{{if eq . $.Daten.Tage}} selected{{end}}>{{.}} Tage</option>{{end}}</select>
+<button class="zweit" type="submit">Frist speichern</button></form>
+</div>
+
+<div class="karte">
+<h2>Wiederherstellen</h2>
+<p>Auf dem Server als root: <code>sudo familienwoelkchen restore --archiv DATEI.age</code>. Der Befehl fragt verdeckt nach dem privaten Schlüssel, prüft das Archiv vollständig und ändert erst nach deiner Bestätigung etwas. Die Zugänge admin, mail und vpn der Installation bleiben dabei unverändert; eine Sicherung ist kein Weg zurück zu verlorenen Zugängen.</p>
+</div>
+{{end}}{{end}}{{end}}

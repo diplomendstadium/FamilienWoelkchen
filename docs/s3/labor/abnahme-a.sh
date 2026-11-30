@@ -27,6 +27,7 @@ pruef $([ "$(innen cat /home/labor/install-1.log.rc)" = 0 ]; echo $?) "Installat
 innen 'grep -o "Betrieb und Überwachung[^\"]*" /home/labor/install-1.log | head -1'
 innen 'sudo cat /root/zugangsdaten-1.json' > "$tmp/zd.json"
 "$V" scp "$n" "$tmp/zd.json" vm:/home/labor/zd-s3.json; rm -f "$tmp/zd.json"
+"$V" ssh "$n" 'for i in $(seq 20 59); do sudo ip addr add 198.51.100.$i/24 dev ens4 2>/dev/null; done; true'
 "$V" scp "$n" "$S2/verwaltung-pruefen.py" vm:/home/labor/
 "$V" scp "$n" "$here/betrieb-pruefen.py" vm:/home/labor/
 "$V" ssh "$n" 'rm -f /home/labor/s3-zustand.json; curl -fsS --cacert /etc/pebble/ca.pem https://198.51.100.2:15000/roots/0 > /tmp/pebble-root.pem'
@@ -100,7 +101,7 @@ pruef $(grep -a -q "${mark}-caddy" "$tmp/diag" && ! grep -a -q "${mark}-fremd" "
 pruef $(grep -a -q "${mark}-esc \\\\u001b\[2J" "$tmp/diag"; echo $?) "Steuerzeichen terminalsicher ersetzt"
 br status.betrieb | feld "d['diagnose']['aktiv']" > "$tmp/da2"
 pruef $(grep -q False "$tmp/da2" && offen | grep -q "DIAGNOSE_LIVE/caddy"; echo $?) "nach dem Ende nicht mehr aktiv, Ereignis DIAGNOSE_LIVE vermerkt"
-innen "sudo sync; sudo sh -c 'echo 3 > /proc/sys/vm/drop_caches'; sudo grep -r -l -a ${mark} /etc /var /home /root /tmp /opt /usr/local 2>/dev/null | wc -l; sudo grep -a -c ${mark} \$(findmnt -no SOURCE /)" > "$tmp/g"; tr '\n' ' ' < "$tmp/g"; echo
+innen "sudo sync; sudo sh -c 'echo 3 > /proc/sys/vm/drop_caches'; sudo grep -r -l -a ${mark} /etc /var /home /root /tmp /opt /usr/local 2>/dev/null | wc -l; sudo sh -c \"tr -s '\\\\000' '\\\\n' < \$(findmnt -no SOURCE /) | grep -a -c ${mark}\"" > "$tmp/g"; tr '\n' ' ' < "$tmp/g"; echo
 pruef $([ "$(tr '\n' ' ' < "$tmp/g")" = "0 0 " ]; echo $?) "beendete Live-Diagnose hinterlässt nichts im Dateisystem und auf dem Rohdatenträger"
 
 echo "== Benachrichtigungen ohne Mailweg"

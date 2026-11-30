@@ -1,4 +1,6 @@
 {
+  "filippo.io/age": "BSD-3-Clause",
+  "filippo.io/hpke": "BSD-3-Clause",
   "github.com/boombuler/barcode": "MIT",
   "github.com/dustin/go-humanize": "MIT",
   "github.com/google/uuid": "BSD-3-Clause",

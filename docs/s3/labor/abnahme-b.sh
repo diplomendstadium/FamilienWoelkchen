@@ -35,9 +35,7 @@ quelle() { # quelle TAG… : bietet auf dem Laborserver genau diese Tags an
 	tags=$(printf '"%s",' "$@" | sed 's/,$//')
 	"$V" ssh "$n" "printf '{\"tags\":[%s]}' '$tags' > /home/labor/freigaben/freigaben.json"
 }
-profil() { # profil SCHLUESSEL WERT (JSON) – Laborprofil der Ziel-VM ändern
-	innen "sudo python3 -c \"import json; p='/etc/familienwoelkchen/testlabor.json'; d=json.load(open(p)); v=json.loads('$2'); d.pop('$1',None) if v is None else d.__setitem__('$1',v); json.dump(d,open(p,'w'))\""
-}
+profil() { innen "sudo python3 -I /home/labor/profil-setzen.py $1 '$2'"; } # Laborprofil der Ziel-VM ändern
 version() { innen 'sudo familienwoelkchen status' | sed -n 's/^Installierte Freigabe: \(v[0-9.]*\).*/\1/p'; }
 
 echo "== Laborserver für Freigaben (Testbuilds, nie veröffentlicht)"
@@ -49,7 +47,8 @@ done
 # v0.8: Dateien von v0.2 mit verändertem Dokument (Hash passt nicht mehr)
 "$V" ssh "$n" 'cp -r /home/labor/freigaben/v0.2 /home/labor/freigaben/v0.8 && echo manipuliert >> /home/labor/freigaben/v0.8/SPEC.md'
 "$V" ssh "$n" 'mv /home/labor/freigaben/fremd-v0.9 /home/labor/freigaben/v0.9; mv /home/labor/freigaben/v0.4-netz /home/labor/freigaben/v0.4'
-"$V" ssh "$n" 'pkill -f "http.server 8080" ; cd /home/labor/freigaben && (setsid python3 -m http.server 8080 --bind 198.51.100.2 >/dev/null 2>&1 &)'
+"$V" ssh "$n" 'sudo systemctl stop fw-freigaben 2>/dev/null; sudo systemd-run --unit=fw-freigaben --collect -p User=labor python3 -m http.server 8080 --bind 198.51.100.2 --directory /home/labor/freigaben >/dev/null'
+sleep 2; pruef $("$V" ssh "$n" 'curl -sf http://198.51.100.2:8080/freigaben.json' >/dev/null; echo $?) "Laborserver erreichbar"
 quelle
 
 echo "== Frische Ziel-VM mit v0.1"
@@ -58,6 +57,7 @@ python3 -c "import json,sys; d=json.load(open('$L/s2/testlabor.json')); d['freig
 cp "$tmp/profil.json" "$L/s3/testlabor-b.json"
 FW_LABOR_PROFIL="$L/s3/testlabor-b.json" "$here/installieren.sh" "$z" "$F/v0.1" 1 -- --domain familie.test --ipv6 nein | tail -1
 pruef $([ "$(innen cat /home/labor/install-1.log.rc)" = 0 ] && [ "$(version)" = v0.1 ]; echo $?) "Installation v0.1"
+"$V" scp "$z" "$here/profil-setzen.py" vm:/home/labor/
 innen 'sudo rm -f /root/zugangsdaten-1.json'
 pruef $(br status.updates | feld "d['stand']['installiert'], d['uhrzeit'], d['verzoegerung_tage']" | grep -q "v0.1 04:00 3"; echo $?) "Updatestand: v0.1, Wartung 04:00, Wartezeit 3 Tage"
 sleep 70
@@ -65,25 +65,25 @@ pruef $(br jobs.liste | feld "[j['art'] for j in d]" | grep -qv wartung; echo $?
 
 echo "== Abgelehnte Freigaben (fremder Schlüssel, veränderte Nutzlast)"
 quelle v0.9 v0.8
+innen 'sudo touch /run/reboot-required'
 auftrag wartung > "$tmp/w"; cut -c1-300 "$tmp/w"
 pruef $(grep -q '"v0.9":"RELEASE_SIGNATURE_INVALID"' "$tmp/w" && grep -q '"v0.8":"RELEASE_PAYLOAD_INVALID"' "$tmp/w"; echo $?) "v0.9 (fremder Schlüssel) und v0.8 (veränderte Datei) abgelehnt"
 pruef $(br status.updates | feld "d['stand']['hoechste']" | grep -qx v0.1 && [ "$(version)" = v0.1 ]; echo $?) "Höchststand und Installation unverändert"
 pruef $(offen | grep -q "U1_FREIGABE_ABGELEHNT/signatur" && offen | grep -q "U1_FREIGABE_ABGELEHNT/nutzlast"; echo $?) "Ereignisse für beide Ablehnungen"
 pruef $(innen 'sudo ls /var/lib/familienwoelkchen/kandidaten 2>/dev/null | wc -l' | grep -qx 0; echo $?) "keine Reste abgelehnter Downloads"
-
-echo "== Wartezeit ab erstem Sichten, U2 mit Neustart"
-quelle v0.2
-innen 'sudo touch /run/reboot-required'
-auftrag wartung > "$tmp/w"; cut -c1-400 "$tmp/w"
-pruef $(grep -q '"u1":{"zustand":"geplant","version":"v0.2"' "$tmp/w" && [ "$(version)" = v0.1 ]; echo $?) "v0.2 gefunden und für in drei Tagen geplant, nicht installiert"
-termin=$(br status.updates | feld "d['termin']['zeit'] - d['kandidaten'][0]['erstmals_geprueft']")
-pruef $([ "$termin" = 259200 ]; echo $?) "Termin genau drei Tage nach dem ersten Sichten (nicht nach Veröffentlichung)"
 pruef $(grep -q '"u2":{"zustand":"installiert"' "$tmp/w" && grep -q '"neustart":true' "$tmp/w"; echo $?) "Debian-Updates installiert, Neustart vorgemerkt"
 sleep 75; until innen true 2>/dev/null; do sleep 3; done; sleep 30
 pruef $(innen 'test ! -e /run/reboot-required && systemctl is-active familienwoelkchen-broker familienwoelkchen-monitor caddy | grep -c active' | grep -qx 3; echo $?) "kontrollierter Neustart, Dienste wieder aktiv"
 sleep 60
 pruef $(br jobs.liste | feld "[(j['art'],j['herkunft']) for j in d][0]" | grep -q "selbsttest.*zeitplan"; echo $?) "nach dem Neustart Selbsttest des Zeitplans"
 pruef $(offen | grep -q "U2_NEUSTART/"; echo $?) "Ereignis U2_NEUSTART"
+
+echo "== Wartezeit ab erstem Sichten"
+quelle v0.2
+auftrag wartung > "$tmp/w"; cut -c1-400 "$tmp/w"
+pruef $(grep -q '"u1":{"zustand":"geplant","version":"v0.2"' "$tmp/w" && [ "$(version)" = v0.1 ]; echo $?) "v0.2 gefunden und für in drei Tagen geplant, nicht installiert"
+termin=$(br status.updates | feld "d['termin']['zeit'] - d['kandidaten'][0]['erstmals_geprueft']")
+pruef $([ "$termin" = 259200 ]; echo $?) "Termin genau drei Tage nach dem ersten Sichten (nicht nach Veröffentlichung)"
 
 echo "== Rücknahme nach Fehler im Update (Fehlerinjektion, Terminal)"
 for d in admin mail vpn; do innen "sudo sha256sum /var/lib/familienwoelkchen-$d/verwaltung.db"; done > "$tmp/db1"
@@ -134,15 +134,15 @@ innen 'sudo rm -f /etc/apt/sources.list.d/fremd.list; sudo rm -rf /srv/fremd'
 
 echo "== Lückenabgleich"
 auftrag lueckenabgleich > "$tmp/l"; cat "$tmp/l"
-br status.updates | feld "[(e['Name'],e['Zustand']) for e in d['luecke']['ergebnisse']][:3], len(d['luecke']['ergebnisse'])" > "$tmp/l2"; cat "$tmp/l2"
+br status.updates | feld "[(e['name'],e['zustand']) for e in d['luecke']['ergebnisse']][:3], len(d['luecke']['ergebnisse'])" > "$tmp/l2"; cat "$tmp/l2"
 pruef $(grep -q '"zustand":"geprueft"' "$tmp/l"; echo $?) "Abgleich mit osv.dev durchgeführt"
 profil osv_url '"https://198.51.100.2:9"'
 auftrag lueckenabgleich > "$tmp/l"; cat "$tmp/l"
-pruef $(grep -q '"zustand":"fehler"' "$tmp/l" && br status.updates | feld "set(e['Zustand'] for e in d['luecke']['ergebnisse'])" | grep -qx "{'fehler'}" && offen | grep -q LUECKE_PRUEFUNG_FEHLER; echo $?) "nicht erreichbar: Ergebnis „fehler“, keine Entwarnung"
+pruef $(grep -q '"zustand":"fehler"' "$tmp/l" && br status.updates | feld "set(e['zustand'] for e in d['luecke']['ergebnisse'])" | grep -qx "{'fehler'}" && offen | grep -q LUECKE_PRUEFUNG_FEHLER; echo $?) "nicht erreichbar: Ergebnis „fehler“, keine Entwarnung"
 profil osv_url null
 br luecke.aktiv '{"an":false}' >/dev/null
 auftrag lueckenabgleich > "$tmp/l"
-pruef $(grep -q nicht_geprueft "$tmp/l" && br status.updates | feld "d['luecke_aktiv'], len(d['luecke']['ergebnisse'])" | grep -qx "False 0"; echo $?) "abgeschaltet: „nicht geprüft“"
+pruef $(grep -q nicht_geprueft "$tmp/l" && br status.updates | feld "d['luecke_aktiv'], len(d['luecke']['ergebnisse'] or [])" | grep -qx "False 0"; echo $?) "abgeschaltet: „nicht geprüft“"
 br luecke.aktiv '{"an":true}' >/dev/null
 
 echo "== Rechte"

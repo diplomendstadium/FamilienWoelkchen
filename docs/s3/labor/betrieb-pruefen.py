@@ -6,7 +6,7 @@ Browser, oathtool-Anbindung und Einrichtungsablauf es wiederverwendet.
 Zustand in /home/labor/s3-zustand.json (Labor-Testdaten).
 
 Aufruf: betrieb-pruefen.py PHASE [ZUGANGSDATEN.json]
-Phasen: einrichten, betrieb
+Phasen: einrichten, betrieb, sicherung, abgelaufen
 """
 import importlib.util
 import json
@@ -80,7 +80,72 @@ def phase_betrieb():
     b.post("/benachrichtigungen", art="platte", an="ja")
 
 
+def roh_post(b, path, form):
+    """Wie Browser.req, liefert aber die Antwort als Bytes (Archivdownload)."""
+    import http.client, socket, urllib.parse
+    conn = http.client.HTTPSConnection(s2.ZIEL, 443, context=s2.ctx(), source_address=(b.quelle, 0), timeout=60)
+    conn._create_connection = lambda addr, timeout, src: socket.create_connection((s2.ZIEL, 443), timeout, src)
+    h = {"Host": b.host, "User-Agent": "fw-labor-pruefung", "Origin": "https://" + b.host,
+         "Content-Type": "application/x-www-form-urlencoded", "Cookie": "; ".join(f"{k}={v}" for k, v in b.cookies.items())}
+    conn.request("POST", path, body=urllib.parse.urlencode(form), headers=h)
+    r = conn.getresponse()
+    data = r.read()
+    conn.close()
+    return data if r.status == 200 else b""
+
+
+def warte_archiv(b, ende=120):
+    t = time.time() + ende
+    while time.time() < t:
+        d = b.req("GET", "/sicherung")[2]
+        if 'http-equiv="refresh"' not in d:
+            return d
+        time.sleep(3)
+    return d
+
+
+def phase_sicherung():
+    st = json.load(open(ZUSTAND))
+    b = s2.anmelden("admin", st)  # Anmeldung mit Faktor gilt fünf Minuten als frische Bestätigung
+    if not ok(b is not None, "Anmeldung im Adminbereich"):
+        return
+    d = b.req("GET", "/sicherung")[2]
+    ok("Noch kein Empfängerschlüssel" in d and "Vollbackup ist fällig" in d and "noch keines" in d, "ohne Schlüssel: Hinweis und Vollbackup-Erinnerung")
+    s, h, d, _ = b.post("/sicherung/schluessel")
+    m = re.search(r'<p class="geheim">(AGE-SECRET-KEY-1[0-9A-Z]+)</p>', d)
+    ok(s == 200 and m is not None and h.get("cache-control") == "no-store", "Schlüsselpaar erzeugt, privater Schlüssel einmal angezeigt (no-store)")
+    if not m:
+        return
+    open("/home/labor/s3-schluessel.txt", "w").write(m.group(1) + "\n")
+    ok("AGE-SECRET-KEY" not in b.req("GET", "/sicherung")[2], "privater Schlüssel nicht erneut abrufbar")
+    ok(weiter(b.post("/sicherung/erstellen")) == (True, "/sicherung"), "kleine Sicherung gestartet")
+    d = warte_archiv(b)
+    ids = re.findall(r'name="id" value="(\d+)"', d)
+    ok(len(ids) == 1 and "abrufbar bis" in d, "Archiv bereit, 48 Stunden abrufbar")
+    if not ids:
+        return
+    s, h, data, _ = b.req("POST", "/sicherung/herunterladen", {"csrf": b.csrf("/sicherung"), "id": ids[0]})
+    ok(s == 200 and h.get("content-disposition", "").startswith('attachment; filename="familienwoelkchen-sicherung-') and data.startswith("age-encryption.org/v1"),
+       "Download nur über die angemeldete Route, verschlüsselt (age)")
+    open("/home/labor/s3-sicherung.age", "wb").write(roh_post(b, "/sicherung/herunterladen", {"csrf": b.csrf("/sicherung"), "id": ids[0]}))
+    st["archiv"] = ids[0]
+    st["cookie_admin"] = b.cookies
+    json.dump(st, open(ZUSTAND, "w"))
+
+
+def phase_abgelaufen():
+    st = json.load(open(ZUSTAND))
+    b = s2.anmelden("admin", st)
+    if not ok(b is not None, "Anmeldung nach Ablauf"):
+        return
+    d = b.req("GET", "/sicherung")[2]
+    ok("nach 48 Stunden gelöscht" in d or "abgelaufen, Zugriff gesperrt" in d, "nach 48 Stunden: Archiv als gelöscht/gesperrt angezeigt")
+    s, h, data, _ = b.req("POST", "/sicherung/herunterladen", {"csrf": b.csrf("/sicherung"), "id": st["archiv"]})
+    ok(s == 404 and "content-disposition" not in h, "nach 48 Stunden nicht mehr herunterladbar")
+
+
 if __name__ == "__main__":
-    {"einrichten": lambda: phase_einrichten(sys.argv[2]), "betrieb": phase_betrieb}[sys.argv[1]]()
+    {"einrichten": lambda: phase_einrichten(sys.argv[2]), "betrieb": phase_betrieb, "sicherung": phase_sicherung,
+     "abgelaufen": phase_abgelaufen}[sys.argv[1]]()
     print(f"Fehler: {s2.fehler}")
     sys.exit(1 if s2.fehler else 0)
