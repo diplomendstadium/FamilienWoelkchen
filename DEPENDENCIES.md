@@ -1,16 +1,17 @@
 # Abhängigkeiten von FamilienWölkchen
 
 Stand: 30. November 2026. Teilstand S0: Teilpaket A (Codebasis) umgesetzt,
-Teilpaket B (Komponenten-, Versions- und Lizenzmatrix) als Vorschlag erstellt.
+Teilpaket B (Komponenten-, Versions- und Lizenzmatrix) erstellt und vom
+Herausgeber angenommen.
 Diese Liste erfasst jede direkte und transitive Abhängigkeit mit genauer Version,
 Zweck, Herkunft und SPDX-Lizenz (SPEC.md Abschnitt 5.4). Die maschinenlesbare
 Fassung ist die `sbom.json` jeder Freigabe; `release/go-licenses.json` ordnet jedem
 einkompilierten Go-Modul seine Lizenz zu.
 
-Abschnitte mit dem Status **vorgeschlagen** beruhen auf der Recherche in
-[docs/s0/teilpaket-b.md](docs/s0/teilpaket-b.md). Sie werden erst nach Zustimmung
-des Herausgebers verbindlich und in `release/component-frame.json` übernommen; dort
-stehen auch Optionen, Begründungen und Quellen.
+Die Auswahl beruht auf der Recherche in
+[docs/s0/teilpaket-b.md](docs/s0/teilpaket-b.md) mit Begründungen und Quellen.
+„Gewählt“ heißt: entschieden, aber noch nicht eingebunden oder installiert;
+„umgesetzt“ heißt: im aktuellen Code enthalten.
 
 ## Gesamtlizenz je ausgeliefertem Programm
 
@@ -18,9 +19,9 @@ stehen auch Optionen, Begründungen und Quellen.
 |---|---|---|---|
 | `familienwoelkchen` (Programmarchiv) | eigener Code, Go-Standardbibliothek | MIT (eigener Code); Go-Standardbibliothek BSD-3-Clause | umgesetzt |
 | `familienwoelkchen-install.sh` (Startskript) | eigener Code | MIT | umgesetzt |
-| DNS-Filterdienst (eigenes Go-Programm oder Teil des Programmarchivs) | eigener Code, dnsproxy (Apache-2.0), urlfilter (GPL-3.0) | GPL-3.0 für das Programm, das urlfilter einkompiliert | vorgeschlagen |
-| Mail-Milter (Absenderkorrektur, DKIM, SPF, DMARC) | eigener Code, go-milter (BSD-2-Clause), go-msgauth (MIT), spf (MIT) | MIT | vorgeschlagen |
-| Etherpad-Komponente (gebündelt) | Etherpad 3.3.22 (Apache-2.0) mit 604 npm-Paketversionen, darunter `languages4translatewiki` (GPL-2.0-or-later) | GPL-3.0-or-later für die Komponente als Ganzes | vorgeschlagen |
+| DNS-Filterdienst (eigenes Go-Programm oder Teil des Programmarchivs) | eigener Code, dnsproxy (Apache-2.0), urlfilter (GPL-3.0) | GPL-3.0 für das Programm, das urlfilter einkompiliert | gewählt; Zuschnitt in S6 |
+| Mail-Milter (Absenderkorrektur, DKIM, SPF, DMARC) | eigener Code, go-milter (BSD-2-Clause), go-msgauth (MIT), spf (MIT) | MIT | gewählt |
+| Etherpad-Komponente (gebündelt) | Etherpad 3.3.22 (Apache-2.0) mit 604 npm-Paketversionen, darunter `languages4translatewiki` (GPL-2.0-or-later) | GPL-3.0-or-later für die Komponente als Ganzes | gewählt |
 
 ## Einkompilierte Go-Module
 
@@ -31,7 +32,7 @@ Go-Standardbibliothek.
 |---|---|---|---|---|
 | Go-Standardbibliothek (`stdlib`) | 1.24.4 | Laufzeit, JSON, tar/gzip, SHA-256 | https://go.dev/ , Debian-Paket `golang-1.24` | BSD-3-Clause |
 
-Vorgeschlagen (Herkunft jeweils https://proxy.golang.org/; exakte transitive Stände
+Gewählt, noch nicht eingebunden (Herkunft jeweils https://proxy.golang.org/; exakte transitive Stände
 folgen mit `go.sum` beim Einbinden):
 
 | Modul | Version | Zweck | SPDX-Lizenz |
@@ -49,8 +50,9 @@ folgen mit `go.sum` beim Einbinden):
 | `github.com/emersion/go-msgauth` | v0.7.1 | DKIM, DMARC, Authentication-Results | MIT |
 | `blitiri.com.ar/go/spf` | v1.6.0 | SPF | MIT |
 
-Diese Module verlangen Go 1.26 oder neuer; vorgeschlagen ist die offizielle
-Toolchain go1.27.4 (docs/s0/teilpaket-b.md, E-B5).
+Diese Module verlangen Go 1.26 oder neuer. Gewählt ist die offizielle Toolchain
+go1.27.4 (docs/s0/teilpaket-b.md, E-B5); `go.mod` wird mit dem ersten
+eingebundenen Modul umgestellt.
 
 ## Externe Komponenten auf dem Server
 
@@ -77,21 +79,21 @@ Nicht gewählt: OpenDKIM 2.11.0~beta2 und OpenDMARC 1.4.2 (Sendmail-Lizenz nicht
 OSI-anerkannt), rspamd 3.12.1 (Inhaltsfilter), Caddy 2.6.2 und Node.js 20.19
 (zu alt bzw. für Etherpad zu alt).
 
-### Aus zusätzlichen APT-Quellen (U2, `signed-by`) – vorgeschlagen
+### Aus zusätzlichen APT-Quellen (U2, `signed-by`)
 
 | Komponente | Version | Quelle | Signaturschlüssel (OpenPGP) | Rahmen | SPDX-Lizenz |
 |---|---|---|---|---|---|
 | Caddy (`caddy`) | 2.11.9 | `https://dl.cloudsmith.io/public/caddy/stable/deb/debian/` Suite `any-version`, Komponente `main` | `65760C51EDEA2017CEA2CA15155B6D79CA56EA34` | 2, ab 2.11.9 | Apache-2.0 |
 | Node.js (`nodejs`) | 26.13.1 | `https://deb.nodesource.com/node_26.x/` Suite `nodistro`, Komponente `main` | `6F71F525282841EEDAF851B42F59B5F99B1BE0B4` | 26, ab 26.13.1 | MIT und weitere laut Node.js-`LICENSE` |
 
-### Über Upstream-Verteilung (U2) – vorgeschlagen
+### Über Upstream-Verteilung (U2)
 
 | Komponente | Version | Quelle | Prüfung | Rahmen | SPDX-Lizenz |
 |---|---|---|---|---|---|
 | Nextcloud-Server (mit `twofactor_totp` 17.1.0) | 35.0.3 | `https://download.nextcloud.com/server/releases/` | OpenPGP-Signatur, Schlüssel `28806A878AE423A28372792ED75899B9A724937A`, dazu Nextclouds Code-Integritätsprüfung | 35, ab 35.0.3 | AGPL-3.0-or-later |
 | Nextcloud Notes | 6.1.1 | Nextcloud App Store | X.509-Codesignierung, Wurzel `FF038235477D48DB67DA20962958F7F9F0739B3C568AF49B7C6DAA0D9D410EA0` (SHA-256) | 6, ab 6.1.1 | AGPL-3.0-or-later |
 
-### Gebündelte Fremdkomponenten (U1) – vorgeschlagen
+### Gebündelte Fremdkomponenten (U1)
 
 | Komponente | Version | Herkunft | SPDX-Lizenz | Anmerkung |
 |---|---|---|---|---|
@@ -108,7 +110,7 @@ Die Instanz lädt diese Daten selbst; FamilienWölkchen liefert sie nicht aus.
 | Filterliste L3 | AdAway | CC BY 3.0 |
 | Filterlisten L4, L5 | OISD nsfw, small | GPL-3.0 |
 | Filterliste L6 | Block List Project porn | Unlicense |
-| Mail-Sperrliste (vorgeschlagen) | Spamhaus ZEN | DNSBL Fair Use Policy: kostenlos für nicht-kommerzielle Nutzung, Abfrage über eigenen rekursiven Resolver |
+| Mail-Sperrliste | Spamhaus ZEN | DNSBL Fair Use Policy: kostenlos für nicht-kommerzielle Nutzung, Abfrage über eigenen rekursiven Resolver |
 
 ## Laufzeitwerkzeuge auf dem Server
 
@@ -134,15 +136,16 @@ Debian-Pakete über APT aus trixie bezogen (U2, SPEC.md Abschnitt 18.3). Ihre Li
 ## Komponentenrahmen und Bezugswege
 
 Der Komponentenrahmen (`release/component-frame.json`, SPEC.md Abschnitt 18.1)
-enthält derzeit nur die Debian-Quellen:
+enthält die Debian-Quellen, die zusätzlichen APT-Quellen und Downloads aus den
+Tabellen oben sowie die Komponenten mit erlaubter Hauptversion und Mindestversion.
 
-| Quelle | Suites | Archivschlüssel (OpenPGP-Fingerprint) | Herkunft der Fingerprints |
+| Quelle | Kennung im Rahmen | Signaturschlüssel | Herkunft der Fingerprints |
 |---|---|---|---|
-| Debian | trixie, trixie-updates, trixie-security | `04B54C3CDCA79751B16BC6B5225629DF75B188BD` (Automatic Signing Key 13/trixie), `5E04A1E3223A19A20706E20F9904613D4CCE68C6` (Security Archive Automatic Signing Key 13/trixie), `41587F7DB8C774BCCF131416762F67A0B2C39DE4` (Stable Release Key 13/trixie) | Paket `debian-archive-keyring` 2025.1 auf Debian 13, ausgelesen mit `gpg --show-keys` am 30. November 2026 |
+| Debian trixie, trixie-updates, trixie-security | `debian` | `04B54C3CDCA79751B16BC6B5225629DF75B188BD` (Automatic Signing Key 13/trixie), `5E04A1E3223A19A20706E20F9904613D4CCE68C6` (Security Archive Automatic Signing Key 13/trixie), `41587F7DB8C774BCCF131416762F67A0B2C39DE4` (Stable Release Key 13/trixie) | Paket `debian-archive-keyring` 2025.1 auf Debian 13, ausgelesen mit `gpg --show-keys` am 30. November 2026 |
+| Caddy-APT-Quelle | `caddy` | `65760C51EDEA2017CEA2CA15155B6D79CA56EA34` | https://dl.cloudsmith.io/public/caddy/stable/gpg.key am 30. November 2026; `InRelease` mit `gpgv` geprüft |
+| NodeSource-APT-Quelle (Node 26) | `nodesource` | `6F71F525282841EEDAF851B42F59B5F99B1BE0B4` | https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key am 30. November 2026; `InRelease` mit `gpgv` geprüft |
+| Nextcloud-Server | `nextcloud-server` | `28806A878AE423A28372792ED75899B9A724937A` (OpenPGP) | https://nextcloud.com/nextcloud.asc am 30. November 2026; Aussteller der Signatur von 35.0.3 |
+| Nextcloud-Apps | `nextcloud-apps` | `FF038235477D48DB67DA20962958F7F9F0739B3C568AF49B7C6DAA0D9D410EA0` (SHA-256 des X.509-Wurzelzertifikats) | `resources/codesigning/root.crt` im Nextcloud-Tag v35.0.3 |
 
-Der vorgeschlagene vollständige Rahmen mit den Quellen und Komponenten oben liegt
-in [docs/s0/component-frame.vorschlag.json](docs/s0/component-frame.vorschlag.json).
-Die zusätzlichen Schlüssel wurden am 30. November 2026 per HTTPS vom jeweiligen
-Anbieter geladen; die aktuelle `InRelease`-Datei jeder APT-Quelle ließ sich mit
-`gpgv` gegen den Schlüssel prüfen. Vor der Übernahme gleicht der Herausgeber die
+Vor der ersten signierten Freigabe gleicht der Herausgeber die zusätzlichen
 Fingerprints über einen zweiten, unabhängigen Weg ab.

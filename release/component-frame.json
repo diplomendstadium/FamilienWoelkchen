@@ -8,7 +8,49 @@
       "41587F7DB8C774BCCF131416762F67A0B2C39DE4"
     ]
   },
-  "apt_sources": [],
-  "downloads": [],
-  "components": []
+  "apt_sources": [
+    {
+      "id": "caddy",
+      "uri": "https://dl.cloudsmith.io/public/caddy/stable/deb/debian/",
+      "suites": ["any-version"],
+      "components": ["main"],
+      "signing_key_fingerprints": ["65760C51EDEA2017CEA2CA15155B6D79CA56EA34"],
+      "packages": ["caddy"]
+    },
+    {
+      "id": "nodesource",
+      "uri": "https://deb.nodesource.com/node_26.x/",
+      "suites": ["nodistro"],
+      "components": ["main"],
+      "signing_key_fingerprints": ["6F71F525282841EEDAF851B42F59B5F99B1BE0B4"],
+      "packages": ["nodejs"]
+    }
+  ],
+  "downloads": [
+    {
+      "id": "nextcloud-server",
+      "kind": "nextcloud-server",
+      "base_uri": "https://download.nextcloud.com/server/releases/",
+      "signing_key_fingerprints": ["28806A878AE423A28372792ED75899B9A724937A"]
+    },
+    {
+      "id": "nextcloud-apps",
+      "kind": "nextcloud-apps",
+      "base_uri": "https://apps.nextcloud.com/api/v1/",
+      "signing_key_fingerprints": ["FF038235477D48DB67DA20962958F7F9F0739B3C568AF49B7C6DAA0D9D410EA0"]
+    }
+  ],
+  "components": [
+    {"name": "caddy", "source": "caddy", "allowed_major_versions": ["2"], "minimum_version": "2.11.9"},
+    {"name": "nodejs", "source": "nodesource", "allowed_major_versions": ["26"], "minimum_version": "26.13.1"},
+    {"name": "nextcloud", "source": "nextcloud-server", "allowed_major_versions": ["35"], "minimum_version": "35.0.3"},
+    {"name": "nextcloud-notes", "source": "nextcloud-apps", "allowed_major_versions": ["6"], "minimum_version": "6.1.1"},
+    {"name": "postfix", "source": "debian", "allowed_major_versions": ["3"], "minimum_version": "3.10.13"},
+    {"name": "dovecot", "source": "debian", "allowed_major_versions": ["2"], "minimum_version": "2.4.1"},
+    {"name": "tor", "source": "debian", "allowed_major_versions": ["0"], "minimum_version": "0.4.9.15"},
+    {"name": "mariadb", "source": "debian", "allowed_major_versions": ["11"], "minimum_version": "11.8.9"},
+    {"name": "php", "source": "debian", "allowed_major_versions": ["8"], "minimum_version": "8.4.28"},
+    {"name": "unbound", "source": "debian", "allowed_major_versions": ["1"], "minimum_version": "1.26.2"},
+    {"name": "chrony", "source": "debian", "allowed_major_versions": ["4"], "minimum_version": "4.6.1"}
+  ]
 }

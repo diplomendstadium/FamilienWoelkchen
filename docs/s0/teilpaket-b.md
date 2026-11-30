@@ -1,18 +1,16 @@
 # S0 Teilpaket B: Komponenten, Versionen, Lizenzen und Bezugswege
 
-Stand: 30. November 2026. Status: **Rechercheergebnis mit Vorschlägen; die mit
-„Entscheidung“ markierten Punkte warten auf die Zustimmung des Herausgebers**
-(SPEC.md Abschnitt 22.1). Die gewählten Versionen und Abhängigkeiten stehen in
-[DEPENDENCIES.md](../../DEPENDENCIES.md); der zugehörige Rahmenentwurf liegt in
-[component-frame.vorschlag.json](component-frame.vorschlag.json) und besteht die
-Validierung von `internal/componentframe`. `release/component-frame.json` bleibt
-unverändert, bis die Entscheidungen gefallen sind.
+Stand: 30. November 2026. Status: **abgeschlossen; der Herausgeber hat am
+30. November 2026 allen Empfehlungen E-B1 bis E-B6 zugestimmt.** Die gewählten
+Versionen und Abhängigkeiten stehen in [DEPENDENCIES.md](../../DEPENDENCIES.md),
+der daraus abgeleitete Komponentenrahmen in
+[release/component-frame.json](../../release/component-frame.json).
 
 Nicht Teil dieses Pakets (folgt in S0 Teilpaket C): Nachweise der kritischen
 Schnittstellen (Absenderkorrektur vor DKIM, Postfachpasswortverfahren, DNS-Zähler,
 Tor-DNS, Nextcloud-Erstwechsel usw.) und die RAM-Messung für 4 GB und 2 GB.
 
-## 1. Ergebnisse, die eine Entscheidung brauchen
+## 1. Entscheidungen (angenommen: jeweils die Empfehlung)
 
 ### E-B1 Bezugsweg für Caddy
 
@@ -112,7 +110,7 @@ Debian trixie liefert Tor 0.4.9.15 über trixie-security. Das Tor-Projekt bietet
 
 **Empfehlung: Debian-Paket**, weil es ohne Zusatzquelle auskommt und Debians
 Sicherheitsteam Tor-Korrekturen in trixie einspielt. Alternative: das
-Tor-Projekt-Repository mit dem oben genannten Schlüssel. Es ist im Rahmenentwurf
+Tor-Projekt-Repository mit dem oben genannten Schlüssel. Es ist im Komponentenrahmen
 nicht enthalten.
 
 ## 2. Mailserver: Postfix und Dovecot
@@ -186,7 +184,7 @@ Verhalten in 2.4.1 wird in Teilpaket C geprüft):
   der Nextcloud-Codesignierung geprüft; `resources/codesigning/root.crt` hat den
   SHA-256-Fingerprint
   `FF038235477D48DB67DA20962958F7F9F0739B3C568AF49B7C6DAA0D9D410EA0` (gültig bis
-  2041). Im Rahmenentwurf steht er bei `nextcloud-apps`. Der Prüfadapter in S3/S4
+  2041). Im Komponentenrahmen steht er bei `nextcloud-apps`. Der Prüfadapter in S3/S4
   muss diese Art von Fingerprint (X.509 statt OpenPGP) ausdrücklich behandeln.
 - Mitgelieferte Apps in 35.0.3 (`core/shipped.json`): `twofactor_totp` (17.1.0),
   `twofactor_backupcodes`, `password_policy`, `sharebymail`, `federation`,

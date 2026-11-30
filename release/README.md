@@ -3,10 +3,10 @@
 Eingaben des Releasewerkzeugs `tools/release` (SPEC.md Abschnitt 26):
 
 - `component-frame.json` – Komponentenrahmen (SPEC.md Abschnitt 18.1), der
-  unverändert in das signierte Manifest übernommen wird. Teilstand S0: nur die
-  Debian-Quellen mit den Archivschlüsseln aus `debian-archive-keyring` 2025.1;
-  zusätzliche APT-Quellen, Nextcloud-Downloads und Komponenten folgen mit der
-  Komponentenmatrix.
+  unverändert in das signierte Manifest übernommen wird: Debian-Quellen, die
+  APT-Quellen für Caddy und Node.js, die Nextcloud-Downloads und die Komponenten
+  mit erlaubter Haupt- und Mindestversion. Herkunft aller Schlüssel in
+  `DEPENDENCIES.md`.
 - `familienwoelkchen-install.sh.in` – Vorlage des Startskripts (SPEC.md
   Abschnitt 5.8); `prepare` setzt Version, Vertrauensanker und die Größen und
   SHA256-Werte aller Nutzlastdateien ein.

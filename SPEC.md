@@ -7,8 +7,9 @@ Implementierungsstatus: S0 in Arbeit (Teilstand). Teilpaket A (Codebasis) ist um
 geprüft: Release-Schlüsselkonstante mit Konsistenzprüfung, Versionsparser, Manifestformat,
 SSHSIG-Freigabeprüfer, Komponentenrahmen, `tools/release` mit Testbuild-Trennung und Startskript
 (Beschreibung in [docs/freigabeformat.md](docs/freigabeformat.md)). Teilpaket B (Komponenten-,
-Versions- und Lizenzmatrix mit Bezugswegen) liegt als Vorschlag vor; offene Entscheidungen des
-Herausgebers in [docs/s0/teilpaket-b.md](docs/s0/teilpaket-b.md). Noch nichts auf einem vServer
+Versions- und Lizenzmatrix mit Bezugswegen) ist abgeschlossen und vom Herausgeber angenommen
+([docs/s0/teilpaket-b.md](docs/s0/teilpaket-b.md), DEPENDENCIES.md, Komponentenrahmen in
+`release/component-frame.json`). Noch nichts auf einem vServer
 geprüft; es gibt keine Freigabe.
 
 ## 0. Kernregeln
