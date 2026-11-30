@@ -20,16 +20,16 @@ v0.2 bis v0.9 lagen nur auf einem Laborserver und wurden nie veröffentlicht.
 Go-Tests u. a. für Wartezeit/Obergrenze, abgelehnte Signatur, veränderte Nutzlast,
 Übergröße, abgebrochenen Download, Wiederholung älterer Freigaben, APT-Quellen und
 -Transaktionen, Sommerzeit, osv.dev-Treffer/-Fehler.
-Laborabnahme [labor/abnahme-b.sh](labor/abnahme-b.sh): 31 von 32 Prüfungen bestanden:
+Laborabnahme [labor/abnahme-b.sh](labor/abnahme-b.sh): 32 von 32 Prüfungen bestanden:
 fremder Schlüssel und veränderte Datei abgelehnt (Höchststand unverändert, keine
 Reste), Wartezeit genau drei Tage ab erstem Sichten, echte Debian-Updates mit
 kontrolliertem Neustart und anschließendem Selbsttest, Rücknahme nach
-Fehlerinjektion (Datenbanken unverändert), Sofortupdate auf v0.2 im Terminal,
-Rückstufung verweigert, Platzmangel und Firewalländerung zurückgestellt, fremde
-Paketquelle erkannt, Lückenabgleich mit osv.dev samt Fehlerfall. Offen ist eine
-Prüfung der Terminalanzeige (erwarteter Text im Mitschnitt nicht gefunden,
-vermutlich durch die Terminalbreite gekürzt); die Anzeige selbst lief. Speicherspitze
-des Jobausführers beim Update 7 MiB (der Installer läuft als eigener Prozess).
+Fehlerinjektion (Datenbanken unverändert), Sofortupdate auf v0.2 im Terminal mit
+Fortschrittsanzeige über den Brokerneustart hinweg, Rückstufung verweigert,
+Platzmangel und Firewalländerung zurückgestellt, fremde Paketquelle erkannt,
+Lückenabgleich mit osv.dev samt Fehlerfall. Speicherspitze des Jobausführers beim
+Update 193 MiB einschließlich des Installers als Kindprozess (weiche Grenze 192 MiB,
+harte 256 MiB; S9 bestätigt das unter Referenzlast).
 
 Im Labor gefunden und behoben: Die Vorprüfung suchte SSH-Schlüssel nur bei root und
 `SUDO_USER`; unbeaufsichtigte Updates und Rücknahmen brachen deshalb ab.

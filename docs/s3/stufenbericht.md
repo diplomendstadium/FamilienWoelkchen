@@ -20,7 +20,7 @@ Pakete `job`, `platte`, `metrik`, `benachrichtigung`, `protokoll`, `betriebdb`, 
 `u2`, `luecke`, `wartungsplan`, `sicherung`; Broker- und Oberflächentests erweitert.
 
 **Laborabnahmen** (`docs/s3/labor/`, je frische Ziel-VM): A ohne Fehler (32 Prüfungen,
-7 + 20 von außen, S1-Regression 57/57), B 31 von 32 (offen: Textprüfung der Terminalanzeige), C 16 von 16.
+7 + 20 von außen, S1-Regression 57/57), B 32 von 32, C 16 von 16.
 Details in den Zwischenberichten; Protokolle lokal unter `~/.cache/fw-labor/s3/`.
 
 Abgedeckte Tests aus SPEC.md 23 (Anteil S3): T06 (beendete Live-Diagnose hinterlässt
@@ -31,8 +31,9 @@ im Updateweg), T31 (Selbsttest und Update im Terminal), T33 (ohne Zustellung), T
 
 Gemessen (cgroup-Speicher im Leerlauf): Überwachung etwa 12 MiB, Protokollauswertung
 etwa 14 MiB, Broker 16 MiB; zusammen mit Verwaltung und Caddy etwa 140 MiB, innerhalb
-des Budgets von 192 MiB (SPEC.md 20.1). Der Jobausführer läuft nur bei Bedarf
-(Spitze 7 MiB, der Installer beim Update als eigener Prozess).
+des Budgets von 192 MiB (SPEC.md 20.1). Der Jobausführer läuft nur bei Bedarf;
+beim Update erreicht er einschließlich des Installers als Kindprozess 193 MiB (weiche
+Grenze 192 MiB, harte 256 MiB).
 
 ## Abweichungen und Grenzen
 
