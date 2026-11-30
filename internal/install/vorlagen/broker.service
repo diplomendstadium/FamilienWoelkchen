@@ -13,6 +13,9 @@ Group=fw-broker
 UMask=0007
 RuntimeDirectory=familienwoelkchen
 RuntimeDirectoryMode=0750
+# Betriebsspeicher für typisierte Ereignisse (SPEC.md 8.2, 21.1).
+StateDirectory=familienwoelkchen-betrieb
+StateDirectoryMode=0700
 Restart=on-failure
 RestartSec=2
 NoNewPrivileges=yes
@@ -37,6 +40,9 @@ MemoryDenyWriteExecute=yes
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged
+# SQLite ruft als root fchown für neue Journaldateien auf; ohne Capabilities
+# kann das den Eigentümer nicht ändern (S2-Laborbefund).
+SystemCallFilter=fchown fchownat
 RestrictAddressFamilies=AF_UNIX
 CapabilityBoundingSet=
 AmbientCapabilities=

@@ -1,0 +1,5 @@
+{{define "inhalt"}}<h1>Wiederherstellungscodes</h1>
+<p class="meldung warnung"><strong>Nur jetzt sichtbar.</strong> Speichere diese zehn Codes an einem sicheren Ort, etwa im Passwortmanager oder ausgedruckt. Sie werden nicht noch einmal angezeigt.</p>
+<p>Jeder Code ersetzt einmal den Code aus der App, nie das Passwort. Neue Codes erzeugen macht alle alten ungültig.</p>
+<ol class="codes">{{range .Daten.Codes}}<li>{{.}}</li>{{end}}</ol>
+<p><a href="/">Ich habe die Codes gesichert – weiter zur Übersicht</a></p>{{end}}

@@ -1,6 +1,7 @@
 // Command familienwoelkchen ist das Programm auf dem Server: Versionsausgabe,
 // Freigabeprüfer, Vorprüfung und Installer des Basishosts, Systembroker und
-// Statusausgabe. account-reset und diagnose folgen in späteren Stufen.
+// Statusausgabe, Verwaltungsoberflächen und Root-Notfallbefehl. diagnose folgt
+// mit S3.
 package main
 
 import (
@@ -63,6 +64,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 0
 	case "status":
 		return status(stdout, stderr)
+	case "verwaltung":
+		return verwaltungCmd(args[1:], stderr)
+	case "verwaltung-konto":
+		return verwaltungKontoCmd(args[1:], stdout)
+	case "account-reset":
+		return accountReset(args[1:], stdout, stderr)
 	default:
 		usage(stderr)
 		return 2
@@ -75,7 +82,8 @@ func usage(w io.Writer) {
   familienwoelkchen verify-release --dir VERZEICHNIS
   familienwoelkchen install [--check] [--domain DOMAIN] [--ipv6 ja|nein] [weitere Optionen, siehe install --hilfe]
   familienwoelkchen install --ssh-bestaetigen
-  familienwoelkchen status`)
+  familienwoelkchen status
+  sudo familienwoelkchen account-reset admin|mail|vpn|nextcloud-hausmeister`)
 }
 
 func installCmd(args []string, stdout, stderr io.Writer) int {
@@ -96,6 +104,7 @@ func installCmd(args []string, stdout, stderr io.Writer) int {
 	fs.BoolVar(&o.NonInteractive, "nicht-interaktiv", false, "keine Rückfragen; strukturierte Statusereignisse")
 	frist := fs.Int("ssh-bestaetigungsfrist", 9, "Minuten für die Bestätigung einer Firewall-/SSH-Änderung (2 bis 30)")
 	fs.StringVar(&o.FingerprintOK, "fingerprint-bestaetigt", "", "Fingerprint des Vertrauensankers nach eigenem Abgleich (nur mit --nicht-interaktiv)")
+	fs.IntVar(&o.ZugangsdatenFD, "zugangsdaten-fd", 0, "Dateideskriptor für die einmalige Ausgabe der Initialpasswörter ohne Terminal (etwa 3 mit 3>datei)")
 	var laborFile string
 	if labor.Available {
 		fs.StringVar(&laborFile, "testlabor", "", "Laborprofil (nur Testbuild)")
@@ -130,7 +139,12 @@ func installCmd(args []string, stdout, stderr io.Writer) int {
 	o.ConfirmTimeout = time.Duration(*frist) * time.Minute
 	o.CheckOnly = *check
 	o.Out = stdout
+	o.In = os.Stdin
 	o.ForceStructured = o.NonInteractive
+	if o.ZugangsdatenFD != 0 && (o.ZugangsdatenFD < 3 || o.ZugangsdatenFD > 255) {
+		fmt.Fprintln(stderr, "--zugangsdaten-fd erwartet einen Dateideskriptor ab 3.")
+		return install.ExitUsage
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
 	return install.Run(ctx, o)
@@ -195,7 +209,7 @@ func status(stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, "Installation: UNVOLLSTÄNDIG – bitte „familienwoelkchen install“ erneut ausführen; die Vorprüfung läuft dabei erneut.")
 	}
 	fmt.Fprintf(stdout, "Domain: %s, IPv6: %v, SSH-Port: %d\n", st.Inputs.Domain, st.Inputs.UseIPv6, st.Inputs.SSHPort)
-	for _, k := range []string{"freigabe", "paketquellen", "pakete", "rohlogs", "resolver", "zeit", "dienstkonten", "broker", "netz", "https", "abschluss"} {
+	for _, k := range []string{"freigabe", "paketquellen", "pakete", "rohlogs", "resolver", "zeit", "dienstkonten", "broker", "verwaltung", "netz", "https", "zugaenge", "abschluss"} {
 		v := st.Steps[k]
 		if v == "" {
 			v = "offen"

@@ -30,6 +30,11 @@ func Load(path string) error {
 			return fmt.Errorf("Laborprofil: Netz %q: %w", n, err)
 		}
 	}
+	for _, n := range c.TunnelNetze {
+		if _, err := netip.ParsePrefix(n); err != nil {
+			return fmt.Errorf("Laborprofil: Tunnelnetz %q: %w", n, err)
+		}
+	}
 	if !strings.HasPrefix(c.ACMEVerzeichnis, "https://") {
 		return errors.New("Laborprofil: acme_verzeichnis muss https:// verwenden")
 	}

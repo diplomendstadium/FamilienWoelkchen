@@ -1,0 +1,16 @@
+# FamilienWölkchen – Socket einer Verwaltungsoberfläche (SPEC.md 5.2, 7).
+# systemd legt den Socket an; nur Caddy (Gruppe caddy) und root dürfen
+# verbinden. Der Dienst selbst hat keinen Netzwerkzugang.
+[Unit]
+Description=FamilienWölkchen Verwaltung %i (Socket)
+
+[Socket]
+ListenStream=/run/familienwoelkchen-web/%i.sock
+SocketUser=root
+SocketGroup=caddy
+SocketMode=0660
+DirectoryMode=0755
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

@@ -36,6 +36,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sshsig"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/version"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/verwaltung"
 )
 
 // Exitcodes des Installers.
@@ -67,6 +68,9 @@ type Options struct {
 	Out             io.Writer
 	In              io.Reader
 	ForceStructured bool
+	// ZugangsdatenFD ist ein ausdrücklich übergebener Dateideskriptor für die
+	// Initialpasswörter ohne interaktives Terminal (SPEC.md 7.1, 9.4).
+	ZugangsdatenFD int
 }
 
 type installer struct {
@@ -116,6 +120,13 @@ func Run(ctx context.Context, opt Options) int {
 	}
 	if releasekey.IsTestBuild() {
 		fmt.Fprintln(in.out, "*** TESTBUILD – nur für Testinstanzen, nie für den Produktivbetrieb ***")
+	}
+	if !opt.CheckOnly && (in.st == nil || in.st.Steps["zugaenge"] != "erledigt") && !in.zugangsdatenKanal() {
+		fmt.Fprintln(in.out, `Die Installation gibt am Ende einmalig die Initialpasswörter der Verwaltung aus.
+Dafür braucht sie ein interaktives Terminal (ohne --nicht-interaktiv) oder ausdrücklich
+einen Dateideskriptor: --zugangsdaten-fd 3 3>/root/zugangsdaten.txt
+Es wurde nichts verändert.`)
+		return ExitUsage
 	}
 	if !opt.CheckOnly && in.st == nil {
 		if code := in.confirmFingerprint(); code != 0 {
@@ -280,8 +291,10 @@ var installSteps = []progress.Step{
 	{Name: "Zeit über NTS", Max: 3 * time.Minute},
 	{Name: "Dienstkonten", Max: 30 * time.Second},
 	{Name: "Systembroker", Max: 30 * time.Second},
+	{Name: "Verwaltungsoberflächen", Max: time.Minute},
 	{Name: "Firewall und SSH", Max: 10 * time.Minute, WaitHint: "Hier wartet der Installer auf deine Bestätigung aus einer zweiten SSH-Verbindung."},
 	{Name: "HTTPS-Zertifikate", Max: 7 * time.Minute, WaitHint: "Let's Encrypt stellt die Zertifikate nacheinander aus; Abwarten ist sinnvoll."},
+	{Name: "Verwaltungszugänge", Max: 10 * time.Minute, WaitHint: "Hier wartet der Installer, bis du die Initialpasswörter notiert hast."},
 	{Name: "Autostart und Abschluss", Max: time.Minute},
 }
 
@@ -313,8 +326,8 @@ func (in *installer) install(ctx context.Context) int {
 	}{
 		{"freigabe", in.stepRelease}, {"paketquellen", in.stepSources}, {"pakete", in.stepPackages},
 		{"rohlogs", in.stepLogs}, {"resolver", in.stepResolver}, {"zeit", in.stepTime},
-		{"dienstkonten", in.stepAccounts}, {"broker", in.stepBroker}, {"netz", in.stepNetwork},
-		{"https", in.stepHTTPS}, {"abschluss", in.stepFinish},
+		{"dienstkonten", in.stepAccounts}, {"broker", in.stepBroker}, {"verwaltung", in.stepVerwaltung},
+		{"netz", in.stepNetwork}, {"https", in.stepHTTPS}, {"zugaenge", in.stepZugaenge}, {"abschluss", in.stepFinish},
 	}
 	for i, s := range steps {
 		in.disp.Begin(i, installSteps[i].Name)
@@ -332,7 +345,7 @@ func (in *installer) install(ctx context.Context) int {
 			return ExitStep
 		}
 	}
-	in.disp.Finish(true, "Basishost eingerichtet")
+	in.disp.Finish(true, "Basishost und Verwaltung eingerichtet")
 	in.summary()
 	return ExitOK
 }
@@ -981,7 +994,7 @@ func (in *installer) stepBroker(ctx context.Context) error {
 	// Neu starten nur bei geänderter Unit, geändertem Programm oder wenn der
 	// Dienst nicht läuft; ein früherer Fehlstart darf die Wiederholung nicht am
 	// Startlimit scheitern lassen.
-	if ch || !brokerRunsCurrent(ctx) {
+	if ch || !runsCurrent(ctx, "familienwoelkchen-broker.service") {
 		sysx.Run(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"reset-failed", "familienwoelkchen-broker.service"}, Timeout: 30 * time.Second})
 		if err := in.run(ctx, "systemctl", "restart", "familienwoelkchen-broker.service"); err != nil {
 			return err
@@ -993,25 +1006,18 @@ func (in *installer) stepBroker(ctx context.Context) error {
 	}, in.disp.Heartbeat)
 }
 
-// brokerRunsCurrent meldet, ob der Broker läuft und das installierte Programm ausführt.
-func brokerRunsCurrent(ctx context.Context) bool {
-	out, err := sysx.Output(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"show", "--property=MainPID", "--value", "familienwoelkchen-broker.service"}, Timeout: 10 * time.Second})
-	pid := strings.TrimSpace(string(out))
-	if err != nil || pid == "" || pid == "0" {
-		return false
-	}
-	exe, err1 := os.Readlink("/proc/" + pid + "/exe")
-	want, err2 := filepath.EvalSymlinks(BinLink)
-	return err1 == nil && err2 == nil && exe == want
-}
-
 // --- Schritt 10: HTTPS ---------------------------------------------------
 
 func (in *installer) caddyfile(hsts bool) ([]byte, error) {
-	names := preflight.Hostnames(in.st.Inputs.Domain, in.st.Inputs.Etherpad)
-	sites := make([]string, len(names))
-	for i, n := range names {
-		sites[i] = "https://" + n
+	d := in.st.Inputs.Domain
+	type vw struct{ Host, Dienst string }
+	var verw []vw
+	for _, x := range verwaltung.Dienste {
+		verw = append(verw, vw{x + "." + d, x})
+	}
+	platz := []string{"https://cloud." + d}
+	if in.st.Inputs.Etherpad {
+		platz = append(platz, "https://pad."+d)
 	}
 	bind := in.st.Inputs.IPv4
 	if in.st.Inputs.UseIPv6 {
@@ -1019,7 +1025,8 @@ func (in *installer) caddyfile(hsts bool) ([]byte, error) {
 	}
 	data := map[string]any{
 		"BindAddrs": bind, "Contact": in.st.Inputs.Contact, "ACMEDir": preflight.ACMEProduction, "ACMERoot": "",
-		"SiteList": strings.Join(sites, ", "), "HSTS": hsts,
+		"Startseite": "https://" + d + ", https://www." + d, "StartseiteDir": StartseiteDir,
+		"Verwaltung": verw, "Platzhalter": strings.Join(platz, ", "), "HSTS": hsts,
 	}
 	if c := labor.Active(); c != nil {
 		data["ACMEDir"] = c.ACMEVerzeichnis
@@ -1135,6 +1142,8 @@ func (in *installer) verifyHTTPS(ctx context.Context, addr netip.Addr, names []s
 
 func (in *installer) stepFinish(ctx context.Context) error {
 	units := []string{"nftables.service", "unbound.service", "chrony.service", "caddy.service", "familienwoelkchen-broker.service", "ssh.service"}
+	sockets, services := verwaltungUnits()
+	units = append(append(units, sockets...), services...)
 	if err := in.run(ctx, "systemctl", append([]string{"enable"}, units...)...); err != nil {
 		return err
 	}
@@ -1152,11 +1161,13 @@ func (in *installer) summary() {
 	s := in.st
 	w := in.out
 	fmt.Fprintln(w)
-	fmt.Fprintf(w, "FamilienWölkchen %s: sicherer Basishost eingerichtet (Stufe S1).\n", s.Version)
-	fmt.Fprintln(w, "Erreichbar mit gültigem HTTPS (Platzhalterseite, die Dienste folgen):")
-	for _, n := range preflight.Hostnames(s.Inputs.Domain, s.Inputs.Etherpad) {
-		fmt.Fprintf(w, "  https://%s/\n", n)
+	fmt.Fprintf(w, "FamilienWölkchen %s: Basishost und Verwaltung eingerichtet (Stufe S2).\n", s.Version)
+	fmt.Fprintf(w, "Startseite: https://%s/\n", s.Inputs.Domain)
+	fmt.Fprintln(w, "Verwaltung (Benutzer hausmeister, je eigenes Passwort und eigener zweiter Faktor):")
+	for _, x := range verwaltung.Dienste {
+		fmt.Fprintf(w, "  %-15s https://%s.%s/\n", verwaltung.DienstTitel[x], x, s.Inputs.Domain)
 	}
+	fmt.Fprintln(w, "Zugang verloren? Nur als root auf dem Server: sudo familienwoelkchen account-reset admin|mail|vpn")
 	fmt.Fprintf(w, "SSH: nur mit Schlüssel auf Port %d. Firewall: nur SSH und HTTPS offen.\n", s.Inputs.SSHPort)
 	if !s.SMTPOutV4 || (s.Inputs.UseIPv6 && !s.SMTPOutV6) || !s.SMTPInProven {
 		fmt.Fprintln(w, "Hinweis: Port 25 ist noch nicht in beide Richtungen nachgewiesen; Mailempfang und -versand bleiben bis dahin inaktiv.")
@@ -1167,10 +1178,17 @@ func (in *installer) summary() {
 	fmt.Fprintln(w, "Zustand prüfen: familienwoelkchen status   Vorprüfung wiederholen: familienwoelkchen install --check")
 }
 
-// checkHSTS ruft https://name/ auf addr auf und verlangt 200 und HSTS.
+// checkHSTS ruft die Startseite von name auf addr auf und verlangt 200 und
+// HSTS; die Verwaltungsoberflächen prüft sie über ihre Anmeldeseite.
 func checkHSTS(ctx context.Context, pool *x509.CertPool, addr netip.Addr, name string) error {
 	cl := hstsClient(pool, addr)
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+name+"/", nil)
+	path := "/"
+	for _, x := range verwaltung.Dienste {
+		if strings.HasPrefix(name, x+".") {
+			path = "/anmelden"
+		}
+	}
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+name+path, nil)
 	resp, err := cl.Do(req)
 	if err != nil {
 		return err

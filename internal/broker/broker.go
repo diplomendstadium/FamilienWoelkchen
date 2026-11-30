@@ -27,6 +27,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/ereignis"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 )
@@ -82,10 +83,79 @@ func noArgs(raw json.RawMessage) error {
 }
 
 // FixedUnits ist die feste Liste der Dienste, deren Zustand status.dienste meldet.
-var FixedUnits = []string{"nftables.service", "unbound.service", "chrony.service", "caddy.service", "ssh.service", "familienwoelkchen-broker.service"}
+var FixedUnits = []string{"nftables.service", "unbound.service", "chrony.service", "caddy.service", "ssh.service",
+	"familienwoelkchen-broker.service", "familienwoelkchen-verwaltung@admin.service",
+	"familienwoelkchen-verwaltung@mail.service", "familienwoelkchen-verwaltung@vpn.service"}
+
+// callerComponent ordnet Aufrufer ihrer Ereigniskomponente zu; die Komponente
+// stammt nie aus der Anfrage.
+var callerComponent = map[string]string{
+	"root": "system", "fw-admin": "admin", "fw-mail": "mail", "fw-vpn": "vpn", "fw-monitor": "system",
+}
+
+// EventPath ist der Ereignisspeicher (für Tests änderbar).
+var EventPath = ereignis.Path
+
+var (
+	evMu    sync.Mutex
+	evStore *ereignis.Store
+)
+
+func events() (*ereignis.Store, error) {
+	evMu.Lock()
+	defer evMu.Unlock()
+	if evStore != nil {
+		return evStore, nil
+	}
+	s, err := ereignis.Open(EventPath)
+	if err != nil {
+		return nil, err
+	}
+	evStore = s
+	return s, nil
+}
+
+// errForbidden lehnt Argumente ab, die der Aufrufer nicht verwenden darf.
+var errForbidden = errors.New("nicht erlaubt")
 
 // operations ist die vollständige Operationsliste dieser Stufe.
 var operations = map[string]operation{
+	"ereignis.melden": {
+		allowed: []string{"root", "fw-admin", "fw-mail", "fw-vpn", "fw-monitor"},
+		run: func(ctx context.Context, raw json.RawMessage) (any, error) {
+			var a struct {
+				Code string `json:"code"`
+			}
+			if err := strictjson.Decode(raw, 128, &a); err != nil {
+				return nil, err
+			}
+			if !ereignis.ValidCode(a.Code) {
+				return nil, errors.New("strictjson: Code hat keine gültige Form")
+			}
+			comp := callerComponent[callerFrom(ctx)]
+			if _, known := ereignis.Katalog[a.Code]; known && !ereignis.AllowedFor(a.Code, comp) {
+				return nil, errForbidden
+			}
+			st, err := events()
+			if err != nil {
+				return nil, err
+			}
+			return nil, st.Record(ctx, a.Code, comp)
+		},
+	},
+	"ereignisse.liste": {
+		allowed: []string{"root", "fw-admin", "fw-monitor"},
+		run: func(ctx context.Context, raw json.RawMessage) (any, error) {
+			if err := noArgs(raw); err != nil {
+				return nil, err
+			}
+			st, err := events()
+			if err != nil {
+				return nil, err
+			}
+			return st.List(ctx)
+		},
+	},
 	"status.dienste": {
 		allowed: []string{"root", "fw-admin", "fw-monitor"},
 		run: func(ctx context.Context, raw json.RawMessage) (any, error) {
@@ -253,9 +323,12 @@ func Dispatch(ctx context.Context, caller string, raw []byte) Response {
 	if !allowed {
 		return Response{Code: CodeForbidden, Meldung: "diese Operation ist für den Aufrufer nicht erlaubt"}
 	}
-	octx, cancel := context.WithTimeout(ctx, opTimeout)
+	octx, cancel := context.WithTimeout(context.WithValue(ctx, callerKey{}, caller), opTimeout)
 	defer cancel()
 	data, err := op.run(octx, req.Args)
+	if errors.Is(err, errForbidden) {
+		return Response{Code: CodeForbidden, Meldung: "diese Argumente sind für den Aufrufer nicht erlaubt"}
+	}
 	if err != nil {
 		var se *json.SyntaxError
 		if strings.HasPrefix(err.Error(), "strictjson") || errors.As(err, &se) {
@@ -264,6 +337,13 @@ func Dispatch(ctx context.Context, caller string, raw []byte) Response {
 		return Response{Code: CodeFailed, Meldung: "Operation fehlgeschlagen"}
 	}
 	return Response{OK: true, Code: CodeOK, Meldung: "erledigt", Daten: data}
+}
+
+type callerKey struct{}
+
+func callerFrom(ctx context.Context) string {
+	s, _ := ctx.Value(callerKey{}).(string)
+	return s
 }
 
 func writeResp(c net.Conn, r Response) {

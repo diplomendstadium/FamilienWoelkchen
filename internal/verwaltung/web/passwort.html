@@ -1,0 +1,12 @@
+{{define "inhalt"}}<h1>Neues Passwort festlegen</h1>
+<p>Das Passwort aus der Installation gilt nur für die erste Anmeldung. Lege jetzt ein eigenes fest; danach richtest du den zweiten Faktor ein. Vorher sind keine Verwaltungsaktionen möglich.</p>
+<form method="post" action="/einrichtung/passwort" class="karte">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<input type="text" name="benutzer" value="hausmeister" autocomplete="username" hidden>
+<label for="neu">Neues Passwort (mindestens 20 Zeichen)</label>
+<input type="password" id="neu" name="neu" autocomplete="new-password" required minlength="20" maxlength="1024">
+<label for="neu2">Neues Passwort wiederholen</label>
+<input type="password" id="neu2" name="neu2" autocomplete="new-password" required minlength="20" maxlength="1024">
+<p class="leise">Ein Passwortmanager und Einfügen sind ausdrücklich erlaubt. Es gibt keine Regeln zu Zeichenarten; Länge zählt.</p>
+<button type="submit">Passwort speichern</button>
+</form>{{end}}

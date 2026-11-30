@@ -58,6 +58,7 @@ type Display struct {
 	stale    bool
 	slowShow bool
 	done     bool
+	paused   bool
 	stop     chan struct{}
 	stopped  chan struct{}
 	now      func() time.Time
@@ -187,6 +188,28 @@ func (d *Display) Println(s string) {
 	d.eventLocked(map[string]any{"ereignis": "meldung", "text": s})
 }
 
+// Pause hält die Terminalanzeige an, damit ein Dialog (etwa die einmalige
+// Ausgabe von Zugangsdaten) ungestört im Terminal steht. Resume setzt fort.
+func (d *Display) Pause() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.tty && !d.paused {
+		d.paused = true
+		fmt.Fprint(d.out, "\r\033[2K")
+	}
+}
+
+// Resume setzt die angehaltene Anzeige fort.
+func (d *Display) Resume() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.paused {
+		d.paused = false
+		d.lastBeat = d.now()
+		d.drawLocked()
+	}
+}
+
 // Finish beendet die Anzeige mit Ergebnis und Gesamtdauer.
 func (d *Display) Finish(ok bool, summary string) {
 	d.mu.Lock()
@@ -244,7 +267,7 @@ func (d *Display) redraw() {
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.done {
+	if d.done || d.paused {
 		return
 	}
 	fmt.Fprint(d.out, "\r\033[2K")

@@ -1,0 +1,21 @@
+{{define "inhalt"}}<h1>{{.DienstTitel}}</h1>
+{{if eq .Dienst "admin"}}
+<h2>Dienste</h2>
+{{if .Daten.BrokerFehler}}<p class="meldung warnung">Der Systembroker ist nicht erreichbar. Der Zustand der Dienste ist deshalb unbekannt; die Anmeldung funktioniert weiter. Abhilfe: auf dem Server <code>sudo systemctl restart familienwoelkchen-broker</code>.</p>{{else}}
+<table><caption class="leise">Stand {{.Daten.Stand}} Uhr</caption>
+<thead><tr><th scope="col">Dienst</th><th scope="col">Zustand</th></tr></thead>
+<tbody>{{range .Daten.Dienste}}<tr><td>{{.Name}}</td><td><span class="zustand {{.Klasse}}">{{.Zustand}}</span></td></tr>{{end}}</tbody></table>
+<p>Installation: {{.Daten.Phase}}{{if .Daten.Version}}, Version {{.Daten.Version}}{{end}}</p>{{end}}
+<h2>Ereignisse der letzten 90 Tage</h2>
+{{if .Daten.BrokerFehler}}<p class="leise">Ohne Broker nicht abrufbar.</p>{{else if not .Daten.Ereignisse}}<p class="leise">Keine Ereignisse.</p>{{else}}
+{{range .Daten.Ereignisse}}<div class="karte">
+<p><span class="zustand {{.Klasse}}">{{.SchwereText}}</span> <strong>{{.Titel}}</strong> – {{.Komponente}}</p>
+<p>{{.Erklaerung}}</p>
+<p class="leise">Zuerst {{.Erstes}} Uhr, zuletzt {{.Letztes}} Uhr, {{.Anzahl}}-mal{{if .Behoben}}, behoben{{end}}.</p>
+<details><summary>Was tun?</summary><p>{{.Abhilfe}}</p></details>
+</div>{{end}}{{end}}
+{{else if eq .Dienst "mail"}}
+<p>Hier verwaltest du künftig Maildomains, Aliase und Postfächer. Diese Funktionen folgen mit der Entwicklungsstufe S8; bis dahin ist nur die Kontoverwaltung verfügbar.</p>
+{{else}}
+<p>Hier verwaltest du künftig WireGuard-Geräte, DNS-Filter und den Tor-Modus. Diese Funktionen folgen mit den Entwicklungsstufen S6 und S7; bis dahin ist nur die Kontoverwaltung verfügbar.</p>
+{{end}}{{end}}

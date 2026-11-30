@@ -1,6 +1,15 @@
 {
+  "github.com/boombuler/barcode": "MIT",
+  "github.com/dustin/go-humanize": "MIT",
+  "github.com/google/uuid": "BSD-3-Clause",
   "github.com/miekg/dns": "BSD-3-Clause",
+  "github.com/pquerna/otp": "Apache-2.0",
+  "github.com/remyoudompheng/bigfft": "BSD-3-Clause",
   "golang.org/x/crypto": "BSD-3-Clause",
   "golang.org/x/net": "BSD-3-Clause",
-  "golang.org/x/sys": "BSD-3-Clause"
+  "golang.org/x/sys": "BSD-3-Clause",
+  "modernc.org/libc": "BSD-3-Clause AND MIT",
+  "modernc.org/mathutil": "BSD-3-Clause",
+  "modernc.org/memory": "BSD-3-Clause",
+  "modernc.org/sqlite": "BSD-3-Clause AND blessing"
 }

@@ -29,6 +29,9 @@ type Config struct {
 	DNSVertrauensanker []string `json:"dns_vertrauensanker"`
 	// SMTPPruefziele ersetzt die SMTP-Prüfziele für Port 25 ausgehend.
 	SMTPPruefziele []string `json:"smtp_pruefziele"`
+	// TunnelNetze simuliert die internen WireGuard-Netze für das getrennte
+	// Anmeldekontingent der Verwaltung, solange es WireGuard noch nicht gibt (bis S6).
+	TunnelNetze []string `json:"tunnel_netze,omitempty"`
 }
 
 // Stubzone ist eine an Labor-Nameserver delegierte Zone.

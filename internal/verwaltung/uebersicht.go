@@ -1,0 +1,121 @@
+package verwaltung
+
+import (
+	"context"
+	"encoding/json"
+	"sort"
+	"time"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/ereignis"
+)
+
+// unitNamen übersetzt die feste Unit-Liste des Brokers.
+var unitNamen = []struct{ unit, name string }{
+	{"nftables.service", "Firewall"},
+	{"ssh.service", "SSH"},
+	{"caddy.service", "HTTPS-Frontend (Caddy)"},
+	{"unbound.service", "Lokaler Resolver (unbound)"},
+	{"chrony.service", "Zeit über NTS (chrony)"},
+	{"familienwoelkchen-broker.service", "Systembroker"},
+	{"familienwoelkchen-verwaltung@admin.service", "Adminbereich"},
+	{"familienwoelkchen-verwaltung@mail.service", "Mailverwaltung"},
+	{"familienwoelkchen-verwaltung@vpn.service", "VPN-Verwaltung"},
+}
+
+type dienstZeile struct{ Name, Zustand, Klasse string }
+
+type ereignisZeile struct {
+	Titel, Erklaerung, Abhilfe, Komponente, SchwereText, Klasse, Erstes, Letztes string
+	Anzahl                                                                       int64
+	Behoben                                                                      bool
+}
+
+type uebersichtDaten struct {
+	BrokerFehler   bool
+	Stand          string
+	Dienste        []dienstZeile
+	Phase, Version string
+	Ereignisse     []ereignisZeile
+
+	roheDienste    map[string]string
+	rohePhase      string
+	roheEreignisse []ereignis.Row
+}
+
+func zustandText(s string) (string, string) {
+	switch s {
+	case "active":
+		return "läuft", "gut"
+	case "activating", "reloading":
+		return "startet", "warn"
+	case "inactive":
+		return "gestoppt", "schlecht"
+	case "failed":
+		return "Fehler", "schlecht"
+	}
+	return "unbekannt", "warn"
+}
+
+// uebersicht holt Status und Ereignisse über den Broker (nur Adminbereich).
+// Ein Brokerausfall beeinträchtigt die Anmeldung nicht (SPEC.md 5.3).
+func (s *Server) uebersicht(ctx context.Context) uebersichtDaten {
+	var u uebersichtDaten
+	if s.cfg.Dienst != "admin" {
+		return u
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	u.Stand = zeit(s.cfg.Now())
+	decode := func(op string, v any) bool {
+		r, err := s.cfg.Broker(ctx, op, nil)
+		if err != nil || !r.OK {
+			return false
+		}
+		b, err := json.Marshal(r.Daten)
+		return err == nil && json.Unmarshal(b, v) == nil
+	}
+	if !decode("status.dienste", &u.roheDienste) {
+		u.BrokerFehler = true
+		return u
+	}
+	for _, x := range unitNamen {
+		st, ok := u.roheDienste[x.unit]
+		if !ok {
+			continue
+		}
+		t, k := zustandText(st)
+		u.Dienste = append(u.Dienste, dienstZeile{x.name, t, k})
+	}
+	var inst struct{ Phase, Version string }
+	if decode("status.installation", &inst) {
+		u.rohePhase, u.Version = inst.Phase, inst.Version
+		u.Phase = map[string]string{"fertig": "vollständig eingerichtet", "unvollstaendig": "unvollständig – Installation wiederholen"}[inst.Phase]
+		if u.Phase == "" {
+			u.Phase = "unbekannt"
+		}
+	}
+	if !decode("ereignisse.liste", &u.roheEreignisse) {
+		u.BrokerFehler = true
+		return u
+	}
+	sort.SliceStable(u.roheEreignisse, func(i, j int) bool { return u.roheEreignisse[i].Letztes > u.roheEreignisse[j].Letztes })
+	for _, e := range u.roheEreignisse {
+		code, comp := ereignis.Normalize(e.Code, e.Komponente)
+		d := ereignis.Katalog[code]
+		z := ereignisZeile{Titel: d.Titel, Erklaerung: d.Erklaerung, Abhilfe: d.Abhilfe, Komponente: ereignis.Komponenten[comp],
+			Erstes: zeit(time.Unix(e.Erstes, 0)), Letztes: zeit(time.Unix(e.Letztes, 0)), Anzahl: e.Anzahl, Behoben: e.Behoben != 0}
+		switch d.Schwere {
+		case ereignis.Hinweis:
+			z.SchwereText, z.Klasse = "Hinweis", "gut"
+		case ereignis.Warnung:
+			z.SchwereText, z.Klasse = "Warnung", "warn"
+		default:
+			z.SchwereText, z.Klasse = "Problem", "schlecht"
+		}
+		if z.Behoben {
+			z.Klasse = "gut"
+		}
+		u.Ereignisse = append(u.Ereignisse, z)
+	}
+	return u
+}

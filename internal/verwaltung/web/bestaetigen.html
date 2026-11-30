@@ -1,0 +1,12 @@
+{{define "inhalt"}}<h1>Bestätigen</h1>
+<p>Für sensible Änderungen bestätigst du noch einmal mit Passwort und Code. Die Bestätigung gilt fünf Minuten.</p>
+<form method="post" action="/bestaetigen" class="karte">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<input type="text" name="benutzer" value="hausmeister" autocomplete="username" hidden>
+<label for="passwort">Passwort</label>
+<input type="password" id="passwort" name="passwort" autocomplete="current-password" required maxlength="1024">
+<label for="code">Code aus der App oder Wiederherstellungscode</label>
+<input type="text" id="code" name="code" class="code-eingabe" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" required maxlength="64">
+<p class="leise">Ein Code, der in diesem 30-Sekunden-Fenster schon verwendet wurde, gilt nicht noch einmal; warte dann auf den nächsten.</p>
+<button type="submit">Bestätigen</button>
+</form>{{end}}

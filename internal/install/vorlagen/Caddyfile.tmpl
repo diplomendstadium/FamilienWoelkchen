@@ -25,16 +25,48 @@
 	}
 }
 
-{{.SiteList}} {
+(gemeinsam) {
 	header {
 		{{- if .HSTS}}
 		Strict-Transport-Security "max-age=31536000"
 		{{- end}}
+		-Server
+	}
+}
+
+(statisch) {
+	import gemeinsam
+	header {
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
 		Referrer-Policy "no-referrer"
-		Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
-		-Server
+		Content-Security-Policy "default-src 'none'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 	}
-	respond "FamilienWölkchen wird eingerichtet. Die Dienste folgen mit den nächsten Entwicklungsstufen." 200
+}
+
+# Startseite (SPEC.md 10.1): statische Übersicht ohne Statusdaten.
+{{.Startseite}} {
+	import statisch
+	root * {{.StartseiteDir}}
+	file_server
+}
+
+# Verwaltungsoberflächen (SPEC.md 7, 21.2): je ein eigener Dienst hinter einem
+# Unix-Socket. Caddy ersetzt X-FW-Client-IP durch die Clientadresse; diese
+# wird dort nur flüchtig für die Anmeldegrenzen verwendet.
+{{range .Verwaltung}}
+https://{{.Host}} {
+	import gemeinsam
+	request_body {
+		max_size 64KB
+	}
+	reverse_proxy unix//run/familienwoelkchen-web/{{.Dienst}}.sock {
+		header_up X-FW-Client-IP {remote_host}
+	}
+}
+{{end}}
+# Dienste späterer Stufen.
+{{.Platzhalter}} {
+	import statisch
+	respond "Dieser Dienst folgt mit den nächsten Entwicklungsstufen." 200
 }

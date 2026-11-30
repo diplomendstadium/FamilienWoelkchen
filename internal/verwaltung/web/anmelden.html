@@ -1,0 +1,10 @@
+{{define "inhalt"}}<h1>Anmelden</h1>
+<form method="post" action="/anmelden" class="karte">
+<input type="hidden" name="csrf" value="{{.Daten.CSRF}}">
+<label for="benutzer">Benutzername</label>
+<input type="text" id="benutzer" name="benutzer" value="{{.Daten.Benutzer}}" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="64">
+<label for="passwort">Passwort</label>
+<input type="password" id="passwort" name="passwort" autocomplete="current-password" required maxlength="1024">
+<button type="submit">Weiter</button>
+</form>
+<p class="leise">Passwort oder zweiten Faktor verloren? Eine Zurücksetzung über diese Seite gibt es bewusst nicht. Wer Root-Zugang zum Server hat, setzt den Zugang mit <code>sudo familienwoelkchen account-reset {{.Dienst}}</code> zurück.</p>{{end}}

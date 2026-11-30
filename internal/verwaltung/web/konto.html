@@ -1,0 +1,32 @@
+{{define "inhalt"}}<h1>Konto und Sicherheit</h1>
+<p>Benutzer: <strong>hausmeister</strong>. Dieser Zugang gilt nur für den {{.DienstTitel}}; die anderen Verwaltungsbereiche haben eigene Passwörter und Faktoren.</p>
+<div class="karte">
+<p>Zweiter Faktor: <span class="zustand gut">aktiv</span></p>
+<p>Unverbrauchte Wiederherstellungscodes: <strong>{{.Daten.Codes}} von 10</strong>{{if le .Daten.Codes 3}} <span class="zustand warn">bitte neue erzeugen</span>{{end}}</p>
+<p>{{if .Daten.Frisch}}<span class="zustand gut">Bestätigt</span> für sensible Änderungen bis {{.Daten.FrischBis}} Uhr.{{else}}Sensible Änderungen verlangen eine frische Bestätigung mit Passwort und Code. <a href="/bestaetigen">Jetzt bestätigen</a>{{end}}</p>
+</div>
+<h2>Passwort ändern</h2>
+<form method="post" action="/konto/passwort" class="karte">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<input type="text" name="benutzer" value="hausmeister" autocomplete="username" hidden>
+<label for="aktuell">Aktuelles Passwort</label>
+<input type="password" id="aktuell" name="aktuell" autocomplete="current-password" required maxlength="1024">
+<label for="neu">Neues Passwort (mindestens 20 Zeichen)</label>
+<input type="password" id="neu" name="neu" autocomplete="new-password" required minlength="20" maxlength="1024">
+<label for="neu2">Neues Passwort wiederholen</label>
+<input type="password" id="neu2" name="neu2" autocomplete="new-password" required minlength="20" maxlength="1024">
+<p class="leise">Danach sind alle anderen Sitzungen dieses Zugangs beendet.</p>
+<button type="submit">Passwort ändern</button>
+</form>
+<h2>Zweiter Faktor und Wiederherstellungscodes</h2>
+<div class="karte">
+<form method="post" action="/konto/codes-neu"><input type="hidden" name="csrf" value="{{.CSRF}}">
+<p>Zehn neue Wiederherstellungscodes erzeugen; alle bisherigen werden ungültig.</p>
+<button type="submit" class="zweit">Neue Codes erzeugen</button></form>
+<form method="post" action="/konto/faktor-ersetzen"><input type="hidden" name="csrf" value="{{.CSRF}}">
+<p>Neues Gerät oder neue App: neues Geheimnis einrichten. Der bisherige Faktor gilt, bis der neue bestätigt ist.</p>
+<button type="submit" class="zweit">Faktor ersetzen</button></form>
+<form method="post" action="/konto/faktor-entfernen"><input type="hidden" name="csrf" value="{{.CSRF}}">
+<p>Gerät verloren: bisherigen Faktor sofort entfernen. Danach musst du einen neuen einrichten, bevor weitere Verwaltungsaktionen möglich sind.</p>
+<button type="submit" class="zweit">Faktor entfernen</button></form>
+</div>{{end}}

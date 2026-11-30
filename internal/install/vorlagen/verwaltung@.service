@@ -1,0 +1,54 @@
+# FamilienWölkchen – Verwaltungsoberfläche %i (SPEC.md 5.2, 7, 16.1).
+# Eigenes Dienstkonto fw-%i, eigene Datenbank, kein Netzwerk außer dem von
+# systemd übergebenen Unix-Socket und dem Broker-Socket.
+[Unit]
+Description=FamilienWölkchen Verwaltung %i
+Requires=familienwoelkchen-verwaltung@%i.socket
+After=familienwoelkchen-verwaltung@%i.socket
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/familienwoelkchen verwaltung --dienst %i
+User=fw-%i
+Group=fw-%i
+UMask=0077
+StateDirectory=familienwoelkchen-%i
+StateDirectoryMode=0700
+LoadCredential=totp-schluessel:/etc/familienwoelkchen/geheim/totp-%i.key
+Environment=GOMEMLIMIT=96MiB
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+IPAddressDeny=any
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+DevicePolicy=closed
+MemoryHigh=96M
+MemoryMax=128M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

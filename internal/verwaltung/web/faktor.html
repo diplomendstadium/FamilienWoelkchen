@@ -1,0 +1,8 @@
+{{define "inhalt"}}<h1>Zweiter Faktor</h1>
+<form method="post" action="/anmelden/faktor" class="karte">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<label for="code">Sechsstelliger Code aus deiner Authenticator-App</label>
+<input type="text" id="code" name="code" class="code-eingabe" inputmode="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" required maxlength="64" autofocus>
+<p class="leise">Ohne Zugriff auf die App kannst du hier stattdessen einen deiner Wiederherstellungscodes eingeben. Jeder Code gilt nur einmal.</p>
+<button type="submit">Anmelden</button>
+</form>{{end}}
