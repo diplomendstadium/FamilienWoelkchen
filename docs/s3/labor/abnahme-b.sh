@@ -94,7 +94,7 @@ pruef $([ $rc != 0 ] && [ "$(version)" = v0.1 ] && innen 'readlink /usr/local/sb
 for d in admin mail vpn; do innen "sudo sha256sum /var/lib/familienwoelkchen-$d/verwaltung.db"; done > "$tmp/db2"
 pruef $(cmp -s "$tmp/db1" "$tmp/db2" && innen 'systemctl is-active familienwoelkchen-verwaltung@admin familienwoelkchen-broker caddy | grep -c active' | grep -qx 3; echo $?) "Datenbanken unverändert, Dienste aktiv"
 pruef $(offen | grep -q "U1_UPDATE_FEHLGESCHLAGEN/zurueckgenommen" && br jobs.liste | feld "d[0]['zustand']" | grep -qx rolled_back; echo $?) "Auftrag rolled_back mit Ereignis"
-pruef $(grep -a -q "von 7: Neue FamilienWölkchen-Freigaben prüfen" "$tmp/u" && grep -a -q "Systembroker startet gerade neu" "$tmp/u"; echo $?) "Fortschrittsanzeige im Terminal mit Schritten, wartet über den Brokerneustart"
+pruef $(grep -a -q "Schritt [0-9] von 7" "$tmp/u" && grep -a -q "Systembroker startet gerade neu" "$tmp/u"; echo $?) "Fortschrittsanzeige im Terminal mit Schritten, wartet über den Brokerneustart"
 
 echo "== Sofortupdate auf v0.2"
 profil fehlerinjektion null

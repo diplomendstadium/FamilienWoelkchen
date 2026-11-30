@@ -24,8 +24,8 @@ Teilpaketen: Jobautomat (21.3), Festplattenschutz (19), Minutenmetriken, Selbstt
 Fehlerübersicht und Benachrichtigungsgrundlage (16), Live-Diagnose (8.2), signierte
 U1-Updates mit Wartezeit, Wartungscheckpoint und Rücknahme, rahmengebundene
 Debian-Updates, Wartungsplan und Lückenabgleich (18), kleine verschlüsselte
-Sicherungen, Vollbackup-Erinnerung und Wiederherstellung (17). S4 beginnt nach
-Zustimmung des Herausgebers. Noch nichts auf einem vServer geprüft; es gibt keine Freigabe.
+Sicherungen, Vollbackup-Erinnerung und Wiederherstellung (17). Die Vorschläge aus S3
+sind übernommen; als Nächstes folgt S4 (Nextcloud). Noch nichts auf einem vServer geprüft; es gibt keine Freigabe.
 
 ## 0. Kernregeln
 
@@ -2413,7 +2413,13 @@ verhindert die Installation; es gibt keinen ungeprüften Ausweichweg.
 
 Koordination statt eigener Updater: apt-daily, unattended-upgrades und native
 App-Updater laufen nicht unkoordiniert, sondern werden vom Wartungsplan gesteuert,
-damit keine Konflikte mit Backup, Restore oder Speicherschutz entstehen. Nextclouds
+damit keine Konflikte mit Backup, Restore oder Speicherschutz entstehen. Die
+Installation schaltet dazu `apt-daily.timer` und `apt-daily-upgrade.timer` (über den
+`unattended-upgrades` läuft) ab; Debian-Updates kommen ausschließlich im Wartungslauf
+oder über die manuelle Sofortinstallation. Weil es damit keinen unabhängigen
+Ersatzweg gibt, meldet die Überwachung, unabhängig vom Jobausführer, ein Problem mit
+Benachrichtigung, wenn seit mehr als drei Tagen kein Debian-Updatelauf erfolgreich
+abgeschlossen wurde. Nextclouds
 Web-Updater ist deaktiviert; Aktualisierung erfolgt über den Wartungsplan mit den
 unterstützten Upstream-Werkzeugen. Nextcloud-Hauptversionen werden nicht übersprungen,
 nötige Hintergrundmigrationen werden abgewartet.
@@ -2435,7 +2441,10 @@ Ein einzelner persistenter Wartungsplan in Europe/Berlin für U1 und U2. Keine
 parallelen Paket-, Appupdate-, Restore-, Backup- oder widersprüchlichen
 Speichereingriffe. Globale Sperre und nach Absturz wiederherstellbarer Jobstatus.
 Verpassten Lauf zu einem sicheren Zeitpunkt nachholen; Sommerzeit darf keinen
-doppelten Lauf erzeugen. Die Uhrzeit ist grafisch änderbar.
+doppelten Lauf erzeugen. Die Uhrzeit ist grafisch änderbar. Der erste Wartungslauf
+findet am Tag nach der Erstinstallation statt, weil die Installation gerade die
+aktuelle Freigabe und aktuelle Pakete eingerichtet hat; während einer Installation,
+Wiederholung oder eines Updates plant der Wartungsplan nichts.
 
 Reihenfolge:
 
@@ -2454,6 +2463,14 @@ Reihenfolge:
 6. Nach vorgenommenen Updates, die es erfordern, einmal kontrolliert neu starten;
    kein Leerlaufneustart.
 7. Nach Boot Sicherheitsgrenzen, Dienste und Datenzustände erneut prüfen.
+
+Ein U1-Update, das die Firewall- oder SSH-Konfiguration ändern würde, wird nicht
+unbeaufsichtigt installiert: Der Installer der neuen Freigabe erkennt das vor jeder
+Änderung, das Update wird zurückgestellt und gemeldet, und der Betreiber installiert
+es im Terminal mit der Bestätigung aus einer zweiten SSH-Verbindung (Abschnitt 9.4).
+Eine Freigabe, deren Installation fehlschlug und zurückgenommen wurde, versucht der
+automatische Wartungslauf nicht erneut; eine höhere Freigabe oder die manuelle
+Sofortinstallation versucht es wieder.
 
 Bei Fehler keine Erfolgsmeldung und kein Reboot mitten in einem defekten
 Paket-/Migrationszustand. Nur wo nachgewiesen möglich den Checkpoint konsistent
@@ -2529,7 +2546,10 @@ Eine Komponente ohne weitere Schreibquelle muss nicht nur wegen ihres Namens
 abgeschaltet werden. Die Prüfung folgt tatsächlichen Schreibquellen. Ein kleiner
 fester ausschließlich für Betriebsmeldungen reservierter Bereich darf nicht für
 Nutzdaten freigegeben werden. Inodenmangel und ENOSPC müssen denselben sicheren
-Pfad auslösen, auch wenn der Bytewert noch groß aussieht.
+Pfad auslösen, auch wenn der Bytewert noch groß aussieht. Schwellen der freien Inoden:
+D1 unter 100 000, D2 unter 75 000, D3 unter 50 000, D4 unter 25 000; es gilt jeweils
+die strengere der beiden Stufen aus Platz und Inoden. Ein gemeldeter Schreibfehler
+„kein Platz“ (ENOSPC) führt sofort zu D4.
 
 Keine Löschung von Nextcloud-Dateien, nicht abgelaufenen Pads, angenommenen
 Mails oder noch gültigen Backups zur bloßen Platzgewinnung. Sicher entbehrlich
@@ -2538,8 +2558,8 @@ Installationsdownloads und nach aktiver Umschaltung nicht mehr benötigte alte
 Filterartefakte. Backupfristen und letzte gültige Filter dürfen nicht versehentlich
 als „Cache“ umgangen werden.
 
-Rückkehr mit Hysterese: Schwelle einer weniger strengen Stufe plus 512 MiB muss
-mindestens fünf Minuten stabil überschritten sein. Dienste dann einzeln prüfen
+Rückkehr mit Hysterese: Schwelle einer weniger strengen Stufe plus 512 MiB
+(bei Inoden plus 12 500) muss mindestens fünf Minuten stabil überschritten sein. Dienste dann einzeln prüfen
 und freigeben. Nach D4 vor Wiederaufnahme Datenbank-/Dateisystemzustand und Jobs
 prüfen; kein unkontrollierter gleichzeitiger Neustart aller Schreiber. Nach Reboot
 zuerst gemessenen Schutzzustand herstellen und erst danach öffentliche Schreibzugriffe erlauben.

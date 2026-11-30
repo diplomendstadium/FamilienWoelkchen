@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/benachrichtigung"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/ereignis"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/metrik"
@@ -168,6 +169,34 @@ func platteDaten() map[string]any {
 	}
 }
 
+// U2Frist ist die Zeit ohne erfolgreichen Debian-Updatelauf, nach der die
+// Überwachung ein Problem meldet (SPEC.md 18.3).
+const U2Frist = 72 * time.Hour
+
+// u2Ueberfaellig prüft unabhängig vom Jobausführer, ob Debian-Updates
+// regelmäßig erfolgreich laufen. Ohne bisherigen Erfolg zählt die Frist ab
+// dem ersten Aufruf nach der Installation.
+func u2Ueberfaellig(ctx context.Context, st *ereignis.Store) {
+	db := st.DB()
+	now := Now()
+	ref, _ := strconv.ParseInt(betriebdb.Einstellung(ctx, db, "u2.letzter_erfolg", "0"), 10, 64)
+	if ref == 0 {
+		seit, _ := strconv.ParseInt(betriebdb.Einstellung(ctx, db, "u2.ueberwachung_seit", "0"), 10, 64)
+		if seit == 0 {
+			betriebdb.SetzeEinstellung(ctx, db, "u2.ueberwachung_seit", strconv.FormatInt(now.Unix(), 10), now)
+			seit = now.Unix()
+		}
+		ref = seit
+	}
+	if now.Sub(time.Unix(ref, 0)) > U2Frist {
+		if offen, _ := st.Offen(ctx, "U2_UPDATES_UEBERFAELLIG"); len(offen) == 0 {
+			st.RecordParam(ctx, "U2_UPDATES_UEBERFAELLIG", "system", "")
+		}
+		return
+	}
+	st.ResolveParam(ctx, "U2_UPDATES_UEBERFAELLIG", "system", "")
+}
+
 func diagnoseDaten() map[string]any {
 	diMu.Lock()
 	defer diMu.Unlock()
@@ -271,6 +300,7 @@ func init() {
 				if err != nil {
 					return nil, err
 				}
+				u2Ueberfaellig(ctx, st)
 				aus := []string{}
 				for _, u := range FixedUnits {
 					p := unitParam[u]

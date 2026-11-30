@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/platte"
 )
 
@@ -98,6 +100,24 @@ func TestBetriebAblauf(t *testing.T) {
 	if r := call(t, "fw-monitor", "dienste.pruefen", nil); !r.OK {
 		t.Fatal(r)
 	}
+	// Debian-Updates: nach mehr als drei Tagen ohne erfolgreichen Lauf ein Problem,
+	// nach einem erfolgreichen Lauf wieder behoben.
+	start := *now
+	*now = start.Add(73 * time.Hour)
+	call(t, "fw-monitor", "dienste.pruefen", nil)
+	call(t, "fw-monitor", "dienste.pruefen", nil)
+	ev0 := call(t, "fw-admin", "ereignisse.liste", nil)
+	b0, _ := json.Marshal(ev0.Daten)
+	if !strings.Contains(string(b0), `"U2_UPDATES_UEBERFAELLIG"`) {
+		t.Fatalf("%s", b0)
+	}
+	st0, _ := events()
+	betriebdb.SetzeEinstellung(context.Background(), st0.DB(), "u2.letzter_erfolg", fmt.Sprint(now.Unix()), *now)
+	call(t, "fw-monitor", "dienste.pruefen", nil)
+	if o, _ := st0.Offen(context.Background(), "U2_UPDATES_UEBERFAELLIG"); len(o) != 0 {
+		t.Fatal("nach erfolgreichem Lauf weiter offen")
+	}
+	*now = start
 	// Platte: D0, dann knapp → D2 mit Ereignis.
 	if r := call(t, "fw-monitor", "platte.pruefen", nil); !r.OK || r.Daten.(map[string]any)["stufe"] != "D0" {
 		t.Fatal(r)

@@ -180,8 +180,9 @@ etwas schief, kehrt er auf den vorherigen Stand zurück. Debian-Updates installi
 im selben Lauf ohne Wartezeit, aber nur aus den erlaubten Paketquellen. Ändert ein
 Update die Firewall oder SSH, installiert er es nicht unbeaufsichtigt; dann im
 Terminal `sudo familienwoelkchen install --release-dir PFAD` ausführen und wie bei der
-Installation aus einer zweiten SSH-Verbindung bestätigen. Sofort installieren kannst
-du im Adminbereich unter „Updates“ oder mit:
+Installation aus einer zweiten SSH-Verbindung bestätigen. Lief drei Tage lang kein Debian-Update erfolgreich durch,
+meldet der Server das als Problem. Sofort installieren kannst du im Adminbereich unter
+„Updates“ oder mit:
 
 ```bash
 sudo familienwoelkchen update

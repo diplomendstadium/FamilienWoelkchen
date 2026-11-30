@@ -51,6 +51,12 @@ Firewall-/SSH-Änderung nur manuell (18.4), **V-B2** zurückgenommene Version ni
 täglich erneut (18.4), **V-B3** apt-daily/unattended-upgrades abgeschaltet (18.3),
 **V-B4** erster Wartungslauf am Folgetag (18.4). Empfehlung jeweils: so aufnehmen.
 
+**Entscheidung des Herausgebers (1. Dezember 2026):** V-A1 und V-B1 bis V-B4 wie
+empfohlen angenommen, zu V-B3 zusätzlich die Absicherung „Problem mit Benachrichtigung,
+wenn seit mehr als drei Tagen kein Debian-Updatelauf erfolgreich war“ (geprüft von der
+Überwachung über den Broker, unabhängig vom Jobausführer). Eingearbeitet in SPEC.md
+18.3, 18.4 und 19.2 sowie README Teil 2; die Absicherung ist umgesetzt und getestet.
+
 ## Plan für S4 – Nextcloud
 
 Laut SPEC.md 22.2: Konten, Notes, TOTP-Pflicht, Freigaberegeln, Föderation aus, kein

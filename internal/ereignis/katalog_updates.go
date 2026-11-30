@@ -67,6 +67,12 @@ var katalogUpdates = map[string]Def{
 		Erklaerung: "Die Paketverwaltung konnte die Updates nicht authentifizieren oder nicht anwenden.",
 		Abhilfe:    "Im Terminal „sudo apt-get update“ ausführen und die Meldung lesen; danach „sudo familienwoelkchen update“.",
 	},
+	"U2_UPDATES_UEBERFAELLIG": {
+		Schwere: Problem, Komponenten: []string{"system"}, Art: "update",
+		Titel:      "Seit mehr als drei Tagen keine Debian-Updates",
+		Erklaerung: "Seit mehr als drei Tagen hat kein Wartungslauf die Debian-Updates erfolgreich geprüft und installiert. Sicherheitsupdates kommen nur über diesen Lauf.",
+		Abhilfe:    "Im Adminbereich unter „Updates“ den letzten Lauf ansehen und „Jetzt prüfen und installieren“ wählen oder im Terminal „sudo familienwoelkchen update“ ausführen. Scheitert das, „sudo systemctl status familienwoelkchen-jobs.timer“ prüfen.",
+	},
 	"U2_NEUSTART": {
 		Schwere: Hinweis, Komponenten: []string{"system"},
 		Titel:      "Server nach Updates neu gestartet",

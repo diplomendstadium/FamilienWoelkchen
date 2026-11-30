@@ -42,7 +42,10 @@ Im Labor gefunden und behoben: Die Vorprüfung suchte SSH-Schlüssel nur bei roo
 - Die Rücknahme stellt Programm, Datenbanken und Vorlagen der alten Version wieder
   her; von einer neuen Version zusätzlich angelegte Units bleiben stehen.
 
-## Vorschläge (brauchen Zustimmung)
+## Vorschläge
+
+Am 1. Dezember 2026 alle angenommen und in SPEC.md 18.3 und 18.4 eingearbeitet; zu
+V-B3 zusätzlich die Drei-Tage-Absicherung (Ereignis `U2_UPDATES_UEBERFAELLIG`).
 
 **V-B1 Updates mit Firewall- oder SSH-Änderung (SPEC.md 18.4).** Sie werden nicht
 unbeaufsichtigt installiert, sondern zurückgestellt und gemeldet; der Betreiber

@@ -292,6 +292,10 @@ func wartungAusfuehren(ctx context.Context, l *laufzeit, j job.Job, sofort bool,
 		l.ev.Resolve(ctx, "U2_UPDATE_ZURUECKGESTELLT", "system")
 		l.ev.Resolve(ctx, "U2_UPDATE_FEHLGESCHLAGEN", "system")
 	}
+	if e.U2.Zustand == "keine" || e.U2.Zustand == "installiert" {
+		// Erfolgreicher Debian-Lauf: Grundlage der Drei-Tage-Überwachung (SPEC.md 18.3).
+		betriebdb.SetzeEinstellung(ctx, l.db, "u2.letzter_erfolg", strconv.FormatInt(time.Now().Unix(), 10), time.Now())
+	}
 	if b, err := json.Marshal(e.U2); err == nil {
 		betriebdb.SetzeEinstellung(ctx, l.db, keyU2Letzter, fmt.Sprintf(`{"zeit":%d,"ergebnis":%s}`, time.Now().Unix(), b), time.Now())
 	}

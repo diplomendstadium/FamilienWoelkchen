@@ -37,6 +37,7 @@ Dienstausfälle wurden während der Installation gemeldet.
 
 ## Vorschlag (braucht Zustimmung)
 
-**V-A1 Inodenschwellen (SPEC.md 19.2 nennt keine Werte).** D1 unter 100 000, D2 unter
+**V-A1 Inodenschwellen (SPEC.md 19.2 nennt keine Werte)** – am 1. Dezember 2026
+angenommen und in 19.2 eingearbeitet. D1 unter 100 000, D2 unter
 75 000, D3 unter 50 000, D4 unter 25 000 freien Inoden; Rückkehr mit Zuschlag 12 500.
 Die Vorprüfung verlangt 500 000. **Empfehlung:** so in 19.2 aufnehmen.
