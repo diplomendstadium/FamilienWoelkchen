@@ -1,4 +1,4 @@
-# Freigabeformat und Releasewerkzeug (Implementierungsstand S0)
+# Freigabeformat und Releasewerkzeug (Implementierungsstand S1)
 
 Diese Datei beschreibt das in S0 umgesetzte Format einer FamilienWölkchen-Freigabe
 und die Prüfwege. Verbindlich bleibt SPEC.md (Abschnitte 5.5 bis 5.8, 18.1, 26).
@@ -62,6 +62,20 @@ Produkt, Version, Commit, Build-Art, Vertrauensanker mit Fingerprint und Go-Vers
 Ein Releasearchiv darf ausschließlich den Release-Schlüssel und keine
 Testbuild-Markierung enthalten.
 
+## Startskript
+
+| Aufruf (als root) | Wirkung |
+|---|---|
+| `sh familienwoelkchen-install.sh --nur-pruefen` | prüft nur Größe und SHA256 aller Dateien gegen die eingebetteten Werte |
+| `sh familienwoelkchen-install.sh --vorpruefung --domain D [Optionen]` | Dateiprüfung, danach `familienwoelkchen install --check` (Vorprüfung ohne dauerhafte Änderung) |
+| `sh familienwoelkchen-install.sh --domain D [Optionen]` | Dateiprüfung, danach Vorprüfung und Installation |
+
+Das Skript kopiert die Nutzlast, sich selbst, `release.json` und `release.json.sig` in
+einen privaten Stagingbereich (`mktemp -d`, umask 077) und prüft jede Nutzlastdatei
+gegen Größe und SHA256. Seinen eigenen Hash kann es nicht enthalten; die Kopie prüft
+der Installer gegen das signierte Manifest. Optionen nach `--vorpruefung` bzw. die
+Optionen der Installation reicht es unverändert an `familienwoelkchen install` weiter.
+
 ## Prüfreihenfolge der Instanz (`internal/releaseverify`)
 
 1. Größengrenzen (Manifest 256 KiB, Signatur 16 KiB).
@@ -75,7 +89,11 @@ Testbuild-Markierung enthalten.
 6. Programmarchiv und Startskript als Daten auf genau den Vertrauensanker prüfen.
 
 Erst danach darf etwas entpackt, installiert oder migriert werden. Der Prüfer
-schreibt keinen Zustand; das Übernehmen des Versionshöchststands folgt in S3.
+schreibt keinen Zustand. Der Installer (S1) speichert installierte Version und
+Manifesthash in `/var/lib/familienwoelkchen/installation.json` und übergibt sie bei
+jeder Wiederholung: Akzeptiert wird dann nur genau die installierte Freigabe
+(Rückstufung, gleiche Version mit anderem Manifest und andere Versionen werden
+abgewiesen). Der transaktionssichere Versionshöchststand für U1 folgt in S3.
 
 ## Releasewerkzeug `tools/release`
 

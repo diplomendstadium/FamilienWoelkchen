@@ -1,8 +1,7 @@
 # Abhängigkeiten von FamilienWölkchen
 
-Stand: 30. November 2026. Teilstand S0: Teilpaket A (Codebasis) umgesetzt,
-Teilpaket B (Komponenten-, Versions- und Lizenzmatrix) erstellt und vom
-Herausgeber angenommen.
+Stand: 30. November 2026. S0 abgeschlossen; S1 (sicherer Basishost) umgesetzt und
+in lokalen VMs geprüft, Stufenbericht in [docs/s1/stufenbericht.md](docs/s1/stufenbericht.md).
 Diese Liste erfasst jede direkte und transitive Abhängigkeit mit genauer Version,
 Zweck, Herkunft und SPDX-Lizenz (SPEC.md Abschnitt 5.4). Die maschinenlesbare
 Fassung ist die `sbom.json` jeder Freigabe; `release/go-licenses.json` ordnet jedem
@@ -17,7 +16,7 @@ Die Auswahl beruht auf der Recherche in
 
 | Programm | Bestandteile | Gesamtlizenz | Status |
 |---|---|---|---|
-| `familienwoelkchen` (Programmarchiv) | eigener Code, Go-Standardbibliothek | MIT (eigener Code); Go-Standardbibliothek BSD-3-Clause | umgesetzt |
+| `familienwoelkchen` (Programmarchiv) | eigener Code, Go-Standardbibliothek, `miekg/dns`, `golang.org/x/crypto`, `golang.org/x/net`, `golang.org/x/sys`; eingebettet der öffentliche Signaturschlüssel der Caddy-APT-Quelle (Daten) | MIT (eigener Code); alle einkompilierten Module BSD-3-Clause und damit verträglich | umgesetzt |
 | `familienwoelkchen-install.sh` (Startskript) | eigener Code | MIT | umgesetzt |
 | DNS-Filterdienst (eigenes Go-Programm oder Teil des Programmarchivs) | eigener Code, dnsproxy (Apache-2.0), urlfilter (GPL-3.0) | GPL-3.0 für das Programm, das urlfilter einkompiliert | gewählt; Zuschnitt in S6 |
 | Mail-Milter (Absenderkorrektur, DKIM, SPF, DMARC) | eigener Code, go-milter (BSD-2-Clause), go-msgauth (MIT), spf (MIT) | MIT | gewählt |
@@ -25,12 +24,20 @@ Die Auswahl beruht auf der Recherche in
 
 ## Einkompilierte Go-Module
 
-Umgesetzt: keine. Die eigenen Programme verwenden derzeit ausschließlich die
-Go-Standardbibliothek.
+Umgesetzt (in `familienwoelkchen` einkompiliert; Prüfsummen in `go.sum`, Lizenzzuordnung
+in `release/go-licenses.json`, maschinenlesbar in der `sbom.json` jeder Freigabe):
 
 | Modul | Version | Zweck | Herkunft | SPDX-Lizenz |
 |---|---|---|---|---|
-| Go-Standardbibliothek (`stdlib`) | 1.24.4 | Laufzeit, JSON, tar/gzip, SHA-256 | https://go.dev/ , Debian-Paket `golang-1.24` | BSD-3-Clause |
+| Go-Standardbibliothek (`stdlib`) | 1.27.4 | Laufzeit, JSON, tar/gzip, TLS, SHA-256 | https://go.dev/ (offizielle Toolchain, E-B5) | BSD-3-Clause |
+| `github.com/miekg/dns` | v1.1.72 | DNS-Nachrichten der Vorprüfung (A/AAAA/CNAME, CAA, PTR, DNSSEC-Status) | https://proxy.golang.org/ | BSD-3-Clause |
+| `golang.org/x/crypto` | v0.59.0 | ACME-Client (`acme`) für den TLS-ALPN-01-Nachweis der Vorprüfung | https://proxy.golang.org/ | BSD-3-Clause |
+| `golang.org/x/net` | v0.63.0 | von `miekg/dns` genutzt (IPv4/IPv6-Socketoptionen) | https://proxy.golang.org/ | BSD-3-Clause |
+| `golang.org/x/sys` | v0.50.0 | Terminal, `statfs`/`fallocate`, Systemaufrufe | https://proxy.golang.org/ | BSD-3-Clause |
+
+Nur beim Bauen aufgelöst, nicht einkompiliert (indirekte Anforderungen von
+`miekg/dns`): `golang.org/x/mod` v0.31.0, `golang.org/x/sync` v0.19.0,
+`golang.org/x/tools` v0.40.0 (alle BSD-3-Clause).
 
 Gewählt, noch nicht eingebunden (Herkunft jeweils https://proxy.golang.org/; exakte transitive Stände
 folgen mit `go.sum` beim Einbinden):
@@ -39,20 +46,19 @@ folgen mit `go.sum` beim Einbinden):
 |---|---|---|---|
 | `github.com/AdguardTeam/dnsproxy` | v0.86.0 | DNS-Weiterleitung, DoH/DoT, Cache | Apache-2.0 |
 | `github.com/AdguardTeam/urlfilter` | v0.23.4 | Parser der Filterlisten (Abgleich in eigener kompakter Tabelle) | GPL-3.0 |
-| `github.com/miekg/dns` | v1.1.72 (über dnsproxy) | DNS-Nachrichten | BSD-3-Clause |
 | `filippo.io/age` | v1.3.2 | Sicherungsverschlüsselung | BSD-3-Clause |
 | `golang.zx2c4.com/wireguard/wgctrl` | v0.0.0-20241231184526-a9ab2273dd10 | WireGuard-Steuerung | MIT |
 | `modernc.org/sqlite` | v1.63.0 | Datenbanken eigener Dienste | BSD-3-Clause |
 | `github.com/pquerna/otp` | v1.5.0 | TOTP (RFC 6238) | Apache-2.0 |
-| `golang.org/x/crypto` | v0.59.0 | Argon2id | BSD-3-Clause |
-| `golang.org/x/net` | v0.63.0 | IDNA | BSD-3-Clause |
+| `golang.org/x/crypto` | v0.59.0 (bereits eingebunden) | zusätzlich Argon2id | BSD-3-Clause |
+| `golang.org/x/net` | v0.63.0 (bereits eingebunden) | zusätzlich IDNA | BSD-3-Clause |
 | `github.com/emersion/go-milter` | v0.5.0 | Milter-Protokoll | BSD-2-Clause |
 | `github.com/emersion/go-msgauth` | v0.7.1 | DKIM, DMARC, Authentication-Results | MIT |
 | `blitiri.com.ar/go/spf` | v1.6.0 | SPF | MIT |
 
-Diese Module verlangen Go 1.26 oder neuer. Gewählt ist die offizielle Toolchain
-go1.27.4 (docs/s0/teilpaket-b.md, E-B5); `go.mod` wird mit dem ersten
-eingebundenen Modul umgestellt.
+Diese Module verlangen Go 1.26 oder neuer. `go.mod` verlangt `go 1.26.0` und pinnt die
+offizielle Toolchain `go1.27.4` (docs/s0/teilpaket-b.md, E-B5); `tools/test`,
+`tools/release` und der Releasebuild verwenden genau diese Toolchain.
 
 ## Externe Komponenten auf dem Server
 
@@ -60,6 +66,9 @@ Versionen: Stand in den erlaubten Quellen am 30. November 2026. „Rahmen“ nen
 erlaubte Hauptversion und Mindestversion im Komponentenrahmen.
 
 ### Aus Debian (U2, APT-Archivsignatur)
+
+Seit S1 installiert der Installer `nftables`, `unbound`, `dns-root-data` und `chrony`
+(dazu `caddy` aus der Caddy-Quelle unten); die übrigen folgen mit ihren Stufen.
 
 | Komponente (Pakete) | Version | Zweck | Rahmen | SPDX-Lizenz laut Debian-`copyright` |
 |---|---|---|---|---|
@@ -130,7 +139,7 @@ Debian-Pakete über APT aus trixie bezogen (U2, SPEC.md Abschnitt 18.3). Ihre Li
 
 | Werkzeug | Geprüfte Version | Zweck | SPDX-Lizenz |
 |---|---|---|---|
-| Go (`golang-go` aus Debian trixie) | go1.24.4 | reproduzierbarer Build | BSD-3-Clause |
+| Go (offizielle Toolchain über `GOTOOLCHAIN`, Prüfsummendatenbank) | go1.27.4 | reproduzierbarer Build | BSD-3-Clause |
 | OpenSSH (`ssh-keygen`) | OpenSSH_10.0p2 Debian-7+deb13u4 | Signieren und Prüfen (SSHSIG) | SSH-OpenSSH und BSD-artige Lizenzen |
 | Git | 2.47.3 | Quellarchiv, signierter Tag | GPL-2.0-only |
 | GitHub CLI `gh` | beim Herausgeber zu ergänzen | Draft-Upload und `verify-published` | MIT |
@@ -145,7 +154,7 @@ Tabellen oben sowie die Komponenten mit erlaubter Hauptversion und Mindestversio
 | Quelle | Kennung im Rahmen | Signaturschlüssel | Herkunft der Fingerprints |
 |---|---|---|---|
 | Debian trixie, trixie-updates, trixie-security | `debian` | `04B54C3CDCA79751B16BC6B5225629DF75B188BD` (Automatic Signing Key 13/trixie), `5E04A1E3223A19A20706E20F9904613D4CCE68C6` (Security Archive Automatic Signing Key 13/trixie), `41587F7DB8C774BCCF131416762F67A0B2C39DE4` (Stable Release Key 13/trixie) | Paket `debian-archive-keyring` 2025.1 auf Debian 13, ausgelesen mit `gpg --show-keys` am 30. November 2026 |
-| Caddy-APT-Quelle | `caddy` | `65760C51EDEA2017CEA2CA15155B6D79CA56EA34` | https://dl.cloudsmith.io/public/caddy/stable/gpg.key am 30. November 2026; `InRelease` mit `gpgv` geprüft |
+| Caddy-APT-Quelle | `caddy` | `65760C51EDEA2017CEA2CA15155B6D79CA56EA34` | https://dl.cloudsmith.io/public/caddy/stable/gpg.key am 30. November 2026; `InRelease` mit `gpgv` geprüft; der öffentliche Schlüssel ist seit S1 im signierten Programm eingebettet (`internal/install/vorlagen/caddy-archive-keyring.asc`), ein Test prüft seinen Fingerprint gegen den Rahmen |
 | NodeSource-APT-Quelle (Node 26) | `nodesource` | `6F71F525282841EEDAF851B42F59B5F99B1BE0B4` | https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key am 30. November 2026; `InRelease` mit `gpgv` geprüft |
 | Nextcloud-Server | `nextcloud-server` | `28806A878AE423A28372792ED75899B9A724937A` (OpenPGP) | https://nextcloud.com/nextcloud.asc am 30. November 2026; Aussteller der Signatur von 35.0.3 |
 | Nextcloud-Apps | `nextcloud-apps` | `FF038235477D48DB67DA20962958F7F9F0739B3C568AF49B7C6DAA0D9D410EA0` (SHA-256 des X.509-Wurzelzertifikats) | `resources/codesigning/root.crt` im Nextcloud-Tag v35.0.3 |

@@ -58,12 +58,17 @@ Spam wird schon beim Empfang abgewiesen; was diese Prüfung besteht, landet im
 Posteingang, einen Spamordner gibt es nicht. Ein vollständiger Schutz vor
 Werbung, Tauschbörsen oder Spam ist ebenfalls nicht möglich.
 
-**Stand der Entwicklung:** Es gibt noch keine fertige Software. Fertig sind erste
-Grundbausteine für sichere Updates: die Prüfung, dass eine neue Version wirklich vom
-Herausgeber stammt, und das Werkzeug, mit dem er Versionen vorbereitet. Außerdem ist
-in einer Testumgebung geprüft, dass die geplanten Bausteine zusammenpassen und
-auf einem Server mit 4 GB, voraussichtlich auch mit 2 GB Arbeitsspeicher laufen. Der
-vollständige Plan steht in [SPEC.md](SPEC.md). Die erste Version wird v0.1 heißen.
+**Stand der Entwicklung:** Es gibt noch keine fertige Software. Fertig sind die
+Grundbausteine für sichere Updates (die Prüfung, dass eine neue Version wirklich vom
+Herausgeber stammt) und der sichere Grundaufbau des Servers: Die Installation prüft
+zuerst alle Voraussetzungen, ohne etwas zu verändern, und bricht mit einer
+verständlichen Erklärung ab, wenn etwas fehlt. Danach richtet sie Firewall,
+verschlüsselte Webadressen, sichere Zeit und eine eigene Namensauflösung ein, schreibt
+keine Protokolle mit Besucherdaten und schützt sich davor, dass du dich beim
+Einrichten aus deinem Server aussperrst. Das ist bisher nur in einer Testumgebung auf
+dem Entwicklungsrechner geprüft. Die eigentlichen Dienste wie Dateiablage, E-Mail und
+VPN folgen in den nächsten Schritten. Der vollständige Plan steht in
+[SPEC.md](SPEC.md). Die erste Version wird v0.1 heißen.
 
 ## Teil 2: Für Betreiber – Installation und Nutzung
 

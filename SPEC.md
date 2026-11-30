@@ -3,19 +3,18 @@
 Geplante erste Softwareversion: **v0.1**. Stand: 30. November 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
-Implementierungsstatus: S0 abgeschlossen; Stufenbericht in
-[docs/s0/stufenbericht.md](docs/s0/stufenbericht.md), offen ist nur die Produktfrage F1
-(Abschnitt 16.3). Teilpaket A (Codebasis) ist umgesetzt und lokal geprüft:
-Release-Schlüsselkonstante mit Konsistenzprüfung, Versionsparser, Manifestformat,
-SSHSIG-Freigabeprüfer, Komponentenrahmen, `tools/release` mit Testbuild-Trennung und
-Startskript (Beschreibung in [docs/freigabeformat.md](docs/freigabeformat.md)).
-Teilpaket B (Komponenten-, Versions- und Lizenzmatrix mit Bezugswegen) und Teilpaket C
-(Nachweise der kritischen Schnittstellen, RAM-Messung für 4 GB und 2 GB, hartes
-Plattenbudget, in einer lokalen Labor-VM) sind abgeschlossen und vom Herausgeber
-angenommen ([docs/s0/teilpaket-b.md](docs/s0/teilpaket-b.md),
-[docs/s0/teilpaket-c.md](docs/s0/teilpaket-c.md), DEPENDENCIES.md, Komponentenrahmen
-in `release/component-frame.json`). S1 beginnt nach Zustimmung des Herausgebers.
-Noch nichts auf einem vServer geprüft; es gibt keine Freigabe.
+Implementierungsstatus: S0 abgeschlossen ([docs/s0/stufenbericht.md](docs/s0/stufenbericht.md)).
+S1 (sicherer Basishost) ist umgesetzt und in lokalen VMs mit Testbuilds geprüft;
+Stufenbericht mit Nachweisen und Vorschlägen in [docs/s1/stufenbericht.md](docs/s1/stufenbericht.md).
+Umgesetzt sind die verbindliche Vorprüfung (Abschnitte 9.1 bis 9.3, ohne dauerhafte
+Änderung in einer temporären Prüfumgebung), das Startskript, der wiederholbare
+Installer mit Fortschrittsanzeige (9.4 bis 9.6), SSH nur mit Schlüssel, Firewall,
+HTTPS über TLS-ALPN-01 mit HSTS, unbound mit DNSSEC und chrony mit NTS (6.1),
+Dienstkonten, der Systembroker mit fester Operationsliste, die Rohlogvermeidung
+(8.2) und der Autostart. Beschreibung von Freigabeformat und Startskript in
+[docs/freigabeformat.md](docs/freigabeformat.md), Dienstkonten und Rechte in
+[docs/s1/dienstkonten.md](docs/s1/dienstkonten.md). S2 beginnt nach Zustimmung des
+Herausgebers. Noch nichts auf einem vServer geprüft; es gibt keine Freigabe.
 
 ## 0. Kernregeln
 
@@ -2100,9 +2099,15 @@ Als Kandidaten lokale verfügbare gepflegte Domainlisten sowie für eigene Mail-
 Reputation öffentlich nutzbare Anbieter wie Spamhaus/Spamcop prüfen. Die tatsächliche
 Standardauswahl erst nach Rechte-/Zugangsprüfung in S0 festlegen und dokumentieren.
 DNSBL-Abfragen können über öffentliche rekursive Resolver gesperrt sein; eine
-Fehlerantwort darf nicht als „nicht gelistet“ interpretiert werden. Kein heimlicher
-Klartext-DNS-Fallback. Ein zulässiger verschlüsselter Zugangsweg oder ein konfigurierter
-Dienstzugang ist erforderlich; andernfalls „nicht prüfbar“ mit Anleitung.
+Fehlerantwort darf nicht als „nicht gelistet“ interpretiert werden. Zulässige
+Zugangswege sind der lokale rekursive Resolver (Abschnitt 6.1), über den auch die
+Basisprüfung eingehender Mails Spamhaus ZEN abfragt (Abschnitt 15.6), ein
+verschlüsselter Zugangsweg oder ein konfigurierter Dienstzugang. Die Abfrage über
+den lokalen Resolver ist unverschlüsselt und legt nur die eigenen geprüften Ziele
+offen; Adminpanel und README nennen diesen Weg offen. Es gibt keinen weiteren
+Ausweichweg, insbesondere nicht über den Resolver des Hosters oder öffentliche
+Resolver. Ist für eine Quelle kein zulässiger Weg verfügbar, lautet das Ergebnis
+„nicht prüfbar“ mit Anleitung.
 
 Ergebnisse getrennt: gelistet, nicht gelistet, unbekannt/Fehler, Quelle nicht
 konfiguriert. Datum, geprüfte Ziele, Quelle und sichere Abhilfe anzeigen. Eigene
