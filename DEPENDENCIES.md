@@ -1,26 +1,114 @@
 # Abhängigkeiten von FamilienWölkchen
 
-Stand: 30. November 2026. Teilstand S0, Teilpaket A (Codebasis). Diese Liste
-erfasst jede direkte und transitive Abhängigkeit mit genauer Version, Zweck,
-Herkunft und SPDX-Lizenz (SPEC.md Abschnitt 5.4). Die maschinenlesbare Fassung
-ist die `sbom.json` jeder Freigabe; `release/go-licenses.json` ordnet jedem
+Stand: 30. November 2026. Teilstand S0: Teilpaket A (Codebasis) umgesetzt,
+Teilpaket B (Komponenten-, Versions- und Lizenzmatrix) als Vorschlag erstellt.
+Diese Liste erfasst jede direkte und transitive Abhängigkeit mit genauer Version,
+Zweck, Herkunft und SPDX-Lizenz (SPEC.md Abschnitt 5.4). Die maschinenlesbare
+Fassung ist die `sbom.json` jeder Freigabe; `release/go-licenses.json` ordnet jedem
 einkompilierten Go-Modul seine Lizenz zu.
+
+Abschnitte mit dem Status **vorgeschlagen** beruhen auf der Recherche in
+[docs/s0/teilpaket-b.md](docs/s0/teilpaket-b.md). Sie werden erst nach Zustimmung
+des Herausgebers verbindlich und in `release/component-frame.json` übernommen; dort
+stehen auch Optionen, Begründungen und Quellen.
 
 ## Gesamtlizenz je ausgeliefertem Programm
 
-| Programm | Bestandteile | Gesamtlizenz |
-|---|---|---|
-| `familienwoelkchen` (Programmarchiv) | eigener Code, Go-Standardbibliothek | MIT (eigener Code); Go-Standardbibliothek BSD-3-Clause |
-| `familienwoelkchen-install.sh` (Startskript) | eigener Code | MIT |
+| Programm | Bestandteile | Gesamtlizenz | Status |
+|---|---|---|---|
+| `familienwoelkchen` (Programmarchiv) | eigener Code, Go-Standardbibliothek | MIT (eigener Code); Go-Standardbibliothek BSD-3-Clause | umgesetzt |
+| `familienwoelkchen-install.sh` (Startskript) | eigener Code | MIT | umgesetzt |
+| DNS-Filterdienst (eigenes Go-Programm oder Teil des Programmarchivs) | eigener Code, dnsproxy (Apache-2.0), urlfilter (GPL-3.0) | GPL-3.0 für das Programm, das urlfilter einkompiliert | vorgeschlagen |
+| Mail-Milter (Absenderkorrektur, DKIM, SPF, DMARC) | eigener Code, go-milter (BSD-2-Clause), go-msgauth (MIT), spf (MIT) | MIT | vorgeschlagen |
+| Etherpad-Komponente (gebündelt) | Etherpad 3.3.22 (Apache-2.0) mit 604 npm-Paketversionen, darunter `languages4translatewiki` (GPL-2.0-or-later) | GPL-3.0-or-later für die Komponente als Ganzes | vorgeschlagen |
 
 ## Einkompilierte Go-Module
 
-Keine. Die eigenen Programme verwenden derzeit ausschließlich die
+Umgesetzt: keine. Die eigenen Programme verwenden derzeit ausschließlich die
 Go-Standardbibliothek.
 
 | Modul | Version | Zweck | Herkunft | SPDX-Lizenz |
 |---|---|---|---|---|
 | Go-Standardbibliothek (`stdlib`) | 1.24.4 | Laufzeit, JSON, tar/gzip, SHA-256 | https://go.dev/ , Debian-Paket `golang-1.24` | BSD-3-Clause |
+
+Vorgeschlagen (Herkunft jeweils https://proxy.golang.org/; exakte transitive Stände
+folgen mit `go.sum` beim Einbinden):
+
+| Modul | Version | Zweck | SPDX-Lizenz |
+|---|---|---|---|
+| `github.com/AdguardTeam/dnsproxy` | v0.86.0 | DNS-Weiterleitung, DoH/DoT, Cache | Apache-2.0 |
+| `github.com/AdguardTeam/urlfilter` | v0.23.4 | Filterlisten | GPL-3.0 |
+| `github.com/miekg/dns` | v1.1.72 (über dnsproxy) | DNS-Nachrichten | BSD-3-Clause |
+| `filippo.io/age` | v1.3.2 | Sicherungsverschlüsselung | BSD-3-Clause |
+| `golang.zx2c4.com/wireguard/wgctrl` | v0.0.0-20241231184526-a9ab2273dd10 | WireGuard-Steuerung | MIT |
+| `modernc.org/sqlite` | v1.63.0 | Datenbanken eigener Dienste | BSD-3-Clause |
+| `github.com/pquerna/otp` | v1.5.0 | TOTP (RFC 6238) | Apache-2.0 |
+| `golang.org/x/crypto` | v0.59.0 | Argon2id | BSD-3-Clause |
+| `golang.org/x/net` | v0.63.0 | IDNA | BSD-3-Clause |
+| `github.com/emersion/go-milter` | v0.5.0 | Milter-Protokoll | BSD-2-Clause |
+| `github.com/emersion/go-msgauth` | v0.7.1 | DKIM, DMARC, Authentication-Results | MIT |
+| `blitiri.com.ar/go/spf` | v1.6.0 | SPF | MIT |
+
+Diese Module verlangen Go 1.26 oder neuer; vorgeschlagen ist die offizielle
+Toolchain go1.27.4 (docs/s0/teilpaket-b.md, E-B5).
+
+## Externe Komponenten auf dem Server
+
+Versionen: Stand in den erlaubten Quellen am 30. November 2026. „Rahmen“ nennt die
+erlaubte Hauptversion und Mindestversion im Komponentenrahmen.
+
+### Aus Debian (U2, APT-Archivsignatur)
+
+| Komponente (Pakete) | Version | Zweck | Rahmen | SPDX-Lizenz laut Debian-`copyright` |
+|---|---|---|---|---|
+| Postfix (`postfix`, `postfix-pcre`) | 3.10.13-0+deb13u1 | SMTP, Submission, TLS | 3, ab 3.10.13 | EPL-2.0 OR IPL-1.0 |
+| Dovecot (`dovecot-core`, `dovecot-imapd`, `dovecot-lmtpd`; Abhängigkeit `dovecot-sieve`) | 1:2.4.1+dfsg1-6+deb13u7 | IMAP, LMTP-Zustellung, Kontingente, Anmeldeprüfung für Postfix | 2, ab 2.4.1 | LGPL-2.1 AND MIT, einzelne Dateien BSD-2-Clause, BSD-3-Clause, Apache-2.0, Unicode-DFS-2015, Beerware, Public Domain |
+| Tor (`tor`) | 0.4.9.15-0+deb13u1 | Tor-Client für den Tor-Modus | 0, ab 0.4.9.15 | BSD-3-Clause (Tor) und weitere laut Debian-`copyright` |
+| unbound (`unbound`) | 1.26.2-0+deb13u1 | lokaler validierender Resolver | 1, ab 1.26.2 | BSD-3-Clause und weitere BSD-artige Lizenzen, ISC |
+| chrony (`chrony`) | 4.6.1-3+deb13u2 | Zeit mit NTS | 4, ab 4.6.1 | GPL-2.0-only |
+| nftables (`nftables`) | 1.1.3-1 | Firewall | – | GPL-2.0-only |
+| WireGuard-Werkzeuge (`wireguard-tools`) | 1.0.20210914-3 | Schlüssel und Schnittstelle | – | GPL-2.0-only |
+| MariaDB (`mariadb-server`) | 1:11.8.9+ds-0+deb13u1 | Nextcloud-Datenbank | 11, ab 11.8.9 | GPL-2.0-only und weitere |
+| PHP (`php8.4-fpm` und Module) | 8.4.28-1~deb13u1 | Nextcloud-Laufzeit | 8, ab 8.4.28 | PHP-3.01 und weitere |
+| APCu (`php-apcu`) | 5.1.24-1 | lokaler Nextcloud-Cache | – | PHP-3.01 |
+| AppArmor (`apparmor`) | 4.1.0-1 | Zugriffskontrolle | – | GPL-2.0-only |
+
+Nicht gewählt: OpenDKIM 2.11.0~beta2 und OpenDMARC 1.4.2 (Sendmail-Lizenz nicht
+OSI-anerkannt), rspamd 3.12.1 (Inhaltsfilter), Caddy 2.6.2 und Node.js 20.19
+(zu alt bzw. für Etherpad zu alt).
+
+### Aus zusätzlichen APT-Quellen (U2, `signed-by`) – vorgeschlagen
+
+| Komponente | Version | Quelle | Signaturschlüssel (OpenPGP) | Rahmen | SPDX-Lizenz |
+|---|---|---|---|---|---|
+| Caddy (`caddy`) | 2.11.9 | `https://dl.cloudsmith.io/public/caddy/stable/deb/debian/` Suite `any-version`, Komponente `main` | `65760C51EDEA2017CEA2CA15155B6D79CA56EA34` | 2, ab 2.11.9 | Apache-2.0 |
+| Node.js (`nodejs`) | 26.13.1 | `https://deb.nodesource.com/node_26.x/` Suite `nodistro`, Komponente `main` | `6F71F525282841EEDAF851B42F59B5F99B1BE0B4` | 26, ab 26.13.1 | MIT und weitere laut Node.js-`LICENSE` |
+
+### Über Upstream-Verteilung (U2) – vorgeschlagen
+
+| Komponente | Version | Quelle | Prüfung | Rahmen | SPDX-Lizenz |
+|---|---|---|---|---|---|
+| Nextcloud-Server (mit `twofactor_totp` 17.1.0) | 35.0.3 | `https://download.nextcloud.com/server/releases/` | OpenPGP-Signatur, Schlüssel `28806A878AE423A28372792ED75899B9A724937A`, dazu Nextclouds Code-Integritätsprüfung | 35, ab 35.0.3 | AGPL-3.0-or-later |
+| Nextcloud Notes | 6.1.1 | Nextcloud App Store | X.509-Codesignierung, Wurzel `FF038235477D48DB67DA20962958F7F9F0739B3C568AF49B7C6DAA0D9D410EA0` (SHA-256) | 6, ab 6.1.1 | AGPL-3.0-or-later |
+
+### Gebündelte Fremdkomponenten (U1) – vorgeschlagen
+
+| Komponente | Version | Herkunft | SPDX-Lizenz | Anmerkung |
+|---|---|---|---|---|
+| Etherpad | 3.3.22 | https://github.com/ether/etherpad-lite/tree/v3.3.22 , Abhängigkeiten aus https://registry.npmjs.org/ laut `pnpm-lock.yaml` | Apache-2.0; Komponente als Ganzes GPL-3.0-or-later | 604 produktive Paketversionen mit Version, Lizenz und Integritätswert in [docs/s0/etherpad-3.3.22-npm-lizenzen.json](docs/s0/etherpad-3.3.22-npm-lizenzen.json); Sicherheitsupdates nur über neue Freigaben |
+
+## Daten von Dritten (nicht weiterverteilt)
+
+Die Instanz lädt diese Daten selbst; FamilienWölkchen liefert sie nicht aus.
+
+| Daten | Quelle | Datenlizenz / Nutzungsbedingungen |
+|---|---|---|
+| Filterliste L1 | StevenBlack/hosts `alternates/porn` | MIT; enthaltene Quellen u. a. CC BY 3.0, CC BY-SA 4.0, CC BY-NC-SA 4.0, CC BY 4.0 und eigene Bedingungen |
+| Filterliste L2 | HaGeZi Multi NORMAL | GPL-3.0 |
+| Filterliste L3 | AdAway | CC BY 3.0 |
+| Filterlisten L4, L5 | OISD nsfw, small | GPL-3.0 |
+| Filterliste L6 | Block List Project porn | Unlicense |
+| Mail-Sperrliste (vorgeschlagen) | Spamhaus ZEN | DNSBL Fair Use Policy: kostenlos für nicht-kommerzielle Nutzung, Abfrage über eigenen rekursiven Resolver |
 
 ## Laufzeitwerkzeuge auf dem Server
 
@@ -41,6 +129,7 @@ Debian-Pakete über APT aus trixie bezogen (U2, SPEC.md Abschnitt 18.3). Ihre Li
 | OpenSSH (`ssh-keygen`) | OpenSSH_10.0p2 Debian-7+deb13u4 | Signieren und Prüfen (SSHSIG) | SSH-OpenSSH und BSD-artige Lizenzen |
 | Git | 2.47.3 | Quellarchiv, signierter Tag | GPL-2.0-only |
 | GitHub CLI `gh` | beim Herausgeber zu ergänzen | Draft-Upload und `verify-published` | MIT |
+| Python 3 mit PyYAML (`tools/npm-lizenzen.py`) | Python 3.13, PyYAML 6.0.2 | Lizenzinventar aus `pnpm-lock.yaml` | PSF-2.0, MIT |
 
 ## Komponentenrahmen und Bezugswege
 
@@ -51,6 +140,9 @@ enthält derzeit nur die Debian-Quellen:
 |---|---|---|---|
 | Debian | trixie, trixie-updates, trixie-security | `04B54C3CDCA79751B16BC6B5225629DF75B188BD` (Automatic Signing Key 13/trixie), `5E04A1E3223A19A20706E20F9904613D4CCE68C6` (Security Archive Automatic Signing Key 13/trixie), `41587F7DB8C774BCCF131416762F67A0B2C39DE4` (Stable Release Key 13/trixie) | Paket `debian-archive-keyring` 2025.1 auf Debian 13, ausgelesen mit `gpg --show-keys` am 30. November 2026 |
 
-Die Bezugswege und Versionsbereiche aller weiteren externen Komponenten
-(Nextcloud, Etherpad, Caddy, Tor, dnsproxy, Postfix, Dovecot und weitere) bestimmt das
-S0-Teilpaket B (Komponenten- und Lizenzmatrix).
+Der vorgeschlagene vollständige Rahmen mit den Quellen und Komponenten oben liegt
+in [docs/s0/component-frame.vorschlag.json](docs/s0/component-frame.vorschlag.json).
+Die zusätzlichen Schlüssel wurden am 30. November 2026 per HTTPS vom jeweiligen
+Anbieter geladen; die aktuelle `InRelease`-Datei jeder APT-Quelle ließ sich mit
+`gpgv` gegen den Schlüssel prüfen. Vor der Übernahme gleicht der Herausgeber die
+Fingerprints über einen zweiten, unabhängigen Weg ab.

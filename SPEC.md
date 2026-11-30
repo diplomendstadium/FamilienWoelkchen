@@ -6,7 +6,9 @@ Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 Implementierungsstatus: S0 in Arbeit (Teilstand). Teilpaket A (Codebasis) ist umgesetzt und lokal
 geprüft: Release-Schlüsselkonstante mit Konsistenzprüfung, Versionsparser, Manifestformat,
 SSHSIG-Freigabeprüfer, Komponentenrahmen, `tools/release` mit Testbuild-Trennung und Startskript
-(Beschreibung in [docs/freigabeformat.md](docs/freigabeformat.md)). Noch nichts auf einem vServer
+(Beschreibung in [docs/freigabeformat.md](docs/freigabeformat.md)). Teilpaket B (Komponenten-,
+Versions- und Lizenzmatrix mit Bezugswegen) liegt als Vorschlag vor; offene Entscheidungen des
+Herausgebers in [docs/s0/teilpaket-b.md](docs/s0/teilpaket-b.md). Noch nichts auf einem vServer
 geprüft; es gibt keine Freigabe.
 
 ## 0. Kernregeln
