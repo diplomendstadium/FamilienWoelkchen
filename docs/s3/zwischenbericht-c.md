@@ -17,7 +17,13 @@ Stand: 30. November 2026. Lokale VMs, Testbuilds.
 Go-Tests u. a. für falschen Schlüssel, manipuliertes Chiffrat, Traversal, absolute
 Pfade, Symlinks, Übergröße, überzählige Dateien, falsches Format,
 Versionsuntergrenze, 48-Stunden-Grenze und Ablagegrenze.
-Laborabnahme [labor/abnahme-c.sh](labor/abnahme-c.sh): ERGEBNIS_C.
+Laborabnahme [labor/abnahme-c.sh](labor/abnahme-c.sh): 16 von 16 Prüfungen bestanden:
+Erinnerung, Ablehnung ohne Empfänger und von Plugin-Empfängern, Schlüssel über die
+Oberfläche (privater Teil einmal, no-store), Archiv bereit für genau 48 Stunden,
+Ablage `fw-admin` 0700/0600, Download verschlüsselt, `restore` ohne root/Terminal
+abgelehnt, falscher Schlüssel und manipuliertes Archiv ohne Änderung abgelehnt,
+Abbruch ohne Änderung, Wiederherstellung mit Ereignis, Zugänge unverändert,
+abgelaufenes Archiv gelöscht und nicht mehr abrufbar.
 
 ## Grenzen
 

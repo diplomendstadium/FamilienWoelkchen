@@ -17,9 +17,15 @@ Anmeldeschutz mit /64-Bündelung und Tunnelkontingent (7.5), Root-Notfallbefehl
 `account-reset` (7.3), typisierte Ereignisse (8.2), Startseite (10.1) und dunkle
 Grundoberfläche. Freigabeformat und Startskript: [docs/freigabeformat.md](docs/freigabeformat.md);
 Dienstkonten und Rechte: [docs/dienstkonten.md](docs/dienstkonten.md). Die Vorschläge
-aus S2 sind übernommen. S3 (Betrieb und Sicherungsgrundlage) ist in Arbeit, in drei
-Teilpaketen mit Zwischenberichten unter docs/s3. Noch nichts auf einem vServer
-geprüft; es gibt keine Freigabe.
+aus S2 sind übernommen. S3 (Betrieb und Sicherungsgrundlage) ist umgesetzt und in
+lokalen VMs mit Testbuilds geprüft; Stufenbericht in
+[docs/s3/stufenbericht.md](docs/s3/stufenbericht.md) mit Zwischenberichten zu den
+Teilpaketen: Jobautomat (21.3), Festplattenschutz (19), Minutenmetriken, Selbsttest,
+Fehlerübersicht und Benachrichtigungsgrundlage (16), Live-Diagnose (8.2), signierte
+U1-Updates mit Wartezeit, Wartungscheckpoint und Rücknahme, rahmengebundene
+Debian-Updates, Wartungsplan und Lückenabgleich (18), kleine verschlüsselte
+Sicherungen, Vollbackup-Erinnerung und Wiederherstellung (17). S4 beginnt nach
+Zustimmung des Herausgebers. Noch nichts auf einem vServer geprüft; es gibt keine Freigabe.
 
 ## 0. Kernregeln
 
@@ -2557,7 +2563,7 @@ Begrenzung; die Summe individueller Maximalwerte ist kein Nachweis eines passend
 | DNS/Filter gemeinsam | ungefähr 256 MiB (S0 gemessen mit den sechs Listen und kompakter Tabelle: 75–109 MiB einschließlich unbound; Rest ist Reserve für den Listenwechsel) |
 | Tor | ungefähr 96 MiB |
 | Mailserver (Postfix, Dovecot, DKIM/Policy, Adapter) | ungefähr 192 MiB |
-| Eigene Verwaltung, Schutzschichten und TLS | ungefähr 192 MiB (S2 gemessen: drei Verwaltungsdienste je etwa 15–17 MiB RSS, Caddy 48 MiB, Broker 13 MiB, zusammen etwa 110 MiB im Leerlauf; während einer Passwortprüfung, systemweit höchstens eine gleichzeitig, kurzzeitig etwa 175 MiB) |
+| Eigene Verwaltung, Schutzschichten und TLS | ungefähr 192 MiB (S2 gemessen: drei Verwaltungsdienste je etwa 15–17 MiB RSS, Caddy 48 MiB, Broker 13 MiB, zusammen etwa 110 MiB im Leerlauf; während einer Passwortprüfung, systemweit höchstens eine gleichzeitig, kurzzeitig etwa 175 MiB; S3 gemessen (cgroup-Speicher): zusätzlich Überwachung etwa 12 MiB und Protokollauswertung etwa 14 MiB, Broker 16 MiB, zusammen etwa 140 MiB im Leerlauf; der Jobausführer läuft nur bei Bedarf) |
 
 Nicht alle genannten Zielwerte sind beliebig gleichzeitig ausschöpfbar. Gesamt-
 RSS, geteilter Cache und Kernelverbrauch sind zusammen zu messen. Anfangs begrenzte

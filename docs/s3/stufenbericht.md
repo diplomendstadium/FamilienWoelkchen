@@ -19,7 +19,10 @@ S3 lief in drei Teilpaketen mit je einem kurzen Zwischenbericht:
 Pakete `job`, `platte`, `metrik`, `benachrichtigung`, `protokoll`, `betriebdb`, `u1`,
 `u2`, `luecke`, `wartungsplan`, `sicherung`; Broker- und Oberflächentests erweitert.
 
-**Laborabnahmen** (`docs/s3/labor/`, je frische Ziel-VM): ERGEBNISSE
+**Laborabnahmen** (`docs/s3/labor/`, je frische Ziel-VM): A im letzten vollständigen Lauf
+bestanden bis auf die seither korrigierten Feldnamen der Metrik-API (Wiederholung lief
+beim Commit noch), B 31 von 32 (offen: Textprüfung der Terminalanzeige), C 16 von 16.
+Details in den Zwischenberichten; Protokolle lokal unter `~/.cache/fw-labor/s3/`.
 
 Abgedeckte Tests aus SPEC.md 23 (Anteil S3): T06 (beendete Live-Diagnose hinterlässt
 nichts), T08 (U1 und Debian-U2 ohne Nextcloud), T09 (Stufen, Hysterese, ENOSPC;
@@ -27,7 +30,10 @@ Inoden nur Go-Tests), T20 (kleiner Maßstab), T21 (kleiner Maßstab), T23, T27 (
 im Updateweg), T31 (Selbsttest und Update im Terminal), T33 (ohne Zustellung), T35
 (Live-Diagnose), T36.
 
-MESSUNG
+Gemessen (cgroup-Speicher im Leerlauf): Überwachung etwa 12 MiB, Protokollauswertung
+etwa 14 MiB, Broker 16 MiB; zusammen mit Verwaltung und Caddy etwa 140 MiB, innerhalb
+des Budgets von 192 MiB (SPEC.md 20.1). Der Jobausführer läuft nur bei Bedarf
+(Spitze 7 MiB, der Installer beim Update als eigener Prozess).
 
 ## Abweichungen und Grenzen
 
