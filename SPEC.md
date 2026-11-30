@@ -3,17 +3,19 @@
 Geplante erste Softwareversion: **v0.1**. Stand: 30. November 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
-Implementierungsstatus: S0 in Arbeit (Teilstand). Teilpaket A (Codebasis) ist umgesetzt und lokal
-geprüft: Release-Schlüsselkonstante mit Konsistenzprüfung, Versionsparser, Manifestformat,
-SSHSIG-Freigabeprüfer, Komponentenrahmen, `tools/release` mit Testbuild-Trennung und Startskript
-(Beschreibung in [docs/freigabeformat.md](docs/freigabeformat.md)). Teilpaket B (Komponenten-,
-Versions- und Lizenzmatrix mit Bezugswegen) ist abgeschlossen und vom Herausgeber angenommen
-([docs/s0/teilpaket-b.md](docs/s0/teilpaket-b.md), DEPENDENCIES.md, Komponentenrahmen in
-`release/component-frame.json`). Teilpaket C (Nachweise der kritischen Schnittstellen,
-RAM-Messung für 4 GB und 2 GB, hartes Plattenbudget) ist in einer lokalen Labor-VM durchgeführt;
-die Entscheidungen E-C1 bis E-C10 liegen dem Herausgeber vor
-([docs/s0/teilpaket-c.md](docs/s0/teilpaket-c.md)). Noch nichts auf einem vServer
-geprüft; es gibt keine Freigabe.
+Implementierungsstatus: S0 abgeschlossen; Stufenbericht in
+[docs/s0/stufenbericht.md](docs/s0/stufenbericht.md), offen ist nur die Produktfrage F1
+(Abschnitt 16.3). Teilpaket A (Codebasis) ist umgesetzt und lokal geprüft:
+Release-Schlüsselkonstante mit Konsistenzprüfung, Versionsparser, Manifestformat,
+SSHSIG-Freigabeprüfer, Komponentenrahmen, `tools/release` mit Testbuild-Trennung und
+Startskript (Beschreibung in [docs/freigabeformat.md](docs/freigabeformat.md)).
+Teilpaket B (Komponenten-, Versions- und Lizenzmatrix mit Bezugswegen) und Teilpaket C
+(Nachweise der kritischen Schnittstellen, RAM-Messung für 4 GB und 2 GB, hartes
+Plattenbudget, in einer lokalen Labor-VM) sind abgeschlossen und vom Herausgeber
+angenommen ([docs/s0/teilpaket-b.md](docs/s0/teilpaket-b.md),
+[docs/s0/teilpaket-c.md](docs/s0/teilpaket-c.md), DEPENDENCIES.md, Komponentenrahmen
+in `release/component-frame.json`). S1 beginnt nach Zustimmung des Herausgebers.
+Noch nichts auf einem vServer geprüft; es gibt keine Freigabe.
 
 ## 0. Kernregeln
 
@@ -291,7 +293,7 @@ Komponente gelten unverändert, solange sie gewählt ist.
 | A02 | Alle vorgesehenen öffentlichen Webseiten mit gültigem HTTPS, keine unverschlüsselte Webauslieferung | S1, T01 |
 | A03 | SSH ausschließlich mit Schlüssel; keine zusätzliche öffentliche Systemverwaltung | S1, T02 |
 | A04 | Automatischer Start nach Reboot; unabhängige Anwendungsdienste und Ressourcenbegrenzung | S1, S9, T03 |
-| A05 | Getrennte Verwaltungszugänge, mindestens 20 Zeichen, einmalige Initialpasswörter, erzwungener Erstwechsel | S2, S4, T04 |
+| A05 | Getrennte Verwaltungszugänge, mindestens 20 Zeichen, einmalige Initialpasswörter, erzwungener Erstwechsel der eigenen Verwaltungszugänge (nicht in Nextcloud) | S2, S4, T04 |
 | A06 | Verpflichtendes TOTP für admin/mail/vpn; genau zehn einmalige Wiederherstellungscodes je Zugang | S2, T05 |
 | A07 | Keine dauerhaften öffentlichen Client-IP-, User-Agent-, Fingerprint- oder Querylogs außer den in Abschnitt 8.1 ausdrücklich genannten Ausnahmen | S1–S9, T06 |
 | A08 | Nur erforderliche Nutz-, Betriebs- und ausdrücklich erlaubte Statistikdaten mit Aufbewahrungsregeln | S0, T06 |
@@ -342,13 +344,13 @@ Nur getrennte Benutzernamen reichen als Isolation nicht aus.
 | Öffentliches TLS | Caddy, stabile geprüfte Version | Statische Hostkonfiguration, Logging- und Zertifikatsintegration; kein eigener TLS-Stack |
 | Schutz vor Webmissbrauch | Pro Anwendung begrenzte Schutzschicht; etablierte HTTP-Proxy-/Limiter-Bibliotheken | Nur Limits, Headergrenzen und Weiterleitung; keine allgemeine neue Proxyplattform |
 | Eigene Oberflächen | Schlanke Go-Dienste, serverseitige HTML-Templates, lokales CSS und minimales JavaScript; Builds nur lokal oder in CI, nie auf dem Produktivserver | Drei getrennte Dienstinstanzen für Admin, Mail und VPN; gemeinsame geprüfte Codebibliothek |
-| Nextcloud | Nextcloud, PHP-FPM, lokaler Webserver, eigene MariaDB, nötiger lokaler Cache | Konfiguration und kleine Integrationserweiterung nur bei belegtem Bedarf |
+| Nextcloud | Nextcloud, PHP-FPM, lokaler Webserver, eigene MariaDB, APCu als lokaler Cache, Valkey nur im RAM für Brute-Force- und Ratenbegrenzungsdaten | Nur Konfiguration; keine eigene Integrationsapp |
 | Etherpad | Etherpad mit persistentem unterstütztem Datenbanktreiber | Eng begrenztes Plugin für Fristen, Aufrufzähler und Integration |
 | Mail | Postfix als MTA und für Submission; Dovecot für IMAP, LMTP-Zustellung, Kontingente und Anmeldeprüfung; gepflegte MIME-, SPF-/DKIM-/DMARC- und Policy-Bibliotheken oder -Dienste | Alias- und Postfachverwaltung, Absenderregeln und Absenderkorrektur (Abschnitt 15.3), Basisprüfung gegen Spam (Abschnitt 15.6), Statistik und Bedienung; kein eigener SMTP- oder IMAP-Server |
 | VPN | Linux-WireGuard, wireguard-tools/wgctrl, nftables | Geräteverwaltung, abgeleitete Konfiguration und Statistik; kein eigenes VPN-Protokoll |
-| DNS für VPN-Peers | Etablierte DNS-Proxy-, Cache- und Filterbibliotheken, bevorzugt AdGuard dnsproxy/urlfilter | Ereigniszähler und routingabhängige Konfiguration; kein selbst geschriebener DNS-Parser/Cache |
+| DNS für VPN-Peers | AdGuard dnsproxy für DNS-Verarbeitung und Cache; AdGuard urlfilter als Parser der Filterlisten | Ereigniszähler, routingabhängige Konfiguration und eine kompakte unveränderliche Sperrtabelle für den Abgleich (die urlfilter-Engine braucht für die sechs Standardlisten 319–380 MiB, Abschnitt 20.1); kein selbst geschriebener DNS-Parser/Cache |
 | DNS und Zeit des Hosts | unbound aus Debian als lokaler rekursiver DNSSEC-validierender Resolver; chrony mit NTS | Nur Konfiguration und Statusprüfung (Abschnitt 6.1); kein eigener Resolver |
-| Tor | Gepflegtes Tor-Paket, isolierter TransPort-/SOCKS-Pfad | Firewall und Einbindung; keine Änderung des Tor-Protokolls |
+| Tor | Gepflegtes Tor-Paket, isolierter TransPort-/SOCKS-Pfad, Tors DNSPort für DNS der Tor-Peers | Firewall und Einbindung; keine Änderung des Tor-Protokolls |
 | Sicherung | age und Standardarchivformat, etablierte Bibliotheken | Auswahl, konsistente Erzeugung und Wiederherstellung |
 | Persistenz eigener Dienste | Separate SQLite-Datenbanken mit geeignetem gepflegtem Treiber | Versionierte Schemata und Transaktionen; keine gemeinsame Alles-Datenbank |
 | Privilegierte Aktionen | Kleiner lokaler Systembroker plus eingeschränkte Fachadapter | Feste Operationsliste; keine allgemeine Kommandoausführung |
@@ -756,8 +758,10 @@ Upstream. unbound führt kein Querylog, cached nur im RAM mit festem Größenbud
 erzeugt keine Statistik mit Domainnamen. Fällt unbound aus, gibt es keinen Ausweichweg
 über den Resolver des Hosters; abhängige Funktionen melden einen Fehler.
 
-Die Systemzeit bezieht chrony ausschließlich über NTS-gesicherte Zeitserver. S0 wählt
-mindestens zwei voneinander unabhängige NTS-Quellen und dokumentiert sie.
+Die Systemzeit bezieht chrony ausschließlich über NTS-gesicherte Zeitserver. Standard
+sind drei unabhängige Betreiber, in S0 mit NTS geprüft: `ptbtime1.ptb.de` und
+`ptbtime2.ptb.de` (Physikalisch-Technische Bundesanstalt), `nts.netnod.se` (Netnod)
+und `time.cloudflare.com` (Cloudflare), jeweils mit der Option `nts`.
 Unauthentisiertes NTP ist kein Ausweichweg; eine nicht synchronisierte Uhr melden
 Vorprüfung und Selbsttest.
 
@@ -855,12 +859,14 @@ mit den Zugängen `admin`, `mail`, `vpn` und `nextcloud-hausmeister`. Root und
 Serverkonsole liegen ohnehin außerhalb der Kontoschutzgrenze (Abschnitt 3.2); der
 Befehl macht diese Grenze ehrlich bedienbar. Er läuft nur interaktiv als Root über
 SSH oder Konsole und verlangt die Bestätigung durch Eingabe des Zugangsnamens. Er
-erzeugt ein einmaliges Initialpasswort mit Ausgabe nach Abschnitt 7.1, setzt
-must_change_password, macht Passwortprüfwert, TOTP-Seed, Wiederherstellungscodes und
-alle Sitzungen des Zugangs ungültig und erzwingt bei der nächsten Anmeldung
-Passwortwechsel und TOTP-Einrichtung. Für hausmeister in Nextcloud nutzt er die
-unterstützten Nextcloud-Befehle: Passwort setzen, Zwei-Faktor-Daten zurücksetzen,
-Sitzungen und App-Passwörter widerrufen. Jede Ausführung erzeugt das Ereignis
+erzeugt ein einmaliges Initialpasswort mit Ausgabe nach Abschnitt 7.1, macht
+Passwortprüfwert, TOTP-Seed, Wiederherstellungscodes und alle Sitzungen des Zugangs
+ungültig und erzwingt bei der nächsten Anmeldung die TOTP-Einrichtung. Für admin,
+mail und vpn setzt er zusätzlich must_change_password und erzwingt damit vorher den
+Passwortwechsel. Für hausmeister in Nextcloud nutzt er die unterstützten
+Nextcloud-Befehle: Passwort setzen, TOTP zurücksetzen (`twofactorauth:disable`),
+alle Sitzungen und App-Passwörter löschen (`user:auth-tokens:delete`). Einen
+erzwungenen Passwortwechsel gibt es in Nextcloud nicht (Abschnitt 10.2). Jede Ausführung erzeugt das Ereignis
 ACCOUNT_EMERGENCY_RESET und eine Benachrichtigung (Abschnitt 16.4). Es gibt keinen
 Web-, API- oder Brokeraufruf dieses Befehls.
 
@@ -923,8 +929,10 @@ gepflegte Lösung ohne Fingerprints, Drittanbieter und eigene Kryptoprotokolle k
 in Betracht. Ihre Prüfkosten und Umgehungsgrenzen müssen gemessen werden. Sie
 dürfen keine Nextcloud-Sync-, WebDAV-, SMTP- oder WireGuard-Clients zum Ausführen
 von Browser-JavaScript zwingen. Ein kompatibler Nachweis fehlt in dieser Planung;
-daher tragen die verbindlichen harten Limits die Basissicherheit. S0 dokumentiert,
-ob eine solche Ergänzung die Datenschutz- und Kompatibilitätsprüfung besteht.
+daher tragen die verbindlichen harten Limits die Basissicherheit. S0 hat keine
+Ergänzung gefunden, die die Prüfung besteht: Keine solche Lösung ist in Debian 13
+gepflegt, und jede Lösung mit Browser-JavaScript bräuchte Ausnahmen für die genannten
+Clients. Das Profil enthält deshalb keine.
 
 ## 8. Datenhaltung, Protokolle und Datenschutz
 
@@ -1001,7 +1009,10 @@ unterbindet keine separaten Syslog- oder Dateilogger.
 Für die Fehlersuche kann Root mit `familienwoelkchen diagnose <dienst>` die
 Rohausgabe eines einzelnen Dienstes live im Terminal mitlesen. Der Abgriff setzt an
 der vorangestellten Auswertung an, die Rohausgaben ohnehin flüchtig verarbeitet;
-journald bleibt bei Storage=none. Er ist nur über einen Root-Socket erreichbar,
+journald bleibt bei Storage=none. Die vorangestellte Auswertung empfängt die
+Rohausgaben über journalds Weiterleitung (`ForwardToSyslog=yes`) an einem eigenen
+Datagramm-Socket unter `/run/systemd/journal/syslog`; fehlt der Empfänger, gehen
+Zeilen verloren, aber kein Dienst blockiert (in S0 für Postfix nachgewiesen). Er ist nur über einen Root-Socket erreichbar,
 puffert nur begrenzt im RAM, speichert nichts und endet mit dem Befehl, spätestens
 nach 60 Minuten. Die Ausgabe kann Client-Adressen enthalten und erscheint nur auf
 dem Bildschirm des Root-Nutzers. Das Adminpanel zeigt einen laufenden Abgriff an,
@@ -1041,7 +1052,15 @@ nextcloud_announcements, serverseitige Linkvorschauen und der Push-Proxy für
 Mobil-Apps. Die Nextcloud-Apps auf Mobilgeräten erhalten deshalb keine
 Push-Benachrichtigungen; README und Adminpanel erklären das. App-Store und
 Releasequelle von Nextcloud gehören zu den geprüften Releasequellen (Abschnitt 18.1).
-S0 weist für die gewählte Nextcloud-Version alle übrigen Standardkontakte nach.
+Für Nextcloud 35 ist in S0 nachgewiesen, dass folgende unterstützte Einstellungen
+alle Standardkontakte abschalten (0 DNS-Abfragen und 0 Verbindungen über alle
+Hintergrundjobs, Setup-Prüfungen und Seiten): Systemwerte `has_internet_connection`,
+`appstoreenabled`, `updatechecker`, `reference_opengraph` und
+`knowledgebaseenabled` auf false, `lookup_server` leer; deaktivierte Apps
+`nextcloud_announcements`, `weather_status`, `updatenotification`, `survey_client`,
+`federation`, `sharebymail`, `firstrunwizard`, `support`, `app_api` und
+`recommendations`. Die Release- und App-Quellen bezieht der Broker selbst
+(Abschnitt 18.1), nicht Nextcloud.
 Der Hostinganbieter und fremde Mail-/DNS-Systeme haben eigene Datenhaltung;
 FamilienWölkchen verspricht nicht deren Kontrolle.
 
@@ -1099,10 +1118,13 @@ erfolgreicher Prüfung.
 
 Ein Host kann seine öffentliche eingehende Erreichbarkeit nicht allein durch
 einen lokalen Loopback- oder Hairpin-Test beweisen. Für TCP 443 gilt die
-erfolgreiche Zertifikatsausstellung über TLS-ALPN-01 als externer Nachweis. S0
-weist nach, für welche Adressfamilien sie das belegt; ist bei aktiviertem IPv6 die
-Erreichbarkeit über IPv6 so nicht belegbar, schlägt S0 dem Herausgeber einen
-zusätzlichen Nachweis vor. Für TCP 25 eingehend liefert die bewusst ausgelöste
+erfolgreiche Zertifikatsausstellung über TLS-ALPN-01 als externer Nachweis. Sie belegt
+IPv4 sicher, IPv6 aber nicht: Let's Encrypt versucht bei A und AAAA zuerst IPv6 und
+wiederholt nach einem Verbindungs-Timeout über IPv4. Ist IPv6 aktiviert, verlangt die
+Vorprüfung deshalb zusätzlich einen Prüfnamen nur mit AAAA-Eintrag
+(`v6check.HAUPTDOMAIN`) und führt für ihn eine TLS-ALPN-01-Validierung gegen die
+Staging-Umgebung von Let's Encrypt aus; das Ergebnis wird nur als Nachweis genutzt,
+das Zertifikat nicht. Die DNS-Anleitung nennt den Eintrag. Für TCP 25 eingehend liefert die bewusst ausgelöste
 Testmail aus Abschnitt 15.1 den externen Nachweis. Keine Prüfclients auf
 Betreiberrechnern, keine eigenen oder fremden Prüfdienste, keine heimliche
 Telemetrie und keine willkürlichen Portscans.
@@ -1245,19 +1267,24 @@ gepflegt ist. Sonst verständlich anzeigen und nicht durch eine beliebige fremde
 Notiz-App ersetzen. Keine automatische Installation unnötiger Zusatzapps.
 
 Initialkonto hausmeister mit sicherem zufälligem einmalig ausgegebenem Passwort;
-normale Nutzung erst nach Passwortwechsel und TOTP-Einrichtung (Abschnitt 10.4). Ein nativer Mechanismus ist zuerst zu
-prüfen. Das Vorhandensein der Password-policy-App allein beweist keinen sicheren
-Erstwechsel: Gegebenenfalls eine kleine versionierte Integrationsapp über
-unterstützte Nextcloud-Schnittstellen einsetzen, die während des Initialzustands
-auch WebDAV, App-Tokens und sonstige APIs sperrt. Keine Änderung an Upstream-Core-
-Dateien und kein bloßes Umleiten der sichtbaren Startseite.
+normale Nutzung erst nach der TOTP-Einrichtung (Abschnitt 10.4). Einen erzwungenen
+Passwortwechsel gibt es in Nextcloud nicht: Nextcloud bietet dafür keinen nativen
+Mechanismus, und eine eigene Integrationsapp ist bewusst nicht vorgesehen. Das
+zufällige Initialpasswort darf weiter genutzt werden; Adminpanel und README
+empfehlen den Wechsel in den persönlichen Einstellungen von Nextcloud. Für
+Familienkonten, deren Startpasswort hausmeister vergibt, gilt dasselbe. Bis TOTP
+eingerichtet ist, sperrt Nextclouds native Erzwingung der Zwei-Faktor-Anmeldung
+WebDAV, App-Tokens und sonstige APIs (in S0 nachgewiesen). Keine Änderung an
+Upstream-Core-Dateien.
 
-Native Passwortpolitik mindestens 20 Zeichen für menschliche Kontopasswörter. Für
-Passwörter öffentlicher Linkfreigaben gilt eine eigene Mindestlänge, Standard 12
-Zeichen; S0 weist nach, dass Nextcloud beide Werte nativ getrennt durchsetzt, sonst
-gelten auch für Freigaben 20 Zeichen. Tokens
+Native Passwortpolitik (`password_policy`) mindestens 20 Zeichen für menschliche
+Kontopasswörter. Für Passwörter öffentlicher Linkfreigaben gilt eine eigene
+Mindestlänge von 12 Zeichen; Nextcloud setzt beide Werte nativ getrennt durch
+(Kontexte `account` und `sharing`, in S0 nachgewiesen). Nextcloud zählt dabei Bytes,
+nicht Zeichen; ein Umlaut zählt doppelt. Adminpanel und README sagen das. Tokens
 und automatisch erzeugte App-Passwörter werden als eigene Geheimnisklasse nach
-Upstream-Verfahren behandelt; nicht mit dem Initialpasswort freischalten.
+Upstream-Verfahren behandelt und entstehen nur über den Login-Flow nach vollständiger
+Zwei-Faktor-Anmeldung.
 
 Nextcloud versendet keine Mails: kein SMTP-Versand konfiguriert, die App für
 Freigaben per E-Mail (sharebymail) deaktiviert, „Passwort vergessen“ abgeschaltet
@@ -1276,10 +1303,19 @@ Spezifikation. Vorschaudateien, Chunks und temporäre Uploadreste haben feste Gr
 und Aufräumfristen. Keine großen Video-/Office-Vorschaugeneratoren im Standardprofil.
 
 Nextclouds auth.storeCryptedPassword muss über den unterstützten Mechanismus
-deaktiviert sein. Es genügt nicht, lediglich die Passworttabelle auf Hashes zu prüfen.
-Native persistente IP-basierte Brute-force-Datenhaltung deaktivieren oder durch
-einen nachgewiesen nicht persistenten Ersatz ersetzen. Vorher den passenden
-Schutz im Frontend aktivieren; keine ungeschützte Zwischenphase. Anwendungen und
+deaktiviert sein, und zwar direkt nach der Installation und vor der ersten
+Anmeldung: Solange der Wert an ist, schreibt jede Passwortanmeldung das Passwort
+verschlüsselt in alle bestehenden Tokens des Kontos, und spätere Umstellung entfernt
+diese Kopien nicht (in S0 nachgewiesen). Es genügt nicht, lediglich die
+Passworttabelle auf Hashes zu prüfen; der Selbsttest prüft zusätzlich, dass kein
+Eintrag in `oc_authtoken` ein Passwort enthält.
+Ohne Redis-kompatiblen Cache speichert Nextcloud Fehlversuche und
+Ratenbegrenzungen mit Client-IP in der Datenbank. Deshalb läuft Valkey aus Debian
+nur lokal über einen Unix-Socket, ohne Persistenz (`save ""`, `appendonly no`) und
+mit fester Speichergrenze, und ist über php-redis als `memcache.distributed`
+eingetragen; Nextcloud hält diese Daten dann nur im RAM (in S0 nachgewiesen: keine
+Einträge in den Tabellen, Sperre mit HTTP 429 nach 10 Fehlversuchen). Vorher den
+passenden Schutz im Frontend aktivieren; keine ungeschützte Zwischenphase. Anwendungen und
 Caches dürfen keine Client-IP nachträglich aus Forwarded-Headern persistieren.
 Nextcloud benennt Sitzungstokens und App-Passwörter nach User-Agent oder
 Clientkennung; diese Gerätenamen sind die ausdrücklich erlaubte Ausnahme aus
@@ -1294,10 +1330,17 @@ einschließlich Dateien, Chunks, Vorschaudaten und zugehöriger Datenbankreserve
 Zusätzlich gemeinsame Familienquote und sinnvolle Einzelkontingente anbieten.
 
 Ein überprüftes hartes Dateisystembudget oder vorab reserviertes begrenztes Volume
-muss das Wachstum tatsächlich begrenzen. S0 wählt ein auf dem frischen Debian-
-Dateisystem funktionierendes Verfahren. Projektquoten sind zu prüfen; falls nicht
-sicher nutzbar, ist ein dokumentiertes vorab allokiertes begrenztes Volume eine
-Alternative. Ein sparsames Image oder Polling allein reserviert keinen Platz.
+muss das Wachstum tatsächlich begrenzen. Projektquoten lassen sich auf dem laufenden
+Root-Dateisystem nicht einschalten (S0). Verfahren ist deshalb ein vorab belegtes
+Volume: eine mit `fallocate` vollständig belegte Datei, formatiert mit
+`mkfs.ext4 -m 0 -E nodiscard`, eingehängt über eine systemd-Mount-Unit (nicht über
+fstab) mit `nodiscard,nosuid,nodev,noexec`. So erreicht Debians wöchentlicher
+fstrim-Lauf das Volume nicht; ein Trim würde die Belegung freigeben (in S0
+nachgewiesen). Der Selbsttest vergleicht stündlich die belegten Blöcke mit der
+Dateigröße, belegt Fehlendes mit `fallocate` nach und meldet einen Fehler, wenn das
+nicht gelingt. Kein eigenes Werkzeug ruft `fstrim -a` auf. Vergrößern im Betrieb
+geht mit `fallocate` und `resize2fs`, Verkleinern nicht. Ein sparsames Image oder
+Polling allein reserviert keinen Platz.
 Keine automatische Neuformatierung des Root-Dateisystems.
 
 Uploads, WebDAV-Schreibzugriffe, Sync, Chunks, Versions-/Vorschauberechnung und
@@ -1324,19 +1367,21 @@ täglich und meldet eine Abweichung als Fehler. Keine Änderung an Upstream-Core
 **Verpflichtendes TOTP für alle Konten.** Nextclouds native TOTP-App wird mit der
 nativen Erzwingung der Zwei-Faktor-Anmeldung für alle Konten ohne Ausnahmegruppe
 eingesetzt, einschließlich hausmeister; keine eigene TOTP-Implementierung
-(Abschnitt 3.4). Erstanmeldung: Passwortwechsel, dann TOTP-Einrichtung; erst danach
-normale Nutzung. Die Sperre von WebDAV, App-Tokens und sonstigen APIs aus
-Abschnitt 10.2 gilt, bis beides abgeschlossen ist. Bei der Einrichtung werden
+(Abschnitt 3.4). Erstanmeldung: TOTP-Einrichtung; erst danach normale Nutzung. Bis
+dahin bleiben WebDAV, App-Tokens und sonstige APIs gesperrt (Abschnitt 10.2). Bei der Einrichtung werden
 Wiederherstellungscodes über Nextclouds native Backup-Code-App angeboten und
 erklärt. Sync- und Mobilclients melden sich über den nativen Login-Flow mit
 App-Passwort an, der die Zwei-Faktor-Anmeldung durchläuft; eine Anmeldung mit
 dem Kontopasswort allein an WebDAV oder APIs wird abgewiesen.
 
 Verliert ein Familienmitglied Faktor und alle Wiederherstellungscodes, kann
-hausmeister dessen Faktor nach eigener erneuter Passwort- und TOTP-Bestätigung über
-einen unterstützten Nextcloud-Mechanismus zurücksetzen; S0 wählt und dokumentiert
-ihn. Dabei werden Sitzungen und App-Passwörter des betroffenen Kontos widerrufen,
-und bei der nächsten Anmeldung ist die Neueinrichtung Pflicht. Für hausmeister
+hausmeister dessen Faktor nach eigener erneuter Passwort- und TOTP-Bestätigung
+zurücksetzen. Mechanismus (in S0 gewählt): der Broker führt `occ twofactorauth:disable
+UID totp` aus und löscht mit `occ user:auth-tokens:delete` alle Sitzungen und
+App-Passwörter des Kontos; die Erzwingung bleibt an, daher ist bei der nächsten
+Anmeldung die Neueinrichtung Pflicht. Weil Nextcloud Tokens bis zu 10 Sekunden im
+lokalen Cache von PHP-FPM hält, meldet der Broker den Widerruf erst nach mindestens
+21 Sekunden oder nach einem Neuladen von PHP-FPM als abgeschlossen. Für hausmeister
 selbst gibt es nach Verlust von Faktor und Codes keinen Weg über die
 Weboberfläche; der Root-Notfallbefehl aus Abschnitt 7.3 setzt den Zugang zurück.
 
@@ -1353,8 +1398,14 @@ diese Regeln verletzen oder abgelaufen sind, vor öffentlicher Freigabe entfernt
 
 **Föderation abgeschaltet.** Föderiertes Teilen ist eingehend und ausgehend
 deaktiviert, ebenso vertrauenswürdige Server und jede Abfrage oder Veröffentlichung
-über Lookup-Server (Abschnitt 8.3). S0 weist nach, welche Apps und Einstellungen
-dafür über unterstützte Wege abgeschaltet werden, ohne Kernfunktionen zu beschädigen.
+über Lookup-Server (Abschnitt 8.3). Die Apps `federatedfilesharing`,
+`cloud_federation_api` und `lookup_server_connector` sind in Nextcloud 35 dauerhaft
+aktiv; abgeschaltet wird über die `files_sharing`-Werte
+`outgoing_server2server_share_enabled`, `incoming_server2server_share_enabled`,
+`outgoing_server2server_group_share_enabled`,
+`incoming_server2server_group_share_enabled`, `lookupServerEnabled` und
+`lookupServerUploadEnabled` (alle `no`) sowie die deaktivierte App `federation`. In S0
+nachgewiesen: ausgehend 403, eingehende OCM-Freigaben 503, nichts gespeichert.
 
 **Keine zusätzliche ruhende Verschlüsselung.** Das Profil enthält keine
 serverseitige Nextcloud-Verschlüsselung, keine Ende-zu-Ende-Verschlüsselungs-App
@@ -1588,9 +1639,12 @@ Listen täglich außerhalb des Update-/Backup-Konflikts aktualisieren, Standard
 03:00 Uhr mit begrenzter zufälliger Verschiebung. Pro Quelle Timeout, maximale
 komprimierte und entpackte Größe, erlaubte Formate, Redirectlimit und höchstens
 zwei parallele Downloads. Zum Ausgangspunkt 64 MiB je Quelldownload und 256 MiB
-gesamt entpackte Quellen; S0 muss nachweisen, dass die sechs tatsächlichen
-Standardlisten damit und mit dem RAM-Budget nutzbar sind. Andernfalls Grenze mit
-Messung anpassen oder Unterstützungsproblem offen ausweisen, nicht Daten abschneiden.
+gesamt entpackte Quellen. Die sechs Standardlisten passen (S0: zusammen 46,6 MB,
+größte Liste 26,1 MB). Im RAM hält der Filter die normalisierten und deduplizierten
+Regeln (S0: 1,38 Mio.) als kompakte unveränderliche Tabelle; gemessen 46–88 MiB,
+Spitze beim Aufbau etwa 110 MiB. Normalisierung verwirft Einträge für lokale Namen
+wie `localhost`. Wächst der Bedarf über das Budget, Grenze mit Messung anpassen oder
+Unterstützungsproblem offen ausweisen, nicht Daten abschneiden.
 
 Nur HTTPS, keine Zertifikatsprüfung abschalten. Neue benutzerdefinierte URLs
 gegen SSRF, lokale Adressräume, Metadatendienste und DNS-Rebinding absichern;
@@ -1641,8 +1695,10 @@ verbotener Ausweichweg. Kein ungeprüfter gemeinsamer Egress-/Bootstrapkontext.
 
 Die Verarbeitung liefert typisierte Zählerereignisse ohne Domain- oder Adressinhalt.
 Es darf kein persistentes Querylog erst erzeugt und nachträglich für Statistik
-ausgelesen werden. Nötige Adapter-/Hookunterstützung und Cache-Hit-Erkennung müssen
-an der tatsächlich gepinnten Bibliotheksversion in S0 nachgewiesen werden.
+ausgelesen werden. Nachgewiesen an dnsproxy v0.86.0 (S0): Der eigene
+`RequestHandler` entscheidet vor `Proxy.Resolve` und damit vor dem Cache, Cache-Treffer
+erkennt `DNSContext.QueryStatistics()` (`IsCached`). Bei jeder neuen Version wird das
+erneut geprüft.
 
 Pro Peer und insgesamt: gültige eingegangene lokale DNS-Anfragen, lokal durch
 Blocklisten gesperrte Anfragen, Cacheantworten, erfolgreich weitergeleitete Anfragen
@@ -1679,6 +1735,13 @@ Allgemeines UDP, ICMP-Nutzverkehr und sonstige nicht unterstützte Protokolle
 werden gesperrt. QUIC, Spiele, manche Sprach-/Videofunktionen und DoH über UDP
 können deshalb ausfallen. Verschlüsseltes DNS über TCP ist weiterhin möglich,
 aber ausschließlich durch Tor und kann lokale Filter umgehen.
+
+DNS-Anfragen von Tor-Peers beantwortet der DNS-Filter mit eigenem Cache und denselben
+Sperrlisten; sein einziger Upstream ist Tors DNSPort auf einer lokalen Adresse, ohne
+Fallback und ohne Bootstrap über das Netz. Tor löst darüber nur A- und AAAA-Anfragen
+auf; andere Typen wie MX, TXT oder HTTPS werden mit einem DNS-Fehler beantwortet und
+als Fehler gezählt. Browser fallen dann auf A/AAAA zurück. Ist Tor gestoppt, antwortet
+der Filter mit SERVFAIL (in S0 nachgewiesen).
 
 Direktes Forwarding von Tor-Peer-Adressen auf das öffentliche Interface ist für
 IPv4 und IPv6 verboten. Nur der isolierte Tor-Prozess darf seine notwendigen
@@ -1803,9 +1866,11 @@ zufälliges Passwort mit mindestens 32 Zeichen aus einem kryptografisch sicheren
 Zufallsgenerator, einmalig in der Mailoberfläche angezeigt. Nutzer wählen keine
 eigenen Postfachpasswörter. „Zugangsdaten neu erzeugen“ verlangt eine frische
 Bestätigung, ersetzt das alte Passwort atomar und beendet bestehende IMAP- und
-Submissionsitzungen dieses Postfachs. Gespeichert wird nur ein Prüfwert in einem
-von Dovecot unterstützten etablierten Verfahren; welches Verfahren bei der
-Anmeldehäufigkeit von Mailprogrammen tragbar ist, wird in S8 gemessen. Weil IMAP
+Submissionsitzungen dieses Postfachs. Gespeichert wird nur ein Prüfwert mit
+Dovecots ARGON2ID in den Standardwerten (64 MiB, drei Durchläufe). In S0 gemessen:
+etwa 64 ms je Anmeldung; Dovecot 2.4 rechnet seriell im auth-Prozess, der
+zusätzliche Speicher bleibt dadurch auch bei vielen gleichzeitigen Anmeldungen bei
+etwa 64 MiB. S8 bestätigt das mit der Anmeldehäufigkeit echter Mailprogramme. Weil IMAP
 und SMTP keinen zweiten Faktor kennen, gibt es für Postfächer kein TOTP; der
 Schutz beruht auf der hohen Passwortentropie, TLS ab Verbindungsbeginn, der
 Ratenbegrenzung (Abschnitt 7.5) und der Versandgrenze. Die Mailoberfläche selbst
@@ -1891,7 +1956,10 @@ Versandzahl. Keine Betreff-/Message-ID-/Absender- oder Empfängerhistorie in die
 
 Angenommen bedeutet abschließend in ein Postfach zugestellt. Versendet bedeutet
 abschließende Annahme durch die zuständige Gegenstelle, nicht bloße Aufnahme in die
-lokale Warteschlange. Versuche und Retries erhöhen die Erfolgssumme nicht mehrfach.
+lokale Warteschlange. Beides liest die vorangestellte Auswertung (Abschnitt 8.2)
+flüchtig aus den Postfix-Zustellzeilen (`status=sent` über LMTP bzw. an die
+Gegenstelle); `maillog_file` auf eine Pipe ist ausgeschlossen, weil Postfix dann ohne
+Leser blockiert (S0). Versuche und Retries erhöhen die Erfolgssumme nicht mehrfach.
 Es ist kein Exactly-once-Mailtransport versprechbar: Geht eine entfernte finale
 SMTP-Bestätigung verloren, kann ein Wiederholungsversuch eine doppelte Zustellung
 erzeugen. Lokale Zähler und Jobabwicklung werden dennoch transaktional und idempotent gestaltet.
@@ -1953,10 +2021,12 @@ Ersatz für die Ablehnung.
 
 - Postfix-eigene Protokollprüfungen: gültiges HELO/EHLO-Format, keine Befehle vor
   der Begrüßung, Empfänger nur für annehmbare Adressen, Größen- und Empfängergrenzen.
-- Prüfung der einliefernden IP gegen eine in S0 festgelegte, versionierte Auswahl
-  von DNS-Sperrlisten über den lokalen Resolver (Abschnitt 6.1). S0 prüft und
-  dokumentiert deren Nutzungsbedingungen, etwa Volumengrenzen. Ein Treffer führt zur
-  permanenten Ablehnung. Eine Fehlerantwort oder Zeitüberschreitung gilt weder als
+- Prüfung der einliefernden IP gegen Spamhaus ZEN (`zen.spamhaus.org`) über den
+  lokalen Resolver (Abschnitt 6.1), nach der Spamhaus DNSBL Fair Use Policy
+  (kostenlose nicht-kommerzielle Nutzung, Abfrage über eigenen rekursiven Resolver).
+  Treffer sind ausschließlich die Antworten 127.0.0.2 bis 127.0.0.11; ein Treffer
+  führt zur permanenten Ablehnung. 127.255.255.252, 127.255.255.254,
+  127.255.255.255 und jede Antwort außerhalb von 127.0.0.0/24 sind Fehlerantworten. Eine Fehlerantwort oder Zeitüberschreitung gilt weder als
   Treffer noch als Entwarnung; sie wird als Fehler gezählt, und die Mail wird ohne
   dieses Signal weiterbehandelt.
 - SPF-, DKIM- und DMARC-Auswertung mit gepflegten Bibliotheken oder Policy-Diensten;
@@ -2446,8 +2516,8 @@ Begrenzung; die Summe individueller Maximalwerte ist kein Nachweis eines passend
 | Betriebssystem, Kernel und Reserve | mindestens 384 MiB Gesamtreserve einplanen |
 | Nextcloud/PHP und lokaler Webserver | ungefähr 384 MiB bei begrenzter Workerzahl |
 | Nextcloud-Datenbank/Cache | ungefähr 192 MiB |
-| Etherpad | ungefähr 192 MiB |
-| DNS/Filter gemeinsam | ungefähr 256 MiB; tatsächliche sechs Listen messen |
+| Etherpad | ungefähr 320 MiB (S0 gemessen: 237–337 MiB) |
+| DNS/Filter gemeinsam | ungefähr 256 MiB (S0 gemessen mit den sechs Listen und kompakter Tabelle: 75–109 MiB einschließlich unbound; Rest ist Reserve für den Listenwechsel) |
 | Tor | ungefähr 96 MiB |
 | Mailserver (Postfix, Dovecot, DKIM/Policy, Adapter) | ungefähr 192 MiB |
 | Eigene Verwaltung, Schutzschichten und TLS | ungefähr 160 MiB |
@@ -2476,6 +2546,16 @@ abwählbarer Komponente (Abschnitt 3.3.1) und die auf 2 GB unterstützte
 Komponentenauswahl. Passt das vollständige Profil schon auf 2 GB, wird das ebenfalls
 ausgewiesen. Passt es nicht in 4 GB, wird das offen dokumentiert und dem Herausgeber
 ein größeres Standardprofil vorgeschlagen.
+
+Messung S0 (lokale VM, synthetische Last, ohne die noch nicht vorhandene eigene
+Verwaltung; Bericht in docs/s0/teilpaket-c.md): Auf 4 GB waren im Leerlauf 1065 MiB
+und unter Last höchstens 1378 MiB belegt, auf 2 GB 790 bzw. 1065 MiB, jeweils ohne
+Swap und ohne OOM. Das vollständige Profil passt damit vorläufig auch auf 2 GB; die
+2-GB-Auswahl umfasst alle wählbaren Komponenten mit kleineren Einstellungen:
+MariaDB-Pufferpool 64 MiB statt 128 MiB, vier statt sechs PHP-Worker, Opcache 64 statt
+96 MiB, Etherpad-Heap höchstens 256 statt 512 MiB. Etherpad-Heap unter etwa 256 MiB
+führt unter Last zum Abbruch und ist nicht zulässig. S9 bestätigt die Werte mit
+eigener Verwaltung und Referenzlast.
 
 Plattenplanung erfasst tatsächlichen OS-/Codebedarf, ungefähr 20 GB Nutzdateien,
 die Summe der Postfachkontingente (Standard 1 GB je Postfach),
@@ -2637,7 +2717,7 @@ fragt er auch innerhalb einer Stufe gezielt beim Herausgeber nach.
 | S1 – Sicherer Basishost | Verbindliche Vorprüfung, Startskript, Installer, SSH, Firewall, HTTPS, lokaler Resolver und NTS, Dienstkonten, Broker, Rohlogvermeidung und Autostart | Falsches DNS, fehlende Werkzeuge/Ressourcen und nicht prüfbare öffentliche Pfade verursachen Abbruch vor dauerhaften Änderungen; Port-25-Problem erzeugt nur Warnung; erfolgreiche Installation, Wiederholung, Sandbox-Negativtests und Reboot |
 | S2 – Eigene Verwaltung | Drei getrennte Anmeldedomänen, Erstwechsel, TOTP/Codes, Root-Notfallbefehl, sichere Sitzungen, Loginschutz mit /64-Bündelung und VPN-Kontingent, Dark-Mode-Grundoberfläche, Startseite und typisierte Ereignisse | Parallele Codeverwendung, Sitzungs-/CSRF-/Objektrechte, Sperrzustände und Notfallzurücksetzung geprüft; keine zweite Oberfläche umgeht den Faktor einer anderen |
 | S3 – Betrieb und Sicherungsgrundlage | Jobengine, Speicherautomat, Metriken, Selbsttests, Benachrichtigungen, Live-Diagnose, tägliche Updatepipeline für signierte U1-Updates mit Verzögerung und rahmengebundene U2-Updates, Lückenabgleich, kleine Backups, Backup-Erinnerung und Restoregrundlage | SSH-Signatur-/Hash-/Versionsfehler blockieren U1, Upstream-Signatur-/Quellen-/Rahmenfehler blockieren U2; Verzögerungsregeln; ENOSPC-, Inoden-, Update-, Reboot- und Backupabbrüche; kleiner frischer Restore |
-| S4 – Nextcloud | Konten, Notes, Erstwechsel, TOTP-Pflicht, Freigaberegeln, Föderation aus, kein Mailversand, abgeschaltete Außenkontakte, keine reversible Passwortkopie/Client-IP-Daten, Papierkorb aus, harte Speichergrenze | Web und WebDAV/API bis Erstwechsel und TOTP-Einrichtung gesperrt; Freigabe- und Föderationsregeln auch per API durchgesetzt; 20-GB-Dateiprofil, parallele Uploads und kleine freie Reserve getestet; komponentenspezifischer Backup-/Updateadapter |
+| S4 – Nextcloud | Konten, Notes, TOTP-Pflicht, Freigaberegeln, Föderation aus, kein Mailversand, abgeschaltete Außenkontakte, keine reversible Passwortkopie/Client-IP-Daten, Papierkorb aus, harte Speichergrenze | Web und WebDAV/API bis Erstwechsel und TOTP-Einrichtung gesperrt; Freigabe- und Föderationsregeln auch per API durchgesetzt; 20-GB-Dateiprofil, parallele Uploads und kleine freie Reserve getestet; komponentenspezifischer Backup-/Updateadapter |
 | S5 – Etherpad | Öffentlicher Editor und Startseite, Erklärungstext, Fristplugin mit 24-Stunden-Frist für unbearbeitete Pads, Sperren/Löschen durch den Admin, Abwahl mit Löschung, Zähler, Limits | Gleichzeitige Bearbeitung; Monats-/Sommerzeit-/Ablauftests; abgelaufene und gesperrte offene Pads gesperrt; vollständige Revisionenbereinigung und Backupintegration |
 | S6 – WireGuard und DNS | Geräte, Schlüssel, Ablauf/Widerruf, voller Dual-Stack-Tunnel, Blocklisten/DoH/Cache, Statistik und Anleitungen | Kein offener Resolver; Spoofing/Peerzugriff gesperrt; Listenfehler behalten Altstand; DNS-Fallback und Statistikformeln; Datenhaltung/Restart/Ablauf geprüft |
 | S7 – Tor-Modus | Isolierter per-Peer-Torpfad mit geschlossenem Fehlerverhalten | Paketbeobachtung beweist keine direkten Nutzdaten-/DNS-/IPv6-Wege bei allen Ausfall- und Umschalttests; normale Peers bleiben funktionsfähig |
@@ -2685,7 +2765,7 @@ der Herausgeber die vorbereiteten Befehle selbst aus und meldet die Ausgabe zur�
 | T01 | Alle Hostnamen mit gültigem TLS, Port 80 geschlossen, fremde Hostheader abgewiesen, Zertifikatserneuerung über vorgesehenen Challengepfad; keine unverschlüsselten internen Netzwerkwege außerhalb der erlaubten Grenzen |
 | T02 | Passwort-SSH und Keyboard-interactive abgewiesen, bekannter Key funktioniert; Firewall-/SSH-Änderungsabbruch erzeugt keinen Lockout oder Passwortfallback |
 | T03 | Je Komponente Crash/Stop/RAM-Limit auslösen; andere Fachkomponenten bleiben erreichbar; Reboot stellt sichere Abhängigkeiten wieder her |
-| T04 | Initialkennwort nur einmal ausgegeben, Wiederholungsinstallation rotiert nichts; Erstwechsel und 20-Zeichen-Prüfung auch per API/WebDAV; keine wiederherstellbare Anmeldepasswortkopie |
+| T04 | Initialkennwort nur einmal ausgegeben, Wiederholungsinstallation rotiert nichts; Erstwechsel der Verwaltungszugänge; 20-Zeichen-Prüfung auch per Nextcloud-API/WebDAV; keine wiederherstellbare Anmeldepasswortkopie |
 | T05 | TOTP-Einrichtung abgebrochen/bestätigt; Replay, Zeitfenster, konkurrierender Verbrauch desselben Wiederherstellungscodes und Ersetzung aller Codes; keine Passwort-only-Verwaltung nach Faktorentfernung |
 | T06 | Eindeutige synthetische IPv4/IPv6-, User-Agent-, Query-/Secret-Marker bei Erfolg, Fehler, Proxyabbruch, Mail und SSH einspeisen; nach Flush/Reboot alle persistenten DBs, WAL, Logs, Tempfiles und Backups auf verbotene betriebliche Speicherung prüfen; Nutzinhalte, erlaubte SMTP-Queue und die Ausnahmen aus Abschnitt 8.1 (Nextcloud-Gerätenamen, eigene Received-Zeile) separat klassifizieren; eine beendete Live-Diagnose hinterlässt keine Daten |
 | T07 | CSRF, Cross-Origin, Hostheader, IDOR, SSRF/Redirect/Rebinding, Path-/Archiv-/Symlink-Traversal, Shellmetazeichen, falsche Typen, übergroße Bodies und fremde Socket-UID prüfen; keine fremde Komponente oder Rootoperation erreichbar; IPv6-Versuche aus einem /64 teilen ein Kontingent; bei ausgeschöpftem öffentlichem Kontingent bleibt die Anmeldung über den WireGuard-Tunnel möglich, ohne Passwort- oder TOTP-Prüfung zu lockern |
@@ -2713,10 +2793,10 @@ der Herausgeber die vorbereiteten Befehle selbst aus und meldet die Ausgabe zur�
 | T29 | Für jede zwingende Vorprüfung einen Fehler injizieren: insbesondere Haupt-/Subdomain, falsches AAAA, fehlende Zertifikatsausstellung, nicht synchronisierte Uhr und ausgefallener lokaler Resolver; sofortiger Abbruch mit Exitcode, präziser Hilfe und ohne produktive Pakete/Konten/Firewalländerungen; bereinigte Wiederholung besteht; Port 25 eingehend oder ausgehend gesperrt erzeugt nur Warnung, Installation läuft weiter, Mailempfang und -versand bleiben bis zum Nachweis inaktiv und werden danach aktiv, IMAP und lokale Benachrichtigungen funktionieren währenddessen; Container-vServer und fehlendes WireGuard-Modul führen zum Abbruch; Server ohne IPv6 mit verbliebenem AAAA-Eintrag bricht ab, ohne AAAA besteht; fehlender oder falscher PTR erzeugt nur Warnung und dauerhaften Panelhinweis, der nach Korrektur verschwindet |
 | T30 | Vorbereitete Befehle erzeugen in isolierter Prüfumgebung exakt die versionierten Artefakte einschließlich Startskript, Quellarchiv und SBOM, verifizierbare SSHSIG-Dateien für Manifest und Startskript und passenden signierten Tag; GitHub-Draft enthält die gebundenen Dateien unverändert; private Schlüssel werden nicht hochgeladen; der Veröffentlichungsablauf stoppt bei fehlender Prüfung und Instanzen lehnen ungültige Freigaben ab |
 | T31 | Erstinstallation, Restore sowie manuelles und automatisches U1-/U2-Update im Terminal verfolgen: Animation bewegt sich auch bei langen Schritten ohne Teilfortschritt, Balken und Prozentwert laufen nie rückwärts, verstrichene Zeit stimmt, Restzeit ist gekennzeichnet oder als unbekannt ausgewiesen; künstlich angehaltener Job lässt die Animation stehen und erzeugt den Hinweis ohne Rückmeldung, verlangsamter Schritt den Hinweis „dauert länger als erwartet“; schmales Terminal, ASCII-Fallback und nichtinteraktiver Aufruf mit strukturierten Ereignissen; keine Geheimnisse in der Ausgabe, Fehlerhilfe bleibt lesbar |
-| T32 | Nextcloud-Konto ohne TOTP kommt nach Erstwechsel nur zur TOTP-Einrichtung, WebDAV/API mit Kontopasswort allein abgewiesen, Login-Flow mit App-Passwort funktioniert; Backup-Codes, Faktorreset durch hausmeister mit Sitzungs-/App-Passwort-Widerruf und erzwungener Neueinrichtung; Linkfreigabe ohne Passwort, ohne Ablauf oder mit Ablauf nach mehr als 14 Tagen über Web und OCS-API abgelehnt, auch beim nachträglichen Ändern; Upload-Links gleich behandelt; Linkpasswort mit eigener Mindestlänge, Kontopasswort weiter mit 20 Zeichen; abgelaufener Link unbenutzbar; föderiertes Teilen eingehend/ausgehend und Lookup-Server-Kontakt ausgeschlossen; kein Mailversand, sharebymail und „Passwort vergessen“ inaktiv; abgeschaltete Außenkontakte ohne Verbindung nach außen; Root-Notfallbefehl setzt hausmeister zurück; Selbsttest meldet manuell abgeschwächte Einstellung; Restore entfernt regelwidrige Links; Encryption- und E2E-App nicht aktiv |
+| T32 | Nextcloud-Konto ohne TOTP kommt nach der Anmeldung nur zur TOTP-Einrichtung, WebDAV/API mit Kontopasswort allein abgewiesen, Login-Flow mit App-Passwort funktioniert; Backup-Codes, Faktorreset durch hausmeister mit Sitzungs-/App-Passwort-Widerruf und erzwungener Neueinrichtung; Linkfreigabe ohne Passwort, ohne Ablauf oder mit Ablauf nach mehr als 14 Tagen über Web und OCS-API abgelehnt, auch beim nachträglichen Ändern; Upload-Links gleich behandelt; Linkpasswort mit eigener Mindestlänge, Kontopasswort weiter mit 20 Zeichen; abgelaufener Link unbenutzbar; föderiertes Teilen eingehend/ausgehend und Lookup-Server-Kontakt ausgeschlossen; kein Mailversand, sharebymail und „Passwort vergessen“ inaktiv; abgeschaltete Außenkontakte ohne Verbindung nach außen; Root-Notfallbefehl setzt hausmeister zurück; Selbsttest meldet manuell abgeschwächte Einstellung; Restore entfernt regelwidrige Links; Encryption- und E2E-App nicht aktiv |
 | T33 | Jedes benachrichtigungspflichtige Ereignis erzeugt höchstens eine Mail je Tag im Sammelpostfach und gegebenenfalls an die bestätigte externe Adresse mit Code und Abhilfe, ohne Nutzerdaten oder Geheimnisse; Zusammenfassung mehrerer Ereignisse; abschaltbare Hinweisarten abschaltbar, Sicherheitsereignisse nicht; gestörter Mailweg wird im Panel angezeigt |
 | T34 | unbound löst rekursiv mit DNSSEC-Validierung, nur über Loopback, ohne Querylog; manipulierte DNSSEC-Antwort abgelehnt; Ausfall führt zu Fehlern ohne Ausweichen auf fremde Resolver; DNS-Filter der Peers nutzt unbound nicht; chrony synchronisiert nur über NTS, unauthentisiertes NTP und gefälschte Zeitquelle werden nicht übernommen |
-| T35 | account-reset für admin, mail, vpn und nextcloud-hausmeister nur als Root interaktiv mit Bestätigung; altes Passwort, TOTP, Codes und Sitzungen ungültig, Erstwechsel und TOTP-Einrichtung erzwungen, Ereignis und Benachrichtigung erzeugt; kein Web-, API- oder Brokerweg; diagnose streamt nur an Root, speichert nichts, endet spätestens nach 60 Minuten und wird im Panel angezeigt |
+| T35 | account-reset für admin, mail, vpn und nextcloud-hausmeister nur als Root interaktiv mit Bestätigung; altes Passwort, TOTP, Codes und Sitzungen ungültig, Erstwechsel (admin, mail, vpn) und TOTP-Einrichtung (alle Zugänge) erzwungen, Ereignis und Benachrichtigung erzeugt; kein Web-, API- oder Brokerweg; diagnose streamt nur an Root, speichert nichts, endet spätestens nach 60 Minuten und wird im Panel angezeigt |
 | T36 | Lückenabgleich mit osv.dev überträgt nur Ökosystem, Name und Version; Treffer, Nichttreffer, Zeitüberschreitung und Fehlerantwort getrennt; Fehler nie als Entwarnung; Fund erzeugt Handlungsbedarf und Benachrichtigung; abgeschalteter Abgleich zeigt „nicht geprüft“ |
 
 Datenschutztests können nur die untersuchten Pfade und Versionen nachweisen;
@@ -2806,7 +2886,6 @@ ersetzt keine Prüfung der tatsächlich gepinnten Version.
 | Nextcloud-Freigaben | https://docs.nextcloud.com/server/stable/admin_manual/configuration_files/file_sharing_configuration.html – erzwungene Passwörter und Ablaufdaten für Linkfreigaben |
 | Nextcloud-Föderation | https://docs.nextcloud.com/server/stable/admin_manual/configuration_files/federated_cloud_sharing_configuration.html – föderiertes Teilen und Lookup-Server abschalten |
 | Nextcloud-Verschlüsselung | https://docs.nextcloud.com/server/stable/admin_manual/configuration_files/encryption_configuration.html – Schlüsselablage und Grenzen der serverseitigen Verschlüsselung als Begründung für Abschnitt 10.4 |
-| Erstwechselgrenze | https://github.com/nextcloud/password_policy/issues/14 – Passwortpolitik nicht mit vorhandenem Erstwechselmechanismus gleichsetzen |
 | Papierkorb/Versionen | https://docs.nextcloud.com/server/stable/admin_manual/configuration_files/trashbin_configuration.html und https://docs.nextcloud.com/server/stable/admin_manual/configuration_files/file_versioning.html – disabled kann Aufbewahrungsablauf deaktivieren statt Funktion abschalten |
 | Etherpad | https://docs.etherpad.org/api/http_api.html und https://docs.etherpad.org/api/hooks_server-side.html – versionierte API, Authentifizierung und echte Bearbeitungshooks |
 | WireGuard | https://www.wireguard.com/quickstart/ – Schlüssel, Peerbetrieb und Keepalives |

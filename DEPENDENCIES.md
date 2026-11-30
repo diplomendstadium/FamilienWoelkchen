@@ -38,7 +38,7 @@ folgen mit `go.sum` beim Einbinden):
 | Modul | Version | Zweck | SPDX-Lizenz |
 |---|---|---|---|
 | `github.com/AdguardTeam/dnsproxy` | v0.86.0 | DNS-Weiterleitung, DoH/DoT, Cache | Apache-2.0 |
-| `github.com/AdguardTeam/urlfilter` | v0.23.4 | Filterlisten | GPL-3.0 |
+| `github.com/AdguardTeam/urlfilter` | v0.23.4 | Parser der Filterlisten (Abgleich in eigener kompakter Tabelle) | GPL-3.0 |
 | `github.com/miekg/dns` | v1.1.72 (über dnsproxy) | DNS-Nachrichten | BSD-3-Clause |
 | `filippo.io/age` | v1.3.2 | Sicherungsverschlüsselung | BSD-3-Clause |
 | `golang.zx2c4.com/wireguard/wgctrl` | v0.0.0-20241231184526-a9ab2273dd10 | WireGuard-Steuerung | MIT |
@@ -74,6 +74,9 @@ erlaubte Hauptversion und Mindestversion im Komponentenrahmen.
 | PHP (`php8.4-fpm` und Module) | 8.4.28-1~deb13u1 | Nextcloud-Laufzeit | 8, ab 8.4.28 | PHP-3.01 und weitere |
 | APCu (`php-apcu`) | 5.1.24-1 | lokaler Nextcloud-Cache | – | PHP-3.01 |
 | AppArmor (`apparmor`) | 4.1.0-1 | Zugriffskontrolle | – | GPL-2.0-only |
+| Valkey (`valkey-server`) | 8.1.1+dfsg1-3+deb13u3 | Brute-Force- und Ratenbegrenzungsdaten von Nextcloud, nur im RAM | 8, ab 8.1.1 | BSD-3-Clause |
+| PHP-Redis (`php8.4-redis`) | 6.2.0-1 | Anbindung von Nextcloud an Valkey | 6, ab 6.2.0 | PHP-3.01 |
+| Wurzeldaten für DNSSEC (`dns-root-data`) | 2025080400~deb13u1 | Vertrauensanker für unbound; bei `--no-install-recommends` ausdrücklich installieren | – | ICANN-Public (Daten) |
 
 Nicht gewählt: OpenDKIM 2.11.0~beta2 und OpenDMARC 1.4.2 (Sendmail-Lizenz nicht
 OSI-anerkannt), rspamd 3.12.1 (Inhaltsfilter), Caddy 2.6.2 und Node.js 20.19
@@ -98,22 +101,6 @@ OSI-anerkannt), rspamd 3.12.1 (Inhaltsfilter), Caddy 2.6.2 und Node.js 20.19
 | Komponente | Version | Herkunft | SPDX-Lizenz | Anmerkung |
 |---|---|---|---|---|
 | Etherpad | 3.3.22 | https://github.com/ether/etherpad-lite/tree/v3.3.22 , Abhängigkeiten aus https://registry.npmjs.org/ laut `pnpm-lock.yaml` | Apache-2.0; Komponente als Ganzes GPL-3.0-or-later | 604 produktive Paketversionen mit Version, Lizenz und Integritätswert in [docs/s0/etherpad-3.3.22-npm-lizenzen.json](docs/s0/etherpad-3.3.22-npm-lizenzen.json); Sicherheitsupdates nur über neue Freigaben |
-
-### Vorgeschlagen in S0 Teilpaket C (noch nicht entschieden)
-
-Siehe [docs/s0/teilpaket-c.md](docs/s0/teilpaket-c.md). Erst nach Zustimmung des
-Herausgebers übernehmen diese Einträge den Status „gewählt“ und gelangen in den
-Komponentenrahmen.
-
-| Komponente | Version | Zweck | Entscheidung | SPDX-Lizenz laut Debian-`copyright` |
-|---|---|---|---|---|
-| Valkey (`valkey-server`) | 8.1.1+dfsg1-3+deb13u3 | Brute-Force- und Ratenbegrenzungsdaten von Nextcloud nur im RAM | E-C2 | BSD-3-Clause |
-| PHP-Redis (`php8.4-redis`) | 6.2.0-1 | Anbindung von Nextcloud an Valkey | E-C2 | PHP-3.01 |
-| Integrationsapp `fw_erstwechsel` (eigener Code, Nextcloud-App) | – | erzwungener Erstwechsel, Zeichenlänge | E-C1 | AGPL-3.0-or-later (Vorschlag) |
-
-Zusätzlich nötig, ohne Entscheidung: `dns-root-data` 2025080400~deb13u1 (Debian,
-Vertrauensanker für unbound; Daten unter ICANN-Public). Es wird bei
-`--no-install-recommends` nicht mitinstalliert.
 
 ## Daten von Dritten (nicht weiterverteilt)
 

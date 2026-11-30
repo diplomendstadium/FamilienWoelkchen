@@ -1,8 +1,9 @@
 # S0 Teilpaket C: Nachweise der kritischen Schnittstellen und Ressourcenmessung
 
-Stand: 30. November 2026. Status: **Vorschlag. Die Nachweise sind durchgeführt; die
-Entscheidungen E-C1 bis E-C10 warten auf den Herausgeber.** Bis dahin ändert dieses
-Paket weder Anforderungen in SPEC.md noch den Komponentenrahmen.
+Stand: 30. November 2026. Status: **abgeschlossen. Der Herausgeber hat am
+30. November 2026 entschieden: E-C1 Option B (kein erzwungener Passwortwechsel in
+Nextcloud), E-C2 bis E-C10 jeweils die Empfehlung.** Die Ergebnisse sind in SPEC.md,
+DEPENDENCIES.md und `release/component-frame.json` übernommen.
 
 Alle Nachweise liefen isoliert in einer lokalen Labor-VM. Skripte, Prototypen und
 Rohmesswerte liegen unter [labor/](labor/) (Übersicht in
@@ -20,7 +21,7 @@ nicht Teil einer Freigabe.
 | Zusätzlich im Labor | Valkey 8.1.1 und php8.4-redis 6.2.0 (für E-C2), dns-root-data, swaks, python3-dkim (nur Prüfwerkzeuge) |
 | Go-Prototypen | Milter mit go-milter v0.5.0 und go-msgauth v0.7.1; DNS-Filter mit dnsproxy v0.86.0, urlfilter v0.23.4, miekg/dns v1.1.72, gebaut mit go1.27.4 (E-B5). dnsproxy verlangt `go 1.26.8`; Debians Go 1.24 kann es nicht bauen |
 
-## 1. Entscheidungen
+## 1. Entscheidungen (angenommen: E-C1 Option B, sonst jeweils die Empfehlung)
 
 ### E-C1 Erzwungener Erstwechsel in Nextcloud
 
@@ -64,9 +65,15 @@ die Kernintegrität bleibt geprüft. Die App liegt in unserem signierten Program
   AGPL-3.0-or-later. Die App prüft zusätzlich die Länge in Zeichen (`mb_strlen`),
   siehe Befund N3.
 - **B:** keinen Zwang zum Wechsel und das Initialpasswort nur einmal anzeigen. Das
-  widerspricht SPEC.md 10.2.
+  widersprach der damaligen Fassung von SPEC.md 10.2.
 
-**Empfehlung: A.**
+Empfehlung war A. **Entscheidung des Herausgebers: B.** Nextcloud erzwingt keinen
+Passwortwechsel; das zufällige Initialpasswort darf weiter genutzt werden, und die
+Oberfläche empfiehlt den Wechsel. Die native TOTP-Erzwingung sperrt WebDAV und APIs
+bis zur TOTP-Einrichtung weiterhin (N5). Die Längenprüfung zählt damit Bytes (N3);
+SPEC.md 10.2 sagt das offen. Der Prototyp bleibt als Laborbeleg erhalten. Der
+Erstwechsel der eigenen Verwaltungszugänge admin, mail und vpn (S2) ist davon nicht
+betroffen.
 
 ### E-C2 Brute-Force-Schutz ohne gespeicherte IP-Adressen
 
@@ -96,7 +103,7 @@ Eine Verzögerung einzelner Versuche war im Labor nicht messbar, die Sperre nach
 - **C:** Datenbank-Backend mit regelmäßiger Löschung. Die IP-Adresse würde trotzdem
   gespeichert, das widerspricht SPEC.md 8.1.
 
-**Empfehlung: A.** Damit erweitert sich der Komponentenrahmen um zwei Debian-Pakete
+**Empfehlung: A.** Der Komponentenrahmen enthält dafür jetzt zwei weitere Debian-Pakete
 (`valkey`, Hauptversion 8, ab 8.1.1; `php-redis`, Hauptversion 6, ab 6.2.0).
 
 ### E-C3 Passwortverfahren für Postfächer unter Dovecot 2.4.1
@@ -294,8 +301,8 @@ ist also schlechter als eine höhere.
   Die Standardwerte aus SPEC.md 10.2 gelten also, ohne Ersatz-Wert von 20 für Links.
 - **N3 Länge in Bytes:** `LengthValidator` zählt mit `strlen`, also Bytes. Zehnmal
   „ä“ (20 Bytes) wird als 20-stelliges Kontopasswort angenommen. Bei ASCII stimmt das
-  mit der Zeichenzahl überein. Die Integrationsapp (E-C1) kann über
-  `ValidatePasswordPolicyEvent` zusätzlich die Zeichen zählen.
+  mit der Zeichenzahl überein. Mit E-C1 B gibt es keine Integrationsapp, die
+  zusätzlich Zeichen zählt; SPEC.md 10.2 nennt die Byte-Zählung offen.
 - **N4 TOTP-Rücksetzung:** Unterstützter Mechanismus:
   1. `occ twofactorauth:disable UID totp`,
   2. danach `occ user:auth-tokens:list` / `user:auth-tokens:delete UID ID` für jedes

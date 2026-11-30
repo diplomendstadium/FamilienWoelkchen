@@ -60,7 +60,9 @@ Werbung, Tauschbörsen oder Spam ist ebenfalls nicht möglich.
 
 **Stand der Entwicklung:** Es gibt noch keine fertige Software. Fertig sind erste
 Grundbausteine für sichere Updates: die Prüfung, dass eine neue Version wirklich vom
-Herausgeber stammt, und das Werkzeug, mit dem er Versionen vorbereitet. Der
+Herausgeber stammt, und das Werkzeug, mit dem er Versionen vorbereitet. Außerdem ist
+in einer Testumgebung geprüft, dass die geplanten Bausteine zusammenpassen und
+auf einem Server mit 4 GB, voraussichtlich auch mit 2 GB Arbeitsspeicher laufen. Der
 vollständige Plan steht in [SPEC.md](SPEC.md). Die erste Version wird v0.1 heißen.
 
 ## Teil 2: Für Betreiber – Installation und Nutzung

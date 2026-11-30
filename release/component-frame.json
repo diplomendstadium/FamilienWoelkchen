@@ -51,6 +51,8 @@
     {"name": "mariadb", "source": "debian", "allowed_major_versions": ["11"], "minimum_version": "11.8.9"},
     {"name": "php", "source": "debian", "allowed_major_versions": ["8"], "minimum_version": "8.4.28"},
     {"name": "unbound", "source": "debian", "allowed_major_versions": ["1"], "minimum_version": "1.26.2"},
-    {"name": "chrony", "source": "debian", "allowed_major_versions": ["4"], "minimum_version": "4.6.1"}
+    {"name": "chrony", "source": "debian", "allowed_major_versions": ["4"], "minimum_version": "4.6.1"},
+    {"name": "valkey", "source": "debian", "allowed_major_versions": ["8"], "minimum_version": "8.1.1"},
+    {"name": "php-redis", "source": "debian", "allowed_major_versions": ["6"], "minimum_version": "6.2.0"}
   ]
 }
