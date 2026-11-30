@@ -16,8 +16,10 @@ Wiederherstellungscodes (7.2, 7.3), Sitzungen mit CSRF- und Origin-Prüfung (7.4
 Anmeldeschutz mit /64-Bündelung und Tunnelkontingent (7.5), Root-Notfallbefehl
 `account-reset` (7.3), typisierte Ereignisse (8.2), Startseite (10.1) und dunkle
 Grundoberfläche. Freigabeformat und Startskript: [docs/freigabeformat.md](docs/freigabeformat.md);
-Dienstkonten und Rechte: [docs/dienstkonten.md](docs/dienstkonten.md). S3 beginnt nach
-Zustimmung des Herausgebers. Noch nichts auf einem vServer geprüft; es gibt keine Freigabe.
+Dienstkonten und Rechte: [docs/dienstkonten.md](docs/dienstkonten.md). Die Vorschläge
+aus S2 sind übernommen. S3 (Betrieb und Sicherungsgrundlage) ist in Arbeit, in drei
+Teilpaketen mit Zwischenberichten unter docs/s3. Noch nichts auf einem vServer
+geprüft; es gibt keine Freigabe.
 
 ## 0. Kernregeln
 
@@ -904,7 +906,7 @@ Grenzen. Limits gelten vor teuren Parsern, Passwortprüfungen oder Padneuanlagen
 
 | Eingang | Anfangsbegrenzung |
 |---|---|
-| Passwort-/Faktorversuche | Je öffentliche Quelladresse (IPv6 je /64) fünf Versuche je Minute mit Burst fünf; zusätzlich je Konto begrenzter Backoff und dienstweiter öffentlicher Grenzwert von 30 Versuchen je Minute; getrenntes Kontingent für Anmeldungen über den WireGuard-Tunnel |
+| Passwort-/Faktorversuche | Je öffentliche Quelladresse (IPv6 je /64) fünf Versuche je Minute mit Burst fünf; zusätzlich je Konto Backoff ab dem fünften Fehlversuch in Folge (1 Sekunde, je weiterem Fehlversuch verdoppelt, höchstens 30 Sekunden, Zähler verfällt nach 30 Minuten ohne Fehlversuch, getrennt für öffentliche und Tunnelanmeldungen) und dienstweiter öffentlicher Grenzwert von 30 Versuchen je Minute; getrenntes Kontingent für Anmeldungen über den WireGuard-Tunnel |
 | Aufwendige Passwortprüfungen | Höchstens eine gleichzeitig je Verwaltungsdienst; insgesamt reserviertes Hash-Speicherbudget; keine unbegrenzte Warteschlange |
 | Neue Pads | Je Quell-IP drei je Minute mit Burst fünf; insgesamt zehn je Minute und zusätzlich das Bestands-/Plattenlimit |
 | Öffnen von Pads | Je Quell-IP 30 je Minute mit Burst 60; bestehende Editorverbindungen getrennt begrenzen |
@@ -912,6 +914,13 @@ Grenzen. Limits gelten vor teuren Parsern, Passwortprüfungen oder Padneuanlagen
 | Eigene JSON-APIs | Normalerweise höchstens 64 KiB je Body, 32 KiB Header, begrenzte Seitengröße und Verarbeitungszeit; explizite Streamingrouten sind gesonderte Ausnahmen |
 | SMTP | Begrenzte gleichzeitige Verbindungen, maximal 20 Empfänger je Nachricht, Header-/MIME-Tiefenlimits und wirksames Nachrichten-/Queuebudget |
 | IMAP-/Submission-Anmeldung | Je öffentliche Quelladresse (IPv6 je /64) begrenzte Fehlversuche mit wachsender Verzögerung und dienstweite Obergrenze, ausschließlich im RAM; begrenzte gleichzeitige Verbindungen je Postfach; keine dauerhafte Postfachsperre durch Fremde |
+
+Als Passwort-/Faktorversuch zählen die Anmeldung (Passwort und Faktor), die frische
+Bestätigung (Abschnitt 7.4) und die Passwortänderung mit Nachweis des aktuellen
+Passworts. Nicht als Versuch zählen der Erstwechsel in der Einrichtungssitzung und
+die Bestätigung des eigenen neuen TOTP-Geheimnisses bei der Einrichtung: Beide raten
+kein bestehendes Geheimnis, und ihren Aufwand begrenzt die globale Sperre der
+Passwortprüfung.
 
 Quelladressbezogene Limits fassen IPv6-Adressen je /64-Präfix zusammen und
 behandeln IPv4 je Einzeladresse. Anmeldungen, die über den eigenen WireGuard-Tunnel
@@ -2548,7 +2557,7 @@ Begrenzung; die Summe individueller Maximalwerte ist kein Nachweis eines passend
 | DNS/Filter gemeinsam | ungefähr 256 MiB (S0 gemessen mit den sechs Listen und kompakter Tabelle: 75–109 MiB einschließlich unbound; Rest ist Reserve für den Listenwechsel) |
 | Tor | ungefähr 96 MiB |
 | Mailserver (Postfix, Dovecot, DKIM/Policy, Adapter) | ungefähr 192 MiB |
-| Eigene Verwaltung, Schutzschichten und TLS | ungefähr 160 MiB (S2 gemessen: drei Verwaltungsdienste je etwa 15–17 MiB RSS, Caddy 48 MiB, Broker 13 MiB, zusammen etwa 110 MiB im Leerlauf; während einer Passwortprüfung, systemweit höchstens eine gleichzeitig, kurzzeitig etwa 175 MiB) |
+| Eigene Verwaltung, Schutzschichten und TLS | ungefähr 192 MiB (S2 gemessen: drei Verwaltungsdienste je etwa 15–17 MiB RSS, Caddy 48 MiB, Broker 13 MiB, zusammen etwa 110 MiB im Leerlauf; während einer Passwortprüfung, systemweit höchstens eine gleichzeitig, kurzzeitig etwa 175 MiB) |
 
 Nicht alle genannten Zielwerte sind beliebig gleichzeitig ausschöpfbar. Gesamt-
 RSS, geteilter Cache und Kernelverbrauch sind zusammen zu messen. Anfangs begrenzte
@@ -2676,10 +2685,16 @@ WAL-/Tempdateien zählen zum jeweiligen Budget und zum Datenschutztest.
 
 ### 21.2 API-Vertrag eigener Oberflächen
 
-Geplante versionierte APIs /api/v1; dieselbe Ursprungshostprüfung und getrennte
-Authentifizierung wie die Oberfläche. Für Mutationen JSON-Schema, Bodylimits,
-CSRF und objektbezogene Autorisierung. Liste/Detail jeweils paginiert mit festen
-Maximalgrößen. Keine uneingeschränkten SQL-, Dateisystem- oder Shell-APIs.
+Zustandsänderungen sind Formular-POSTs der jeweiligen Oberfläche mit festem
+Feldschema (unbekannte oder doppelte Felder abgelehnt), Bodylimit, Sitzung, CSRF-Token,
+Origin-Prüfung und objektbezogener Autorisierung; die Oberflächen brauchen dafür kein
+JavaScript. Versionierte lesende Schnittstellen liegen unter /api/v1 mit derselben
+Ursprungshostprüfung und getrennten Authentifizierung wie die Oberfläche. JSON-Mutationen
+unter /api/v1 gibt es nur dort, wo ein Programm sie braucht (etwa Jobstatus oder
+Jobabbruch), dann mit JSON-Schema, Bodylimit, CSRF und objektbezogener Autorisierung.
+Liste/Detail jeweils paginiert mit festen Maximalgrößen. Keine uneingeschränkten SQL-,
+Dateisystem- oder Shell-APIs. Die Tabelle nennt die Funktionen je Oberfläche,
+unabhängig davon, ob sie als Formular oder als /api/v1-Endpunkt angeboten werden.
 
 | Host | Lesende Funktionen | Zustandsänderungen |
 |---|---|---|

@@ -104,9 +104,50 @@ du nach der Umstellung noch hineinkommst. Bestätigst du nicht innerhalb von
 9 Minuten (einstellbar 2 bis 30), nimmt der Server die Umstellung von selbst zurück,
 auch wenn die Verbindung abgebrochen ist.
 
-Geht der Zugang zu einer Verwaltungsseite verloren, etwa mit dem Handy samt
-Wiederherstellungscodes, setzt ein Befehl, den nur Root auf dem Server ausführen
-kann, den Zugang zurück. Einen Weg über die Webseite gibt es dafür bewusst nicht.
+### Die drei Verwaltungsbereiche
+
+FamilienWölkchen hat drei getrennte Verwaltungsbereiche: `admin.DEINE-DOMAIN`
+(Server, Updates, Sicherung), `mail.DEINE-DOMAIN` (E-Mail) und `vpn.DEINE-DOMAIN`
+(VPN-Geräte). Jeder Bereich hat den Benutzernamen `hausmeister`, aber ein eigenes
+Passwort und einen eigenen zweiten Faktor. Wer einen Bereich öffnen kann, kommt
+damit nicht in die anderen.
+
+**Initialpasswörter.** Die Installation zeigt die drei Initialpasswörter genau einmal
+im Terminal an und wartet, bis du `notiert` eintippst; danach löscht sie den
+Bildschirm. Trage sie sofort in deinen Passwortmanager ein. Eine wiederholte
+Installation zeigt sie nicht erneut an. Installierst du ohne Terminal (etwa per
+Skript), musst du ausdrücklich angeben, wohin die Passwörter geschrieben werden, zum
+Beispiel `--zugangsdaten-fd 3 3>/root/zugangsdaten.txt`; lösche die Datei danach
+sicher. Ohne diese Angabe bricht die Installation ab, bevor sie etwas ändert.
+
+**Erste Anmeldung in jedem Bereich:**
+
+1. Mit `hausmeister` und dem Initialpasswort anmelden.
+2. Ein neues Passwort mit mindestens 20 Zeichen festlegen (Leerzeichen, Umlaute und
+   Sonderzeichen sind erlaubt; es gibt keine Regeln für Zeichenarten).
+3. Den zweiten Faktor einrichten: Den angezeigten QR-Code mit einer
+   Authenticator-App scannen oder den Text darunter eintragen und den sechsstelligen
+   Code zur Bestätigung eingeben. Geeignet sind etwa KeePassXC, Aegis, FreeOTP oder
+   die Authenticator-Apps der großen Anbieter.
+4. Die zehn **Wiederherstellungscodes** sicher aufbewahren, getrennt vom Gerät mit der
+   App. Sie werden nur dieses eine Mal angezeigt.
+
+**Handy verloren?** Melde dich mit Passwort und einem Wiederherstellungscode an. Jeder
+Code gilt genau einmal. Richte danach unter „Konto“ sofort einen neuen Faktor ein
+und erzeuge neue Codes; die alten werden dabei ungültig.
+
+**Alles verloren?** Fehlen Passwort oder Faktor und alle Codes, hilft nur der
+Notfallbefehl auf dem Server. Er läuft nur als Root in einem Terminal, fragt zur
+Bestätigung den Namen des Zugangs ab, zeigt ein neues Initialpasswort und erzwingt
+danach wieder Passwortwechsel und Faktoreinrichtung:
+
+```bash
+sudo familienwoelkchen account-reset admin
+```
+
+Statt `admin` geht auch `mail`, `vpn` oder `nextcloud-hausmeister` (dort ohne
+erzwungenen Passwortwechsel, weil Nextcloud ihn nicht kennt). Einen Weg über
+die Webseite gibt es dafür bewusst nicht.
 
 Der Server fragt täglich bei der öffentlichen Schwachstellendatenbank osv.dev nach,
 ob seine FamilienWölkchen-Bestandteile bekannte Sicherheitslücken haben. Dabei

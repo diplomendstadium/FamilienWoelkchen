@@ -166,6 +166,10 @@ damit erfüllt. Nur zur Kenntnis; Änderung von 7.1 nicht nötig.
 Statusangaben in SPEC.md, README.md (Teil 1), DEPENDENCIES.md und die Messwerte in
 SPEC.md 7.2 und 20.1 sind eigenständig nachgeführt; PROMPT.md braucht keine Änderung.
 
+**Entscheidung des Herausgebers (30. November 2026):** F1 A, V1, V2, V3 und V4 A wie
+empfohlen angenommen, V5 zur Kenntnis; eingearbeitet in SPEC.md 7.5, 20.1 und 21.2
+sowie README Teil 2. Der Plan für S3 mit drei Teilpaketen ist angenommen.
+
 ## 6. Plan für S3 – Betrieb und Sicherungsgrundlage
 
 Umfang laut SPEC.md 22.2: Jobengine, Speicherautomat, Metriken, Selbsttests,
