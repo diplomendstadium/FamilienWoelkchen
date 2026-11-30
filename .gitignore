@@ -12,3 +12,8 @@ Thumbs.db
 
 # Lokale Claude-Code-Einstellungen
 .claude/settings.local.json
+
+# Releasewerkzeug: lokale Ausgaben, Testschlüssel und Werkzeugcache
+/dist/
+/.testkeys/
+/.cache/
