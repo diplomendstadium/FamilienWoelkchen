@@ -25,9 +25,15 @@ Geplant ist:
   und in der Grundeinstellung auch Seiten mit Erwachseneninhalten werden dabei für
   alle Geräte gleich herausgefiltert. Auf Wunsch läuft der Verkehr eines Geräts
   zusätzlich über das Tor-Netz.
-- **Weiterleitungsadressen für E-Mail**: Für jeden Onlineshop oder Dienst eine
-  eigene Adresse, die Mails an das eigene Postfach weiterleitet und sich bei
-  Werbung einzeln abschalten lässt. Antworten gehen über dieselbe Adresse zurück.
+- **Eigene E-Mail** auf dem eigenen Server: Für jeden Onlineshop oder Dienst eine
+  eigene Adresse unter den eigenen Domains, die sich bei Werbung einzeln abschalten
+  lässt. Alle diese Adressen landen in einem gemeinsamen Sammelpostfach, das man mit
+  einem normalen Mailprogramm auf Handy oder Computer abruft. Antwortet man auf eine
+  Mail, geht die Antwort automatisch von der Adresse aus, an die die Mail
+  geschickt wurde. Einzelne Adressen können auch ein eigenes Postfach mit eigenem
+  Zugang bekommen und sind dann ganz normale Mailadressen. Jedes Postfach hat
+  standardmäßig 1 GB Platz und darf 50 Mails am Tag verschicken. Mails werden
+  nicht an fremde Postfächer weitergeleitet, und es gibt kein Webmail im Browser.
 - **Drei Verwaltungsseiten** für Betrieb, E-Mail und VPN, die zeigen, ob alles
   läuft, und Sicherungen erstellen. Bei Problemen schickt der Server eine Mail.
   Updates spielt der Server jede Nacht selbst ein; neue FamilienWölkchen-Versionen
@@ -45,7 +51,11 @@ endgültig weg, es gibt keinen Papierkorb; regelmäßige Sicherungen sind deshal
 wichtig, und die Verwaltungsseite erinnert daran. Die Nextcloud-App auf dem Handy
 bekommt keine Push-Benachrichtigungen, weil dafür ein fremder Dienst nötig wäre.
 E-Mails werden immer verschlüsselt übertragen, bei manchen Empfängern lässt sich
-aber nicht prüfen, ob die Gegenstelle echt ist. Ein vollständiger Schutz vor
+aber nicht prüfen, ob die Gegenstelle echt ist. Auf dem Server liegen die Mails
+wie die Dateien unverschlüsselt; der Zugang per Mailprogramm ist durch ein langes,
+vom Server erzeugtes Passwort geschützt, ohne zusätzlichen Code. Offensichtlicher
+Spam wird schon beim Empfang abgewiesen; was diese Prüfung besteht, landet im
+Posteingang, einen Spamordner gibt es nicht. Ein vollständiger Schutz vor
 Werbung, Tauschbörsen oder Spam ist ebenfalls nicht möglich.
 
 **Stand der Entwicklung:** Es gibt noch keine fertige Software. Fertig sind erste
@@ -68,8 +78,9 @@ Geplante Voraussetzungen (Einzelheiten in [SPEC.md](SPEC.md), Abschnitte 2 und 9
   Bestandteile;
 - eine eigene Domain, deren benötigte Namen auf diesen Server zeigen;
 - Port 25 für E-Mail, eingehend und ausgehend (bei manchen Anbietern muss er erst
-  freigeschaltet werden); fehlt er, läuft die Installation trotzdem, die
-  E-Mail-Weiterleitung bleibt aber ausgeschaltet, bis er funktioniert;
+  freigeschaltet werden); fehlt er, läuft die Installation trotzdem, Mailempfang
+  und -versand bleiben aber ausgeschaltet, bis er funktioniert; außerdem sind die
+  Ports 465 (Mailversand) und 993 (Mailabruf) geöffnet;
 - SSH-Zugang mit Schlüssel.
 
 Die Installation prüft diese Voraussetzungen zuerst und bricht mit einer

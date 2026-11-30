@@ -52,5 +52,5 @@ enthält derzeit nur die Debian-Quellen:
 | Debian | trixie, trixie-updates, trixie-security | `04B54C3CDCA79751B16BC6B5225629DF75B188BD` (Automatic Signing Key 13/trixie), `5E04A1E3223A19A20706E20F9904613D4CCE68C6` (Security Archive Automatic Signing Key 13/trixie), `41587F7DB8C774BCCF131416762F67A0B2C39DE4` (Stable Release Key 13/trixie) | Paket `debian-archive-keyring` 2025.1 auf Debian 13, ausgelesen mit `gpg --show-keys` am 30. November 2026 |
 
 Die Bezugswege und Versionsbereiche aller weiteren externen Komponenten
-(Nextcloud, Etherpad, Caddy, Tor, dnsproxy, Postfix und weitere) bestimmt das
+(Nextcloud, Etherpad, Caddy, Tor, dnsproxy, Postfix, Dovecot und weitere) bestimmt das
 S0-Teilpaket B (Komponenten- und Lizenzmatrix).

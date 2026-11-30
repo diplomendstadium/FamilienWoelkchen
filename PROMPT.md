@@ -35,7 +35,8 @@ Besonders wichtig und nie zu umgehen:
 ## Testumgebung
 
 Bis einschließlich S7 entwickelst und prüfst du auf lokalen VMs. Ab S8 kommen echte
-Cloud-VMs, eine Testdomain, die Port-25-Freigabe und ein Posteo-Testpostfach hinzu.
+Cloud-VMs, eine Testdomain, die Port-25-Freigabe und ein externes Testpostfach als
+Gegenstelle (Referenz Posteo) hinzu.
 Diese Ressourcen legt der Herausgeber vollständig selbst an und bedient sie selbst;
 du erhältst dafür keine API-Tokens, Passwörter oder Kontozugänge. Du lieferst
 rechtzeitig die Liste der nötigen Ressourcen und Schritt-für-Schritt-Anleitungen mit

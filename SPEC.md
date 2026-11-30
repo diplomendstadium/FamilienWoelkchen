@@ -63,7 +63,7 @@ Arbeitsweise:
 FamilienWölkchen verwandelt einen frisch installierten, ausschließlich dafür
 verwendeten Debian-13-vServer in eine kleine private Familiencloud. Eine Person
 verwaltet die Installation. Familienmitglieder erhalten bei Bedarf eigene
-Nextcloud-Konten und WireGuard-Gerätezugänge. Nur Etherpad ist als Nutzdienst
+Nextcloud-Konten, WireGuard-Gerätezugänge und Mailpostfächer. Nur Etherpad ist als Nutzdienst
 absichtlich anonym und ohne Anmeldung öffentlich benutzbar. Auch die Startseite
 und Anmeldeseiten sind öffentlich; das ist keine Freigabe ihrer Verwaltungsfunktionen.
 
@@ -99,9 +99,9 @@ Wartungszeitpunkte verwenden Europe/Berlin einschließlich Sommerzeit.
 | E02 | Ungefähr drei Nextcloud-Nutzer und 20 GB Dateien; eine verwaltende Person |
 | E03 | admin., mail. und vpn. sind öffentlich per HTTPS erreichbar |
 | E04 | Für diese drei Verwaltungsoberflächen sind getrennte Passwörter und verpflichtendes TOTP vorgeschrieben |
-| E05 | Ungefähr drei Maildomains einschließlich der Hauptdomain und fünf Mails täglich; je Maildomain ein Zielpostfach; Referenz-Zielanbieter ist Posteo |
-| E06 | Antwortzuordnungen im Relay sind verschlüsselt für 90 Tage gespeichert |
-| E07 | Mailinhalte nur mit TLS; SMTP-Aushandlung bis STARTTLS darf unverschlüsselt erfolgen; ausgehend immer verschlüsselt, strenge Zertifikatsprüfung für Zielpostfächer und für Ziele mit DANE oder MTA-STS (Abschnitt 15.4); Zustellprobleme ohne TLS werden akzeptiert |
+| E05 | Eigener Mailserver für ungefähr drei Maildomains einschließlich der Hauptdomain und fünf Mails täglich; ein Sammelpostfach für alle Aliase aller Domains ohne eigenes Postfach, dazu einzelne Alias-Postfächer mit genau einem Alias; Abruf per IMAP, Versand per Submission; keine Weiterleitung an externe Postfächer, kein Webmail (Abschnitt 15) |
+| E06 | Antworten aus dem Sammelpostfach verwenden automatisch den Alias, an den die beantwortete Mail ging; die dafür nötige Zuordnung von Message-ID-Prüfwert zu Alias gilt 90 Tage (Abschnitt 15.3) |
+| E07 | Mailinhalte nur mit TLS; SMTP-Aushandlung bis STARTTLS darf auf Port 25 unverschlüsselt erfolgen; IMAP und Submission nur mit TLS ab Verbindungsbeginn; ausgehend immer verschlüsselt, strenge Zertifikatsprüfung für Ziele mit DANE oder MTA-STS (Abschnitt 15.5); Zustellprobleme ohne TLS werden akzeptiert |
 | E08 | Torrent-Verkehr wird bestmöglich gesperrt; keine Zusage lückenloser Erkennung |
 | E09 | Vollbackups verschlüsselt direkt herunterladen; kleine ausgewählte Backups maximal 48 Stunden lokal abrufbar |
 | E10 | Tägliche automatische Wartung ab 04:00 Uhr Europe/Berlin; kurze Dienstunterbrechungen sind zulässig |
@@ -109,14 +109,16 @@ Wartungszeitpunkte verwenden Europe/Berlin einschließlich Sommerzeit.
 | E12 | Neue Pads erhalten den einfachen Erklärungstext aus Abschnitt 11 |
 | E13 | Installation und Updates von FamilienWölkchen selbst benötigen eine gültige OpenSSH-Signatur des fest hinterlegten Herausgeberschlüssels und vollständige Artefaktprüfung; Debian-Pakete und externe Komponenten werden ohne Herausgebersignatur über ihre eigenen authentischen Bezugswege schnellstmöglich aktualisiert (Abschnitt 18) |
 | E14 | Erste Softwarefreigabe v0.1; Versionsschema ausschließlich vX.Y mit zwei beliebig großen Ganzzahlen; Freigaben haben keine Gültigkeitsfrist für Updates oder Neuinstallationen |
-| E15 | Jede fehlende zwingende Installationsvoraussetzung führt sofort zum Abbruch mit konkreter Hilfe; korrektes Domain-DNS ist obligatorisch; Port 25 wird ein- und ausgehend geprüft, ein Problem führt zu einer deutlichen Warnung und einem bis zur Behebung inaktiven Mail-Relay statt zum Abbruch (Abschnitt 9.2) |
+| E15 | Jede fehlende zwingende Installationsvoraussetzung führt sofort zum Abbruch mit konkreter Hilfe; korrektes Domain-DNS ist obligatorisch; Port 25 wird ein- und ausgehend geprüft, ein Problem führt zu einer deutlichen Warnung und bis zur Behebung inaktivem Mailempfang und -versand statt zum Abbruch (Abschnitt 9.2) |
 | E16 | Einziger akzeptierter Release-Schlüssel ist `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMb7+L4wy/SIivE/Xe8/YkKE6HBsi6XeRP2xCWZ1Eiap` mit Fingerprint `SHA256:mzHq6epzcWtE9VQ/PkTDnvyLFMMGCJrnWschteKKcRk` (Abschnitt 5.6) |
-| E17 | Die Hauptdomain der Instanz erscheint automatisch als Maildomain im Relay; ihr Zielpostfach und ihre Aliase sind wie bei jeder anderen Maildomain steuerbar (Abschnitt 15.1) |
+| E17 | Die Hauptdomain der Instanz erscheint automatisch als Maildomain; ihre Aliase und Postfächer sind wie bei jeder anderen Maildomain steuerbar (Abschnitt 15.1) |
 | E18 | Etherpad, DNS-Filterlisten und Tor-Modus sind bewusst abwählbar; Zielplattform für das vollständige Profil ist ungefähr 4 GB RAM; das reduzierte Profil auf 2 GB RAM nennt die gemessene Komponentenauswahl (Abschnitte 3.1, 3.3.1, 20) |
 | E19 | Nextcloud wird durch Härtung statt zusätzlicher ruhender Verschlüsselung geschützt: verpflichtendes TOTP für alle Konten, öffentliche Linkfreigaben nur mit Passwort (eigene Mindestlänge, Standard 12 Zeichen) und Ablaufdatum von höchstens 14 Tagen, Föderation abgeschaltet, kein Mailversand durch Nextcloud (Abschnitte 10.2, 10.4) |
 | E20 | Neue FamilienWölkchen-Freigaben (U1) installiert die Instanz automatisch erst nach einer einstellbaren Verzögerung, Standard drei Tage ab dem ersten Sichten; manuell jederzeit sofort (Abschnitt 18.2) |
-| E21 | Der Server benachrichtigt den Betreiber bei wichtigen Ereignissen per Mail an das bestätigte Zielpostfach der Hauptdomain oder eine bestätigte Adresse (Abschnitt 16.4) |
+| E21 | Der Server benachrichtigt den Betreiber bei wichtigen Ereignissen per Mail in das Sammelpostfach und auf Wunsch zusätzlich an eine bestätigte externe Adresse (Abschnitt 16.4) |
 | E22 | Einziger Notfallweg für verlorene Verwaltungszugänge ist ein Root-Befehl auf dem Server; es gibt keinen Webweg (Abschnitt 7.3) |
+| E23 | Jedes Postfach hat standardmäßig 1 GB Speicherkontingent und eine Versandgrenze von 50 Mails je Tag; beide sind je Postfach in der Mailoberfläche änderbar (Abschnitt 15.2) |
+| E24 | Die Basisprüfung gegen Spam lehnt bei einem Treffer während SMTP ab; alle übrigen Mails werden in den Posteingang zugestellt, ohne Spamordner (Abschnitt 15.6) |
 
 ### 2.2 Einrichtungseingaben
 
@@ -142,14 +144,14 @@ Ports 25; bei anderen Anbietern oder neuen Konten kann eine Freigabe nötig sein
 Der Installer prüft die tatsächliche Funktion in jedem Fall; eine Anbieterangabe
 ersetzt keinen Verbindungstest. Ein Problem mit Port 25, eingehend oder ausgehend,
 bricht die Installation nicht ab: Der Installer warnt deutlich mit Ursache und
-Abhilfe, das Mail-Relay wird installiert, bleibt aber inaktiv, bis beide Richtungen
-nachgewiesen sind (Abschnitte 9.2, 15.1). Fehlende DNS-Voraussetzungen gewählter
-Komponenten dürfen nicht durch Weglassen umgangen werden; das Mail-Relay ist nicht
+Abhilfe, der Mailserver wird installiert, Mailempfang und -versand bleiben aber
+inaktiv, bis beide Richtungen nachgewiesen sind (Abschnitte 9.2, 15.1). Fehlende DNS-Voraussetzungen gewählter
+Komponenten dürfen nicht durch Weglassen umgangen werden; der Mailserver ist nicht
 abwählbar (Abschnitt 3.3).
 
-Maildomains, Zielpostfächer, deren Anbieter und Backup-Empfänger werden im
-Installer oder im geschützten grafischen Einrichtungsablauf konfiguriert.
-Ein Aliasrouting wird erst nach Domain- und Zielbestätigung aktiviert.
+Maildomains, Postfächer und Backup-Empfänger werden im Installer oder im
+geschützten grafischen Einrichtungsablauf konfiguriert. Eine Maildomain nimmt
+Mails erst nach Domainbestätigung und bestandener DNS-Prüfung an.
 Diese fachliche Einrichtung setzt erfolgreich geprüfte System- und
 Netzwerkvoraussetzungen voraus. Konkrete Korrekturen im DNS-/Hostingkonto werden
 dem Betreiber erklärt; die Installation setzt keine ungefragte Anbieterberechtigung voraus.
@@ -157,8 +159,9 @@ dem Betreiber erklärt; die Installation setzt keine ungefragte Anbieterberechti
 ### 2.3 Zeit- und Löschregeln
 
 Pads: zwei Kalendermonate nach letzter Bearbeitung; Pads ohne echte Inhaltsänderung
-nach der Neuanlage 24 Stunden nach Anlage. Mailkontakte: gleitende 90 Tage
-nach letzter erfolgreicher Aktivität. VPN-Verkehr: gleitend 14 mal 24 Stunden.
+nach der Neuanlage 24 Stunden nach Anlage. Absenderzuordnungen: 90 Tage
+nach Zustellung der zugehörigen Mail; Mails in Postfächern bis zur Löschung durch
+den Nutzer. VPN-Verkehr: gleitend 14 mal 24 Stunden.
 Keine automatische Löschung von Nutzdaten zur Platzgewinnung und kein E-Mail-
 Recovery der selbst gebauten Verwaltungskonten; einziger Notfallweg ist der
 Root-Befehl aus Abschnitt 7.3. Fristen und Sicherungsausnahmen
@@ -208,11 +211,13 @@ keinen speziell für Anonymität konfigurierten Browser.
 
 ### 3.3 Umfang des ersten Gesamtprofils
 
-Enthalten sind Startseite, Nextcloud mit Notizen, Etherpad, Alias-Mail-Relay,
-WireGuard mit DNS-Filter und Tor-Modus, Verwaltung, Statistiken, Selbsttests,
-Updates, Sicherung und Wiederherstellung. Keine zusätzliche Office-Suite,
-Videokonferenzplattform, Groupware, öffentliche Registrierung, Mailboxhosting,
-IMAP-/POP3-Server, Tor-Exit-Relay oder automatische Anbieter-Kontoverwaltung.
+Enthalten sind Startseite, Nextcloud mit Notizen, Etherpad, Mailserver mit
+Aliasen, Sammelpostfach und Alias-Postfächern (IMAP und Submission), WireGuard mit
+DNS-Filter und Tor-Modus, Verwaltung, Statistiken, Selbsttests, Updates, Sicherung
+und Wiederherstellung. Keine zusätzliche Office-Suite, Videokonferenzplattform,
+Groupware, öffentliche Registrierung, Webmail, POP3, Mailweiterleitung an externe
+Postfächer, inhaltsbasierter Spamfilter, Tor-Exit-Relay oder automatische
+Anbieter-Kontoverwaltung. Webmail wird generell nicht angeboten.
 Das System verwendet Tor als Client; es betreibt keinen öffentlichen Tor-Exit.
 
 #### 3.3.1 Wählbare Komponenten
@@ -224,7 +229,7 @@ Komponenten bewusst abwählen, etwa um Arbeitsspeicher zu sparen:
 |---|---|---|
 | Startseite, Adminpanel, Selbsttests, Updates, Sicherung, Speicherschutz, Firewall | Pflicht | – |
 | Nextcloud mit Notizen | Pflicht | – |
-| Mail-Relay | Pflicht; bei Port-25-Problem installiert, aber inaktiv | – |
+| Mailserver | Pflicht; bei Port-25-Problem installiert, Mailempfang und -versand inaktiv | – |
 | WireGuard-VPN | Pflicht | – |
 | Etherpad | Wählbar, Standard an | Erst nach ausdrücklicher Bestätigung; alle Pads werden aus dem Livebestand gelöscht; Dienst gestoppt und deaktiviert; pad. muss nicht im DNS stehen und wird nicht ausgeliefert |
 | DNS-Filterlisten | Wählbar, Standard an | Keine Sperrlisten geladen; der verschlüsselte DNS-Weiterleiter für VPN-Peers bleibt aktiv, ohne unverschlüsselten Fallback |
@@ -294,11 +299,11 @@ Komponente gelten unverändert, solange sie gewählt ist.
 | A16 | DNS-Filter für alle VPN-Geräte mit konfigurierbaren Listen/DoH-Servern und Summenstatistik | S6, T14 |
 | A17 | Tor-Ausleitung pro Gerät, strikte Sperre direkter Ausweichwege inklusive DNS und IPv6 | S7, T15 |
 | A18 | Bestmögliche Torrent-Sperre ohne irreführende Vollständigkeitsbehauptung | S6/S7, T16 |
-| A19 | Kontrollierte Maildomains einschließlich automatisch angelegter Hauptdomain, je Domain abschaltbares Catchall, manuelle Aliase, Basisprüfung gegen Spam, Zuordnung zu Zielpostfach und Aliasübersicht mit Sperren/Zählern | S8, T17 |
-| A20 | Antworten als ursprünglicher Alias, geschützte Antwortzuordnung und keine offene Weiterleitung | S8, T18 |
-| A21 | TLS für Mailinhalte (ausgehend immer verschlüsselt, Zertifikatsprüfung für Zielpostfächer und DANE-/MTA-STS-Ziele) und begrenzte temporäre Warteschlange | S8, T19 |
+| A19 | Kontrollierte Maildomains einschließlich automatisch angelegter Hauptdomain, je Domain abschaltbares Catchall, manuelle und beim Versand angelegte Aliase, Basisprüfung gegen Spam mit Ablehnung, Sammelpostfach und Alias-Postfächer mit Kontingent und Aliasübersicht mit Sperren/Zählern | S8, T17 |
+| A20 | Versand nur nach Anmeldung und nur mit zulässigen Absendern, Antworten aus dem Sammelpostfach automatisch als ursprünglicher Alias, Versandgrenze je Postfach und kein offenes Relay | S8, T18 |
+| A21 | TLS für Mailinhalte (IMAP/Submission nur mit TLS, ausgehend immer verschlüsselt, Zertifikatsprüfung für DANE-/MTA-STS-Ziele), begrenzte temporäre Warteschlange und Postfachzugang per IMAP mit servererzeugten Zugangsdaten | S8, T19 |
 | A22 | Verschlüsselter Vollbackup-Stream und ausgewählte kleine Backups mit 48-Stunden-Löschung | S3/S9, T20 |
-| A23 | Geprüfte Wiederherstellung auf frischem Server mit den dort neu eingerichteten Verwaltungszugängen; abgelaufene Pads/Kontakte/Geräte bleiben gesperrt | S9, T21 |
+| A23 | Geprüfte Wiederherstellung auf frischem Server mit den dort neu eingerichteten Verwaltungszugängen; abgelaufene Pads, Absenderzuordnungen und Geräte bleiben gesperrt | S9, T21 |
 | A24 | Deutsch, Europe/Berlin, schlichter Dark Mode und keine externen Browserressourcen | S2–S9, T22 |
 | A25 | CPU-/RAM-Mittelwerte über sieben Tage, aktueller Plattenfüllstand, Statusblöcke und 90-Tage-Fehlerübersicht | S2/S3, T23 |
 | A26 | Täglicher konfigurierter Reputationscheck mit ehrlichen Ergebnissen einschließlich unbekannt/Fehler | S3/S8, T24 |
@@ -306,7 +311,7 @@ Komponente gelten unverändert, solange sie gewählt ist.
 | A28 | Gemessene Eignung des vollständigen Profils auf der Standardreferenz (ungefähr 4 GB RAM) und benannte, gemessene Komponentenauswahl für 2 GB RAM; keine stillen Funktionseinsparungen | S0/S9, T26 |
 | A29 | Lokal verankerte Herausgeber-SSHSIG-Prüfung mit vollständiger Bindung aller FamilienWölkchen-Artefakte und des Komponentenrahmens; kein Signatur-Bypass; Fremdupdates nur aus im Rahmen erlaubten Quellen mit deren eigener Signaturprüfung | S0/S3/S9, T27 |
 | A30 | Erste Softwarefreigabe v0.1; vX.Y numerisch ohne feste Ganzzahlobergrenze, unveränderliche Releases | S0/S9, T28 |
-| A31 | Hauptdomain und sämtliche benötigten Subdomains vor Installation zwingend prüfen und bei Fehler mit konkreter Hilfe abbrechen; Port 25 ein- und ausgehend prüfen und bei Fehler deutlich warnen, Relay bis zum Nachweis inaktiv | S1/S8/S9, T29 |
+| A31 | Hauptdomain und sämtliche benötigten Subdomains vor Installation zwingend prüfen und bei Fehler mit konkreter Hilfe abbrechen; Port 25 ein- und ausgehend prüfen und bei Fehler deutlich warnen, Mailempfang und -versand bis zum Nachweis inaktiv | S1/S8/S9, T29 |
 | A32 | KI-Agent bereitet für jede freigabefähige Version passende Build-, SSH-Signier-, Prüf- und GitHub-Veröffentlichungsbefehle vor | S0/S9, T30 |
 | A33 | Installation, Wiederherstellung und Updates zeigen im Terminal Animation, Fortschrittsbalken, verstrichene Zeit und gekennzeichnete ungefähre oder als unbekannt ausgewiesene Restzeit; ein Hängen ist erkennbar | S1/S3/S9, T31 |
 | A34 | Nextcloud mit verpflichtendem TOTP für alle Konten, öffentlichen Linkfreigaben nur mit Passwort und höchstens 14 Tagen Ablauf, abgeschalteter Föderation, ohne Mailversand und ohne zusätzliche ruhende Verschlüsselung | S4, T32 |
@@ -333,7 +338,7 @@ Nur getrennte Benutzernamen reichen als Isolation nicht aus.
 | Eigene Oberflächen | Schlanke Go-Dienste, serverseitige HTML-Templates, lokales CSS und minimales JavaScript; Builds nur lokal oder in CI, nie auf dem Produktivserver | Drei getrennte Dienstinstanzen für Admin, Mail und VPN; gemeinsame geprüfte Codebibliothek |
 | Nextcloud | Nextcloud, PHP-FPM, lokaler Webserver, eigene MariaDB, nötiger lokaler Cache | Konfiguration und kleine Integrationserweiterung nur bei belegtem Bedarf |
 | Etherpad | Etherpad mit persistentem unterstütztem Datenbanktreiber | Eng begrenztes Plugin für Fristen, Aufrufzähler und Integration |
-| Mail | Postfix als MTA; gepflegte MIME-, Authentifizierungs-, SPF-/DKIM-/DMARC- und Policy-Bibliotheken oder -Dienste | Alias-/Kontaktpolitik, Basisprüfung gegen Spam (Abschnitt 15.5), Headerintegration, Statistik und Bedienung; kein eigener SMTP-Server |
+| Mail | Postfix als MTA und für Submission; Dovecot für IMAP, LMTP-Zustellung, Kontingente und Anmeldeprüfung; gepflegte MIME-, SPF-/DKIM-/DMARC- und Policy-Bibliotheken oder -Dienste | Alias- und Postfachverwaltung, Absenderregeln und Absenderkorrektur (Abschnitt 15.3), Basisprüfung gegen Spam (Abschnitt 15.6), Statistik und Bedienung; kein eigener SMTP- oder IMAP-Server |
 | VPN | Linux-WireGuard, wireguard-tools/wgctrl, nftables | Geräteverwaltung, abgeleitete Konfiguration und Statistik; kein eigenes VPN-Protokoll |
 | DNS für VPN-Peers | Etablierte DNS-Proxy-, Cache- und Filterbibliotheken, bevorzugt AdGuard dnsproxy/urlfilter | Ereigniszähler und routingabhängige Konfiguration; kein selbst geschriebener DNS-Parser/Cache |
 | DNS und Zeit des Hosts | unbound aus Debian als lokaler rekursiver DNSSEC-validierender Resolver; chrony mit NTS | Nur Konfiguration und Statusprüfung (Abschnitt 6.1); kein eigener Resolver |
@@ -349,22 +354,24 @@ und Statistikvorgaben erfüllen. Vollständiges AdGuard Home ist eine mögliche
 Alternative, wenn dieselben Datenhaltungs- und Ressourcenprüfungen bestanden werden.
 Seine nativen Top-Domain-Statistiken dürfen nicht unbemerkt aktiviert bleiben.
 
-Ein kompletter Alias-Stack wie SimpleLogin oder Addy ist vor Mail-Eigenintegration
-auf Eignung zu prüfen. Ein Stack, der bereits allein ungefähr das gesamte
-RAM-Budget beansprucht oder unbefristete Kontakte/Einzelmailprotokolle voraussetzt,
-ist kein ungeprüfter Standard. Wenn Postfix plus Bibliotheken gewählt wird, ist
-genau die fehlende Integrationsfunktion zu bauen; existierende MTA-, MIME-,
-DKIM- und TLS-Funktionen werden nicht nachgebaut.
+Ein kompletter Mailserver-Stack wie Mailcow oder Mail-in-a-Box ist vor der
+Eigenintegration auf Eignung zu prüfen. Ein Stack, der eine Containerplattform,
+Webmail, einen Inhaltsfilter oder ungefähr das gesamte RAM-Budget voraussetzt oder
+Einzelmailprotokolle führt, ist kein ungeprüfter Standard. Wenn Postfix und Dovecot
+mit Bibliotheken gewählt werden, ist genau die fehlende Integrationsfunktion zu
+bauen; existierende MTA-, IMAP-, MIME-, DKIM- und TLS-Funktionen werden nicht
+nachgebaut.
 
 ### 5.2 Dienst- und Rechteaufteilung
 
 Mindestens getrennte Sicherheitsdomänen: TLS-Frontend, Adminoberfläche,
-Mailoberfläche, Mailverarbeitung/MTA, VPN-Oberfläche, VPN-Konfigurationsadapter,
+Mailoberfläche, Mailverarbeitung/MTA, Postfachdienst (IMAP und Postfachdaten), VPN-Oberfläche, VPN-Konfigurationsadapter,
 DNS, Tor, Nextcloud/PHP, Nextcloud-Datenbank, Etherpad, Überwachung und Systembroker.
 Eigene Accounts können als konkrete Implementation anders benannt werden;
 Identität, Dateirechte und tatsächliche Berechtigungen müssen dokumentiert sein.
 
-Die Mailoberfläche darf Aliasregeln ändern, aber keine VPN-Regeln. Die VPN-Oberfläche
+Die Mailoberfläche darf Aliasregeln und Postfacheinstellungen ändern und
+Postfachzugangsdaten neu erzeugen, aber weder Mailinhalte lesen noch VPN-Regeln ändern. Die VPN-Oberfläche
 darf definierte Peers bearbeiten, aber kein Betriebssystemupdate ausführen. Die
 Adminoberfläche darf vorgegebene Betriebsvorgänge beauftragen, bekommt jedoch weder
 eine Shell noch frei beschreibbare Systemkonfiguration. Administrative Änderungen
@@ -391,7 +398,7 @@ nachgewiesener Kompatibilität im erzwungenen Modus einzusetzen.
 ### 5.3 Keine unnötigen gemeinsamen Ausfallketten
 
 Ein Ausfall von Etherpad darf Nextcloud, Mailtransport und VPN nicht stoppen.
-Ein Ausfall der Mailoberfläche darf bereits konfigurierte Weiterleitung nicht stoppen.
+Ein Ausfall der Mailoberfläche darf Mailempfang, Versand und IMAP-Zugriff nicht stoppen.
 Ein Ausfall der VPN-Oberfläche darf bestehende Peer-Konfiguration nicht entfernen.
 Ein Ausfall von Statistik und Selbsttest darf keine Datenverarbeitung blockieren;
 ausgenommen sind bewusst geschlossene Sicherheitsprüfungen wie Authentifizierung,
@@ -682,12 +689,13 @@ Abschnitt 5.6 aus. Fehlt ein benötigtes Werkzeug, bricht das Skript mit Hinweis
 | cloud.domain.tld | Nextcloud | Native Konten mit Passwort und verpflichtendem TOTP; hausmeister als initialer Administrator |
 | pad.domain.tld | Etherpad-Startseite (nur bei gewähltem Etherpad) | Keine |
 | pad.domain.tld/p/padname | Öffentliches Pad | Keine |
-| mail.domain.tld | Relayverwaltung; SMTP-Hostname; Domain der internen Relay- und Antwortadressen (Abschnitt 15.2) | Eigenes Passwort und TOTP für das Web |
+| mail.domain.tld | Mailverwaltung; MX-, IMAP- und Submission-Hostname; Domain der internen Adressen (Abschnitt 15.1) | Eigenes Passwort und TOTP für das Web; servererzeugte Postfachzugangsdaten für IMAP und Submission |
 | vpn.domain.tld | Geräte, DNS und Anleitungen; WireGuard-Endpunkt | Eigenes Passwort und TOTP für das Web; Geräteschlüssel für den Tunnel |
 | admin.domain.tld | Betrieb und Selbsttests | Eigenes Passwort und TOTP |
 
 Öffentlich zulässig sind TCP 443, Schlüssel-SSH auf einem festgelegten Port
-(Standard 22), UDP 51820 für WireGuard und TCP 25 für Mail.
+(Standard 22), UDP 51820 für WireGuard, TCP 25 für Mailempfang sowie TCP 465
+(Submission) und TCP 993 (IMAP), beide mit TLS ab Verbindungsbeginn.
 Weitere öffentliche Ports sind standardmäßig geschlossen, insbesondere DNS 53,
 Etherpad-, PHP-, Datenbank-, Tor-SOCKS-, Caddy-Admin- und Brokerports. IPv4 und IPv6
 müssen dieselbe Sicherheitsregel erfüllen. ICMP/ICMPv6 für funktionsfähiges Netz,
@@ -720,7 +728,7 @@ zulässig und vor fremden Dienst-UIDs zu schützen. Über Netzwerk-/Namespacegre
 hinweg ist eine authentisierte verschlüsselte Verbindung erforderlich oder ein
 geschützter Unix-Socket zu verwenden. Keine pauschale Freigabe aller lokalen Ports.
 
-Die ausdrücklichen Protokollausnahmen sind SMTP vor STARTTLS, normales DNS
+Die ausdrücklichen Protokollausnahmen sind SMTP vor STARTTLS auf Port 25, normales DNS
 innerhalb des bereits verschlüsselten WireGuard-Tunnels und die rekursive
 DNS-Auflösung des lokalen Resolvers für den Eigenbedarf des Hosts (Abschnitt 6.1).
 Authentifizierungsdaten und Mailinhalte werden erst nach TLS akzeptiert. Eine
@@ -779,6 +787,11 @@ begrenzten Verarbeitungsaufwand. Kein stilles Abschneiden und keine unnötigen
 Zeichenklassenregeln. Einfügen und Passwortmanager bleiben erlaubt. Keine
 regelmäßige Zwangsänderung, ausgenommen initiale Passwörter oder ein konkreter Vorfall.
 
+Postfachzugangsdaten für IMAP und Submission sind keine Verwaltungszugänge: Sie
+werden ausschließlich vom Server erzeugt, in der Mailoberfläche verwaltet und haben
+keinen zweiten Faktor (Abschnitt 15.2). Für sie gilt nicht der Erstwechsel, und
+der Root-Notfallbefehl ist für sie nicht nötig.
+
 Für öffentliche Pads gibt es kein menschliches Loginpasswort. Etherpads native
 Administrations- und Pluginschnittstellen sind extern nicht zugänglich. Nötige
 interne API-Zugänge sind Dienstgeheimnisse mit eigenen zufälligen Werten, keine
@@ -797,7 +810,7 @@ RAM-Bedarf rechtfertigt weder schnelle Passworthashes noch Klartextspeicherung.
 Hashprüfung wird vor der Berechnung global und pro Zugang begrenzt.
 
 TLS-/ACME-Schlüssel, TOTP-Seeds, WireGuard-Serverkey, interne Dienstzugänge,
-DKIM-Schlüssel und Schlüssel zum Schutz von Kontaktzuordnungen müssen funktional
+DKIM-Schlüssel und der Schlüssel für die Absenderzuordnung müssen funktional
 gespeichert werden. Sie sind keine Anmeldepasswörter. Rechte restriktiv, pro Dienst
 getrennt, Secrets nicht im Git, keine Ausgabe in Status-APIs. Wo sinnvoll werden
 Geheimnisse mit etablierten Bibliotheken verschlüsselt; der unüberwindbare Schutz
@@ -880,6 +893,7 @@ Grenzen. Limits gelten vor teuren Parsern, Passwortprüfungen oder Padneuanlagen
 | Editor-Nachrichten | Größen-/Ratenlimit je Verbindung, Ausgangswert 30 Änderungen je Sekunde; begrenzte globale Verbindungen nach Abschnitt 11 |
 | Eigene JSON-APIs | Normalerweise höchstens 64 KiB je Body, 32 KiB Header, begrenzte Seitengröße und Verarbeitungszeit; explizite Streamingrouten sind gesonderte Ausnahmen |
 | SMTP | Begrenzte gleichzeitige Verbindungen, maximal 20 Empfänger je Nachricht, Header-/MIME-Tiefenlimits und wirksames Nachrichten-/Queuebudget |
+| IMAP-/Submission-Anmeldung | Je öffentliche Quelladresse (IPv6 je /64) begrenzte Fehlversuche mit wachsender Verzögerung und dienstweite Obergrenze, ausschließlich im RAM; begrenzte gleichzeitige Verbindungen je Postfach; keine dauerhafte Postfachsperre durch Fremde |
 
 Quelladressbezogene Limits fassen IPv6-Adressen je /64-Präfix zusammen und
 behandeln IPv4 je Einzeladresse. Anmeldungen, die über den eigenen WireGuard-Tunnel
@@ -922,10 +936,13 @@ ob eine solche Ergänzung die Datenschutz- und Kompatibilitätsprüfung besteht.
 | Nextcloud | Nutzerdateien, Konten und erforderliche Metadaten | Bis Nutzerlöschung bzw. Dateilöschung; Backupausnahme beachten |
 | Pads | Inhalte, für Etherpad nötige Revisionen und pseudonyme Autoren, Anlage, letzte echte Änderung, Sperrstatus | Zwei Kalendermonate nach letzter Bearbeitung; ohne echte Inhaltsänderung nach der Neuanlage 24 Stunden nach Anlage; sofort bei Admin-Löschung |
 | Padaufrufe | Nur padbezogene Monatszähler, keine Besucheridentität | Laufender und vorheriger Kalendermonat; bei Padlöschung entfernen |
-| Maildomains/Aliase | Domain, Ziel, Alias, Sperrstatus, Erstellung, letzte erfolgreiche Weiterleitung und Summenzähler | Solange konfiguriert; keine Einzelmailliste |
-| Mailantwortkontakt | Verschlüsselte Rückadresse, Aliasbezug, zufälliger Antworttoken-Prüfwert und Ablauf | 90 Tage nach letzter erfolgreicher zugehöriger Weiterleitung oder Antwort |
-| Mailwarteschlange | Nachrichten samt unvermeidbaren enthaltenen Headern für notwendige Zustellung | Nach Erfolg sofort entfernen; bei Störung maximal 48 Stunden |
-| Received-Zeile des Relays | Name und IP-Adresse des einliefernden Mailservers in der standardkonformen eigenen Received-Zeile (RFC 5321) als Teil der weitergeleiteten Mail | Lokal nur in der Warteschlange; beim Zielanbieter außerhalb der eigenen Kontrolle; nie in Langzeitprotokolle kopieren |
+| Maildomains/Aliase | Domain, Alias, Herkunft, Postfachzuordnung, Sperrstatus, Erstellung, letzte angenommene Mail und Summenzähler | Solange konfiguriert; keine Einzelmailliste |
+| Postfächer | Gespeicherte Mails samt ihren Headern, Ordner und die für IMAP nötigen Indizes; Kontingent, Versandgrenze und Standardabsender | Mails bis zur Löschung durch den Nutzer bzw. bis zur bestätigten Entfernung des Postfachs; Backupausnahme beachten |
+| Postfachzugangsdaten | Prüfwert des servererzeugten Passworts und Version | Bis Neuerzeugung oder Entfernung des Postfachs; Ersetzung atomar |
+| Absenderzuordnung | Mit eigenem Schlüssel gebildeter Prüfwert der Message-ID einer im Sammelpostfach zugestellten Mail und Aliasbezug; keine Absender- oder Empfängeradressen | 90 Tage nach Zustellung |
+| Versandzähler | Summe versendeter Mails je Postfach und Kalendertag | Laufender und vorheriger Kalendertag |
+| Mailwarteschlange | Nachrichten samt unvermeidbaren enthaltenen Headern für notwendige Zustellung | Nach Zustellung sofort entfernen; bei Störung maximal 48 Stunden |
+| Received-Zeile des Mailservers | Name und IP-Adresse des einliefernden fremden Mailservers in der standardkonformen eigenen Received-Zeile (RFC 5321) als Teil der angenommenen Mail; bei eigenem Versand wird die Received-Zeile mit der Client-Adresse entfernt | Als Teil der Mail im Postfach bis zu deren Löschung; nie in Langzeitprotokolle kopieren |
 | Spamprüfung | Ergebnis von Sperrlisten-, SPF-, DKIM- und DMARC-Prüfung je Verbindung | Nur flüchtig für die Annahmeentscheidung; dauerhaft nur Summenzähler je Prüfart |
 | Temporäre Zustellkoordination | Nicht sprechende Job-IDs und Status für Wiederholungs-/Zählerkonsistenz, keine Mailhistorie | Nur nötige Verarbeitung; nach Abschluss maximal 24 Stunden |
 | VPN-Messungen | Peer-ID, letzte erfolgreiche Verbindung, stündliche Byte-Summen | Verkehr gleitend 336 Stunden; letzte Verbindung solange Peer besteht |
@@ -945,11 +962,12 @@ Nutzer können selbst IP-Adressen oder personenbezogene Inhalte in Dateien, Pads
 oder Mails schreiben. Solche Nutzinhalte werden nicht heimlich durchsucht oder
 umgeschrieben. Das IP-Verbot betrifft die zusätzlich durch den Betrieb erzeugte
 Verbindungs- und Analysedatensammlung, nicht die Beschädigung gewünschter Inhalte.
-Unvermeidbare SMTP-Nachrichtenheader in der temporären Zustellwarteschlange zählen
-zu E-Mail-Inhalten; sie dürfen nicht zusätzlich in Langzeitprotokolle kopiert werden.
-Die eigene Received-Zeile mit der Adresse des einliefernden Mailservers und die
-Nextcloud-Gerätenamen sind die einzigen ausdrücklichen Ausnahmen vom Verbot
+Unvermeidbare SMTP-Nachrichtenheader in Warteschlange und Postfächern zählen zu
+E-Mail-Inhalten; sie dürfen nicht zusätzlich in Langzeitprotokolle kopiert werden.
+Die eigene Received-Zeile mit der Adresse des einliefernden fremden Mailservers und
+die Nextcloud-Gerätenamen sind die einzigen ausdrücklichen Ausnahmen vom Verbot
 betrieblich erzeugter Verbindungs- und Clientdaten; die Datenmatrix begrenzt sie.
+Adressen von Mailprogrammen der Nutzer werden nicht gespeichert.
 
 ### 8.2 Protokollkonzept
 
@@ -1030,8 +1048,8 @@ einer verbindlichen Vorprüfung. Fehlende zwingende Voraussetzung führt sofort
 zum Abbruch mit Exitcode ungleich null. Es gibt kein Fortsetzen, Überspringen oder
 Abschwächen fehlgeschlagener Muss-Prüfungen. Eine falsche Domain darf insbesondere
 nicht durch Weglassen einer Komponente übergangen werden. Port 25 ist die einzige
-geprüfte Netzwerkvoraussetzung, deren Fehlschlag nur eine Warnung auslöst; das
-Mail-Relay bleibt dann bis zum Nachweis inaktiv (Abschnitt 9.2).
+geprüfte Netzwerkvoraussetzung, deren Fehlschlag nur eine Warnung auslöst;
+Mailempfang und -versand bleiben dann bis zum Nachweis inaktiv (Abschnitt 9.2).
 
 Die Vorprüfung erfolgt vor dauerhaften Paket-, Konto-, Konfigurations-, Firewall-,
 SSH- oder Datenbankänderungen. Zulässig sind begrenzte schreibgeschützte Abfragen,
@@ -1056,9 +1074,9 @@ Die eigentliche Installation startet ohne erfolgreiche vollständige Vorprüfung
 | Administration | Verwendbarer vorhandener administrativer SSH-Public-Key; bestehender Zugriff bleibt erhalten; keine notwendige fremde Installation wird überschrieben |
 | Domain | Hauptdomain und www., cloud., mail., vpn., admin. sowie pad. bei gewähltem Etherpad lösen über A auf die öffentliche IPv4 des Zielservers auf; mit aktiviertem IPv6 zusätzlich über AAAA auf dessen IPv6, ohne IPv6 existiert für diese Namen kein AAAA |
 | DNS-Sonderfälle | CNAME-Ketten begrenzt korrekt auflösen; falsche, zusätzliche fremde oder veraltete A-/AAAA-Ziele, NXDOMAIN, noch ausstehende Delegation und DNSSEC-Fehler führen zum Abbruch; CAA muss den vorgesehenen Zertifikatsaussteller zulassen |
-| Öffentliche Pfade | Erforderliches Routing/Firewall, freie oder eindeutig eigene Portbelegung sowie externer Nachweis für TCP 443 über die Zertifikatsausstellung; WireGuard-UDP gemäß vorgesehenem Prüfdialog |
-| SMTP ausgehend (Warnung) | Tatsächliche TCP-Verbindung auf Port 25 zu mindestens zwei voneinander unabhängigen dokumentierten geeigneten SMTP-Prüfzielen; verwendete IP-Familien getrennt prüfen; keine Mail zur bloßen Portprüfung versenden. Ein Fehlschlag führt zu deutlicher Warnung statt Abbruch; das Relay bleibt inaktiv |
-| SMTP eingehend (Warnung) | Auf eigener IPv4 und gegebenenfalls IPv6 bindbarer Port 25 und offene lokale Firewall; die externe Erreichbarkeit belegt erst die Testmail aus Abschnitt 15.1. Ein Fehlschlag oder fehlender Nachweis führt zu deutlicher Warnung statt Abbruch; das Relay bleibt bis zum Nachweis inaktiv; kein Schluss allein aus einer funktionierenden ausgehenden Verbindung |
+| Öffentliche Pfade | Erforderliches Routing/Firewall, freie oder eindeutig eigene Portbelegung einschließlich TCP 465 und 993 sowie externer Nachweis für TCP 443 über die Zertifikatsausstellung; WireGuard-UDP gemäß vorgesehenem Prüfdialog |
+| SMTP ausgehend (Warnung) | Tatsächliche TCP-Verbindung auf Port 25 zu mindestens zwei voneinander unabhängigen dokumentierten geeigneten SMTP-Prüfzielen; verwendete IP-Familien getrennt prüfen; keine Mail zur bloßen Portprüfung versenden. Ein Fehlschlag führt zu deutlicher Warnung statt Abbruch; Mailempfang und -versand bleiben inaktiv |
+| SMTP eingehend (Warnung) | Auf eigener IPv4 und gegebenenfalls IPv6 bindbarer Port 25 und offene lokale Firewall; die externe Erreichbarkeit belegt erst die Testmail aus Abschnitt 15.1. Ein Fehlschlag oder fehlender Nachweis führt zu deutlicher Warnung statt Abbruch; Mailempfang und -versand bleiben bis zum Nachweis inaktiv; kein Schluss allein aus einer funktionierenden ausgehenden Verbindung |
 | Zertifikate | Erreichbarer TLS-ALPN-01-Pfad auf 443, funktionierende Auflösung und Ausstellerkommunikation; die erfolgreiche Ausstellung gilt als externer Nachweis für TCP 443; eine nicht mögliche Zertifikatsausstellung beendet die Einrichtung |
 
 Nicht zwingende Prüfung mit deutlicher Warnung: Reverse-DNS (PTR). Für die
@@ -1066,8 +1084,8 @@ Nicht zwingende Prüfung mit deutlicher Warnung: Reverse-DNS (PTR). Für die
 zeigen, der wiederum auf dieselbe Adresse auflöst (forward-confirmed reverse DNS);
 der SMTP-HELO-Name ist mail.HAUPTDOMAIN. Fehlt der Eintrag oder passt er nicht,
 bricht die Installation nicht ab. Der Installer zeigt eine deutliche Warnung mit
-Ursache, Auswirkung (Mails können von Empfängern wie Posteo als Spam eingestuft
-oder abgelehnt werden), Sollwert und Hinweis, dass PTR meist in der Verwaltung des
+Ursache, Auswirkung (selbst versendete Mails können von Empfängern als Spam
+eingestuft oder abgelehnt werden), Sollwert und Hinweis, dass PTR meist in der Verwaltung des
 Hosters gesetzt wird. Bis der Eintrag passt, zeigen Adminpanel-Statusübersicht und
 Mailoberfläche dauerhaft den Hinweis „Reverse-DNS fehlt“ beziehungsweise „Reverse-DNS
 passt nicht“; der tägliche Selbsttest prüft erneut und entfernt den Hinweis nach
@@ -1088,7 +1106,7 @@ ein einzelner korrekter A-Eintrag gleicht ein kaputtes AAAA nicht aus. Proxydien
 die TLS-ALPN-01 oder SMTP verhindern, gelten ohne ausdrücklich unterstützten
 geprüften Pfad nicht als korrekte Domainanbindung. DNS-Caches und noch nicht
 abgelaufene TTLs sind in der Abhilfe zu erklären. Eine konfigurierbare spätere
-Mail-Aliasdomain wird bei ihrer Aktivierung zusätzlich mit ihren MX-/SPF-/DKIM-
+Maildomain wird bei ihrer Aktivierung zusätzlich mit ihren MX-/SPF-/DKIM-
 Voraussetzungen geprüft.
 
 ### 9.3 Verständliche Hilfe bei jedem Abbruch
@@ -1103,8 +1121,8 @@ genügt nicht. Beispiele für Hilfekategorien:
 - Port 25 (Warnung, kein Abbruch): ausgehende Anbieterfreigabe, eingehende
   Hosting-Firewall und lokale Firewall getrennt prüfen; konkrete Richtungen/IP-Familien
   nennen. Ist die Anbieterfreigabe vorhanden, nicht pauschal erneut eine Freigabe
-  verlangen. Hinweis, dass das Relay bis zum Nachweis inaktiv bleibt und wo die
-  Prüfung später wiederholt wird.
+  verlangen. Hinweis, dass Mailempfang und -versand bis zum Nachweis inaktiv bleiben
+  und wo die Prüfung später wiederholt wird.
 - Portkonflikt: betroffenen Port und sicher ermittelten Dienst nennen;
   bestehende fremde Software nicht selbst löschen.
 - Ressourcen/Werkzeug: gemessene sichere Zahlen, benötigte Mindestwerte und
@@ -1676,208 +1694,256 @@ bei absichtlich gestopptem Tor und manipuliertem Routing. Ein bestandener HTTP-
 separate DNS-, IPv6-, UDP-, bestehende-Verbindungs-, Neustart- und Ausfalltests.
 Temporäre Testcaptures nur in isolierter Testumgebung, keine Produktivfunktion.
 
-## 15. Mail-Relay
+## 15. Mailserver
 
-### 15.1 Domainverwaltung und Eingangsregeln
+FamilienWölkchen betreibt einen eigenen Mailserver für die konfigurierten
+Maildomains. Mails an Aliase werden auf dem Server in Postfächern gespeichert und
+per IMAP abgerufen; versendet wird über Submission mit Anmeldung. Es gibt keine
+Weiterleitung an externe Postfächer, kein Webmail und kein POP3.
 
-mail.domain.tld zeigt nach eigener Anmeldung die Domains, Zielpostfächer und
-verständlichen Status. Je Domain DNS-Anleitung mit konkreten Sollwerten für MX,
-SPF, DKIM und DMARC; passende Hinweise zu PTR/HELO sowie sicheren TLS-Einstellungen.
-DNS-Status pro Eintrag und letzter Prüftermin. Eine erreichbare Webseite allein
-bedeutet nicht, dass Mailzustellung funktioniert.
+### 15.1 Domains, Aliase und Eingangsregeln
 
-Vor Aktivierung Domainkontrolle über einen zufälligen TXT-Nachweis oder ein
-gleichwertiges standardkonformes Verfahren prüfen. Unverifizierte Domains sind
-kein offenes Relay. Nur explizit verifizierte Domains und interne Antwortadressen
-werden akzeptiert. Das Zielpostfach muss bestätigt sein, bevor Catchall aktiviert
-wird, etwa über eine einmalige begrenzte Zustellbestätigung; nicht jede beliebige
-Adresse ungeprüft mit Catchall-Mails beliefern.
+mail.domain.tld zeigt nach eigener Anmeldung die Domains, Aliase, Postfächer und
+verständlichen Status. Je Domain DNS-Anleitung mit konkreten Sollwerten für MX
+(auf mail.HAUPTDOMAIN), SPF, DKIM und DMARC; passende Hinweise zu PTR/HELO sowie
+sicheren TLS-Einstellungen. DNS-Status pro Eintrag und letzter Prüftermin. Eine
+erreichbare Webseite allein bedeutet nicht, dass Mailzustellung funktioniert.
 
-Je Domain genau ein Zielpostfach im ersten Profil; unterschiedliche Domains können
-unterschiedliche Ziele haben. Änderungen verlangen erneute Bestätigung und sichere
-Neuauswertung vorhandener Antwortzuordnungen. Alte Zuordnungen dürfen nicht
-unbemerkt Zugriff für ein altes Zielpostfach erhalten. Internationalisierte Domains
-korrekt per gepflegter IDNA-Bibliothek behandeln. SMTPUTF8-/EAI-Unterstützung ist
-vor Freigabe konkret nachzuweisen; keine still beschädigten Unicodeadressen.
+Vor Aktivierung einer weiteren Domain Domainkontrolle über einen zufälligen
+TXT-Nachweis oder ein gleichwertiges standardkonformes Verfahren prüfen.
+Unverifizierte Domains sind kein offenes Relay. Nur explizit verifizierte und
+aktivierte Domains sowie die internen Adressen unter mail.HAUPTDOMAIN werden als
+Empfänger akzeptiert. Eine Domain nimmt Mails erst an, wenn ihre MX-, SPF-, DKIM-
+und DMARC-Prüfung besteht und Port 25 in beiden Richtungen nachgewiesen ist.
+Internationalisierte Domains korrekt per gepflegter IDNA-Bibliothek behandeln.
+SMTPUTF8-/EAI-Unterstützung ist vor Freigabe konkret nachzuweisen; keine still
+beschädigten Unicodeadressen.
 
 Die Hauptdomain der Instanz wird bei der Installation automatisch als Maildomain
-im Relay angelegt. Ihre Domainkontrolle gilt durch die bestandene Vorprüfung
-(Abschnitt 9.2) als nachgewiesen; ein zusätzlicher TXT-Nachweis ist nicht nötig.
-Weiterleitungen werden trotzdem erst aktiv, wenn der Betreiber in der
-Mailoberfläche ein Zielpostfach festgelegt und bestätigt hat, die MX-, SPF-,
-DKIM- und DMARC-Prüfung für die Hauptdomain besteht und Port 25 in beiden Richtungen
-nachgewiesen ist. Bis dahin zeigt die Oberfläche
-den Status „Einrichtung offen“ mit konkreten DNS-Sollwerten. Die Hauptdomain
-kann nicht entfernt werden. Der Betreiber kann ihr Zielpostfach ändern, Aliase
-sperren und die Annahme für die Hauptdomain deaktivieren; dann werden Mails an
-nicht reservierte Adressen der Hauptdomain während SMTP permanent abgelehnt.
+angelegt. Ihre Domainkontrolle gilt durch die bestandene Vorprüfung (Abschnitt 9.2)
+als nachgewiesen; ein zusätzlicher TXT-Nachweis ist nicht nötig. Bis ihre DNS-Prüfung
+besteht und Port 25 nachgewiesen ist, zeigt die Oberfläche den Status
+„Einrichtung offen“ mit konkreten DNS-Sollwerten. Die Hauptdomain kann nicht
+entfernt werden. Der Betreiber kann ihre Aliase sperren und die Annahme für die
+Hauptdomain deaktivieren; dann werden Mails an nicht reservierte Adressen der
+Hauptdomain während SMTP permanent abgelehnt.
 
 Die Installation setzt keinen MX-Eintrag der Hauptdomain voraus und ändert keine
 bestehenden Maileinträge. Zeigt der MX der Hauptdomain auf einen anderen Mailserver,
-etwa weil dort schon Postfächer bestehen, bleibt die Hauptdomain im Relay im
-Status „nicht aktiv: MX zeigt auf einen anderen Server“; die Oberfläche erklärt,
-dass eine Umstellung bestehende Mailzustellung beendet.
+etwa weil dort schon Postfächer bestehen, bleibt die Hauptdomain im Status
+„nicht aktiv: MX zeigt auf einen anderen Server“; die Oberfläche erklärt, dass eine
+Umstellung die bestehende Mailzustellung beendet.
 
 Port-25-Nachweis: Die ausgehende Richtung belegen Verbindungstests ohne Mailversand
 nach Abschnitt 9.2, wiederholt im täglichen Selbsttest und per Prüfknopf. Für die
 eingehende Richtung bietet die Mailoberfläche den Knopf „Eingehende Erreichbarkeit
 prüfen“: Er zeigt eine zufällige, 30 Minuten gültige Prüfadresse unter
-mail.HAUPTDOMAIN, an die der Betreiber bewusst eine Mail aus einem eigenen Postfach
-sendet. Angenommen wird nur diese Prüfadresse; der Inhalt wird nicht weitergeleitet
-und sofort verworfen, gespeichert wird nur das Ergebnis. Solange das Relay wegen
-fehlenden Nachweises inaktiv ist, werden Mails an andere Adressen während SMTP
-vorübergehend abgelehnt; Adminpanel und Mailoberfläche zeigen den Status dauerhaft.
+mail.HAUPTDOMAIN, an die der Betreiber bewusst eine Mail aus einem fremden Postfach
+sendet. Angenommen wird nur diese Prüfadresse; der Inhalt wird nicht gespeichert und
+sofort verworfen, gespeichert wird nur das Ergebnis. Solange ein Nachweis fehlt,
+werden eingehende Mails an andere Adressen während SMTP vorübergehend abgelehnt und
+Submission nimmt keine Mails nach außen an; IMAP und die lokale Zustellung von
+Benachrichtigungen (Abschnitt 16.4) funktionieren weiter. Adminpanel und
+Mailoberfläche zeigen den Status dauerhaft.
 
 Für jede Maildomain einschließlich der Hauptdomain sind postmaster@ und abuse@
-reserviert. Sie werden nach Bestätigung des Zielpostfachs immer an dieses
-weitergeleitet, können nicht gesperrt werden und erscheinen nicht als Catchall-Alias.
+reserviert. Sie werden immer im Sammelpostfach zugestellt, können nicht gesperrt
+werden, erhalten kein eigenes Postfach und erscheinen nicht als Catchall-Alias.
 
 Catchall ist je Domain abschaltbar, Standard an. Bei aktivem Catchall legt das
 erste akzeptierte Vorkommen eines neuen Alias automatisch einen Eintrag an. Bei
 abgeschaltetem Catchall werden nur angelegte Aliase und die reservierten Adressen
 angenommen; Mails an unbekannte Adressen werden während SMTP permanent abgelehnt.
 Aliase lassen sich in der Mailoberfläche jederzeit manuell anlegen, unabhängig vom
-Catchall-Status. Nie benutzte Aliase ohne erfolgreiche Weiterleitung lassen sich
-löschen; benutzte Aliase werden gesperrt, nicht gelöscht, damit ihre
-Antwortzuordnungen kontrolliert enden. Aliasnormalisierung folgt der dokumentierten Domainpolitik;
-keine pauschale Gmail-artige Entfernung von Punkten oder Plus-Anteilen.
-Interne Relay- und Antwortadressen liegen ausschließlich unter mail.HAUPTDOMAIN
-(Abschnitt 15.2). Dadurch bleibt der Adressraum der Hauptdomain vollständig für
-Aliase verfügbar und interne Adressen können nicht mit Catchall kollidieren.
-mail.HAUPTDOMAIN ist selbst keine Aliasdomain und nimmt nur interne Adressen an.
-
-### 15.2 Weiterleitung und Antworten
-
-Für eine Mail von extern@example.org an einkauf@familie.example wird an das für
-familie.example konfigurierte Zielpostfach weitergeleitet. Der sichtbare Absender
-der Weiterleitung ist relay@mail.HAUPTDOMAIN, nicht die private Zieladresse.
-Für mail.HAUPTDOMAIN sind MX, SPF und DKIM einzurichten; die Mailoberfläche zeigt
-die Sollwerte und prüft sie vor Aktivierung der ersten Weiterleitung.
-Der ursprüngliche Absender bleibt in einer sicher formatierten erklärenden
-Darstellung erkennbar; keine frei ausführbare HTML- oder Headerinjektion.
-Reply-To ist eine nicht erratbare interne Antwortadresse unter mail.HAUPTDOMAIN,
-die diesen Kontakt und Alias bezeichnet. Hauptdomain (Instanzdomain), mail.HAUPTDOMAIN
-(interne Adressen) und Aliasdomain sind verschiedene Konfigurationsbegriffe; die
-Hauptdomain ist zugleich eine Aliasdomain.
-
-Eine normale Antwort aus dem bestätigten Zielpostfach an diese interne Adresse
-wird an den ursprünglichen externen Absender übermittelt. Sichtbarer From und
-geeigneter Envelope-Sender verwenden den ursprünglichen Alias
-einkauf@familie.example. DKIM/SPF/DMARC müssen für die tatsächlich sendende eigene
-Domain stimmig konfiguriert werden. Nicht bloß den From-Header ersetzen und eine
-dadurch ungültig gewordene fremde Signatur als gültig behandeln.
-
-Antwortadressen enthalten zufällige Tokens mit mindestens 128 Bit Entropie,
-keine unverschlüsselten Original- oder Zieladressen. In der Datenbank nur geeignete
-Tokenprüfwerte; zugehörige Originaladressen verschlüsselt speichern. Neue Tokens
-dürfen auch mit etablierten vorhandenen Aliasmechanismen umgesetzt werden; keine
-eigene zustandslose Kryptokonstruktion. Der Lookup ist pro Alias/Kontakt begrenzt.
-
-Eine sichtbare From-Adresse allein authentifiziert keine Antwort. Erforderlich
-sind gültiger Antworttoken, genau das aktuelle bestätigte Zielpostfach als
-Autorenadresse und ein geprüfter Authentifizierungsnachweis der zustellenden
-Mailumgebung, beispielsweise validierte ausgerichtete DKIM-Signatur plus
-verifizierte Anbieter-Send-as-Regeln. Fremde Authentication-Results-Header werden
-nicht vertraut. Für Anbieter, bei denen sichere Autorisierung normaler Antworten
-nicht nachweisbar ist, bleibt die Antwortfunktion bis zu einer sicheren Lösung
-deaktiviert und erklärt den Grund. Keine heimliche Passwort-SMTP-Submission oder
-neues Konto als unvermittelte Zusatzanforderung. Ein optionales authentifiziertes
-Submission-Modell benötigt einen beschriebenen gesonderten Funktionsumfang.
-
-Referenz-Zielanbieter für Entwicklung und Abnahme ist Posteo (posteo.de). S8 weist
-für Posteo konkret nach: DKIM-Signatur von Posteo mit an der Absenderadresse
-ausgerichteter Domain; dass Posteo nur für das jeweilige Konto bestätigte
-Absenderadressen zulässt; TLS bei Zustellung an und Annahme von Posteo; Verhalten
-bei Weiterleitungen (SPF/DMARC) und eingehender Spamprüfung. Erst nach diesem Nachweis
-ist die Antwortfunktion für Posteo-Zielpostfächer freigegeben. Weitere Anbieter
-werden nach demselben Muster einzeln geprüft und bis dahin als „Antworten nicht
-freigegeben“ angezeigt; die reine Weiterleitung funktioniert anbieterunabhängig.
-
-Diese Anbieterprüfung ist eine technische Freigabebedingung für S8, kein Anlass,
-jetzt echte Mailpasswörter anzufordern. Tokenbesitz allein darf keine allgemeine
-beliebige Absender-/Empfängerwahl erlauben. Antwortziel ist ausschließlich die
-gespeicherte Gegenstelle. Schleifen, Autoantworten, Bounces und Mehrfachempfänger
-brauchen eigene Testfälle und begrenzte Verarbeitung.
-
-Bei Antworten private Zieladressen aus transportbezogenen Identitäts-/Routing-
-Headern entfernen oder korrekt ersetzen, insbesondere From, Sender, Reply-To,
-Return-Path und unnötige eigene Trace-Header. Fremde kryptografische Signaturen
-nicht als weiterhin gültig ausgeben. Eine private Adresse, die der Nutzer selbst
-im Nachrichtentext oder einer Signatur geschrieben hat, kann nicht verlässlich
-automatisch entfernt werden; diese Grenze bei Einrichtung erklären.
-
-Kontaktfrist: 90 mal 24 Stunden nach letzter erfolgreicher zugehöriger
-Weiterleitung oder autorisierter Antwort; UTC messen. Bloße Lookupversuche und
-abgewiesene Anfragen verlängern nichts. Ab Ablauf Lookup sperren, Zuordnung und
-Tokenprüfwerte spätestens im nächsten stündlichen Bereinigungslauf entfernen.
-Antwort auf alten abgelaufenen Token wird nicht weitergeleitet; der berechtigte
-Nutzer erhält einen verständlichen Hinweis über den sicheren Fehlerpfad. Eine
-neue eingehende Mail kann einen neuen Kontakt erzeugen, aber keinen alten Token reaktivieren.
-
-### 15.3 Aliasübersicht und Zähler
-
-Je Domain: Erstellung, Status, Zielpostfach und summierte erfolgreiche Weiterleitungen
-sowie Antworten. Aliasliste mit Aliasadresse, Erstellung, letzter erfolgreicher
-eingehender Weiterleitung, Weiterleitungszahl, Antwortzahl und Sperrstatus.
-Absteigend nach letzter Weiterleitung, danach stabil nach Alias. Kein dauerhaftes
-Nachrichtenarchiv, keine Betreff-/Message-ID-/Absenderhistorie in dieser Übersicht.
+Catchall-Status; beim Versand aus dem Sammelpostfach entstehen sie zusätzlich
+automatisch (Abschnitt 15.3). Nie benutzte Aliase ohne angenommene oder versendete
+Mail lassen sich löschen; benutzte Aliase werden gesperrt, nicht gelöscht.
+Aliasnormalisierung folgt der dokumentierten Domainpolitik; keine pauschale
+Gmail-artige Entfernung von Punkten oder Plus-Anteilen. Interne Adressen
+(Prüfadresse, Absender der Benachrichtigungen, Anmeldename des Sammelpostfachs)
+liegen ausschließlich unter mail.HAUPTDOMAIN. Dadurch bleibt der Adressraum der
+Hauptdomain vollständig für Aliase verfügbar und interne Adressen können nicht mit
+Catchall kollidieren. mail.HAUPTDOMAIN ist selbst keine Aliasdomain und nimmt von
+außen nur die Prüfadresse an.
 
 Gesperrte Aliase nehmen zukünftige Nachrichten nach außen ohne Sperrfehlermeldung
-an und verwerfen deren Empfängerzustellung still. Nicht erst nach Annahme einen
-Bounce versenden. Andere berechtigte Empfänger derselben SMTP-Nachricht müssen
-weiter beliefert werden: kein globales DISCARD, das auch erlaubte Empfänger entfernt.
-Antwortzuordnungen eines gesperrten Alias werden sofort unbrauchbar gemacht.
-Sperre ist nicht dasselbe wie Domainentfernung. Technische Überlast oder TLS-Fehler
-dürfen anders als eine absichtliche Aliassperre sichtbar zurückgewiesen werden.
+an und verwerfen deren Zustellung still. Nicht erst nach Annahme einen Bounce
+versenden. Andere berechtigte Empfänger derselben SMTP-Nachricht müssen weiter
+beliefert werden: kein globales DISCARD, das auch erlaubte Empfänger entfernt. Ein
+gesperrter Alias ist auch als Absender gesperrt. Sperre ist nicht dasselbe wie
+Domainentfernung. Technische Überlast, volles Kontingent oder TLS-Fehler dürfen
+anders als eine absichtliche Aliassperre sichtbar zurückgewiesen werden.
 
-Erfolgreiche Weiterleitung bedeutet abschließende Annahme durch die zuständige
-Zielgegenstelle, nicht bloße Aufnahme in die lokale Warteschlange. Antworten werden
-entsprechend gezählt. Versuche und Retries erhöhen die Erfolgssumme nicht mehrfach.
+### 15.2 Sammelpostfach, Alias-Postfächer und Zugangsdaten
+
+Es gibt genau ein Sammelpostfach für alle Maildomains. Es empfängt alle Mails an
+Aliase aller Domains, die kein eigenes Postfach haben, einschließlich postmaster@,
+abuse@ und neuer Catchall-Adressen, sowie die Benachrichtigungen des Servers
+(Abschnitt 16.4). Es wird bei der Installation angelegt und kann nicht entfernt
+werden. Sein Anmeldename ist eine feste interne Adresse unter mail.HAUPTDOMAIN.
+
+Für einzelne Aliase kann der Betreiber in der Mailoberfläche ein eigenes
+Alias-Postfach anlegen. Ein Alias-Postfach gehört zu genau einem Alias; mehrere
+Aliase je Postfach sind nicht möglich, und ein Alias hat höchstens ein Postfach.
+Mails an diesen Alias werden ausschließlich in seinem Postfach zugestellt, nicht im
+Sammelpostfach. Sein Anmeldename ist die Aliasadresse. Wird ein Alias-Postfach
+entfernt, verlangt die Oberfläche eine frische Bestätigung (Abschnitt 7.4), nennt
+die Zahl der gespeicherten Mails und empfiehlt vorher eine Sicherung; danach
+werden seine Mails gelöscht und neue Mails an den Alias wieder im Sammelpostfach
+zugestellt.
+
+Zugangsdaten für IMAP und Submission erzeugt ausschließlich der Server: ein
+zufälliges Passwort mit mindestens 32 Zeichen aus einem kryptografisch sicheren
+Zufallsgenerator, einmalig in der Mailoberfläche angezeigt. Nutzer wählen keine
+eigenen Postfachpasswörter. „Zugangsdaten neu erzeugen“ verlangt eine frische
+Bestätigung, ersetzt das alte Passwort atomar und beendet bestehende IMAP- und
+Submissionsitzungen dieses Postfachs. Gespeichert wird nur ein Prüfwert in einem
+von Dovecot unterstützten etablierten Verfahren; welches Verfahren bei der
+Anmeldehäufigkeit von Mailprogrammen tragbar ist, wird in S8 gemessen. Weil IMAP
+und SMTP keinen zweiten Faktor kennen, gibt es für Postfächer kein TOTP; der
+Schutz beruht auf der hohen Passwortentropie, TLS ab Verbindungsbeginn, der
+Ratenbegrenzung (Abschnitt 7.5) und der Versandgrenze. Die Mailoberfläche selbst
+bleibt mit Passwort und TOTP geschützt.
+
+IMAP ist nur auf Port 993 mit TLS ab Verbindungsbeginn erreichbar, Submission nur
+auf Port 465 mit TLS ab Verbindungsbeginn (RFC 8314). Kein IMAP auf Port 143, kein
+POP3 und keine Anmeldung ohne TLS. Die Mailoberfläche zeigt je Postfach die
+Einstellungen für Mailprogramme (Server, Ports, Anmeldename) verständlich an.
+
+Je Postfach gilt ein Speicherkontingent, Standard 1 GB, und eine Versandgrenze,
+Standard 50 Mails je Kalendertag (Europe/Berlin). Der Betreiber kann beide Werte je
+Postfach in der Mailoberfläche ändern. Die Summe aller Kontingente wird gegen den
+Plattenplan geprüft (Abschnitt 20.1); eine Änderung, die nicht passt, wird mit
+Erklärung abgelehnt. Ist ein Kontingent erschöpft, werden neue Mails für dieses
+Postfach während SMTP vorübergehend abgelehnt und IMAP-Schreibzugriffe mit
+verständlicher Meldung verweigert; nie annehmen und später verwerfen. Ab 90 Prozent
+Belegung zeigt die Mailoberfläche einen Hinweis.
+
+Der Server legt in jedem Postfach nur den Posteingang und die üblichen
+Sonderordner für Gesendet, Entwürfe und Papierkorb an; es gibt keinen Spamordner
+und keine serverseitige Sortierung. Gespeicherte Mails bleiben, bis der Nutzer sie
+löscht; der Server löscht keine Mails automatisch, auch nicht zur Platzgewinnung.
+Mails werden wie Nextcloud-Dateien durch Härtung geschützt, nicht zusätzlich ruhend
+verschlüsselt; wer den Server kontrolliert, kann sie lesen (Abschnitt 3.2).
+README und Mailoberfläche erklären das.
+
+### 15.3 Versand und Absenderkorrektur
+
+Submission nimmt Mails nur nach erfolgreicher Anmeldung an. Envelope-Sender und
+sichtbarer From müssen dieselbe einzelne Adresse sein, und diese muss für das
+angemeldete Postfach zulässig sein:
+
+- Ein Alias-Postfach sendet ausschließlich als sein Alias.
+- Das Sammelpostfach sendet als jeder nicht gesperrte Alias einer aktiven Domain,
+  der kein eigenes Postfach hat, einschließlich postmaster@ und abuse@. Verwendet es
+  eine Adresse einer aktiven Domain, die noch nicht als Alias existiert, wird der
+  Alias beim Versand automatisch angelegt; dabei gelten die Aliasgrenzen aus
+  Abschnitt 15.4, auch bei abgeschaltetem Catchall.
+- Adressen fremder Domains, interner Adressen unter mail.HAUPTDOMAIN und Aliase mit
+  eigenem Postfach sind für das Sammelpostfach keine zulässigen Absender.
+
+Unzulässige Absender werden während der Submission mit verständlicher Meldung
+abgelehnt; es gibt keine offene Weiterleitung und keine Absenderwahl ohne Anmeldung.
+
+Absenderkorrektur: Für das Sammelpostfach legt der Betreiber einen Standardabsender
+fest, einen seiner Aliase, den er in seinen Mailprogrammen als Absender einträgt.
+Bei jeder Zustellung in das Sammelpostfach speichert der Server einen Prüfwert der
+Message-ID der Mail (mit einem eigenen geheimen Schlüssel gebildet) und den Alias,
+an den sie zugestellt wurde. Sendet das Sammelpostfach eine Mail mit dem
+Standardabsender, deren In-Reply-To (ersatzweise der letzte Eintrag in References)
+genau einer gespeicherten Zuordnung entspricht, setzt der Server Envelope-Sender und
+From auf diesen Alias, sofern er weiterhin ein zulässiger Absender ist. Bei
+fehlender, abgelaufener oder mehrdeutiger Zuordnung bleibt der Standardabsender.
+Ein bewusst gewählter anderer zulässiger Alias, etwa über eine Identität im
+Mailprogramm, wird nie verändert. Sender-Header und eventuell vorhandene fremde
+Signaturen werden entfernt; die eigene DKIM-Signatur wird erst nach der Korrektur
+erzeugt. Die Zuordnung gilt 90 mal 24 Stunden ab Zustellung (UTC) und wird danach
+spätestens im nächsten stündlichen Bereinigungslauf entfernt; eine Antwort
+verlängert sie nicht. Die Absenderkorrektur ist eine eng begrenzte
+Postfix-Integration (Milter) mit fester Regel, keine allgemeine Umschreibung.
+
+Datenschutz beim Versand: Die eigene Received-Zeile mit der Client-Adresse des
+Mailprogramms und vergleichbare Trace- oder Client-Header werden vor dem Versand
+entfernt. Der Server signiert ausgehende Mails mit DKIM der jeweiligen
+Absenderdomain; SPF und DMARC werden für alle aktiven Domains passend vorgegeben.
+
+Die Versandgrenze je Postfach zählt jede angenommene Nachricht einmal, unabhängig
+von der Empfängerzahl (höchstens 20 Empfänger je Nachricht, Abschnitt 7.5). Ist sie
+erreicht, lehnt Submission weitere Nachrichten bis zum nächsten Kalendertag
+vorübergehend mit verständlicher Meldung ab; Mailoberfläche und Benachrichtigung
+(Abschnitt 16.4) melden das.
+
+### 15.4 Aliasübersicht, Zähler und Grenzen
+
+Je Domain: Erstellung, Status und summierte angenommene und versendete Mails.
+Aliasliste mit Aliasadresse, Herkunft (Catchall, manuell, beim Versand), Erstellung,
+letzter angenommener Mail, Zahl angenommener und versendeter Mails, Sperrstatus und
+Postfach (Sammelpostfach oder eigenes). Absteigend nach letzter Mail, danach stabil
+nach Alias. Je Postfach: Belegung, Kontingent, Versandgrenze und heutige
+Versandzahl. Keine Betreff-/Message-ID-/Absender- oder Empfängerhistorie in dieser
+Übersicht und kein zusätzliches Mailarchiv außer den Postfächern selbst.
+
+Angenommen bedeutet abschließend in ein Postfach zugestellt. Versendet bedeutet
+abschließende Annahme durch die zuständige Gegenstelle, nicht bloße Aufnahme in die
+lokale Warteschlange. Versuche und Retries erhöhen die Erfolgssumme nicht mehrfach.
 Es ist kein Exactly-once-Mailtransport versprechbar: Geht eine entfernte finale
 SMTP-Bestätigung verloren, kann ein Wiederholungsversuch eine doppelte Zustellung
 erzeugen. Lokale Zähler und Jobabwicklung werden dennoch transaktional und idempotent gestaltet.
 
-Ausgangsgrenzen: 1.000 Aliase pro Domain, 20 neue Aliase pro Domain und Tag,
-25 MiB Nachrichtengröße, höchstens begrenzte Empfänger pro Nachricht und ein
-512-MiB-Gesamtbudget für die Warteschlange. Für den kleinen erwarteten Betrieb
-kalibrieren und grafisch anzeigen. Ist die Grenze für neue Aliase pro Tag oder je
-Domain erreicht, werden Mails an noch unbekannte Adressen während SMTP vorübergehend
-abgelehnt, bestehende Aliase laufen weiter; Mailoberfläche und Benachrichtigung
-(Abschnitt 16.4) melden das. Bei erschöpftem Ressourcenbudget neue nicht
-verarbeitbare Nachrichten während SMTP vor endgültiger Annahme temporär ablehnen;
-nicht ungesehen annehmen und später wegen voller Platte verlieren.
+Ausgangsgrenzen: 1.000 Aliase pro Domain, 20 neue Aliase pro Domain und Tag (über
+Catchall und Versand zusammen), 25 MiB Nachrichtengröße, höchstens 20 Empfänger pro
+Nachricht und ein 512-MiB-Gesamtbudget für die Warteschlange. Für den kleinen
+erwarteten Betrieb kalibrieren und grafisch anzeigen. Ist die Grenze für neue
+Aliase erreicht, werden Mails an noch unbekannte Adressen während SMTP
+vorübergehend abgelehnt und Submission lehnt den Versand von neuen Adressen ab;
+bestehende Aliase laufen weiter; Mailoberfläche und Benachrichtigung melden das.
+Bei erschöpftem Ressourcenbudget neue nicht verarbeitbare Nachrichten während SMTP
+vor endgültiger Annahme temporär ablehnen; nicht ungesehen annehmen und später
+wegen voller Platte verlieren.
 
-### 15.4 TLS, Warteschlange und Löschung
+### 15.5 TLS, Warteschlange und Speicherung
 
-Eingehend vor STARTTLS nur die nötige Protokollaushandlung, keine Annahme von
-Mailinhalten. Ausgehend ist Verschlüsselung immer Pflicht; keine Notzustellung im
-Klartext. Mit Zertifikats- und Namensprüfung wird zugestellt an die konfigurierten
-Zielpostfächer und an jede Empfängerdomain, die DANE (über den validierenden lokalen
-Resolver, Abschnitt 6.1) oder MTA-STS veröffentlicht; schlägt diese Prüfung fehl,
-wird nicht zugestellt. An übrige Ziele wird verschlüsselt ohne Zertifikatsprüfung
-zugestellt; das schützt gegen passives Mitlesen, nicht gegen aktive Umleitung, und
-wird in Mailoberfläche und README erklärt. Statusanzeigen unterscheiden „verschlüsselt
-und geprüft“ von „nur verschlüsselt“; keine falsch positive TLS-Prüfung nur wegen
-irgendeiner verschlüsselten Verbindung.
+Eingehend auf Port 25 vor STARTTLS nur die nötige Protokollaushandlung, keine
+Annahme von Mailinhalten. Ausgehend ist Verschlüsselung immer Pflicht; keine
+Notzustellung im Klartext. Mit Zertifikats- und Namensprüfung wird an jede
+Empfängerdomain zugestellt, die DANE (über den validierenden lokalen Resolver,
+Abschnitt 6.1) oder MTA-STS veröffentlicht; schlägt diese Prüfung fehl, wird nicht
+zugestellt. An übrige Ziele wird verschlüsselt ohne Zertifikatsprüfung zugestellt;
+das schützt gegen passives Mitlesen, nicht gegen aktive Umleitung, und wird in
+Mailoberfläche und README erklärt. Ist bei einem Empfänger keine Verschlüsselung
+möglich, wird die Mail nicht zugestellt und der Absender erhält eine
+standardkonforme Nichtzustellnachricht in sein Postfach. Statusanzeigen
+unterscheiden „verschlüsselt und geprüft“ von „nur verschlüsselt“.
 
-Postfix und Bibliotheken führen SMTP/TLS/MIME/DKIM aus, nicht eigene Parser und
-Kryptoverfahren. Queue mit engen Dateirechten und eigener Speichergrenze; Zugriff
-nur für Mailverarbeitung und notwendigen privilegierten Sicherungsweg. Kein
-zusätzliches Mailarchiv. Nach bestätigter Weiterleitung Inhalt und nicht mehr
-benötigte Einzelzustelldaten sofort entfernen. Bei temporärer Unzustellbarkeit
-begrenzte Wiederholungen mit Backoff, maximal 48 Stunden. Danach standardkonforme
-begründete Nichtzustellbehandlung unter Vermeidung von Backscatter an ungeprüfte
-gefälschte Absender. Keine endlosen Fehlerschleifen oder Speicherverlängerung.
+Postfix führt SMTP, Submission und TLS aus, Dovecot IMAP, die Zustellung in die
+Postfächer (LMTP über Unix-Socket) und die Anmeldeprüfung für Postfix; gepflegte
+Bibliotheken oder Dienste übernehmen MIME, DKIM, SPF und DMARC. Keine eigenen
+SMTP-/IMAP-Server, Parser oder Kryptoverfahren. Die Zertifikate für mail.HAUPTDOMAIN
+stammen aus derselben automatischen Ausstellung wie die Webzertifikate und werden
+über einen eng begrenzten Adapter an Postfix und Dovecot übergeben.
 
-Die verbleibende 90-Tage-Kontaktzuordnung ist die ausdrücklich erlaubte Ausnahme
-zum Wunsch „nur Summen behalten“. Darüber hinaus nur Domain-/Alias-Summen und die
-in der Datenmatrix erlaubten kurzen technischen Koordinationsdaten. Normalbetrieb
-mit MTA-Logs darf nicht versehentlich Absender, Empfänger oder IP-Adressen dauerhaft speichern.
+Queue und Postfächer mit engen Dateirechten und eigenen Speichergrenzen; Zugriff
+nur für Mailverarbeitung, Postfachdienst und den notwendigen privilegierten
+Sicherungsweg. Nach Zustellung Inhalt und nicht mehr benötigte Einzelzustelldaten
+sofort aus der Queue entfernen. Bei temporärer Unzustellbarkeit begrenzte
+Wiederholungen mit Backoff, maximal 48 Stunden. Danach standardkonforme
+Nichtzustellbehandlung an das sendende eigene Postfach; Backscatter an ungeprüfte
+gefälschte externe Absender wird vermieden, weil unzulässige eingehende Mails
+während SMTP abgelehnt werden. Keine endlosen Fehlerschleifen oder Speicherverlängerung.
 
-### 15.5 Basisprüfung gegen Spam
+Über die Postfächer hinaus bleiben nur Domain-/Alias-/Postfachsummen, die
+Absenderzuordnung aus Abschnitt 15.3 und die in der Datenmatrix erlaubten kurzen
+technischen Koordinationsdaten. Normalbetrieb mit MTA-/IMAP-Logs darf nicht
+versehentlich Absender, Empfänger, Anmeldungen oder IP-Adressen dauerhaft speichern;
+Dovecot-Funktionen, die letzte Anmeldungen oder Client-Adressen speichern, bleiben
+abgeschaltet.
 
-Eingehende Mails werden vor endgültiger Annahme während SMTP geprüft, damit
-weitergeleiteter Spam den Ruf des Relays beim Zielanbieter nicht beschädigt:
+### 15.6 Basisprüfung gegen Spam
+
+Eingehende Mails werden vor endgültiger Annahme während SMTP geprüft. Schlägt eine
+Prüfung an, wird die Mail abgelehnt; alle übrigen Mails werden in den Posteingang
+zugestellt. Es gibt keine Einsortierung in Spamordner und keine Markierung als
+Ersatz für die Ablehnung.
 
 - Postfix-eigene Protokollprüfungen: gültiges HELO/EHLO-Format, keine Befehle vor
   der Begrüßung, Empfänger nur für annehmbare Adressen, Größen- und Empfängergrenzen.
@@ -1896,7 +1962,8 @@ Abgelehnt wird während SMTP mit standardkonformem Fehlercode, nie durch Annahme
 späterem Rückläufer. IP-Adressen und Einzelergebnisse werden nur flüchtig für die
 Entscheidung verwendet; dauerhaft bleiben nur Summenzähler je Prüfart. Kein
 Inhaltsfilter im ersten Profil und kein Greylisting, weil dieses persistente
-Adressdaten voraussetzt.
+Adressdaten voraussetzt. Spam, der diese Prüfungen besteht, landet im Posteingang;
+das wird in README und Mailoberfläche erklärt.
 
 ## 16. Adminpanel, Überwachung und Reputationsprüfung
 
@@ -1916,7 +1983,7 @@ Komponentenbudgets; reservierte Rootblöcke nicht als frei für Anwendungen ausg
 
 Pro Komponente verständlicher Status, letzte erfolgreiche Prüfung, Version,
 relevante Summen und Speicherverbrauch. Beispielsweise Nextcloudbudget,
-Padanzahl/Topliste, Relaydomains/Queue und Port-25-Status, Peers/Traffic,
+Padanzahl/Topliste, Maildomains, Postfachbelegung, Queue und Port-25-Status, Peers/Traffic,
 DNS-Sperrquote, Zertifikatsablauf, Datum des letzten erfolgreichen Vollbackups,
 Termin der nächsten U1-Installation, Lückenabgleich und Benachrichtigungsweg. Ohne
 Anmeldung sind diese Angaben nicht zugänglich.
@@ -1930,8 +1997,8 @@ konkreter nächster Schritt. Keine pauschale Sicherheitszertifizierung.
 Prüfungen: NTS-Zeit, lokaler Resolver und DNS, A/AAAA, Reverse-DNS/PTR, Zertifikate, erreichbare benötigte Ports einschließlich Port 25 ausgehend,
 Schlüssel-SSH-Konfiguration, Firewall einschließlich IPv6, Dienste/Autostart,
 Budgetgrenzen, Bereinigungsjobs, Updates/Versionen, Backupstatus, Nextcloud-
-Grundfunktion und Notes, Etherpad-API/Fristfunktion, Relay-DNS und TLS-
-Voraussetzungen, WireGuard, DNS-Fallback und Tor-Pfad. Wirklicher externer
+Grundfunktion und Notes, Etherpad-API/Fristfunktion, Mail-DNS, IMAP, Submission
+und TLS-Voraussetzungen, WireGuard, DNS-Fallback und Tor-Pfad. Wirklicher externer
 Erreichbarkeitsnachweis darf nicht durch einen lokalen Loopbacktest ersetzt werden.
 Nicht von innen messbare Eigenschaften ehrlich als nicht prüfbar kennzeichnen.
 
@@ -1969,9 +2036,10 @@ Nachrichten an Dritte versenden.
 
 ### 16.4 Benachrichtigungen an den Betreiber
 
-Der Server benachrichtigt den Betreiber per Mail über das eigene Relay. Empfänger
-ist das bestätigte Zielpostfach der Hauptdomain oder eine im Adminpanel nach
-Bestätigungsmail festgelegte Adresse. Absender ist eine feste Adresse unter
+Der Server benachrichtigt den Betreiber per Mail. Standardempfänger ist das
+Sammelpostfach (Abschnitt 15.2); die Zustellung dorthin ist lokal und funktioniert
+auch ohne Port-25-Nachweis. Zusätzlich kann im Adminpanel eine externe Adresse
+nach Bestätigungsmail festgelegt werden. Absender ist eine feste Adresse unter
 mail.HAUPTDOMAIN. Inhalt: fester Ereigniscode, deutsche Erklärung, Zeitpunkt,
 Schwere, sichere Abhilfe und der Hinweis auf das Adminpanel; keine Nutzerdaten,
 Client-Adressen, Mailinhalte oder Geheimnisse. Höchstens eine Mail je Ereignis und
@@ -1981,11 +2049,12 @@ Benachrichtigt wird mindestens bei fehlgeschlagenem, zurückgestelltem oder
 abgelehntem U1- oder U2-Update, gefundener U1-Freigabe mit Installationstermin,
 Festplattenschutz ab Stufe D1, Zertifikatsablauf in weniger als 14 Tagen, Eintrag
 auf einer Reputationsliste, Fund im Lückenabgleich (Abschnitt 18.5), erreichter
-Alias- oder Padgrenze, seit mehr als einer Stunde nicht erreichbarem DNS-Resolver (Abschnitt 13.2), Root-Notfallzurücksetzung (Abschnitt 7.3), laufender
+Alias-, Versand- oder Padgrenze, zu mehr als 90 Prozent belegtem Postfachkontingent, seit mehr als einer Stunde nicht erreichbarem DNS-Resolver (Abschnitt 13.2), Root-Notfallzurücksetzung (Abschnitt 7.3), laufender
 Live-Diagnose (Abschnitt 8.2) und Backup-Erinnerung (Abschnitt 17.2). Hinweisarten
 ohne Sicherheitsbezug sind im Adminpanel abschaltbar; Sicherheitsereignisse nicht.
 
-Ist der Mailweg gestört, etwa weil Port 25 noch nicht nachgewiesen ist, zeigt das
+Ist ein Mailweg gestört, etwa weil Port 25 für die externe Adresse noch nicht
+nachgewiesen ist oder das Sammelpostfach sein Kontingent erreicht hat, zeigt das
 Adminpanel das dauerhaft an; es gibt keinen Ausweichkanal über fremde Dienste.
 
 ## 17. Backups und Wiederherstellung
@@ -1994,7 +2063,9 @@ Adminpanel das dauerhaft an; es gibt keinen Ausweichkanal über fremde Dienste.
 
 Auswahl pro Komponente; eine ausgewählte Komponente enthält die für konsistente
 Wiederherstellung nötigen Konfigurationen, Datenbanken, Daten und Dienstgeheimnisse.
-Nextcloud einschließlich großer Dateien kann vollständig abgewählt werden.
+Nextcloud einschließlich großer Dateien kann vollständig abgewählt werden. Die
+Komponente Mail umfasst Domains, Aliase, Postfächer mit allen gespeicherten Mails,
+Prüfwerte der Postfachzugangsdaten, DKIM-Schlüssel und Absenderzuordnungen.
 Eine Sicherung ohne Nextcloud darf nicht als vollständige Sicherung der Nextcloud
 mit Konten und Dateien bezeichnet werden. Ausschlüsse stehen sichtbar im Manifest.
 
@@ -2028,7 +2099,9 @@ erzeugen. Ohne nachgewiesenen Snapshotmechanismus bleiben Änderungen an den zu
 sichernden Dateien bis zum Ende des Streams gesperrt. Ein direkter 20-GB-Download
 kann daher eine längere Nextcloud-Schreibpause verursachen; „direkt“ bedeutet
 nicht automatisch „ohne Unterbrechung“. Andere Komponenten laufen weiter, sofern
-sie nicht ausgewählt oder technisch notwendig betroffen sind.
+sie nicht ausgewählt oder technisch notwendig betroffen sind. Ist Mail ausgewählt,
+werden neue Mails und IMAP-Schreibzugriffe bis zum Ende des Streams vorübergehend
+abgelehnt; einliefernde Server versuchen es später erneut.
 
 Browserabbruch, Timeout, voller Datenträger des Empfängers und Stromausfall müssen
 zu sicherem Jobabschluss beziehungsweise sauberem Wiederanlauf führen. Sperren
@@ -2108,7 +2181,7 @@ den höheren authentifizierten Versionsstand der Sicherung berücksichtigen. Ein
 alte Sicherung kann spätere unbekannte Freigaben nicht belegen; deshalb keinen
 globalen Rückstufungsschutz über fremde Snapshot-Rollbacks versprechen.
 
-Vor öffentlicher Freigabe: abgelaufene Pads und Mailkontakte entfernen, abgelaufene
+Vor öffentlicher Freigabe: abgelaufene Pads und Absenderzuordnungen entfernen, abgelaufene
 Peers sperren, alte laufende Jobs/Sitzungen verwerfen und Funktionstest durchführen.
 Für Nextcloud-Konten gelten deren gesicherte Zwei-Faktor-Daten nach Nextclouds
 unterstützten Verfahren; ein Restore entfernt die Faktorpflicht nicht und ist kein
@@ -2116,8 +2189,8 @@ Recoveryweg für verlorene Faktoren. Dafür gibt es ausschließlich den Root-Not
 (Abschnitt 7.3); das wird vor Sicherung und Wiederherstellung deutlich erklärt.
 Ein Restore kann frühere noch nicht abgelaufene Inhalte oder zwischenzeitlich
 widerrufene Konfiguration aus der Sicherung zurückbringen. Insbesondere nach
-einem Sicherheitsvorfall müssen Peers, Aliasse, Kontakte und Geheimnisse vor
-Freigabe geprüft beziehungsweise rotiert werden. Ein alter Snapshot darf keine
+einem Sicherheitsvorfall müssen Peers, Aliasse, Postfachzugangsdaten und Geheimnisse
+vor Freigabe geprüft beziehungsweise rotiert werden. Ein alter Snapshot darf keine
 still erteilte neue Zugangsberechtigung sein.
 
 Wiederhergestellte Fachkonfiguration zunächst in einem gesperrten Prüfzustand
@@ -2329,7 +2402,7 @@ keine Komponente stillschweigend weglassen und die Reserve nicht reduzieren.
 | D0 normal | mindestens 4 GiB | Normalbetrieb innerhalb aller Budgets und Reservierungen |
 | D1 geschützt | unter 4 GiB | Nextcloud-Schreibzugriffe einschließlich Hintergrundwachstum sperren; neue lokale Archive und Updates ohne ausreichende separate Reservation nicht beginnen; klare Warnung |
 | D2 eingeschränkt | unter 3,5 GiB | Neue Pads sperren, Listen-/Index-Neubauten und weitere nicht nötige Wachstumsjobs pausieren; bestehendes gültiges Filterset behalten; nur sicher entbehrliche temporäre Daten bereinigen |
-| D3 kritisch | unter 3 GiB | Padbearbeitung geordnet sperren und bei weiterem Wachstum Etherpad geordnet stoppen; neue Mailannahme vor endgültiger Annahme temporär zurückweisen; bestehende Queue nach außen leeren, soweit sicher; Statistikpersistenz auf begrenzte Aggregate reduzieren |
+| D3 kritisch | unter 3 GiB | Padbearbeitung geordnet sperren und bei weiterem Wachstum Etherpad geordnet stoppen; neue Mailannahme vor endgültiger Annahme und IMAP-Schreibzugriffe temporär zurückweisen; bestehende Queue nach außen leeren, soweit sicher; Statistikpersistenz auf begrenzte Aggregate reduzieren |
 | D4 Notbetrieb | unter 2 GiB oder bevor Datenbankkonsistenz gefährdet wird | Noch schreibende Datendienste und betroffene Datenbanken geordnet stoppen; Adminstatus, SSH, Firewall und möglichst VPN/DNS ohne neue Persistenz erhalten; kein direkter DNS-/Tor-Fallback |
 
 Bei unerwartetem massivem Wachstum dürfen Stufen unmittelbar übersprungen werden.
@@ -2370,7 +2443,7 @@ Begrenzung; die Summe individueller Maximalwerte ist kein Nachweis eines passend
 | Etherpad | ungefähr 192 MiB |
 | DNS/Filter gemeinsam | ungefähr 256 MiB; tatsächliche sechs Listen messen |
 | Tor | ungefähr 96 MiB |
-| Mailtransport und Relayadapter | ungefähr 128 MiB |
+| Mailserver (Postfix, Dovecot, DKIM/Policy, Adapter) | ungefähr 192 MiB |
 | Eigene Verwaltung, Schutzschichten und TLS | ungefähr 160 MiB |
 
 Nicht alle genannten Zielwerte sind beliebig gleichzeitig ausschöpfbar. Gesamt-
@@ -2399,6 +2472,7 @@ ausgewiesen. Passt es nicht in 4 GB, wird das offen dokumentiert und dem Herausg
 ein größeres Standardprofil vorgeschlagen.
 
 Plattenplanung erfasst tatsächlichen OS-/Codebedarf, ungefähr 20 GB Nutzdateien,
+die Summe der Postfachkontingente (Standard 1 GB je Postfach),
 alle Komponentenbudgets, temporäre Transaktionskopien, alte/neue Releaseartefakte,
 Wartungscheckpoint und mindestens 4 GiB Reserve. Nicht mit vermuteter starker
 Kompression von Bildern oder Videos rechnen. Die 40-GB-Eignung ist mit schwer
@@ -2424,8 +2498,9 @@ Mindestens prüfen:
   mehreren kleinen sowie einer großen Datei; parallel Verwaltungsaufrufe.
 - Zwei VPN-Peers, einer normal und einer Tor, mit kontrollierten Testzielen;
   mindestens 20 lokale DNS-Anfragen pro Sekunde im Lastfenster.
-- Mindestens fünf synthetische Mails inklusive Antwortweg und zeitweisem TLS-
-  Ausfall einer kontrollierten Zielgegenstelle.
+- Mindestens fünf synthetische eingehende und fünf ausgehende Mails inklusive
+  IMAP-Abruf, Antwort mit Absenderkorrektur und zeitweisem TLS-Ausfall einer
+  kontrollierten Gegenstelle.
 - Begrenzter separater Angriffsfall gegen Login/Padneuanlage, ohne fremde Systeme
   zu belasten; einzelne Dienste dürfen drosseln, andere nicht durch globales OOM sterben.
 - Listenaktualisierung, Datenbankwartung, Softwareupdate, Reboot und direkter
@@ -2456,7 +2531,7 @@ Migrationen und begrenzte Indizes. Dateipfade sind keine frei wählbaren Primär
 |---|---|
 | Je Verwaltung separat | credential(id, password_hash, must_change, totp_secret_protected, last_accepted_step, credential_version), recovery_code(credential_id, verifier, consumed_at), schema_version |
 | Betrieb | setting, job(id, kind, component, state, progress, safe_error_code, timestamps), event(code, component, severity, first_seen, last_seen, count, resolved), metric_minute, reputation_result, vuln_result(component, ecosystem, version, state, ids, severity, checked_at), backup_manifest, last_full_backup_at, release_state(installed_version, installed_manifest_sha256, highest_authenticated_version, highest_manifest_sha256), release_candidate(version, manifest_sha256, first_authenticated_at, scheduled_at), notification(event_code, last_sent_at, recipient_state), rootgeschützter Release-Public-Key und Fingerprint |
-| Mail | domain(id, name, is_primary, accepting, catchall_enabled, verified, target_protected, target_verified, created_at, status), alias(id, domain_id, localpart, origin, blocked, created_at, last_incoming, forwarded_count, reply_count), contact(alias_id, token_verifier, original_address_protected, expires_at), smtp_check(direction, state, checked_at), spam_counter(kind, day, count), kurze Zustelljobs |
+| Mail | domain(id, name, is_primary, accepting, catchall_enabled, verified, created_at, status), alias(id, domain_id, localpart, origin, blocked, mailbox_id, created_at, last_incoming, received_count, sent_count), mailbox(id, kind, alias_id, password_verifier, credential_version, quota_bytes, daily_send_limit, default_sender_alias_id, created_at), sender_map(message_id_verifier, alias_id, expires_at), send_counter(mailbox_id, berlin_day, count), smtp_check(direction, state, checked_at), spam_counter(kind, day, count), kurze Zustelljobs; Mailinhalte im Postfachspeicher von Dovecot |
 | VPN | peer(id, name, public_key, tunnel_addresses, mode, created_at, expires_at, revoked_at, last_handshake), traffic_hour(peer_id, hour_utc, rx_bytes, tx_bytes, quality), dns_bucket, filter_source, resolver |
 | Etherpadintegration | pad_meta(pad_id, created_at, last_edit_at, expires_at, locked_at), pad_month_count(pad_id, berlin_month, count); eigentliche Inhalte/Revisionen im unterstützten Etherpad-Backend |
 
@@ -2475,7 +2550,7 @@ Maximalgrößen. Keine uneingeschränkten SQL-, Dateisystem- oder Shell-APIs.
 | Host | Lesende Funktionen | Zustandsänderungen |
 |---|---|---|
 | admin | status, metrics, components, events, jobs, backup manifests, reputation, Lückenabgleich, gefundene Freigaben mit Termin, Benachrichtigungen, Padsuche nach exaktem Namen | selftest job, update job (auch sofortige U1-Installation), backup job, restore job, Pad sperren/entsperren/löschen, Komponenten wählen/abwählen, U1-Verzögerung, Benachrichtigungsempfänger und -arten, Frist der Backup-Erinnerung, Lückenabgleich an/aus, sichere Produktsettings |
-| mail | domains, DNS-Prüfstatus, Port-25-Status, aliases, aggregate statistics | Domain hinzufügen/verifizieren/entfernen (Hauptdomain nicht entfernbar), Annahme aktivieren/deaktivieren, Catchall an/aus, Ziel bestätigen/wechseln, Alias anlegen, Alias sperren/entsperren, nie benutzten Alias löschen, DNS-Prüfung anfordern, Port-25-Prüfung und Prüfadresse für eingehende Erreichbarkeit anfordern |
+| mail | domains, DNS-Prüfstatus, Port-25-Status, aliases, Postfächer mit Belegung, Kontingent und Versandgrenze, Einstellungen für Mailprogramme, aggregate statistics | Domain hinzufügen/verifizieren/entfernen (Hauptdomain nicht entfernbar), Annahme aktivieren/deaktivieren, Catchall an/aus, Alias anlegen, Alias sperren/entsperren, nie benutzten Alias löschen, Alias-Postfach anlegen/entfernen, Postfachzugangsdaten neu erzeugen, Kontingent und Versandgrenze je Postfach, Standardabsender des Sammelpostfachs, DNS-Prüfung anfordern, Port-25-Prüfung und Prüfadresse für eingehende Erreichbarkeit anfordern; nie Mailinhalte lesen |
 | vpn | peers, traffic, DNS totals, lists/resolvers, Anleitungen | Peer anlegen/widerrufen/befristen/Modus wechseln, Listen/Resolver ändern, kontrolliert aktualisieren |
 | Alle drei | eigener begrenzter Login-/Einrichtungs-/Sitzungsstatus | login, logout, Erstwechsel, TOTP-Einrichtung/-Ersetzung, Codeersetzung; nie fremde Credentials lesen |
 
@@ -2552,7 +2627,7 @@ fragt er auch innerhalb einer Stufe gezielt beim Herausgeber nach.
 
 | Stufe | Abgegrenztes Ergebnis | Eintritt/Abnahme |
 |---|---|---|
-| S0 – Machbarkeit und Freigabematrix | Konkrete Upstream-Versionen/Lizenzen, Gesamtlizenz und Lizenzpflichten je ausgeliefertem Programm; Sicherheits-/Datenplan; geprüfte SSHSIG-Freigabe, Komponentenrahmen und Bezugsweg je externer Komponente, Versionsparser, Releasewerkzeuge mit Testbuild-Prüfung; Hooks, Speicherverfahren und Ressourcenmessung | Nachweise für SSHSIG-Prüfung, Testbuild-Trennung, Komponentenrahmen und Upstream-Authentifizierung je Bezugsweg, große vX.Y-Werte, Nextcloud-Erstwechsel/Passwortspeicherung/getrennte Linkpasswortlänge/Außenkontakte, DNS-Zähler ohne Querylogs, Tor-DNS, Mail-Zustellstatus, Sperrlisten-Nutzungsbedingungen, sechs Listen, RAM-Bedarf für 4 GB und 2 GB und hartes Plattenbudget |
+| S0 – Machbarkeit und Freigabematrix | Konkrete Upstream-Versionen/Lizenzen, Gesamtlizenz und Lizenzpflichten je ausgeliefertem Programm; Sicherheits-/Datenplan; geprüfte SSHSIG-Freigabe, Komponentenrahmen und Bezugsweg je externer Komponente, Versionsparser, Releasewerkzeuge mit Testbuild-Prüfung; Hooks, Speicherverfahren und Ressourcenmessung | Nachweise für SSHSIG-Prüfung, Testbuild-Trennung, Komponentenrahmen und Upstream-Authentifizierung je Bezugsweg, große vX.Y-Werte, Nextcloud-Erstwechsel/Passwortspeicherung/getrennte Linkpasswortlänge/Außenkontakte, DNS-Zähler ohne Querylogs, Tor-DNS, Mail-Zustellstatus, Absenderkorrektur per Milter vor der DKIM-Signatur, Postfachpasswortverfahren unter Dovecot, Sperrlisten-Nutzungsbedingungen, sechs Listen, RAM-Bedarf für 4 GB und 2 GB und hartes Plattenbudget |
 | S1 – Sicherer Basishost | Verbindliche Vorprüfung, Startskript, Installer, SSH, Firewall, HTTPS, lokaler Resolver und NTS, Dienstkonten, Broker, Rohlogvermeidung und Autostart | Falsches DNS, fehlende Werkzeuge/Ressourcen und nicht prüfbare öffentliche Pfade verursachen Abbruch vor dauerhaften Änderungen; Port-25-Problem erzeugt nur Warnung; erfolgreiche Installation, Wiederholung, Sandbox-Negativtests und Reboot |
 | S2 – Eigene Verwaltung | Drei getrennte Anmeldedomänen, Erstwechsel, TOTP/Codes, Root-Notfallbefehl, sichere Sitzungen, Loginschutz mit /64-Bündelung und VPN-Kontingent, Dark-Mode-Grundoberfläche, Startseite und typisierte Ereignisse | Parallele Codeverwendung, Sitzungs-/CSRF-/Objektrechte, Sperrzustände und Notfallzurücksetzung geprüft; keine zweite Oberfläche umgeht den Faktor einer anderen |
 | S3 – Betrieb und Sicherungsgrundlage | Jobengine, Speicherautomat, Metriken, Selbsttests, Benachrichtigungen, Live-Diagnose, tägliche Updatepipeline für signierte U1-Updates mit Verzögerung und rahmengebundene U2-Updates, Lückenabgleich, kleine Backups, Backup-Erinnerung und Restoregrundlage | SSH-Signatur-/Hash-/Versionsfehler blockieren U1, Upstream-Signatur-/Quellen-/Rahmenfehler blockieren U2; Verzögerungsregeln; ENOSPC-, Inoden-, Update-, Reboot- und Backupabbrüche; kleiner frischer Restore |
@@ -2560,7 +2635,7 @@ fragt er auch innerhalb einer Stufe gezielt beim Herausgeber nach.
 | S5 – Etherpad | Öffentlicher Editor und Startseite, Erklärungstext, Fristplugin mit 24-Stunden-Frist für unbearbeitete Pads, Sperren/Löschen durch den Admin, Abwahl mit Löschung, Zähler, Limits | Gleichzeitige Bearbeitung; Monats-/Sommerzeit-/Ablauftests; abgelaufene und gesperrte offene Pads gesperrt; vollständige Revisionenbereinigung und Backupintegration |
 | S6 – WireGuard und DNS | Geräte, Schlüssel, Ablauf/Widerruf, voller Dual-Stack-Tunnel, Blocklisten/DoH/Cache, Statistik und Anleitungen | Kein offener Resolver; Spoofing/Peerzugriff gesperrt; Listenfehler behalten Altstand; DNS-Fallback und Statistikformeln; Datenhaltung/Restart/Ablauf geprüft |
 | S7 – Tor-Modus | Isolierter per-Peer-Torpfad mit geschlossenem Fehlerverhalten | Paketbeobachtung beweist keine direkten Nutzdaten-/DNS-/IPv6-Wege bei allen Ausfall- und Umschalttests; normale Peers bleiben funktionsfähig |
-| S8 – Mail-Relay | Verifizierte Domains/Ziele, abschaltbares Catchall und manuelle Aliase, Basisprüfung gegen Spam, Port-25-Nachweis mit Prüfadresse, Antwortzuordnung, Sperren, Summen, TLS und Queuegrenzen; erste Cloud-VMs | Kontrollierte Gegenstellen und echter bestätigter Zielanbieter; keine Spoof-/Open-Relay-Wege; 90-Tage-Ablauf, gemischte Empfänger, Queue-/TLS-Fehler, Spamprüfung, richtige Zählung und Restoreadapter |
+| S8 – Mailserver | Verifizierte Domains, abschaltbares Catchall, manuelle und beim Versand angelegte Aliase, Sammelpostfach und Alias-Postfächer mit IMAP und Submission, Absenderregeln und Absenderkorrektur, Kontingente und Versandgrenzen, Basisprüfung gegen Spam, Port-25-Nachweis mit Prüfadresse, Sperren, Summen, TLS und Queuegrenzen; erste Cloud-VMs | Kontrollierte Gegenstellen und echter externer Mailanbieter; keine Spoof-/Open-Relay-Wege; Absenderkorrektur und 90-Tage-Ablauf, gemischte Empfänger, Kontingent-/Queue-/TLS-Fehler, Spamprüfung, richtige Zählung und Backup-/Restoreadapter |
 | S9 – Gesamtprodukt v0.1 | Vollständiger Backup-/Restoreweg, Installer mit zwingender Vorprüfung, sämtliche U1- und U2-Updatewege, Last-/Ausfallabnahme und kopierbarer Veröffentlichungsablauf | Frischer Restore, signierter Gesamtupdatepfad mit Testbuilds, 24-Stunden-Referenzlast auf der Standardreferenz (ungefähr 2 vCPU/4 GB/40 GB) und Nachweis der 2-GB-Auswahl; alle Muss-Tests, Dokumentation und geprüfte Signier-/GitHub-Befehle für v0.1 vollständig; echt signierte v0.1 vor Veröffentlichung aus lokalen Dateien auf frischer VM abgenommen |
 
 Lesezuordnung je Stufe (zusätzlich immer Abschnitt 0 und die jeweils betroffenen
@@ -2576,7 +2651,7 @@ Tests aus Abschnitt 23):
 | S5 | 3.3.1, 7.4, 7.5, 8, 11, 17, 19 |
 | S6 | 6, 8, 12, 13 |
 | S7 | 6, 12.2, 13.2, 14 |
-| S8 | 6, 8, 9.2, 15, 16.4, 17 |
+| S8 | 6, 7, 8, 9.2, 15, 16.4, 17, 19 |
 | S9 | Gesamte Spezifikation |
 
 ### 22.3 Testumgebung und Handgriffe des Herausgebers
@@ -2585,13 +2660,14 @@ Bis einschließlich S7 entwickelt und prüft der Entwickleragent auf lokalen VMs
 den Eckwerten der Referenz (Abschnitt 20.2), lokaler Test-DNS-Zone, lokalen
 Mailgegenstellen und Testbuilds (Abschnitt 5.7). Ab S8 kommen echte Cloud-VMs bei
 Hetzner und einem zweiten Anbieter oder einer generischen KVM-VM, eine Testdomain,
-die Port-25-Freigabe und ein Posteo-Testpostfach hinzu.
+die Port-25-Freigabe und ein externes Testpostfach als Gegenstelle (Referenz
+Posteo) hinzu.
 
 Diese Ressourcen legt der Herausgeber vollständig selbst an und bedient sie selbst.
 Der Entwickleragent erhält keine API-Tokens, Passwörter oder Kontozugänge dafür. Er
 liefert vor jeder Stufe, die Cloud-Ressourcen braucht, eine Liste der nötigen
 Ressourcen und für jede VM-Erstellung, DNS-Änderung, Fehlerinjektion und
-Posteo-Aktion eine Schritt-für-Schritt-Anleitung mit kopierbaren Befehlen;
+Aktion im externen Testpostfach eine Schritt-für-Schritt-Anleitung mit kopierbaren Befehlen;
 Fehlerinjektionen für T29 bündelt er, um Handgriffe zu sparen. Ob der Agent per SSH
 auf eine Test-VM zugreift, entscheidet der Herausgeber je Stufe; ohne Zugang führt
 der Herausgeber die vorbereiteten Befehle selbst aus und meldet die Ausgabe zurück.
@@ -2616,9 +2692,9 @@ der Herausgeber die vorbereiteten Befehle selbst aus und meldet die Ausgabe zur�
 | T14 | Alle Listenformate, unverfügbare/leere/manipulierte/zu große Quelle, atomarer Wechsel, DoH-Zertifikat-/Bootstrap-/Primär-/Fallbackfehler, Rangfolge AdGuard → Cloudflare Family → Quad9 mit Quad9 nur bei Ausfall beider vorderen und Rückkehr zum früheren Rang, Warnung in Fehlerübersicht und per Mail erst nach mehr als einer Stunde Ausfall eines Resolvers, Cachegültigkeit und alle Statistiknenner; kein persistenter Querylog |
 | T15 | Tor stoppen, Boot/reload/Moduswechsel/Conntrack/TCP/UDP/IPv6/DNS-Fehler verursachen; äußere Beobachtung zeigt keine direkten Tor-Peer-Nutzdaten; direkter DoH-Hostfallback ausgeschlossen |
 | T16 | Bekannte Torrent-Testmuster werden begrenzt; legitime kontrollierte Verbindungen bleiben nutzbar; Umgehungsgrenzen sind dokumentiert statt als bestandene Vollsperre bezeichnet |
-| T17 | Domain/TXT/Zielbestätigung, Catchall-Neuanlage, Aliasstatistik und gemischte gesperrte/erlaubte Empfänger; keine Mail an unbestätigtes fremdes Ziel, keine Sperr-Bounces; Hauptdomain nach Installation automatisch vorhanden, ohne Zielbestätigung/MX inaktiv, MX auf fremden Server erkannt, nicht entfernbar, deaktivierte Annahme lehnt ab, postmaster@/abuse@ immer zugestellt, interne Adressen unter mail.HAUPTDOMAIN kollidieren nicht mit Catchall; Catchall aus lehnt unbekannte Adressen ab, manuell angelegte Aliase funktionieren, nur nie benutzte Aliase löschbar, erreichte Aliasgrenze lehnt neue Adressen vorübergehend ab; Relay ohne Port-25-Nachweis inaktiv, Prüfadresse belegt eingehende Erreichbarkeit und verwirft den Inhalt; Basisprüfung: Sperrlistentreffer abgelehnt, Sperrlistenfehler weder Treffer noch Entwarnung, DMARC-Fehlschlag bei p=reject abgelehnt, keine Rückläufer, nur Summenzähler gespeichert |
-| T18 | Normaler Antwortweg plus falsches Zielpostfach, gefälschter From/Authentication-Results, erratener/abgelaufener Token, Aliaswechsel/Sperre und Schleife; keine private Routingadresse in den umgeschriebenen Identitätsheadern |
-| T19 | Eingehend DATA vor TLS und ausgehend unverschlüsseltes Ziel blockiert; Zielpostfach sowie DANE- und MTA-STS-Ziel mit ungültigem Zertifikat werden nicht beliefert, übrige Ziele verschlüsselt ohne Zertifikatsprüfung mit korrekter Statusanzeige; verzögerte/abgebrochene finale SMTP-Bestätigung, Queuegrenze und 48-Stunden-Ablauf geprüft; Erfolgssummen nicht bei jedem Retry erhöht |
+| T17 | Domain/TXT-Bestätigung, Catchall-Neuanlage, Aliasstatistik und gemischte gesperrte/erlaubte Empfänger; keine Sperr-Bounces; Hauptdomain nach Installation automatisch vorhanden, ohne bestandene DNS-Prüfung inaktiv, MX auf fremden Server erkannt, nicht entfernbar, deaktivierte Annahme lehnt ab, postmaster@/abuse@ immer im Sammelpostfach, interne Adressen unter mail.HAUPTDOMAIN kollidieren nicht mit Catchall; Catchall aus lehnt unbekannte Adressen ab, manuell angelegte Aliase funktionieren, nur nie benutzte Aliase löschbar, erreichte Aliasgrenze lehnt neue Adressen vorübergehend ab; Mails an Aliase ohne Postfach landen im Sammelpostfach, Mails an einen Alias mit eigenem Postfach nur dort, nach Entfernen des Alias-Postfachs (mit Bestätigung) wieder im Sammelpostfach; kein Weg an externe Postfächer; Mailempfang ohne Port-25-Nachweis inaktiv, Prüfadresse belegt eingehende Erreichbarkeit und verwirft den Inhalt; Basisprüfung: Sperrlistentreffer und DMARC-Fehlschlag bei p=reject während SMTP abgelehnt, Sperrlistenfehler weder Treffer noch Entwarnung, alle übrigen Mails im Posteingang, kein Spamordner, keine Rückläufer, nur Summenzähler gespeichert |
+| T18 | Submission ohne Anmeldung und von fremden Absendern abgelehnt; Envelope und From abweichend abgelehnt; Alias-Postfach sendet nur als sein Alias; Sammelpostfach sendet als seine Aliase, nicht als Aliase mit eigenem Postfach, interne oder fremde Adressen; unbekannte Adresse einer aktiven Domain wird beim Versand als Alias angelegt, Aliasgrenze und gesperrter Alias greifen; Absenderkorrektur: Antwort mit Standardabsender auf eine Mail an einkauf@ geht als einkauf@, bewusst gewählter anderer Alias bleibt, fehlende, abgelaufene (nach 90 Tagen), mehrdeutige oder gesperrte Zuordnung ändert nichts; eigene DKIM-Signatur nach Korrektur gültig, Sender-Header entfernt; keine Client-IP oder Received-Zeile des Mailprogramms in ausgehenden Mails; Versandgrenze 50 je Tag mit Rücksetzung zum Berliner Kalendertag und geänderter Grenze je Postfach; kein offenes Relay |
+| T19 | Eingehend DATA vor TLS und ausgehend unverschlüsseltes Ziel blockiert, Absender erhält Nichtzustellnachricht; DANE- und MTA-STS-Ziel mit ungültigem Zertifikat werden nicht beliefert, übrige Ziele verschlüsselt ohne Zertifikatsprüfung mit korrekter Statusanzeige; IMAP nur auf 993 und Submission nur auf 465 mit TLS, keine Anmeldung ohne TLS, Ports 143/110/587 geschlossen; Postfachpasswort nur einmal angezeigt, Neuerzeugung beendet bestehende Sitzungen; Passwortraten begrenzt ohne persistente IP-Daten; volles Kontingent lehnt neue Mails während SMTP vorübergehend ab, nie Annahme mit späterem Verlust; Kontingentänderung je Postfach und Prüfung gegen den Plattenplan; verzögerte/abgebrochene finale SMTP-Bestätigung, Queuegrenze und 48-Stunden-Ablauf geprüft; Erfolgssummen nicht bei jedem Retry erhöht |
 | T20 | Kleine Sicherung läuft exakt ab; Fullstream von ungefähr 20 GB mit konstantem RAM-/Diskbudget; Abbruch/Timeout hebt Schreibsperren sicher auf; Entschlüsselung und Integritätsprüfung mit gesichertem Eigentümerschlüssel; Backup-Erinnerung erscheint nach eingestellter Frist und verschwindet nach vollständig ausgeliefertem Vollbackup, ein abgebrochener Stream zählt nicht |
 | T21 | Frischer Restore aller Komponenten und bewusster Teilrestore; falscher Schlüssel, falsche Version, Archivbombe und Traversal zurückgewiesen; abgelaufene Daten/Peers nie öffentlich; nach Vorfall keine stille alte Berechtigung; die Verwaltungszugänge der frischen Installation gelten nach dem Restore, Sicherungen enthalten keine Zugangsdaten von admin/mail/vpn; Backup einer Instanz mit altem Release-Schlüssel lässt sich auf einer Neuinstallation mit neuem Schlüssel wiederherstellen, ohne dass der alte Schlüssel übernommen wird |
 | T22 | Browsernetzprüfung lädt ausschließlich eigene Assets; deutsche Texte/Datum/Berlin, responsive dunkle Oberfläche, Tastaturbedienung, ausreichender Kontrast und verständliche Farben/Zahlen |
@@ -2628,11 +2704,11 @@ der Herausgeber die vorbereiteten Befehle selbst aus und meldet die Ausgabe zur�
 | T26 | Vollprofil mit drei Konten/20 GB, sechs Listen, Mail/VPN/Tor und definierter Parallel-/Spitzenlast auf der Standardreferenz; Messbericht enthält Istwerte und begründete Unterstützung oder tatsächliche Blockade; zusätzlich RAM-Messung je Abwahl von Etherpad, DNS-Filterlisten und Tor-Modus und Nachweis der 2-GB-Auswahl; Ab- und Wiederanwahl jeder wählbaren Komponente ohne unbestätigten Datenverlust: Etherpad-Abwahl löscht Pads erst nach Bestätigung, Wiederanwahl beginnt leer; Tor-Peers bleiben bei abgewähltem Tor gesperrt |
 | T27 | Gültige Herausgeber-SSHSIG akzeptieren; fehlende/fremde/manipulierte Signatur, falschen Namespace/Prinzipal, ausgetauschtes Artefakt, Schlüsselersatz vom Download, Rückstufung und Replay einer älteren Version ablehnen; alte gültige Freigabe ohne Ablaufprüfung akzeptieren und Altershinweis anzeigen; Signatur eines anderen Ed25519-Schlüssels mit Kommentar `diplomendstadium` ablehnen; signiertes Update, das einen zusätzlichen oder anderen Release-Schlüssel einführen will, ablehnen; Build-/Testabbruch bei abweichender Schlüsselkonstante; Manipulation am GitHub-Repository (geänderte Dateien, neue Quelle, fremder Upstream-Schlüssel im Repository statt im signierten Rahmen) führt zu keiner Installation; vor Ablehnung keine dauerhaften Änderungen; Releasebuild mit Testbuild-Schalter oder Testschlüssel bricht ab, Produktivinstanz lehnt Testbuild-Freigaben ab; eine Signatur im Namespace familienwoelkchen-bootstrap wird von der Instanz nie als Freigabesignatur akzeptiert; das Startskript lässt sich mit den README-Befehlen auf frischem Debian 13 prüfen und verweigert den Start bei abweichender Nutzlast |
 | T28 | v0.1 als erste Freigabe; numerische Reihenfolge v0.9/v0.10, v2.39/v2.100 und v2.999/v10.0 sowie Komponenten weit oberhalb 64 Bit korrekt; führende Nullen, dritte Komponente, Suffixe und gleiche Version mit anderem Manifest zurückweisen |
-| T29 | Für jede zwingende Vorprüfung einen Fehler injizieren: insbesondere Haupt-/Subdomain, falsches AAAA, fehlende Zertifikatsausstellung, nicht synchronisierte Uhr und ausgefallener lokaler Resolver; sofortiger Abbruch mit Exitcode, präziser Hilfe und ohne produktive Pakete/Konten/Firewalländerungen; bereinigte Wiederholung besteht; Port 25 eingehend oder ausgehend gesperrt erzeugt nur Warnung, Installation läuft weiter, Relay bleibt bis zum Nachweis inaktiv und wird danach aktiv; Container-vServer und fehlendes WireGuard-Modul führen zum Abbruch; Server ohne IPv6 mit verbliebenem AAAA-Eintrag bricht ab, ohne AAAA besteht; fehlender oder falscher PTR erzeugt nur Warnung und dauerhaften Panelhinweis, der nach Korrektur verschwindet |
+| T29 | Für jede zwingende Vorprüfung einen Fehler injizieren: insbesondere Haupt-/Subdomain, falsches AAAA, fehlende Zertifikatsausstellung, nicht synchronisierte Uhr und ausgefallener lokaler Resolver; sofortiger Abbruch mit Exitcode, präziser Hilfe und ohne produktive Pakete/Konten/Firewalländerungen; bereinigte Wiederholung besteht; Port 25 eingehend oder ausgehend gesperrt erzeugt nur Warnung, Installation läuft weiter, Mailempfang und -versand bleiben bis zum Nachweis inaktiv und werden danach aktiv, IMAP und lokale Benachrichtigungen funktionieren währenddessen; Container-vServer und fehlendes WireGuard-Modul führen zum Abbruch; Server ohne IPv6 mit verbliebenem AAAA-Eintrag bricht ab, ohne AAAA besteht; fehlender oder falscher PTR erzeugt nur Warnung und dauerhaften Panelhinweis, der nach Korrektur verschwindet |
 | T30 | Vorbereitete Befehle erzeugen in isolierter Prüfumgebung exakt die versionierten Artefakte einschließlich Startskript, Quellarchiv und SBOM, verifizierbare SSHSIG-Dateien für Manifest und Startskript und passenden signierten Tag; GitHub-Draft enthält die gebundenen Dateien unverändert; private Schlüssel werden nicht hochgeladen; der Veröffentlichungsablauf stoppt bei fehlender Prüfung und Instanzen lehnen ungültige Freigaben ab |
 | T31 | Erstinstallation, Restore sowie manuelles und automatisches U1-/U2-Update im Terminal verfolgen: Animation bewegt sich auch bei langen Schritten ohne Teilfortschritt, Balken und Prozentwert laufen nie rückwärts, verstrichene Zeit stimmt, Restzeit ist gekennzeichnet oder als unbekannt ausgewiesen; künstlich angehaltener Job lässt die Animation stehen und erzeugt den Hinweis ohne Rückmeldung, verlangsamter Schritt den Hinweis „dauert länger als erwartet“; schmales Terminal, ASCII-Fallback und nichtinteraktiver Aufruf mit strukturierten Ereignissen; keine Geheimnisse in der Ausgabe, Fehlerhilfe bleibt lesbar |
 | T32 | Nextcloud-Konto ohne TOTP kommt nach Erstwechsel nur zur TOTP-Einrichtung, WebDAV/API mit Kontopasswort allein abgewiesen, Login-Flow mit App-Passwort funktioniert; Backup-Codes, Faktorreset durch hausmeister mit Sitzungs-/App-Passwort-Widerruf und erzwungener Neueinrichtung; Linkfreigabe ohne Passwort, ohne Ablauf oder mit Ablauf nach mehr als 14 Tagen über Web und OCS-API abgelehnt, auch beim nachträglichen Ändern; Upload-Links gleich behandelt; Linkpasswort mit eigener Mindestlänge, Kontopasswort weiter mit 20 Zeichen; abgelaufener Link unbenutzbar; föderiertes Teilen eingehend/ausgehend und Lookup-Server-Kontakt ausgeschlossen; kein Mailversand, sharebymail und „Passwort vergessen“ inaktiv; abgeschaltete Außenkontakte ohne Verbindung nach außen; Root-Notfallbefehl setzt hausmeister zurück; Selbsttest meldet manuell abgeschwächte Einstellung; Restore entfernt regelwidrige Links; Encryption- und E2E-App nicht aktiv |
-| T33 | Jedes benachrichtigungspflichtige Ereignis erzeugt höchstens eine Mail je Tag an die bestätigte Adresse mit Code und Abhilfe, ohne Nutzerdaten oder Geheimnisse; Zusammenfassung mehrerer Ereignisse; abschaltbare Hinweisarten abschaltbar, Sicherheitsereignisse nicht; gestörter Mailweg wird im Panel angezeigt |
+| T33 | Jedes benachrichtigungspflichtige Ereignis erzeugt höchstens eine Mail je Tag im Sammelpostfach und gegebenenfalls an die bestätigte externe Adresse mit Code und Abhilfe, ohne Nutzerdaten oder Geheimnisse; Zusammenfassung mehrerer Ereignisse; abschaltbare Hinweisarten abschaltbar, Sicherheitsereignisse nicht; gestörter Mailweg wird im Panel angezeigt |
 | T34 | unbound löst rekursiv mit DNSSEC-Validierung, nur über Loopback, ohne Querylog; manipulierte DNSSEC-Antwort abgelehnt; Ausfall führt zu Fehlern ohne Ausweichen auf fremde Resolver; DNS-Filter der Peers nutzt unbound nicht; chrony synchronisiert nur über NTS, unauthentisiertes NTP und gefälschte Zeitquelle werden nicht übernommen |
 | T35 | account-reset für admin, mail, vpn und nextcloud-hausmeister nur als Root interaktiv mit Bestätigung; altes Passwort, TOTP, Codes und Sitzungen ungültig, Erstwechsel und TOTP-Einrichtung erzwungen, Ereignis und Benachrichtigung erzeugt; kein Web-, API- oder Brokerweg; diagnose streamt nur an Root, speichert nichts, endet spätestens nach 60 Minuten und wird im Panel angezeigt |
 | T36 | Lückenabgleich mit osv.dev überträgt nur Ökosystem, Name und Version; Treffer, Nichttreffer, Zeitüberschreitung und Fehlerantwort getrennt; Fehler nie als Entwarnung; Fund erzeugt Handlungsbedarf und Benachrichtigung; abgeschalteter Abgleich zeigt „nicht geprüft“ |
@@ -2673,7 +2749,8 @@ Die Hardwareunterstützung, einzelne Sicherheitsnachweise und rechtliche
 Betreiberpflichten sind getrennte Fragen. Kein automatisches Sicherheits- oder
 Rechtskonformitätssiegel. Ein prüfbarer Zustand ist keine Garantie allgemeiner
 Angriffsfreiheit. Grenzen von SMTP-TLS, Torrent-Erkennung, fremdem DoH, Tor-UDP,
-externen Kopien, sofort endgültigem Löschen in Nextcloud und fehlenden
+externen Kopien, unverschlüsselt gespeicherten Mails ohne zweiten Faktor für IMAP,
+fehlendem Inhaltsspamfilter, sofort endgültigem Löschen in Nextcloud und fehlenden
 Push-Benachrichtigungen der Nextcloud-Apps in einfacher Sprache erklären.
 
 ### 24.1 SPEC.md, PROMPT.md und README.md zeigen ausschließlich die aktuelle Fassung
@@ -2712,7 +2789,7 @@ ersetzt keine Prüfung der tatsächlich gepinnten Version.
 | GitHub-Veröffentlichung | https://cli.github.com/manual/gh_release_create und https://cli.github.com/manual/gh_release_upload – lokale geprüfte Dateien als Release-Assets veröffentlichen |
 | Debian-Paketquellen | https://manpages.debian.org/trixie/apt/sources.list.5.en.html und https://manpages.debian.org/trixie/apt/apt_preferences.5.en.html – erlaubte Quellen, `signed-by` und Versionsbegrenzung für U2 |
 | Nextcloud-Integrität | https://docs.nextcloud.com/server/stable/admin_manual/issues/code_signing.html – Code-Signierung und Integritätsprüfung von Server und Apps |
-| Posteo (Referenz-Zielanbieter) | Offizielle Posteo-Hilfeseiten zu Absenderadressen, DKIM und TLS; konkrete Seiten und Zugriffsdatum in S8 festhalten |
+| Posteo (Referenz-Gegenstelle) | Offizielle Posteo-Hilfeseiten zu TLS, DKIM und Spamprüfung als externer Absender und Empfänger; konkrete Seiten und Zugriffsdatum in S8 festhalten |
 | Anbieter-Sicherungen | https://docs.hetzner.com/cloud/servers/backups-snapshots/overview/ – externe Snapshots sind eine andere Sicherungsklasse |
 | Nextcloud-Voraussetzungen | https://docs.nextcloud.com/server/stable/admin_manual/installation/system_requirements.html – unterstützte OS-/PHP-/DB-Kombination und prozessabhängiger RAM-Bedarf |
 | Nextcloud-Upgrade | https://docs.nextcloud.com/server/stable/admin_manual/maintenance/upgrade.html – sequentielle Majorupgrades, Migrationen und Grenzen von Downgrades |
@@ -2731,8 +2808,10 @@ ersetzt keine Prüfung der tatsächlich gepinnten Version.
 | DNS-Grundlage | https://github.com/AdguardTeam/dnsproxy und https://github.com/AdguardTeam/urlfilter – vorhandene Proxy-/Filterbibliotheken und deren Lizenzen |
 | DNS-Provider | https://adguard-dns.io/en/public-dns.html, https://developers.cloudflare.com/1.1.1.1/setup/#1111-for-families und https://docs.quad9.net/services/ – konkrete verschlüsselte Endpunkte und Bootstrapadressen |
 | SMTP-TLS | https://www.rfc-editor.org/rfc/rfc3207.html und https://www.rfc-editor.org/rfc/rfc8689.html – STARTTLS und erzwungene Transportverschlüsselung |
-| Mailweiterleitung | https://www.rfc-editor.org/rfc/rfc7960.html – Authentifizierungs-/DMARC-Grenzen indirekter Mailflüsse |
-| Bestehender Alias-Stack | https://github.com/simple-login/app – Alternative prüfen statt eigene SMTP-/Kryptofunktionen entwickeln |
+| Implizites TLS | https://www.rfc-editor.org/rfc/rfc8314.html – IMAP und Submission mit TLS ab Verbindungsbeginn |
+| Postfachdienst | https://doc.dovecot.org/ – IMAP, LMTP, Kontingente, Passwortverfahren, Anmeldeverzögerung und Postfix-SASL |
+| Postfix-Submission | https://www.postfix.org/SASL_README.html und https://www.postfix.org/MILTER_README.html – Anmeldung, Absenderbindung (smtpd_sender_login_maps) und Milter für die Absenderkorrektur |
+| Bestehende Mailserver-Stacks | https://docs.mailcow.email/ und https://mailinabox.email/ – Alternativen prüfen statt eigene SMTP-/IMAP-Funktionen entwickeln |
 | Caddy-Zertifikate | https://caddyserver.com/docs/automatic-https – Challengepfade und standardmäßige HTTP-Weiterleitung |
 | Passwortschutz | https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html – etablierte Passwortprüfverfahren und Parameteruntergrenzen |
 | TOTP | https://www.rfc-editor.org/rfc/rfc6238.html – interoperabler Standard |
