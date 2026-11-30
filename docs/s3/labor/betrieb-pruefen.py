@@ -111,14 +111,14 @@ def phase_sicherung():
         return
     d = b.req("GET", "/sicherung")[2]
     ok("Noch kein Empfängerschlüssel" in d and "Vollbackup ist fällig" in d and "noch keines" in d, "ohne Schlüssel: Hinweis und Vollbackup-Erinnerung")
-    s, h, d, _ = b.post("/sicherung/schluessel")
+    s, h, d, _ = b.post("/sicherung/schluessel", "/sicherung")
     m = re.search(r'<p class="geheim">(AGE-SECRET-KEY-1[0-9A-Z]+)</p>', d)
     ok(s == 200 and m is not None and h.get("cache-control") == "no-store", "Schlüsselpaar erzeugt, privater Schlüssel einmal angezeigt (no-store)")
     if not m:
         return
     open("/home/labor/s3-schluessel.txt", "w").write(m.group(1) + "\n")
     ok("AGE-SECRET-KEY" not in b.req("GET", "/sicherung")[2], "privater Schlüssel nicht erneut abrufbar")
-    ok(weiter(b.post("/sicherung/erstellen")) == (True, "/sicherung"), "kleine Sicherung gestartet")
+    ok(weiter(b.post("/sicherung/erstellen", "/sicherung")) == (True, "/sicherung"), "kleine Sicherung gestartet")
     d = warte_archiv(b)
     ids = re.findall(r'name="id" value="(\d+)"', d)
     ok(len(ids) == 1 and "abrufbar bis" in d, "Archiv bereit, 48 Stunden abrufbar")

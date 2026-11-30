@@ -44,11 +44,11 @@ for d in v0.2 v0.3 v0.4-netz fremd-v0.9; do
 	"$V" ssh "$n" "mkdir -p /home/labor/freigaben/$d"
 	for f in "$F/$d"/*; do case $(basename "$f") in allowed_signers.*) continue ;; esac; "$V" scp "$n" "$f" "vm:/home/labor/freigaben/$d/"; done
 done
-# v0.8: Dateien von v0.2 mit verändertem Dokument (Hash passt nicht mehr)
-"$V" ssh "$n" 'cp -r /home/labor/freigaben/v0.2 /home/labor/freigaben/v0.8 && echo manipuliert >> /home/labor/freigaben/v0.8/SPEC.md'
+# v0.8: Dateien von v0.2 mit verändertem Dokument (gleiche Größe, Hash passt nicht mehr)
+"$V" ssh "$n" 'cp -r /home/labor/freigaben/v0.2 /home/labor/freigaben/v0.8 && sed -i "1s/^./X/" /home/labor/freigaben/v0.8/SPEC.md'
 "$V" ssh "$n" 'mv /home/labor/freigaben/fremd-v0.9 /home/labor/freigaben/v0.9; mv /home/labor/freigaben/v0.4-netz /home/labor/freigaben/v0.4'
 "$V" ssh "$n" 'sudo systemctl stop fw-freigaben 2>/dev/null; sudo systemd-run --unit=fw-freigaben --collect -p User=labor python3 -m http.server 8080 --bind 198.51.100.2 --directory /home/labor/freigaben >/dev/null'
-sleep 2; pruef $("$V" ssh "$n" 'curl -sf http://198.51.100.2:8080/freigaben.json' >/dev/null; echo $?) "Laborserver erreichbar"
+sleep 5; pruef $("$V" ssh "$n" 'curl -sf http://198.51.100.2:8080/freigaben.json' >/dev/null; echo $?) "Laborserver erreichbar"
 quelle
 
 echo "== Frische Ziel-VM mit v0.1"

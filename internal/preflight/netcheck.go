@@ -324,6 +324,10 @@ func (p *runner) checkSSHKey(ctx context.Context) {
 	accounts := []string{"root"}
 	if su := os.Getenv("SUDO_USER"); su != "" && su != "root" {
 		accounts = append(accounts, su)
+	} else {
+		// Ohne aufrufende Person (Updates, Wiederholung aus dem Jobausführer):
+		// root und alle Personenkonten mit Anmelde-Shell.
+		accounts = Anmeldekonten()
 	}
 	if len(p.in.SSHKonten) > 0 {
 		accounts = p.in.SSHKonten
@@ -419,4 +423,29 @@ func sortedKeys(m map[string]string) []string {
 	}
 	sort.Strings(k)
 	return k
+}
+
+// Anmeldekonten sind root und alle Personenkonten (UID 1000 bis 59999) mit
+// Anmelde-Shell; über eines davon meldet sich der Betreiber per Schlüssel an.
+func Anmeldekonten() []string {
+	out := []string{"root"}
+	b, err := os.ReadFile("/etc/passwd")
+	if err != nil {
+		return out
+	}
+	for _, l := range strings.Split(string(b), "\n") {
+		f := strings.Split(l, ":")
+		if len(f) < 7 || f[0] == "root" {
+			continue
+		}
+		uid, err := strconv.Atoi(f[2])
+		if err != nil || uid < 1000 || uid >= 60000 || strings.HasSuffix(f[6], "nologin") || strings.HasSuffix(f[6], "false") {
+			continue
+		}
+		out = append(out, f[0])
+		if len(out) >= 50 {
+			break
+		}
+	}
+	return out
 }

@@ -87,7 +87,12 @@ gleichzeitige Verbindungen, Zeitgrenzen 5 s (Ein-/Ausgabe) und 30 s (Operation).
 | `platte.enospc` | keine | `root`, `fw-admin`, `fw-mail`, `fw-vpn`, `fw-monitor` | meldet einen Schreibfehler „kein Platz“; sofort D4 |
 | `dienste.pruefen` | keine | `root`, `fw-monitor` | prüft die feste Unit-Liste und öffnet/schließt `DIENST_AUSGEFALLEN` |
 | `status.betrieb` | keine | `root`, `fw-admin` | Siebentagesmittel, Platte, laufende Live-Diagnose, Benachrichtigungsweg, letzter Selbsttest |
-| `job.starten` | `art` (feste Liste: `selbsttest`) | `root`, `fw-admin` | legt einen Auftrag an (oder liefert den laufenden gleicher Art) und startet den Jobausführer |
+| `job.starten` | `art` (feste Liste: `selbsttest`, `update-sofort`, `lueckenabgleich`, `sicherung-klein`; `wartung` nur root) | `root`, `fw-admin` | legt einen Auftrag an (oder liefert den laufenden gleicher Art) und startet den Jobausführer |
+| `status.updates` | keine | `root`, `fw-admin` | Freigabestand, Kandidaten mit Termin, Einstellungen, letzter Debian-Lauf, Lückenabgleich |
+| `updates.verzoegerung`, `updates.uhrzeit`, `luecke.aktiv` | `tage` (0–30), `uhrzeit` (HH:00/HH:30), `an` | `root`, `fw-admin` | Wartezeit, Uhrzeit des Wartungslaufs, Lückenabgleich an/aus |
+| `status.sicherung` | keine | `root`, `fw-admin` | Empfänger (gekürzt), Archive, Erinnerung |
+| `sicherung.empfaenger`, `sicherung.erinnerung` | `empfaenger` (nur X25519 `age1…`), `tage` (7–90) | `root`, `fw-admin` | öffentlicher Sicherungsempfänger, Erinnerungsfrist |
+| `sicherung.datei` | `id` | `fw-admin` | Dateiname eines abrufbaren (bereiten, nicht abgelaufenen) Archivs |
 | `job.status`, `job.abbrechen` | `id` | `root`, `fw-admin` | Zustand eines Auftrags; Abbruchwunsch (nur in abbrechbaren Abschnitten) |
 | `jobs.liste` | keine | `root`, `fw-admin` | die 20 neuesten Aufträge ohne Ergebnisinhalt |
 | `benachrichtigung.einstellen` | `art`, `an` | `root`, `fw-admin` | schaltet eine abschaltbare Hinweisart; Sicherheitsereignisse nicht |
@@ -125,3 +130,6 @@ nach 60 Minuten, nichts wird gespeichert.
 | `/run/familienwoelkchen-argon2.lock` | root, 0644 | gemeinsame Sperre der Passwortprüfung |
 | `/run/familienwoelkchen-install/` | root, 0700 | Zeitpunkt einer wartenden Netzänderung und deren Bestätigung |
 | `/run/familienwoelkchen-protokoll/` | `fw-protokoll`, 0700 | Diagnosesocket (0600) |
+| `/var/lib/familienwoelkchen/kandidaten/` | root, 0700 | vollständig geprüfte, noch nicht installierte U1-Freigaben; Downloads vor der Prüfung in `laden-…` (nicht ausführbar) |
+| `/var/lib/familienwoelkchen/checkpoint/` | root, 0700 | Wartungscheckpoints (Zustand, Konfiguration, Verwaltungs- und Betriebsdatenbanken), höchstens 512 MiB, nach 48 Stunden entfernt |
+| `/var/lib/familienwoelkchen-admin/sicherungen/` | `fw-admin`, 0700 | kleine Sicherungsarchive (0600, an den Betreiber mit age verschlüsselt), 48 Stunden |

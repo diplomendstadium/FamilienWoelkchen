@@ -58,6 +58,8 @@ pruef $([ $rc = 0 ]; echo $?) "Selbsttest im Terminal ohne Probleme (Exitcode $r
 pruef $(grep -a -q "Schritt 4 von 4" "$tmp/st" && grep -a -q "Erfolgreich abgeschlossen nach" "$tmp/st"; echo $?) "Fortschrittsanzeige mit festen Schritten und Gesamtdauer"
 
 echo "== Jobautomat: angehalten, Abbruch, Absturz"
+"$V" scp "$z" "$here/profil-setzen.py" vm:/home/labor/
+innen "sudo python3 -I /home/labor/profil-setzen.py fehlerinjektion '\"selbsttest-langsam\"'"
 id=$(br job.starten '{"art":"selbsttest"}' | feld "d['id']")
 warte 30 "\"$V\" ssh $z 'systemctl is-active familienwoelkchen-jobs.service | grep -qx active'"
 innen 'sudo systemctl kill -s STOP familienwoelkchen-jobs.service'; sleep 22
@@ -78,6 +80,8 @@ innen 'sudo systemctl kill -s STOP familienwoelkchen-jobs.service; sudo systemct
 innen 'sudo systemctl start familienwoelkchen-jobs.service'; sleep 3
 br job.status "{\"id\":$id}" | feld "d['zustand'], d.get('fehlercode')" > "$tmp/j"; cat "$tmp/j"
 pruef $(grep -q "failed.*JOB_UNTERBROCHEN" "$tmp/j" && offen | grep -q "JOB_UNTERBROCHEN/selbsttest"; echo $?) "Absturz: verwaister Auftrag beendet, Ereignis JOB_UNTERBROCHEN"
+
+innen "sudo python3 -I /home/labor/profil-setzen.py fehlerinjektion null"
 
 echo "== Dienstausfall"
 innen 'sudo systemctl stop familienwoelkchen-verwaltung@vpn.service'

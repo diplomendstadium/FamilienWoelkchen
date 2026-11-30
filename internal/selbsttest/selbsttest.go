@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/labor"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/platte"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/pruefbericht"
@@ -92,6 +93,13 @@ func Ausfuehren(ctx context.Context, fp Fortschritt) (Ergebnis, error) {
 		return r.e, context.Canceled
 	}
 	fp.Schritt(1)
+	if c := labor.Active(); c != nil && c.Fehlerinjektion == "selbsttest-langsam" {
+		// Nur Testbuild: lange Prüfung, um Abbruch und Absturz zu prüfen.
+		for i := 0; i < 20 && ctx.Err() == nil; i++ {
+			time.Sleep(time.Second)
+			fp.Herzschlag()
+		}
+	}
 	r.vorpruefung(ctx)
 	if fp.Abbruch() {
 		return r.e, context.Canceled
@@ -229,7 +237,7 @@ func (r *runner) rohlogs(ctx context.Context) {
 func (r *runner) vorpruefung(ctx context.Context) {
 	si := r.st.Inputs
 	in := preflight.Inputs{Domain: si.Domain, IPv4: si.IPv4, IPv6: map[bool]string{true: "ja", false: "nein"}[si.UseIPv6],
-		Etherpad: si.Etherpad, SSHPort: si.SSHPort, Installed: true, SSHKonten: anmeldekonten()}
+		Etherpad: si.Etherpad, SSHPort: si.SSHPort, Installed: true, SSHKonten: preflight.Anmeldekonten()}
 	if r.st.Version != "" {
 		in.ReleaseDir = install.ReleasesDir + "/" + r.st.Version
 		if v, err := version.Parse(r.st.Version); err == nil {
@@ -407,29 +415,4 @@ func (r *runner) offen() {
 	r.add(Pruefung{Bereich: "Komponenten", Titel: "Nextcloud, Etherpad, Mail, WireGuard, DNS-Filter und Tor", Status: NichtPruefbar,
 		Text:    "Diese Komponenten sind in diesem Entwicklungsstand noch nicht enthalten; ihre Prüfungen kommen mit ihnen.",
 		Schritt: "Keine Handlung nötig."})
-}
-
-// anmeldekonten sind root und alle Personenkonten (UID ab 1000) mit
-// Anmelde-Shell: Über eines davon meldet sich der Betreiber per Schlüssel an.
-func anmeldekonten() []string {
-	b, err := os.ReadFile("/etc/passwd")
-	if err != nil {
-		return nil
-	}
-	out := []string{"root"}
-	for _, l := range strings.Split(string(b), "\n") {
-		f := strings.Split(l, ":")
-		if len(f) < 7 || f[0] == "root" {
-			continue
-		}
-		uid, err := strconv.Atoi(f[2])
-		if err != nil || uid < 1000 || uid >= 60000 || strings.HasSuffix(f[6], "nologin") || strings.HasSuffix(f[6], "false") {
-			continue
-		}
-		out = append(out, f[0])
-		if len(out) >= 50 {
-			break
-		}
-	}
-	return out
 }

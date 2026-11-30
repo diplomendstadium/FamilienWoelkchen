@@ -68,9 +68,13 @@ keine Protokolle mit Besucherdaten und schützt sich davor, dass du dich beim
 Einrichten aus deinem Server aussperrst. Neu sind die drei Verwaltungsbereiche
 (Admin, Mail, VPN) mit je eigenem Passwort und zweitem Faktor per Authenticator-App,
 Schutz gegen das Durchprobieren von Passwörtern, ein Notfallbefehl für verlorene
-Zugänge und eine schlichte dunkle Startseite. Die Verwaltungsbereiche enthalten bisher
-nur Anmeldung, Kontoverwaltung und (im Adminbereich) den Zustand der Dienste. Das ist
-bisher nur in einer Testumgebung auf dem Entwicklungsrechner geprüft. Die eigentlichen
+Zugänge und eine schlichte dunkle Startseite. Gerade entsteht der laufende Betrieb:
+Der Adminbereich zeigt Prozessor-, Speicher- und Plattenauslastung, schützt den Server
+davor, dass die Festplatte vollläuft, prüft sich auf Knopfdruck selbst, installiert
+geprüfte Updates nach einer Wartezeit, sucht täglich nach bekannten Sicherheitslücken
+in seinen Bestandteilen und erstellt verschlüsselte Sicherungen, die nur du mit deinem
+eigenen Schlüssel öffnen kannst. Das ist bisher nur in einer Testumgebung auf dem
+Entwicklungsrechner geprüft. Die eigentlichen
 Dienste wie Dateiablage, E-Mail und VPN folgen in den nächsten Schritten. Der
 vollständige Plan steht in [SPEC.md](SPEC.md). Die erste Version wird v0.1 heißen.
 
@@ -149,10 +153,72 @@ Statt `admin` geht auch `mail`, `vpn` oder `nextcloud-hausmeister` (dort ohne
 erzwungenen Passwortwechsel, weil Nextcloud ihn nicht kennt). Einen Weg über
 die Webseite gibt es dafür bewusst nicht.
 
-Der Server fragt täglich bei der öffentlichen Schwachstellendatenbank osv.dev nach,
-ob seine FamilienWölkchen-Bestandteile bekannte Sicherheitslücken haben. Dabei
-erfährt osv.dev, welche Versionen auf deinem Server laufen, aber nichts über Nutzer
-oder Inhalte. Der Abgleich lässt sich abschalten.
+### Täglicher Betrieb
+
+Der Adminbereich (`admin.DEINE-DOMAIN`) zeigt oben die mittlere Auslastung von
+Prozessor und Arbeitsspeicher der letzten sieben Tage und die aktuelle
+Plattenbelegung, darunter Festplattenschutz, Selbsttest, Updates, Lückenabgleich,
+den Zustand der Dienste und die Ereignisse der letzten 90 Tage mit einem Vorschlag,
+was zu tun ist. Erledigte Ereignisse kannst du als behoben markieren.
+
+**Festplatte.** Bleiben weniger als 4 GiB frei, schützt sich der Server stufenweise
+(D1 bis D4): Zuerst nimmt er keine neuen Dateien mehr an, im Notfall stoppt er
+schreibende Dienste, damit nichts beschädigt wird. Er löscht nie deine Dateien, um
+Platz zu gewinnen. Sobald fünf Minuten lang wieder genug frei ist, hebt er den Schutz
+selbst auf.
+
+**Selbsttest.** Unter „Selbsttest“ oder mit `sudo familienwoelkchen selbsttest`
+prüft der Server Zeit, Namensauflösung, DNS-Einträge, Zertifikate, Firewall, SSH,
+Dienste, Speicherplatz und Datenschutzeinstellungen. Was er von innen nicht messen
+kann, nennt er „nicht prüfbar“.
+
+**Updates.** Jeden Tag um 04:00 Uhr (einstellbar) prüft der Server, ob es eine neue,
+vom Herausgeber signierte Freigabe gibt. Eine neue Freigabe installiert er erst nach
+einer Wartezeit (standardmäßig drei Tage, einstellbar von 0 bis 30) ab dem Zeitpunkt,
+zu dem er sie selbst geprüft hat. Vorher legt er einen Wartungscheckpoint an; geht
+etwas schief, kehrt er auf den vorherigen Stand zurück. Debian-Updates installiert er
+im selben Lauf ohne Wartezeit, aber nur aus den erlaubten Paketquellen. Ändert ein
+Update die Firewall oder SSH, installiert er es nicht unbeaufsichtigt; dann im
+Terminal `sudo familienwoelkchen install --release-dir PFAD` ausführen und wie bei der
+Installation aus einer zweiten SSH-Verbindung bestätigen. Sofort installieren kannst
+du im Adminbereich unter „Updates“ oder mit:
+
+```bash
+sudo familienwoelkchen update
+```
+
+**Lückenabgleich.** Der Server fragt täglich bei der öffentlichen
+Schwachstellendatenbank osv.dev nach, ob seine FamilienWölkchen-Bestandteile bekannte
+Sicherheitslücken haben. Dabei erfährt osv.dev, welche Versionen auf deinem Server
+laufen, aber nichts über Nutzer oder Inhalte. Der Abgleich lässt sich abschalten;
+dann steht dort „nicht geprüft“. Ein Fehler beim Abgleich ist nie eine Entwarnung.
+
+**Benachrichtigungen.** Wichtige Ereignisse schickt der Server höchstens einmal am Tag
+per Mail an das Sammelpostfach. Solange es den Mailserver noch nicht gibt, erscheinen
+sie nur im Adminbereich. Hinweise ohne Sicherheitsbezug lassen sich abschalten.
+
+**Sicherung.** Unter „Sicherung“ erzeugst du einmal einen Sicherungsschlüssel. Den
+privaten Teil zeigt der Server nur ein einziges Mal; bewahre ihn getrennt vom Server
+auf, etwa im Passwortmanager und auf Papier. Der Server kennt danach nur den
+öffentlichen Teil und kann deine Sicherungen selbst nicht mehr lesen. Eine kleine
+Sicherung liegt 48 Stunden zum Herunterladen bereit und wird dann gelöscht. Die
+Zugänge admin, mail und vpn sind nie Teil einer Sicherung. Wiederherstellen kannst du
+auf dem Server mit:
+
+```bash
+sudo familienwoelkchen restore --archiv DATEI.age
+```
+
+**Fehlersuche.** Der Server speichert keine Protokolle mit Besucherdaten. Zur
+Fehlersuche kannst du als Root die Ausgabe eines Dienstes live mitlesen; gespeichert
+wird dabei nichts, der Adminbereich zeigt den laufenden Abgriff an, und nach
+60 Minuten endet er von selbst:
+
+```bash
+sudo familienwoelkchen diagnose caddy
+```
+
+Statt `caddy` geht auch `unbound`, `chrony`, `ssh`, `familienwoelkchen` oder `system`.
 
 ### Vertrauen in den Herausgeber
 
