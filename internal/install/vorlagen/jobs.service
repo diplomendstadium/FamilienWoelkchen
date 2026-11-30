@@ -1,0 +1,29 @@
+# FamilienWölkchen – Jobausführer (SPEC.md 21.3). Führt nur die festen
+# Jobarten aus (Selbsttest; Updates, Sicherung und Wiederherstellung folgen)
+# und beendet sich, sobald keine Aufträge warten. Gestartet vom Broker, beim
+# Booten (beendet verwaiste Aufträge) und minütlich durch den Timer.
+# Läuft als root, weil die Prüfungen Firewall, SSH-Konfiguration und
+# Kernelfunktionen lesen; nimmt keine frei wählbaren Programme an.
+[Unit]
+Description=FamilienWölkchen Jobausführer
+After=familienwoelkchen-broker.service network-online.target unbound.service
+Wants=network-online.target
+
+[Service]
+Type=exec
+ExecStart=/usr/local/sbin/familienwoelkchen jobs-ausfuehren
+User=root
+UMask=0077
+Environment=GOMEMLIMIT=192MiB
+ProtectHome=yes
+PrivateTmp=yes
+KeyringMode=private
+LockPersonality=yes
+RestrictRealtime=yes
+MemoryHigh=192M
+MemoryMax=256M
+TasksMax=64
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target

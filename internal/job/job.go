@@ -1,0 +1,363 @@
+// Package job ist der Jobautomat (SPEC.md 21.3):
+//
+//	queued → preflight → running → verifying → succeeded
+//
+// zusätzlich failed, cancel_requested/cancelled und rolling_back/rolled_back.
+// Jobs nehmen keine frei wählbaren Programme oder Argumente an; es gibt nur
+// feste Arten. Der Ausführer schreibt alle zwei Sekunden einen Herzschlag,
+// damit Anzeigen einen hängenden Job von einem langsamen unterscheiden
+// können (SPEC.md 9.6, T31). Nicht abbrechbare Abschnitte sind gekennzeichnet;
+// ein Abbruchwunsch wirkt erst danach.
+package job
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"time"
+)
+
+// Zustände.
+const (
+	Queued          = "queued"
+	Preflight       = "preflight"
+	Running         = "running"
+	Verifying       = "verifying"
+	Succeeded       = "succeeded"
+	Failed          = "failed"
+	CancelRequested = "cancel_requested"
+	Cancelled       = "cancelled"
+	RollingBack     = "rolling_back"
+	RolledBack      = "rolled_back"
+)
+
+// Endzustände.
+var final = map[string]bool{Succeeded: true, Failed: true, Cancelled: true, RolledBack: true}
+
+// IsFinal meldet einen Endzustand.
+func IsFinal(state string) bool { return final[state] }
+
+// erlaubt sind die zulässigen Übergänge.
+var erlaubt = map[string][]string{
+	Queued:          {Preflight, CancelRequested, Cancelled, Failed},
+	Preflight:       {Running, Failed, CancelRequested},
+	Running:         {Verifying, Failed, CancelRequested, RollingBack, Succeeded},
+	Verifying:       {Succeeded, Failed, RollingBack},
+	CancelRequested: {Cancelled, Failed, RollingBack, Running, Verifying, Succeeded},
+	RollingBack:     {RolledBack, Failed},
+}
+
+// Uebergang prüft einen Zustandswechsel.
+func Uebergang(von, nach string) bool {
+	for _, x := range erlaubt[von] {
+		if x == nach {
+			return true
+		}
+	}
+	return false
+}
+
+// ZustandText übersetzt einen Zustand.
+var ZustandText = map[string]string{
+	Queued: "wartet", Preflight: "Vorprüfung", Running: "läuft", Verifying: "wird geprüft",
+	Succeeded: "erfolgreich", Failed: "fehlgeschlagen", CancelRequested: "Abbruch angefordert",
+	Cancelled: "abgebrochen", RollingBack: "wird zurückgenommen", RolledBack: "zurückgenommen",
+}
+
+// Art beschreibt eine feste Jobart.
+type Art struct {
+	Name       string
+	Komponente string
+	Schritte   []string // feste Schrittnamen für die Anzeige
+	// Abbrechbar: Benutzerabbruch möglich (zwischen den Schritten).
+	Abbrechbar bool
+	// Exklusiv: nur ein laufender Job dieser Klasse gleichzeitig (Updates,
+	// Sicherung und Wiederherstellung schließen einander aus).
+	Exklusiv bool
+}
+
+// Arten ist die vollständige Liste der Jobarten dieser Stufe.
+var Arten = map[string]Art{
+	"selbsttest": {Name: "Selbsttest", Komponente: "system", Abbrechbar: true,
+		Schritte: []string{"Systemzustand und Dienste", "Vorprüfung gegen die laufende Installation", "Zertifikate, Firewall und SSH", "Ergebnis zusammenstellen"}},
+}
+
+// Job ist ein gespeicherter Job.
+type Job struct {
+	ID          int64  `json:"id"`
+	Art         string `json:"art"`
+	Komponente  string `json:"komponente"`
+	Zustand     string `json:"zustand"`
+	Herkunft    string `json:"herkunft"`
+	Schritt     int    `json:"schritt"`
+	Schritte    int    `json:"schritte"`
+	Fortschritt int    `json:"fortschritt"` // Promille, -1 unbekannt
+	Abbrechbar  bool   `json:"abbrechbar"`
+	Checkpoint  string `json:"checkpoint,omitempty"`
+	Fehlercode  string `json:"fehlercode,omitempty"`
+	Ergebnis    string `json:"ergebnis,omitempty"`
+	Erstellt    int64  `json:"erstellt"`
+	Gestartet   int64  `json:"gestartet,omitempty"`
+	Herzschlag  int64  `json:"herzschlag,omitempty"`
+	Beendet     int64  `json:"beendet,omitempty"`
+}
+
+// Fehler.
+var (
+	ErrUnbekannt       = errors.New("unbekannte Jobart")
+	ErrBelegt          = errors.New("ein gleichartiger Auftrag läuft bereits")
+	ErrNichtDa         = errors.New("Auftrag nicht gefunden")
+	ErrUebergang       = errors.New("Zustandswechsel nicht erlaubt")
+	ErrNichtAbbrechbar = errors.New("Auftrag ist gerade nicht abbrechbar")
+)
+
+// Store verwaltet Jobs im Betriebsspeicher.
+type Store struct {
+	DB  *sql.DB
+	Now func() time.Time
+}
+
+func (s *Store) now() int64 {
+	if s.Now != nil {
+		return s.Now().Unix()
+	}
+	return time.Now().Unix()
+}
+
+const cols = `id, kind, component, state, origin, step_index, step_count, progress, cancellable, checkpoint, safe_error_code, result,
+	created_at, COALESCE(started_at, 0), COALESCE(heartbeat_at, 0), COALESCE(finished_at, 0)`
+
+func scan(r interface{ Scan(...any) error }) (Job, error) {
+	var j Job
+	var c int
+	err := r.Scan(&j.ID, &j.Art, &j.Komponente, &j.Zustand, &j.Herkunft, &j.Schritt, &j.Schritte, &j.Fortschritt, &c,
+		&j.Checkpoint, &j.Fehlercode, &j.Ergebnis, &j.Erstellt, &j.Gestartet, &j.Herzschlag, &j.Beendet)
+	j.Abbrechbar = c == 1
+	return j, err
+}
+
+// Anlegen legt einen Job an. Läuft bereits ein nicht beendeter Job derselben
+// Art (oder bei exklusiven Arten ein beliebiger exklusiver Job), wird dessen
+// ID mit ErrBelegt geliefert.
+func (s *Store) Anlegen(ctx context.Context, art, herkunft string) (int64, error) {
+	a, ok := Arten[art]
+	if !ok {
+		return 0, ErrUnbekannt
+	}
+	if herkunft != "admin" && herkunft != "root" && herkunft != "zeitplan" {
+		return 0, errors.New("unbekannte Herkunft")
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	rows, err := tx.QueryContext(ctx, `SELECT id, kind FROM job WHERE state NOT IN ('succeeded','failed','cancelled','rolled_back')`)
+	if err != nil {
+		return 0, err
+	}
+	for rows.Next() {
+		var id int64
+		var k string
+		if err := rows.Scan(&id, &k); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		if k == art || (a.Exklusiv && Arten[k].Exklusiv) {
+			rows.Close()
+			return id, ErrBelegt
+		}
+	}
+	rows.Close()
+	c := 0
+	if a.Abbrechbar {
+		c = 1
+	}
+	res, err := tx.ExecContext(ctx, `INSERT INTO job (kind, component, state, origin, step_count, cancellable, created_at) VALUES (?, ?, 'queued', ?, ?, ?, ?)`,
+		art, a.Komponente, herkunft, len(a.Schritte), c, s.now())
+	if err != nil {
+		return 0, err
+	}
+	id, _ := res.LastInsertId()
+	// Höchstens 200 beendete Jobs aufbewahren, höchstens 90 Tage.
+	if _, err := tx.ExecContext(ctx, `DELETE FROM job WHERE state IN ('succeeded','failed','cancelled','rolled_back') AND
+		(finished_at < ? OR id NOT IN (SELECT id FROM job ORDER BY id DESC LIMIT 200))`, s.now()-90*86400); err != nil {
+		return 0, err
+	}
+	return id, tx.Commit()
+}
+
+// Holen liefert einen Job.
+func (s *Store) Holen(ctx context.Context, id int64) (Job, error) {
+	j, err := scan(s.DB.QueryRowContext(ctx, `SELECT `+cols+` FROM job WHERE id = ?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return j, ErrNichtDa
+	}
+	return j, err
+}
+
+// Liste liefert die neuesten n Jobs (höchstens 50).
+func (s *Store) Liste(ctx context.Context, n int) ([]Job, error) {
+	if n <= 0 || n > 50 {
+		n = 50
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT `+cols+` FROM job ORDER BY id DESC LIMIT ?`, n)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Job{}
+	for rows.Next() {
+		j, err := scan(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, j)
+	}
+	return out, rows.Err()
+}
+
+// Letzter liefert den neuesten Job einer Art (ErrNichtDa ohne).
+func (s *Store) Letzter(ctx context.Context, art string) (Job, error) {
+	j, err := scan(s.DB.QueryRowContext(ctx, `SELECT `+cols+` FROM job WHERE kind = ? ORDER BY id DESC LIMIT 1`, art))
+	if errors.Is(err, sql.ErrNoRows) {
+		return j, ErrNichtDa
+	}
+	return j, err
+}
+
+// Naechster übernimmt den ältesten wartenden Job (queued → preflight).
+func (s *Store) Naechster(ctx context.Context) (Job, error) {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return Job{}, err
+	}
+	defer tx.Rollback()
+	j, err := scan(tx.QueryRowContext(ctx, `SELECT `+cols+` FROM job WHERE state = 'queued' ORDER BY id LIMIT 1`))
+	if errors.Is(err, sql.ErrNoRows) {
+		return j, ErrNichtDa
+	}
+	if err != nil {
+		return j, err
+	}
+	now := s.now()
+	if _, err := tx.ExecContext(ctx, `UPDATE job SET state = 'preflight', started_at = ?, heartbeat_at = ? WHERE id = ?`, now, now, j.ID); err != nil {
+		return j, err
+	}
+	j.Zustand, j.Gestartet, j.Herzschlag = Preflight, now, now
+	return j, tx.Commit()
+}
+
+// Setze wechselt den Zustand, wenn der Übergang erlaubt ist.
+func (s *Store) Setze(ctx context.Context, id int64, nach string) error {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var von string
+	if err := tx.QueryRowContext(ctx, `SELECT state FROM job WHERE id = ?`, id).Scan(&von); err != nil {
+		return ErrNichtDa
+	}
+	if !Uebergang(von, nach) {
+		return fmt.Errorf("%w: %s → %s", ErrUebergang, von, nach)
+	}
+	fin := sql.NullInt64{}
+	if IsFinal(nach) {
+		fin = sql.NullInt64{Int64: s.now(), Valid: true}
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE job SET state = ?, heartbeat_at = ?, finished_at = COALESCE(?, finished_at) WHERE id = ?`, nach, s.now(), fin, id); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// Fortschritt meldet Schritt, Promille (-1 unbekannt) und Herzschlag.
+func (s *Store) Fortschritt(ctx context.Context, id int64, schritt, promille int) error {
+	if promille < -1 || promille > 1000 {
+		promille = -1
+	}
+	_, err := s.DB.ExecContext(ctx, `UPDATE job SET step_index = ?, progress = CASE WHEN ? >= 0 THEN max(progress, ?) ELSE progress END, heartbeat_at = ? WHERE id = ?`,
+		schritt, promille, promille, s.now(), id)
+	return err
+}
+
+// Herzschlag bestätigt, dass der Ausführer lebt.
+func (s *Store) Herzschlag(ctx context.Context, id int64) error {
+	_, err := s.DB.ExecContext(ctx, `UPDATE job SET heartbeat_at = ? WHERE id = ?`, s.now(), id)
+	return err
+}
+
+// Checkpoint hält einen sicheren Zwischenstand und die Abbrechbarkeit fest.
+func (s *Store) Checkpoint(ctx context.Context, id int64, cp string, abbrechbar bool) error {
+	if len(cp) > 32 {
+		return errors.New("Checkpoint zu lang")
+	}
+	c := 0
+	if abbrechbar {
+		c = 1
+	}
+	_, err := s.DB.ExecContext(ctx, `UPDATE job SET checkpoint = ?, cancellable = ?, heartbeat_at = ? WHERE id = ?`, cp, c, s.now(), id)
+	return err
+}
+
+// Abschluss setzt Endzustand, sicheren Fehlercode und Ergebnis.
+func (s *Store) Abschluss(ctx context.Context, id int64, nach, fehlercode, ergebnis string) error {
+	if !IsFinal(nach) || len(fehlercode) > 64 || len(ergebnis) > 65536 {
+		return ErrUebergang
+	}
+	if err := s.Setze(ctx, id, nach); err != nil {
+		return err
+	}
+	_, err := s.DB.ExecContext(ctx, `UPDATE job SET safe_error_code = ?, result = ?, progress = CASE WHEN ? = 'succeeded' THEN 1000 ELSE progress END WHERE id = ?`,
+		fehlercode, ergebnis, nach, id)
+	return err
+}
+
+// Abbrechen fordert den Abbruch an. Ein wartender Job endet sofort.
+func (s *Store) Abbrechen(ctx context.Context, id int64) error {
+	j, err := s.Holen(ctx, id)
+	if err != nil {
+		return err
+	}
+	if IsFinal(j.Zustand) || j.Zustand == CancelRequested {
+		return nil
+	}
+	if !j.Abbrechbar {
+		return ErrNichtAbbrechbar
+	}
+	if j.Zustand == Queued {
+		return s.Setze(ctx, id, Cancelled)
+	}
+	return s.Setze(ctx, id, CancelRequested)
+}
+
+// AbbruchGewuenscht meldet einen angeforderten Abbruch.
+func (s *Store) AbbruchGewuenscht(ctx context.Context, id int64) bool {
+	j, err := s.Holen(ctx, id)
+	return err == nil && j.Zustand == CancelRequested
+}
+
+// Verwaist liefert Jobs, die beim Start des Ausführers noch als laufend
+// gelten (der Ausführer läuft nur einmal; jeder solche Job ist verwaist).
+func (s *Store) Verwaist(ctx context.Context) ([]Job, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT `+cols+` FROM job WHERE state IN ('preflight','running','verifying','cancel_requested','rolling_back') ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Job
+	for rows.Next() {
+		j, err := scan(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, j)
+	}
+	return out, rows.Err()
+}
+
+// OhneRueckmeldung: Ab diesem Alter des Herzschlags zeigt die Oberfläche
+// „keine Rückmeldung“ (der Ausführer schreibt alle zwei Sekunden).
+const OhneRueckmeldung = 15 * time.Second

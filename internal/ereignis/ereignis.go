@@ -13,13 +13,13 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/diplomendstadium/FamilienWoelkchen/internal/sqlitex"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
 )
 
 // Pfade des Betriebsspeichers (Eigentümer root, nur Broker und Root-Befehle schreiben).
 const (
-	Dir  = "/var/lib/familienwoelkchen-betrieb"
-	Path = Dir + "/betrieb.db"
+	Dir  = betriebdb.Dir
+	Path = betriebdb.Path
 )
 
 // Schwere eines Ereignisses.
@@ -48,9 +48,15 @@ type Def struct {
 	// NurRoot: nur Root-Befehle dürfen den Code erzeugen, kein Dienst über den Broker.
 	NurRoot     bool
 	Komponenten []string
-	Titel       string
-	Erklaerung  string
-	Abhilfe     string
+	// Params sind die zulässigen Allowlistwerte des Parameters (leer: keiner)
+	// mit ihrer Anzeige.
+	Params     map[string]string
+	Titel      string
+	Erklaerung string
+	Abhilfe    string
+	// Art ist die Benachrichtigungsart (SPEC.md 16.4); leer: keine Mail.
+	// Sicherheitsereignisse sind unabhängig von der Art nie abschaltbar.
+	Art string
 }
 
 // Unbekannt ist der generische sichere Code für nicht freigegebene Meldungen.
@@ -64,6 +70,7 @@ var Katalog = map[string]Def{
 		Titel:       "Zugang mit dem Root-Notfallbefehl zurückgesetzt",
 		Erklaerung:  "Jemand mit Root-Rechten auf dem Server hat Passwort, zweiten Faktor, Wiederherstellungscodes und Sitzungen dieses Zugangs zurückgesetzt.",
 		Abhilfe:     "Warst du das selbst, ist nichts weiter zu tun. Sonst hat eine fremde Person Root-Zugriff: Server vom Netz nehmen, SSH-Schlüssel prüfen und aus einer Sicherung neu aufsetzen.",
+		Art:         "sicherheit",
 	},
 	"LOGIN_LIMIT_SERVICE": {
 		Schwere: Hinweis, Komponenten: []string{"admin", "mail", "vpn"},
@@ -87,8 +94,14 @@ var Katalog = map[string]Def{
 		Schwere: Problem, Komponenten: []string{"admin", "mail", "vpn", "nextcloud", "system"},
 		Titel:      "Nicht zugeordneter Fehler",
 		Erklaerung: "Ein Dienst meldete einen Fehler ohne freigegebenen Code. Aus Datenschutzgründen wird sein Text nicht gespeichert.",
-		Abhilfe:    "Tritt der Fehler wiederholt auf, mit „sudo familienwoelkchen diagnose“ (ab S3) die Rohausgabe live ansehen.",
+		Abhilfe:    "Tritt der Fehler wiederholt auf, mit „sudo familienwoelkchen diagnose DIENST“ die Rohausgabe live ansehen.",
 	},
+}
+
+func init() {
+	for k, v := range katalogS3 {
+		Katalog[k] = v
+	}
 }
 
 var codeRe = regexp.MustCompile(`^[A-Z][A-Z0-9_]{1,63}$`)
@@ -98,14 +111,24 @@ func ValidCode(code string) bool { return codeRe.MatchString(code) }
 
 // Normalize ordnet Code und Komponente der Allowlist zu.
 func Normalize(code, comp string) (string, string) {
+	code, comp, _ = NormalizeParam(code, comp, "")
+	return code, comp
+}
+
+// NormalizeParam ordnet Code, Komponente und Parameter der Allowlist zu; ein
+// nicht freigegebener Parameter wird verworfen.
+func NormalizeParam(code, comp, param string) (string, string, string) {
 	if _, ok := Komponenten[comp]; !ok {
 		comp = "system"
 	}
 	d, ok := Katalog[code]
 	if !ok || !allowedFor(d, comp) {
-		return Unbekannt, comp
+		return Unbekannt, comp, ""
 	}
-	return code, comp
+	if _, ok := d.Params[param]; !ok {
+		param = ""
+	}
+	return code, comp, param
 }
 
 // AllowedFor meldet, ob comp den Code erzeugen darf (ohne Root-Codes).
@@ -130,22 +153,6 @@ const (
 	ListMax   = 200
 )
 
-var migrations = []string{
-	`CREATE TABLE schema_version (version INTEGER NOT NULL);
-	CREATE TABLE event (
-		id INTEGER PRIMARY KEY,
-		code TEXT NOT NULL CHECK (length(code) <= 64),
-		component TEXT NOT NULL CHECK (length(component) <= 16),
-		severity TEXT NOT NULL CHECK (severity IN ('hinweis', 'warnung', 'problem')),
-		first_seen INTEGER NOT NULL,
-		last_seen INTEGER NOT NULL,
-		count INTEGER NOT NULL,
-		resolved_at INTEGER
-	);
-	CREATE INDEX event_open ON event (code, component) WHERE resolved_at IS NULL;
-	CREATE INDEX event_last ON event (last_seen);`,
-}
-
 // Store ist der Ereignisspeicher.
 type Store struct {
 	db  *sql.DB
@@ -154,16 +161,26 @@ type Store struct {
 
 // Open öffnet den Speicher.
 func Open(path string) (*Store, error) {
-	db, err := sqlitex.Open(path)
+	db, err := betriebdb.Open(path)
 	if err != nil {
-		return nil, err
-	}
-	if err := sqlitex.Migrate(db, migrations); err != nil {
-		db.Close()
 		return nil, err
 	}
 	return &Store{db: db, now: time.Now}, nil
 }
+
+// New nutzt eine bereits geöffnete Betriebsdatenbank.
+func New(db *sql.DB, now func() time.Time) *Store {
+	if now == nil {
+		now = time.Now
+	}
+	return &Store{db: db, now: now}
+}
+
+// DB liefert die Betriebsdatenbank (für weitere Betriebsspeicher).
+func (s *Store) DB() *sql.DB { return s.db }
+
+// SetNow ersetzt die Uhr (nur Tests).
+func (s *Store) SetNow(f func() time.Time) { s.now = f }
 
 // Close schließt den Speicher.
 func (s *Store) Close() error { return s.db.Close() }
@@ -171,34 +188,61 @@ func (s *Store) Close() error { return s.db.Close() }
 // Record vermerkt ein Auftreten. Ein offenes Ereignis gleichen Codes und
 // gleicher Komponente wird zusammengefasst.
 func (s *Store) Record(ctx context.Context, code, comp string) error {
-	code, comp = Normalize(code, comp)
+	_, err := s.RecordParam(ctx, code, comp, "")
+	return err
+}
+
+// RecordParam vermerkt ein Auftreten mit Allowlist-Parameter und meldet, ob
+// das Ereignis neu geöffnet wurde (kein offenes gleiches Ereignis bestand).
+func (s *Store) RecordParam(ctx context.Context, code, comp, param string) (bool, error) {
+	code, comp, param = NormalizeParam(code, comp, param)
 	d := Katalog[code]
 	now := s.now().Unix()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `UPDATE event SET last_seen = ?, count = count + 1 WHERE code = ? AND component = ? AND resolved_at IS NULL`, now, code, comp)
+	res, err := tx.ExecContext(ctx, `UPDATE event SET last_seen = ?, count = count + 1 WHERE code = ? AND component = ? AND param = ? AND resolved_at IS NULL`, now, code, comp, param)
 	if err != nil {
-		return err
+		return false, err
 	}
+	neu := false
 	if n, _ := res.RowsAffected(); n == 0 {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO event (code, component, severity, first_seen, last_seen, count) VALUES (?, ?, ?, ?, ?, 1)`,
-			code, comp, string(d.Schwere), now, now); err != nil {
-			return err
+		neu = true
+		if _, err := tx.ExecContext(ctx, `INSERT INTO event (code, component, param, severity, first_seen, last_seen, count) VALUES (?, ?, ?, ?, ?, ?, 1)`,
+			code, comp, param, string(d.Schwere), now, now); err != nil {
+			return false, err
 		}
 	}
 	if err := pruneTx(ctx, tx, now); err != nil {
-		return err
+		return false, err
 	}
-	return tx.Commit()
+	return neu, tx.Commit()
 }
 
-// Resolve markiert ein offenes Ereignis als behoben.
+// Resolve markiert offene Ereignisse eines Codes und einer Komponente
+// (alle Parameter) als behoben.
 func (s *Store) Resolve(ctx context.Context, code, comp string) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE event SET resolved_at = ? WHERE code = ? AND component = ? AND resolved_at IS NULL`, s.now().Unix(), code, comp)
 	return err
+}
+
+// ResolveParam markiert genau ein offenes Ereignis als behoben und meldet,
+// ob eines offen war.
+func (s *Store) ResolveParam(ctx context.Context, code, comp, param string) (bool, error) {
+	res, err := s.db.ExecContext(ctx, `UPDATE event SET resolved_at = ? WHERE code = ? AND component = ? AND param = ? AND resolved_at IS NULL`, s.now().Unix(), code, comp, param)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
+// Offen meldet die offenen Ereignisse eines Codes (alle Komponenten/Parameter).
+func (s *Store) Offen(ctx context.Context, code string) ([]Row, error) {
+	return s.query(ctx, `SELECT code, component, param, severity, first_seen, last_seen, count, 0 FROM event
+		WHERE code = ? AND resolved_at IS NULL ORDER BY last_seen DESC LIMIT ?`, code, ListMax)
 }
 
 func pruneTx(ctx context.Context, tx *sql.Tx, now int64) error {
@@ -214,6 +258,7 @@ func pruneTx(ctx context.Context, tx *sql.Tx, now int64) error {
 type Row struct {
 	Code       string  `json:"code"`
 	Komponente string  `json:"komponente"`
+	Param      string  `json:"param,omitempty"`
 	Schwere    Schwere `json:"schwere"`
 	Erstes     int64   `json:"erstes"`
 	Letztes    int64   `json:"letztes"`
@@ -223,8 +268,18 @@ type Row struct {
 
 // List liefert höchstens ListMax Ereignisse der letzten 90 Tage, neueste zuerst.
 func (s *Store) List(ctx context.Context) ([]Row, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT code, component, severity, first_seen, last_seen, count, COALESCE(resolved_at, 0)
+	return s.query(ctx, `SELECT code, component, param, severity, first_seen, last_seen, count, COALESCE(resolved_at, 0)
 		FROM event WHERE last_seen >= ? ORDER BY last_seen DESC LIMIT ?`, s.now().Add(-Retention).Unix(), ListMax)
+}
+
+// Seit liefert Ereignisse, die seit t aufgetreten sind (für Benachrichtigungen).
+func (s *Store) Seit(ctx context.Context, t int64) ([]Row, error) {
+	return s.query(ctx, `SELECT code, component, param, severity, first_seen, last_seen, count, COALESCE(resolved_at, 0)
+		FROM event WHERE last_seen >= ? ORDER BY last_seen DESC LIMIT ?`, t, ListMax)
+}
+
+func (s *Store) query(ctx context.Context, q string, args ...any) ([]Row, error) {
+	rows, err := s.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -232,7 +287,7 @@ func (s *Store) List(ctx context.Context) ([]Row, error) {
 	out := []Row{}
 	for rows.Next() {
 		var r Row
-		if err := rows.Scan(&r.Code, &r.Komponente, &r.Schwere, &r.Erstes, &r.Letztes, &r.Anzahl, &r.Behoben); err != nil {
+		if err := rows.Scan(&r.Code, &r.Komponente, &r.Param, &r.Schwere, &r.Erstes, &r.Letztes, &r.Anzahl, &r.Behoben); err != nil {
 			return nil, err
 		}
 		out = append(out, r)

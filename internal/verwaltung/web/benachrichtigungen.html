@@ -1,0 +1,16 @@
+{{define "inhalt"}}<h1>Benachrichtigungen</h1>
+<p>Der Server schreibt dir bei wichtigen Ereignissen eine Mail: höchstens eine je Ereignis und Tag, mehrere Ereignisse in einer Mail. Sie enthält nur den Ereigniscode, eine Erklärung, den Zeitpunkt und was zu tun ist – keine Nutzerdaten, Adressen oder Passwörter.</p>
+{{with .Daten}}{{if .BrokerFehler}}<p class="meldung warnung">Der Systembroker ist nicht erreichbar; die Einstellungen sind gerade nicht abrufbar.</p>
+{{else}}<div class="karte">
+<h2>Zustellweg</h2>
+<p class="meldung warnung">{{.Mailweg}}</p>
+{{if .Offen}}<p>{{.Offen}} Ereignisse warten auf Zustellung; sie stehen auch in der Übersicht.</p>{{end}}
+<p class="leise">Es gibt keinen Ausweichweg über fremde Dienste.</p>
+</div>
+<h2>Hinweisarten</h2>
+<table><thead><tr><th scope="col">Art</th><th scope="col">Zustand</th><th scope="col"><span class="unsichtbar">Aktion</span></th></tr></thead><tbody>
+{{range .Arten}}<tr><td>{{.Name}}</td><td>{{if .Fest}}<span class="zustand gut">immer an</span>{{else if .An}}<span class="zustand gut">an</span>{{else}}<span class="zustand warn">aus</span>{{end}}</td>
+<td>{{if .Fest}}<span class="leise">nicht abschaltbar</span>{{else}}<form method="post" action="/benachrichtigungen"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="art" value="{{.Key}}"><input type="hidden" name="an" value="{{if .An}}nein{{else}}ja{{end}}"><button class="zweit" type="submit">{{if .An}}Ausschalten{{else}}Einschalten{{end}}</button></form>{{end}}</td></tr>{{end}}
+</tbody></table>
+<p class="leise">Sicherheitsereignisse lassen sich nicht abschalten.</p>
+{{end}}{{end}}{{end}}

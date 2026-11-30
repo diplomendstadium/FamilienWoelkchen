@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+{{if .Refresh}}<meta http-equiv="refresh" content="{{.Refresh}}">{{end}}
 <title>{{.Titel}} – {{.DienstTitel}} – FamilienWölkchen</title>
 <link rel="stylesheet" href="/stil.css">
 </head>
@@ -12,7 +13,9 @@
 <a class="marke" href="/">FamilienWölkchen<span>{{.DienstTitel}}</span></a>
 {{if .Voll}}<nav aria-label="Hauptmenü">
 <a href="/">Übersicht</a>
-<a href="/konto">Konto und Sicherheit</a>
+{{if eq .Dienst "admin"}}<a href="/selbsttest">Selbsttest</a>
+<a href="/benachrichtigungen">Benachrichtigungen</a>
+{{end}}<a href="/konto">Konto und Sicherheit</a>
 <form method="post" action="/abmelden"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="link" type="submit">Abmelden</button></form>
 </nav>{{else if .Sitzung}}<nav aria-label="Abmelden"><form method="post" action="/abmelden"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="link" type="submit">Abbrechen und abmelden</button></form></nav>{{end}}
 </header>

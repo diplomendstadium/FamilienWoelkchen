@@ -1,0 +1,502 @@
+package broker
+
+// Operationen des Betriebs (S3): Minutenmetriken, Festplattenschutz,
+// Dienstüberwachung, Jobs, Fehlerübersicht, Benachrichtigungen und Anzeige
+// der Live-Diagnose. Alle Argumente sind feste Schemata mit Wertebereichen;
+// Messungen, die Schutzentscheidungen tragen (Platte, Dienste), nimmt der
+// Broker selbst vor und übernimmt sie nicht vom Aufrufer.
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/benachrichtigung"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/ereignis"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/metrik"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/platte"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
+)
+
+// JobsUnit ist der Dienst, der Jobs ausführt (startet bei Bedarf).
+const JobsUnit = "familienwoelkchen-jobs.service"
+
+// Ersetzbar in Tests.
+var (
+	Now         = time.Now
+	PlattePfad  = platte.Pfad
+	MessePlatte = func() (platte.Messung, error) { return platte.Messen(PlattePfad) }
+	StarteJobs  = func(ctx context.Context) error {
+		_, err := sysx.Run(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"start", "--no-block", JobsUnit}, Timeout: 10 * time.Second})
+		return err
+	}
+	UnitZustand                              = unitState
+	Zustellweg   benachrichtigung.Zustellweg = benachrichtigung.KeinMailweg{}
+	InstallState                             = "/var/lib/familienwoelkchen/installation.json"
+)
+
+// unitParam ordnet die überwachten Units ihrem Ereignisparameter zu.
+var unitParam = map[string]string{
+	"nftables.service": "nftables", "ssh.service": "ssh", "caddy.service": "caddy", "unbound.service": "unbound",
+	"chrony.service": "chrony", "familienwoelkchen-broker.service": "broker",
+	"familienwoelkchen-verwaltung@admin.service": "verwaltung-admin", "familienwoelkchen-verwaltung@mail.service": "verwaltung-mail",
+	"familienwoelkchen-verwaltung@vpn.service": "verwaltung-vpn", "familienwoelkchen-monitor.service": "monitor",
+	"familienwoelkchen-protokoll.service": "protokoll",
+}
+
+func unitState(ctx context.Context, u string) string {
+	b, err := sysx.Output(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"show", "--property=ActiveState", "--value", u}, Timeout: 10 * time.Second})
+	s := strings.TrimSpace(string(b))
+	if err != nil || s == "" {
+		return "unbekannt"
+	}
+	return s
+}
+
+// Zustand des Festplattenschutzes im Broker (eine Instanz, persistiert).
+var (
+	plMu     sync.Mutex
+	plAut    *platte.Automat
+	plSeit   int64
+	plMess   platte.Messung
+	plENOSPC bool
+)
+
+// Diagnosezustand (von der vorangestellten Auswertung gemeldet).
+var (
+	diMu      sync.Mutex
+	diDienst  string
+	diSeit    time.Time
+	diZuletzt time.Time
+)
+
+func setting(ctx context.Context, key string) string {
+	st, err := events()
+	if err != nil {
+		return ""
+	}
+	var v string
+	st.DB().QueryRowContext(ctx, `SELECT value FROM setting WHERE key = ?`, key).Scan(&v)
+	return v
+}
+
+func setSetting(ctx context.Context, key, value string) error {
+	st, err := events()
+	if err != nil {
+		return err
+	}
+	_, err = st.DB().ExecContext(ctx, `INSERT INTO setting (key, value, updated_at) VALUES (?, ?, ?)
+		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, key, value, Now().Unix())
+	return err
+}
+
+func jobs() (*job.Store, error) {
+	st, err := events()
+	if err != nil {
+		return nil, err
+	}
+	return &job.Store{DB: st.DB(), Now: Now}, nil
+}
+
+// plattePruefen misst, führt den Automaten und vermerkt Stufenwechsel.
+func plattePruefen(ctx context.Context) (map[string]any, error) {
+	st, err := events()
+	if err != nil {
+		return nil, err
+	}
+	m, err := MessePlatte()
+	if err != nil {
+		return nil, err
+	}
+	res := &platte.Reservierungen{DB: st.DB(), Now: Now, Messen: MessePlatte}
+	if m.Reserviert, err = res.Summe(ctx); err != nil {
+		return nil, err
+	}
+	plMu.Lock()
+	defer plMu.Unlock()
+	if plAut == nil {
+		// Nach einem Neustart zuerst den gespeicherten Zustand übernehmen:
+		// Lockerung braucht wieder fünf stabile Minuten (SPEC.md 19.2).
+		plAut = &platte.Automat{}
+		if s, ok := platte.ParseStufe(setting(ctx, "platte.stufe")); ok {
+			plAut.Stufe, plAut.Grund = s, setting(ctx, "platte.grund")
+			plSeit, _ = strconv.ParseInt(setting(ctx, "platte.seit"), 10, 64)
+		}
+	}
+	m.ENOSPC = plENOSPC
+	plENOSPC = false
+	alt := plAut.Stufe
+	now := Now()
+	if plAut.Schritt(m, now) {
+		plSeit = now.Unix()
+		setSetting(ctx, "platte.stufe", plAut.Stufe.String())
+		setSetting(ctx, "platte.grund", plAut.Grund)
+		setSetting(ctx, "platte.seit", strconv.FormatInt(plSeit, 10))
+		// Ereignisse: neue Stufe öffnen, mildere/strengere alte schließen.
+		for s := platte.D1; s <= platte.D4; s++ {
+			code := "DISK_GUARD_" + s.String()
+			if s == plAut.Stufe {
+				st.RecordParam(ctx, code, "system", plAut.Grund)
+			} else {
+				st.Resolve(ctx, code, "system")
+			}
+		}
+		anwenden(ctx, alt, plAut.Stufe)
+	}
+	plMess = m
+	return platteDaten(), nil
+}
+
+// anwenden setzt die Maßnahmen der Stufe um. In dieser Stufe gibt es noch
+// keine Nextcloud-, Etherpad- oder Mailschreiber; ihre Adapter folgen mit
+// S4, S5 und S8. Jobs mit Platzbedarf prüfen die Stufe selbst und
+// reservieren (platte.Reservierungen).
+func anwenden(ctx context.Context, alt, neu platte.Stufe) {}
+
+func platteDaten() map[string]any {
+	return map[string]any{
+		"stufe": plAut.Stufe.String(), "grund": plAut.Grund, "seit": plSeit,
+		"frei": plMess.FreiBytes, "reserviert": plMess.Reserviert, "gesamt": plMess.GesamtBytes,
+		"inoden_frei": plMess.FreiInoden, "inoden_gesamt": plMess.GesamtInoden,
+	}
+}
+
+func diagnoseDaten() map[string]any {
+	diMu.Lock()
+	defer diMu.Unlock()
+	if diDienst == "" || Now().Sub(diZuletzt) > 90*time.Second {
+		return map[string]any{"aktiv": false}
+	}
+	return map[string]any{"aktiv": true, "dienst": diDienst, "seit": diSeit.Unix()}
+}
+
+func domain() string {
+	b, err := os.ReadFile(InstallState)
+	if err != nil {
+		return ""
+	}
+	var s struct {
+		Eingaben struct {
+			Domain string `json:"domain"`
+		} `json:"eingaben"`
+	}
+	if json.Unmarshal(b, &s) != nil {
+		return ""
+	}
+	return s.Eingaben.Domain
+}
+
+var herkunft = map[string]string{"root": "root", "fw-admin": "admin"}
+
+type idArgs struct {
+	ID int64 `json:"id"`
+}
+
+func decodeID(raw json.RawMessage) (int64, error) {
+	var a idArgs
+	if err := strictjson.Decode(raw, 64, &a); err != nil {
+		return 0, err
+	}
+	if a.ID <= 0 {
+		return 0, errors.New("strictjson: ID ungültig")
+	}
+	return a.ID, nil
+}
+
+func init() {
+	ops := map[string]operation{
+		"metrik.melden": {
+			allowed: []string{"fw-monitor"},
+			run: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var w metrik.Wert
+				if err := strictjson.Decode(raw, 256, &w); err != nil {
+					return nil, err
+				}
+				st, err := events()
+				if err != nil {
+					return nil, err
+				}
+				if err := metrik.Speichern(ctx, st.DB(), w, Now()); err != nil {
+					return nil, errors.New("strictjson: " + err.Error())
+				}
+				return nil, nil
+			},
+		},
+		"platte.pruefen": {
+			allowed: []string{"root", "fw-monitor"},
+			run: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				if err := noArgs(raw); err != nil {
+					return nil, err
+				}
+				return plattePruefen(ctx)
+			},
+		},
+		"platte.enospc": {
+			// Ein Dienst meldet einen Schreibfehler „kein Platz“; die nächste
+			// Prüfung geht sofort in D4 (SPEC.md 19.2).
+			allowed: []string{"root", "fw-admin", "fw-mail", "fw-vpn", "fw-monitor"},
+			run: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				if err := noArgs(raw); err != nil {
+					return nil, err
+				}
+				plMu.Lock()
+				plENOSPC = true
+				plMu.Unlock()
+				return plattePruefen(ctx)
+			},
+		},
+		"dienste.pruefen": {
+			allowed: []string{"root", "fw-monitor"},
+			run: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				if err := noArgs(raw); err != nil {
+					return nil, err
+				}
+				st, err := events()
+				if err != nil {
+					return nil, err
+				}
+				aus := []string{}
+				for _, u := range FixedUnits {
+					p := unitParam[u]
+					switch UnitZustand(ctx, u) {
+					case "active", "reloading":
+						st.ResolveParam(ctx, "DIENST_AUSGEFALLEN", "system", p)
+					case "failed", "inactive":
+						st.RecordParam(ctx, "DIENST_AUSGEFALLEN", "system", p)
+						aus = append(aus, p)
+					}
+				}
+				return map[string]any{"ausgefallen": aus}, nil
+			},
+		},
+		"status.betrieb": {
+			allowed: []string{"root", "fw-admin"},
+			run: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				if err := noArgs(raw); err != nil {
+					return nil, err
+				}
+				st, err := events()
+				if err != nil {
+					return nil, err
+				}
+				z, err := metrik.Zusammenfassen(ctx, st.DB(), Now())
+				if err != nil {
+					return nil, err
+				}
+				pl, err := plattePruefen(ctx)
+				if err != nil {
+					return nil, err
+				}
+				arten := map[string]bool{}
+				for a := range benachrichtigung.Arten {
+					arten[a] = benachrichtigung.Aktiv(ctx, st.DB(), a)
+				}
+				offen, _ := benachrichtigung.Offen(ctx, st.DB())
+				out := map[string]any{
+					"metrik": map[string]any{"cpu": z.CPU, "ram": z.RAM, "messzeit": int64(z.Messzeit / time.Second),
+						"zeitraum": int64(z.Zeitraum / time.Second), "luecke": int64(z.Luecke / time.Second), "erste": z.Erste.Unix()},
+					"platte":           pl,
+					"diagnose":         diagnoseDaten(),
+					"benachrichtigung": map[string]any{"weg": Zustellweg.Beschreibung(), "offen": offen, "arten": arten},
+				}
+				js, _ := jobs()
+				if j, err := js.Letzter(ctx, "selbsttest"); err == nil {
+					out["selbsttest"] = j
+				}
+				return out, nil
+			},
+		},
+		"job.starten": {
+			allowed: []string{"root", "fw-admin"},
+			run: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var a struct {
+					Art string `json:"art"`
+				}
+				if err := strictjson.Decode(raw, 64, &a); err != nil {
+					return nil, err
+				}
+				if _, ok := job.Arten[a.Art]; !ok {
+					return nil, errors.New("strictjson: unbekannte Jobart")
+				}
+				js, err := jobs()
+				if err != nil {
+					return nil, err
+				}
+				id, err := js.Anlegen(ctx, a.Art, herkunft[callerFrom(ctx)])
+				if err != nil && !errors.Is(err, job.ErrBelegt) {
+					return nil, err
+				}
+				if serr := StarteJobs(ctx); serr != nil && err == nil {
+					return nil, serr
+				}
+				return map[string]any{"id": id, "bereits_laufend": errors.Is(err, job.ErrBelegt)}, nil
+			},
+		},
+		"job.status": {
+			allowed: []string{"root", "fw-admin"},
+			run: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				id, err := decodeID(raw)
+				if err != nil {
+					return nil, err
+				}
+				js, err := jobs()
+				if err != nil {
+					return nil, err
+				}
+				j, err := js.Holen(ctx, id)
+				if errors.Is(err, job.ErrNichtDa) {
+					return nil, errors.New("strictjson: Auftrag nicht gefunden")
+				}
+				return j, err
+			},
+		},
+		"jobs.liste": {
+			allowed: []string{"root", "fw-admin"},
+			run: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				if err := noArgs(raw); err != nil {
+					return nil, err
+				}
+				js, err := jobs()
+				if err != nil {
+					return nil, err
+				}
+				l, err := js.Liste(ctx, 20)
+				for i := range l {
+					l[i].Ergebnis = "" // Ergebnisse nur über job.status
+				}
+				return l, err
+			},
+		},
+		"job.abbrechen": {
+			allowed: []string{"root", "fw-admin"},
+			run: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				id, err := decodeID(raw)
+				if err != nil {
+					return nil, err
+				}
+				js, err := jobs()
+				if err != nil {
+					return nil, err
+				}
+				if err := js.Abbrechen(ctx, id); err != nil {
+					if errors.Is(err, job.ErrNichtDa) || errors.Is(err, job.ErrNichtAbbrechbar) {
+						return nil, errors.New("strictjson: " + err.Error())
+					}
+					return nil, err
+				}
+				return nil, nil
+			},
+		},
+		"ereignis.behoben": {
+			allowed: []string{"root", "fw-admin"},
+			run: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var a struct {
+					Code       string `json:"code"`
+					Komponente string `json:"komponente"`
+					Param      string `json:"param"`
+				}
+				if err := strictjson.Decode(raw, 256, &a); err != nil {
+					return nil, err
+				}
+				code, comp, param := ereignis.NormalizeParam(a.Code, a.Komponente, a.Param)
+				if code != a.Code || comp != a.Komponente || param != a.Param {
+					return nil, errors.New("strictjson: Ereignis unbekannt")
+				}
+				st, err := events()
+				if err != nil {
+					return nil, err
+				}
+				ok, err := st.ResolveParam(ctx, code, comp, param)
+				return map[string]bool{"geaendert": ok}, err
+			},
+		},
+		"benachrichtigung.einstellen": {
+			allowed: []string{"root", "fw-admin"},
+			run: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var a struct {
+					Art string `json:"art"`
+					An  bool   `json:"an"`
+				}
+				if err := strictjson.Decode(raw, 128, &a); err != nil {
+					return nil, err
+				}
+				st, err := events()
+				if err != nil {
+					return nil, err
+				}
+				if err := benachrichtigung.Einstellen(ctx, st.DB(), a.Art, a.An, Now()); err != nil {
+					return nil, errors.New("strictjson: " + err.Error())
+				}
+				return nil, nil
+			},
+		},
+		"benachrichtigung.pruefen": {
+			allowed: []string{"root", "fw-monitor"},
+			run: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				if err := noArgs(raw); err != nil {
+					return nil, err
+				}
+				st, err := events()
+				if err != nil {
+					return nil, err
+				}
+				return benachrichtigung.Pruefen(ctx, st.DB(), st, Zustellweg, domain(), Now())
+			},
+		},
+		"diagnose.melden": {
+			allowed: []string{"fw-protokoll"},
+			run: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var a struct {
+					Dienst  string `json:"dienst"`
+					Zustand string `json:"zustand"`
+				}
+				if err := strictjson.Decode(raw, 128, &a); err != nil {
+					return nil, err
+				}
+				if _, ok := ereignis.DiagnoseDienste[a.Dienst]; !ok {
+					return nil, errors.New("strictjson: unbekannter Dienst")
+				}
+				diMu.Lock()
+				defer diMu.Unlock()
+				now := Now()
+				switch a.Zustand {
+				case "beginn":
+					st, err := events()
+					if err != nil {
+						return nil, err
+					}
+					if _, err := st.RecordParam(ctx, "DIAGNOSE_LIVE", "system", a.Dienst); err != nil {
+						return nil, err
+					}
+					diDienst, diSeit, diZuletzt = a.Dienst, now, now
+				case "laeuft":
+					if diDienst == a.Dienst {
+						diZuletzt = now
+					}
+				case "ende":
+					if diDienst == a.Dienst {
+						diDienst = ""
+					}
+				default:
+					return nil, errors.New("strictjson: unbekannter Zustand")
+				}
+				return nil, nil
+			},
+		},
+	}
+	for k, v := range ops {
+		operations[k] = v
+	}
+	callerComponent["fw-protokoll"] = "system"
+	em := operations["ereignis.melden"]
+	em.allowed = append(em.allowed, "fw-protokoll")
+	operations["ereignis.melden"] = em
+	FixedUnits = append(FixedUnits, "familienwoelkchen-monitor.service", "familienwoelkchen-protokoll.service")
+}

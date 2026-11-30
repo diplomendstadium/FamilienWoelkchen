@@ -1,0 +1,116 @@
+package job
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
+)
+
+func store(t *testing.T) *Store {
+	db, err := betriebdb.Open(filepath.Join(t.TempDir(), "b.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	return &Store{DB: db, Now: func() time.Time { return time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC) }}
+}
+
+func TestUebergaenge(t *testing.T) {
+	for _, c := range []struct {
+		von, nach string
+		ok        bool
+	}{
+		{Queued, Preflight, true}, {Preflight, Running, true}, {Running, Verifying, true}, {Verifying, Succeeded, true},
+		{Running, CancelRequested, true}, {CancelRequested, Cancelled, true}, {Running, RollingBack, true}, {RollingBack, RolledBack, true},
+		{Succeeded, Running, false}, {Failed, Queued, false}, {Queued, Succeeded, false}, {Cancelled, Running, false},
+		{Running, Cancelled, false}, {Verifying, CancelRequested, false},
+	} {
+		if Uebergang(c.von, c.nach) != c.ok {
+			t.Errorf("%s → %s", c.von, c.nach)
+		}
+	}
+}
+
+func TestAblaufUndBelegung(t *testing.T) {
+	ctx := context.Background()
+	s := store(t)
+	if _, err := s.Anlegen(ctx, "shell", "admin"); !errors.Is(err, ErrUnbekannt) {
+		t.Fatal("unbekannte Art angenommen")
+	}
+	id, err := s.Anlegen(ctx, "selbsttest", "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Zweiter Start derselben Art liefert den laufenden Auftrag.
+	if id2, err := s.Anlegen(ctx, "selbsttest", "root"); !errors.Is(err, ErrBelegt) || id2 != id {
+		t.Fatal("Doppelstart", id2, err)
+	}
+	j, err := s.Naechster(ctx)
+	if err != nil || j.ID != id || j.Zustand != Preflight {
+		t.Fatal(j, err)
+	}
+	if _, err := s.Naechster(ctx); !errors.Is(err, ErrNichtDa) {
+		t.Fatal("zweimal übernommen")
+	}
+	s.Setze(ctx, id, Running)
+	s.Fortschritt(ctx, id, 2, 500)
+	s.Fortschritt(ctx, id, 2, 300) // Fortschritt läuft nie rückwärts
+	j, _ = s.Holen(ctx, id)
+	if j.Fortschritt != 500 || j.Schritt != 2 {
+		t.Fatal(j)
+	}
+	if err := s.Setze(ctx, id, Queued); !errors.Is(err, ErrUebergang) {
+		t.Fatal("Rücksprung erlaubt")
+	}
+	if err := s.Abschluss(ctx, id, Succeeded, "", `{"ok":true}`); err != nil {
+		t.Fatal(err)
+	}
+	j, _ = s.Holen(ctx, id)
+	if j.Zustand != Succeeded || j.Fortschritt != 1000 || j.Beendet == 0 || j.Ergebnis == "" {
+		t.Fatal(j)
+	}
+	// Nach Abschluss ist ein neuer Lauf möglich.
+	if _, err := s.Anlegen(ctx, "selbsttest", "admin"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAbbruchUndVerwaist(t *testing.T) {
+	ctx := context.Background()
+	s := store(t)
+	id, _ := s.Anlegen(ctx, "selbsttest", "admin")
+	// Wartender Auftrag endet sofort.
+	if err := s.Abbrechen(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if j, _ := s.Holen(ctx, id); j.Zustand != Cancelled {
+		t.Fatal(j.Zustand)
+	}
+	id, _ = s.Anlegen(ctx, "selbsttest", "admin")
+	s.Naechster(ctx)
+	s.Setze(ctx, id, Running)
+	// Nicht abbrechbarer Abschnitt.
+	s.Checkpoint(ctx, id, "migration", false)
+	if err := s.Abbrechen(ctx, id); !errors.Is(err, ErrNichtAbbrechbar) {
+		t.Fatal("Abbruch im nicht abbrechbaren Abschnitt")
+	}
+	s.Checkpoint(ctx, id, "nach-migration", true)
+	if err := s.Abbrechen(ctx, id); err != nil || !s.AbbruchGewuenscht(ctx, id) {
+		t.Fatal(err)
+	}
+	// Absturz: der Auftrag gilt beim nächsten Start als verwaist.
+	v, err := s.Verwaist(ctx)
+	if err != nil || len(v) != 1 || v[0].ID != id || v[0].Checkpoint != "nach-migration" {
+		t.Fatal(v, err)
+	}
+	if err := s.Abschluss(ctx, id, Failed, "JOB_UNTERBROCHEN", ""); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := s.Verwaist(ctx); len(v) != 0 {
+		t.Fatal("bleibt verwaist")
+	}
+}

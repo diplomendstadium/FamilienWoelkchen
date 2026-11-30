@@ -19,7 +19,7 @@ var berlin = func() *time.Location {
 // zeit formatiert deutsch in Europe/Berlin (T22).
 func zeit(t time.Time) string { return t.In(berlin).Format("02.01.2006, 15:04") }
 
-var seiten = []string{"anmelden", "faktor", "passwort", "totp", "codes", "konto", "bestaetigen", "uebersicht", "fehler"}
+var seiten = []string{"anmelden", "faktor", "passwort", "totp", "codes", "konto", "bestaetigen", "uebersicht", "fehler", "selbsttest", "benachrichtigungen"}
 
 func (s *Server) loadTemplates() error {
 	base, err := template.ParseFS(webFS, "web/layout.html")
@@ -51,10 +51,17 @@ type seite struct {
 	Fehler      string
 	Hinweis     string
 	Daten       any
+	// Refresh lädt die Seite nach so vielen Sekunden neu (begrenztes Polling
+	// laufender Aufträge ohne JavaScript).
+	Refresh int
 }
 
 func (s *Server) render(w http.ResponseWriter, status int, name, titel string, ss *Sitzung, fehler string, daten any) {
-	p := seite{Titel: titel, Dienst: s.cfg.Dienst, DienstTitel: DienstTitel[s.cfg.Dienst], Fehler: fehler, Daten: daten}
+	s.renderRefresh(w, status, name, titel, ss, fehler, daten, 0)
+}
+
+func (s *Server) renderRefresh(w http.ResponseWriter, status int, name, titel string, ss *Sitzung, fehler string, daten any, refresh int) {
+	p := seite{Titel: titel, Dienst: s.cfg.Dienst, DienstTitel: DienstTitel[s.cfg.Dienst], Fehler: fehler, Daten: daten, Refresh: refresh}
 	if ss != nil {
 		p.Sitzung = true
 		p.Voll = ss.Stufe == StufeVoll

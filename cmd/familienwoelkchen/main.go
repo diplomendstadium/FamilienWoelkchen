@@ -1,7 +1,8 @@
 // Command familienwoelkchen ist das Programm auf dem Server: Versionsausgabe,
 // Freigabeprüfer, Vorprüfung und Installer des Basishosts, Systembroker und
-// Statusausgabe, Verwaltungsoberflächen und Root-Notfallbefehl. diagnose folgt
-// mit S3.
+// Statusausgabe, Verwaltungsoberflächen, Root-Notfallbefehl, Überwachung,
+// Jobausführer, vorangestellte Protokollauswertung, Selbsttest und
+// Live-Diagnose.
 package main
 
 import (
@@ -70,6 +71,16 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return verwaltungKontoCmd(args[1:], stdout)
 	case "account-reset":
 		return accountReset(args[1:], stdout, stderr)
+	case "monitor":
+		return monitorCmd(stderr)
+	case "jobs-ausfuehren":
+		return jobsCmd(stderr)
+	case "protokoll":
+		return protokollCmd(stderr)
+	case "selbsttest":
+		return selbsttestCmd(stdout, stderr)
+	case "diagnose":
+		return diagnoseCmd(args[1:], stdout, stderr)
 	default:
 		usage(stderr)
 		return 2
@@ -83,6 +94,8 @@ func usage(w io.Writer) {
   familienwoelkchen install [--check] [--domain DOMAIN] [--ipv6 ja|nein] [weitere Optionen, siehe install --hilfe]
   familienwoelkchen install --ssh-bestaetigen
   familienwoelkchen status
+  sudo familienwoelkchen selbsttest
+  sudo familienwoelkchen diagnose caddy|unbound|chrony|ssh|familienwoelkchen|system
   sudo familienwoelkchen account-reset admin|mail|vpn|nextcloud-hausmeister`)
 }
 
@@ -209,7 +222,7 @@ func status(stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, "Installation: UNVOLLSTÄNDIG – bitte „familienwoelkchen install“ erneut ausführen; die Vorprüfung läuft dabei erneut.")
 	}
 	fmt.Fprintf(stdout, "Domain: %s, IPv6: %v, SSH-Port: %d\n", st.Inputs.Domain, st.Inputs.UseIPv6, st.Inputs.SSHPort)
-	for _, k := range []string{"freigabe", "paketquellen", "pakete", "rohlogs", "resolver", "zeit", "dienstkonten", "broker", "verwaltung", "netz", "https", "zugaenge", "abschluss"} {
+	for _, k := range []string{"freigabe", "paketquellen", "pakete", "rohlogs", "resolver", "zeit", "dienstkonten", "broker", "verwaltung", "betrieb", "netz", "https", "zugaenge", "abschluss"} {
 		v := st.Steps[k]
 		if v == "" {
 			v = "offen"

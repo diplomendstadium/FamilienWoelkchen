@@ -1,0 +1,51 @@
+# FamilienWölkchen – Überwachung (SPEC.md 16.1, 19, 5.2): misst alle fünf
+# Sekunden CPU, RAM und Platte, meldet Minutenwerte und prüft Dienste und
+# Benachrichtigungen. Eigenes Dienstkonto fw-monitor, kein Netzwerk, keine
+# eigenen Dateien; schreibt nur über feste Brokeroperationen.
+[Unit]
+Description=FamilienWölkchen Überwachung
+After=familienwoelkchen-broker.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/familienwoelkchen monitor
+User=fw-monitor
+Group=fw-monitor
+SupplementaryGroups=fw-broker
+UMask=0077
+Environment=GOMEMLIMIT=24MiB
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+IPAddressDeny=any
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+DevicePolicy=closed
+MemoryHigh=24M
+MemoryMax=32M
+TasksMax=16
+
+[Install]
+WantedBy=multi-user.target

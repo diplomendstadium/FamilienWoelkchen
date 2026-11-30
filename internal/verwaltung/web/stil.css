@@ -74,3 +74,21 @@ footer { max-width: 46rem; margin: 0 auto; padding: 0 1rem 2rem; color: var(--le
 .links a strong { display: block; color: var(--text); }
 .links a span { color: var(--leise); }
 @media (max-width: 30rem) { h1 { font-size: 1.3rem; } }
+.anzeigen { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .75rem; margin: 0 0 1rem; }
+.anzeige { margin: 0; background: var(--flaeche); border: 1px solid var(--rand); border-radius: .6rem; padding: .8rem 1rem; }
+.anzeige figcaption { font-weight: 600; }
+.anzeige svg { display: block; width: 100%; max-width: 12rem; margin: .4rem auto 0; }
+.anzeige .spur, .anzeige .bogen { fill: none; stroke-width: 10; stroke-linecap: round; }
+.anzeige .spur { stroke: var(--rand); }
+.bogen.gut, .balken .wert { stroke: var(--gut); fill: var(--gut); }
+.bogen.warn { stroke: var(--warn); }
+.bogen.schlecht { stroke: var(--schlecht); }
+.anzeige .bogen { fill: none; }
+.anzeigewert { font-size: 1.15rem; font-weight: 700; text-align: center; margin: .2rem 0 .4rem; }
+.klein { font-size: .9rem; }
+.balken { display: block; width: 100%; height: .6rem; margin: .4rem 0; }
+.balken .spur { fill: var(--rand); }
+.balken .wert { fill: var(--akzent); stroke: none; }
+.unsichtbar { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+td form { margin: 0; }
+td button { margin-top: 0; }

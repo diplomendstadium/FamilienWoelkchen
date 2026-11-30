@@ -20,6 +20,8 @@ var unitNamen = []struct{ unit, name string }{
 	{"familienwoelkchen-verwaltung@admin.service", "Adminbereich"},
 	{"familienwoelkchen-verwaltung@mail.service", "Mailverwaltung"},
 	{"familienwoelkchen-verwaltung@vpn.service", "VPN-Verwaltung"},
+	{"familienwoelkchen-monitor.service", "Überwachung"},
+	{"familienwoelkchen-protokoll.service", "Vorangestellte Protokollauswertung"},
 }
 
 type dienstZeile struct{ Name, Zustand, Klasse string }
@@ -28,6 +30,8 @@ type ereignisZeile struct {
 	Titel, Erklaerung, Abhilfe, Komponente, SchwereText, Klasse, Erstes, Letztes string
 	Anzahl                                                                       int64
 	Behoben                                                                      bool
+	// Code, Komp und Param identifizieren das Ereignis für „als behoben markieren“.
+	Code, Komp, Param string
 }
 
 type uebersichtDaten struct {
@@ -36,6 +40,7 @@ type uebersichtDaten struct {
 	Dienste        []dienstZeile
 	Phase, Version string
 	Ereignisse     []ereignisZeile
+	Betrieb        *betriebDaten
 
 	roheDienste    map[string]string
 	rohePhase      string
@@ -100,10 +105,15 @@ func (s *Server) uebersicht(ctx context.Context) uebersichtDaten {
 	}
 	sort.SliceStable(u.roheEreignisse, func(i, j int) bool { return u.roheEreignisse[i].Letztes > u.roheEreignisse[j].Letztes })
 	for _, e := range u.roheEreignisse {
-		code, comp := ereignis.Normalize(e.Code, e.Komponente)
+		code, comp, param := ereignis.NormalizeParam(e.Code, e.Komponente, e.Param)
 		d := ereignis.Katalog[code]
-		z := ereignisZeile{Titel: d.Titel, Erklaerung: d.Erklaerung, Abhilfe: d.Abhilfe, Komponente: ereignis.Komponenten[comp],
-			Erstes: zeit(time.Unix(e.Erstes, 0)), Letztes: zeit(time.Unix(e.Letztes, 0)), Anzahl: e.Anzahl, Behoben: e.Behoben != 0}
+		titel := d.Titel
+		if p := d.Params[param]; p != "" {
+			titel += ": " + p
+		}
+		z := ereignisZeile{Titel: titel, Erklaerung: d.Erklaerung, Abhilfe: d.Abhilfe, Komponente: ereignis.Komponenten[comp],
+			Erstes: zeit(time.Unix(e.Erstes, 0)), Letztes: zeit(time.Unix(e.Letztes, 0)), Anzahl: e.Anzahl, Behoben: e.Behoben != 0,
+			Code: code, Komp: comp, Param: param}
 		switch d.Schwere {
 		case ereignis.Hinweis:
 			z.SchwereText, z.Klasse = "Hinweis", "gut"
@@ -117,5 +127,6 @@ func (s *Server) uebersicht(ctx context.Context) uebersichtDaten {
 		}
 		u.Ereignisse = append(u.Ereignisse, z)
 	}
+	u.Betrieb = s.betrieb(ctx)
 	return u
 }

@@ -1,0 +1,12 @@
+# FamilienWölkchen – startet den Jobausführer minütlich als Rückfall, falls
+# ein Startauftrag des Brokers mit dem Ende eines Laufs zusammenfiel.
+[Unit]
+Description=FamilienWölkchen Jobausführer (minütliche Prüfung)
+
+[Timer]
+OnBootSec=30s
+OnCalendar=minutely
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

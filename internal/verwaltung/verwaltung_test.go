@@ -36,17 +36,23 @@ func (u *uhr) now() time.Time      { u.mu.Lock(); defer u.mu.Unlock(); return u.
 func (u *uhr) add(d time.Duration) { u.mu.Lock(); u.t = u.t.Add(d); u.mu.Unlock() }
 
 type fakeBroker struct {
-	mu   sync.Mutex
-	down bool
-	ops  []string
+	mu    sync.Mutex
+	down  bool
+	ops   []string
+	args  []any
+	daten map[string]any
 }
 
 func (b *fakeBroker) call(ctx context.Context, op string, args any) (broker.Response, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.ops = append(b.ops, op)
+	b.args = append(b.args, args)
 	if b.down {
 		return broker.Response{}, errors.New("Broker nicht erreichbar")
+	}
+	if d, ok := b.daten[op]; ok {
+		return broker.Response{OK: true, Daten: d}, nil
 	}
 	switch op {
 	case "status.dienste":

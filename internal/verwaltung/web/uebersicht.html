@@ -1,5 +1,21 @@
 {{define "inhalt"}}<h1>{{.DienstTitel}}</h1>
 {{if eq .Dienst "admin"}}
+{{with .Daten.Betrieb}}
+{{if .DiagnoseAktiv}}<p class="meldung warnung" role="status"><strong>Live-Diagnose läuft</strong> seit {{.DiagnoseSeit}} Uhr für „{{.DiagnoseDienst}}“: Jemand mit Root-Rechten liest die Rohausgabe dieses Dienstes im Terminal mit. Gespeichert wird nichts; der Abgriff endet spätestens nach 60 Minuten.</p>{{end}}
+<div class="anzeigen">
+{{range .Anzeigen}}<figure class="anzeige">
+<figcaption>{{.Titel}}</figcaption>
+<svg viewBox="0 0 120 66" aria-hidden="true" focusable="false"><path class="spur" d="M10 60 A50 50 0 0 1 110 60"/><path class="bogen {{.Klasse}}" d="M10 60 A50 50 0 0 1 110 60" pathLength="100" stroke-dasharray="{{.Prozent}} 100"/></svg>
+<p class="anzeigewert"><span class="zustand {{.Klasse}}">{{.Wert}}</span></p>
+<p class="leise klein">{{.Text}}</p>
+</figure>{{end}}
+</div>
+<div class="karte">
+<p><span class="zustand {{.PlatteKlasse}}">Festplattenschutz Stufe {{.PlatteStufe}} ({{.PlatteName}})</span>{{if .PlatteSeit}} seit {{.PlatteSeit}} Uhr{{end}}.</p>
+<p><span class="zustand {{.SelbsttestKlasse}}">{{.SelbsttestText}}</span> <a href="/selbsttest">Zum Selbsttest</a></p>
+<p class="leise">Benachrichtigungen: {{.Mailweg}}{{if .OffeneBenachr}} {{.OffeneBenachr}} Ereignisse warten auf Zustellung.{{end}} <a href="/benachrichtigungen">Einstellungen</a></p>
+</div>
+{{else}}<p class="meldung warnung">Kennzahlen, Festplattenschutz und Selbsttest sind ohne Systembroker nicht abrufbar.</p>{{end}}
 <h2>Dienste</h2>
 {{if .Daten.BrokerFehler}}<p class="meldung warnung">Der Systembroker ist nicht erreichbar. Der Zustand der Dienste ist deshalb unbekannt; die Anmeldung funktioniert weiter. Abhilfe: auf dem Server <code>sudo systemctl restart familienwoelkchen-broker</code>.</p>{{else}}
 <table><caption class="leise">Stand {{.Daten.Stand}} Uhr</caption>
@@ -13,6 +29,7 @@
 <p>{{.Erklaerung}}</p>
 <p class="leise">Zuerst {{.Erstes}} Uhr, zuletzt {{.Letztes}} Uhr, {{.Anzahl}}-mal{{if .Behoben}}, behoben{{end}}.</p>
 <details><summary>Was tun?</summary><p>{{.Abhilfe}}</p></details>
+{{if not .Behoben}}<form method="post" action="/ereignis/behoben"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="code" value="{{.Code}}"><input type="hidden" name="komponente" value="{{.Komp}}"><input type="hidden" name="param" value="{{.Param}}"><button class="zweit" type="submit">Als behoben markieren</button></form>{{end}}
 </div>{{end}}{{end}}
 {{else if eq .Dienst "mail"}}
 <p>Hier verwaltest du künftig Maildomains, Aliase und Postfächer. Diese Funktionen folgen mit der Entwicklungsstufe S8; bis dahin ist nur die Kontoverwaltung verfügbar.</p>

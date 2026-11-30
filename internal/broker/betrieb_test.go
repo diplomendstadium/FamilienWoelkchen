@@ -1,0 +1,179 @@
+package broker
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"testing"
+	"time"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/platte"
+)
+
+func betriebUmgebung(t *testing.T) *time.Time {
+	EventPath = t.TempDir() + "/betrieb.db"
+	now := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
+	Now = func() time.Time { return now }
+	frei := uint64(20 << 30)
+	MessePlatte = func() (platte.Messung, error) {
+		return platte.Messung{GesamtBytes: 40 << 30, FreiBytes: frei, FreiInoden: 1e6, GesamtInoden: 2e6}, nil
+	}
+	starts := 0
+	StarteJobs = func(context.Context) error { starts++; return nil }
+	UnitZustand = func(_ context.Context, u string) string {
+		if u == "caddy.service" {
+			return "failed"
+		}
+		return "active"
+	}
+	t.Cleanup(func() {
+		if evStore != nil {
+			evStore.Close()
+		}
+		evStore, plAut = nil, nil
+		Now = time.Now
+	})
+	return &now
+}
+
+func call(t *testing.T, caller, op string, args any) Response {
+	t.Helper()
+	a, _ := json.Marshal(args)
+	if args == nil {
+		a = []byte("{}")
+	}
+	return Dispatch(context.Background(), caller, []byte(fmt.Sprintf(`{"v":1,"op":%q,"args":%s}`, op, a)))
+}
+
+func TestBetriebBerechtigungen(t *testing.T) {
+	betriebUmgebung(t)
+	for _, c := range []struct {
+		caller, op string
+		args       any
+		code       string
+	}{
+		// Metriken nur von der Überwachung, mit Wertebereich.
+		{"fw-admin", "metrik.melden", map[string]int{"minute": 1, "cpu": 1, "ram": 1, "sekunden": 1}, CodeForbidden},
+		{"fw-monitor", "metrik.melden", map[string]int64{"minute": time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC).Unix() / 60, "cpu": 2000, "ram": 1, "sekunden": 1}, CodeBadRequest},
+		{"fw-monitor", "metrik.melden", map[string]any{"minute": 1, "cpu": 1, "ram": 1, "sekunden": 1, "pfad": "/etc"}, CodeBadRequest},
+		// Jobs: nur feste Arten, nur Admin und root.
+		{"fw-mail", "job.starten", map[string]string{"art": "selbsttest"}, CodeForbidden},
+		{"fw-admin", "job.starten", map[string]string{"art": "/bin/sh"}, CodeBadRequest},
+		{"fw-admin", "job.starten", map[string]any{"art": "selbsttest", "argumente": []string{"-x"}}, CodeBadRequest},
+		// Live-Diagnose meldet nur die Protokollauswertung; Admin kann sie nicht fälschen oder beenden.
+		{"fw-admin", "diagnose.melden", map[string]string{"dienst": "caddy", "zustand": "ende"}, CodeForbidden},
+		{"root", "diagnose.melden", map[string]string{"dienst": "caddy", "zustand": "beginn"}, CodeForbidden},
+		{"fw-protokoll", "diagnose.melden", map[string]string{"dienst": "/etc/shadow", "zustand": "beginn"}, CodeBadRequest},
+		// DIAGNOSE_LIVE ist ein Root-Code: über ereignis.melden nicht erzeugbar.
+		{"fw-protokoll", "ereignis.melden", map[string]string{"code": "DIAGNOSE_LIVE"}, CodeForbidden},
+		// Benachrichtigungen: Sicherheitsereignisse nicht abschaltbar.
+		{"fw-admin", "benachrichtigung.einstellen", map[string]any{"art": "sicherheit", "an": false}, CodeBadRequest},
+		{"fw-vpn", "benachrichtigung.einstellen", map[string]any{"art": "platte", "an": false}, CodeForbidden},
+		// Ereignisse als behoben markieren nur mit Allowlistwerten.
+		{"fw-admin", "ereignis.behoben", map[string]string{"code": "DIENST_AUSGEFALLEN", "komponente": "system", "param": "../x"}, CodeBadRequest},
+		{"fw-mail", "ereignis.behoben", map[string]string{"code": "DIENST_AUSGEFALLEN", "komponente": "system", "param": "caddy"}, CodeForbidden},
+		{"fw-admin", "platte.pruefen", nil, CodeForbidden},
+	} {
+		if r := call(t, c.caller, c.op, c.args); r.OK || r.Code != c.code {
+			t.Errorf("%s %s: %+v, erwartet %s", c.caller, c.op, r, c.code)
+		}
+	}
+}
+
+func TestBetriebAblauf(t *testing.T) {
+	now := betriebUmgebung(t)
+	min := now.Unix() / 60
+	if r := call(t, "fw-monitor", "metrik.melden", map[string]int64{"minute": min, "cpu": 250, "ram": 600, "sekunden": 60}); !r.OK {
+		t.Fatal(r)
+	}
+	if r := call(t, "fw-monitor", "dienste.pruefen", nil); !r.OK {
+		t.Fatal(r)
+	}
+	// Platte: D0, dann knapp → D2 mit Ereignis.
+	if r := call(t, "fw-monitor", "platte.pruefen", nil); !r.OK || r.Daten.(map[string]any)["stufe"] != "D0" {
+		t.Fatal(r)
+	}
+	MessePlatte = func() (platte.Messung, error) {
+		return platte.Messung{GesamtBytes: 40 << 30, FreiBytes: 3300 << 20, FreiInoden: 1e6, GesamtInoden: 2e6}, nil
+	}
+	if r := call(t, "fw-monitor", "platte.pruefen", nil); !r.OK || r.Daten.(map[string]any)["stufe"] != "D2" {
+		t.Fatal(r)
+	}
+	// ENOSPC-Meldung eines Dienstes führt sofort in D4.
+	if r := call(t, "fw-admin", "platte.enospc", nil); !r.OK || r.Daten.(map[string]any)["stufe"] != "D4" {
+		t.Fatal(r)
+	}
+	// Neustart des Brokers: gespeicherter Zustand gilt weiter.
+	plAut = nil
+	if r := call(t, "fw-monitor", "platte.pruefen", nil); r.Daten.(map[string]any)["stufe"] != "D4" {
+		t.Fatal("Zustand nach Neustart verloren", r)
+	}
+	// Selbsttest anlegen; zweiter Start liefert denselben Auftrag.
+	r1 := call(t, "fw-admin", "job.starten", map[string]string{"art": "selbsttest"})
+	r2 := call(t, "root", "job.starten", map[string]string{"art": "selbsttest"})
+	d1, d2 := r1.Daten.(map[string]any), r2.Daten.(map[string]any)
+	if !r1.OK || !r2.OK || d1["id"] != d2["id"] || d2["bereits_laufend"] != true {
+		t.Fatal(r1, r2)
+	}
+	// Live-Diagnose: Beginn erzeugt das Ereignis und wird angezeigt.
+	if r := call(t, "fw-protokoll", "diagnose.melden", map[string]string{"dienst": "caddy", "zustand": "beginn"}); !r.OK {
+		t.Fatal(r)
+	}
+	st := call(t, "fw-admin", "status.betrieb", nil)
+	b, _ := json.Marshal(st.Daten)
+	var s struct {
+		Metrik   struct{ CPU, RAM int }
+		Platte   struct{ Stufe string }
+		Diagnose struct {
+			Aktiv  bool
+			Dienst string
+		}
+		Selbsttest struct{ Zustand string }
+	}
+	json.Unmarshal(b, &s)
+	if !st.OK || s.Metrik.CPU != 250 || s.Platte.Stufe != "D4" || !s.Diagnose.Aktiv || s.Diagnose.Dienst != "caddy" || s.Selbsttest.Zustand != "queued" {
+		t.Fatalf("%s", b)
+	}
+	// Ohne Lebenszeichen gilt die Diagnose nach 90 s als beendet.
+	*now = now.Add(2 * time.Minute)
+	st = call(t, "fw-admin", "status.betrieb", nil)
+	b, _ = json.Marshal(st.Daten)
+	json.Unmarshal(b, &s)
+	if s.Diagnose.Aktiv {
+		t.Fatal("Diagnose ohne Lebenszeichen weiter aktiv")
+	}
+	// Ereignisliste: DIENST_AUSGEFALLEN(caddy), DISK_GUARD_D4, DIAGNOSE_LIVE offen; D2 geschlossen.
+	ev := call(t, "fw-admin", "ereignisse.liste", nil)
+	b, _ = json.Marshal(ev.Daten)
+	var rows []struct {
+		Code, Param string
+		Behoben     int64
+	}
+	json.Unmarshal(b, &rows)
+	offen := map[string]bool{}
+	for _, r := range rows {
+		if r.Behoben == 0 {
+			offen[r.Code+"/"+r.Param] = true
+		}
+	}
+	if !offen["DIENST_AUSGEFALLEN/caddy"] || !offen["DISK_GUARD_D4/enospc"] || !offen["DIAGNOSE_LIVE/caddy"] || offen["DISK_GUARD_D2/platz"] {
+		t.Fatalf("%v", offen)
+	}
+	if r := call(t, "fw-admin", "ereignis.behoben", map[string]string{"code": "DIENST_AUSGEFALLEN", "komponente": "system", "param": "caddy"}); !r.OK {
+		t.Fatal(r)
+	}
+	// Benachrichtigung ohne Mailweg: fällig, aber nicht zugestellt.
+	r := call(t, "fw-monitor", "benachrichtigung.pruefen", nil)
+	b, _ = json.Marshal(r.Daten)
+	if !r.OK || string(b) == "" {
+		t.Fatal(r)
+	}
+	var e struct {
+		Faellig    int
+		Zugestellt bool
+	}
+	json.Unmarshal(b, &e)
+	if e.Faellig < 2 || e.Zugestellt {
+		t.Fatalf("%s", b)
+	}
+}

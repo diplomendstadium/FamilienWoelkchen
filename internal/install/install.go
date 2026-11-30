@@ -292,6 +292,7 @@ var installSteps = []progress.Step{
 	{Name: "Dienstkonten", Max: 30 * time.Second},
 	{Name: "Systembroker", Max: 30 * time.Second},
 	{Name: "Verwaltungsoberflächen", Max: time.Minute},
+	{Name: "Betrieb und Überwachung", Max: time.Minute},
 	{Name: "Firewall und SSH", Max: 10 * time.Minute, WaitHint: "Hier wartet der Installer auf deine Bestätigung aus einer zweiten SSH-Verbindung."},
 	{Name: "HTTPS-Zertifikate", Max: 7 * time.Minute, WaitHint: "Let's Encrypt stellt die Zertifikate nacheinander aus; Abwarten ist sinnvoll."},
 	{Name: "Verwaltungszugänge", Max: 10 * time.Minute, WaitHint: "Hier wartet der Installer, bis du die Initialpasswörter notiert hast."},
@@ -327,7 +328,7 @@ func (in *installer) install(ctx context.Context) int {
 		{"freigabe", in.stepRelease}, {"paketquellen", in.stepSources}, {"pakete", in.stepPackages},
 		{"rohlogs", in.stepLogs}, {"resolver", in.stepResolver}, {"zeit", in.stepTime},
 		{"dienstkonten", in.stepAccounts}, {"broker", in.stepBroker}, {"verwaltung", in.stepVerwaltung},
-		{"netz", in.stepNetwork}, {"https", in.stepHTTPS}, {"zugaenge", in.stepZugaenge}, {"abschluss", in.stepFinish},
+		{"betrieb", in.stepBetrieb}, {"netz", in.stepNetwork}, {"https", in.stepHTTPS}, {"zugaenge", in.stepZugaenge}, {"abschluss", in.stepFinish},
 	}
 	for i, s := range steps {
 		in.disp.Begin(i, installSteps[i].Name)
@@ -948,7 +949,8 @@ var Accounts = []Account{
 	{"fw-admin", "Adminoberfläche (ab S2)", true},
 	{"fw-mail", "Mailoberfläche (ab S2)", true},
 	{"fw-vpn", "VPN-Oberfläche (ab S2)", true},
-	{"fw-monitor", "Überwachung und Selbsttest (ab S3)", true},
+	{"fw-monitor", "Überwachung (ab S3)", true},
+	{"fw-protokoll", "Vorangestellte Protokollauswertung (ab S3)", true},
 }
 
 func (in *installer) stepAccounts(ctx context.Context) error {
@@ -1144,13 +1146,14 @@ func (in *installer) stepFinish(ctx context.Context) error {
 	units := []string{"nftables.service", "unbound.service", "chrony.service", "caddy.service", "familienwoelkchen-broker.service", "ssh.service"}
 	sockets, services := verwaltungUnits()
 	units = append(append(units, sockets...), services...)
+	units = append(units, betriebUnitsAktiv...)
 	if err := in.run(ctx, "systemctl", append([]string{"enable"}, units...)...); err != nil {
 		return err
 	}
 	for _, u := range units {
 		out, _ := sysx.Output(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"is-active", u}, Timeout: 10 * time.Second})
 		if strings.TrimSpace(string(out)) != "active" {
-			return failStep(ExitStep, u+" läuft nicht", "Den Aufruf wiederholen; bleibt der Fehler, mit „familienwoelkchen diagnose“ (ab S3) die Ursache ansehen.")
+			return failStep(ExitStep, u+" läuft nicht", "Den Aufruf wiederholen; bleibt der Fehler, mit „sudo familienwoelkchen diagnose system“ die Ursache ansehen.")
 		}
 	}
 	in.st.Phase = PhaseComplete
@@ -1161,7 +1164,7 @@ func (in *installer) summary() {
 	s := in.st
 	w := in.out
 	fmt.Fprintln(w)
-	fmt.Fprintf(w, "FamilienWölkchen %s: Basishost und Verwaltung eingerichtet (Stufe S2).\n", s.Version)
+	fmt.Fprintf(w, "FamilienWölkchen %s: Basishost, Verwaltung und Betrieb eingerichtet (Stufe S3).\n", s.Version)
 	fmt.Fprintf(w, "Startseite: https://%s/\n", s.Inputs.Domain)
 	fmt.Fprintln(w, "Verwaltung (Benutzer hausmeister, je eigenes Passwort und eigener zweiter Faktor):")
 	for _, x := range verwaltung.Dienste {
@@ -1175,7 +1178,7 @@ func (in *installer) summary() {
 	if !s.PTROK {
 		fmt.Fprintln(w, "Hinweis: Reverse-DNS fehlt oder passt nicht (siehe Vorprüfung).")
 	}
-	fmt.Fprintln(w, "Zustand prüfen: familienwoelkchen status   Vorprüfung wiederholen: familienwoelkchen install --check")
+	fmt.Fprintln(w, "Zustand prüfen: familienwoelkchen status   Selbsttest: sudo familienwoelkchen selbsttest")
 }
 
 // checkHSTS ruft die Startseite von name auf addr auf und verlangt 200 und

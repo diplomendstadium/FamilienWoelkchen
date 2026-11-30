@@ -38,6 +38,14 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /api/v1/sitzung", s.apiSitzung)
 	m.HandleFunc("GET /api/v1/status", s.apiStatus)
 	m.HandleFunc("GET /api/v1/ereignisse", s.apiEreignisse)
+	m.HandleFunc("POST /ereignis/behoben", s.ereignisBehoben)
+	m.HandleFunc("GET /selbsttest", s.selbsttestSeite)
+	m.HandleFunc("POST /selbsttest", s.selbsttestStarten)
+	m.HandleFunc("POST /selbsttest/abbrechen", s.selbsttestAbbrechen)
+	m.HandleFunc("GET /benachrichtigungen", s.benachrichtigungenSeite)
+	m.HandleFunc("POST /benachrichtigungen", s.benachrichtigungenSetzen)
+	m.HandleFunc("GET /api/v1/metriken", s.apiMetriken)
+	m.HandleFunc("GET /api/v1/jobs", s.apiJobs)
 	m.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			writeJSON(w, http.StatusNotFound, apiFehler{"NICHT_GEFUNDEN", "Unbekannte Schnittstelle"})

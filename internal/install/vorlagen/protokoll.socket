@@ -1,0 +1,18 @@
+# FamilienWölkchen – Empfang der von journald weitergeleiteten Rohausgaben
+# (SPEC.md 8.2). journald speichert nichts (Storage=none); ohne Empfänger
+# gingen Zeilen verloren, ohne dass ein Dienst blockiert. Nur root schreibt.
+[Unit]
+Description=FamilienWölkchen vorangestellte Protokollauswertung (Socket)
+Conflicts=syslog.socket
+Before=sockets.target
+
+[Socket]
+ListenDatagram=/run/systemd/journal/syslog
+SocketUser=root
+SocketGroup=root
+SocketMode=0600
+ReceiveBuffer=1M
+Service=familienwoelkchen-protokoll.service
+
+[Install]
+WantedBy=sockets.target

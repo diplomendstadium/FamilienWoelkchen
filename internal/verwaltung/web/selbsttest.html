@@ -1,0 +1,22 @@
+{{define "inhalt"}}<h1>Selbsttest</h1>
+<p>Der Selbsttest prüft Zeit, Namensauflösung, DNS-Einträge, Zertifikate, Firewall, SSH, Dienste, Speicherplatz und Datenschutzeinstellungen. Er ändert nichts und verschickt keine Mails. Er ist keine Sicherheitszertifizierung: Was der Server nicht von innen messen kann, steht als „nicht prüfbar“ da.</p>
+{{with .Daten}}{{if .BrokerFehler}}<p class="meldung warnung">Der Systembroker ist nicht erreichbar; der Selbsttest lässt sich gerade weder starten noch anzeigen. Abhilfe: auf dem Server <code>sudo systemctl restart familienwoelkchen-broker</code>.</p>
+{{else if .Laeuft}}<div class="karte" role="status">
+<p><strong>Selbsttest läuft</strong> (gestartet {{.Gestartet}} Uhr, seit {{.Verstrichen}}).</p>
+<p>Schritt {{.SchrittNr}} von {{.Schritte}}: {{.Schritt}}</p>
+<svg class="balken" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect class="spur" width="100" height="4"/><rect class="wert" width="{{.Prozent}}" height="4"/></svg>
+<p class="leise">{{.Prozent}} % · Die Seite lädt sich alle drei Sekunden neu.</p>
+{{if .OhneRueckm}}<p class="meldung warnung">Seit {{.OhneRueckm}} keine Rückmeldung vom Ausführungsdienst. Läuft er nicht mehr, beendet der nächste Start den Auftrag sauber; dann den Selbsttest neu starten.</p>{{end}}
+<form method="post" action="/selbsttest/abbrechen"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.Job.ID}}"><button class="zweit" type="submit">Abbrechen</button></form>
+</div>
+{{else}}
+<form method="post" action="/selbsttest"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit">Selbsttest starten</button></form>
+{{if .Job}}<h2>Letztes Ergebnis</h2>
+<p class="leise">Gestartet {{.Gestartet}} Uhr: {{.ZustandText}}{{if .Fehlercode}} (Code {{.Fehlercode}}){{end}}.{{if .Zaehler}} {{.Zaehler}}.{{end}}</p>
+{{range .Ergebnis}}<div class="karte">
+<p><span class="zustand {{.Klasse}}">{{.StatusText}}</span> <strong>{{.Titel}}</strong> – {{.Bereich}}</p>
+<p>{{.Text}}</p>
+{{if .Schritt}}<p><strong>Nächster Schritt:</strong> {{.Schritt}}</p>{{end}}
+</div>{{end}}
+{{else}}<p class="leise">Es ist noch kein Selbsttest gelaufen.</p>{{end}}
+{{end}}{{end}}{{end}}

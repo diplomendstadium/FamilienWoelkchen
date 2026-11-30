@@ -1,0 +1,55 @@
+# FamilienWölkchen – vorangestellte Protokollauswertung (SPEC.md 8.2):
+# reduziert Rohausgaben auf freigegebene Ereigniscodes und verwirft den Rest
+# sofort; Live-Diagnose nur für root. Eigenes Dienstkonto fw-protokoll, kein
+# Netzwerk, keine Dateien, nur RAM.
+[Unit]
+Description=FamilienWölkchen vorangestellte Protokollauswertung
+Requires=familienwoelkchen-protokoll.socket
+After=familienwoelkchen-protokoll.socket
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/familienwoelkchen protokoll
+User=fw-protokoll
+Group=fw-protokoll
+SupplementaryGroups=fw-broker
+UMask=0077
+RuntimeDirectory=familienwoelkchen-protokoll
+RuntimeDirectoryMode=0700
+Environment=GOMEMLIMIT=24MiB
+Restart=always
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+IPAddressDeny=any
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+DevicePolicy=closed
+MemoryHigh=24M
+MemoryMax=32M
+TasksMax=16
+
+[Install]
+WantedBy=multi-user.target
