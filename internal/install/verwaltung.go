@@ -75,7 +75,7 @@ func (in *installer) stepVerwaltung(ctx context.Context) error {
 		}
 	}
 	in.disp.Activity("Startseite")
-	if _, err := writeStartseite(in.st.Inputs.Domain); err != nil {
+	if _, err := writeStartseite(in.st.Inputs.Domain, in.st.Inputs.Etherpad); err != nil {
 		return err
 	}
 	in.disp.Activity("Dienste der Verwaltung einrichten")
@@ -164,20 +164,23 @@ var startTpl = template.Must(template.New("start").Parse(`<!doctype html>
 
 type startLink struct{ Host, Name, Text string }
 
-// startLinks sind die aktivierten Komponenten mit eigener Oberfläche. Etherpad
-// erscheint mit seiner Stufe (S5).
-func startLinks(domain string) []startLink {
-	return []startLink{
-		{"cloud." + domain, "Nextcloud", "Dateien und Notizen der Familie"},
+// startLinks sind die aktivierten Komponenten mit eigener Oberfläche
+// (SPEC.md 3.3.1: nur gewählte Komponenten erscheinen).
+func startLinks(domain string, pad bool) []startLink {
+	l := []startLink{{"cloud." + domain, "Nextcloud", "Dateien und Notizen der Familie"}}
+	if pad {
+		l = append(l, startLink{"pad." + domain, "Etherpad", "Gemeinsam Texte schreiben, öffentlich und ohne Anmeldung"})
+	}
+	return append(l, []startLink{
 		{"admin." + domain, "Adminbereich", "Zustand des Servers, Ereignisse und Wartung"},
 		{"mail." + domain, "Mailverwaltung", "Maildomains, Aliase und Postfächer"},
 		{"vpn." + domain, "VPN-Verwaltung", "Geräte, DNS-Filter und Tor-Modus"},
-	}
+	}...)
 }
 
-func writeStartseite(domain string) (bool, error) {
+func writeStartseite(domain string, pad bool) (bool, error) {
 	var b bytes.Buffer
-	if err := startTpl.Execute(&b, startLinks(domain)); err != nil {
+	if err := startTpl.Execute(&b, startLinks(domain, pad)); err != nil {
 		return false, err
 	}
 	if err := os.MkdirAll(StartseiteDir, 0o755); err != nil {

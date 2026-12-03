@@ -71,6 +71,8 @@ func dienstVon(ident string) string {
 		return "nextcloud"
 	case "mariadbd", "mariadb", "mysqld":
 		return "mariadb"
+	case "etherpad":
+		return "etherpad"
 	}
 	return "system"
 }
@@ -117,6 +119,8 @@ var Regeln = []Regel{
 	{"chrony", []string{"Can't synchronise: no selectable sources"}, "ZEIT_NICHT_SYNCHRON"},
 	{"nextcloud", []string{`"level":4`}, "NEXTCLOUD_FEHLER"},
 	{"nextcloud", []string{"No space left on device"}, "NEXTCLOUD_FEHLER"},
+	{"etherpad", []string{"[ERROR]"}, "ETHERPAD_FEHLER"},
+	{"etherpad", []string{"ENOSPC"}, "ETHERPAD_FEHLER"},
 }
 
 // Bewerte liefert den Ereigniscode einer Zeile ("" ohne Treffer).

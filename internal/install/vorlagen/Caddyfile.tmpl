@@ -100,7 +100,44 @@ https://{{.Cloud}} {
 		file_server
 	}
 }
-{{if .Platzhalter}}
+{{if .Pad}}
+# Etherpad (SPEC.md 11) über den Unix-Socket von fw-etherpad. Nur der Editor
+# und seine Assets werden weitergeleitet; Adminoberfläche, HTTP-API,
+# Statusseiten und die interne Schnittstelle bleiben unerreichbar.
+https://{{.Pad}} {
+	import gemeinsam
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		X-Frame-Options "SAMEORIGIN"
+	}
+	request_body {
+		max_size 512KB
+	}
+	@fw_start path / /index.html /fw-start/*
+	handle @fw_start {
+		header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+		root * {{.PadStart}}
+		file_server
+	}
+	@fw_oeffnen path /oeffnen
+	handle @fw_oeffnen {
+		redir /p/{query.name} 303
+	}
+	@fw_editor path /p/* /static/* /socket.io/* /pluginfw/* /locales/* /locales.json /manifest.json /favicon.ico /padbootstrap-* /timesliderbootstrap-* /javascript /ep/pad/* /jserror
+	handle @fw_editor {
+		# Notbetrieb D4: innerhalb von handle, sonst käme die Sperre zu spät.
+		import {{.PadSperre}}
+		reverse_proxy unix/{{.PadSocket}} {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+	handle {
+		respond 404
+	}
+}
+{{end}}
+{{- if .Platzhalter}}
 # Dienste späterer Stufen.
 {{.Platzhalter}} {
 	import statisch

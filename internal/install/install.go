@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/componentframe"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/labor"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/manifest"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
@@ -327,6 +328,7 @@ var installSteps = []progress.Step{
 	{Name: "Verwaltungsoberflächen", Max: time.Minute},
 	{Name: "Betrieb und Überwachung", Max: time.Minute},
 	{Name: "Nextcloud", Max: 15 * time.Minute, WaitHint: "Download, Signaturprüfung, Datenvolume und Einrichtung von Nextcloud dauern einige Minuten."},
+	{Name: "Etherpad", Max: 5 * time.Minute, WaitHint: "Entpacken, Datenvolume und erster Start von Etherpad dauern einige Minuten."},
 	{Name: "Firewall und SSH", Max: 10 * time.Minute, WaitHint: "Hier wartet der Installer auf deine Bestätigung aus einer zweiten SSH-Verbindung."},
 	{Name: "HTTPS-Zertifikate", Max: 7 * time.Minute, WaitHint: "Let's Encrypt stellt die Zertifikate nacheinander aus; Abwarten ist sinnvoll."},
 	{Name: "Verwaltungszugänge", Max: 10 * time.Minute, WaitHint: "Hier wartet der Installer, bis du die Initialpasswörter notiert hast."},
@@ -362,7 +364,7 @@ func (in *installer) install(ctx context.Context) int {
 		{"freigabe", in.stepRelease}, {"paketquellen", in.stepSources}, {"pakete", in.stepPackages},
 		{"rohlogs", in.stepLogs}, {"resolver", in.stepResolver}, {"zeit", in.stepTime},
 		{"dienstkonten", in.stepAccounts}, {"broker", in.stepBroker}, {"verwaltung", in.stepVerwaltung},
-		{"betrieb", in.stepBetrieb}, {"nextcloud", in.stepNextcloud}, {"netz", in.stepNetwork}, {"https", in.stepHTTPS}, {"zugaenge", in.stepZugaenge}, {"abschluss", in.stepFinish},
+		{"betrieb", in.stepBetrieb}, {"nextcloud", in.stepNextcloud}, {"etherpad", in.stepEtherpad}, {"netz", in.stepNetwork}, {"https", in.stepHTTPS}, {"zugaenge", in.stepZugaenge}, {"abschluss", in.stepFinish},
 	}
 	for i, s := range steps {
 		in.disp.Begin(i, installSteps[i].Name)
@@ -626,6 +628,15 @@ func (in *installer) stepSources(ctx context.Context) error {
 	if _, err := put("/etc/apt/keyrings/familienwoelkchen-caddy.asc", file("caddy-archive-keyring.asc"), 0o644); err != nil {
 		return err
 	}
+	for z, q := range map[string]string{
+		"/etc/apt/keyrings/familienwoelkchen-nodesource.asc":           "nodesource-archive-keyring.asc",
+		"/etc/apt/sources.list.d/familienwoelkchen-nodesource.sources": "nodesource.sources",
+		"/etc/apt/preferences.d/familienwoelkchen-nodesource.pref":     "nodesource.pref",
+	} {
+		if _, err := put(z, file(q), 0o644); err != nil {
+			return err
+		}
+	}
 	if _, err := put("/etc/apt/sources.list.d/familienwoelkchen-caddy.sources", file("caddy.sources"), 0o644); err != nil {
 		return err
 	}
@@ -714,10 +725,14 @@ func (in *installer) stepPackages(ctx context.Context) error {
 	}()
 	in.disp.Activity("Paketlisten aktualisieren")
 	if err := in.run(ctx, "apt-get", "-q", "update"); err != nil {
-		return failStep(ExitStep, "Paketlisten nicht ladbar", "Verbindung zu den Debian-Spiegeln und zu dl.cloudsmith.io (Caddy) prüfen und erneut aufrufen.")
+		return failStep(ExitStep, "Paketlisten nicht ladbar", "Verbindung zu den Debian-Spiegeln und zu dl.cloudsmith.io (Caddy) und deb.nodesource.com (Node.js) prüfen und erneut aufrufen.")
 	}
-	in.disp.Activity("Pakete installieren: " + strings.Join(basePackages, ", "))
-	args := append([]string{"-q", "-y", "--no-install-recommends", "-o", "Dpkg::Options::=--force-confold", "install"}, basePackages...)
+	pakete := append([]string{}, basePackages...)
+	if in.st.Inputs.Etherpad {
+		pakete = append(pakete, "nodejs")
+	}
+	in.disp.Activity("Pakete installieren: " + strings.Join(pakete, ", "))
+	args := append([]string{"-q", "-y", "--no-install-recommends", "-o", "Dpkg::Options::=--force-confold", "install"}, pakete...)
 	if err := in.run(ctx, "apt-get", args...); err != nil {
 		return failStep(ExitStep, "Paketinstallation fehlgeschlagen: "+err.Error(), "Den Aufruf wiederholen; apt setzt unterbrochene Installationen fort.")
 	}
@@ -1020,7 +1035,9 @@ func (in *installer) stepAccounts(ctx context.Context) error {
 			return err
 		}
 	}
-	return nil
+	// Etherpad-Konto und Socketgruppe immer anlegen: Der Broker startet mit
+	// dieser Gruppe, auch wenn Etherpad erst später gewählt wird.
+	return in.epKonto(ctx)
 }
 
 // --- Schritt 8: Broker ---------------------------------------------------
@@ -1028,7 +1045,7 @@ func (in *installer) stepAccounts(ctx context.Context) error {
 func (in *installer) stepBroker(ctx context.Context) error {
 	// Schreibbare Pfade des Brokers müssen vor seinem Start bestehen, sonst
 	// bleiben sie in seinem Namensraum schreibgeschützt (broker.service).
-	for _, d := range []string{nextcloud.SperreDir, nextcloud.StateDir} {
+	for _, d := range []string{nextcloud.SperreDir, nextcloud.StateDir, etherpad.StateDir} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			return err
 		}
@@ -1070,9 +1087,6 @@ func (in *installer) caddyfile(hsts bool) ([]byte, error) {
 		verw = append(verw, vw{x + "." + d, x})
 	}
 	var platz []string
-	if in.st.Inputs.Etherpad {
-		platz = append(platz, "https://pad."+d)
-	}
 	bind := in.st.Inputs.IPv4
 	if in.st.Inputs.UseIPv6 {
 		bind += " " + in.st.Inputs.IPv6
@@ -1083,6 +1097,10 @@ func (in *installer) caddyfile(hsts bool) ([]byte, error) {
 		"Verwaltung": verw, "Platzhalter": strings.Join(platz, ", "), "HSTS": hsts,
 		"Cloud": "cloud." + d, "CloudSperre": nextcloud.SperreDatei, "CloudApps": nextcloud.AppsDir,
 		"CloudCode": nextcloud.CodeLink, "CloudSocket": nextcloud.PHPSocket,
+		"Pad": "", "PadStart": PadStartDir, "PadSocket": etherpad.Socket, "PadSperre": etherpad.CaddySperre,
+	}
+	if in.st.Inputs.Etherpad {
+		data["Pad"] = "pad." + d
 	}
 	if c := labor.Active(); c != nil {
 		data["ACMEDir"] = c.ACMEVerzeichnis

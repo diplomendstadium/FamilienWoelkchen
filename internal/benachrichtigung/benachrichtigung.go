@@ -36,10 +36,11 @@ var Arten = map[string]ArtInfo{
 	"update":     {"Fehlgeschlagene oder zurückgestellte Updates", false},
 	"freigabe":   {"Gefundene FamilienWölkchen-Freigabe mit Installationstermin", true},
 	"sicherung":  {"Erinnerung an das Vollbackup und Fehler beim Löschen lokaler Archive", true},
+	"grenzen":    {"Erreichte Pad-, Alias- oder Versandgrenze", true},
 }
 
 // ArtReihenfolge ist die Anzeigereihenfolge.
-var ArtReihenfolge = []string{"sicherheit", "update", "freigabe", "sicherung", "platte", "dienste", "zertifikat"}
+var ArtReihenfolge = []string{"sicherheit", "update", "freigabe", "sicherung", "platte", "dienste", "zertifikat", "grenzen"}
 
 var berlin = mustLoc("Europe/Berlin")
 

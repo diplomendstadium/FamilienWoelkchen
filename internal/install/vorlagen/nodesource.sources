@@ -1,0 +1,6 @@
+# FamilienWölkchen – Node.js für Etherpad aus dem Komponentenrahmen (Quelle „nodesource“).
+Types: deb
+URIs: https://deb.nodesource.com/node_26.x/
+Suites: nodistro
+Components: main
+Signed-By: /etc/apt/keyrings/familienwoelkchen-nodesource.asc

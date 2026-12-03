@@ -1,0 +1,58 @@
+# FamilienWölkchen: Etherpad unter fw-etherpad (SPEC.md 5.2, 11). Erzeugt vom Installer.
+# Nur Unix-Socket, keine Netzwerkadressen; Daten auf dem vorab belegten Volume.
+[Unit]
+Description=FamilienWölkchen Etherpad
+After=network.target srv-etherpad.mount
+Requires=srv-etherpad.mount
+ConditionPathExists=/var/lib/familienwoelkchen-etherpad/konfig/settings.json
+
+[Service]
+Type=simple
+User=fw-etherpad
+Group=fw-etherpad-web
+UMask=0007
+RuntimeDirectory=familienwoelkchen-etherpad
+RuntimeDirectoryMode=0750
+WorkingDirectory={{.Code}}/src
+Environment=NODE_ENV=production
+SyslogIdentifier=etherpad
+ExecStart=/usr/bin/node --max-old-space-size={{.Heap}} --require tsx/cjs node/server.ts --settings /var/lib/familienwoelkchen-etherpad/konfig/settings.json --credentials /var/lib/familienwoelkchen-etherpad/konfig/credentials.json --apikey /var/lib/familienwoelkchen-etherpad/konfig/APIKEY.txt --sessionkey /var/lib/familienwoelkchen-etherpad/konfig/SESSIONKEY.txt
+# var/ (Plugin-Liste, Cache der gebündelten Skripte) liegt beschreibbar im Zustandsverzeichnis.
+BindPaths=/var/lib/familienwoelkchen-etherpad/konfig/var:{{.Code}}/var
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30s
+# Sandbox. MemoryDenyWriteExecute bleibt aus, weil V8 Maschinencode erzeugt.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/etherpad/daten /var/lib/familienwoelkchen-etherpad/konfig
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+IPAddressDeny=any
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+MemoryHigh={{.MemoryHigh}}
+MemoryMax={{.MemoryMax}}
+TasksMax=64
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

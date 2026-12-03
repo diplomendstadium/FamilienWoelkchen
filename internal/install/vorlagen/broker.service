@@ -10,6 +10,8 @@ Type=simple
 ExecStart=/usr/local/sbin/familienwoelkchen broker
 User=root
 Group=fw-broker
+# Zugang zum Etherpad-Socket (interne Schnittstelle mit eigenem Schlüssel).
+SupplementaryGroups=fw-etherpad-web
 UMask=0007
 RuntimeDirectory=familienwoelkchen
 RuntimeDirectoryMode=0750
@@ -18,7 +20,7 @@ StateDirectory=familienwoelkchen-betrieb
 StateDirectoryMode=0700
 # Festplattenschutz für Nextcloud (S4): nur die Sperrdatei für Caddy und
 # das Verzeichnis des vorab belegten Datenvolumes.
-ReadWritePaths=-/etc/caddy/familienwoelkchen-sperre -/var/lib/familienwoelkchen-nextcloud
+ReadWritePaths=-/etc/caddy/familienwoelkchen-sperre -/var/lib/familienwoelkchen-nextcloud -/var/lib/familienwoelkchen-etherpad
 Restart=on-failure
 RestartSec=2
 NoNewPrivileges=yes

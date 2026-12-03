@@ -1,0 +1,8 @@
+# FamilienWölkchen – aus der NodeSource-Quelle nur das Paket nodejs (Komponentenrahmen).
+Package: *
+Pin: origin "deb.nodesource.com"
+Pin-Priority: -1
+
+Package: nodejs
+Pin: origin "deb.nodesource.com"
+Pin-Priority: 600

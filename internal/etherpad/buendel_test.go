@@ -5,9 +5,11 @@ import (
 	"bytes"
 	"compress/gzip"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -121,5 +123,40 @@ func TestEntpackeLehntAb(t *testing.T) {
 			t.Errorf("%s: Ziel trotz Fehler angelegt", name)
 		}
 		_ = errors.Is(err, ErrUnsicher)
+	}
+}
+
+func TestNameAusEingabe(t *testing.T) {
+	for in, want := range map[string]string{
+		"Einkauf": "einkauf", "https://pad.familie.test/p/Urlaub-2027?x=1": "urlaub-2027",
+		"pad.familie.test/p/a_b/timeslider": "a_b", " x ": "x",
+	} {
+		if got, err := NameAusEingabe(in); err != nil || got != want {
+			t.Errorf("%q: %q %v", in, got, err)
+		}
+	}
+	for _, bad := range []string{"", "-a", "a/b", "../x", "https://pad.x/p/a%2Fb", "ä", strings.Repeat("a", 51)} {
+		if _, err := NameAusEingabe(bad); err == nil {
+			t.Errorf("%q angenommen", bad)
+		}
+	}
+}
+
+func TestSettingsJSON(t *testing.T) {
+	if _, err := SettingsJSON("kurz"); err == nil {
+		t.Fatal("kurzer Schlüssel angenommen")
+	}
+	k, _ := NeuerSchluessel()
+	b, err := SettingsJSON(k)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var s map[string]any
+	if err := json.Unmarshal(b, &s); err != nil {
+		t.Fatal(err)
+	}
+	if s["port"] != Socket || s["updates"].(map[string]any)["tier"] != "off" || s["privacy"].(map[string]any)["updateCheck"] != false ||
+		s["disableIPlogging"] != true || s["defaultPadText"] != Starttext || s["dbType"] != "sqlite" {
+		t.Fatalf("%v", s)
 	}
 }
