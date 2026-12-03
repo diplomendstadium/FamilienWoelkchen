@@ -1,0 +1,74 @@
+S5-Abnahme, Lauf 5 auf frischen VMs (3. Dezember 2026), Testbuild v0.1
+
+== Frische Ziel-VM und Installation
+OK      Installation mit Etherpad: Exitcode 0
+== Dienst, Rechte und Sandbox
+OK      Etherpad und Volume laufen und starten automatisch; Node.js 26
+OK      Etherpad ohne Capabilities, mit Systemaufruffilter, eigenem Netznamensraum und ohne TCP-Port
+OK      Rechte: Socket nur Caddy/Broker, Konfiguration und Daten nur fw-etherpad, Code root-eigen
+OK      Caddy liest die Konfiguration nicht, Etherpad schreibt keinen Code
+OK      fw-admin erreicht den Etherpad-Socket nicht (000)
+== Datenvolume
+OK      Etherpad-Volume 1 GiB, vollständig belegt, per Mount-Unit mit nodiscard,noexec
+== Selbsttest
+OK      Selbsttest: Dienst und Fristplugin, Außenkontakte aus, Volume in Ordnung
+== Von außen: Startseite und erlaubte Pfade
+OK      Startseite mit Erklärung, Fristen und strenger CSP
+OK      Hauptstartseite verlinkt Etherpad
+OK      Öffnen ohne JavaScript, Namen werden klein geschrieben
+OK      Admin, API, Status, interne Schnittstelle, Import und ungültige Namen antworten 404
+== Editor über Caddy
+OK      Neues Pad labor-921263a8 per Editorbeitritt angelegt
+OK      Starttext nach SPEC 11.1
+OK      Nur-Lesen-Kennung vorhanden
+OK      Änderung von A erscheint live bei B
+OK      Gleichzeitiges Schreiben: beide Änderungen erhalten
+OK      Nur-Lesen-Link öffnet das Pad nur lesend
+OK      Schreiben über den Nur-Lesen-Link abgewiesen
+OK      Chatnachricht verworfen, kein Chatverlauf
+OK      Text über 256 KiB abgewiesen
+OK      Nur-Lesen-Link über HTTP erreichbar
+== Fristen
+OK      bearbeitetes Pad: Ablauf zwei Kalendermonate nach der letzten Änderung
+OK      unbearbeitetes Pad (menge-2826fb6a): Ablauf 24 Stunden nach der Anlage
+OK      Öffnen und Lesen verlängern die Frist nicht
+== Ablauf beim Start und zur Laufzeit
+OK      abgelaufenes Pad vor der Freigabe nach dem Start entfernt (Inhalt, Revisionen, Metadaten)
+OK      Frist läuft zur Laufzeit ab: offener Nur-Lese-Editor getrennt, Pad spätestens im nächsten Bereinigungslauf entfernt
+OK      abgelaufener Name wird bei erneutem Aufruf neu angelegt
+== Zähler und Topliste
+OK      Topliste des Vormonats: fünf Pads, Gleichstand nach Pad-ID, gelöschtes Pad nicht verlinkt
+OK      Monatswechsel: laufender Monat zählt neu, Vormonat bleibt; nur zwei Monate gespeichert
+OK      keine Clientadressen in der Etherpad-Datenbank
+== Sperren, Entsperren und Löschen
+OK      Sperren trennt offene Editoren sofort
+OK      gesperrtes Pad antwortet 410
+OK      Suche nach Link findet das Pad
+OK      Löschen entfernt Inhalt, Revisionen, Readonly-Zuordnung, Metadaten und Zähler
+OK      Sperren und Löschen erzeugen Ereignisse
+== Plattenstufen über den Broker
+OK      D2: Broker sperrt neue Pads (keine-neuen)
+OK      D2: neue Pads abgelehnt, bestehende offen
+OK      D3: Broker sperrt die Bearbeitung
+OK      D3: offene Editoren getrennt
+OK      D4: Etherpad geordnet gestoppt, Caddy antwortet 503
+OK      D4: absichtlich gestopptes Etherpad gilt nicht als ausgefallen
+OK      Rückkehr nach fünf stabilen Minuten: Etherpad läuft, Sperre aufgehoben
+OK      Caddy liefert Pads wieder aus
+== Ratenbegrenzung neuer Pads
+OK      je Adresse höchstens fünf neue Pads im Burst
+== Kleine Sicherung mit Etherpad
+OK      kleine Sicherung mit Etherpad erstellt
+OK      Archiv enthält die Etherpad-Datenbank
+OK      Etherpad läuft nach der Sicherung wieder
+OK      Wiederherstellung bringt das gelöschte Pad mit seinem Stand zurück
+== Abwahl und Wiederwahl
+OK      Abwahl: Pads gelöscht, Dienst und Volume entfernt, pad. nicht mehr in Caddy, Zustand ohne Etherpad
+OK      pad. wird nicht mehr ausgeliefert
+OK      Startseite ohne Etherpad
+OK      Wiederwahl mit install --mit-etherpad
+OK      Wiederwahl beginnt mit leerem Padbestand
+== Wiederholung und Neustart
+OK      nach Neustart: Volume, Etherpad und Caddy aktiv
+OK      Pads überstehen den Neustart
+Abnahme S5: 0 Fehler

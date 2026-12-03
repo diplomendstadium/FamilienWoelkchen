@@ -37,7 +37,25 @@ keine Freigabe.
   Pluginabgleich in `prepare`, Steuerung der Plattenstufen, Sicherungsadapter
   (Rundweg, fremde Tabellen, kein SQLite), Adminseite (Suche, CSRF, frische Bestätigung,
   Abwahl), Lückenabgleich mit npm. Plugin: `node --test` (Fristen, Namen, Begrenzer).
-- **Laborabnahme:** siehe [labor/abnahme-ergebnis.txt](labor/abnahme-ergebnis.txt).
+- **Laborabnahme** ([labor/](labor/), Ergebnis [labor/abnahme-ergebnis.txt](labor/abnahme-ergebnis.txt)):
+  **56/56 Prüfungen bestanden** (Lauf 5 auf frischen VMs): Installation, Dienst ohne
+  Capabilities im eigenen Netznamensraum ohne TCP-Port (`systemd-analyze security` 0.6),
+  Rechte, Volume, Selbsttest; von außen Startseite mit CSP, `/oeffnen` ohne JavaScript,
+  404 für Admin, API, Status, `/fw-intern` und Import; echte Editorverbindungen über Caddy
+  (Starttext, zwei Editoren live, gleichzeitiges Schreiben, Nur-Lesen über Socket und HTTP,
+  Chat verworfen, Textgrenze); Fristen (zwei Monate, 24 Stunden, Lesen verlängert nicht),
+  Ablauf beim Start vor der Freigabe und zur Laufzeit mit Trennung des offenen Editors,
+  Neuanlage des abgelaufenen Namens; Topliste mit Gleichstand und gelöschtem Pad,
+  Monatswechsel, keine Clientadressen in der Datenbank; Sperren mit Trennung und 410,
+  Suche per Link, Löschen ohne Reste, Ereignisse; echte Plattenstufen D2 (keine neuen
+  Pads), D3 (Editoren getrennt), D4 (Stopp, 503, kein Dienstausfall) und Rückkehr nach
+  fünf stabilen Minuten; Ratenbegrenzung; kleine Sicherung mit Etherpad und
+  Wiederherstellung; Abwahl (Pads, Dienst, Volume, Caddy, Startseite, Zustand) und
+  Wiederwahl mit leerem Bestand; Neustart. Die Läufe 1 bis 4 haben die Befunde unten
+  aufgedeckt.
+- **Reproduzierbarkeit:** Das Bündel aus dem echten Repository und das Laborbündel aus dem
+  Wegwerf-Klon haben denselben SHA256 (`3daf92ce…`); er steht als Pin in
+  `release/etherpad.json`.
 
 ## Laborbefunde (alle behoben)
 
