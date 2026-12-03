@@ -385,6 +385,8 @@ func EtherpadAbwaehlen(ctx context.Context, schritt func(int)) error {
 	if err := lauf("disable", "--now", etherpad.MountUnit); err != nil {
 		return err
 	}
+	// Ein beim Stoppen beendeter Dienst gälte sonst als fehlgeschlagen.
+	sysx.Run(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"reset-failed", etherpad.Unit, etherpad.MountUnit}, Timeout: time.Minute})
 	if etherpad.Daten.Eingehaengt() {
 		return errors.New("Etherpad-Volume ist noch eingehängt")
 	}

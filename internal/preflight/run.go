@@ -11,6 +11,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -39,6 +40,10 @@ type Inputs struct {
 	// Update: höhere Freigabe für eine bestehende Installation (Prüfung im
 	// Updatemodus statt „genau die installierte Freigabe“).
 	Update bool
+	// NeueNamen sind Namen einer bestehenden Installation, die erst jetzt
+	// hinzukommen (Wiederwahl von Etherpad): DNS wird geprüft, ein Zertifikat
+	// gibt es noch nicht; es stellt danach der HTTPS-Schritt aus.
+	NeueNamen []string
 	// SSHKonten ersetzt die Konten der Schlüsselprüfung (root und SUDO_USER),
 	// etwa im Selbsttest, der ohne aufrufende Person läuft.
 	SSHKonten []string
@@ -300,6 +305,9 @@ func (p *runner) checkInstalledCerts(ctx context.Context) {
 	names := Hostnames(p.in.Domain, p.in.Etherpad)
 	var bad []string
 	for _, n := range names {
+		if slices.Contains(p.in.NeueNamen, n) {
+			continue
+		}
 		if err := VerifyServedCert(ctx, p.facts.IPv4, n); err != nil {
 			bad = append(bad, n+": "+err.Error())
 		}

@@ -162,6 +162,9 @@ Es wurde nichts verändert.`)
 		SSHPort: in.opt.SSHPort, ReleaseDir: in.opt.ReleaseDir,
 		Installed: in.st != nil && in.st.Steps["zeit"] == "erledigt", Update: opt.Update,
 	}
+	if in.st != nil && !in.st.Inputs.Etherpad && !in.opt.NoEtherpad {
+		pin.NeueNamen = []string{"pad." + in.opt.Domain}
+	}
 	if in.st != nil && in.st.Version != "" {
 		v, err := version.Parse(in.st.Version)
 		if err != nil {

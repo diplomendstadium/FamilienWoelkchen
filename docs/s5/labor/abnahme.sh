@@ -233,7 +233,8 @@ pruef $(grep -q "^succeeded" "$tmp/ab" && [ "$(grep -c inactive "$tmp/abw")" = 2
 r=$(aussen "curl -s -o /dev/null -w '%{http_code}' $CR https://pad.familie.test/ 2>&1"); echo "  pad. antwortet: $r"
 pruef $([ "$r" != 200 ]; echo $?) "pad. wird nicht mehr ausgeliefert"
 pruef $(aussen "curl -s $CR https://familie.test/" | grep -q "pad.familie.test"; [ $? = 1 ]; echo $?) "Startseite ohne Etherpad"
-innen "sudo sh -c 'cd /var/lib/familienwoelkchen/freigaben/v0.1 2>/dev/null || cd /home/labor/freigabe; familienwoelkchen install --nicht-interaktiv --mit-etherpad --testlabor /var/lib/familienwoelkchen/testlabor.json > /home/labor/install-2.log 2>&1; echo \$? > /home/labor/install-2.log.rc'"
+# Bestehende Installation: Freigabe und Laborprofil kennt der Installer selbst.
+innen "sudo sh -c 'familienwoelkchen install --nicht-interaktiv --mit-etherpad > /home/labor/install-2.log 2>&1; echo \$? > /home/labor/install-2.log.rc'"
 pruef $([ "$(innen cat /home/labor/install-2.log.rc)" = 0 ]; echo $?) "Wiederwahl mit install --mit-etherpad"
 br etherpad.status | feld "d['uebersicht']['pads']" > "$tmp/wp"
 pruef $(grep -qx 0 "$tmp/wp"; echo $?) "Wiederwahl beginnt mit leerem Padbestand"

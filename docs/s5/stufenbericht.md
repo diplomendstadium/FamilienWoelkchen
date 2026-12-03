@@ -65,6 +65,13 @@ keine Freigabe.
    aufgefallen).
 13. Eine veraltete Sperrdatei (etwa nach einem Absturz) blieb bis zum nächsten
    Stufenwechsel stehen; der Broker gleicht sie jetzt bei jeder Messung ab.
+14. `ReadOnlyManager` hat in Etherpad 3.3.22 nur einen Default-Export; Nur-Lesen-Links
+   über HTTP antworteten deshalb 500.
+15. Die Vorprüfung einer bestehenden Installation verlangte für ein wiedergewähltes
+   `pad.` schon ein Zertifikat; neue Namen werden jetzt nur per DNS geprüft, das
+   Zertifikat stellt der HTTPS-Schritt aus.
+16. Nach der Abwahl stand die Unit auf `failed` (Prozess beim Stoppen beendet); der Job
+   setzt den Zustand zurück.
 
 ## Abweichungen und Grenzen
 
