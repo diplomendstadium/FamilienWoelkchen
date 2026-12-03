@@ -34,6 +34,11 @@ Geplant ist:
   Zugang bekommen und sind dann ganz normale Mailadressen. Jedes Postfach hat
   standardmäßig 1 GB Platz und darf 50 Mails am Tag verschicken. Mails werden
   nicht an fremde Postfächer weitergeleitet, und es gibt kein Webmail im Browser.
+  Für Tests und Vorführungen lassen sich mit einem Klick 1 bis 50 Testadressen mit
+  ausgedachten Namen und leicht abtippbaren Passwörtern aus fünf Wörtern anlegen.
+  Die Zugangsdaten kommen als druckbare Liste mit Ablaufdatum; an diesem Tag
+  verschwinden die Adressen samt allen Mails von selbst. Thunderbird richtet die
+  Postfächer allein aus Adresse und Passwort ein.
 - **Drei Verwaltungsseiten** für Betrieb, E-Mail und VPN, die zeigen, ob alles
   läuft, und Sicherungen erstellen. Bei Problemen schickt der Server eine Mail.
   Updates spielt der Server jede Nacht selbst ein; neue FamilienWölkchen-Versionen
@@ -263,6 +268,25 @@ auf dem Server mit:
 ```bash
 sudo familienwoelkchen restore --archiv DATEI.age
 ```
+
+**Mailprogramm einrichten (geplant für v0.1, mit dem Mailserver).** Thunderbird
+richtet ein Postfach normalerweise selbst ein: „Konto hinzufügen“, Name, Adresse und
+Passwort eingeben, fertig. Bei weiteren Domains (nicht der Hauptdomain) klappt das
+nur, wenn du den in der Mailverwaltung genannten DNS-Eintrag `autoconfig.DEINE-
+WEITERE-DOMAIN` angelegt hast. Findet Thunderbird nichts, wähle „Manuell einrichten“
+und trage ein (`DEINE-DOMAIN` ist die Hauptdomain, auch für Adressen weiterer Domains):
+
+| | Posteingang | Postausgang |
+|---|---|---|
+| Protokoll | IMAP | SMTP |
+| Server | `mail.DEINE-DOMAIN` | `mail.DEINE-DOMAIN` |
+| Port | 993 | 465 |
+| Verbindungssicherheit | SSL/TLS | SSL/TLS |
+| Authentifizierung | Passwort, normal | Passwort, normal |
+| Benutzername | die vollständige Mailadresse | die vollständige Mailadresse |
+
+Dieselben Werte gelten für andere Mailprogramme. STARTTLS, Port 143 und POP3 gibt es
+bewusst nicht. Die Mailverwaltung zeigt die Werte für jedes Postfach noch einmal an.
 
 **Fehlersuche.** Der Server speichert keine Protokolle mit Besucherdaten. Zur
 Fehlersuche kannst du als Root die Ausgabe eines Dienstes live mitlesen; gespeichert

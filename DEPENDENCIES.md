@@ -16,7 +16,7 @@ Die Auswahl beruht auf der Recherche in
 
 | Programm | Bestandteile | Gesamtlizenz | Status |
 |---|---|---|---|
-| `familienwoelkchen` (Programmarchiv) | eigener Code, Go-Standardbibliothek und die einkompilierten Module unten; eingebettet der öffentliche Signaturschlüssel der Caddy-APT-Quelle (Daten) | MIT (eigener Code); einkompiliert BSD-3-Clause, MIT, Apache-2.0 und SQLite (gemeinfrei, SPDX `blessing`), alle verträglich; Lizenztexte und NOTICE-Dateien liegen als `THIRD_PARTY_NOTICES.txt` im Programmarchiv | umgesetzt |
+| `familienwoelkchen` (Programmarchiv) | eigener Code, Go-Standardbibliothek und die einkompilierten Module unten; eingebettet der öffentliche Signaturschlüssel der Caddy-APT-Quelle (Daten), die deutsche Wortliste des Herausgebers und eigene Namenslisten für Testadressen (Daten, siehe unten) | MIT (eigener Code); einkompiliert BSD-3-Clause, MIT, Apache-2.0 und SQLite (gemeinfrei, SPDX `blessing`), alle verträglich; Lizenztexte und NOTICE-Dateien liegen als `THIRD_PARTY_NOTICES.txt` im Programmarchiv | umgesetzt |
 | `familienwoelkchen-install.sh` (Startskript) | eigener Code | MIT | umgesetzt |
 | DNS-Filterdienst (eigenes Go-Programm oder Teil des Programmarchivs) | eigener Code, dnsproxy (Apache-2.0), urlfilter (GPL-3.0) | GPL-3.0 für das Programm, das urlfilter einkompiliert | gewählt; Zuschnitt in S6 |
 | Mail-Milter (Absenderkorrektur, DKIM, SPF, DMARC) | eigener Code, go-milter (BSD-2-Clause), go-msgauth (MIT), spf (MIT) | MIT | gewählt |
@@ -124,6 +124,13 @@ OSI-anerkannt), rspamd 3.12.1 (Inhaltsfilter), Caddy 2.6.2 und Node.js 20.19
 | Komponente | Version | Herkunft | SPDX-Lizenz | Anmerkung |
 |---|---|---|---|---|
 | Etherpad | 3.3.22 | https://github.com/ether/etherpad-lite/tree/v3.3.22 , Abhängigkeiten aus https://registry.npmjs.org/ laut `pnpm-lock.yaml` | Apache-2.0; Komponente als Ganzes GPL-3.0-or-later | 604 produktive Paketversionen mit Version, Lizenz und Integritätswert in [docs/s0/etherpad-3.3.22-npm-lizenzen.json](docs/s0/etherpad-3.3.22-npm-lizenzen.json); Sicherheitsupdates nur über neue Freigaben |
+
+## Eingebettete Daten
+
+| Daten | Herkunft | Lizenz | Zweck | Status |
+|---|---|---|---|---|
+| Deutsche Wortliste `german_words.shortlist.wordlist` (7.776 Wörter, `internal/testadressen/daten/wortliste.txt`) | eigenes Repository des Herausgebers, <https://github.com/diplomendstadium/wortlisten> (Stand 3. Dezember 2026) | vom Herausgeber zur Verwendung bereitgestellt; im Programm unter MIT wie der eigene Code (das Quellrepository nennt noch keine Lizenz) | Passphrasen der Testadressen (SPEC.md 15.7) | umgesetzt (Generator), Oberfläche in S8 |
+| Vor- und Nachnamenlisten (`internal/testadressen/daten/`) | eigene Zusammenstellung häufiger deutscher Namen | MIT | Adressen der Testadressen | umgesetzt (Generator), Oberfläche in S8 |
 
 ## Daten von Dritten (nicht weiterverteilt)
 

@@ -345,6 +345,8 @@ Komponente gelten unverändert, solange sie gewählt ist.
 | A38 | Lokaler rekursiver DNSSEC-validierender Resolver und NTS-gesicherte Zeit für den Eigenbedarf des Hosts | S1, T34 |
 | A39 | Root-Notfallbefehl für Verwaltungszugänge und Live-Mitlesen von Rohausgaben ohne Speicherung, beides ohne Webweg | S2/S3, T35 |
 | A40 | Täglicher Lückenabgleich der U1-Bestandteile über osv.dev mit ehrlichen Ergebnissen einschließlich Fehler | S3, T36 |
+| A41 | Testadressen-Blöcke: 1 bis 50 gewürfelte Mailadressen mit Passphrasen, druckbarer Zugangsliste, Ablaufdatum mit Löschung samt Inhalten und anschließend gesperrten Aliasen; Anzeige als geschlossener Block mit Blocksummen | S8, T37 |
+| A42 | Mailprogramme lassen sich einrichten: automatische Einrichtung für Thunderbird (Autoconfig) und schriftliche Anleitung für die manuelle Einrichtung in README und Mailoberfläche | S8, T38 |
 
 ## 5. Architektur und Komponentenwahl
 
@@ -979,6 +981,7 @@ Clients. Das Profil enthält deshalb keine.
 | Padaufrufe | Nur padbezogene Monatszähler, keine Besucheridentität | Laufender und vorheriger Kalendermonat; bei Padlöschung entfernen |
 | Maildomains/Aliase | Domain, Alias, Herkunft, Postfachzuordnung, Sperrstatus, Erstellung, letzte angenommene Mail und Summenzähler | Solange konfiguriert; keine Einzelmailliste |
 | Postfächer | Gespeicherte Mails samt ihren Headern, Ordner und die für IMAP nötigen Indizes; Kontingent, Versandgrenze und Standardabsender | Mails bis zur Löschung durch den Nutzer bzw. bis zur bestätigten Entfernung des Postfachs; Backupausnahme beachten |
+| Testadressen-Blöcke | Blockname, Domain, Adressen, Ablaufdatum, Kontingent, Versandgrenze und Summen; Postfächer und Zugangsdaten wie bei Alias-Postfächern, Passphrasen nur als Prüfwert | Postfächer, Mails und Zugangsdaten bis zum Ablaufdatum (gelöscht spätestens im nächsten stündlichen Bereinigungslauf danach) oder bis zur bestätigten Löschung; die Adressen danach als gesperrte Aliase, bis der Betreiber sie bestätigt entfernt |
 | Postfachzugangsdaten | Prüfwert des servererzeugten Passworts und Version | Bis Neuerzeugung oder Entfernung des Postfachs; Ersetzung atomar |
 | Absenderzuordnung | Mit eigenem Schlüssel gebildeter Prüfwert der Message-ID einer im Sammelpostfach zugestellten Mail und Aliasbezug; keine Absender- oder Empfängeradressen | 90 Tage nach Zustellung |
 | Versandzähler | Summe versendeter Mails je Postfach und Kalendertag | Laufender und vorheriger Kalendertag |
@@ -1956,6 +1959,29 @@ auf Port 465 mit TLS ab Verbindungsbeginn (RFC 8314). Kein IMAP auf Port 143, ke
 POP3 und keine Anmeldung ohne TLS. Die Mailoberfläche zeigt je Postfach die
 Einstellungen für Mailprogramme (Server, Ports, Anmeldename) verständlich an.
 
+**Einrichtung in Mailprogrammen.** Thunderbird soll jedes Postfach allein aus
+Adresse und Passwort einrichten können. Dafür liefert der Server eine statische
+Autoconfig-Datei (Mozilla-Format `config-v1.1.xml`: IMAP mail.HAUPTDOMAIN:993 mit
+SSL/TLS, SMTP mail.HAUPTDOMAIN:465 mit SSL/TLS, normales Passwort, Anmeldename ist
+die vollständige Adresse) unter
+`https://HAUPTDOMAIN/.well-known/autoconfig/mail/config-v1.1.xml` und für jede weitere
+aktive Maildomain unter `https://autoconfig.DOMAIN/mail/config-v1.1.xml`. Die
+DNS-Anleitung jeder weiteren Domain nennt dafür den optionalen Eintrag
+`autoconfig.DOMAIN` (CNAME auf mail.HAUPTDOMAIN, ersatzweise A/AAAA); ein Zertifikat
+dafür wird erst ausgestellt, wenn der Eintrag nachweislich auf den Server zeigt, und
+nur über TLS-ALPN-01 (Abschnitt 6). Für die Hauptdomain findet Thunderbird den Server
+zusätzlich über seine Namensprobe von mail.HAUPTDOMAIN. Die Antwort ist für alle
+Adressen gleich; der mitgesendete Abfrageparameter `emailaddress` wird weder
+ausgewertet noch protokolliert (Abschnitt 8.2). Fehlt der Eintrag oder scheitert die
+automatische Einrichtung, gilt die manuelle Anleitung: README und die Seite mit den
+Maileinstellungen jedes Postfachs erklären Schritt für Schritt die manuelle
+Einrichtung in Thunderbird („Manuell einrichten“: Posteingangsserver IMAP,
+mail.HAUPTDOMAIN, Port 993, SSL/TLS, Passwort normal; Postausgangsserver SMTP,
+mail.HAUPTDOMAIN, Port 465, SSL/TLS, Passwort normal; Benutzername jeweils die
+vollständige Adresse) und dieselben Werte allgemein für andere Mailprogramme. S8 weist
+die automatische Einrichtung mit dem aktuellen Thunderbird-ESR für die Hauptdomain
+und eine weitere Domain nach.
+
 Je Postfach gilt ein Speicherkontingent, Standard 1 GB, und eine Versandgrenze,
 Standard 50 Mails je Kalendertag (Europe/Berlin). Der Betreiber kann beide Werte je
 Postfach in der Mailoberfläche ändern. Die Summe aller Kontingente wird gegen den
@@ -2116,6 +2142,68 @@ Inhaltsfilter im ersten Profil und kein Greylisting, weil dieses persistente
 Adressdaten voraussetzt. Spam, der diese Prüfungen besteht, landet im Posteingang;
 das wird in README und Mailoberfläche erklärt.
 
+### 15.7 Testadressen-Blöcke
+
+Für Tests und Vorführungen legt der Betreiber in der Mailoberfläche mit einem Schritt
+1 bis 50 Mailadressen mit eigenem Postfach an, einen Testadressen-Block. Er wählt die
+aktive Domain, die Anzahl, das Ablaufdatum (frühestens morgen, höchstens ein Jahr
+ab heute), das Speicherkontingent je Adresse (10 MB bis 1 GB, Standard 50 MB) und
+die Versandgrenze je Adresse (0 bis 50 Mails je Kalendertag, Standard 10) und
+optional einen Namen für den Block. Die Summe der Kontingente des Blocks wird wie
+jede Kontingentänderung gegen den Plattenplan geprüft (Abschnitt 15.2); passt sie
+nicht, wird der Block mit Erklärung und der größten passenden Anzahl abgelehnt.
+
+Adressen: Jede Adresse besteht aus einem gewürfelten häufigen deutschen Vornamen
+und Nachnamen in einer typischen Schreibweise, etwa `vorname.nachname`,
+`nachname.vorname`, `v.nachname`, `vorname.n`, `vornamenachname`,
+`vorname_nachname`, `vorname-nachname` oder `vorname.nachname` mit zweistelliger
+Zahl. Umlaute und ß werden als ae, oe, ue und ss geschrieben, alles klein. Die
+Namenslisten umfassen mindestens 400 Vornamen und 600 Nachnamen, damit auch
+hunderte Adressen selten gleich ausfallen. Eine Adresse, die auf der Domain schon
+als Alias (auch gesperrt) oder als reservierte Adresse existiert, wird neu
+gewürfelt. Gewürfelt wird mit einem kryptografisch sicheren Zufallsgenerator.
+Testadressen zählen zur Grenze von 1.000 Aliasen je Domain, nicht zur Grenze für
+neue Aliase je Tag.
+
+Zugangsdaten: Abweichend von Abschnitt 15.2 ist das Passwort einer Testadresse eine
+Passphrase aus fünf Wörtern der deutschen Wortliste des Herausgebers
+(`german_words.shortlist.wordlist`, 7.776 Wörter, etwa 64 Bit), mit Bindestrichen
+verbunden und kryptografisch sicher gewürfelt; die Wortliste ist fest im Programm
+enthalten. Gespeichert wird nur der Prüfwert nach Abschnitt 15.2. Sonst gelten für
+Testadressen alle Regeln eines Alias-Postfachs (Absenderregeln, Kontingent,
+Versandgrenze, Ratenbegrenzung, Benachrichtigungen).
+
+Zugangsliste: Nach dem Anlegen zeigt die Oberfläche genau einmal eine übersichtliche
+druckbare Liste (eigenes Druck-Stylesheet, auch als PDF über den Druckdialog des
+Browsers speicherbar): je Adresse ein Abschnitt mit Adresse, Passwort, Anmeldename,
+den Servereinstellungen aus Abschnitt 15.2, dem Hinweis auf die automatische
+Einrichtung in Thunderbird und der Zeile „Gültig bis einschließlich TT.MM.JJJJ;
+danach werden Adresse und alle Mails gelöscht.“ Jeder Abschnitt passt auf einen
+ausschneidbaren Zettel; ein Abschnitt wird nicht über einen Seitenumbruch geteilt.
+Die Passwörter werden danach nicht mehr angezeigt. „Zugangsdaten des Blocks neu
+erzeugen“ verlangt eine frische Bestätigung, ersetzt alle Passwörter des Blocks
+atomar, beendet bestehende Sitzungen und zeigt eine neue Liste.
+
+Anzeige: In Alias- und Postfachübersicht erscheint ein Block nicht als einzelne
+Adressen, sondern als eine geschlossene Zeile mit Name, Domain, Anzahl, Erstellung,
+Ablaufdatum, Status und den Blocksummen von Belegung, Kontingent, angenommenen und
+versendeten Mails. Die Detailseite des Blocks listet nur die Adressen (ohne
+Passwörter) und bietet Aktionen ausschließlich für den ganzen Block: Ablaufdatum
+ändern (in denselben Grenzen), Zugangsdaten neu erzeugen und sofort löschen.
+
+Ablauf und Löschung: Mit Beginn des Tages nach dem Ablaufdatum (00:00 Uhr
+Europe/Berlin) sind Anmeldung und Versand gesperrt, und eingehende Mails werden wie
+an gesperrte Aliase behandelt; spätestens im nächsten stündlichen Bereinigungslauf
+werden alle Postfächer des Blocks mit allen Mails, ihre Zugangsdaten und Zähler
+gelöscht. Sofortiges Löschen verlangt eine frische Bestätigung und nennt die Zahl
+der gespeicherten Mails. Nach der Löschung bleiben die Adressen als gesperrte Aliase
+bestehen (Abschnitt 15.1), damit Mails an sie nicht im Catchall landen; der Block
+erscheint als „abgelaufen“ mit der Zahl seiner gesperrten Aliase. „Gesperrte Aliase
+endgültig entfernen“ verlangt eine frische Bestätigung und erklärt, dass Mails an
+diese Adressen danach wieder vom Catchall angenommen werden. Ein Block mit
+Ablaufdatum in der Vergangenheit kann nicht verlängert werden. Anlage, Ablauf und
+Löschung eines Blocks erzeugen Ereignisse ohne Adressen.
+
 ## 16. Adminpanel, Überwachung und Reputationsprüfung
 
 ### 16.1 Anzeige und Kennzahlen
@@ -2227,7 +2315,10 @@ Auswahl pro Komponente; eine ausgewählte Komponente enthält die für konsisten
 Wiederherstellung nötigen Konfigurationen, Datenbanken, Daten und Dienstgeheimnisse.
 Nextcloud einschließlich großer Dateien kann vollständig abgewählt werden. Die
 Komponente Mail umfasst Domains, Aliase, Postfächer mit allen gespeicherten Mails,
-Prüfwerte der Postfachzugangsdaten, DKIM-Schlüssel und Absenderzuordnungen.
+Prüfwerte der Postfachzugangsdaten, DKIM-Schlüssel, Absenderzuordnungen und
+Testadressen-Blöcke mit ihrem Ablaufdatum; ist ein Block bei der Wiederherstellung
+abgelaufen, werden seine Postfächer sofort gelöscht und seine Adressen gesperrt
+(Abschnitt 15.7).
 Eine Sicherung ohne Nextcloud darf nicht als vollständige Sicherung der Nextcloud
 mit Konten und Dateien bezeichnet werden. Ausschlüsse stehen sichtbar im Manifest.
 
@@ -2861,7 +2952,7 @@ fragt er auch innerhalb einer Stufe gezielt beim Herausgeber nach.
 | S5 – Etherpad | Öffentlicher Editor und Startseite, Erklärungstext, Fristplugin mit 24-Stunden-Frist für unbearbeitete Pads, Sperren/Löschen durch den Admin, Abwahl mit Löschung, Zähler, Limits | Gleichzeitige Bearbeitung; Monats-/Sommerzeit-/Ablauftests; abgelaufene und gesperrte offene Pads gesperrt; vollständige Revisionenbereinigung und Backupintegration |
 | S6 – WireGuard und DNS | Geräte, Schlüssel, Ablauf/Widerruf, voller Dual-Stack-Tunnel, Blocklisten/DoH/Cache, Statistik und Anleitungen | Kein offener Resolver; Spoofing/Peerzugriff gesperrt; Listenfehler behalten Altstand; DNS-Fallback und Statistikformeln; Datenhaltung/Restart/Ablauf geprüft |
 | S7 – Tor-Modus | Isolierter per-Peer-Torpfad mit geschlossenem Fehlerverhalten | Paketbeobachtung beweist keine direkten Nutzdaten-/DNS-/IPv6-Wege bei allen Ausfall- und Umschalttests; normale Peers bleiben funktionsfähig |
-| S8 – Mailserver | Verifizierte Domains, abschaltbares Catchall, manuelle und beim Versand angelegte Aliase, Sammelpostfach und Alias-Postfächer mit IMAP und Submission, Absenderregeln und Absenderkorrektur, Kontingente und Versandgrenzen, Basisprüfung gegen Spam, Port-25-Nachweis mit Prüfadresse, Sperren, Summen, TLS und Queuegrenzen; erste Cloud-VMs | Kontrollierte Gegenstellen und echter externer Mailanbieter; keine Spoof-/Open-Relay-Wege; Absenderkorrektur und 90-Tage-Ablauf, gemischte Empfänger, Kontingent-/Queue-/TLS-Fehler, Spamprüfung, richtige Zählung und Backup-/Restoreadapter |
+| S8 – Mailserver | Verifizierte Domains, abschaltbares Catchall, manuelle und beim Versand angelegte Aliase, Sammelpostfach und Alias-Postfächer mit IMAP und Submission, Absenderregeln und Absenderkorrektur, Kontingente und Versandgrenzen, Basisprüfung gegen Spam, Port-25-Nachweis mit Prüfadresse, Sperren, Summen, TLS und Queuegrenzen, Testadressen-Blöcke, Autoconfig für Thunderbird und Anleitung für Mailprogramme; erste Cloud-VMs | Kontrollierte Gegenstellen und echter externer Mailanbieter; keine Spoof-/Open-Relay-Wege; Absenderkorrektur und 90-Tage-Ablauf, gemischte Empfänger, Kontingent-/Queue-/TLS-Fehler, Spamprüfung, richtige Zählung und Backup-/Restoreadapter |
 | S9 – Gesamtprodukt v0.1 | Vollständiger Backup-/Restoreweg, Installer mit zwingender Vorprüfung, sämtliche U1- und U2-Updatewege, Last-/Ausfallabnahme und kopierbarer Veröffentlichungsablauf | Frischer Restore, signierter Gesamtupdatepfad mit Testbuilds, 24-Stunden-Referenzlast auf der Standardreferenz (ungefähr 2 vCPU/4 GB/40 GB) und Nachweis der 2-GB-Auswahl; alle Muss-Tests, Dokumentation und geprüfte Signier-/GitHub-Befehle für v0.1 vollständig; echt signierte v0.1 vor Veröffentlichung aus lokalen Dateien auf frischer VM abgenommen |
 
 Lesezuordnung je Stufe (zusätzlich immer Abschnitt 0 und die jeweils betroffenen
@@ -2938,6 +3029,8 @@ der Herausgeber die vorbereiteten Befehle selbst aus und meldet die Ausgabe zur�
 | T34 | unbound löst rekursiv mit DNSSEC-Validierung, nur über Loopback, ohne Querylog; manipulierte DNSSEC-Antwort abgelehnt; Ausfall führt zu Fehlern ohne Ausweichen auf fremde Resolver; DNS-Filter der Peers nutzt unbound nicht; chrony synchronisiert nur über NTS, unauthentisiertes NTP und gefälschte Zeitquelle werden nicht übernommen |
 | T35 | account-reset für admin, mail, vpn und nextcloud-hausmeister nur als Root interaktiv mit Bestätigung; altes Passwort, TOTP, Codes und Sitzungen ungültig, Erstwechsel (admin, mail, vpn) und TOTP-Einrichtung (alle Zugänge) erzwungen, Ereignis und Benachrichtigung erzeugt; kein Web-, API- oder Brokerweg; diagnose streamt nur an Root, speichert nichts, endet spätestens nach 60 Minuten und wird im Panel angezeigt |
 | T36 | Lückenabgleich mit osv.dev überträgt nur Ökosystem, Name und Version; Treffer, Nichttreffer, Zeitüberschreitung und Fehlerantwort getrennt; Fehler nie als Entwarnung; Fund erzeugt Handlungsbedarf und Benachrichtigung; abgeschalteter Abgleich zeigt „nicht geprüft“ |
+| T37 | Testadressen-Block mit 1 und 50 Adressen: Adressen aus den Namenslisten in allen Schreibweisen, keine Kollision mit bestehenden, gesperrten oder reservierten Adressen (auch bei mehreren hundert erzeugten Adressen), Passphrasen aus fünf Wörtern der eingebauten Wortliste; Kontingentsumme gegen den Plattenplan geprüft; Liste genau einmal angezeigt, druckbar mit Ablaufdatum unter jeder Adresse; Anmeldung und Versand per IMAP/Submission bis zum Ablaufdatum, ab 00:00 Uhr des Folgetags gesperrt, danach Postfächer samt Mails gelöscht und Adressen als gesperrte Aliase (Mails nicht im Catchall, keine Sperr-Bounces); Sommerzeitwechsel am Ablaufdatum; Blockanzeige mit Summen statt Einzeladressen; Neuerzeugung, Sofortlöschung und Entfernen der gesperrten Aliase nur mit frischer Bestätigung; Sicherung und Wiederherstellung mit Ablaufdatum |
+| T38 | Thunderbird (aktuelles ESR) richtet ein Postfach der Hauptdomain und einer weiteren Domain mit eingetragenem autoconfig-Namen allein aus Adresse und Passwort ein (IMAP 993 und SMTP 465 mit SSL/TLS); ohne autoconfig-Eintrag führt die manuelle Anleitung aus README und Mailoberfläche zum Ziel; Autoconfig-Antwort für alle Adressen gleich, `emailaddress` nicht protokolliert; Zertifikat für autoconfig.DOMAIN erst nach bestandener DNS-Prüfung |
 
 Datenschutztests können nur die untersuchten Pfade und Versionen nachweisen;
 zusätzlich sind Konfiguration und Datenmodell zu prüfen. Ein einfaches Suchen nach
