@@ -61,6 +61,9 @@ type Options struct {
 	IPv4            string
 	IPv6            string
 	NoEtherpad      bool
+	// MitEtherpad wählt ein früher abgewähltes Etherpad wieder (SPEC.md 3.3.1);
+	// die Vorprüfung prüft dann auch pad. erneut.
+	MitEtherpad bool
 	NoDNSFilter     bool
 	NoTor           bool
 	SSHPort         int
@@ -245,7 +248,11 @@ func (in *installer) resolveInputs() int {
 		if o.Contact == "" {
 			o.Contact = si.Contact
 		}
-		o.NoEtherpad = o.NoEtherpad || !si.Etherpad
+		o.NoEtherpad = o.NoEtherpad || (!si.Etherpad && !o.MitEtherpad)
+		if o.NoEtherpad && si.Etherpad {
+			fmt.Fprintln(in.out, "Etherpad wird im Adminbereich unter „Etherpad“ abgewählt (mit Löschung aller Pads), nicht über --ohne-etherpad.")
+			return ExitUsage
+		}
 		o.NoDNSFilter = o.NoDNSFilter || !si.DNSFilter
 		o.NoTor = o.NoTor || !si.Tor
 		if o.ReleaseDir == "" && s.Version != "" {

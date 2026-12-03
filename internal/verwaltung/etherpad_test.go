@@ -59,4 +59,17 @@ func TestEtherpadSeite(t *testing.T) {
 	if w := c.do("POST", "/etherpad/aktion", v); w.Code != 400 {
 		t.Errorf("unbekannte Aktion: %d", w.Code)
 	}
+	// Abwahl: ohne Häkchen kein Job, mit Häkchen (noch frisch) Job gestartet.
+	u.br.daten["job.starten"] = map[string]any{"id": 9}
+	wantRedirect(t, c.do("POST", "/etherpad/abwaehlen", url.Values{"csrf": {c.csrf("/etherpad")}}), "/etherpad")
+	if op := u.br.ops[len(u.br.ops)-1]; op == "job.starten" {
+		t.Fatal("Abwahl ohne Häkchen gestartet")
+	}
+	wantRedirect(t, c.do("POST", "/etherpad/abwaehlen", url.Values{"csrf": {c.csrf("/etherpad")}, "verstanden": {"ja"}}), "/etherpad")
+	if op := u.br.ops[len(u.br.ops)-1]; op != "job.starten" {
+		t.Errorf("letzte Brokeroperation %s", op)
+	}
+	if a := u.br.args[len(u.br.args)-1].(map[string]string); a["art"] != "etherpad-abwahl" {
+		t.Errorf("Jobart %v", a)
+	}
 }

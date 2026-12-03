@@ -23,6 +23,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/broker"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/ereignis"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/labor"
@@ -225,6 +226,8 @@ func ausfuehren(ctx context.Context, l *laufzeit, j job.Job) bool {
 		abschluss(lueckenabgleichAusfuehren(jctx, l, j))
 	case "sicherung-klein":
 		abschluss(sicherungAusfuehren(jctx, l, j))
+	case "etherpad-abwahl":
+		abschluss(etherpadAbwahlAusfuehren(jctx, l, j))
 	default:
 		abschluss(job.Failed, "JOB_ART_UNBEKANNT", "")
 	}
@@ -510,4 +513,30 @@ func diagnoseCmd(args []string, stdout, stderr io.Writer) int {
 	io.Copy(stdout, rd)
 	fmt.Fprintln(stdout, "\nLive-Diagnose beendet.")
 	return 0
+}
+
+// etherpadAbwahlAusfuehren löscht alle Pads aus dem Livebestand, bevor der
+// Dienst stoppt, und entfernt Etherpad aus der Konfiguration (SPEC.md 3.3.1).
+func etherpadAbwahlAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (string, string, string) {
+	schritt := func(i int) { l.js.Fortschritt(ctx, j.ID, i, 0) }
+	schritt(0)
+	st, err := install.LoadState()
+	if err != nil || st == nil || !st.Inputs.Etherpad {
+		return job.Failed, "ETHERPAD_NICHT_GEWAEHLT", ""
+	}
+	if etherpad.Installiert() {
+		c, err := etherpad.NeuerClient()
+		if err != nil {
+			return job.Failed, "ETHERPAD_NICHT_ERREICHBAR", ""
+		}
+		if _, err := c.AlleLoeschen(ctx); err != nil {
+			// Ohne bestätigte Löschung wird nichts weiter abgebaut.
+			return job.Failed, "ETHERPAD_NICHT_ERREICHBAR", ""
+		}
+	}
+	if err := install.EtherpadAbwaehlen(ctx, schritt); err != nil {
+		return job.Failed, "ETHERPAD_ABWAHL_FEHLER", ""
+	}
+	l.ev.Record(ctx, "ETHERPAD_ABGEWAEHLT", "etherpad")
+	return job.Succeeded, "", ""
 }

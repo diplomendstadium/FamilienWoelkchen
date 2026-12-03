@@ -201,4 +201,5 @@ func init() {
 		}}
 	operations["etherpad.pad"] = operation{allowed: []string{"root", "fw-admin"}, run: epPad}
 	operations["etherpad.aktion"] = operation{allowed: []string{"root", "fw-admin"}, run: epAktion}
+	adminJobs["etherpad-abwahl"] = true
 }

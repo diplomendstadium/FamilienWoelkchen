@@ -166,6 +166,32 @@ func (s *Server) padSuchen(ctx context.Context, name string) (*epTreffer, bool) 
 	return t, false
 }
 
+// etherpadAbwaehlen startet die Abwahl als Job (SPEC.md 3.3.1): alle Pads
+// werden aus dem Livebestand gelöscht, bevor der Dienst stoppt. Verlangt eine
+// frische Bestätigung und das ausdrückliche Häkchen.
+func (s *Server) etherpadAbwaehlen(w http.ResponseWriter, r *http.Request) {
+	ss, f, ok := s.adminPost(w, r, "verstanden")
+	if !ok {
+		return
+	}
+	if f["verstanden"] != "ja" {
+		ss.Hinweis = "Bitte bestätigen, dass alle Pads gelöscht werden."
+		redirect(w, r, "/etherpad")
+		return
+	}
+	if !s.frisch(ss) {
+		ss.Hinweis = "Bitte zuerst mit Passwort und Code bestätigen; danach die Abwahl erneut auslösen."
+		redirect(w, r, "/bestaetigen")
+		return
+	}
+	if _, ok := s.brokerOK(r.Context(), "job.starten", map[string]string{"art": "etherpad-abwahl"}); !ok {
+		ss.Hinweis = "Die Abwahl konnte nicht gestartet werden."
+	} else {
+		ss.Hinweis = "Die Abwahl läuft: Alle Pads werden gelöscht, danach wird Etherpad gestoppt und pad. nicht mehr ausgeliefert. Den Fortschritt zeigt die Übersicht."
+	}
+	redirect(w, r, "/etherpad")
+}
+
 // etherpadAktion sperrt, entsperrt oder löscht ein Pad; verlangt eine
 // frische Bestätigung (SPEC.md 7.4, 11.4).
 func (s *Server) etherpadAktion(w http.ResponseWriter, r *http.Request) {

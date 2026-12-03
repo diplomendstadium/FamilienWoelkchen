@@ -35,6 +35,15 @@
 <p class="leise">Sperren macht das Pad sofort unzugänglich, auch für offene Editoren; der Inhalt bleibt bis zum Entsperren oder zum Fristablauf erhalten. Löschen entfernt Inhalt, Revisionen und Zähler sofort; vorhandene Sicherungen behalten das Pad bis zu ihrem Ablauf. Beides verlangt eine frische Bestätigung.</p>
 </div>{{end}}
 
+{{if not .NichtErreichbar}}<div class="karte">
+<h2>Etherpad abwählen</h2>
+<p>Abwählen spart Arbeitsspeicher. Dabei werden <strong>alle {{.Pads}} Pads</strong> samt Revisionen, Autorenbezügen und Zählern endgültig aus dem laufenden Bestand gelöscht; danach wird Etherpad gestoppt und <code>pad.</code> nicht mehr ausgeliefert. Erstelle vorher eine Sicherung, wenn du die Pads behalten willst. Wieder wählen geht als root auf dem Server mit <code>sudo familienwoelkchen install --mit-etherpad</code>; es beginnt mit leerem Bestand.</p>
+<form method="post" action="/etherpad/abwaehlen"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+<label><input type="checkbox" name="verstanden" value="ja" required> Ich habe verstanden, dass alle Pads gelöscht werden.</label>
+<button class="gefahr" type="submit">Etherpad abwählen</button>
+</form>
+</div>{{end}}
+
 <div class="karte">
 <h2>Gut zu wissen</h2>
 <ul>

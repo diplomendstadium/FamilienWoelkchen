@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/labor"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/manifest"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
@@ -100,6 +101,7 @@ func (in *installer) stepEtherpad(ctx context.Context) error {
 			return failStep(ExitStep, "Etherpad-Bündel nicht entpackbar: "+err.Error(), "Den Aufruf wiederholen; bleibt der Fehler, ist die Freigabe beschädigt.")
 		}
 	}
+	vorher, _ := os.Readlink(etherpad.CodeLink)
 	tmp := etherpad.CodeLink + ".neu"
 	os.Remove(tmp)
 	if err := os.Symlink(code, tmp); err != nil {
@@ -107,6 +109,17 @@ func (in *installer) stepEtherpad(ctx context.Context) error {
 	}
 	if err := os.Rename(tmp, etherpad.CodeLink); err != nil {
 		return err
+	}
+	// Nur aktuelle und vorherige Fassung behalten (Rücknahme eines Updates);
+	// ältere Bündel belegen sonst je etwa 260 MB.
+	if ents, err := os.ReadDir(etherpad.CodeRoot); err == nil {
+		for _, e := range ents {
+			p := filepath.Join(etherpad.CodeRoot, e.Name())
+			if !e.IsDir() || p == code || p == vorher || strings.HasSuffix(e.Name(), ".neu") {
+				continue
+			}
+			os.RemoveAll(p)
+		}
 	}
 
 	in.disp.Activity("Etherpad-Datenvolume anlegen")
@@ -327,4 +340,68 @@ func writePadStart(domain string) (bool, error) {
 		geaendert = geaendert || ch
 	}
 	return geaendert, nil
+}
+
+// EtherpadAbwaehlen entfernt Etherpad aus der laufenden Installation
+// (SPEC.md 3.3.1), ausgeführt vom Root-Jobdienst nach frischer Bestätigung im
+// Adminbereich. Die Pads hat der Aufrufer vorher über das Plugin gelöscht.
+// Danach: Dienst und Volume weg (die Volumedatei wird gelöscht, damit keine
+// Reste gelöschter Pads bleiben), Installationszustand ohne Etherpad,
+// Caddyfile und Startseite ohne pad.; Reaktivieren mit „install --mit-etherpad“.
+func EtherpadAbwaehlen(ctx context.Context, schritt func(int)) error {
+	st, err := LoadState()
+	if err != nil || st == nil {
+		return errors.New("Installationszustand nicht lesbar")
+	}
+	// Testbuild: Laborprofil wie im Installer, sonst zeigte das Caddyfile auf
+	// die echte Zertifizierungsstelle.
+	if labor.Active() == nil && labor.Available {
+		if _, err := os.Stat(LaborFile); err == nil {
+			if err := labor.Load(LaborFile); err != nil {
+				return err
+			}
+		}
+	}
+	schritt(1)
+	lauf := func(args ...string) error {
+		_, err := sysx.Output(ctx, sysx.Cmd{Prog: "systemctl", Args: args, Timeout: 3 * time.Minute})
+		return err
+	}
+	if err := lauf("disable", "--now", etherpad.Unit); err != nil {
+		return err
+	}
+	if err := lauf("disable", "--now", etherpad.MountUnit); err != nil {
+		return err
+	}
+	if etherpad.Daten.Eingehaengt() {
+		return errors.New("Etherpad-Volume ist noch eingehängt")
+	}
+	for _, p := range []string{etherpad.VolumeImage, etherpad.Markierung, etherpad.Settings} {
+		if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	schritt(2)
+	st.Inputs.Etherpad = false
+	if err := st.Save(); err != nil {
+		return err
+	}
+	in := &installer{st: st}
+	cf, err := in.caddyfile(st.HSTS)
+	if err != nil {
+		return err
+	}
+	if _, err := put("/etc/caddy/Caddyfile", cf, 0o644); err != nil {
+		return err
+	}
+	if _, err := sysx.Output(ctx, sysx.Cmd{Prog: "caddy", Args: []string{"validate", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"}, Timeout: time.Minute}); err != nil {
+		return fmt.Errorf("Caddy-Konfiguration ungültig: %w", err)
+	}
+	if err := lauf("reload", "caddy.service"); err != nil {
+		return err
+	}
+	if _, err := writeStartseite(st.Inputs.Domain, false); err != nil {
+		return err
+	}
+	return os.RemoveAll(PadStartDir)
 }
