@@ -32,7 +32,7 @@ var Ausschluesse = []string{
 	"Ereignisse, Metriken, Aufträge und Benachrichtigungsstand",
 	"Release-Schlüssel und Freigabestand (werden nie aus einer Sicherung übernommen)",
 	"Empfängerschlüssel der Sicherung",
-	"Etherpad, Mail und VPN: in dieser Version noch nicht enthalten",
+	"Mail und VPN: in dieser Version noch nicht enthalten",
 }
 
 // SchluesselNextcloud ist die Auswahl „Nextcloud in kleine Sicherungen

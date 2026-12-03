@@ -21,6 +21,7 @@ import (
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/ereignis"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
@@ -43,6 +44,9 @@ const (
 // (SPEC.md 17.1) samt der sichtbaren Ausschlüsse.
 func adapterListe(l *laufzeit) ([]sicherung.Adapter, []string) {
 	a := []sicherung.Adapter{sicherung.Betrieb{DB: l.db}}
+	if etherpad.Installiert() {
+		a = append(a, etherpad.Adapter{})
+	}
 	switch {
 	case !nextcloud.Installiert():
 	case betriebdb.Einstellung(context.Background(), l.db, sicherung.SchluesselNextcloud, "an") == "an":
@@ -55,7 +59,7 @@ func adapterListe(l *laufzeit) ([]sicherung.Adapter, []string) {
 
 // adapterAlle sind alle Komponenten, die diese Version wiederherstellen kann.
 func adapterAlle(l *laufzeit) []sicherung.Adapter {
-	return []sicherung.Adapter{sicherung.Betrieb{DB: l.db}, nextcloud.Adapter{}}
+	return []sicherung.Adapter{sicherung.Betrieb{DB: l.db}, nextcloud.Adapter{}, etherpad.Adapter{}}
 }
 
 func sicherungAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (string, string, string) {

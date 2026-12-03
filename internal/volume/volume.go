@@ -187,3 +187,6 @@ func (v Volume) Eingehaengt() bool {
 	}
 	return a.Dev != b.Dev
 }
+
+// Belegung liest Größe und belegte Blöcke der Volumedatei.
+func (v Volume) Belegung() (Belegung, error) { return LeseBelegung(v.Image) }
