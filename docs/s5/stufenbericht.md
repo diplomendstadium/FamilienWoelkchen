@@ -60,3 +60,63 @@ keine Freigabe.
 10. Nur-Lesen-Links `/p/r.…` wurden von der Namensprüfung über HTTP abgewiesen.
 11. Etherpad 3 verlangt an eingefügtem Text das Autorattribut der Sitzung (betraf nur das
    Prüfskript).
+12. Etherpad parst JSON-Bodies global, bevor das Plugin sie liest; Sperren und Löschen
+   über die interne Schnittstelle scheiterten dadurch (lokal mit Formularkodierung nicht
+   aufgefallen).
+13. Eine veraltete Sperrdatei (etwa nach einem Absturz) blieb bis zum nächsten
+   Stufenwechsel stehen; der Broker gleicht sie jetzt bei jeder Messung ab.
+
+## Abweichungen und Grenzen
+
+- **Sicherung mit kurzer Pause:** Für einen konsistenten Stand stoppt die kleine Sicherung
+  Etherpad für wenige Sekunden (ueberdb puffert Schreibvorgänge). Offene Editoren
+  verbinden sich danach neu.
+- **Wartungscheckpoint:** Die Etherpad-Datenbank ist nicht Teil des U1-Checkpoints
+  (bis 1 GiB, Deckel 512 MiB). Solange eine Freigabe die Etherpad-Version nicht ändert,
+  bleibt das Datenformat gleich; ein Wechsel der Etherpad-Hauptversion braucht in S9
+  einen eigenen Rücknahmeweg (siehe V-S5-4).
+- **Abwahl im Adminbereich, Wiederwahl als Root-Befehl:** Wiederwahl braucht Vorprüfung
+  von `pad.` (DNS, Zertifikat), Paketinstallation und Caddy-Konfiguration und läuft
+  deshalb über `sudo familienwoelkchen install --mit-etherpad` (siehe V-S5-2).
+- **Bereinigungstakt:** Abgelaufene Pads entfernt das Plugin alle 5 Minuten und beim
+  Zugriff sofort, also deutlich innerhalb der zulässigen Stunde.
+- **`search-insights`** (MIT, Algolia) ist als Abhängigkeit der gesperrten
+  API-Dokumentation im Bündel, zur Laufzeit aber nicht erreichbar.
+- **IP-Ratenbegrenzung** gilt nur für Neuanlagen und das Öffnen der Padseite; die
+  Änderungsrate je Verbindung begrenzt Etherpad selbst (`commitRateLimiting`).
+- **AppArmor-Profile** für die eigenen Dienste stehen weiter aus.
+
+## Vorschläge (brauchen Zustimmung)
+
+- **V-S5-1 Releaseablauf mit Etherpad-Bündel (SPEC.md 18.1, 26.2).** Vor `prepare`
+  baut der Herausgeber das Bündel mit `tools/release etherpad --output DATEI` (Node.js 26,
+  Netz zu GitHub und npm); `prepare` erhält `--etherpad DATEI` und prüft es gegen den
+  Pin `release/etherpad.json` im Commit. Optionen: **A** so in 26.2 aufnehmen (der
+  Pin wird mit `--pin-aktualisieren` gesetzt und committet, jeder kann nachbauen und
+  vergleichen); **B** Bündel in CI bauen lassen. **Empfehlung: A.**
+- **V-S5-2 Wiederwahl über Root-Befehl (SPEC.md 3.3.1).** Abwahl im Adminbereich wie
+  vorgesehen; Wiederwahl mit `install --mit-etherpad`, weil sie Vorprüfung, Pakete und
+  Caddy braucht. Optionen: **A** so festschreiben; **B** Wiederwahl auch im Adminbereich
+  als Job mit Vorprüfung. **Empfehlung: A.**
+- **V-S5-3 Konkrete Etherpad-Werte in SPEC.md 11 aufnehmen:** Padnamen `a-z0-9_-`,
+  1 bis 50 Zeichen, Großschreibung wird umgeleitet; Nur-Lesen-Links `r.…`;
+  Bereinigung alle 5 Minuten und beim Zugriff; Volume 1 GiB mit „keine neuen Pads“
+  unter 15 % und Schreibsperre unter 5 % frei; Plattenstufen D2 keine neuen Pads,
+  D3 Schreibsperre mit Trennung, D4 Stopp (503). **Empfehlung: aufnehmen.**
+- **V-S5-4 Rücknahme bei Wechsel der Etherpad-Version (SPEC.md 17.4, 18.2).**
+  Optionen: **A** Freigaben mit neuer Etherpad-Hauptversion sichern die
+  Etherpad-Datenbank vor dem Update in einen eigenen Checkpoint bis 1 GiB (zusätzlich
+  zum 512-MiB-Deckel, gegen den Plattenplan reserviert); **B** Etherpad-Wechsel nur mit
+  bewusster Bestätigung im Adminbereich nach einer kleinen Sicherung. **Empfehlung: A**,
+  Umsetzung mit dem Gesamtupdatepfad in S9.
+- **V-S5-5 Kurze Pause bei der Sicherung (SPEC.md 17.1)** als zulässige, angezeigte
+  Unterbrechung für Etherpad festschreiben. **Empfehlung: aufnehmen.**
+
+## Plan für S6 – WireGuard und DNS
+
+Laut SPEC.md 22.2: Geräteverwaltung mit Schlüsseln, Ablauf und Widerruf, voller
+Dual-Stack-Tunnel, Blocklisten, DoH und Cache, Statistik ohne Querylogs und Anleitungen;
+Abnahme mit offenem-Resolver-Test, Spoofing- und Peerzugriffssperren, Listenfehlern mit
+Altstand, DNS-Fallback, Statistikformeln sowie Datenhaltung, Neustart und Ablauf. Dazu
+aus S3: Plattenstufen und Sicherungsadapter für VPN und DNS, VPN-Oberfläche auf
+`vpn.`, Lückenabgleich der neuen Bestandteile.
