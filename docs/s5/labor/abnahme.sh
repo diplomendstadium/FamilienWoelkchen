@@ -131,16 +131,10 @@ c.execute('update store set value=? where key=?',(json.dumps(m),'fw:meta:$P1'));
 ep_start
 # Ein Editor tritt nur bei (keine Änderung, Frist bleibt kurz) und muss beim
 # nächsten Bereinigungslauf (alle 5 Minuten) getrennt werden.
-innen "cd /opt/familienwoelkchen-etherpad/aktuell/src && NODE_EXTRA_CA_CERTS=/home/labor/pebble.pem timeout 600 node --require tsx/cjs -e \"
-const {io}=require(require('path').join(process.cwd(),'..','node_modules','.pnpm',require('fs').readdirSync('../node_modules/.pnpm').find(d=>d.startsWith('socket.io-client@')),'node_modules','socket.io-client'));
-const s=io('https://pad.familie.test/',{transports:['websocket'],query:{padId:'$P1'},reconnection:false});
-s.on('connect',()=>s.emit('message',{component:'pad',type:'CLIENT_READY',padId:'$P1',sessionID:null,token:'t.abc0123456789abcdef'}));
-const t0=Date.now();let bereit=false;
-s.on('message',m=>{if(m.type==='CLIENT_VARS'){bereit=true;console.log('BEREIT')} if(m.disconnect){console.log('GETRENNT '+m.disconnect+' nach '+Math.round((Date.now()-t0)/1000)+' s');process.exit(0)}});
-s.on('disconnect',()=>{console.log('GETRENNT socket nach '+Math.round((Date.now()-t0)/1000)+' s');process.exit(0)});
-\"" > "$tmp/o2" 2>&1; cat "$tmp/o2" | sed 's/^/  /'
+pad beobachten "$P1" 600 > "$tmp/o2" 2>&1; cat "$tmp/o2" | sed 's/^/  /'
+sleep 3 # Schreibpuffer von ueberdb
 db "print(c.execute('select count(*) from store where key like ?',('pad:$P1%',)).fetchone()[0])" > "$tmp/a2"
-pruef $(grep -q BEREIT "$tmp/o2" && grep -q GETRENNT "$tmp/o2" && grep -qx 0 "$tmp/a2"; echo $?) "Frist läuft zur Laufzeit ab: offener Nur-Lese-Editor getrennt, Pad spätestens im nächsten Bereinigungslauf entfernt"
+pruef $(grep -q BEREIT "$tmp/o2" && grep -q "GETRENNT [a-zA-Z]" "$tmp/o2" && ! grep -q "GETRENNT nein" "$tmp/o2" && grep -qx 0 "$tmp/a2"; echo $?) "Frist läuft zur Laufzeit ab: offener Nur-Lese-Editor getrennt, Pad spätestens im nächsten Bereinigungslauf entfernt"
 pad oeffnen "$P1" offen > "$tmp/o3"
 pruef $? "abgelaufener Name wird bei erneutem Aufruf neu angelegt"
 
@@ -176,20 +170,10 @@ pad oeffnen top-a offen | grep -v ^Fehler | sed 's/^/  /'
 br etherpad.pad '{"name":"https://pad.familie.test/p/Top-A"}' | feld "d['existiert']" > "$tmp/su"
 pruef $(grep -qx True "$tmp/su"; echo $?) "Suche nach Link findet das Pad"
 br etherpad.aktion '{"aktion":"loeschen","name":"top-a"}' > /dev/null
+sleep 3
 db "print(c.execute('select count(*) from store where key like ? or key like ? or key=?',('pad:top-a%','fw:%:top-a','pad2readonly:top-a')).fetchone()[0])" > "$tmp/l"
 pruef $(grep -qx 0 "$tmp/l"; echo $?) "Löschen entfernt Inhalt, Revisionen, Readonly-Zuordnung, Metadaten und Zähler"
 offen > "$tmp/ev"; pruef $(grep -q ETHERPAD_PAD_GESPERRT "$tmp/ev" && grep -q ETHERPAD_PAD_GELOESCHT "$tmp/ev"; echo $?) "Sperren und Löschen erzeugen Ereignisse"
-
-echo "== Plattenschutz über die Sperrdatei"
-innen 'echo keine-neuen | sudo tee /var/lib/familienwoelkchen-etherpad/sperre >/dev/null'; sleep 7
-pad anlegen 1 > "$tmp/k1"; pad oeffnen top-b offen > /dev/null; r=$?
-pruef $(grep -q "ANGELEGT 0 von 1" "$tmp/k1" && [ $r = 0 ]; echo $?) "keine-neuen (D2): neue Pads abgelehnt, bestehende offen"
-pad offen top-b 60 > "$tmp/o5" 2>&1 &
-op=$!; warte 30 "grep -q BEREIT $tmp/o5"
-innen 'echo schreibsperre | sudo tee /var/lib/familienwoelkchen-etherpad/sperre >/dev/null'
-wait $op
-pruef $(grep -q "^OK.*getrennt" "$tmp/o5"; echo $?) "schreibsperre (D3): offene Editoren getrennt"
-innen 'echo offen | sudo tee /var/lib/familienwoelkchen-etherpad/sperre >/dev/null'; sleep 7
 
 echo "== Plattenstufen über den Broker"
 innen 'sudo install -d -o nobody -m 0700 /var/lib/fw-labor-fuell'
@@ -197,9 +181,16 @@ frei=$(innen "df -B1 --output=avail /var/lib | tail -1" | tr -d ' ')
 innen "sudo -u nobody fallocate -l $((frei - 3300*1024*1024)) /var/lib/fw-labor-fuell/a"
 warte 90 "\"$V\" ssh $z 'cat /var/lib/familienwoelkchen-etherpad/sperre' | grep -qx keine-neuen"
 pruef $? "D2: Broker sperrt neue Pads ($(innen cat /var/lib/familienwoelkchen-etherpad/sperre))"
+sleep 7
+pad anlegen 1 > "$tmp/k1"; pad oeffnen top-b offen > /dev/null; r=$?
+pruef $(grep -q "ANGELEGT 0 von 1" "$tmp/k1" && [ $r = 0 ]; echo $?) "D2: neue Pads abgelehnt, bestehende offen"
+pad offen top-b 150 > "$tmp/o5" 2>&1 &
+op=$!; warte 30 "grep -q BEREIT $tmp/o5"
 innen "sudo -u nobody fallocate -l $((600*1024*1024)) /var/lib/fw-labor-fuell/b"
 warte 90 "\"$V\" ssh $z 'cat /var/lib/familienwoelkchen-etherpad/sperre' | grep -qx schreibsperre"
 pruef $? "D3: Broker sperrt die Bearbeitung"
+wait $op
+pruef $(grep -q "^OK.*getrennt" "$tmp/o5"; echo $?) "D3: offene Editoren getrennt"
 innen "sudo -u nobody fallocate -l $((1200*1024*1024)) /var/lib/fw-labor-fuell/c"
 warte 90 "\"$V\" ssh $z 'systemctl is-active familienwoelkchen-etherpad' | grep -qx inactive"
 r=$(url https://pad.familie.test/p/top-b | cut -d' ' -f1)

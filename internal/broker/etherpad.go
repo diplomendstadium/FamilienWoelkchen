@@ -35,13 +35,21 @@ func epStufe(s platte.Stufe) etherpad.Stufe {
 }
 
 func epAnwenden(ctx context.Context, alt, neu platte.Stufe) {
-	if !etherpad.Installiert() || epStufe(alt) == epStufe(neu) {
+	// Auch bei gleicher Stufe (Brokerstart): Maßnahmen erneut herstellen.
+	if !etherpad.Installiert() {
 		return
 	}
 	if err := EtherpadSteuerung.Anwenden(ctx, epStufe(alt), epStufe(neu)); err != nil {
 		if st, e := events(); e == nil {
 			st.RecordParam(ctx, "DIENST_AUSGEFALLEN", "system", "etherpad")
 		}
+	}
+}
+
+// epAbgleichen hält die Sperrdatei bei jeder Messung im Sollzustand.
+func epAbgleichen(s platte.Stufe) {
+	if etherpad.Installiert() {
+		EtherpadSteuerung.SperreAbgleichen(epStufe(s))
 	}
 }
 

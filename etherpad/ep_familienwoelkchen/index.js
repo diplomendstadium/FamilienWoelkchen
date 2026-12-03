@@ -315,6 +315,10 @@ const schluesselOk = (req) => {
 };
 
 const jsonBody = (req) => new Promise((resolve, reject) => {
+  // Etherpad parst JSON-Bodies teils schon global (express.json); dann ist der
+  // Datenstrom verbraucht (S5-Laborbefund).
+  if (req.body != null && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) return resolve(req.body);
+  if (req.readableEnded) return resolve({});
   let s = '';
   req.setEncoding('utf8');
   req.on('data', (c) => {

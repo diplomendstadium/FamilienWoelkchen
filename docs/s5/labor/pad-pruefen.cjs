@@ -157,6 +157,23 @@ const phaseOffen = async (pad, sekunden) => {
   a.s.close();
 };
 
+// beobachten NAME SEKUNDEN: nur beitreten (keine Änderung) und melden, ob und
+// wann der Server den Editor trennt.
+const phaseBeobachten = async (pad, sekunden) => {
+  const a = await beitreten(pad);
+  if (a.m.type !== 'CLIENT_VARS') {
+    pruef(false, `Editor für ${pad} geöffnet`);
+    return;
+  }
+  const A = new Editor(a.s, a.m.data);
+  const t0 = Date.now();
+  console.log('BEREIT');
+  while (Date.now() - t0 < sekunden * 1000 && !A.getrennt) await warte(500);
+  console.log(`GETRENNT ${A.getrennt || 'nein'} nach ${Math.round((Date.now() - t0) / 1000)} s`);
+  pruef(A.getrennt != null, `Beobachteter Editor von ${pad} getrennt`);
+  a.s.close();
+};
+
 const phaseOeffnen = async (pad, erwartet) => {
   let ergebnis = 'unbekannt';
   try {
@@ -189,6 +206,7 @@ const phaseAnlegen = async (n) => {
   try {
     if (phase === 'editor') await phaseEditor();
     else if (phase === 'offen') await phaseOffen(arg, Number(arg2 || 60));
+    else if (phase === 'beobachten') await phaseBeobachten(arg, Number(arg2 || 600));
     else if (phase === 'oeffnen') await phaseOeffnen(arg, arg2 || 'abgewiesen');
     else if (phase === 'anlegen') await phaseAnlegen(Number(arg));
     else throw new Error('unbekannte Phase');

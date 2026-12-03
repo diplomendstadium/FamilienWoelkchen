@@ -154,6 +154,7 @@ func plattePruefen(ctx context.Context) (map[string]any, error) {
 		}
 		anwenden(ctx, alt, plAut.Stufe)
 	}
+	epAbgleichen(plAut.Stufe)
 	plMess = m
 	return platteDaten(), nil
 }

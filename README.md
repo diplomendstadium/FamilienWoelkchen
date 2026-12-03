@@ -1,6 +1,6 @@
 # FamilienWölkchen ☁️
 
-Stand: 30. November 2026. Lizenz: [MIT](LICENSE).
+Stand: 3. Dezember 2026. Lizenz: [MIT](LICENSE).
 
 ## Teil 1: Worum geht es?
 

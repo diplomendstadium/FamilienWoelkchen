@@ -1,7 +1,7 @@
 # Abhängigkeiten von FamilienWölkchen
 
-Stand: 30. November 2026. S0 und S1 abgeschlossen; S2 (eigene Verwaltung) umgesetzt
-und in lokalen VMs geprüft, Stufenbericht in [docs/s2/stufenbericht.md](docs/s2/stufenbericht.md).
+Stand: 3. Dezember 2026. S0 bis S4 abgeschlossen; S5 (Etherpad) umgesetzt und in
+lokalen VMs geprüft, Stufenbericht in [docs/s5/stufenbericht.md](docs/s5/stufenbericht.md).
 Diese Liste erfasst jede direkte und transitive Abhängigkeit mit genauer Version,
 Zweck, Herkunft und SPDX-Lizenz (SPEC.md Abschnitt 5.4). Die maschinenlesbare
 Fassung ist die `sbom.json` jeder Freigabe; `release/go-licenses.json` ordnet jedem
@@ -20,7 +20,7 @@ Die Auswahl beruht auf der Recherche in
 | `familienwoelkchen-install.sh` (Startskript) | eigener Code | MIT | umgesetzt |
 | DNS-Filterdienst (eigenes Go-Programm oder Teil des Programmarchivs) | eigener Code, dnsproxy (Apache-2.0), urlfilter (GPL-3.0) | GPL-3.0 für das Programm, das urlfilter einkompiliert | gewählt; Zuschnitt in S6 |
 | Mail-Milter (Absenderkorrektur, DKIM, SPF, DMARC) | eigener Code, go-milter (BSD-2-Clause), go-msgauth (MIT), spf (MIT) | MIT | gewählt |
-| Etherpad-Komponente (gebündelt) | Etherpad 3.3.22 (Apache-2.0) mit 604 npm-Paketversionen, darunter `languages4translatewiki` (GPL-2.0-or-later) | GPL-3.0-or-later für die Komponente als Ganzes | gewählt |
+| Etherpad-Komponente (gebündelt, `familienwoelkchen-vX.Y-etherpad-linux-amd64.tar.gz`) | Etherpad 3.3.22 (Apache-2.0) mit 608 npm-Paketversionen für linux-x64, darunter `languages4translatewiki` (GPL-2.0-or-later), und das eigene Plugin `ep_familienwoelkchen` (MIT) | GPL-3.0-or-later für die Komponente als Ganzes | umgesetzt (S5) |
 
 ## Einkompilierte Go-Module
 
@@ -123,7 +123,7 @@ OSI-anerkannt), rspamd 3.12.1 (Inhaltsfilter), Caddy 2.6.2 und Node.js 20.19
 
 | Komponente | Version | Herkunft | SPDX-Lizenz | Anmerkung |
 |---|---|---|---|---|
-| Etherpad | 3.3.22 | https://github.com/ether/etherpad-lite/tree/v3.3.22 , Abhängigkeiten aus https://registry.npmjs.org/ laut `pnpm-lock.yaml` | Apache-2.0; Komponente als Ganzes GPL-3.0-or-later | 604 produktive Paketversionen mit Version, Lizenz und Integritätswert in [docs/s0/etherpad-3.3.22-npm-lizenzen.json](docs/s0/etherpad-3.3.22-npm-lizenzen.json); Sicherheitsupdates nur über neue Freigaben |
+| Etherpad | 3.3.22 | https://github.com/ether/etherpad-lite/tree/v3.3.22 , Abhängigkeiten aus https://registry.npmjs.org/ laut `pnpm-lock.yaml` | Apache-2.0; Komponente als Ganzes GPL-3.0-or-later | 608 installierte Paketversionen (linux-x64; die S0-Liste [docs/s0/etherpad-3.3.22-npm-lizenzen.json](docs/s0/etherpad-3.3.22-npm-lizenzen.json) enthält alle Plattformvarianten des Lockfiles); neu gegenüber S0 nur `search-insights` 2.17.3 (MIT, Abhängigkeit der gesperrten API-Dokumentation, zur Laufzeit nicht erreichbar). Liste je Freigabe in `familienwoelkchen/npm-pakete.json` im Bündel und in der SBOM; Bau und Pin über `tools/release etherpad` und `release/etherpad.json`; Sicherheitsupdates nur über neue Freigaben |
 
 ## Eingebettete Daten
 

@@ -1,6 +1,6 @@
 # FamilienWölkchen – Produktspezifikation
 
-Geplante erste Softwareversion: **v0.1**. Stand: 30. November 2026.
+Geplante erste Softwareversion: **v0.1**. Stand: 3. Dezember 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 Implementierungsstatus: S0 und S1 abgeschlossen ([docs/s0/stufenbericht.md](docs/s0/stufenbericht.md),
@@ -29,8 +29,15 @@ sind übernommen. S4 (Nextcloud) ist umgesetzt und in lokalen VMs mit Testbuilds
 geprüft; Stufenbericht in [docs/s4/stufenbericht.md](docs/s4/stufenbericht.md):
 signierter Bezug von Server und Notizen-App, eigener PHP-FPM-Dienst unter
 `fw-nextcloud`, Härtung nach 10.2 bis 10.4 mit täglicher Prüfung, vorab belegtes
-Volume nach Plattengröße, Plattenstufen für Nextcloud, Notfallbefehle, Sicherungs- und
-Updateadapter. Die Vorschläge aus S4 warten auf die Zustimmung des Herausgebers.
+Volume in frei gewählter Größe, Plattenstufen für Nextcloud, Notfallbefehle, Sicherungs-
+und Updateadapter. Die Entscheidungen zu den Vorschlägen aus S4 sind eingearbeitet.
+S5 (Etherpad) ist umgesetzt und in lokalen VMs mit Testbuilds geprüft; Stufenbericht in
+[docs/s5/stufenbericht.md](docs/s5/stufenbericht.md): reproduzierbar gebündeltes
+Etherpad als U1-Bestandteil, Plugin für Fristen, Zähler, Sperren und Grenzen (11),
+eigener Dienst nur auf Unix-Socket mit 1-GiB-Volume, Startseite von pad., Adminseite
+mit Suche, Sperren, Löschen und Abwahl, Plattenstufen D2 bis D4 für Etherpad,
+Sicherungsadapter und Lückenabgleich der npm-Pakete. Die Vorschläge aus S5 warten auf
+die Zustimmung des Herausgebers.
 Noch nichts auf einem vServer geprüft; es gibt keine Freigabe.
 
 ## 0. Kernregeln

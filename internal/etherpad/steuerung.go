@@ -66,6 +66,15 @@ func (s Steuerung) pfade() (string, string) {
 	return a, b
 }
 
+// SperreAbgleichen schreibt die Sperrdatei, wenn sie vom Sollzustand
+// abweicht (etwa nach einem Absturz oder einer Handänderung); ohne
+// Dienstaktionen, daher bei jeder Messung zulässig.
+func (s Steuerung) SperreAbgleichen(st Stufe) error {
+	sperre, _ := s.pfade()
+	_, err := sysx.WriteFileAtomic(sperre, []byte(string(st.schutz())+"\n"), 0o644, os.Getuid(), os.Getgid())
+	return err
+}
+
 // Anwenden setzt eine Stufe um: zuerst die Sperrdatei für das Plugin, im
 // Notbetrieb danach Caddy schließen und den Dienst stoppen; beim Verlassen
 // des Notbetriebs Dienst starten, prüfen und erst dann Caddy öffnen.

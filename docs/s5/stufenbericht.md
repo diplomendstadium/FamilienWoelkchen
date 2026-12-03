@@ -1,0 +1,62 @@
+# Stufenbericht S5 – Etherpad
+
+Stand: 3. Dezember 2026. Status: **umgesetzt und in lokalen VMs mit Testbuilds geprüft;
+wartet auf die Zustimmung des Herausgebers.** Noch nichts auf einem vServer geprüft,
+keine Freigabe.
+
+## Entscheidungen des Herausgebers in dieser Stufe (3. Dezember 2026)
+
+- **Nextcloud-Größe frei wählbar** (statt fest nach Plattengröße): Abfrage im Installer
+  mit freiem Platz, Mindestrest und sinnvollem Rest, Untergrenze 5 GB (SPEC.md 10.3, 20.1).
+- **Testadressen-Blöcke** und **Thunderbird-Einrichtung** für den Mailserver (SPEC.md 15.2,
+  15.7, A41/A42, T37/T38; Umsetzung der Oberfläche in S8, Generator bereits vorhanden).
+- **V-S4-1, V-S4-3 bis V-S4-5** übernommen (hausmeister als Gruppenadmin, 16-MB-Grenze,
+  Selbsttest 06:00 Uhr, Komponentenauswahl der kleinen Sicherung); V-S4-2 abgelehnt
+  zugunsten der frei wählbaren Größe.
+- **Padchat abgeschaltet** und **Löschcode des Erstellers erlaubt** (SPEC.md 11.3, 11.4).
+
+## Erreichter Umfang
+
+| Bereich | Umsetzung |
+|---|---|
+| Bündel (5.4, 18.1) | `tools/release etherpad`: Etherpad 3.3.22 aus Tag und festgelegtem Commit (`release/etherpad.json`), Produktionsabhängigkeiten mit pnpm 12.4.2 aus dem gesperrten Lockfile (608 npm-Pakete), Plugin aus HEAD; reproduzierbar (zweimal gebaut, gleicher SHA256, 66,6 MB). Eigene Nutzlastdatei der Freigabe mit Manifestrolle `component`; `prepare --etherpad` prüft den SHA256 gegen den Pin des Commits und das Plugin byte-genau gegen den Commit; SBOM mit Etherpad und allen npm-Paketen |
+| Entpacken | nur relative Symlinks innerhalb des Baums, kein Link unter einem Link, keine Sonderrechte, Größen- und Eintragsgrenzen; root-eigen, nur lesbar; aktuelle und vorherige Fassung bleiben |
+| Installer (9, 11) | Node.js 26 aus der NodeSource-Quelle des Rahmens (nur `nodejs`, Schlüssel geprüft); Konto `fw-etherpad` mit Primärgruppe `fw-etherpad-web` (Socket nur für Caddy und Broker); 1-GiB-Volume wie bei Nextcloud; `settings.json` mit abgeschaltetem Versionsabruf, Pluginkatalog und Updater, ohne Admin-Konto, ohne IP-Protokollierung, Chat aus; Dienst nur auf Unix-Socket mit `PrivateNetwork`, nur `AF_UNIX`, ohne Capabilities, Systemaufruffilter, Heap 512/256 MiB je Profil (`systemd-analyze security`: 0.6) |
+| Caddy und Startseite (6, 11.1) | `pad.` leitet nur Editor und Assets weiter; Admin, API, Status, Import und `/fw-intern` antworten 404; eigene Startseite mit Erklärung, Fristen, Zufallsnamen und strenger CSP; `/oeffnen` funktioniert ohne JavaScript; die Hauptstartseite zeigt Etherpad nur, wenn es gewählt ist |
+| Plugin `ep_familienwoelkchen` (11.2, 11.3) | Neuanlage 24 Stunden, echte Änderung zwei Kalendermonate (Europe/Berlin, Monatsende, Schaltjahr, Sommerzeitlücke und -doppeldeutigkeit); Bereinigung vor der Freigabe und alle 5 Minuten mit Trennung offener Editoren; gleichzeitige letzte Bearbeitung gewinnt; Namen klein `a-z0-9_-` bis 50 Zeichen; Nur-Lesen-Links; Grenzen 1.000 Pads, 256 KiB, 30 Verbindungen, Ratenbegrenzung im RAM (IPv6 als /64); Monatszähler und Topliste; Sperrdatei des Brokers und Belegung des Volumes |
+| Adminpanel (11.3, 11.4, 3.3.1) | Seite „Etherpad“: Zahl der Pads, Topliste des Vormonats, Suche nach Name oder Link, Sperren/Entsperren/Löschen mit frischer Bestätigung, Abwahl mit Häkchen und frischer Bestätigung als exklusiver Job |
+| Broker und Betrieb (19.2, 16) | D2 keine neuen Pads, D3 Schreibsperre mit Trennung, D4 Caddy 503 und Dienst gestoppt; stündliche Volume-Kontrolle; Ereignisse `ETHERPAD_*` (ohne Padnamen); Hinweisart „grenzen“; Live-Diagnose `etherpad`; Selbsttest mit drei Etherpad-Prüfungen |
+| Sicherung (17) | Adapter `etherpad`: Dienst kurz gestoppt, `VACUUM INTO` als kompakte konsistente Kopie, Prüfung auf genau die Tabelle des Treibers und `integrity_check`; Wiederherstellung bei gestopptem Dienst, abgelaufene Pads entfernt das Plugin vor der Freigabe |
+| Updates (18) | Bündel ist U1-Bestandteil; der Lückenabgleich fragt die npm-Pakete und `ep_etherpad-lite` bei osv.dev ab |
+| Abwahl (3.3.1) | Job löscht alle Pads über das Plugin, erst danach Dienst und Volume (Volumedatei gelöscht), schreibt Zustand, Caddyfile und Startseite ohne `pad.`; Wiederwahl mit `install --mit-etherpad` (Vorprüfung von `pad.`) |
+
+## Testnachweise
+
+- **Unit-Tests:** `go test ./...` grün, neu: Bündelformat (Reproduzierbarkeit, Traversal,
+  absolute und hinausführende Links, Link unter Link, setuid, Geräte, Dubletten), Pin und
+  Pluginabgleich in `prepare`, Steuerung der Plattenstufen, Sicherungsadapter
+  (Rundweg, fremde Tabellen, kein SQLite), Adminseite (Suche, CSRF, frische Bestätigung,
+  Abwahl), Lückenabgleich mit npm. Plugin: `node --test` (Fristen, Namen, Begrenzer).
+- **Laborabnahme:** siehe [labor/abnahme-ergebnis.txt](labor/abnahme-ergebnis.txt).
+
+## Laborbefunde (alle behoben)
+
+1. `Pad.remove` legt die Readonly-Zuordnung parallel zum Löschen neu an (Wettlauf in
+   Etherpad 3.3.22); das Plugin entfernt sie danach selbst.
+2. Autoren und ihre Cookie-Zuordnungen bleiben nach dem Löschen aller ihrer Pads
+   bestehen; das Plugin entfernt sie.
+3. Unix-Socket-Pfade über 107 Zeichen scheitern mit `EINVAL`.
+4. Etherpad 3.3.22 hat neben dem Versionsabruf einen eigenen Updater (Quelle GitHub);
+   beide sind abgeschaltet.
+5. Die `.bin`-Startskripte von pnpm enthalten den absoluten Baupfad und verhinderten die
+   Reproduzierbarkeit; sie fehlen im Bündel.
+6. Etherpads Pluginverwaltung legt beim Start eine Sperrdatei im Pluginverzeichnis an und
+   lädt das Plugin sonst still nicht; die Pluginablage wird je Start aus einer root-eigenen
+   Quelle neu befüllt und an ihre Stelle gebunden.
+7. Die Quelle einer `BindPaths`-Bindung muss beim Aufbau des Namensraums bestehen, und
+   auch `ExecStartPre=+` sieht die Bindung schon.
+8. systemd ersetzt `$VAR` in Befehlszeilen selbst; die Unit kommt ohne Shellvariablen aus.
+9. Caddy liest ein führendes `/…` in `redir` als Pfadmatcher; `/oeffnen` griff dadurch nicht.
+10. Nur-Lesen-Links `/p/r.…` wurden von der Namensprüfung über HTTP abgewiesen.
+11. Etherpad 3 verlangt an eingefügtem Text das Autorattribut der Sitzung (betraf nur das
+   Prüfskript).
