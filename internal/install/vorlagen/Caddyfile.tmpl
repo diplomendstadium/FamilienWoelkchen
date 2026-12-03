@@ -122,7 +122,7 @@ https://{{.Pad}} {
 	}
 	@fw_oeffnen path /oeffnen
 	handle @fw_oeffnen {
-		redir /p/{query.name} 303
+		redir * /p/{query.name} 303
 	}
 	@fw_editor path /p/* /static/* /socket.io/* /pluginfw/* /locales/* /locales.json /manifest.json /favicon.ico /padbootstrap-* /timesliderbootstrap-* /javascript /ep/pad/* /jserror
 	handle @fw_editor {

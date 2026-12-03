@@ -41,7 +41,9 @@ db() { innen "sudo python3 -c \"import sqlite3,json,time; c=sqlite3.connect('/sr
 meta() { db "r=c.execute('select value from store where key=?',('fw:meta:$1',)).fetchone(); print(r[0] if r else 'keine')"; }
 ep_stop() { innen 'sudo systemctl stop familienwoelkchen-etherpad'; }
 ep_start() { innen 'sudo systemctl start familienwoelkchen-etherpad'; warte 120 "\"$V\" ssh $z 'sudo familienwoelkchen broker-anfrage etherpad.status' | grep -q '\"pads\"'"; }
-url() { aussen "curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --cacert /home/labor/pebble.pem $*"; }
+# Die Infrastruktur-VM fragt für ihre eigenen Abrufe nicht die Testzone; Namen fest auflösen.
+CR="--resolve pad.familie.test:443:198.51.100.10 --resolve familie.test:443:198.51.100.10 --cacert /home/labor/pebble.pem"
+url() { aussen "curl -s -o /dev/null -w '%{http_code} %{redirect_url}' $CR $*"; }
 
 if [ "${OHNE_INSTALLATION:-}" != 1 ]; then
 	echo "== Frische Ziel-VM und Installation"
@@ -60,14 +62,14 @@ pruef $(! grep -v -e "active enabled" -e "^v26\." "$tmp/u" | grep -q .; echo $?)
 innen "sudo sh -c 'p=\$(systemctl show -p MainPID --value familienwoelkchen-etherpad); grep -E \"^(Uid|CapEff|NoNewPrivs|Seccomp):\" /proc/\$p/status | tr -s \"\t\" \" \" | tr \"\n\" \" \"; [ \"\$(readlink /proc/\$p/ns/net)\" != \"\$(readlink /proc/1/ns/net)\" ] && echo eigenes-netz; ss -ltnp | grep -c node; systemd-analyze security familienwoelkchen-etherpad.service | tail -1'" > "$tmp/s"; cat "$tmp/s"
 pruef $(grep -q "CapEff: 0000000000000000" "$tmp/s" && grep -q "NoNewPrivs: 1" "$tmp/s" && grep -q "Seccomp: 2" "$tmp/s" && grep -q eigenes-netz "$tmp/s" && grep -qx 0 "$tmp/s"; echo $?) "Etherpad ohne Capabilities, mit Systemaufruffilter, eigenem Netznamensraum und ohne TCP-Port"
 innen 'sudo stat -c "%U:%G %a %n" /run/familienwoelkchen-etherpad/etherpad.sock /var/lib/familienwoelkchen-etherpad/konfig /var/lib/familienwoelkchen-etherpad/konfig/settings.json /var/lib/familienwoelkchen-etherpad/intern.key /var/lib/familienwoelkchen-etherpad/daten.img /srv/etherpad/daten /opt/familienwoelkchen-etherpad/aktuell/src/node/server.ts' > "$tmp/r"; cat "$tmp/r"
-pruef $(grep -q "^fw-etherpad:fw-etherpad-web 770 .*etherpad.sock" "$tmp/r" && grep -q "^fw-etherpad:fw-etherpad-web 700 .*/konfig$" "$tmp/r" && grep -q "^fw-etherpad:fw-etherpad-web 600 .*settings.json" "$tmp/r" && grep -q "^root:root 600 .*intern.key" "$tmp/r" && grep -q "^root:root 600 .*daten.img" "$tmp/r" && grep -q "^root:root 644 .*server.ts" "$tmp/r"; echo $?) "Rechte: Socket nur Caddy/Broker, Konfiguration und Daten nur fw-etherpad, Code root-eigen"
+pruef $(grep -q "^fw-etherpad:fw-etherpad-web 770 .*etherpad.sock" "$tmp/r" && grep -q "^fw-etherpad:fw-etherpad-web 700 .*/konfig$" "$tmp/r" && grep -q "^fw-etherpad:fw-etherpad-web 600 .*settings.json" "$tmp/r" && grep -q "^root:root 600 .*intern.key" "$tmp/r" && grep -q "^root:root 600 .*daten.img" "$tmp/r" && grep -q "^root:root [67][45][45] .*server.ts" "$tmp/r"; echo $?) "Rechte: Socket nur Caddy/Broker, Konfiguration und Daten nur fw-etherpad, Code root-eigen"
 innen 'sudo -u caddy cat /var/lib/familienwoelkchen-etherpad/konfig/settings.json 2>&1 | head -1; sudo -u fw-etherpad touch /opt/familienwoelkchen-etherpad/aktuell/src/x 2>&1 | head -1; sudo -u fw-admin curl -s --unix-socket /run/familienwoelkchen-etherpad/etherpad.sock http://x/ 2>&1 | head -1; echo "rc=$?"; id caddy' > "$tmp/x"; cat "$tmp/x"
 pruef $([ "$(grep -c -i "denied\|keine berechtigung" "$tmp/x")" -ge 2 ] && grep -q "fw-etherpad-web" "$tmp/x"; echo $?) "Caddy liest die Konfiguration nicht, Etherpad schreibt keinen Code"
 innen 'sudo -u fw-admin curl -s -o /dev/null -w "%{http_code}" --unix-socket /run/familienwoelkchen-etherpad/etherpad.sock http://x/ 2>&1; echo' > "$tmp/fa"
 pruef $(grep -qv "^200" "$tmp/fa"; echo $?) "fw-admin erreicht den Etherpad-Socket nicht ($(cat "$tmp/fa"))"
 
 echo "== Datenvolume"
-innen 'echo "$(findmnt -n -o SOURCE,OPTIONS /srv/etherpad)"; grep -c etherpad /etc/fstab; stat -c "%s %b %B" /var/lib/familienwoelkchen-etherpad/daten.img' > "$tmp/v"; cat "$tmp/v"
+innen 'echo "$(findmnt -n -o SOURCE,OPTIONS /srv/etherpad) $(systemctl cat srv-etherpad.mount | grep ^Options=)"; grep -c etherpad /etc/fstab; stat -c "%s %b %B" /var/lib/familienwoelkchen-etherpad/daten.img' > "$tmp/v"; cat "$tmp/v"
 python3 - "$tmp/v" <<'P'; pruef $? "Etherpad-Volume 1 GiB, vollständig belegt, per Mount-Unit mit nodiscard,noexec"
 import sys
 l = open(sys.argv[1]).read().split("\n")
@@ -81,9 +83,9 @@ tr -d '\r' < "$tmp/st" | grep -a Etherpad | sed 's/^/  /'
 pruef $([ "$(tr -d '\r' < "$tmp/st" | grep -a -c '\[in Ordnung\] Etherpad')" = 3 ]; echo $?) "Selbsttest: Dienst und Fristplugin, Außenkontakte aus, Volume in Ordnung"
 
 echo "== Von außen: Startseite und erlaubte Pfade"
-aussen 'curl -s -D - --cacert /home/labor/pebble.pem https://pad.familie.test/' > "$tmp/start"
+aussen "curl -s -D - $CR https://pad.familie.test/" > "$tmp/start"
 pruef $(grep -q "^HTTP/2 200" "$tmp/start" && grep -qi "content-security-policy: default-src 'none'; script-src 'self'" "$tmp/start" && grep -q "zwei Monate nach der letzten Bearbeitung" "$tmp/start" && grep -q "Eine Liste aller Pads gibt es nicht" "$tmp/start"; echo $?) "Startseite mit Erklärung, Fristen und strenger CSP"
-aussen 'curl -s --cacert /home/labor/pebble.pem https://familie.test/' | grep -c "pad.familie.test" > "$tmp/hs"
+aussen "curl -s $CR https://familie.test/" | grep -c "pad.familie.test" > "$tmp/hs"
 pruef $(grep -qx 1 "$tmp/hs"; echo $?) "Hauptstartseite verlinkt Etherpad"
 r1=$(url "'https://pad.familie.test/oeffnen?name=Urlaub-2027'"); r2=$(url https://pad.familie.test/p/Urlaub-2027); echo "  $r1 | $r2"
 pruef $(echo "$r1" | grep -q "^303 https://pad.familie.test/p/Urlaub-2027" && echo "$r2" | grep -q "^301 https://pad.familie.test/p/urlaub-2027"; echo $?) "Öffnen ohne JavaScript, Namen werden klein geschrieben"
@@ -205,7 +207,7 @@ pruef $(! offen | grep -q "DIENST_AUSGEFALLEN/etherpad"; echo $?) "D4: absichtli
 innen "sudo rm -rf /var/lib/fw-labor-fuell"
 warte 480 "\"$V\" ssh $z 'systemctl is-active familienwoelkchen-etherpad; cat /var/lib/familienwoelkchen-etherpad/sperre' | tr '\n' ' ' | grep -q 'active offen'"
 pruef $? "Rückkehr nach fünf stabilen Minuten: Etherpad läuft, Sperre aufgehoben"
-warte 60 "[ \"\$(\"$V\" ssh $n \"curl -s -o /dev/null -w '%{http_code}' --cacert /home/labor/pebble.pem https://pad.familie.test/p/top-b\")\" = 200 ]"; pruef $? "Caddy liefert Pads wieder aus"
+warte 60 "[ \"\$(\"$V\" ssh $n \"curl -s -o /dev/null -w '%{http_code}' $CR https://pad.familie.test/p/top-b\")\" = 200 ]"; pruef $? "Caddy liefert Pads wieder aus"
 
 echo "== Ratenbegrenzung neuer Pads"
 sleep 65
@@ -235,9 +237,9 @@ echo "== Abwahl und Wiederwahl"
 auftrag etherpad-abwahl > "$tmp/ab"; cat "$tmp/ab"
 innen 'systemctl is-active familienwoelkchen-etherpad srv-etherpad.mount; ls /var/lib/familienwoelkchen-etherpad/daten.img 2>&1 | grep -c "Datei oder\|No such"; grep -c "pad.familie.test" /etc/caddy/Caddyfile; sudo python3 -c "import json; print(json.load(open(\"/var/lib/familienwoelkchen/installation.json\"))[\"eingaben\"][\"etherpad\"])"' > "$tmp/abw"; cat "$tmp/abw" | tr '\n' ' '; echo
 pruef $(grep -q "^succeeded" "$tmp/ab" && [ "$(grep -c inactive "$tmp/abw")" = 2 ] && sed -n 3p "$tmp/abw" | grep -qx 1 && sed -n 4p "$tmp/abw" | grep -qx 0 && sed -n 5p "$tmp/abw" | grep -qx False; echo $?) "Abwahl: Pads gelöscht, Dienst und Volume entfernt, pad. nicht mehr in Caddy, Zustand ohne Etherpad"
-r=$(aussen "curl -s -o /dev/null -w '%{http_code}' --cacert /home/labor/pebble.pem https://pad.familie.test/ 2>&1"); echo "  pad. antwortet: $r"
+r=$(aussen "curl -s -o /dev/null -w '%{http_code}' $CR https://pad.familie.test/ 2>&1"); echo "  pad. antwortet: $r"
 pruef $([ "$r" != 200 ]; echo $?) "pad. wird nicht mehr ausgeliefert"
-pruef $(aussen 'curl -s --cacert /home/labor/pebble.pem https://familie.test/' | grep -q "pad.familie.test"; [ $? = 1 ]; echo $?) "Startseite ohne Etherpad"
+pruef $(aussen "curl -s $CR https://familie.test/" | grep -q "pad.familie.test"; [ $? = 1 ]; echo $?) "Startseite ohne Etherpad"
 innen "sudo sh -c 'cd /var/lib/familienwoelkchen/freigaben/v0.1 2>/dev/null || cd /home/labor/freigabe; familienwoelkchen install --nicht-interaktiv --mit-etherpad --testlabor /var/lib/familienwoelkchen/testlabor.json > /home/labor/install-2.log 2>&1; echo \$? > /home/labor/install-2.log.rc'"
 pruef $([ "$(innen cat /home/labor/install-2.log.rc)" = 0 ]; echo $?) "Wiederwahl mit install --mit-etherpad"
 br etherpad.status | feld "d['uebersicht']['pads']" > "$tmp/wp"

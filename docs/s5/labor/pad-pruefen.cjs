@@ -13,8 +13,10 @@ const crypto = require('node:crypto');
 const pnpm = path.join(process.cwd(), '..', 'node_modules', '.pnpm');
 const sioDir = fs.readdirSync(pnpm).find((d) => d.startsWith('socket.io-client@'));
 const {io} = require(path.join(pnpm, sioDir, 'node_modules', 'socket.io-client'));
-const Changeset = require('ep_etherpad-lite/static/js/Changeset');
-const AttributePool = require('ep_etherpad-lite/static/js/AttributePool');
+// Etherpad-Module aus dem Bündel (Arbeitsverzeichnis src/ des Bündels).
+const Changeset = require(path.join(process.cwd(), 'static', 'js', 'Changeset'));
+const AttributePoolMod = require(path.join(process.cwd(), 'static', 'js', 'AttributePool'));
+const AttributePool = AttributePoolMod.default || AttributePoolMod;
 
 const BASIS = 'https://pad.familie.test';
 let fehler = 0;
@@ -54,6 +56,7 @@ class Editor {
     this.rev = cv.collab_client_vars.rev;
     this.text = cv.collab_client_vars.initialAttributedText.text;
     this.getrennt = null;
+    this.autor = cv.userId;
     s.on('message', (m) => {
       if (m.disconnect) this.getrennt = m.disconnect;
       if (m.type === 'COLLABROOM' && m.data.type === 'NEW_CHANGES') {
@@ -65,10 +68,12 @@ class Editor {
   }
 
   async einfuegen(pos, ins) {
-    const cs = Changeset.makeSplice(this.text, pos, 0, ins);
+    // Etherpad 3 verlangt das eigene Autorattribut an eingefügtem Text.
+    const pool = new AttributePool();
+    const cs = Changeset.makeSplice(this.text, pos, 0, ins, [['author', this.autor]], pool);
     const p = naechste(this.s, (m) => (m.type === 'COLLABROOM' && m.data.type === 'ACCEPT_COMMIT') || m.disconnect);
     this.s.emit('message', {type: 'COLLABROOM', component: 'pad',
-      data: {type: 'USER_CHANGES', baseRev: this.rev, changeset: cs, apool: new AttributePool().toJsonable()}});
+      data: {type: 'USER_CHANGES', baseRev: this.rev, changeset: cs, apool: pool.toJsonable()}});
     const m = await p;
     if (m.disconnect) throw new Error(`getrennt: ${m.disconnect}`);
     this.text = Changeset.applyToText(cs, this.text);
