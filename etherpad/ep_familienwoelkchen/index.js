@@ -10,7 +10,9 @@ const {GRENZEN, normalisiereName, Begrenzer, adressSchluessel} = require('./rege
 
 const DB = require('ep_etherpad-lite/node/db/DB');
 const padManager = require('ep_etherpad-lite/node/db/PadManager');
-const readOnlyManager = require('ep_etherpad-lite/node/db/ReadOnlyManager');
+// ReadOnlyManager hat in Etherpad 3.3.22 nur einen Default-Export.
+const readOnlyMod = require('ep_etherpad-lite/node/db/ReadOnlyManager');
+const readOnlyManager = readOnlyMod.default || readOnlyMod;
 const padMessageHandler = require('ep_etherpad-lite/node/handler/PadMessageHandler');
 const settings = require('ep_etherpad-lite/node/utils/Settings');
 const {unpack} = require('ep_etherpad-lite/static/js/Changeset');
