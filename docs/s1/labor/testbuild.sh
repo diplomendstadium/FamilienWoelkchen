@@ -15,9 +15,25 @@ git -c user.name=labor -c user.email=labor@labor.invalid add -A
 git -c user.name=labor -c user.email=labor@labor.invalid -c commit.gpgsign=false commit -q -m "Testbuild-Arbeitsstand (lokal)"
 mkdir -p "$root/.testkeys"
 [ -f "$root/.testkeys/testbuild_ed25519" ] || "$root/tools/release" testkey --dir "$root/.testkeys" >/dev/null
+# Etherpad-Bündel (S5): je Stand von Plugin und Pin einmal bauen und
+# zwischenspeichern; der Pin wird im Wegwerf-Klon gesetzt und lokal committet.
+ec=${FW_LABOR:-$HOME/.cache/fw-labor}/etherpad
+mkdir -p "$ec"
+k=$( (grep -v bundle_sha256 release/etherpad.json; git ls-files -s etherpad) | sha256sum | cut -c1-16)
+if [ ! -f "$ec/$k.tar.gz" ]; then
+	rm -f "$ec/$k.neu.tar.gz"
+	tools/release etherpad --output "$ec/$k.neu.tar.gz" --pin-aktualisieren >/dev/null 2>&1 ||
+		tools/release etherpad --output "$ec/$k.neu.tar.gz" >/dev/null 2>&1 || true
+	[ -s "$ec/$k.neu.tar.gz" ] || { echo "Etherpad-Bündel nicht baubar" >&2; exit 1; }
+	mv "$ec/$k.neu.tar.gz" "$ec/$k.tar.gz"
+	git checkout -q release/etherpad.json
+fi
+sum=$(sha256sum "$ec/$k.tar.gz" | cut -d' ' -f1)
+sed -i "s/\"bundle_sha256\": \"[0-9a-f]*\"/\"bundle_sha256\": \"$sum\"/" release/etherpad.json
+git -c user.name=labor -c user.email=labor@labor.invalid -c commit.gpgsign=false commit -q -am "Etherpad-Pin (lokal)" || true
 rm -rf "$out"
 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0='*' \
 	tools/release prepare --testbuild --version "$ver" --commit "$(git rev-parse HEAD)" \
-	--signing-public-key "$root/.testkeys/testbuild_ed25519.pub" --output "$out" >/dev/null
+	--signing-public-key "$root/.testkeys/testbuild_ed25519.pub" --etherpad "$ec/$k.tar.gz" --output "$out" >/dev/null
 "$root/tools/release" sign-test --key "$root/.testkeys/testbuild_ed25519" --dir "$out" >/dev/null
 echo "Testbuild $ver in $out (Testschlüssel $(ssh-keygen -l -E sha256 -f "$root/.testkeys/testbuild_ed25519.pub" | awk '{print $2}'))"

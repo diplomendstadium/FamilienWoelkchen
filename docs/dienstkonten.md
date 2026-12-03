@@ -20,11 +20,18 @@ wird mit jeder Stufe fortgeschrieben (bis S1 unter `docs/s1/dienstkonten.md`).
 | `fw-nextcloud` | eigenes Systemkonto | Nextcloud/PHP (PHP-FPM, Hintergrundjobs, occ) | `fw-nextcloud`, `valkey`, `fw-nextcloud-web` | S4 |
 | `mysql` | Paket `mariadb-server` | Nextcloud-Datenbank (nur Unix-Socket, `skip-networking`) | `mysql` | S4 |
 | `valkey` | Paket `valkey-server` | RAM-Cache für Sperren, Fehlversuche und Ratenbegrenzung von Nextcloud (nur Unix-Socket, keine Persistenz) | `valkey` | S4 |
+| `fw-etherpad` | eigenes Systemkonto | Etherpad (Node.js mit dem Plugin `ep_familienwoelkchen`) | Primärgruppe `fw-etherpad-web` | S5 |
 
 Die Gruppe `fw-nextcloud-web` (seit S4) enthält nur `fw-nextcloud` und `caddy` und
 öffnet ausschließlich den PHP-Socket `/run/familienwoelkchen-nextcloud/php.sock`
 (`fw-nextcloud:fw-nextcloud-web` 0660). So muss Caddy nicht der Gruppe
 `fw-nextcloud` angehören und kann `config.php` (Instanzgeheimnisse) nicht lesen.
+
+Die Gruppe `fw-etherpad-web` (seit S5) ist die Primärgruppe von `fw-etherpad`;
+darin sind nur `caddy` und der Broker (`SupplementaryGroups`). Sie öffnet ausschließlich
+den Etherpad-Socket `/run/familienwoelkchen-etherpad/etherpad.sock` (0770). Die
+Konfiguration liegt unter `/var/lib/familienwoelkchen-etherpad/konfig` (0700), die
+Daten auf dem Volume unter `/srv/etherpad/daten` (0700); beides kann Caddy nicht lesen.
 
 Die eigenen Konten sind Systemkonten ohne Heimatverzeichnis (`/nonexistent`), mit
 Shell `/usr/sbin/nologin` und gesperrtem Passwort (`usermod --lock`). Die Gruppe
@@ -166,3 +173,24 @@ ansonsten nur über `occ` als `fw-nextcloud` durch Installer, Jobausführer und 
 Root-Befehle `account-reset nextcloud-hausmeister`, `nextcloud faktor-zuruecksetzen`
 und `nextcloud volume-vergroessern`; es gibt keine Brokeroperation, die Nextcloud-Konten
 ändert.
+
+## Etherpad (S5)
+
+| Pfad | Eigentümer, Modus | Inhalt |
+|---|---|---|
+| `/opt/familienwoelkchen-etherpad/<version>`, Verweis `aktuell` | root, nur lesbar | Etherpad-Bündel der Freigabe (aktuelle und vorherige Fassung) |
+| `/var/lib/familienwoelkchen-etherpad/daten.img` | root 0600 | vorab belegtes Volume (1 GiB), eingehängt unter `/srv/etherpad` |
+| `/var/lib/familienwoelkchen-etherpad/intern.key` | root 0600 | Schlüssel der internen Schnittstelle `/fw-intern` (Broker) |
+| `/var/lib/familienwoelkchen-etherpad/sperre` | Broker 0644 | Plattenschutz für das Plugin (`offen`, `keine-neuen`, `schreibsperre`) |
+| `/var/lib/familienwoelkchen-etherpad/konfig` | `fw-etherpad` 0700 | `settings.json` (mit dem internen Schlüssel), API- und Sitzungsschlüssel, `var/` (Pluginliste, Skriptcache; per `BindPaths` an die Stelle von `var/` im Bündel) |
+| `/srv/etherpad/daten/etherpad.db` | `fw-etherpad` 0600 | SQLite-Datenbank von Etherpad (Pads, Revisionen, pseudonyme Autoren, Fristen, Zähler) |
+| `/etc/caddy/familienwoelkchen-sperre/etherpad.caddy` | Broker 0644 | Notbetrieb D4 (503) |
+| `/var/lib/familienwoelkchen-padstart` | root 0755 | eigene Startseite von `pad.` |
+
+Dienst `familienwoelkchen-etherpad`: `fw-etherpad`, keine Capabilities,
+`NoNewPrivileges`, `ProtectSystem=strict`, `PrivateNetwork` und nur `AF_UNIX`, keine
+IP-Adressen, `PrivateTmp`, `PrivateDevices`, Systemaufruffilter `@system-service`,
+`UMask=0007`, Heap 512 MiB (2-GB-Auswahl 256 MiB), `MemoryMax=768M` (448M).
+`MemoryDenyWriteExecute` bleibt aus, weil V8 Maschinencode erzeugt. Caddy leitet für
+`pad.` nur den Editor und seine Assets weiter; Adminoberfläche, HTTP-API, Statusseiten
+und `/fw-intern` sind von außen nicht erreichbar.

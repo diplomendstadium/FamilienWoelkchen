@@ -81,9 +81,10 @@ in seinen Bestandteilen und erstellt verschlüsselte Sicherungen, die nur du mit
 eigenen Schlüssel öffnen kannst. Neu ist die Dateiablage mit Notizen (Nextcloud): Sie
 bekommt einen fest reservierten Speicherbereich, verlangt von jedem Konto einen
 zweiten Faktor, erlaubt öffentliche Links nur mit Passwort und höchstens 14 Tagen
-Gültigkeit und spricht nicht mit fremden Diensten. Das alles ist bisher nur in einer
-Testumgebung auf dem Entwicklungsrechner geprüft. Gemeinsame Notizblöcke, E-Mail und
-VPN folgen in den nächsten Schritten. Der
+Gültigkeit und spricht nicht mit fremden Diensten. Neu sind die gemeinsamen
+Textseiten (Etherpad) mit automatischer Löschfrist, die der Betreiber bei Missbrauch
+sperren oder löschen kann. Das alles ist bisher nur in einer Testumgebung auf dem
+Entwicklungsrechner geprüft. E-Mail und VPN folgen in den nächsten Schritten. Der
 vollständige Plan steht in [SPEC.md](SPEC.md). Die erste Version wird v0.1 heißen.
 
 ## Teil 2: Für Betreiber – Installation und Nutzung
@@ -211,6 +212,40 @@ Der Adminbereich zeigt unter „Nextcloud“, ob alle Schutzregeln eingehalten s
 tägliche Selbsttest prüft sie und meldet jede Abweichung. Kleine Sicherungen enthalten
 Nextcloud, solange alles zusammen unter 256 MiB bleibt; unter „Sicherung“ kannst du
 Nextcloud abwählen. Für Nextcloud mit allen Dateien kommt das Vollbackup.
+
+### Etherpad (gemeinsame Textseiten)
+
+Etherpad läuft unter `pad.DEINE-DOMAIN`, ohne Anmeldung. Die Startseite erklärt, wie
+es funktioniert, schlägt auf Wunsch einen zufälligen Namen vor und öffnet ein Pad;
+gibt es das Pad noch nicht, wird es angelegt.
+
+- **Öffentlich:** Wer den Link kennt oder den Namen errät, kann mitlesen und
+  schreiben. Eine Liste aller Pads gibt es nicht.
+- **Löschfristen:** Ein Pad wird zwei Kalendermonate nach der letzten Bearbeitung
+  gelöscht, ein nie bearbeitetes schon nach einem Tag. Lesen verlängert die Frist
+  nicht. Wer ein Pad angelegt hat, kann es mit dem dabei angezeigten Löschcode selbst
+  löschen.
+- **Abgeschaltet:** Chat, Import von Dateien, Etherpads eigene Verwaltung, Plugins und
+  jeder Kontakt zu fremden Diensten. Herunterladen als Text oder HTML geht.
+- **Grenzen:** höchstens 1.000 Pads, 256 KiB Text je Pad, 30 gleichzeitige Editoren
+  und ein fester Speicherbereich von 1 GiB; ist er fast voll, nimmt Etherpad keine
+  neuen Pads mehr an.
+- **Missbrauch:** Im Adminbereich unter „Etherpad“ suchst du ein Pad über seinen
+  Namen oder Link und kannst es sperren (sofort unzugänglich, umkehrbar) oder
+  endgültig löschen; beides verlangt eine frische Bestätigung mit Passwort und Code.
+  Dort siehst du auch die Zahl der Pads und die fünf meistaufgerufenen des
+  Vormonats.
+- **Abwählen:** Im Adminbereich unter „Etherpad“. Dabei werden alle Pads gelöscht;
+  vorher eine Sicherung erstellen, wenn du sie behalten willst. Wieder wählen geht als
+  root mit:
+
+  ```bash
+  sudo familienwoelkchen install --mit-etherpad
+  ```
+
+Kleine Sicherungen enthalten alle Pads. Etherpad wird mit FamilienWölkchen
+ausgeliefert; Sicherheitsupdates für Etherpad kommen deshalb mit neuen
+FamilienWölkchen-Versionen, nicht über Debian.
 
 ### Täglicher Betrieb
 
