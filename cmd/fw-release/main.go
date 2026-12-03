@@ -5,6 +5,7 @@
 //
 // Unterbefehle:
 //
+//	etherpad          Etherpad-Bündel bauen (Fremdkomponente in U1)
 //	prepare           Freigabedateien ohne Signatur erzeugen
 //	verify            signierte Freigabe lokal vollständig prüfen
 //	verify-published  GitHub-Draft/Release gegen die lokal geprüften Bytes prüfen
@@ -30,6 +31,7 @@ type command struct {
 }
 
 var commands = []command{
+	{"etherpad", cmdEtherpad, "reproduzierbares Etherpad-Bündel bauen und gegen release/etherpad.json prüfen"},
 	{"prepare", cmdPrepare, "Freigabedateien ohne Signatur erzeugen"},
 	{"verify", cmdVerify, "signierte Freigabe lokal vollständig prüfen"},
 	{"verify-published", cmdVerifyPublished, "veröffentlichte Dateien gegen die lokal geprüften Bytes prüfen"},

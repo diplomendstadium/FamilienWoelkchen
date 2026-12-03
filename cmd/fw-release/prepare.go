@@ -20,6 +20,7 @@ import (
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/artifactscan"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/componentframe"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/manifest"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/releasekey"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson"
@@ -45,6 +46,7 @@ type policy struct {
 
 type prepareOpts struct {
 	version, commit, pubKeyPath, gitIdentity, output, remote string
+	etherpad                                                 string
 	testbuild                                                bool
 	testUpdateFrom                                           string
 }
@@ -58,14 +60,15 @@ func cmdPrepare(args []string, stdout, stderr io.Writer) error {
 	fs.StringVar(&o.pubKeyPath, "signing-public-key", "", "Public-Key-Datei des Signierschlüssels (.pub)")
 	fs.StringVar(&o.gitIdentity, "git-signer-identity", "", "Git-Tagger-Prinzipal für allowed_signers.git")
 	fs.StringVar(&o.output, "output", "", "neues, leeres Ausgabeverzeichnis")
+	fs.StringVar(&o.etherpad, "etherpad", "", "Etherpad-Bündel aus tools/release etherpad (SHA256 wie in release/etherpad.json)")
 	fs.StringVar(&o.remote, "remote", "origin", "Git-Remote für die Prüfung bereits veröffentlichter Tags")
 	fs.BoolVar(&o.testbuild, "testbuild", false, "Testbuild mit Testschlüssel bauen (nie veröffentlichen)")
 	fs.StringVar(&o.testUpdateFrom, "test-update-from", "", "nur Testbuild: Updatepfad ab dieser Version anbieten")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
 		return errUsage
 	}
-	if o.version == "" || o.commit == "" || o.pubKeyPath == "" || o.output == "" || (!o.testbuild && o.gitIdentity == "") {
-		fmt.Fprintln(stderr, "prepare benötigt --version, --commit, --signing-public-key, --output und für Releases --git-signer-identity")
+	if o.version == "" || o.commit == "" || o.pubKeyPath == "" || o.output == "" || o.etherpad == "" || (!o.testbuild && o.gitIdentity == "") {
+		fmt.Fprintln(stderr, "prepare benötigt --version, --commit, --signing-public-key, --output, --etherpad und für Releases --git-signer-identity")
 		return errUsage
 	}
 	res, err := prepare(o)
@@ -221,6 +224,12 @@ func prepare(o prepareOpts) (*prepared, error) {
 		docs[d] = b
 	}
 
+	// Etherpad-Bündel (gebündelte Fremdkomponente in U1, SPEC.md 18.1).
+	epInfo, epPakete, epBytes, err := pruefeEtherpadBuendel(o.etherpad, src)
+	if err != nil {
+		return nil, err
+	}
+
 	// Programme bauen.
 	gover, err := goVersion()
 	if err != nil {
@@ -241,7 +250,7 @@ func prepare(o prepareOpts) (*prepared, error) {
 	if err != nil {
 		return nil, err
 	}
-	sbom, err := makeSBOM(bin, v, o.commit, commitTime, gover, licenses)
+	sbom, err := makeSBOM(bin, v, o.commit, commitTime, gover, licenses, epInfo, epPakete)
 	if err != nil {
 		return nil, err
 	}
@@ -280,9 +289,10 @@ func prepare(o prepareOpts) (*prepared, error) {
 	}
 
 	files := map[string][]byte{
-		manifest.ProgramName(v): prog.Bytes(),
-		manifest.SourceName(v):  srcGz,
-		manifest.SBOMName:       sbom,
+		manifest.ProgramName(v):  prog.Bytes(),
+		manifest.SourceName(v):   srcGz,
+		manifest.SBOMName:        sbom,
+		manifest.EtherpadName(v): epBytes,
 	}
 	for d, b := range docs {
 		files[d] = b
@@ -291,6 +301,7 @@ func prepare(o prepareOpts) (*prepared, error) {
 		fileEntry(manifest.ProgramName(v), manifest.RoleProgram, prog.Bytes()),
 		fileEntry(manifest.SourceName(v), manifest.RoleSource, srcGz),
 		fileEntry(manifest.SBOMName, manifest.RoleSBOM, sbom),
+		fileEntry(manifest.EtherpadName(v), manifest.RoleComponent, epBytes),
 	}
 	for _, d := range manifest.RequiredDocuments {
 		payload = append(payload, fileEntry(d, manifest.RoleDocument, docs[d]))
@@ -468,7 +479,7 @@ func renderBootstrap(tmpl []byte, v version.Version, kind string, anchor release
 
 // makeSBOM erzeugt eine reproduzierbare CycloneDX-1.6-SBOM aus den
 // Modulangaben des gebauten Programms.
-func makeSBOM(bin string, v version.Version, commit string, t time.Time, gover string, licenses map[string]string) ([]byte, error) {
+func makeSBOM(bin string, v version.Version, commit string, t time.Time, gover string, licenses map[string]string, ep etherpad.Info, npm []etherpad.Paket) ([]byte, error) {
 	info, err := buildinfo.ReadFile(bin)
 	if err != nil {
 		return nil, err
@@ -478,7 +489,17 @@ func makeSBOM(bin string, v version.Version, commit string, t time.Time, gover s
 			ID string `json:"id"`
 		} `json:"license"`
 	}
-	mkLic := func(id string) []lic { var l lic; l.License.ID = id; return []lic{l} }
+	mkLic := func(id string) []any { var l lic; l.License.ID = id; return []any{l} }
+	// npm-Lizenzangaben sind teils SPDX-Ausdrücke: dann als expression.
+	npmLic := func(s string) []any {
+		if s == "" {
+			return []any{map[string]string{"expression": "NOASSERTION"}}
+		}
+		if strings.ContainsAny(s, " ()") {
+			return []any{map[string]string{"expression": s}}
+		}
+		return mkLic(s)
+	}
 	type hash struct {
 		Alg     string `json:"alg"`
 		Content string `json:"content"`
@@ -489,7 +510,7 @@ func makeSBOM(bin string, v version.Version, commit string, t time.Time, gover s
 		Name     string `json:"name"`
 		Version  string `json:"version"`
 		PURL     string `json:"purl"`
-		Licenses []lic  `json:"licenses"`
+		Licenses []any  `json:"licenses"`
 		Hashes   []hash `json:"hashes,omitempty"`
 	}
 	stdver := strings.TrimPrefix(gover, "go")
@@ -512,6 +533,14 @@ func makeSBOM(bin string, v version.Version, commit string, t time.Time, gover s
 		comps = append(comps, c)
 	}
 	sort.Slice(comps[1:], func(i, j int) bool { return comps[1+i].Name < comps[1+j].Name })
+	// Etherpad als gebündelte Komponente mit seinen npm-Paketen.
+	comps = append(comps, comp{Type: "application", BOMRef: "pkg:github/ether/etherpad-lite@" + ep.Etherpad, Name: "etherpad",
+		Version: ep.Etherpad, PURL: "pkg:github/ether/etherpad-lite@" + ep.Etherpad, Licenses: mkLic("Apache-2.0")})
+	for _, p := range npm {
+		purl := "pkg:npm/" + strings.Replace(p.Name, "@", "%40", 1) + "@" + p.Version
+		comps = append(comps, comp{Type: "library", BOMRef: purl, Name: p.Name, Version: p.Version, PURL: purl,
+			Licenses: npmLic(p.Lizenz)})
+	}
 	serial := sha256.Sum256([]byte("familienwoelkchen-sbom:" + v.String() + ":" + commit))
 	u := serial[:16]
 	u[6] = (u[6] & 0x0f) | 0x50

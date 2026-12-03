@@ -50,6 +50,8 @@ const (
 	RoleSource    = "source"
 	RoleSBOM      = "sbom"
 	RoleDocument  = "document"
+	// RoleComponent ist eine gebündelte Fremdkomponente (Etherpad, SPEC.md 18.1).
+	RoleComponent = "component"
 )
 
 // Build-Arten.
@@ -129,6 +131,11 @@ var (
 // ProgramName liefert den festen Namen des Programmarchivs.
 func ProgramName(v version.Version) string {
 	return "familienwoelkchen-" + v.String() + "-linux-amd64.tar.gz"
+}
+
+// EtherpadName liefert den festen Namen des Etherpad-Bündels.
+func EtherpadName(v version.Version) string {
+	return "familienwoelkchen-" + v.String() + "-etherpad-linux-amd64.tar.gz"
 }
 
 // SourceName liefert den festen Namen des Quellarchivs.
@@ -246,6 +253,8 @@ func (m *Manifest) validatePayload() error {
 			want = SourceName(m.Version)
 		case RoleSBOM:
 			want = SBOMName
+		case RoleComponent:
+			want = EtherpadName(m.Version)
 		case RoleDocument:
 			want = f.Name
 			found := false
@@ -266,6 +275,9 @@ func (m *Manifest) validatePayload() error {
 		if roles[r] != 1 {
 			return fmt.Errorf("manifest: genau eine Datei der Rolle %s erforderlich", r)
 		}
+	}
+	if roles[RoleComponent] > 1 {
+		return errors.New("manifest: höchstens eine gebündelte Komponente")
 	}
 	if roles[RoleDocument] != len(RequiredDocuments) {
 		return errors.New("manifest: mitgelieferte Dokumente unvollständig")

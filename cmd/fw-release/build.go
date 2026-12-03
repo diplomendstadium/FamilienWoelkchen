@@ -52,7 +52,16 @@ func extractCommit(repo, commit, dst string) error {
 	if err != nil {
 		return err
 	}
-	tr := tar.NewReader(bytes.NewReader(tarball))
+	return extractTarReader(bytes.NewReader(tarball), dst)
+}
+
+// extractTarReader legt ein tar aus git archive in dst ab (nur Verzeichnisse
+// und reguläre Dateien, keine Pfade außerhalb von dst).
+func extractTarReader(r io.Reader, dst string) error {
+	if err := os.MkdirAll(dst, 0o755); err != nil {
+		return err
+	}
+	tr := tar.NewReader(r)
 	for {
 		h, err := tr.Next()
 		if err == io.EOF {

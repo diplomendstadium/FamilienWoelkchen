@@ -1,0 +1,9 @@
+{
+  "version": "3.3.22",
+  "repository": "https://github.com/ether/etherpad-lite.git",
+  "tag": "v3.3.22",
+  "commit": "6fd6a8715c1a196087fb21859135e67a0e9125ec",
+  "pnpm": "12.4.2",
+  "node_major": "26",
+  "bundle_sha256": ""
+}

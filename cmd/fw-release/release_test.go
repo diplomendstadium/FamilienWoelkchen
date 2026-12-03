@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"encoding/json"
 	"io"
 	"os"
 	"os/exec"
@@ -11,8 +12,10 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/artifactscan"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/manifest"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/releasekey"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/testutil"
@@ -24,6 +27,7 @@ import (
 
 type env struct {
 	repo, origin, commit string
+	etherpad             string
 	key                  testutil.Key
 	pub                  string
 }
@@ -62,6 +66,7 @@ func newEnv(t *testing.T) *env {
 		os.MkdirAll(filepath.Join(e.repo, "release-notes"), 0o755)
 		os.WriteFile(filepath.Join(e.repo, "release-notes", "v0.1.md"), []byte("# FamilienWölkchen v0.1 (Testumgebung)\n"), 0o644)
 	}
+	e.etherpad = fakeEtherpad(t, e.repo, base)
 	runCmd(t, base, "git", "init", "-q", "--bare", e.origin)
 	runCmd(t, e.repo, "git", "init", "-q", "-b", "main")
 	runCmd(t, e.repo, "git", "add", "-A")
@@ -72,6 +77,43 @@ func newEnv(t *testing.T) *env {
 	t.Chdir(e.repo)
 	t.Setenv("SOURCE_DATE_EPOCH", "1764475200")
 	return e
+}
+
+// fakeEtherpad baut ein kleines Bündel im echten Format mit dem Plugin des
+// Arbeitsbaums und trägt seinen SHA256 in release/etherpad.json ein.
+func fakeEtherpad(t *testing.T, repo, base string) string {
+	t.Helper()
+	baum := filepath.Join(base, "ep-baum")
+	pdir := filepath.Join(repo, "etherpad", etherpad.PluginName)
+	ver := filepath.Join(baum, "src", "plugin_packages", ".versions", etherpad.PluginName+"@0.1.0")
+	os.MkdirAll(ver, 0o755)
+	ents, _ := os.ReadDir(pdir)
+	for _, d := range ents {
+		if d.IsDir() {
+			continue
+		}
+		b, _ := os.ReadFile(filepath.Join(pdir, d.Name()))
+		os.WriteFile(filepath.Join(ver, d.Name()), b, 0o644)
+	}
+	var pin etherpadPin
+	if err := decodeFile(filepath.Join(repo, "release", "etherpad.json"), &pin); err != nil {
+		t.Fatal(err)
+	}
+	meta := filepath.Join(baum, etherpad.MetaDir)
+	os.MkdirAll(meta, 0o755)
+	info, _ := json.Marshal(etherpad.Info{Etherpad: pin.Version, Commit: pin.Commit, PluginVersion: "0.1.0", PNPM: pin.PNPM, NodeMajor: pin.NodeMajor, Pakete: 1})
+	os.WriteFile(filepath.Join(meta, "BUNDLE.json"), info, 0o644)
+	os.WriteFile(filepath.Join(meta, "npm-pakete.json"), []byte(`[{"name":"@x/y","version":"1.0.0","lizenz":"(MIT OR Apache-2.0)"}]`), 0o644)
+	var buf bytes.Buffer
+	if err := etherpad.Schreibe(&buf, baum, time.Unix(1764475200, 0)); err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(base, "etherpad.tar.gz")
+	os.WriteFile(p, buf.Bytes(), 0o644)
+	pin.BundleSHA256 = sha256Hex(buf.Bytes())
+	b, _ := json.MarshalIndent(pin, "", "  ")
+	os.WriteFile(filepath.Join(repo, "release", "etherpad.json"), b, 0o644)
+	return p
 }
 
 func runCmd(t *testing.T, dir string, name string, args ...string) string {
@@ -87,7 +129,7 @@ func runCmd(t *testing.T, dir string, name string, args ...string) string {
 
 func (e *env) prepareTest(t *testing.T, out string) {
 	t.Helper()
-	if _, err := prepare(prepareOpts{version: "v0.1", commit: e.commit, pubKeyPath: e.pub, output: out, testbuild: true, remote: "origin"}); err != nil {
+	if _, err := prepare(prepareOpts{etherpad: e.etherpad, version: "v0.1", commit: e.commit, pubKeyPath: e.pub, output: out, testbuild: true, remote: "origin"}); err != nil {
 		t.Fatalf("prepare: %v", err)
 	}
 	if err := cmdSignTest([]string{"--key", e.key.Private, "--dir", out}, io.Discard, io.Discard); err != nil {
@@ -156,7 +198,7 @@ func TestTestbuildRoundTrip(t *testing.T) {
 
 	t.Run("reproduzierbar", func(t *testing.T) {
 		out2 := filepath.Join(t.TempDir(), "out2")
-		if _, err := prepare(prepareOpts{version: "v0.1", commit: e.commit, pubKeyPath: e.pub, output: out2, testbuild: true}); err != nil {
+		if _, err := prepare(prepareOpts{etherpad: e.etherpad, version: "v0.1", commit: e.commit, pubKeyPath: e.pub, output: out2, testbuild: true}); err != nil {
 			t.Fatal(err)
 		}
 		ents, _ := os.ReadDir(out2)
@@ -322,7 +364,7 @@ func TestPrepareRefusals(t *testing.T) {
 	relPub := filepath.Join(t.TempDir(), "release.pub")
 	os.WriteFile(relPub, []byte(releasekey.ReleasePublicKey+" diplomendstadium\n"), 0o644)
 	out := func() string { return filepath.Join(t.TempDir(), "out") }
-	base := prepareOpts{version: "v0.1", commit: e.commit, pubKeyPath: relPub, gitIdentity: "release@example.invalid", remote: "origin"}
+	base := prepareOpts{etherpad: e.etherpad, version: "v0.1", commit: e.commit, pubKeyPath: relPub, gitIdentity: "release@example.invalid", remote: "origin"}
 
 	cases := map[string]func(o *prepareOpts){
 		"Release mit Testschlüssel":       func(o *prepareOpts) { o.pubKeyPath = e.pub },
@@ -421,5 +463,29 @@ func TestAssetListIsExact(t *testing.T) {
 	sort.Strings(want)
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("%v", got)
+	}
+}
+
+func TestPrepareEtherpadAbgelehnt(t *testing.T) {
+	e := newEnv(t)
+	// Verändertes Bündel: SHA256 passt nicht zum Pin des Commits.
+	b, _ := os.ReadFile(e.etherpad)
+	falsch := filepath.Join(t.TempDir(), "falsch.tar.gz")
+	os.WriteFile(falsch, append(b, 0), 0o644)
+	o := prepareOpts{etherpad: falsch, version: "v0.1", commit: e.commit, pubKeyPath: e.pub, output: filepath.Join(t.TempDir(), "a"), testbuild: true}
+	if _, err := prepare(o); err == nil || !strings.Contains(err.Error(), "SHA256") {
+		t.Fatalf("verändertes Bündel: %v", err)
+	}
+	// Plugin im Commit geändert, Bündel und Pin alt: Abweichung erkannt.
+	p := filepath.Join(e.repo, "etherpad", etherpad.PluginName, "regeln.js")
+	f, _ := os.OpenFile(p, os.O_APPEND|os.O_WRONLY, 0)
+	f.WriteString("\n// geändert\n")
+	f.Close()
+	runCmd(t, e.repo, "git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qam", "Plugin geändert")
+	o.commit = strings.TrimSpace(runCmd(t, e.repo, "git", "rev-parse", "HEAD"))
+	o.etherpad = e.etherpad
+	o.output = filepath.Join(t.TempDir(), "b")
+	if _, err := prepare(o); err == nil || !strings.Contains(err.Error(), "Plugin") {
+		t.Fatalf("veraltetes Plugin: %v", err)
 	}
 }
