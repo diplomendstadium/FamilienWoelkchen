@@ -57,6 +57,8 @@ func monitorCmd(stderr io.Writer) int {
 	tick := time.NewTicker(5 * time.Second)
 	defer tick.Stop()
 	letzteDienste, letzteBenachr := time.Time{}, time.Now().Add(-9*time.Minute)
+	// Erste Volume-Kontrolle eine Minute nach dem Start, danach stündlich (SPEC.md 10.3).
+	letztesVolume := time.Now().Add(-59 * time.Minute)
 	call := func(op string, args any) {
 		c, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
@@ -77,6 +79,10 @@ func monitorCmd(stderr io.Writer) int {
 		if now.Sub(letzteDienste) >= time.Minute {
 			letzteDienste = now
 			call("dienste.pruefen", nil)
+		}
+		if now.Sub(letztesVolume) >= time.Hour {
+			letztesVolume = now
+			call("nextcloud.volume", nil)
 		}
 		if now.Sub(letzteBenachr) >= 10*time.Minute {
 			letzteBenachr = now
@@ -245,6 +251,12 @@ func selbsttestAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (string, 
 		l.ev.RecordParam(ctx, "SELBSTTEST_PROBLEME", "system", "")
 	} else {
 		l.ev.ResolveParam(ctx, "SELBSTTEST_PROBLEME", "system", "")
+	}
+	if erg.Nextcloud != nil {
+		// Ereignisse je Regelgruppe setzt der Broker (SPEC.md 10.4: täglich, Abweichung als Fehler).
+		if err := brokerOp(ctx, "nextcloud.pruefung", erg.Nextcloud); err != nil {
+			l.ev.RecordParam(ctx, "SELBSTTEST_PROBLEME", "system", "")
+		}
 	}
 	if erg.ZertifikatTage >= 0 && erg.ZertifikatTage < 14 {
 		l.ev.RecordParam(ctx, "ZERTIFIKAT_LAEUFT_AB", "system", "")

@@ -1,0 +1,372 @@
+package install
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/user"
+	"path/filepath"
+	"strconv"
+	"syscall"
+	"time"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/componentframe"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
+)
+
+// Dateien der Nextcloud-Einrichtung.
+const (
+	ncEtcDir      = EtcDir + "/nextcloud"
+	ncFPMConf     = ncEtcDir + "/php-fpm.conf"
+	ncSchluessel  = "/usr/local/lib/familienwoelkchen/nextcloud-release.asc"
+	ncValkeyConf  = "/etc/valkey/valkey.conf"
+	ncMariaDBConf = "/etc/mysql/mariadb.conf.d/90-familienwoelkchen.cnf"
+	ncWebGruppe   = "fw-nextcloud-web"
+	ncNotes       = "notes"
+)
+
+// rahmenDownload und rahmenKomponente lesen den signierten Rahmen.
+func rahmenDownload(f componentframe.Frame, kind string) (componentframe.Download, error) {
+	for _, d := range f.Downloads {
+		if d.Kind == kind {
+			return d, nil
+		}
+	}
+	return componentframe.Download{}, fmt.Errorf("Komponentenrahmen ohne Quelle %s", kind)
+}
+
+func rahmenKomponente(f componentframe.Frame, name string) (componentframe.Component, error) {
+	for _, c := range f.Components {
+		if c.Name == name {
+			return c, nil
+		}
+	}
+	return componentframe.Component{}, fmt.Errorf("Komponentenrahmen ohne Komponente %s", name)
+}
+
+func freiBytes(path string) uint64 {
+	var s syscall.Statfs_t
+	if syscall.Statfs(path, &s) != nil {
+		return 0
+	}
+	return s.Bavail * uint64(s.Bsize)
+}
+
+// stepNextcloud richtet Nextcloud ein (SPEC.md 10.2 bis 10.4). Nextcloud ist
+// erst nach dem HTTPS-Schritt von außen erreichbar; Härtung und
+// auth.storeCryptedPassword=false stehen vorher fest (keine ungeschützte
+// Zwischenphase). Jeder Teil ist wiederholbar.
+func (in *installer) stepNextcloud(ctx context.Context) error {
+	occ := nextcloud.Occ{Beat: in.disp.Heartbeat}
+	if err := in.ncKonten(ctx); err != nil {
+		return err
+	}
+	in.disp.Activity("Datenbank und Cache einrichten")
+	if err := in.ncDienste(ctx); err != nil {
+		return err
+	}
+	in.disp.Activity("Nextcloud beziehen und Signatur prüfen")
+	srv, err := rahmenDownload(in.frame, "nextcloud-server")
+	if err != nil {
+		return err
+	}
+	if nextcloud.Version() == "" {
+		if err := in.ncServer(ctx, srv); err != nil {
+			return err
+		}
+	}
+	in.disp.Activity("Datenvolume anlegen")
+	if err := in.ncVolume(ctx); err != nil {
+		return err
+	}
+	if err := in.ncDateien(); err != nil {
+		return err
+	}
+	if !nextcloud.KonfigInstalliert() {
+		in.disp.Activity("Nextcloud installieren")
+		if _, err := occ.Ausfuehren(ctx, "maintenance:install", "--database=mysql", "--database-name="+nextcloud.Datenbank,
+			"--database-user="+nextcloud.Konto, "--database-pass=", "--database-host=localhost:/run/mysqld/mysqld.sock",
+			"--disable-admin-user", "--data-dir="+nextcloud.DataDir); err != nil {
+			return failStep(ExitStep, "Nextcloud-Einrichtung fehlgeschlagen: "+err.Error(),
+				"Den Aufruf wiederholen. Bleibt der Fehler, mit „sudo familienwoelkchen diagnose nextcloud“ die Ursache ansehen.")
+		}
+		// occ meldet manche Fehler (etwa ein nicht beschreibbares
+		// Konfigurationsverzeichnis) mit Exitcode 0; deshalb das Ergebnis prüfen.
+		if !nextcloud.KonfigInstalliert() {
+			return failStep(ExitStep, "Nextcloud-Einrichtung ohne Ergebnis (keine gültige config.php)",
+				"Den Aufruf wiederholen. Bleibt der Fehler, mit „sudo familienwoelkchen diagnose nextcloud“ die Ursache ansehen.")
+		}
+		// Sofort nach der Installation, vor jeder Anmeldung (SPEC.md 10.2, S0 N1).
+		if _, err := occ.Ausfuehren(ctx, "config:system:set", "auth.storeCryptedPassword", "--value=false", "--type=boolean"); err != nil {
+			return err
+		}
+	}
+	if err := in.ncAppsPfade(ctx, occ); err != nil {
+		return err
+	}
+	// Bis zur Umstellung auf syslog schreibt Nextcloud ein eigenes Log ins
+	// Datenverzeichnis; es darf nicht liegen bleiben (SPEC.md 8.2).
+	os.Remove(filepath.Join(nextcloud.DataDir, "nextcloud.log"))
+	in.disp.Activity("Nextcloud härten")
+	if err := occ.Anwenden(ctx, in.st.Inputs.Domain); err != nil {
+		return failStep(ExitStep, "Härtung von Nextcloud fehlgeschlagen: "+err.Error(), "Den Aufruf wiederholen.")
+	}
+	if nextcloud.AppVersion(ncNotes) == "" {
+		in.disp.Activity("Notizen-App beziehen und Signatur prüfen")
+		apps, err := rahmenDownload(in.frame, "nextcloud-apps")
+		if err != nil {
+			return err
+		}
+		k, err := rahmenKomponente(in.frame, "nextcloud-notes")
+		if err != nil {
+			return err
+		}
+		code, _ := filepath.EvalSymlinks(nextcloud.CodeLink)
+		if _, err := (nextcloud.Bezug{Beat: in.disp.Heartbeat}).AppInstallieren(ctx, apps.BaseURI, nextcloud.Version(), ncNotes,
+			k.AllowedMajorVersions, k.MinimumVersion, apps.SigningKeyFingerprints, code); err != nil {
+			return failStep(ExitStep, "Notizen-App nicht installierbar: "+err.Error(),
+				"Verbindung zu apps.nextcloud.com und github.com prüfen und den Aufruf wiederholen.")
+		}
+	}
+	if _, err := occ.Ausfuehren(ctx, "app:enable", ncNotes); err != nil {
+		return err
+	}
+	in.disp.Activity("Nextcloud starten und prüfen")
+	if err := os.MkdirAll(nextcloud.SperreDir, 0o755); err != nil {
+		return err
+	}
+	if _, err := os.Stat(nextcloud.SperreDatei); errors.Is(err, os.ErrNotExist) {
+		// Den Zustand setzt danach allein der Broker (Festplattenschutz).
+		if _, err := sysx.WriteFileAtomic(nextcloud.SperreDatei, []byte(nextcloud.SperreText(nextcloud.Offen)), 0o644, 0, 0); err != nil {
+			return err
+		}
+	}
+	for _, u := range []string{nextcloud.PHPUnit, nextcloud.CronUnit} {
+		if err := in.run(ctx, "systemctl", "enable", "--now", u); err != nil {
+			return err
+		}
+	}
+	ab, err := occ.Pruefen(ctx, in.st.Inputs.Domain)
+	if err != nil {
+		return err
+	}
+	if len(ab) > 0 {
+		return failStep(ExitStep, fmt.Sprintf("Nextcloud weicht nach der Härtung vom Sollzustand ab (%s: %s)", ab[0].Regel, ab[0].Objekt),
+			"Den Aufruf wiederholen; er setzt die Einstellungen erneut.")
+	}
+	r, err := occ.LeseRollen(ctx)
+	if err != nil {
+		return err
+	}
+	if len(r.Admins) > 0 || r.TokensMitPasswort > 0 {
+		return failStep(ExitStep, "Nextcloud hat unerwartete Administratoren oder gespeicherte Passwörter in Tokens",
+			"Den Zustand mit „sudo familienwoelkchen selbsttest“ prüfen.")
+	}
+	os.Remove(filepath.Join(nextcloud.DataDir, "nextcloud.log"))
+	_, err = sysx.WriteFileAtomic(nextcloud.Markierung, []byte("Nextcloud eingerichtet und geprüft\n"), 0o644, 0, 0)
+	return err
+}
+
+// ncKonten legt die Gruppe fw-nextcloud-web an (Zugang von Caddy zum
+// PHP-Socket) und ordnet die Konten zu. fw-nextcloud selbst entsteht im
+// Schritt Dienstkonten.
+func (in *installer) ncKonten(ctx context.Context) error {
+	if _, err := user.LookupGroup(ncWebGruppe); err != nil {
+		if err := in.run(ctx, "groupadd", "--system", ncWebGruppe); err != nil {
+			return err
+		}
+	}
+	for _, z := range []struct{ konto, gruppe string }{
+		{nextcloud.Konto, "valkey"}, {nextcloud.Konto, ncWebGruppe}, {"caddy", ncWebGruppe},
+	} {
+		if err := in.run(ctx, "usermod", "--append", "--groups", z.gruppe, z.konto); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ncDienste konfiguriert Valkey (nur Socket, ohne Persistenz) und MariaDB
+// (nur Socket) und legt Datenbank und Socket-Anmeldung an.
+func (in *installer) ncDienste(ctx context.Context) error {
+	ch, err := put(ncValkeyConf, file("valkey.conf"), 0o640)
+	if err != nil {
+		return err
+	}
+	if g, err := user.LookupGroup("valkey"); err == nil {
+		gid, _ := strconv.Atoi(g.Gid)
+		os.Chown(ncValkeyConf, 0, gid)
+	}
+	verb := "start"
+	if ch {
+		verb = "restart"
+	}
+	if err := in.run(ctx, "systemctl", "enable", "valkey-server.service"); err != nil {
+		return err
+	}
+	if err := in.run(ctx, "systemctl", verb, "valkey-server.service"); err != nil {
+		return err
+	}
+	ch, err = put(ncMariaDBConf, file("mariadb.cnf"), 0o644)
+	if err != nil {
+		return err
+	}
+	verb = "start"
+	if ch {
+		verb = "restart"
+	}
+	if err := in.run(ctx, "systemctl", "enable", "mariadb.service"); err != nil {
+		return err
+	}
+	if err := in.run(ctx, "systemctl", verb, "mariadb.service"); err != nil {
+		return err
+	}
+	sql := "CREATE DATABASE IF NOT EXISTS `" + nextcloud.Datenbank + "` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci; " +
+		"CREATE USER IF NOT EXISTS `" + nextcloud.Konto + "`@`localhost` IDENTIFIED VIA unix_socket; " +
+		"GRANT ALL PRIVILEGES ON `" + nextcloud.Datenbank + "`.* TO `" + nextcloud.Konto + "`@`localhost`;"
+	if err := in.run(ctx, "mariadb", "--protocol=socket", "-e", sql); err != nil {
+		return fmt.Errorf("Datenbank für Nextcloud nicht anlegbar: %w", err)
+	}
+	// Debians gemeinsamer PHP-FPM-Dienst wird nicht gebraucht.
+	sysx.Run(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"disable", "--now", "php8.4-fpm.service"}, Timeout: time.Minute})
+	return nil
+}
+
+// ncServer lädt das Serverarchiv, prüft es und entpackt es.
+func (in *installer) ncServer(ctx context.Context, srv componentframe.Download) error {
+	k, err := rahmenKomponente(in.frame, "nextcloud")
+	if err != nil {
+		return err
+	}
+	if _, err := put(ncSchluessel, file("nextcloud-release.asc"), 0o644); err != nil {
+		return err
+	}
+	b := nextcloud.Bezug{Beat: in.disp.Heartbeat}
+	vs, err := b.ServerVersionen(ctx, srv.BaseURI)
+	if err != nil {
+		return failStep(ExitStep, "Nextcloud-Releasequelle nicht erreichbar: "+err.Error(), "Verbindung zu download.nextcloud.com prüfen und den Aufruf wiederholen.")
+	}
+	v, err := nextcloud.NeuesteImRahmen(vs, k.AllowedMajorVersions, k.MinimumVersion)
+	if err != nil {
+		return failStep(ExitStep, err.Error(), "Eine neuere FamilienWölkchen-Freigabe abwarten.")
+	}
+	archiv, sig, err := b.LadeServer(ctx, srv.BaseURI, v)
+	if err != nil {
+		return failStep(ExitStep, "Nextcloud-Download fehlgeschlagen: "+err.Error(), "Den Aufruf wiederholen.")
+	}
+	defer os.Remove(archiv)
+	defer os.Remove(sig)
+	if err := nextcloud.PruefeServer(ctx, archiv, sig, ncSchluessel, srv.SigningKeyFingerprints); err != nil {
+		return failStep(ExitStep, "Nextcloud-Archiv abgelehnt: "+err.Error(),
+			"Nichts wurde installiert. Den Aufruf später wiederholen; bleibt der Fehler, ist die Quelle oder der Download manipuliert.")
+	}
+	if _, err := nextcloud.EntpackeServer(ctx, archiv, v, in.disp.Heartbeat); err != nil {
+		return err
+	}
+	return nextcloud.Aktivieren(v)
+}
+
+// ncVolume legt das vorab belegte Datenvolume an und hängt es ein.
+func (in *installer) ncVolume(ctx context.Context) error {
+	if _, err := os.Stat(nextcloud.VolumeImage); errors.Is(err, os.ErrNotExist) {
+		g, err := nextcloud.Groesse(freiBytes(nextcloud.StateDir), preflight.FreiNachNextcloud())
+		if err != nil {
+			return failStep(ExitPreflight, err.Error(), "Die Festplatte des Servers beim Anbieter vergrößern und den Aufruf wiederholen.")
+		}
+		if _, err := nextcloud.VolumeAnlegen(ctx, g, in.disp.Heartbeat); err != nil {
+			return err
+		}
+	}
+	ch, err := put("/etc/systemd/system/"+nextcloud.MountUnit, []byte(nextcloud.MountUnitText()), 0o644)
+	if err != nil {
+		return err
+	}
+	if ch {
+		if err := in.run(ctx, "systemctl", "daemon-reload"); err != nil {
+			return err
+		}
+	}
+	if err := in.run(ctx, "systemctl", "enable", "--now", nextcloud.MountUnit); err != nil {
+		return err
+	}
+	if !nextcloud.Eingehaengt() {
+		return errors.New("Nextcloud-Datenvolume nicht eingehängt")
+	}
+	// Beim Einhängen nullt ext4 Bereiche über den Loop-Treiber, der sie in der
+	// Datei freigibt (S4-Laborbefund); danach vollständig nachbelegen.
+	if _, _, err := nextcloud.Nachbelegen(ctx); err != nil {
+		return fmt.Errorf("Nextcloud-Datenvolume nicht vollständig belegbar: %w", err)
+	}
+	uid, gid, err := nextcloud.KontoUIDGID()
+	if err != nil {
+		return err
+	}
+	for _, d := range []struct {
+		pfad string
+		mode os.FileMode
+	}{{nextcloud.DataDir, 0o750}, {nextcloud.TmpDir, 0o700}} {
+		if err := os.MkdirAll(d.pfad, d.mode); err != nil {
+			return err
+		}
+		if err := os.Chown(d.pfad, uid, gid); err != nil {
+			return err
+		}
+		if err := os.Chmod(d.pfad, d.mode); err != nil {
+			return err
+		}
+	}
+	return os.Chmod(nextcloud.Mount, 0o755)
+}
+
+// ncDateien schreibt Konfigurationsverzeichnis, Hilfsskript, PHP-FPM und Units.
+func (in *installer) ncDateien() error {
+	uid, gid, err := nextcloud.KontoUIDGID()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(nextcloud.ConfigDir, 0o750); err != nil {
+		return err
+	}
+	if err := os.Chown(nextcloud.ConfigDir, uid, gid); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(nextcloud.AppsDir, 0o755); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(ncEtcDir, 0o755); err != nil {
+		return err
+	}
+	dateien := []struct {
+		pfad, vorlage string
+	}{
+		{nextcloud.HilfeSkript, "nextcloud-hilfe.php"}, {ncFPMConf, "nextcloud-php-fpm.conf"},
+		{"/etc/systemd/system/" + nextcloud.PHPUnit, "nextcloud-php.service"},
+		{"/etc/systemd/system/familienwoelkchen-nextcloud-cron.service", "nextcloud-cron.service"},
+		{"/etc/systemd/system/" + nextcloud.CronUnit, "nextcloud-cron.timer"},
+	}
+	geaendert := false
+	for _, d := range dateien {
+		if err := os.MkdirAll(filepath.Dir(d.pfad), 0o755); err != nil {
+			return err
+		}
+		ch, err := put(d.pfad, file(d.vorlage), 0o644)
+		if err != nil {
+			return err
+		}
+		geaendert = geaendert || ch
+	}
+	if geaendert {
+		return in.run(context.Background(), "systemctl", "daemon-reload")
+	}
+	return nil
+}
+
+// ncAppsPfade trägt das schreibgeschützte Verzeichnis der Notizen-App ein.
+// Die Liste wird in einem Schritt importiert: Einzelwerte ließen Nextcloud
+// zwischendurch ohne gültigen Appspfad zurück.
+func (in *installer) ncAppsPfade(ctx context.Context, occ nextcloud.Occ) error {
+	return occ.AppsPfadeSetzen(ctx)
+}

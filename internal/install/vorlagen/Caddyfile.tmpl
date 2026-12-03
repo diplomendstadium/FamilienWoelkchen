@@ -65,8 +65,45 @@ https://{{.Host}} {
 	}
 }
 {{end}}
+# Nextcloud (SPEC.md 10.2 bis 10.4) über PHP-FPM unter fw-nextcloud. Die
+# importierte Datei setzt der Festplattenschutz (Schreibsperre ab D1,
+# angehalten in D4). Formular- und JSON-Bodies werden begrenzt, weil
+# Nextcloud sie vollständig in den Speicher liest; Dateiuploads sind
+# Binärdaten und laufen gestreamt.
+https://{{.Cloud}} {
+	import gemeinsam
+	@fw_formular header_regexp Content-Type (?i)(json|x-www-form-urlencoded|multipart/form-data)
+	request_body @fw_formular {
+		max_size 16MB
+	}
+	redir /.well-known/carddav /remote.php/dav 301
+	redir /.well-known/caldav /remote.php/dav 301
+	redir /.well-known/webfinger /index.php/.well-known/webfinger 301
+	redir /.well-known/nodeinfo /index.php/.well-known/nodeinfo 301
+	handle_path /apps-extra/* {
+		root * {{.CloudApps}}
+		@fw_php path *.php
+		respond @fw_php 404
+		file_server
+	}
+	handle {
+		# Innerhalb von handle: Caddy sortiert respond vor php_fastcgi; außerhalb
+		# kämen handle-Blöcke vor respond und die Sperre griffe nicht (S4-Laborbefund).
+		import {{.CloudSperre}}
+		@fw_verboten path /.htaccess /.user.ini /data/* /config/* /db_structure* /.xml /README /3rdparty/* /lib/* /templates/* /occ /console.php /build/* /tests/* /autotest* /issue* /indie* /db_*
+		respond @fw_verboten 404
+		root * {{.CloudCode}}
+		php_fastcgi unix/{{.CloudSocket}} {
+			env front_controller_active true
+			env modHeadersAvailable true
+		}
+		file_server
+	}
+}
+{{if .Platzhalter}}
 # Dienste späterer Stufen.
 {{.Platzhalter}} {
 	import statisch
 	respond "Dieser Dienst folgt mit den nächsten Entwicklungsstufen." 200
 }
+{{end}}

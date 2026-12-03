@@ -1,0 +1,38 @@
+# FamilienWölkchen: Nextcloud-Hintergrundjobs (cron.php), vom Timer alle fünf Minuten.
+# Der Festplattenschutz hält den Timer ab D1 an (SPEC.md 19.2).
+[Unit]
+Description=FamilienWölkchen Nextcloud-Hintergrundjobs
+After=familienwoelkchen-nextcloud-php.service
+Requires=srv-nextcloud.mount
+ConditionPathExists=/var/lib/familienwoelkchen-nextcloud/config/config.php
+
+[Service]
+Type=oneshot
+User=fw-nextcloud
+Group=fw-nextcloud
+SupplementaryGroups=valkey
+UMask=0077
+Environment=NEXTCLOUD_CONFIG_DIR=/var/lib/familienwoelkchen-nextcloud/config
+ExecStart=/usr/bin/php8.4 -d sys_temp_dir=/srv/nextcloud/tmp -d memory_limit=512M -d apc.enable_cli=1 -f /opt/familienwoelkchen-nextcloud/aktuell/cron.php
+TimeoutStartSec=30min
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/nextcloud /var/lib/familienwoelkchen-nextcloud/config
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+MemoryMax=600M
+LimitCORE=0

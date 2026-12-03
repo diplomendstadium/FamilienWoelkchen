@@ -16,6 +16,9 @@ RuntimeDirectoryMode=0750
 # Betriebsspeicher für typisierte Ereignisse (SPEC.md 8.2, 21.1).
 StateDirectory=familienwoelkchen-betrieb
 StateDirectoryMode=0700
+# Festplattenschutz für Nextcloud (S4): nur die Sperrdatei für Caddy und
+# das Verzeichnis des vorab belegten Datenvolumes.
+ReadWritePaths=-/etc/caddy/familienwoelkchen-sperre -/var/lib/familienwoelkchen-nextcloud
 Restart=on-failure
 RestartSec=2
 NoNewPrivileges=yes

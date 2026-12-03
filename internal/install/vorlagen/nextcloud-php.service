@@ -1,0 +1,52 @@
+# FamilienWölkchen: PHP-FPM nur für Nextcloud unter fw-nextcloud (SPEC.md 5.2, 10.2).
+[Unit]
+Description=FamilienWölkchen Nextcloud (PHP-FPM)
+After=network.target mariadb.service valkey-server.service srv-nextcloud.mount
+Requires=srv-nextcloud.mount
+ConditionPathExists=/var/lib/familienwoelkchen-nextcloud/config/config.php
+
+[Service]
+Type=notify
+User=fw-nextcloud
+Group=fw-nextcloud
+SupplementaryGroups=valkey fw-nextcloud-web
+UMask=0077
+RuntimeDirectory=familienwoelkchen-nextcloud
+RuntimeDirectoryMode=0755
+ExecStartPre=/bin/mkdir -p -m 0700 /run/familienwoelkchen-nextcloud/sitzungen
+ExecStart=/usr/sbin/php-fpm8.4 --nodaemonize --fpm-config /etc/familienwoelkchen/nextcloud/php-fpm.conf -d opcache.memory_consumption=96 -d opcache.interned_strings_buffer=16 -d opcache.jit=disable -d apc.shm_size=32M
+ExecReload=/bin/kill -USR2 $MAINPID
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30s
+# Sandbox (in S4 je Option geprüft)
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/nextcloud /var/lib/familienwoelkchen-nextcloud/config
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+MemoryHigh=512M
+MemoryMax=768M
+TasksMax=64
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

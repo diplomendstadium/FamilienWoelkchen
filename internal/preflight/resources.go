@@ -44,6 +44,37 @@ var plattenplan = []struct {
 	{"Sicherheitsreserve des Festplattenschutzes", 4 << 30},
 }
 
+// Posten des Plattenplans, die nach der Einrichtung von Nextcloud schon
+// belegt sind: das vorab belegte Nextcloud-Volume und die Programme.
+const (
+	postenNextcloud = "Nextcloud-Nutzdateien (20 GB)"
+	postenProgramme = "Programme, Pakete und Komponenten"
+)
+
+// NextcloudVolume ist die vorab belegte Volumedatei (internal/nextcloud).
+var NextcloudVolume = "/var/lib/familienwoelkchen-nextcloud/daten.img"
+
+// Betriebsspielraum ist der zusätzliche freie Platz nach dem Anlegen des
+// Nextcloud-Volumes für Wachstum während der restlichen Einrichtung.
+const Betriebsspielraum = 512 << 20
+
+// PlanRest ist der Platzbedarf aller Posten außer Nextcloud-Volume und
+// Programmen: Er muss nach der Einrichtung von Nextcloud frei bleiben.
+func PlanRest() uint64 {
+	var s uint64
+	for _, x := range plattenplan {
+		if x.Name != postenNextcloud && x.Name != postenProgramme {
+			s += x.Bytes
+		}
+	}
+	return s
+}
+
+// FreiNachNextcloud ist der freie Platz, den das Nextcloud-Volume bei seiner
+// Anlage übrig lässt (Entscheidung des Herausgebers: Nextcloud erhält den
+// Rest der Platte, die übrigen Bereiche behalten ihren Plan).
+func FreiNachNextcloud() uint64 { return PlanRest() + Betriebsspielraum }
+
 // PlattenplanSumme ist der mindestens freie Platz für die Erstinstallation.
 func PlattenplanSumme() uint64 {
 	var s uint64
@@ -108,8 +139,18 @@ func (p *runner) checkDisk(dir string) {
 	}
 	free := st.Bavail * uint64(st.Bsize)
 	need := PlattenplanSumme()
+	volume := false
+	if fi, err := os.Stat(NextcloudVolume); err == nil && fi.Mode().IsRegular() {
+		// Wiederholung oder Update: Nextcloud-Volume und Programme belegen
+		// ihren Posten bereits; frei bleiben müssen die übrigen Posten.
+		need, volume = PlanRest(), true
+	}
 	if free >= need {
-		p.ok(bRessourcen, "Speicherplatz", fmt.Sprintf("%s frei, Plan benötigt %s", gib(free), gib(need)))
+		if volume {
+			p.ok(bRessourcen, "Speicherplatz", fmt.Sprintf("%s frei, übrige Bereiche benötigen %s (Nextcloud-Volume besteht)", gib(free), gib(need)))
+		} else {
+			p.ok(bRessourcen, "Speicherplatz", fmt.Sprintf("%s frei, Plan benötigt %s", gib(free), gib(need)))
+		}
 	} else {
 		ab := []string{
 			"Einen Server mit 40 GB Festplatte wählen oder die Festplatte beim Anbieter vergrößern.",

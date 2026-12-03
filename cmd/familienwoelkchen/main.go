@@ -71,6 +71,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return verwaltungKontoCmd(args[1:], stdout)
 	case "account-reset":
 		return accountReset(args[1:], stdout, stderr)
+	case "nextcloud":
+		return nextcloudCmd(args[1:], stdout, stderr)
 	case "monitor":
 		return monitorCmd(stderr)
 	case "jobs-ausfuehren":
@@ -101,8 +103,10 @@ func usage(w io.Writer) {
   sudo familienwoelkchen selbsttest
   sudo familienwoelkchen update
   sudo familienwoelkchen restore --archiv DATEI.age
-  sudo familienwoelkchen diagnose caddy|unbound|chrony|ssh|familienwoelkchen|system
-  sudo familienwoelkchen account-reset admin|mail|vpn|nextcloud-hausmeister`)
+  sudo familienwoelkchen diagnose caddy|unbound|chrony|ssh|nextcloud|mariadb|familienwoelkchen|system
+  sudo familienwoelkchen account-reset admin|mail|vpn|nextcloud-hausmeister
+  sudo familienwoelkchen nextcloud faktor-zuruecksetzen KONTO
+  sudo familienwoelkchen nextcloud volume-vergroessern`)
 }
 
 func installCmd(args []string, stdout, stderr io.Writer) int {

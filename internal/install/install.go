@@ -27,8 +27,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/componentframe"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/labor"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/manifest"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/progress"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/releasekey"
@@ -88,6 +90,7 @@ type installer struct {
 	disp  *progress.Display
 	out   io.Writer
 	rel   *releaseverify.Result
+	frame componentframe.Frame
 }
 
 // Run führt Vorprüfung und Installation aus und liefert den Exitcode.
@@ -315,6 +318,7 @@ var installSteps = []progress.Step{
 	{Name: "Systembroker", Max: 30 * time.Second},
 	{Name: "Verwaltungsoberflächen", Max: time.Minute},
 	{Name: "Betrieb und Überwachung", Max: time.Minute},
+	{Name: "Nextcloud", Max: 15 * time.Minute, WaitHint: "Download, Signaturprüfung, Datenvolume und Einrichtung von Nextcloud dauern einige Minuten."},
 	{Name: "Firewall und SSH", Max: 10 * time.Minute, WaitHint: "Hier wartet der Installer auf deine Bestätigung aus einer zweiten SSH-Verbindung."},
 	{Name: "HTTPS-Zertifikate", Max: 7 * time.Minute, WaitHint: "Let's Encrypt stellt die Zertifikate nacheinander aus; Abwarten ist sinnvoll."},
 	{Name: "Verwaltungszugänge", Max: 10 * time.Minute, WaitHint: "Hier wartet der Installer, bis du die Initialpasswörter notiert hast."},
@@ -350,7 +354,7 @@ func (in *installer) install(ctx context.Context) int {
 		{"freigabe", in.stepRelease}, {"paketquellen", in.stepSources}, {"pakete", in.stepPackages},
 		{"rohlogs", in.stepLogs}, {"resolver", in.stepResolver}, {"zeit", in.stepTime},
 		{"dienstkonten", in.stepAccounts}, {"broker", in.stepBroker}, {"verwaltung", in.stepVerwaltung},
-		{"betrieb", in.stepBetrieb}, {"netz", in.stepNetwork}, {"https", in.stepHTTPS}, {"zugaenge", in.stepZugaenge}, {"abschluss", in.stepFinish},
+		{"betrieb", in.stepBetrieb}, {"nextcloud", in.stepNextcloud}, {"netz", in.stepNetwork}, {"https", in.stepHTTPS}, {"zugaenge", in.stepZugaenge}, {"abschluss", in.stepFinish},
 	}
 	for i, s := range steps {
 		in.disp.Begin(i, installSteps[i].Name)
@@ -368,7 +372,7 @@ func (in *installer) install(ctx context.Context) int {
 			return ExitStep
 		}
 	}
-	in.disp.Finish(true, "Basishost und Verwaltung eingerichtet")
+	in.disp.Finish(true, "Basishost, Verwaltung und Nextcloud eingerichtet")
 	in.summary()
 	return ExitOK
 }
@@ -460,6 +464,7 @@ func (in *installer) stepRelease(ctx context.Context) error {
 		return failStep(ExitStep, "die gesicherte Freigabe ist ungültig ("+releaseverify.CodeOf(err)+")",
 			"Die Freigabedateien erneut beziehen und das Startskript nach README prüfen.")
 	}
+	in.frame = res.Manifest.ComponentFrame
 	in.disp.Activity("Programm installieren")
 	var prog manifest.File
 	for _, p := range res.Manifest.Payload {
@@ -656,7 +661,7 @@ func contains(s []string, v string) bool {
 
 // --- Schritt 3: Pakete ---------------------------------------------------
 
-var basePackages = []string{"nftables", "unbound", "dns-root-data", "chrony", "caddy"}
+var basePackages = append([]string{"nftables", "unbound", "dns-root-data", "chrony", "caddy"}, nextcloud.Pakete...)
 
 func installedPackages(ctx context.Context) map[string]bool {
 	out, _ := sysx.Output(ctx, sysx.Cmd{Prog: "dpkg-query", Args: []string{"-W", "-f", "${Package} ${db:Status-Abbrev}\n"}, Timeout: time.Minute})
@@ -710,7 +715,7 @@ func (in *installer) stepPackages(ctx context.Context) error {
 		}
 	}
 	// Paketvorgaben, die nicht laufen dürfen, bis die eigene Konfiguration steht.
-	for _, u := range []string{"caddy.service", "chrony.service", "unbound.service"} {
+	for _, u := range []string{"caddy.service", "chrony.service", "unbound.service", "mariadb.service", "valkey-server.service", "php8.4-fpm.service"} {
 		sysx.Run(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"stop", u}, Timeout: time.Minute})
 	}
 	return nil
@@ -977,6 +982,7 @@ var Accounts = []Account{
 	{"fw-vpn", "VPN-Oberfläche (ab S2)", true},
 	{"fw-monitor", "Überwachung (ab S3)", true},
 	{"fw-protokoll", "Vorangestellte Protokollauswertung (ab S3)", true},
+	{"fw-nextcloud", "Nextcloud/PHP (ab S4)", false},
 }
 
 func (in *installer) stepAccounts(ctx context.Context) error {
@@ -1007,6 +1013,13 @@ func (in *installer) stepAccounts(ctx context.Context) error {
 // --- Schritt 8: Broker ---------------------------------------------------
 
 func (in *installer) stepBroker(ctx context.Context) error {
+	// Schreibbare Pfade des Brokers müssen vor seinem Start bestehen, sonst
+	// bleiben sie in seinem Namensraum schreibgeschützt (broker.service).
+	for _, d := range []string{nextcloud.SperreDir, nextcloud.StateDir} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			return err
+		}
+	}
 	ch, err := put("/etc/systemd/system/familienwoelkchen-broker.service", file("broker.service"), 0o644)
 	if err != nil {
 		return err
@@ -1043,7 +1056,7 @@ func (in *installer) caddyfile(hsts bool) ([]byte, error) {
 	for _, x := range verwaltung.Dienste {
 		verw = append(verw, vw{x + "." + d, x})
 	}
-	platz := []string{"https://cloud." + d}
+	var platz []string
 	if in.st.Inputs.Etherpad {
 		platz = append(platz, "https://pad."+d)
 	}
@@ -1055,6 +1068,8 @@ func (in *installer) caddyfile(hsts bool) ([]byte, error) {
 		"BindAddrs": bind, "Contact": in.st.Inputs.Contact, "ACMEDir": preflight.ACMEProduction, "ACMERoot": "",
 		"Startseite": "https://" + d + ", https://www." + d, "StartseiteDir": StartseiteDir,
 		"Verwaltung": verw, "Platzhalter": strings.Join(platz, ", "), "HSTS": hsts,
+		"Cloud": "cloud." + d, "CloudSperre": nextcloud.SperreDatei, "CloudApps": nextcloud.AppsDir,
+		"CloudCode": nextcloud.CodeLink, "CloudSocket": nextcloud.PHPSocket,
 	}
 	if c := labor.Active(); c != nil {
 		data["ACMEDir"] = c.ACMEVerzeichnis
@@ -1173,6 +1188,7 @@ func (in *installer) stepFinish(ctx context.Context) error {
 	sockets, services := verwaltungUnits()
 	units = append(append(units, sockets...), services...)
 	units = append(units, betriebUnitsAktiv...)
+	units = append(units, nextcloud.Units...)
 	if err := in.run(ctx, "systemctl", append([]string{"enable"}, units...)...); err != nil {
 		return err
 	}
@@ -1190,13 +1206,14 @@ func (in *installer) summary() {
 	s := in.st
 	w := in.out
 	fmt.Fprintln(w)
-	fmt.Fprintf(w, "FamilienWölkchen %s: Basishost, Verwaltung und Betrieb eingerichtet (Stufe S3).\n", s.Version)
+	fmt.Fprintf(w, "FamilienWölkchen %s: Basishost, Verwaltung, Betrieb und Nextcloud eingerichtet (Stufe S4).\n", s.Version)
 	fmt.Fprintf(w, "Startseite: https://%s/\n", s.Inputs.Domain)
+	fmt.Fprintf(w, "Nextcloud: https://cloud.%s/ (Benutzer hausmeister; bei der ersten Anmeldung TOTP einrichten)\n", s.Inputs.Domain)
 	fmt.Fprintln(w, "Verwaltung (Benutzer hausmeister, je eigenes Passwort und eigener zweiter Faktor):")
 	for _, x := range verwaltung.Dienste {
 		fmt.Fprintf(w, "  %-15s https://%s.%s/\n", verwaltung.DienstTitel[x], x, s.Inputs.Domain)
 	}
-	fmt.Fprintln(w, "Zugang verloren? Nur als root auf dem Server: sudo familienwoelkchen account-reset admin|mail|vpn")
+	fmt.Fprintln(w, "Zugang verloren? Nur als root auf dem Server: sudo familienwoelkchen account-reset admin|mail|vpn|nextcloud-hausmeister")
 	fmt.Fprintf(w, "SSH: nur mit Schlüssel auf Port %d. Firewall: nur SSH und HTTPS offen.\n", s.Inputs.SSHPort)
 	if !s.SMTPOutV4 || (s.Inputs.UseIPv6 && !s.SMTPOutV6) || !s.SMTPInProven {
 		fmt.Fprintln(w, "Hinweis: Port 25 ist noch nicht in beide Richtungen nachgewiesen; Mailempfang und -versand bleiben bis dahin inaktiv.")
@@ -1216,6 +1233,9 @@ func checkHSTS(ctx context.Context, pool *x509.CertPool, addr netip.Addr, name s
 		if strings.HasPrefix(name, x+".") {
 			path = "/anmelden"
 		}
+	}
+	if strings.HasPrefix(name, "cloud.") {
+		path = "/status.php"
 	}
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+name+path, nil)
 	resp, err := cl.Do(req)

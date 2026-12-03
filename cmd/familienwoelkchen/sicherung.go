@@ -23,6 +23,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/ereignis"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/platte"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/u1"
@@ -38,9 +39,23 @@ const (
 	StandardErinnerung = 30
 )
 
-// adapterListe sind die in dieser Version verfügbaren Komponenten.
-func adapterListe(l *laufzeit) []sicherung.Adapter {
-	return []sicherung.Adapter{sicherung.Betrieb{DB: l.db}}
+// adapterListe sind die für eine kleine Sicherung ausgewählten Komponenten
+// (SPEC.md 17.1) samt der sichtbaren Ausschlüsse.
+func adapterListe(l *laufzeit) ([]sicherung.Adapter, []string) {
+	a := []sicherung.Adapter{sicherung.Betrieb{DB: l.db}}
+	switch {
+	case !nextcloud.Installiert():
+	case betriebdb.Einstellung(context.Background(), l.db, sicherung.SchluesselNextcloud, "an") == "an":
+		return append(a, nextcloud.Adapter{}), []string{sicherung.AusschlussNextcloudTeile}
+	default:
+		return a, []string{sicherung.AusschlussNextcloudAbgewaehlt}
+	}
+	return a, nil
+}
+
+// adapterAlle sind alle Komponenten, die diese Version wiederherstellen kann.
+func adapterAlle(l *laufzeit) []sicherung.Adapter {
+	return []sicherung.Adapter{sicherung.Betrieb{DB: l.db}, nextcloud.Adapter{}}
 }
 
 func sicherungAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (string, string, string) {
@@ -70,7 +85,9 @@ func sicherungAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (string, s
 		m.HoechsteFreigabe = s.Hoechste.String()
 	}
 	m.Fristen = map[string]string{"archiv": "Lokales Archiv: Zugriff und Löschung 48 Stunden nach Erstellung"}
-	a, err := sicherung.Erstellen(ctx, l.db, sicherung.ArchivDir, uid, gid, empf, m, adapterListe(l), time.Now())
+	adapter, aus := adapterListe(l)
+	m.Ausschluesse = aus
+	a, err := sicherung.Erstellen(ctx, l.db, sicherung.ArchivDir, uid, gid, empf, m, adapter, time.Now())
 	if err != nil {
 		code := sicherung.Code(err)
 		if !strings.HasPrefix(code, "SICHERUNG_") {
@@ -169,7 +186,7 @@ func restoreCmd(args []string, stdout, stderr io.Writer) int {
 	defer db.Close()
 	l := &laufzeit{db: db, js: &job.Store{DB: db}, ev: ereignis.New(db, nil)}
 	ad := map[string]sicherung.Adapter{}
-	for _, a := range adapterListe(l) {
+	for _, a := range adapterAlle(l) {
 		ad[a.Name()] = a
 	}
 	vergl := func(a, b string) int {

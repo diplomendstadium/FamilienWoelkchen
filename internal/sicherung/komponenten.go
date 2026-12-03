@@ -32,8 +32,18 @@ var Ausschluesse = []string{
 	"Ereignisse, Metriken, Aufträge und Benachrichtigungsstand",
 	"Release-Schlüssel und Freigabestand (werden nie aus einer Sicherung übernommen)",
 	"Empfängerschlüssel der Sicherung",
-	"Nextcloud, Etherpad, Mail und VPN: in dieser Version noch nicht enthalten",
+	"Etherpad, Mail und VPN: in dieser Version noch nicht enthalten",
 }
+
+// SchluesselNextcloud ist die Auswahl „Nextcloud in kleine Sicherungen
+// aufnehmen“ (an/aus, Standard an; SPEC.md 17.1).
+const SchluesselNextcloud = "sicherung.nextcloud"
+
+// Ausschlüsse je nach Auswahl von Nextcloud (SPEC.md 17.1: sichtbar im Manifest).
+const (
+	AusschlussNextcloudAbgewaehlt = "Nextcloud (bewusst abgewählt): Konten, Freigaben, Notizen und Dateien sind nicht enthalten. Diese Sicherung ist keine Sicherung der Nextcloud."
+	AusschlussNextcloudTeile      = "Nextcloud: Vorschaubilder, Uploadreste und Sitzungen (entstehen neu)"
+)
 
 // Betrieb sichert die Betriebseinstellungen der Adminoberfläche.
 type Betrieb struct {

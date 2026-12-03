@@ -19,7 +19,7 @@ var berlin = func() *time.Location {
 // zeit formatiert deutsch in Europe/Berlin (T22).
 func zeit(t time.Time) string { return t.In(berlin).Format("02.01.2006, 15:04") }
 
-var seiten = []string{"anmelden", "faktor", "passwort", "totp", "codes", "konto", "bestaetigen", "uebersicht", "fehler", "selbsttest", "benachrichtigungen", "updates", "sicherung"}
+var seiten = []string{"anmelden", "faktor", "passwort", "totp", "codes", "konto", "bestaetigen", "uebersicht", "fehler", "selbsttest", "benachrichtigungen", "updates", "sicherung", "nextcloud"}
 
 func (s *Server) loadTemplates() error {
 	base, err := template.ParseFS(webFS, "web/layout.html")

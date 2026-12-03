@@ -124,12 +124,15 @@ func plattePruefen(ctx context.Context) (map[string]any, error) {
 	defer plMu.Unlock()
 	if plAut == nil {
 		// Nach einem Neustart zuerst den gespeicherten Zustand übernehmen:
-		// Lockerung braucht wieder fünf stabile Minuten (SPEC.md 19.2).
+		// Lockerung braucht wieder fünf stabile Minuten (SPEC.md 19.2). Die
+		// Maßnahmen der Stufe werden erneut hergestellt, bevor öffentliche
+		// Schreibzugriffe wieder möglich sind.
 		plAut = &platte.Automat{}
 		if s, ok := platte.ParseStufe(setting(ctx, "platte.stufe")); ok {
 			plAut.Stufe, plAut.Grund = s, setting(ctx, "platte.grund")
 			plSeit, _ = strconv.ParseInt(setting(ctx, "platte.seit"), 10, 64)
 		}
+		anwenden(ctx, plAut.Stufe, plAut.Stufe)
 	}
 	m.ENOSPC = plENOSPC
 	plENOSPC = false
@@ -155,11 +158,12 @@ func plattePruefen(ctx context.Context) (map[string]any, error) {
 	return platteDaten(), nil
 }
 
-// anwenden setzt die Maßnahmen der Stufe um. In dieser Stufe gibt es noch
-// keine Nextcloud-, Etherpad- oder Mailschreiber; ihre Adapter folgen mit
-// S4, S5 und S8. Jobs mit Platzbedarf prüfen die Stufe selbst und
-// reservieren (platte.Reservierungen).
-func anwenden(ctx context.Context, alt, neu platte.Stufe) {}
+// anwenden setzt die Maßnahmen der Stufe um: Nextcloud (S4); Etherpad und
+// Mail folgen mit S5 und S8. Jobs mit Platzbedarf prüfen die Stufe selbst
+// und reservieren (platte.Reservierungen).
+func anwenden(ctx context.Context, alt, neu platte.Stufe) {
+	ncAnwenden(ctx, alt, neu)
+}
 
 func platteDaten() map[string]any {
 	return map[string]any{
@@ -304,6 +308,10 @@ func init() {
 				aus := []string{}
 				for _, u := range FixedUnits {
 					p := unitParam[u]
+					if ncAbsichtlichGestoppt(u) {
+						st.ResolveParam(ctx, "DIENST_AUSGEFALLEN", "system", p)
+						continue
+					}
 					switch UnitZustand(ctx, u) {
 					case "active", "reloading":
 						st.ResolveParam(ctx, "DIENST_AUSGEFALLEN", "system", p)

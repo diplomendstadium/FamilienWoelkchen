@@ -1,0 +1,42 @@
+ok      hausmeister nach TOTP-Einrichtung angemeldet → True
+ok      Passwortbestätigung → 200
+ok      Gruppenadmin legt Konto anna in familie an → 200
+ok      Konto ohne Gruppe anlegen → 106
+ok      Kontingent setzen → 200
+ok      Passwort mit 19 Zeichen → 107
+ok      Passwort mit 20 Zeichen → 200
+ok      anna in admin aufnehmen → 104
+ok      sich selbst in admin aufnehmen → 104
+ok      anna zum Gruppenadmin von admin machen → 403
+ok      Freigaberegel per AppConfig-API abschwächen → 403
+ok      Föderation per AppConfig-API einschalten → 403
+ok      Adminseite Teilen → 403
+ok      Appverwaltung: App aktivieren → 403
+ok      Einstellung unverändert → 1
+ok      Papierkorb weiter aus → True
+ok      WebDAV mit Kontopasswort allein → 401
+ok      OCS mit Kontopasswort allein → 401
+ok      Datei hochladen (Websitzung) → 201
+ok      Link ohne Passwort und Ablauf → 403
+ok      Link mit Passwort ohne Ablauf → 200
+        automatisch gesetzter Ablauf: 2026-12-17 23:59:59
+ok      Link ohne Passwort mit Ablauf 10 Tage → 403
+ok      Link mit Ablauf 15 Tage → 404
+ok      Linkpasswort 11 Zeichen → 400
+ok      Linkpasswort 12 Zeichen, Ablauf 10 Tage → 200
+ok      nachträglich Ablauf +30 Tage → 404
+ok      nachträglich Ablauf entfernen → 400
+ok      nachträglich Passwort entfernen → 400
+ok      nachträglich Ablauf 14 Tage → 200
+ok      Upload-Link ohne Passwort → 403
+ok      Upload-Link 15 Tage → 404
+ok      Datei-Drop mit Passwort und 14 Tagen → 200
+ok      Freigabe per Mail → 403
+ok      Föderierte Freigabe → 403
+ok      Interne Freigabe an hausmeister → 200
+ok      öffentlicher Link ohne Passwort → 303
+ok      gültiger Link mit Passwort (Browser) → 200
+ok      gültiger Link mit falschem Passwort → 303
+ok      abgelaufener Link mit Passwort (Browser) → 404
+ok      abgelaufener Link vom Hintergrundjob entfernt → 0
+FEHLER insgesamt: 0

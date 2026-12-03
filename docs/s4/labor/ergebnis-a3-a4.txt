@@ -1,0 +1,36 @@
+ok      PUT ohne Sperre → 201
+ok      PUT bei Sperre → 507
+ok      MKCOL bei Sperre → 507
+ok      MOVE bei Sperre → 507
+ok      DELETE bei Sperre (gibt Platz frei) → 404
+ok      Chunk-Upload (MKCOL uploads) bei Sperre → 507
+ok      GET bei Sperre → 200
+ok      PROPFIND bei Sperre → 207
+ok      Anmeldeseite bei Sperre → 200
+ok      Status bei Sperre → 200
+ok      Datei nicht angelegt → nein
+ok      PUT nach Aufheben → 201
+ok      PUT 64 MiB als Formular → 413
+ok      POST 64 MiB als JSON → 413
+ok      PUT 64 MiB als Binärdaten → 201
+        Volume frei vorher: 2741 MiB, Host frei: 23372 MiB
+        Upload 1: 507
+        Upload 2: 500
+        Upload 3: 201
+        Upload 4: 400
+        Upload 5: 507
+        Upload 6: 500
+        Upload 7: 400
+        Upload 8: 201
+        Upload 9: 400
+ok      9 parallele Uploads à 400 MiB: nur 201 oder Fehler (angenommen: 2) → 0
+ok      Host frei unverändert (Δ 0 MiB)
+ok      keine .part-/Chunk-Reste → 0
+ok      keine PHP-Temp-Reste → 0
+ok      angenommene Dateien vollständig → 2
+ok      serielles Auffüllen endet mit 507 → 1
+ok      Chunk-Upload: MKCOL → 201
+ok      Chunk-Upload bei vollem Volume → 507
+ok      Lesen bei vollem Volume → 200
+ok      Löschen gibt Volume wieder frei
+FEHLER insgesamt: 0

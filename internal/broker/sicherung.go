@@ -9,6 +9,7 @@ import (
 	"strconv"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson"
 )
@@ -36,13 +37,34 @@ func init() {
 				}
 				offen, _ := st.Offen(ctx, "BACKUP_ERINNERUNG")
 				out := map[string]any{"empfaenger": sicherung.Kurz(empf), "empfaenger_gesetzt": empf != "",
-					"erinnerung_tage": tage, "letztes_voll": letzte, "erinnerung_faellig": len(offen) > 0, "archive": l}
+					"erinnerung_tage": tage, "letztes_voll": letzte, "erinnerung_faellig": len(offen) > 0, "archive": l,
+					"nextcloud":             betriebdb.Einstellung(ctx, db, sicherung.SchluesselNextcloud, "an") == "an",
+					"nextcloud_installiert": nextcloud.Installiert()}
 				js, _ := jobs()
 				if j, err := js.Letzter(ctx, "sicherung-klein"); err == nil {
 					j.Ergebnis = ""
 					out["job"] = j
 				}
 				return out, nil
+			},
+		},
+		"sicherung.auswahl": {
+			allowed: []string{"root", "fw-admin"},
+			run: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				var a struct {
+					Nextcloud string `json:"nextcloud"`
+				}
+				if err := strictjson.Decode(raw, 64, &a); err != nil {
+					return nil, err
+				}
+				if a.Nextcloud != "an" && a.Nextcloud != "aus" {
+					return nil, errors.New("strictjson: Auswahl ungültig")
+				}
+				st, err := events()
+				if err != nil {
+					return nil, err
+				}
+				return nil, betriebdb.SetzeEinstellung(ctx, st.DB(), sicherung.SchluesselNextcloud, a.Nextcloud, Now())
 			},
 		},
 		"sicherung.empfaenger": {

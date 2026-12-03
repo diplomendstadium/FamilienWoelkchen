@@ -29,6 +29,21 @@ type Ergebnis struct {
 	Pruefungen []Pruefung `json:"pruefungen"`
 	// ZertifikatTage ist die kleinste Restlaufzeit der ausgelieferten Zertifikate (-1 unbekannt).
 	ZertifikatTage int `json:"zertifikat_tage"`
+	// Nextcloud ist das Ergebnis der Härtungsprüfung (nil: nicht geprüft).
+	Nextcloud *NextcloudBefund `json:"nextcloud,omitempty"`
+}
+
+// NextcloudBefund sind die Abweichungen vom Soll-Zustand der Härtung
+// (SPEC.md 10.4); Fehler ist gesetzt, wenn nicht geprüft werden konnte.
+type NextcloudBefund struct {
+	Fehler       string       `json:"fehler,omitempty"`
+	Abweichungen []Abweichung `json:"abweichungen"`
+}
+
+// Abweichung ist eine Regelgruppe mit betroffenem Objekt (ohne Werte).
+type Abweichung struct {
+	Regel  string `json:"regel"`
+	Objekt string `json:"objekt"`
 }
 
 // Anzahl zählt Prüfungen eines Status.

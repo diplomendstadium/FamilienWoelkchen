@@ -6,6 +6,8 @@ import (
 	"crypto/sha1"
 	"encoding/base64"
 	"encoding/hex"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
 	"strings"
 	"testing"
 )
@@ -127,5 +129,14 @@ func TestCaddyKeyFingerprint(t *testing.T) {
 	h.Write(pkt)
 	if got := strings.ToUpper(hex.EncodeToString(h.Sum(nil))); got != "65760C51EDEA2017CEA2CA15155B6D79CA56EA34" {
 		t.Fatalf("Fingerprint %s passt nicht zum Komponentenrahmen", got)
+	}
+}
+
+func TestNextcloudPfadeKonsistent(t *testing.T) {
+	if preflight.NextcloudVolume != nextcloud.VolumeImage {
+		t.Fatal("Vorprüfung und Nextcloud nennen verschiedene Volumedateien")
+	}
+	if preflight.FreiNachNextcloud() < preflight.PlanRest() {
+		t.Fatal("Volume ließe weniger frei als der Plan verlangt")
 	}
 }

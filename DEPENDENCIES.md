@@ -79,7 +79,10 @@ erlaubte Hauptversion und Mindestversion im Komponentenrahmen.
 ### Aus Debian (U2, APT-Archivsignatur)
 
 Seit S1 installiert der Installer `nftables`, `unbound`, `dns-root-data` und `chrony`
-(dazu `caddy` aus der Caddy-Quelle unten); die übrigen folgen mit ihren Stufen.
+(dazu `caddy` aus der Caddy-Quelle unten), seit S4 `mariadb-server`, `php8.4-fpm`,
+`php8.4-cli` mit den Modulen `mysql`, `gd`, `curl`, `mbstring`, `xml`, `zip`, `intl`,
+`bcmath`, `gmp`, `apcu` und `redis`, dazu `valkey-server` und `bzip2`; die übrigen folgen
+mit ihren Stufen.
 
 | Komponente (Pakete) | Version | Zweck | Rahmen | SPDX-Lizenz laut Debian-`copyright` |
 |---|---|---|---|---|
@@ -145,6 +148,8 @@ Debian-Pakete über APT aus trixie bezogen (U2, SPEC.md Abschnitt 18.3). Ihre Li
 | `openssh-client` (`ssh-keygen`) | SSHSIG-Prüfung von Manifest und Startskript | Debian trixie, APT-Archivsignatur | SSH-OpenSSH AND BSD-2-Clause AND BSD-3-Clause und weitere BSD-artige Lizenzen (laut `/usr/share/doc/openssh-client/copyright`) |
 | `coreutils` (`sha256sum`, `wc`, `mktemp`) | Prüfung der Nutzlast im Startskript | Debian trixie, APT-Archivsignatur | GPL-3.0-or-later (Programme) |
 | `tar`, `gzip` | Entpacken des geprüften Programmarchivs | Debian trixie, APT-Archivsignatur | GPL-3.0-or-later |
+| `sqv` 1.3.0 (Sequoia, Abhängigkeit von `apt`) | OpenPGP-Prüfung des Nextcloud-Serverarchivs gegen den mitgelieferten Schlüssel | Debian trixie, APT-Archivsignatur | LGPL-2.0-or-later |
+| `bzip2`, `util-linux` (`fallocate`, `losetup`), `e2fsprogs` (`mkfs.ext4`, `resize2fs`) | Entpacken des Nextcloud-Archivs; vorab belegtes Nextcloud-Volume | Debian trixie, APT-Archivsignatur | bzip2-1.0.6; GPL-2.0-or-later und weitere |
 
 ## Entwicklungs- und Releasewerkzeuge (nur Signierrechner/Entwicklung)
 

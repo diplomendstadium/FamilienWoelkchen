@@ -15,6 +15,7 @@ import (
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/konto"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/labor"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/verwaltung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/zugang"
@@ -163,10 +164,11 @@ var startTpl = template.Must(template.New("start").Parse(`<!doctype html>
 
 type startLink struct{ Host, Name, Text string }
 
-// startLinks sind die aktivierten Komponenten mit eigener Oberfläche. Nextcloud
-// und Etherpad erscheinen mit ihren Stufen (S4, S5).
+// startLinks sind die aktivierten Komponenten mit eigener Oberfläche. Etherpad
+// erscheint mit seiner Stufe (S5).
 func startLinks(domain string) []startLink {
 	return []startLink{
+		{"cloud." + domain, "Nextcloud", "Dateien und Notizen der Familie"},
 		{"admin." + domain, "Adminbereich", "Zustand des Servers, Ereignisse und Wartung"},
 		{"mail." + domain, "Mailverwaltung", "Maildomains, Aliase und Postfächer"},
 		{"vpn." + domain, "VPN-Verwaltung", "Geräte, DNS-Filter und Tor-Modus"},
@@ -224,7 +226,13 @@ func (in *installer) stepZugaenge(ctx context.Context) error {
 			fehlen = append(fehlen, d)
 		}
 	}
-	if len(fehlen) == 0 {
+	in.disp.Activity("Nextcloud-Konto hausmeister prüfen")
+	occ := nextcloud.Occ{Beat: in.disp.Heartbeat}
+	ncDa, err := occ.KontoVorhanden(ctx, nextcloud.Hausmeister)
+	if err != nil {
+		return err
+	}
+	if len(fehlen) == 0 && ncDa {
 		// Wiederholung rotiert nichts (T04).
 		return nil
 	}
@@ -251,6 +259,14 @@ func (in *installer) stepZugaenge(ctx context.Context) error {
 		eintraege[i] = zugang.Eintrag{Zugang: verwaltung.DienstTitel[n.dienst], Adresse: "https://" + n.dienst + "." + in.st.Inputs.Domain + "/",
 			Benutzer: verwaltung.Benutzer, Passwort: n.pw}
 	}
+	ncPW := ""
+	if !ncDa {
+		if ncPW, err = konto.GeneratePassword(); err != nil {
+			return fmt.Errorf("Initialpasswort nicht erzeugbar: %v", err)
+		}
+		eintraege = append(eintraege, zugang.Eintrag{Zugang: "Nextcloud (Dateien und Notizen)", Adresse: "https://cloud." + in.st.Inputs.Domain + "/",
+			Benutzer: nextcloud.Hausmeister, Passwort: ncPW})
+	}
 	// Erst ausgeben, dann speichern: Geht die Ausgabe verloren, bleibt der
 	// Zugang ungespeichert und die Wiederholung erzeugt neue Passwörter.
 	if in.opt.ZugangsdatenFD > 0 {
@@ -269,8 +285,10 @@ func (in *installer) stepZugaenge(ctx context.Context) error {
 	} else {
 		in.disp.Pause()
 		zugang.Kasten(in.out, "Initialpasswörter der Verwaltung – nur jetzt sichtbar", eintraege)
-		fmt.Fprintln(in.out, `Jeder Bereich hat ein eigenes Passwort. Bei der ersten Anmeldung legst du ein neues
-Passwort fest und richtest den zweiten Faktor (TOTP) ein.
+		fmt.Fprintln(in.out, `Jeder Bereich hat ein eigenes Passwort. Bei der ersten Anmeldung an Admin, Mail und
+VPN legst du ein neues Passwort fest und richtest den zweiten Faktor (TOTP) ein. In
+Nextcloud richtest du bei der ersten Anmeldung TOTP ein; das Passwort kannst du danach
+in den persönlichen Einstellungen ändern (empfohlen).
 Notiere die Passwörter jetzt sicher, etwa im Passwortmanager. Sie werden nirgends
 gespeichert und nicht noch einmal angezeigt.`)
 		r := bufio.NewReader(in.opt.In)
@@ -294,6 +312,12 @@ gespeichert und nicht noch einmal angezeigt.`)
 		in.disp.Activity("Zugang " + n.dienst + " speichern")
 		if err := zugang.Anlegen(ctx, BinLink, n.dienst, n.pruef); err != nil && !errors.Is(err, zugang.ErrVorhanden) {
 			return err
+		}
+	}
+	if ncPW != "" {
+		in.disp.Activity("Nextcloud-Konto hausmeister anlegen")
+		if err := occ.HausmeisterAnlegen(ctx, ncPW); err != nil {
+			return fmt.Errorf("Nextcloud-Konto hausmeister nicht anlegbar: %w", err)
 		}
 	}
 	return nil

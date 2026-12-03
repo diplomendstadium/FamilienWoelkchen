@@ -67,6 +67,10 @@ func dienstVon(ident string) string {
 		return "ssh"
 	case "familienwoelkchen":
 		return "familienwoelkchen"
+	case "Nextcloud", "php-fpm-nextcloud":
+		return "nextcloud"
+	case "mariadbd", "mariadb", "mysqld":
+		return "mariadb"
 	}
 	return "system"
 }
@@ -111,6 +115,8 @@ var Regeln = []Regel{
 	{"caddy", []string{`"level":"error"`, `"logger":"tls.obtain"`}, "TLS_ZERTIFIKAT_FEHLER"},
 	{"caddy", []string{`"level":"error"`, `"logger":"tls.renew"`}, "TLS_ZERTIFIKAT_FEHLER"},
 	{"chrony", []string{"Can't synchronise: no selectable sources"}, "ZEIT_NICHT_SYNCHRON"},
+	{"nextcloud", []string{`"level":4`}, "NEXTCLOUD_FEHLER"},
+	{"nextcloud", []string{"No space left on device"}, "NEXTCLOUD_FEHLER"},
 }
 
 // Bewerte liefert den Ereigniscode einer Zeile ("" ohne Treffer).

@@ -1,4 +1,4 @@
-# Dienstkonten, Dateirechte und Berechtigungen (Stand S3)
+# Dienstkonten, Dateirechte und Berechtigungen (Stand S4)
 
 SPEC.md 5.2 verlangt dokumentierte Identitäten, Dateirechte und tatsächliche
 Berechtigungen je Sicherheitsdomäne. Diese Datei beschreibt den aktuellen Stand und
@@ -17,6 +17,14 @@ wird mit jeder Stufe fortgeschrieben (bis S1 unter `docs/s1/dienstkonten.md`).
 | `fw-vpn` | eigenes Systemkonto | VPN-Oberfläche (Dienst seit S2) | `fw-vpn`, `fw-broker` | S1 |
 | `fw-monitor` | eigenes Systemkonto | Überwachung: Metriken, Festplattenschutz, Dienst- und Benachrichtigungsprüfung (Dienst seit S3) | `fw-monitor`, `fw-broker` | S1 |
 | `fw-protokoll` | eigenes Systemkonto | vorangestellte Protokollauswertung und Live-Diagnose | `fw-protokoll`, `fw-broker` | S3 |
+| `fw-nextcloud` | eigenes Systemkonto | Nextcloud/PHP (PHP-FPM, Hintergrundjobs, occ) | `fw-nextcloud`, `valkey`, `fw-nextcloud-web` | S4 |
+| `mysql` | Paket `mariadb-server` | Nextcloud-Datenbank (nur Unix-Socket, `skip-networking`) | `mysql` | S4 |
+| `valkey` | Paket `valkey-server` | RAM-Cache für Sperren, Fehlversuche und Ratenbegrenzung von Nextcloud (nur Unix-Socket, keine Persistenz) | `valkey` | S4 |
+
+Die Gruppe `fw-nextcloud-web` (seit S4) enthält nur `fw-nextcloud` und `caddy` und
+öffnet ausschließlich den PHP-Socket `/run/familienwoelkchen-nextcloud/php.sock`
+(`fw-nextcloud:fw-nextcloud-web` 0660). So muss Caddy nicht der Gruppe
+`fw-nextcloud` angehören und kann `config.php` (Instanzgeheimnisse) nicht lesen.
 
 Die eigenen Konten sind Systemkonten ohne Heimatverzeichnis (`/nonexistent`), mit
 Shell `/usr/sbin/nologin` und gesperrtem Passwort (`usermod --lock`). Die Gruppe
@@ -27,7 +35,7 @@ aufrufen darf, entscheidet der Broker nach der Identität des Aufrufers.
 
 | Dienst | Läuft als | Wichtigste Grenzen | Schreibbar |
 |---|---|---|---|
-| `familienwoelkchen-broker` | root ohne Capabilities, Gruppe `fw-broker` | `CapabilityBoundingSet=` (leer), `PrivateNetwork`, `IPAddressDeny=any`, `RestrictAddressFamilies=AF_UNIX`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, `MemoryDenyWriteExecute`, Systemaufruffilter `@system-service` ohne `@privileged`, ausdrücklich erlaubt nur `fchown`/`fchownat` (SQLite als root; ohne `CAP_CHOWN` wirkungslos für Eigentümerwechsel), `MemoryMax=64M`, `TasksMax=32` | `/run/familienwoelkchen`, `/var/lib/familienwoelkchen-betrieb` |
+| `familienwoelkchen-broker` | root ohne Capabilities, Gruppe `fw-broker`; schreibt zusätzlich (S4) nur die Caddy-Sperrdatei für Nextcloud und belegt das Nextcloud-Volume nach | `CapabilityBoundingSet=` (leer), `PrivateNetwork`, `IPAddressDeny=any`, `RestrictAddressFamilies=AF_UNIX`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, `MemoryDenyWriteExecute`, Systemaufruffilter `@system-service` ohne `@privileged`, ausdrücklich erlaubt nur `fchown`/`fchownat` (SQLite als root; ohne `CAP_CHOWN` wirkungslos für Eigentümerwechsel), `MemoryMax=64M`, `TasksMax=32` | `/run/familienwoelkchen`, `/var/lib/familienwoelkchen-betrieb`, `/etc/caddy/familienwoelkchen-sperre`, `/var/lib/familienwoelkchen-nextcloud` |
 | `familienwoelkchen-verwaltung@{admin,mail,vpn}` | `fw-admin`, `fw-mail`, `fw-vpn` | keine Capabilities, `PrivateNetwork` (nur Loopback), `IPAddressDeny=any`, `RestrictAddressFamilies=AF_UNIX`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, `ProtectProc=invisible`, `ProcSubset=pid`, `MemoryDenyWriteExecute`, Systemaufruffilter `@system-service` ohne `@privileged`, `UMask=0077`, `MemoryHigh=96M`, `MemoryMax=128M`, `TasksMax=32`; TOTP-Schutzschlüssel nur über `LoadCredential=`; `systemd-analyze security`: 0.5 (SAFE) | nur das eigene `/var/lib/familienwoelkchen-<zugang>` |
 | `familienwoelkchen-verwaltung@….socket` | systemd | Socket `/run/familienwoelkchen-web/<zugang>.sock`, `root:caddy` 0660; nur Caddy und root verbinden | – |
 | `caddy` | `caddy` | `ProtectSystem=strict`, `CapabilityBoundingSet=CAP_NET_BIND_SERVICE`, `NoNewPrivileges`, Systemaufruffilter, `MemoryMax=192M`; startet nur nach `nftables.service` (`Requires`) | `/var/lib/caddy`, `/run/caddy` |
@@ -37,6 +45,10 @@ aufrufen darf, entscheidet der Broker nach der Identität des Aufrufers.
 | `familienwoelkchen-monitor` | `fw-monitor` | wie die Verwaltung (keine Capabilities, nur Loopback, `ProtectSystem=strict`, Systemaufruffilter), aber ohne `ProcSubset=pid`, weil sie `/proc/stat` und `/proc/meminfo` liest; `MemoryMax=32M`, `TasksMax=16` | nichts; schreibt nur über Brokeroperationen |
 | `familienwoelkchen-protokoll.socket` | systemd | Datagramm-Socket `/run/systemd/journal/syslog`, `root:root` 0600: nur root (journald) schreibt; `Conflicts=syslog.socket` | – |
 | `familienwoelkchen-protokoll` | `fw-protokoll` | wie die Verwaltung (keine Capabilities, nur Loopback, `ProcSubset=pid`), `MemoryMax=32M`; höchstens 2 000 Zeilen je Sekunde, darüber verworfen | nur `/run/familienwoelkchen-protokoll` (0700) mit dem Diagnosesocket (0600) |
+| `familienwoelkchen-nextcloud-php` | `fw-nextcloud` (eigener PHP-FPM-Master, nicht Debians `php8.4-fpm`, das abgeschaltet ist) | keine Capabilities, `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, `MemoryDenyWriteExecute` (Opcache-JIT aus), Systemaufruffilter `@system-service`, `UMask=0077`, `MemoryHigh=512M`, `MemoryMax=768M`, `TasksMax=64`, höchstens fünf Worker; Sitzungen nur im RAM (`/run/familienwoelkchen-nextcloud/sitzungen`, 0700); `systemd-analyze security`: 1.7 (OK) | `/var/lib/familienwoelkchen-nextcloud/config`, `/srv/nextcloud` |
+| `familienwoelkchen-nextcloud-cron` (Timer alle 5 Minuten) | `fw-nextcloud` | dieselbe Sandbox, `MemoryMax=600M`; der Festplattenschutz hält den Timer ab D1 an | wie PHP-FPM |
+| `srv-nextcloud.mount` | systemd | vorab belegtes ext4-Volume (`/var/lib/familienwoelkchen-nextcloud/daten.img`, root 0600) mit `nodiscard,nosuid,nodev,noexec`, nicht in `/etc/fstab` | – |
+| `mariadb`, `valkey-server` | `mysql`, `valkey` (Debian-Units) | nur Unix-Sockets; MariaDB-Anmeldung von `fw-nextcloud` per `unix_socket` ohne Passwort; Valkey `save ""`, `appendonly no`, `maxmemory 32mb` | Debian-Vorgabe |
 | `familienwoelkchen-jobs` | root | startet bei Bedarf (Broker, minütlicher Timer, Boot) und endet ohne wartende Aufträge; feste Jobarten, keine Programmargumente; `ProtectHome`, `PrivateTmp`, `MemoryMax=256M`, `TasksMax=64`. Volle Root-Rechte, weil der Selbsttest Firewall, wirksame SSH-Konfiguration und Kernelfunktionen (WireGuard-Testschnittstelle, Sandbox-Testunit) wie die Vorprüfung liest | `betrieb.db` |
 
 Sandbox-Negativtests (`docs/s1/labor/basishost-pruefen.sh`, `docs/s2/labor/abnahme.sh`):
@@ -133,3 +145,24 @@ nach 60 Minuten, nichts wird gespeichert.
 | `/var/lib/familienwoelkchen/kandidaten/` | root, 0700 | vollständig geprüfte, noch nicht installierte U1-Freigaben; Downloads vor der Prüfung in `laden-…` (nicht ausführbar) |
 | `/var/lib/familienwoelkchen/checkpoint/` | root, 0700 | Wartungscheckpoints (Zustand, Konfiguration, Verwaltungs- und Betriebsdatenbanken), höchstens 512 MiB, nach 48 Stunden entfernt |
 | `/var/lib/familienwoelkchen-admin/sicherungen/` | `fw-admin`, 0700 | kleine Sicherungsarchive (0600, an den Betreiber mit age verschlüsselt), 48 Stunden |
+
+## Nextcloud (S4)
+
+| Pfad | Eigentümer, Modus | Inhalt |
+|---|---|---|
+| `/opt/familienwoelkchen-nextcloud/<version>`, Verweis `aktuell` | root, für Nextcloud nur lesbar | geprüftes Serverarchiv (OpenPGP, `sqv`) |
+| `/var/lib/familienwoelkchen-nextcloud/config` | `fw-nextcloud` 0750 | `config.php` mit Instanzgeheimnissen (`NEXTCLOUD_CONFIG_DIR`) |
+| `/var/lib/familienwoelkchen-nextcloud/apps/notes` | root 0755 | geprüfte Notizen-App (X.509-Codesignierung) |
+| `/var/lib/familienwoelkchen-nextcloud/daten.img` | root 0600 | vorab belegtes Volume, eingehängt unter `/srv/nextcloud` |
+| `/srv/nextcloud/daten`, `/srv/nextcloud/tmp` | `fw-nextcloud` 0750 / 0700 | Dateien, Uploadreste, PHP-Temp |
+| `/usr/local/lib/familienwoelkchen/nextcloud-hilfe.php` | root 0644 | feste Hilfsbefehle über `OCP` (Gruppenadmin, Rollenprüfung, Linkbereinigung nach Restore) |
+| `/etc/caddy/familienwoelkchen-sperre/nextcloud.caddy` | root 0644 | vom Broker gesetzte Sperrstufe (offen, Schreibsperre 507, Notbetrieb 503) |
+
+In Nextcloud gibt es kein Administratorkonto (`maintenance:install
+--disable-admin-user`). `hausmeister` ist Gruppenadmin der Gruppe `familie`: Konten
+anlegen, sperren und löschen, Passwörter und Kontingente setzen; Admin-Einstellungen,
+App-Verwaltung und die Gruppe `admin` sind ihm verschlossen. Verwaltet wird Nextcloud
+ansonsten nur über `occ` als `fw-nextcloud` durch Installer, Jobausführer und die
+Root-Befehle `account-reset nextcloud-hausmeister`, `nextcloud faktor-zuruecksetzen`
+und `nextcloud volume-vergroessern`; es gibt keine Brokeroperation, die Nextcloud-Konten
+ändert.

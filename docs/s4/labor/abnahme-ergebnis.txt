@@ -1,0 +1,144 @@
+== Frische Ziel-VM und Installation
+VM s4-ziel läuft (SSH-Port 2245, Labor-IP 198.51.100.10)
+Installation 1 in s4-ziel beendet mit Exitcode 0
+OK      Installation mit Nextcloud: Exitcode 0
+Nextcloud eingerichtet
+OK      Initialpasswort für hausmeister einmalig ausgegeben (Länge 39)
+== Dienste, Rechte und Sandbox
+srv-nextcloud.mount active enabled
+mariadb.service active enabled
+valkey-server.service active enabled
+familienwoelkchen-nextcloud-php.service active enabled
+familienwoelkchen-nextcloud-cron.timer active enabled
+php8.4-fpm disabled
+OK      Nextcloud-Dienste laufen und starten automatisch; Debians PHP-FPM aus
+Uid: 987 987 987 987 CapEff: 0000000000000000 NoNewPrivs: 1 Seccomp: 2 
+→ Overall exposure level for familienwoelkchen-nextcloud-php.service: 1.7 OK 🙂
+OK      PHP-FPM ohne Capabilities, NoNewPrivs, Systemaufruffilter
+fw-nextcloud:fw-nextcloud 750 /var/lib/familienwoelkchen-nextcloud/config
+fw-nextcloud:fw-nextcloud 640 /var/lib/familienwoelkchen-nextcloud/config/config.php
+root:root 644 /opt/familienwoelkchen-nextcloud/aktuell/occ
+fw-nextcloud:fw-nextcloud-web 660 /run/familienwoelkchen-nextcloud/php.sock
+fw-nextcloud:fw-nextcloud 750 /srv/nextcloud/daten
+root:root 600 /var/lib/familienwoelkchen-nextcloud/daten.img
+root:root 644 /etc/caddy/familienwoelkchen-sperre/nextcloud.caddy
+OK      Rechte: Konfiguration nur fw-nextcloud, Code root-eigen, Socket nur Caddy
+cat: /var/lib/familienwoelkchen-nextcloud/config/config.php: Permission denied
+touch: cannot touch '/opt/familienwoelkchen-nextcloud/aktuell/x': Permission denied
+nc: /run/familienwoelkchen-nextcloud/php.sock: Permission denied
+OK      Caddy liest config.php nicht, Nextcloud schreibt keinen Code, fw-admin erreicht PHP nicht
+dbpassword leer: 1
+unix_socket
+1
+OK      MariaDB nur per Socket, Anmeldung per unix_socket ohne Passwort
+== Datenvolume
+/dev/loop0 rw,nosuid,nodev,noexec,relatime Options=loop,nodiscard,nosuid,nodev,noexec
+0
+26151485440 51077128 512
+11693604864
+OK      Volume per Mount-Unit (nicht fstab) mit nodiscard,nosuid,nodev,noexec
+        Volume 24.4 GiB, belegt 24.4 GiB, Host frei 10.9 GiB
+OK      Volume vollständig belegt, mindestens 20 GB, danach mindestens 10,4 GiB frei
+== Härtung, Rollen und Selbsttest
+  [Hinweis] System und Kernel – AppArmor
+      10.9 GiB frei, übrige Bereiche benötigen 10.4 GiB (Nextcloud-Volume besteht)
+  [Hinweis] Freigabe – Vertrauensanker
+  [Hinweis] Port 25 (Mail) – Port 25 eingehend
+  [Hinweis] Domain und DNS – Reverse-DNS 198.51.100.10
+  [in Ordnung] Nextcloud – Härtung: TOTP-Pflicht, Linkregeln, Föderation, Mail, Außenkontakte
+      Alle 10 Regelgruppen entsprechen dem Sollzustand; kein Nextcloud-Administrator, keine Passwortkopie in Tokens.
+  [in Ordnung] Nextcloud – Datenvolume (feste Speichergrenze)
+  [nicht prüfbar] Updates – Updates und Versionen
+  [nicht prüfbar] Sicherung – Backupstatus
+  [nicht prüfbar] Komponenten – Etherpad, Mail, WireGuard, DNS-Filter und Tor
+OK      Selbsttest: Nextcloud-Härtung und Volume in Ordnung
+an: ['notes', 'twofactor_totp']
+OK      Notizen und TOTP an; Papierkorb, Versionen, Föderation, Mailfreigabe, Verschlüsselung aus
+{"admin":[],"familie":["hausmeister"]}
+
+OK      kein Nextcloud-Administrator; hausmeister in familie
+== Von außen: Sperre bis TOTP, Gruppenadmin, Linkregeln, Föderation
+Prüfungen OK (einrichtung): 46
+Prüfungen OK (login-flow): 4
+== Außenkontakte und keine IP-Speicherung
+        Ziele: ['127.0.0.1:53', '198.51.100.10:443', '198.51.100.10:80'] (Labor-VM ohne IPv6)
+OK      Hintergrundjobs und Setup-Prüfungen: nur lokaler Resolver und eigene Adresse, keine Verbindung nach außen
+0 0 0 0 0 0 
+OK      keine Fehlversuche/Limits/Passwortkopien/föderierten Freigaben in der DB, keine Labor-IP im Dump, kein nextcloud.log
+== Selbsttest erkennt abgeschwächte Einstellungen
+succeeded -
+NEXTCLOUD_HAERTUNG_ABWEICHUNG/links
+NEXTCLOUD_HAERTUNG_ABWEICHUNG/speicher
+OK      Abweichungen als Sicherheitsereignis je Regel
+['Linkfreigaben nur mit Passwort', 'Papierkorb und Versionen aus, ']
+Installation 2 in s4-ziel beendet mit Exitcode 0
+OK      Wiederholung der Installation stellt die Härtung her, Ereignisse behoben
+OK      Wiederholung erzeugt keine neuen Zugangsdaten
+== Notfallbefehle
+OK      account-reset nextcloud-hausmeister: neues Passwort, Ereignis
+Prüfungen OK (nach-reset): 7
+OK      account-reset ohne Terminal abgelehnt
+OK      Faktorreset ohne root abgelehnt
+OK      Faktorreset ohne passende Bestätigung ändert nichts
+OK      Faktorreset anna: TOTP, Codes, Sitzungen entfernt, Ereignis
+Prüfungen OK (nach-faktorreset): 6
+== Volume-Nachbelegung (simuliertes fstrim)
+51011592
+26151485440 26151489536
+OK      freigegebene Bereiche nachbelegt, Ereignis
+== Abgelaufener Link
+Prüfungen OK (abgelaufen): 1
+== Festplattenschutz D1 und D4
+inactive
+1
+OK      D1: Schreibsperre in Caddy, Hintergrundjobs angehalten
+Prüfungen OK (sperre): 7
+inactive
+inactive
+OK      D4: PHP-FPM und Datenbank geordnet gestoppt
+Prüfungen OK (angehalten): 1
+OK      D4: absichtlich gestoppte Dienste gelten nicht als ausgefallen
+active
+active
+active
+OK      nach fünf stabilen Minuten: Dienste einzeln wieder gestartet
+Prüfungen OK (offen): 1
+== Kleine Sicherung mit Nextcloud
+succeeded -
+OK      kleine Sicherung mit Nextcloud erstellt
+  manifest.json
+  betrieb/einstellungen.json
+  nextcloud/datenbank.sql
+  nextcloud/geheimnisse.json
+  nextcloud/dateien.tar
+  nextcloud/version.json
+OK      Archiv enthält Nextcloud (Dump, Dateien, Instanzwerte)
+['Zugangsdaten der Verwaltungszugänge admin, mail und vpn (wer', 'Sitzungen, Anmeldegrenzen und Wiederherstellungscodes', 'Ereignisse, Metriken, Aufträge und Benachrichtigungsstand', 'Release-Schlüssel und Freigabestand (werden nie aus einer Si', 'Empfängerschlüssel der Sicherung', 'Etherpad, Mail und VPN: in dieser Version noch nicht enthalt', 'Nextcloud: Vorschaubilder, Uploadreste und Sitzungen (entste']
+OK      abgewählte Nextcloud steht sichtbar im Manifest
+== Wiederherstellung auf frischer VM
+VM s4-wieder läuft (SSH-Port 2246, Labor-IP 198.51.100.10)
+Installation 1 in s4-wieder beendet mit Exitcode 0
+OK      frische Installation für die Wiederherstellung
+    – Nextcloud: Vorschaubilder, Uploadreste und Sitzungen (entstehen neu)
+  Die Zugänge admin, mail und vpn dieser Installation bleiben unverändert. Eine Sicherung kann ältere Einstellungen zurückbringen.
+  Zum Wiederherstellen „wiederherstellen“ eintippen: wiederherstellen
+  Wiederhergestellt. Bitte die Einstellungen im Adminbereich prüfen.
+{"anna":"anna","hausmeister":"Hausmeister"}
+
+OK      Konten aus der Sicherung zurück
+1 0 
+OK      Wiederherstellung entfernt regelwidrige Links, gültige bleiben
+OK      kein Administrator nach der Wiederherstellung
+Prüfungen OK (vorhanden): 2
+OK      Härtung nach der Wiederherstellung im Sollzustand
+cat: /home/nutzer/.cache/fw-labor/vm/s4-wieder/pid: Datei oder Verzeichnis nicht gefunden
+VM s4-ziel läuft (SSH-Port 2245, Labor-IP 198.51.100.10)
+== Neustart
+      6 active
+OK      nach Neustart: Volume, Datenbank, Cache, PHP, Hintergrundjobs und Caddy aktiv
+0
+0
+OK      Valkey ohne Persistenz (keine Dump-Datei)
+Prüfungen OK (offen-neustart): 1
+
+Abnahme S4: 0 Fehler

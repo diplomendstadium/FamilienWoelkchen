@@ -23,8 +23,15 @@
 <div class="karte">
 <h2>Kleine Sicherung</h2>
 <p>Erstellt ein verschlüsseltes Archiv auf dem Server, das du 48 Stunden lang herunterladen kannst; danach wird es gelöscht. Höchstens 256 MiB je Archiv und 512 MiB insgesamt.</p>
-<p>Enthalten: {{range .Komponenten}}{{.}}{{end}}.</p>
-<details><summary>Was nie enthalten ist</summary><ul>{{range .Ausschluesse}}<li>{{.}}</li>{{end}}</ul></details>
+<p>Enthalten: {{range $i, $k := .Komponenten}}{{if $i}}; {{end}}{{$k}}{{end}}.</p>
+{{if .NextcloudVorhanden}}<form method="post" action="/sicherung/auswahl"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+<fieldset><legend>Nextcloud in kleine Sicherungen aufnehmen</legend>
+<label><input type="radio" name="nextcloud" value="an"{{if .NextcloudAn}} checked{{end}}> Ja (passt nur, solange Dateien und Datenbank zusammen unter 256 MiB bleiben)</label>
+<label><input type="radio" name="nextcloud" value="aus"{{if not .NextcloudAn}} checked{{end}}> Nein, nur die übrigen Komponenten sichern</label>
+</fieldset>
+<button class="zweit" type="submit">Auswahl speichern</button></form>
+<p class="leise">Ist Nextcloud größer, bricht die kleine Sicherung mit einem Hinweis ab, statt Dateien wegzulassen. Für Nextcloud mit allen Dateien ist das Vollbackup gedacht. Während der Sicherung ist Nextcloud kurz im Wartungsmodus.</p>{{end}}
+<details><summary>Was nicht enthalten ist</summary><ul>{{range .Ausschluesse}}<li>{{.}}</li>{{end}}</ul></details>
 {{if .JobText}}<p><span class="zustand {{.JobKlasse}}">{{.JobText}}</span></p>{{end}}
 {{if not .Laeuft}}<form method="post" action="/sicherung/erstellen"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit"{{if not .EmpfaengerGesetzt}} disabled{{end}}>Kleine Sicherung erstellen</button></form>{{end}}
 {{if .Archive}}<table><thead><tr><th scope="col">Erstellt</th><th scope="col">Größe</th><th scope="col">Zustand</th><th scope="col"><span class="unsichtbar">Aktion</span></th></tr></thead><tbody>
@@ -37,7 +44,7 @@
 <h2>Vollbackup</h2>
 <p>Letztes vollständig heruntergeladenes Vollbackup: <strong>{{.LetztesVoll}}</strong>.</p>
 {{if .Faellig}}<p class="meldung warnung">Ein Vollbackup ist fällig. Weil Papierkorb und Dateiversionen in Nextcloud abgeschaltet sind, sind gelöschte Dateien ohne Sicherung sofort verloren.</p>{{end}}
-<p class="leise">Das Vollbackup wird direkt verschlüsselt an deinen Browser gestreamt; es kommt mit den Komponenten Nextcloud, Etherpad, Mail und VPN.</p>
+<p class="leise">Das Vollbackup wird direkt verschlüsselt an deinen Browser gestreamt und enthält Nextcloud mit allen Dateien; es folgt mit der Gesamtfreigabe (Stufe S9).</p>
 <form method="post" action="/sicherung/erinnerung"><input type="hidden" name="csrf" value="{{$.CSRF}}">
 <label for="tage">Erinnern, wenn das letzte Vollbackup älter ist als</label>
 <select id="tage" name="tage">{{range .TageAuswahl}}<option value="{{.}}"{{if eq . $.Daten.Tage}} selected{{end}}>{{.}} Tage</option>{{end}}</select>

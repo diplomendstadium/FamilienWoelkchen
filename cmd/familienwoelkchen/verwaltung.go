@@ -119,14 +119,13 @@ func accountReset(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "Der Notfallbefehl läuft nur interaktiv in einem Terminal (SSH oder Konsole).")
 		return 2
 	}
-	if z == "nextcloud-hausmeister" {
-		fmt.Fprintln(stderr, "Nextcloud ist in dieser Version noch nicht enthalten (folgt mit Stufe S4). Es wurde nichts verändert.")
-		return 1
-	}
 	st, err := install.LoadState()
 	if err != nil || st == nil {
 		fmt.Fprintln(stderr, "FamilienWölkchen ist auf diesem Server nicht installiert.")
 		return 1
+	}
+	if z == "nextcloud-hausmeister" {
+		return accountResetNextcloud(st, stdout, stderr)
 	}
 	fmt.Fprintf(stdout, `Notfallzurücksetzung des Zugangs „%s“ (%s).
 

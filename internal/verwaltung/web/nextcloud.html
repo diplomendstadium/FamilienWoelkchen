@@ -1,0 +1,29 @@
+{{define "inhalt"}}<h1>Nextcloud</h1>
+{{with .Daten}}{{if .BrokerFehler}}<p class="meldung warnung">Der Systembroker ist nicht erreichbar; der Zustand von Nextcloud ist gerade nicht abrufbar.</p>
+{{else if not .Installiert}}<p class="meldung warnung">Nextcloud ist auf diesem Server nicht eingerichtet. Abhilfe: auf dem Server <code>sudo familienwoelkchen install</code> erneut ausführen.</p>
+{{else}}
+<div class="karte">
+<p>Nextcloud {{.Version}}{{if .Notizen}} mit Notizen {{.Notizen}}{{end}} unter <a href="{{.Adresse}}">{{.Adresse}}</a>.</p>
+<p><span class="zustand {{.SperreKlasse}}">{{.SperreText}}</span></p>
+<p><span class="zustand {{.VolumeKlasse}}">Speicher: {{.VolumeText}}</span></p>
+</div>
+
+<h2>Schutzregeln</h2>
+<p class="leise">Diese Regeln setzt FamilienWölkchen fest; sie lassen sich in Nextcloud nicht abschwächen. Der tägliche Selbsttest prüft sie{{if .PruefZeit}}, zuletzt am {{.PruefZeit}}{{end}}.{{if .PruefFehler}} Die letzte Prüfung konnte Nextcloud nicht lesen.{{end}}</p>
+<table><thead><tr><th scope="col">Regel</th><th scope="col">Zustand</th></tr></thead>
+<tbody>{{range .Regeln}}<tr><td>{{.Regel}}</td><td><span class="zustand {{.Klasse}}">{{.Text}}</span></td></tr>{{end}}</tbody></table>
+
+<div class="karte">
+<h2>Gut zu wissen</h2>
+<ul>
+<li><strong>Konten:</strong> Familienkonten legt das Nextcloud-Konto <em>hausmeister</em> in Nextcloud unter „Konten“ an; es ist Gruppenadmin der Gruppe „familie“ und kann Passwörter setzen und Speicherkontingente vergeben. Ein Nextcloud-Administrator existiert bewusst nicht.</li>
+<li><strong>Passwörter:</strong> Das zufällige Startpasswort darf weiter genutzt werden; ein Wechsel in den persönlichen Einstellungen von Nextcloud wird empfohlen. Kontopasswörter brauchen mindestens 20, Linkpasswörter mindestens 12 Zeichen. Nextcloud zählt dabei Bytes: Ein Umlaut zählt doppelt.</li>
+<li><strong>Zweiter Faktor:</strong> Jedes Konto richtet bei der ersten Anmeldung TOTP ein und bekommt Wiederherstellungscodes. Sync- und Mobil-Apps melden sich über den Anmeldeablauf im Browser an.</li>
+<li><strong>Faktor verloren:</strong> Nur als root auf dem Server: <code>sudo familienwoelkchen nextcloud faktor-zuruecksetzen KONTO</code>, für hausmeister <code>sudo familienwoelkchen account-reset nextcloud-hausmeister</code>.</li>
+<li><strong>Kein Papierkorb, keine Versionen:</strong> Gelöschte Dateien sind sofort weg. Regelmäßige Sicherungen sind deshalb wichtig.</li>
+<li><strong>Keine Push-Benachrichtigungen</strong> auf Mobilgeräten: Der dafür nötige fremde Push-Dienst ist abgeschaltet, ebenso alle übrigen Außenkontakte von Nextcloud.</li>
+<li><strong>Keine zusätzliche Verschlüsselung</strong> der gespeicherten Dateien: Die Schlüssel lägen auf demselben Server und schützten nicht gegen Root oder den Anbieter. Übertragungen sind verschlüsselt, Sicherungen ebenfalls.</li>
+<li><strong>Speicher voll:</strong> Nextcloud hat einen festen Bereich. Ist er voll, lehnt Nextcloud neue Dateien ab; vorhandene bleiben lesbar. Nach dem Vergrößern der Festplatte beim Anbieter: <code>sudo familienwoelkchen nextcloud volume-vergroessern</code>.</li>
+</ul>
+</div>
+{{end}}{{end}}{{end}}

@@ -27,7 +27,7 @@ func TestSicherungsseite(t *testing.T) {
 		"sicherung.datei": map[string]any{"id": 4, "datei": datei, "bytes": 26, "erstellt": jetzt, "laeuft_ab": jetzt + 3600},
 	}
 	b := c.do("GET", "/sicherung", nil).Body.String()
-	for _, want := range []string{"Noch kein Empfängerschlüssel", "Vollbackup ist fällig", "noch keines", "abrufbar bis", "nie enthalten"} {
+	for _, want := range []string{"Noch kein Empfängerschlüssel", "Vollbackup ist fällig", "noch keines", "abrufbar bis", "nicht enthalten"} {
 		if !strings.Contains(b, want) {
 			t.Errorf("fehlt %q", want)
 		}

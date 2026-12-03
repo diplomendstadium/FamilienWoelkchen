@@ -73,9 +73,12 @@ Der Adminbereich zeigt Prozessor-, Speicher- und Plattenauslastung, schützt den
 davor, dass die Festplatte vollläuft, prüft sich auf Knopfdruck selbst, installiert
 geprüfte Updates nach einer Wartezeit, sucht täglich nach bekannten Sicherheitslücken
 in seinen Bestandteilen und erstellt verschlüsselte Sicherungen, die nur du mit deinem
-eigenen Schlüssel öffnen kannst. Das ist bisher nur in einer Testumgebung auf dem
-Entwicklungsrechner geprüft. Die eigentlichen
-Dienste wie Dateiablage, E-Mail und VPN folgen in den nächsten Schritten. Der
+eigenen Schlüssel öffnen kannst. Neu ist die Dateiablage mit Notizen (Nextcloud): Sie
+bekommt einen fest reservierten Speicherbereich, verlangt von jedem Konto einen
+zweiten Faktor, erlaubt öffentliche Links nur mit Passwort und höchstens 14 Tagen
+Gültigkeit und spricht nicht mit fremden Diensten. Das alles ist bisher nur in einer
+Testumgebung auf dem Entwicklungsrechner geprüft. Gemeinsame Notizblöcke, E-Mail und
+VPN folgen in den nächsten Schritten. Der
 vollständige Plan steht in [SPEC.md](SPEC.md). Die erste Version wird v0.1 heißen.
 
 ## Teil 2: Für Betreiber – Installation und Nutzung
@@ -152,6 +155,52 @@ sudo familienwoelkchen account-reset admin
 Statt `admin` geht auch `mail`, `vpn` oder `nextcloud-hausmeister` (dort ohne
 erzwungenen Passwortwechsel, weil Nextcloud ihn nicht kennt). Einen Weg über
 die Webseite gibt es dafür bewusst nicht.
+
+### Nextcloud (Dateien und Notizen)
+
+Nextcloud läuft unter `cloud.DEINE-DOMAIN`. Die Installation zeigt das Startpasswort
+für das Konto **hausmeister** zusammen mit den Verwaltungspasswörtern einmal an. Bei
+der ersten Anmeldung richtest du den zweiten Faktor (TOTP) ein und bekommst
+Wiederherstellungscodes. Das Startpasswort darfst du weiter nutzen; ein Wechsel in
+den persönlichen Einstellungen von Nextcloud wird empfohlen.
+
+- **Familienkonten:** hausmeister legt sie in Nextcloud unter „Konten“ an, setzt
+  Passwörter und Speicherkontingente. Einen Nextcloud-Administrator gibt es bewusst
+  nicht; so lassen sich die Schutzregeln in Nextcloud nicht abschwächen.
+- **Passwörter:** Konten mindestens 20, Linkpasswörter mindestens 12 Zeichen.
+  Nextcloud zählt dabei Bytes: Ein Umlaut zählt doppelt. Sehr verbreitete
+  Passwörter lehnt Nextcloud ab.
+- **Handy und Computer:** Die Nextcloud-Apps melden sich über einen Anmeldeablauf im
+  Browser an (Passwort und Code) und bekommen dabei ein eigenes App-Passwort. Das
+  Kontopasswort allein reicht für Apps nicht.
+- **Links:** Öffentliche Links, auch zum Hochladen, brauchen immer ein Passwort und
+  laufen nach höchstens 14 Tagen ab. Teilen mit anderen Nextcloud-Servern und per
+  E-Mail gibt es nicht. Innerhalb der Familie teilst du ohne diese Beschränkung.
+- **Speicher:** Nextcloud bekommt bei der Installation den freien Platz der
+  Festplatte bis auf etwa 11 GiB für alle übrigen Bereiche (mindestens 20 GB). Ist er
+  voll, nimmt Nextcloud keine neuen Dateien an; vorhandene bleiben lesbar. Nach dem
+  Vergrößern der Festplatte beim Anbieter:
+
+  ```bash
+  sudo familienwoelkchen nextcloud volume-vergroessern
+  ```
+
+- **Zweiter Faktor eines Familienmitglieds verloren?** Nur als Root auf dem Server;
+  das Passwort bleibt, bei der nächsten Anmeldung wird der Faktor neu eingerichtet:
+
+  ```bash
+  sudo familienwoelkchen nextcloud faktor-zuruecksetzen KONTONAME
+  ```
+
+- **Nicht enthalten:** Papierkorb und Dateiversionen (Gelöschtes ist sofort weg),
+  Push-Benachrichtigungen auf dem Handy, zusätzliche Verschlüsselung der gespeicherten
+  Dateien (die Schlüssel lägen auf demselben Server und schützten nicht gegen den
+  Anbieter; Übertragung und Sicherungen sind verschlüsselt).
+
+Der Adminbereich zeigt unter „Nextcloud“, ob alle Schutzregeln eingehalten sind; der
+tägliche Selbsttest prüft sie und meldet jede Abweichung. Kleine Sicherungen enthalten
+Nextcloud, solange alles zusammen unter 256 MiB bleibt; unter „Sicherung“ kannst du
+Nextcloud abwählen. Für Nextcloud mit allen Dateien kommt das Vollbackup.
 
 ### Täglicher Betrieb
 

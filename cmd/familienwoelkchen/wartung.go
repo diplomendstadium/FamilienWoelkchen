@@ -28,6 +28,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/luecke"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/manifest"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/platte"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/releaseverify"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sshsig"
@@ -84,6 +85,12 @@ const (
 
 // zeitplan legt fällige Aufträge an: Wartungslauf, Lückenabgleich und nach
 // einem Wartungsneustart einen Selbsttest.
+// Täglicher Selbsttest ab 06:00 Uhr Berliner Zeit.
+const (
+	keySelbsttestTag = "selbsttest.tag"
+	selbsttestMinute = 6 * 60
+)
+
 func zeitplan(ctx context.Context, l *laufzeit, now time.Time) {
 	// Während einer Installation, Wiederholung oder eines Updates plant der
 	// Zeitplan nichts (die Phase ist dann „unvollständig“).
@@ -115,6 +122,13 @@ func zeitplan(ctx context.Context, l *laufzeit, now time.Time) {
 			if _, err := l.js.Anlegen(ctx, "lueckenabgleich", "zeitplan"); err == nil || errors.Is(err, job.ErrBelegt) {
 				betriebdb.SetzeEinstellung(ctx, l.db, keyLueckeTag, tag, now)
 			}
+		}
+	}
+	// Täglicher Selbsttest nach Wartung und Lückenabgleich; er prüft unter
+	// anderem die Nextcloud-Härtung (SPEC.md 10.4, 16.2).
+	if minute >= selbsttestMinute && betriebdb.Einstellung(ctx, l.db, keySelbsttestTag, "") != tag {
+		if _, err := l.js.Anlegen(ctx, "selbsttest", "zeitplan"); err == nil || errors.Is(err, job.ErrBelegt) {
+			betriebdb.SetzeEinstellung(ctx, l.db, keySelbsttestTag, tag, now)
 		}
 	}
 	if betriebdb.Einstellung(ctx, l.db, keyNeustart, "") == "1" {
@@ -159,7 +173,8 @@ type wartungsErgebnis struct {
 		Grund   string   `json:"grund,omitempty"`
 		Befunde []string `json:"befunde,omitempty"`
 	} `json:"u2"`
-	Neustart bool `json:"neustart"`
+	Nextcloud nextcloud.UpdateErgebnis `json:"nextcloud"`
+	Neustart  bool                     `json:"neustart"`
 }
 
 // wartungAusfuehren ist der Wartungslauf (SPEC.md 18.4). sofort installiert
@@ -300,8 +315,18 @@ func wartungAusfuehren(ctx context.Context, l *laufzeit, j job.Job, sofort bool,
 		betriebdb.SetzeEinstellung(ctx, l.db, keyU2Letzter, fmt.Sprintf(`{"zeit":%d,"ergebnis":%s}`, time.Now().Unix(), b), time.Now())
 	}
 
+	// Nextcloud-Server und Notizen-App (U2 über die Upstream-Signaturen,
+	// SPEC.md 18.3) mit eigenem Checkpoint und Rückweg.
+	e.Nextcloud = nextcloudAktualisieren(ctx, m, res, beat)
+	switch e.Nextcloud.Zustand {
+	case "zurueckgestellt":
+		l.ev.RecordParam(ctx, "U2_UPDATE_ZURUECKGESTELLT", "system", e.Nextcloud.Grund)
+	case "fehler", "zurueckgenommen", "offen":
+		l.ev.RecordParam(ctx, "U2_UPDATE_FEHLGESCHLAGEN", "system", e.Nextcloud.Grund)
+	}
+
 	// Funktion der Dienste nach Updates.
-	if e.U1.Zustand == "installiert" || e.U2.Zustand == "installiert" {
+	if e.U1.Zustand == "installiert" || e.U2.Zustand == "installiert" || e.Nextcloud.Zustand == "installiert" {
 		time.Sleep(5 * time.Second)
 		if aus := ausgefalleneDienste(ctx); len(aus) > 0 {
 			l.ev.RecordParam(ctx, "U2_UPDATE_FEHLGESCHLAGEN", "system", "dienst")
@@ -312,12 +337,30 @@ func wartungAusfuehren(ctx context.Context, l *laufzeit, j job.Job, sofort bool,
 	schritt(job.WSAufraeumen)
 	u1.Aufraeumen(ctx, l.db, u1.KandidatenDir)
 	aktualisierung.CheckpointsAufraeumen(time.Now())
+	nextcloud.Aufraeumen(time.Now())
 	alteVersionenAufraeumen()
 	if e.Neustart {
 		betriebdb.SetzeEinstellung(ctx, l.db, keyNeustart, "1", time.Now())
 		l.ev.RecordParam(ctx, "U2_NEUSTART", "system", "")
 	}
 	return job.Succeeded, "", ergebnis()
+}
+
+// nextcloudAktualisieren führt das Nextcloud-Update mit Platzreservierung aus.
+// Ab Festplattenschutzstufe D1 wird nichts begonnen (SPEC.md 19.2).
+func nextcloudAktualisieren(ctx context.Context, m *manifest.Manifest, res *platte.Reservierungen, beat func()) nextcloud.UpdateErgebnis {
+	if !nextcloud.Installiert() {
+		return nextcloud.UpdateErgebnis{Zustand: "keine"}
+	}
+	u := nextcloud.Updater{Occ: nextcloud.Occ{Beat: beat}, Bezug: nextcloud.Bezug{Beat: beat}, Frame: m.ComponentFrame,
+		Reservieren: func(ctx context.Context, b uint64) (func(), error) {
+			id, err := res.Reservieren(ctx, "nextcloud-update", b, 2*time.Hour)
+			if err != nil {
+				return nil, err
+			}
+			return func() { res.Freigeben(context.Background(), id) }, nil
+		}}
+	return u.Aktualisieren(ctx)
 }
 
 func mustPublished(m *manifest.Manifest) time.Time {

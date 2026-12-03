@@ -65,7 +65,8 @@ func Erstellen(ctx context.Context, db *sql.DB, dir string, uid, gid int, empf *
 	m.Art = "klein"
 	m.Erstellt = now.UTC().Format(time.RFC3339)
 	m.Konsistenz = m.Erstellt
-	m.Ausschluesse = Ausschluesse
+	// Feste Ausschlüsse plus die vom Aufrufer genannten (etwa eine abgewählte Komponente).
+	m.Ausschluesse = append(append([]string{}, Ausschluesse...), m.Ausschluesse...)
 	m.Komponenten = nil
 	dateien := map[string][]Datei{}
 	var namen []string

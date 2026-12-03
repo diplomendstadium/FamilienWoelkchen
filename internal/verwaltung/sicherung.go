@@ -45,6 +45,9 @@ type sicherungDaten struct {
 	TageAuswahl       []int
 	Komponenten       []string
 	Ausschluesse      []string
+	// Nextcloud-Auswahl für kleine Sicherungen (SPEC.md 17.1).
+	NextcloudVorhanden bool
+	NextcloudAn        bool
 }
 
 func groesseText(b int64) string {
@@ -79,12 +82,22 @@ func (s *Server) sicherungDaten(ctx context.Context) (sicherungDaten, int) {
 		Faellig           bool               `json:"erinnerung_faellig"`
 		Archive           []sicherung.Archiv `json:"archive"`
 		Job               *job.Job           `json:"job"`
+		Nextcloud         bool               `json:"nextcloud"`
+		NextcloudInst     bool               `json:"nextcloud_installiert"`
 	}
 	if json.Unmarshal(b, &roh) != nil {
 		d.BrokerFehler = true
 		return d, 0
 	}
 	d.EmpfaengerGesetzt, d.Empfaenger, d.Tage, d.Faellig = roh.EmpfaengerGesetzt, roh.Empfaenger, roh.ErinnerungTage, roh.Faellig
+	d.NextcloudVorhanden, d.NextcloudAn = roh.NextcloudInst, roh.Nextcloud
+	d.Ausschluesse = append([]string{}, sicherung.Ausschluesse...)
+	if d.NextcloudVorhanden && d.NextcloudAn {
+		d.Komponenten = append(d.Komponenten, "Nextcloud (Konten mit Zwei-Faktor-Daten, Freigaben, Notizen und Dateien)")
+		d.Ausschluesse = append(d.Ausschluesse, sicherung.AusschlussNextcloudTeile)
+	} else if d.NextcloudVorhanden {
+		d.Ausschluesse = append(d.Ausschluesse, sicherung.AusschlussNextcloudAbgewaehlt)
+	}
 	d.LetztesVoll = "noch keines"
 	if roh.LetztesVoll > 0 {
 		d.LetztesVoll = datum(roh.LetztesVoll)
@@ -174,6 +187,22 @@ func (s *Server) sicherungErstellen(w http.ResponseWriter, r *http.Request) {
 	}
 	if _, ok := s.brokerOK(r.Context(), "job.starten", map[string]string{"art": "sicherung-klein"}); !ok {
 		ss.Hinweis = "Die Sicherung konnte nicht gestartet werden (Systembroker nicht erreichbar)."
+	}
+	redirect(w, r, "/sicherung")
+}
+
+// sicherungAuswahl speichert, ob kleine Sicherungen Nextcloud enthalten.
+func (s *Server) sicherungAuswahl(w http.ResponseWriter, r *http.Request) {
+	ss, f, ok := s.adminPost(w, r, "nextcloud")
+	if !ok {
+		return
+	}
+	if f["nextcloud"] != "an" && f["nextcloud"] != "aus" {
+		s.fehler(w, r, http.StatusBadRequest, "Ungültige Auswahl.")
+		return
+	}
+	if _, ok := s.brokerOK(r.Context(), "sicherung.auswahl", map[string]string{"nextcloud": f["nextcloud"]}); ok {
+		ss.Hinweis = "Auswahl gespeichert."
 	}
 	redirect(w, r, "/sicherung")
 }

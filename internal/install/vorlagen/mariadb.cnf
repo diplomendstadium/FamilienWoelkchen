@@ -1,0 +1,17 @@
+# FamilienWölkchen: MariaDB nur für Nextcloud, nur über den Unix-Socket,
+# kleine Puffer (SPEC.md 10.2, 20.1), keine Abfrage- oder Binärprotokolle.
+[mariadbd]
+skip-networking = 1
+skip-name-resolve = 1
+max_connections = 30
+innodb_buffer_pool_size = 64M
+innodb_log_file_size = 32M
+innodb_log_buffer_size = 8M
+key_buffer_size = 8M
+performance_schema = OFF
+general_log = 0
+slow_query_log = 0
+log_bin = OFF
+transaction_isolation = READ-COMMITTED
+character-set-server = utf8mb4
+collation-server = utf8mb4_general_ci

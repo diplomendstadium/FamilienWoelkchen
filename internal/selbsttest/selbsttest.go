@@ -66,6 +66,9 @@ var Units = []struct{ Unit, Name string }{
 	{"familienwoelkchen-verwaltung@admin.socket", "Adminbereich"}, {"familienwoelkchen-verwaltung@mail.socket", "Mailverwaltung"},
 	{"familienwoelkchen-verwaltung@vpn.socket", "VPN-Verwaltung"},
 	{"familienwoelkchen-monitor.service", "Überwachung"}, {"familienwoelkchen-protokoll.socket", "Vorangestellte Protokollauswertung"},
+	{"srv-nextcloud.mount", "Nextcloud-Datenvolume"}, {"mariadb.service", "Nextcloud-Datenbank (MariaDB)"},
+	{"valkey-server.service", "Nextcloud-Cache (Valkey)"}, {"familienwoelkchen-nextcloud-php.service", "Nextcloud (PHP-FPM)"},
+	{"familienwoelkchen-nextcloud-cron.timer", "Nextcloud-Hintergrundjobs"},
 }
 
 type runner struct {
@@ -105,6 +108,7 @@ func Ausfuehren(ctx context.Context, fp Fortschritt) (Ergebnis, error) {
 		return r.e, context.Canceled
 	}
 	fp.Schritt(2)
+	r.nextcloudPruefen(ctx)
 	r.zertifikate(ctx)
 	r.firewall(ctx)
 	r.ssh(ctx)
@@ -412,7 +416,7 @@ func (r *runner) offen() {
 	r.add(Pruefung{Bereich: "Sicherung", Titel: "Backupstatus", Status: NichtPruefbar,
 		Text:    "Sicherungen sind in diesem Entwicklungsstand noch nicht enthalten.",
 		Schritt: "Keine Handlung möglich; folgt mit dem nächsten Entwicklungsschritt."})
-	r.add(Pruefung{Bereich: "Komponenten", Titel: "Nextcloud, Etherpad, Mail, WireGuard, DNS-Filter und Tor", Status: NichtPruefbar,
+	r.add(Pruefung{Bereich: "Komponenten", Titel: "Etherpad, Mail, WireGuard, DNS-Filter und Tor", Status: NichtPruefbar,
 		Text:    "Diese Komponenten sind in diesem Entwicklungsstand noch nicht enthalten; ihre Prüfungen kommen mit ihnen.",
 		Schritt: "Keine Handlung nötig."})
 }

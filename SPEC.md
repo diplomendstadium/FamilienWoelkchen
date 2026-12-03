@@ -25,7 +25,13 @@ Fehlerübersicht und Benachrichtigungsgrundlage (16), Live-Diagnose (8.2), signi
 U1-Updates mit Wartezeit, Wartungscheckpoint und Rücknahme, rahmengebundene
 Debian-Updates, Wartungsplan und Lückenabgleich (18), kleine verschlüsselte
 Sicherungen, Vollbackup-Erinnerung und Wiederherstellung (17). Die Vorschläge aus S3
-sind übernommen; als Nächstes folgt S4 (Nextcloud). Noch nichts auf einem vServer geprüft; es gibt keine Freigabe.
+sind übernommen. S4 (Nextcloud) ist umgesetzt und in lokalen VMs mit Testbuilds
+geprüft; Stufenbericht in [docs/s4/stufenbericht.md](docs/s4/stufenbericht.md):
+signierter Bezug von Server und Notizen-App, eigener PHP-FPM-Dienst unter
+`fw-nextcloud`, Härtung nach 10.2 bis 10.4 mit täglicher Prüfung, vorab belegtes
+Volume nach Plattengröße, Plattenstufen für Nextcloud, Notfallbefehle, Sicherungs- und
+Updateadapter. Die Vorschläge aus S4 warten auf die Zustimmung des Herausgebers.
+Noch nichts auf einem vServer geprüft; es gibt keine Freigabe.
 
 ## 0. Kernregeln
 
@@ -1364,6 +1370,12 @@ Rohausgaben nach Abschnitt 8.2 gefiltert.
 Die erwarteten 20 GB sind Nutzungsziel, keine Erlaubnis, den Host bis auf null zu
 füllen. Nextcloud bekommt ein festes nach Installation berechnetes Gesamtbudget
 einschließlich Dateien, Chunks, Vorschaudaten und zugehöriger Datenbankreserven.
+Die Größe richtet sich nach der Platte: Bei der Installation erhält Nextcloud den
+freien Platz abzüglich eines Rests von mindestens 10 GB für alle übrigen Bereiche,
+mindestens aber die 20 GB des Plattenplans; reicht der Platz dafür nicht, bricht die
+Installation mit konkreter Hilfe ab. Nach einer Vergrößerung der Festplatte beim
+Anbieter erweitert der Root-Befehl `familienwoelkchen nextcloud volume-vergroessern`
+das Budget nach derselben Regel.
 Zusätzlich gemeinsame Familienquote und sinnvolle Einzelkontingente anbieten.
 
 Ein überprüftes hartes Dateisystembudget oder vorab reserviertes begrenztes Volume
@@ -1411,16 +1423,20 @@ erklärt. Sync- und Mobilclients melden sich über den nativen Login-Flow mit
 App-Passwort an, der die Zwei-Faktor-Anmeldung durchläuft; eine Anmeldung mit
 dem Kontopasswort allein an WebDAV oder APIs wird abgewiesen.
 
-Verliert ein Familienmitglied Faktor und alle Wiederherstellungscodes, kann
-hausmeister dessen Faktor nach eigener erneuter Passwort- und TOTP-Bestätigung
-zurücksetzen. Mechanismus (in S0 gewählt): der Broker führt `occ twofactorauth:disable
-UID totp` aus und löscht mit `occ user:auth-tokens:delete` alle Sitzungen und
-App-Passwörter des Kontos; die Erzwingung bleibt an, daher ist bei der nächsten
-Anmeldung die Neueinrichtung Pflicht. Weil Nextcloud Tokens bis zu 10 Sekunden im
-lokalen Cache von PHP-FPM hält, meldet der Broker den Widerruf erst nach mindestens
-21 Sekunden oder nach einem Neuladen von PHP-FPM als abgeschlossen. Für hausmeister
-selbst gibt es nach Verlust von Faktor und Codes keinen Weg über die
-Weboberfläche; der Root-Notfallbefehl aus Abschnitt 7.3 setzt den Zugang zurück.
+Verliert ein Familienmitglied Faktor und alle Wiederherstellungscodes, setzt der
+Betreiber dessen Faktor ausschließlich mit dem Root-Befehl
+`familienwoelkchen nextcloud faktor-zuruecksetzen KONTO` zurück; es gibt dafür keinen
+Web-, API- oder Brokerweg. Der Befehl läuft wie der Notfallbefehl aus Abschnitt 7.3
+nur interaktiv als Root und verlangt die Bestätigung durch Eingabe des Kontonamens.
+Mechanismus: `occ twofactorauth:disable UID totp` und `occ twofactorauth:disable UID
+backup_codes` (löscht die Wiederherstellungscodes), danach löscht
+`occ user:auth-tokens:delete` alle Sitzungen und App-Passwörter des Kontos; das
+Passwort bleibt. Die Erzwingung bleibt an, daher ist bei der nächsten Anmeldung die
+Neueinrichtung Pflicht. Weil Nextcloud Tokens bis zu 10 Sekunden im lokalen Cache von
+PHP-FPM hält, meldet der Befehl den Widerruf erst nach einem Neuladen von PHP-FPM oder
+mindestens 21 Sekunden als abgeschlossen. Jede Ausführung erzeugt ein Ereignis und
+eine Benachrichtigung (Abschnitt 16.4). Für hausmeister selbst setzt der
+Root-Notfallbefehl aus Abschnitt 7.3 den Zugang zurück.
 
 **Linkfreigaben nur mit Passwort und Ablaufdatum.** Jede öffentliche Linkfreigabe,
 auch Upload-/Datei-Drop-Links, verlangt ein Passwort und ein Ablaufdatum. Freigaben
@@ -2882,7 +2898,7 @@ der Herausgeber die vorbereiteten Befehle selbst aus und meldet die Ausgabe zur�
 | T29 | Für jede zwingende Vorprüfung einen Fehler injizieren: insbesondere Haupt-/Subdomain, falsches AAAA, fehlende Zertifikatsausstellung, nicht synchronisierte Uhr und ausgefallener lokaler Resolver; sofortiger Abbruch mit Exitcode, präziser Hilfe und ohne produktive Pakete/Konten/Firewalländerungen; bereinigte Wiederholung besteht; Port 25 eingehend oder ausgehend gesperrt erzeugt nur Warnung, Installation läuft weiter, Mailempfang und -versand bleiben bis zum Nachweis inaktiv und werden danach aktiv, IMAP und lokale Benachrichtigungen funktionieren währenddessen; Container-vServer und fehlendes WireGuard-Modul führen zum Abbruch; Server ohne IPv6 mit verbliebenem AAAA-Eintrag bricht ab, ohne AAAA besteht; fehlender oder falscher PTR erzeugt nur Warnung und dauerhaften Panelhinweis, der nach Korrektur verschwindet |
 | T30 | Vorbereitete Befehle erzeugen in isolierter Prüfumgebung exakt die versionierten Artefakte einschließlich Startskript, Quellarchiv und SBOM, verifizierbare SSHSIG-Dateien für Manifest und Startskript und passenden signierten Tag; GitHub-Draft enthält die gebundenen Dateien unverändert; private Schlüssel werden nicht hochgeladen; der Veröffentlichungsablauf stoppt bei fehlender Prüfung und Instanzen lehnen ungültige Freigaben ab |
 | T31 | Erstinstallation, Restore sowie manuelles und automatisches U1-/U2-Update im Terminal verfolgen: Animation bewegt sich auch bei langen Schritten ohne Teilfortschritt, Balken und Prozentwert laufen nie rückwärts, verstrichene Zeit stimmt, Restzeit ist gekennzeichnet oder als unbekannt ausgewiesen; künstlich angehaltener Job lässt die Animation stehen und erzeugt den Hinweis ohne Rückmeldung, verlangsamter Schritt den Hinweis „dauert länger als erwartet“; schmales Terminal, ASCII-Fallback und nichtinteraktiver Aufruf mit strukturierten Ereignissen; keine Geheimnisse in der Ausgabe, Fehlerhilfe bleibt lesbar |
-| T32 | Nextcloud-Konto ohne TOTP kommt nach der Anmeldung nur zur TOTP-Einrichtung, WebDAV/API mit Kontopasswort allein abgewiesen, Login-Flow mit App-Passwort funktioniert; Backup-Codes, Faktorreset durch hausmeister mit Sitzungs-/App-Passwort-Widerruf und erzwungener Neueinrichtung; Linkfreigabe ohne Passwort, ohne Ablauf oder mit Ablauf nach mehr als 14 Tagen über Web und OCS-API abgelehnt, auch beim nachträglichen Ändern; Upload-Links gleich behandelt; Linkpasswort mit eigener Mindestlänge, Kontopasswort weiter mit 20 Zeichen; abgelaufener Link unbenutzbar; föderiertes Teilen eingehend/ausgehend und Lookup-Server-Kontakt ausgeschlossen; kein Mailversand, sharebymail und „Passwort vergessen“ inaktiv; abgeschaltete Außenkontakte ohne Verbindung nach außen; Root-Notfallbefehl setzt hausmeister zurück; Selbsttest meldet manuell abgeschwächte Einstellung; Restore entfernt regelwidrige Links; Encryption- und E2E-App nicht aktiv |
+| T32 | Nextcloud-Konto ohne TOTP kommt nach der Anmeldung nur zur TOTP-Einrichtung, WebDAV/API mit Kontopasswort allein abgewiesen, Login-Flow mit App-Passwort funktioniert; Backup-Codes, Faktorreset per Root-Befehl (nur interaktiv als Root, mit Bestätigung) mit Sitzungs-/App-Passwort-Widerruf und erzwungener Neueinrichtung, kein Web-, API- oder Brokerweg; Linkfreigabe ohne Passwort, ohne Ablauf oder mit Ablauf nach mehr als 14 Tagen über Web und OCS-API abgelehnt, auch beim nachträglichen Ändern; Upload-Links gleich behandelt; Linkpasswort mit eigener Mindestlänge, Kontopasswort weiter mit 20 Zeichen; abgelaufener Link unbenutzbar; föderiertes Teilen eingehend/ausgehend und Lookup-Server-Kontakt ausgeschlossen; kein Mailversand, sharebymail und „Passwort vergessen“ inaktiv; abgeschaltete Außenkontakte ohne Verbindung nach außen; Root-Notfallbefehl setzt hausmeister zurück; Selbsttest meldet manuell abgeschwächte Einstellung; Restore entfernt regelwidrige Links; Encryption- und E2E-App nicht aktiv |
 | T33 | Jedes benachrichtigungspflichtige Ereignis erzeugt höchstens eine Mail je Tag im Sammelpostfach und gegebenenfalls an die bestätigte externe Adresse mit Code und Abhilfe, ohne Nutzerdaten oder Geheimnisse; Zusammenfassung mehrerer Ereignisse; abschaltbare Hinweisarten abschaltbar, Sicherheitsereignisse nicht; gestörter Mailweg wird im Panel angezeigt |
 | T34 | unbound löst rekursiv mit DNSSEC-Validierung, nur über Loopback, ohne Querylog; manipulierte DNSSEC-Antwort abgelehnt; Ausfall führt zu Fehlern ohne Ausweichen auf fremde Resolver; DNS-Filter der Peers nutzt unbound nicht; chrony synchronisiert nur über NTS, unauthentisiertes NTP und gefälschte Zeitquelle werden nicht übernommen |
 | T35 | account-reset für admin, mail, vpn und nextcloud-hausmeister nur als Root interaktiv mit Bestätigung; altes Passwort, TOTP, Codes und Sitzungen ungültig, Erstwechsel (admin, mail, vpn) und TOTP-Einrichtung (alle Zugänge) erzwungen, Ereignis und Benachrichtigung erzeugt; kein Web-, API- oder Brokerweg; diagnose streamt nur an Root, speichert nichts, endet spätestens nach 60 Minuten und wird im Panel angezeigt |
