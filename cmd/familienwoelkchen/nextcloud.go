@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -174,23 +175,48 @@ wirklich von dieser Person kommt.
 	return 0
 }
 
-// volumeVergroessern erweitert das Nextcloud-Volume so weit, dass auf der
-// Festplatte weiterhin 10 GiB für alle übrigen Bereiche frei bleiben.
+// volumeVergroessern erweitert das Nextcloud-Volume um eine gewählte Zahl von
+// GB; danach müssen weiterhin alle übrigen Bereiche des Plattenplans Platz
+// haben (SPEC.md 10.3).
 func volumeVergroessern(stdout, stderr io.Writer) int {
 	var s syscall.Statfs_t
 	if err := syscall.Statfs(nextcloud.StateDir, &s); err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
-	um := nextcloud.Erweiterung(s.Bavail*uint64(s.Bsize), preflight.FreiNachNextcloud())
-	if um == 0 {
-		fmt.Fprintf(stdout, "Keine Vergrößerung möglich: Auf der Festplatte müssen %.1f GiB für die übrigen Bereiche frei bleiben.\n",
-			float64(preflight.FreiNachNextcloud())/float64(nextcloud.GiB))
+	b, err := nextcloud.LeseBelegung(nextcloud.VolumeImage)
+	if err != nil {
+		fmt.Fprintln(stderr, "Nextcloud-Volume nicht lesbar:", err)
 		return 1
 	}
-	b, _ := nextcloud.LeseBelegung(nextcloud.VolumeImage)
-	fmt.Fprintf(stdout, "Das Nextcloud-Volume wächst von %.1f GiB um %.1f GiB auf %.1f GiB.\nVerkleinern ist später nicht möglich.\n\n",
-		float64(b.Groesse)/float64(nextcloud.GiB), float64(um)/float64(nextcloud.GiB), float64(b.Groesse+um)/float64(nextcloud.GiB))
+	p, err := nextcloud.Waehlbar(s.Bavail*uint64(s.Bsize), preflight.FreiNachNextcloud(), nextcloud.GB)
+	if err != nil {
+		fmt.Fprintf(stdout, "Keine Vergrößerung möglich: Auf der Festplatte müssen %s für die übrigen Bereiche frei bleiben (%v).\n",
+			nextcloud.GBText(preflight.FreiNachNextcloud()), err)
+		return 1
+	}
+	fmt.Fprintf(stdout, `Nextcloud-Volume jetzt:                          %s
+Freier Platz auf der Festplatte:                 %s
+Mindestens frei für alle übrigen Bereiche:       %s
+Sinnvoll frei für größere Updates und Postfächer: %s
+Möglich: 1 bis %d GB zusätzlich, Empfehlung %d GB. Verkleinern ist später nicht möglich.
+
+`, nextcloud.GBText(b.Groesse), nextcloud.GBText(p.Frei), nextcloud.GBText(p.RestMin), nextcloud.GBText(p.RestEmpfohlen), p.MaxGB(), p.EmpfohlenGB())
+	fmt.Fprintf(stdout, "Um wie viele GB vergrößern? [%d]: ", p.EmpfohlenGB())
+	line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+	gb := p.EmpfohlenGB()
+	if t := strings.TrimSpace(strings.TrimSuffix(strings.ToLower(strings.TrimSpace(line)), "gb")); t != "" {
+		if gb, err = strconv.Atoi(t); err != nil {
+			fmt.Fprintln(stdout, "Keine ganze Zahl. Es wurde nichts verändert.")
+			return 1
+		}
+	}
+	um, err := p.Waehle(gb, nextcloud.GB)
+	if err != nil {
+		fmt.Fprintln(stdout, "Nicht möglich:", err, "– es wurde nichts verändert.")
+		return 1
+	}
+	fmt.Fprintf(stdout, "Das Nextcloud-Volume wächst von %s um %s auf %s.\n\n", nextcloud.GBText(b.Groesse), nextcloud.GBText(um), nextcloud.GBText(b.Groesse+um))
 	if !bestaetigt(stdout, "vergroessern") {
 		return 1
 	}
@@ -199,6 +225,6 @@ func volumeVergroessern(stdout, stderr io.Writer) int {
 		return 1
 	}
 	frei, gesamt, _ := nextcloud.VolumeFrei()
-	fmt.Fprintf(stdout, "Fertig. Nextcloud-Volume: %.1f GiB, davon %.1f GiB frei.\n", float64(gesamt)/float64(nextcloud.GiB), float64(frei)/float64(nextcloud.GiB))
+	fmt.Fprintf(stdout, "Fertig. Nextcloud-Volume: %s, davon %s frei.\n", nextcloud.GBText(gesamt), nextcloud.GBText(frei))
 	return 0
 }

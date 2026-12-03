@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"syscall"
 	"time"
 
@@ -12,14 +13,19 @@ import (
 )
 
 // Größenregeln des Datenvolumes (SPEC.md 10.3, Entscheidung des Herausgebers
-// vom 3. Dezember 2026): Nextcloud erhält bei der Installation den freien
-// Platz abzüglich eines festen Rests für alle übrigen Bereiche
-// einschließlich der 4-GiB-Sicherheitsreserve, mindestens aber die 20 GB des
-// Plattenplans.
+// vom 3. Dezember 2026): Der Betreiber wählt die Größe bei der Installation
+// selbst. Angezeigt werden der freie Platz, der Mindestrest für alle übrigen
+// Bereiche des Plattenplans und ein empfohlener Rest mit Spielraum für
+// Updates und weitere Postfächer. Nextcloud erhält mindestens 5 GB.
 const (
-	GiB            = uint64(1) << 30
-	FreiLassen     = 10 * GiB
-	MindestGroesse = uint64(20_000_000_000)
+	GiB = uint64(1) << 30
+	GB  = uint64(1_000_000_000)
+	// MindestGroesse ist die kleinste wählbare Volumegröße.
+	MindestGroesse = 5 * GB
+	// Spielraum ist der empfohlene zusätzliche freie Platz über dem
+	// Mindestrest (größere Updates, Debian-Hauptversionen, weitere
+	// Postfächer und Testadressen).
+	Spielraum = 5 * GiB
 	// Raster der Volumegröße (ganze MiB).
 	raster = uint64(1) << 20
 )
@@ -27,25 +33,75 @@ const (
 // ErrZuWenigPlatz meldet, dass das Volume die Mindestgröße nicht erreicht.
 var ErrZuWenigPlatz = errors.New("zu wenig freier Platz für das Nextcloud-Volume")
 
-// Groesse berechnet die Volumegröße aus dem nutzbaren freien Platz und dem
-// Platz, der für alle übrigen Bereiche frei bleiben muss (freiLassen, aus dem
-// Plattenplan: preflight.FreiNachNextcloud).
-func Groesse(frei, freiLassen uint64) (uint64, error) {
-	if frei < freiLassen+MindestGroesse {
-		return 0, fmt.Errorf("%w: frei %.1f GiB, nötig mindestens %.1f GiB (20 GB für Nextcloud und %.1f GiB für alle übrigen Bereiche)",
-			ErrZuWenigPlatz, float64(frei)/float64(GiB), float64(freiLassen+MindestGroesse)/float64(GiB), float64(freiLassen)/float64(GiB))
-	}
-	return (frei - freiLassen) / raster * raster, nil
+// Platzwahl beschreibt die Auswahl der Volumegröße für eine Anzeige.
+type Platzwahl struct {
+	Frei          uint64 // nutzbarer freier Platz jetzt
+	RestMin       uint64 // muss für alle übrigen Bereiche frei bleiben
+	RestEmpfohlen uint64 // sinnvoller freier Rest mit Spielraum
+	Max           uint64 // größtmögliche Volumegröße (Raster)
+	Empfohlen     uint64 // Empfehlung (Raster, mindestens MindestGroesse)
 }
 
-// Erweiterung berechnet, um wie viel ein bestehendes Volume wachsen kann,
-// damit danach weiterhin freiLassen frei bleibt (0 = keine Vergrößerung
-// unter 1 GiB).
-func Erweiterung(frei, freiLassen uint64) uint64 {
-	if frei <= freiLassen+GiB {
-		return 0
+// Waehlbar berechnet die Auswahl aus dem freien Platz und dem Mindestrest
+// (aus dem Plattenplan, preflight.RestBeiInstallation bzw.
+// preflight.FreiNachNextcloud). zusatz ist die Untergrenze einer Auswahl
+// (MindestGroesse bei der Anlage, 1 GiB beim Vergrößern).
+func Waehlbar(frei, restMin, zusatz uint64) (Platzwahl, error) {
+	p := Platzwahl{Frei: frei, RestMin: restMin, RestEmpfohlen: restMin + Spielraum}
+	if frei < restMin+zusatz {
+		return p, fmt.Errorf("%w: frei %s, nötig mindestens %s (%s für Nextcloud und %s für alle übrigen Bereiche)",
+			ErrZuWenigPlatz, GBText(frei), GBText(restMin+zusatz), GBText(zusatz), GBText(restMin))
 	}
-	return (frei - freiLassen) / raster * raster
+	p.Max = (frei - restMin) / raster * raster
+	p.Empfohlen = p.Max
+	if frei > p.RestEmpfohlen && frei-p.RestEmpfohlen >= zusatz {
+		p.Empfohlen = (frei - p.RestEmpfohlen) / GB * GB
+		if p.Empfohlen < zusatz {
+			p.Empfohlen = zusatz
+		}
+	} else {
+		p.Empfohlen = zusatz
+	}
+	return p, nil
+}
+
+// MaxGB und EmpfohlenGB sind die ganzen GB der Grenzen für die Eingabe.
+func (p Platzwahl) MaxGB() int       { return int(p.Max / GB) }
+func (p Platzwahl) EmpfohlenGB() int { return int(p.Empfohlen / GB) }
+
+// Groesse prüft eine Eingabe in ganzen GB gegen die Auswahl und liefert die
+// Volumegröße in Bytes (auf ganze MiB abgerundet).
+func (p Platzwahl) Waehle(gb int, zusatz uint64) (uint64, error) {
+	if gb <= 0 {
+		return 0, errors.New("bitte eine ganze Zahl von GB angeben")
+	}
+	b := uint64(gb) * GB / raster * raster
+	if b+raster <= zusatz {
+		return 0, fmt.Errorf("mindestens %d GB", zusatz/GB)
+	}
+	if b > p.Max {
+		return 0, fmt.Errorf("höchstens %d GB, sonst bleiben weniger als %s für die übrigen Bereiche frei", p.MaxGB(), GBText(p.RestMin))
+	}
+	return b, nil
+}
+
+// GBText formatiert Bytes als GB mit einer Nachkommastelle.
+func GBText(b uint64) string {
+	s := fmt.Sprintf("%.1f GB", float64(b)/float64(GB))
+	return strings.Replace(s, ".", ",", 1)
+}
+
+// Groesse prüft eine gewählte Volumegröße beim Anlegen gegen den dann freien
+// Platz: Nach der Anlage müssen freiLassen Bytes frei bleiben.
+func Groesse(frei, freiLassen, gewaehlt uint64) (uint64, error) {
+	if gewaehlt < MindestGroesse-raster {
+		return 0, fmt.Errorf("%w: gewählt %s, mindestens %s", ErrZuWenigPlatz, GBText(gewaehlt), GBText(MindestGroesse))
+	}
+	if frei < freiLassen+gewaehlt {
+		return 0, fmt.Errorf("%w: frei %s, nötig %s (%s für Nextcloud und %s für alle übrigen Bereiche)",
+			ErrZuWenigPlatz, GBText(frei), GBText(freiLassen+gewaehlt), GBText(gewaehlt), GBText(freiLassen))
+	}
+	return gewaehlt / raster * raster, nil
 }
 
 // Belegung vergleicht die belegten Blöcke der Volumedatei mit ihrer Größe.

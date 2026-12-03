@@ -89,9 +89,15 @@ func TestParseProcAddr(t *testing.T) {
 }
 
 func TestPlattenplan(t *testing.T) {
-	// 40-GB-Server (etwa 34 GiB frei) muss passen, 20-GB-Server nicht.
-	if s := PlattenplanSumme(); s > 34<<30 || s < 30<<30 {
+	// Nextcloud mit mindestens 5 GB: ein 25-GB-Server (etwa 22 GiB frei)
+	// muss passen, ein 20-GB-Server (etwa 17 GiB frei) nicht.
+	if s := PlattenplanSumme(); s > 22<<30 || s < 17<<30 {
 		t.Fatalf("Plattenplan %d außerhalb des erwarteten Bereichs", s)
+	}
+	// Mindestrest neben dem gewählten Volume: alle übrigen Posten und der
+	// Betriebsspielraum.
+	if r := RestBeiInstallation(); r != PlattenplanSumme()-5_000_000_000+Betriebsspielraum {
+		t.Fatalf("Rest %d", r)
 	}
 }
 

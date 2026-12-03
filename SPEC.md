@@ -316,7 +316,7 @@ Komponente gelten unverändert, solange sie gewählt ist.
 | A09 | Getrennte Rechte, restriktive lokale Broker, strenge Eingabeprüfung und keine Shellsteuerung durch Webeingaben | S1–S9, T07 |
 | A10 | Tägliche automatische Wartung ab 04:00 Uhr: FamilienWölkchen-Updates nur mit Herausgebersignatur und nach der einstellbaren Verzögerung, Debian- und externe Komponentenupdates über ihre authentischen Quellen innerhalb des signierten Komponentenrahmens; kontrollierter Neustart | S3, T08, T27 |
 | A11 | Stufenweise Speicherschutzmaßnahmen zwischen 4 und 2 GiB einschließlich sicherem Wiederanlauf | S3, T09 |
-| A12 | Nextcloud-Admin hausmeister, Notes-App, deaktivierter Papierkorb und begrenztes Speicherwachstum | S4, T10 |
+| A12 | Nextcloud-Gruppenadmin hausmeister, Notes-App, deaktivierter Papierkorb und begrenztes Speicherwachstum | S4, T10 |
 | A13 | Öffentliche Pads unter /p/padname, automatische Neuanlage, einfacher Starttext, feste Löschfrist, 24-Stunden-Frist für unbearbeitete Pads sowie Sperren und Löschen einzelner Pads durch den Admin | S5, T11 |
 | A14 | Padanzahl und Top fünf existierende Pads nach Aufrufen im letzten Kalendermonat | S5, T12 |
 | A15 | Nur WireGuard; benannte, widerrufbare und befristete Geräte mit 14-Tage-Traffic und letzter Verbindung | S6, T13 |
@@ -710,7 +710,7 @@ Abschnitt 5.6 aus. Fehlt ein benötigtes Werkzeug, bricht das Skript mit Hinweis
 | Adresse | Zweck | Anmeldung |
 |---|---|---|
 | domain.tld und www.domain.tld | Schlichte Startseite | Keine |
-| cloud.domain.tld | Nextcloud | Native Konten mit Passwort und verpflichtendem TOTP; hausmeister als initialer Administrator |
+| cloud.domain.tld | Nextcloud | Native Konten mit Passwort und verpflichtendem TOTP; hausmeister als Gruppenadmin der Familienkonten, kein Nextcloud-Administrator |
 | pad.domain.tld | Etherpad-Startseite (nur bei gewähltem Etherpad) | Keine |
 | pad.domain.tld/p/padname | Öffentliches Pad | Keine |
 | mail.domain.tld | Mailverwaltung; MX-, IMAP- und Submission-Hostname; Domain der internen Adressen (Abschnitt 15.1) | Eigenes Passwort und TOTP für das Web; servererzeugte Postfachzugangsdaten für IMAP und Submission |
@@ -1131,7 +1131,7 @@ Die eigentliche Installation startet ohne erfolgreiche vollständige Vorprüfung
 |---|---|
 | System | Debian 13/trixie, amd64, ausreichende Rechte und unterstützter Kernel; bei anderer Plattform Abbruch mit Installationshinweis |
 | Virtualisierung und Kernel | Vollwertige VM mit eigenem Kernel; WireGuard-Kernelmodul, nftables, cgroups v2 und die benötigten systemd-Sandboxfunktionen nachweisbar nutzbar; Container-vServer führen zum Abbruch mit Erklärung |
-| Ressourcen | Gewählte Komponenten passen zum tatsächlich nutzbaren RAM: vollständiges Profil ab MemTotal 3,5 GiB (ein 4-GB-Server meldet etwa 3,8 GiB), darunter ab 1,75 GiB nur die gemessene 2-GB-Auswahl (Abschnitt 20.1), sonst Abbruch mit Hinweis auf Abwahl oder mehr RAM; nutzbarer Platz für den Plattenplan aus Abschnitt 20.1 (Arbeitsbudget 32,1 GiB), mindestens 500 000 freie Inodes und funktionierendes hartes Budget; vollständiger Installations-/Transaktionsbedarf plus Reserve muss passen |
+| Ressourcen | Gewählte Komponenten passen zum tatsächlich nutzbaren RAM: vollständiges Profil ab MemTotal 3,5 GiB (ein 4-GB-Server meldet etwa 3,8 GiB), darunter ab 1,75 GiB nur die gemessene 2-GB-Auswahl (Abschnitt 20.1), sonst Abbruch mit Hinweis auf Abwahl oder mehr RAM; nutzbarer Platz für den Plattenplan aus Abschnitt 20.1 (Arbeitsbudget 18,1 GiB bei der Mindestgröße von Nextcloud; die tatsächliche Größe wählt der Betreiber danach, Abschnitt 10.3), mindestens 500 000 freie Inodes und funktionierendes hartes Budget; vollständiger Installations-/Transaktionsbedarf plus Reserve muss passen |
 | Werkzeuge und Zeit | Erforderliche Bootstrap-/SSH-Signatur-/Netzprüfwerkzeuge vorhanden; über NTS synchronisierte Uhr (Abschnitt 6.1), Abbruch bei mehr als 1 Sekunde Abweichung der Systemuhr von der NTS-Zeit; funktionierender lokaler validierender Resolver, gültige CA-Basis und kein unsicherer TLS-Zwangsfallback |
 | Releasevertrauen | Fest enthaltener Herausgeberschlüssel stimmt exakt mit Abschnitt 5.6 überein (Fingerprint `SHA256:mzHq6epzcWtE9VQ/PkTDnvyLFMMGCJrnWschteKKcRk`), gültige SSHSIG-Freigabe und vollständige unveränderte Installationsartefakte |
 | Administration | Verwendbarer vorhandener administrativer SSH-Public-Key; bestehender Zugriff bleibt erhalten; keine notwendige fremde Installation wird überschrieben |
@@ -1310,7 +1310,15 @@ gepflegt ist. Sonst verständlich anzeigen und nicht durch eine beliebige fremde
 Notiz-App ersetzen. Keine automatische Installation unnötiger Zusatzapps.
 
 Initialkonto hausmeister mit sicherem zufälligem einmalig ausgegebenem Passwort;
-normale Nutzung erst nach der TOTP-Einrichtung (Abschnitt 10.4). Einen erzwungenen
+normale Nutzung erst nach der TOTP-Einrichtung (Abschnitt 10.4). Es gibt kein
+Nextcloud-Administratorkonto: Die Installation läuft ohne Administrator
+(`--disable-admin-user`), und hausmeister ist Gruppenadmin der Gruppe „familie“.
+Damit legt er Familienkonten an, setzt ihre Passwörter zurück und vergibt
+Kontingente, kann aber keine Admin- oder App-Einstellungen ändern; Nextcloud kennt
+keine Sperre für App-Einstellungen, die ein Administrator nicht aufheben könnte,
+und nur so bleiben die Regeln aus Abschnitt 10.4 über die Oberfläche
+unabschwächbar. Setup-Warnungen und Regelstatus von Nextcloud zeigt stattdessen das
+Adminpanel. Einen erzwungenen
 Passwortwechsel gibt es in Nextcloud nicht: Nextcloud bietet dafür keinen nativen
 Mechanismus, und eine eigene Integrationsapp ist bewusst nicht vorgesehen. Das
 zufällige Initialpasswort darf weiter genutzt werden; Adminpanel und README
@@ -1345,6 +1353,11 @@ vom Papierkorb. Falls später zugeschaltet, nur mit festem Budget und angepasste
 Spezifikation. Vorschaudateien, Chunks und temporäre Uploadreste haben feste Grenzen
 und Aufräumfristen. Keine großen Video-/Office-Vorschaugeneratoren im Standardprofil.
 
+Caddy begrenzt Anfragekörper vom Typ Formular (`application/x-www-form-urlencoded`,
+`multipart/form-data` ohne Dateiupload) und JSON an Nextcloud auf 16 MB, weil
+Nextcloud sie vollständig in den Speicher liest. Dateiuploads sind Binärdaten,
+laufen gestreamt und unterliegen dieser Grenze nicht.
+
 Nextclouds auth.storeCryptedPassword muss über den unterstützten Mechanismus
 deaktiviert sein, und zwar direkt nach der Installation und vor der ersten
 Anmeldung: Solange der Wert an ist, schreibt jede Passwortanmeldung das Passwort
@@ -1368,14 +1381,22 @@ Rohausgaben nach Abschnitt 8.2 gefiltert.
 ### 10.3 Speicherschutz
 
 Die erwarteten 20 GB sind Nutzungsziel, keine Erlaubnis, den Host bis auf null zu
-füllen. Nextcloud bekommt ein festes nach Installation berechnetes Gesamtbudget
+füllen. Nextcloud bekommt ein festes bei der Installation gewähltes Gesamtbudget
 einschließlich Dateien, Chunks, Vorschaudaten und zugehöriger Datenbankreserven.
-Die Größe richtet sich nach der Platte: Bei der Installation erhält Nextcloud den
-freien Platz abzüglich eines Rests von mindestens 10 GB für alle übrigen Bereiche,
-mindestens aber die 20 GB des Plattenplans; reicht der Platz dafür nicht, bricht die
-Installation mit konkreter Hilfe ab. Nach einer Vergrößerung der Festplatte beim
-Anbieter erweitert der Root-Befehl `familienwoelkchen nextcloud volume-vergroessern`
-das Budget nach derselben Regel.
+Die Größe wählt der Betreiber nach bestandener Vorprüfung und vor der ersten
+Änderung am System selbst, in ganzen GB. Der Installer zeigt dazu den freien Platz
+auf der Festplatte zu Beginn der Installation, den Platz, den alle übrigen Bereiche
+des Plattenplans (Abschnitt 20.1) mindestens brauchen, und einen sinnvollen freien
+Rest mit 5 GiB zusätzlichem Spielraum für größere Updates und weitere Postfächer
+(auf der 40-GB-Referenz: etwa 39,6 GB frei, mindestens 15 GB Rest, sinnvoll 20,3 GB
+Rest; Nextcloud 5 bis 24 GB, Empfehlung 19 GB). Wählbar ist jeder Wert von 5 GB bis
+zum freien Platz abzüglich des Mindestrests; die Empfehlung ist der Vorgabewert. Ohne
+Terminal gilt `--nextcloud-gb N` oder die Empfehlung. Die Wahl wird im
+Installationszustand gespeichert; reicht der Platz dafür beim Anlegen des Volumes
+nicht mehr, bricht der Schritt mit Hilfe ab. Besteht das Volume, fragt eine
+Wiederholung nicht erneut. Nach einer Vergrößerung der Festplatte beim Anbieter
+erweitert der Root-Befehl `familienwoelkchen nextcloud volume-vergroessern` das
+Budget um eine gewählte Zahl von GB, mit derselben Anzeige und demselben Mindestrest.
 Zusätzlich gemeinsame Familienquote und sinnvolle Einzelkontingente anbieten.
 
 Ein überprüftes hartes Dateisystembudget oder vorab reserviertes begrenztes Volume
@@ -1410,8 +1431,9 @@ Die Nextcloud-Daten werden durch strenge Zugangs- und Freigaberegeln geschützt.
 Alle Regeln werden serverseitig über unterstützte Nextcloud-Einstellungen und
 -Apps durchgesetzt, gelten für Weboberfläche, OCS-/WebDAV-APIs und Clients
 gleichermaßen und sind im Adminpanel als Status sichtbar. Sie lassen sich über die
-Nextcloud-Oberfläche nicht abschwächen; der Selbsttest (Abschnitt 16.2) prüft sie
-täglich und meldet eine Abweichung als Fehler. Keine Änderung an Upstream-Core-Dateien.
+Nextcloud-Oberfläche nicht abschwächen, weil es kein Nextcloud-Administratorkonto
+gibt (Abschnitt 10.2); der Selbsttest (Abschnitt 16.2) prüft sie täglich um 06:00 Uhr
+und meldet eine Abweichung als Fehler. Keine Änderung an Upstream-Core-Dateien.
 
 **Verpflichtendes TOTP für alle Konten.** Nextclouds native TOTP-App wird mit der
 nativen Erzwingung der Zwei-Faktor-Anmeldung für alle Konten ohne Ausnahmegruppe
@@ -2131,6 +2153,11 @@ und TLS-Voraussetzungen, WireGuard, DNS-Fallback und Tor-Pfad. Wirklicher extern
 Erreichbarkeitsnachweis darf nicht durch einen lokalen Loopbacktest ersetzt werden.
 Nicht von innen messbare Eigenschaften ehrlich als nicht prüfbar kennzeichnen.
 
+Zusätzlich zum Prüfknopf läuft der Selbsttest täglich um 06:00 Uhr (Europe/Berlin),
+nach der Wartung ab 04:00 Uhr und dem Lückenabgleich (Abschnitt 18.4, 18.5). Dieser
+Lauf ist die tägliche Prüfung aus Abschnitt 10.4; das Ergebnis erscheint im
+Adminpanel, Probleme führen zu Benachrichtigungen (Abschnitt 16.4).
+
 Tests verwenden synthetische temporäre Daten und räumen sie auf. Keine fremden
 Domains scannen, keine Benutzerdateien verändern und keine Mail an echte fremde
 Empfänger ohne bewusst ausgelösten Test senden. Ein optionaler Mailtest benötigt
@@ -2257,6 +2284,13 @@ Nur nach konservativer Größenprüfung und Platzreservierung. Anfangs maximal
 und Arbeitsdateien zählen zum Budget. Keine Umdeutung eines wegen großer Pads
 oder Datenbanken zu großen Archivs in eine unvollständige Sicherung. Stattdessen
 Direktstream oder bewusst kleinere Komponentenauswahl anbieten.
+
+Welche Komponenten kleine Sicherungen enthalten, ist eine dauerhafte Einstellung im
+Adminpanel (Seite „Sicherung“). Nextcloud ist darin einzeln abwählbar, Standard ist
+„aufnehmen“. Eine abgewählte Komponente steht im Manifest des Archivs ausdrücklich
+als ausgeschlossen, und die Oberfläche zeigt den Ausschluss beim Erstellen und
+Herunterladen; eine solche Sicherung gilt nie als vollständige Sicherung dieser
+Komponente (Abschnitt 17.1).
 
 Lokale Archive sind ausschließlich über eigene angemeldete Downloadroute und
 erneute sensible Autorisierung abrufbar. Zugriff und geplanter Löschjob enden
@@ -2639,7 +2673,8 @@ eigener Verwaltung und Referenzlast.
 RAM-Schwellen der Vorprüfung (gemessen als MemTotal): vollständiges Profil ab
 3,5 GiB, 2-GB-Auswahl ab 1,75 GiB, darunter Abbruch.
 
-Plattenplanung erfasst tatsächlichen OS-/Codebedarf, ungefähr 20 GB Nutzdateien,
+Plattenplanung erfasst tatsächlichen OS-/Codebedarf, das bei der Installation
+gewählte Nextcloud-Volume (Abschnitt 10.3; Nutzungsziel ungefähr 20 GB, mindestens 5 GB),
 die Summe der Postfachkontingente (Standard 1 GB je Postfach),
 alle Komponentenbudgets, temporäre Transaktionskopien, alte/neue Releaseartefakte,
 Wartungscheckpoint und mindestens 4 GiB Reserve. Nicht mit vermuteter starker
@@ -2652,14 +2687,14 @@ als für unprivilegierte Dienste nutzbarer Platz auf dem Dateisystem von `/var/l
 
 | Posten | Budget |
 |---|---|
-| Nextcloud-Nutzdateien | 20 GB (18,6 GiB) |
+| Nextcloud-Volume (Mindestgröße; tatsächliche Größe bei der Installation gewählt) | 5 GB (4,7 GiB) |
 | Sammelpostfach (Standardkontingent) | 1 GB (0,9 GiB) |
 | Etherpad-Daten | 1 GiB |
 | Programme, Pakete und Komponenten | 3 GiB |
 | Freigabeartefakte alt/neu, Updatepakete, Wartungscheckpoint | 3 GiB |
 | Datenbanken, Ereignisse, Filterlisten, Warteschlange | 1,5 GiB |
 | Sicherheitsreserve des Festplattenschutzes | 4 GiB |
-| **Summe (Mindestwert der Vorprüfung)** | **32,1 GiB** |
+| **Summe (Mindestwert der Vorprüfung)** | **18,1 GiB** |
 
 Zusätzlich mindestens 500 000 freie Inodes.
 

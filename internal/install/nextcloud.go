@@ -8,6 +8,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -272,9 +273,21 @@ func (in *installer) ncServer(ctx context.Context, srv componentframe.Download) 
 // ncVolume legt das vorab belegte Datenvolume an und hängt es ein.
 func (in *installer) ncVolume(ctx context.Context) error {
 	if _, err := os.Stat(nextcloud.VolumeImage); errors.Is(err, os.ErrNotExist) {
-		g, err := nextcloud.Groesse(freiBytes(nextcloud.StateDir), preflight.FreiNachNextcloud())
+		gewaehlt := in.st.Inputs.NextcloudBytes
+		if gewaehlt == 0 {
+			// Zustand aus einer Version ohne Auswahl: Empfehlung nach der
+			// aktuellen Belegung.
+			p, err := nextcloud.Waehlbar(freiBytes(nextcloud.StateDir), preflight.FreiNachNextcloud(), nextcloud.MindestGroesse)
+			if err != nil {
+				return failStep(ExitPreflight, err.Error(), "Die Festplatte des Servers beim Anbieter vergrößern und den Aufruf wiederholen.")
+			}
+			gewaehlt = p.Empfohlen
+		}
+		g, err := nextcloud.Groesse(freiBytes(nextcloud.StateDir), preflight.FreiNachNextcloud(), gewaehlt)
 		if err != nil {
-			return failStep(ExitPreflight, err.Error(), "Die Festplatte des Servers beim Anbieter vergrößern und den Aufruf wiederholen.")
+			return failStep(ExitPreflight, err.Error(),
+				"Die bisherigen Schritte haben mehr Platz belegt als geplant. Den Aufruf mit kleinerer Größe wiederholen: --nextcloud-gb N",
+				"Oder die Festplatte des Servers beim Anbieter vergrößern und den Aufruf wiederholen.")
 		}
 		if _, err := nextcloud.VolumeAnlegen(ctx, g, in.disp.Heartbeat); err != nil {
 			return err
@@ -369,4 +382,77 @@ func (in *installer) ncDateien() error {
 // zwischendurch ohne gültigen Appspfad zurück.
 func (in *installer) ncAppsPfade(ctx context.Context, occ nextcloud.Occ) error {
 	return occ.AppsPfadeSetzen(ctx)
+}
+
+// waehleNextcloud fragt vor der ersten Änderung, wie viel Platz Nextcloud
+// erhält (SPEC.md 10.3). Besteht das Volume schon, gilt seine Größe; dann
+// vergrößert nur „familienwoelkchen nextcloud volume-vergroessern“.
+func (in *installer) waehleNextcloud() int {
+	if _, err := os.Stat(nextcloud.VolumeImage); err == nil {
+		if in.opt.NextcloudGB != 0 {
+			fmt.Fprintln(in.out, "Hinweis: Das Nextcloud-Volume besteht bereits; --nextcloud-gb wird ignoriert. Vergrößern: sudo familienwoelkchen nextcloud volume-vergroessern")
+		}
+		return 0
+	}
+	p, err := nextcloud.Waehlbar(freiBytes("/var/lib"), preflight.RestBeiInstallation(), nextcloud.MindestGroesse)
+	if err != nil {
+		fmt.Fprintln(in.out, err)
+		fmt.Fprintln(in.out, "Die Festplatte des Servers beim Anbieter vergrößern und den Aufruf wiederholen. Es wurde nichts verändert.")
+		return ExitPreflight
+	}
+	fmt.Fprint(in.out, NextcloudPlatzText(p))
+	if in.opt.NextcloudGB != 0 {
+		b, err := p.Waehle(in.opt.NextcloudGB, nextcloud.MindestGroesse)
+		if err != nil {
+			fmt.Fprintf(in.out, "--nextcloud-gb %d: %v. Es wurde nichts verändert.\n", in.opt.NextcloudGB, err)
+			return ExitUsage
+		}
+		in.ncWahl = b
+		fmt.Fprintf(in.out, "Nextcloud erhält %d GB (--nextcloud-gb).\n\n", in.opt.NextcloudGB)
+		return 0
+	}
+	if in.opt.NonInteractive {
+		in.ncWahl = p.Empfohlen
+		fmt.Fprintf(in.out, "Nextcloud erhält die Empfehlung von %d GB (ohne Rückfrage; andere Größe mit --nextcloud-gb N).\n\n", p.EmpfohlenGB())
+		return 0
+	}
+	for i := 0; i < 5; i++ {
+		a := in.ask(fmt.Sprintf("Wie viele GB soll Nextcloud erhalten? [%d]: ", p.EmpfohlenGB()))
+		gb := p.EmpfohlenGB()
+		if a != "" {
+			n, err := strconv.Atoi(strings.TrimSuffix(strings.TrimSpace(strings.TrimSuffix(strings.ToLower(a), "gb")), " "))
+			if err != nil {
+				fmt.Fprintln(in.out, "  Bitte eine ganze Zahl eingeben, etwa", p.EmpfohlenGB())
+				continue
+			}
+			gb = n
+		}
+		b, err := p.Waehle(gb, nextcloud.MindestGroesse)
+		if err != nil {
+			fmt.Fprintln(in.out, "  Nicht möglich:", err)
+			continue
+		}
+		in.ncWahl = b
+		fmt.Fprintf(in.out, "Nextcloud erhält %d GB.\n\n", gb)
+		return 0
+	}
+	fmt.Fprintln(in.out, "Keine gültige Größe angegeben. Es wurde nichts verändert.")
+	return ExitUsage
+}
+
+// NextcloudPlatzText erklärt die Auswahl der Volumegröße.
+func NextcloudPlatzText(p nextcloud.Platzwahl) string {
+	return fmt.Sprintf(`
+Speicherplatz für Nextcloud
+  Freier Platz auf der Festplatte jetzt:          %s
+  Mindestens frei für alle übrigen Bereiche:      %s
+    (Programme, Mailpostfächer, Etherpad, Updates und Wartungscheckpoint,
+     Datenbanken und die Sicherheitsreserve von 4 GiB)
+  Sinnvoll frei, damit größere Updates und weitere
+    Postfächer Platz haben:                       %s
+  Möglich für Nextcloud: %d bis %d GB, Empfehlung %d GB.
+Der Platz wird fest für Nextcloud reserviert. Vergrößern geht später
+(sudo familienwoelkchen nextcloud volume-vergroessern), Verkleinern nicht.
+`, nextcloud.GBText(p.Frei), nextcloud.GBText(p.RestMin), nextcloud.GBText(p.RestEmpfohlen),
+		nextcloud.MindestGroesse/nextcloud.GB, p.MaxGB(), p.EmpfohlenGB())
 }

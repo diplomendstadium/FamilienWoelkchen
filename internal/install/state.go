@@ -67,6 +67,9 @@ type StoredInputs struct {
 	SSHPort   int    `json:"ssh_port"`
 	Contact   string `json:"zertifikatskontakt"`
 	Profil    string `json:"profil"`
+	// NextcloudBytes ist die bei der Installation gewählte Größe des
+	// Nextcloud-Volumes (SPEC.md 10.3); 0 = noch nicht gewählt.
+	NextcloudBytes uint64 `json:"nextcloud_bytes,omitempty"`
 }
 
 // LoadState liest den Zustand; ohne Datei liefert es nil.

@@ -128,6 +128,7 @@ func installCmd(args []string, stdout, stderr io.Writer) int {
 	frist := fs.Int("ssh-bestaetigungsfrist", 9, "Minuten für die Bestätigung einer Firewall-/SSH-Änderung (2 bis 30)")
 	fs.StringVar(&o.FingerprintOK, "fingerprint-bestaetigt", "", "Fingerprint des Vertrauensankers nach eigenem Abgleich (nur mit --nicht-interaktiv)")
 	fs.BoolVar(&o.Update, "aktualisieren", false, "höhere geprüfte Freigabe aus --release-dir übernehmen (Updateweg; dieselben Prüfungen)")
+	fs.IntVar(&o.NextcloudGB, "nextcloud-gb", 0, "Größe des Nextcloud-Volumes in GB (ohne Angabe: Rückfrage mit Empfehlung)")
 	fs.IntVar(&o.ZugangsdatenFD, "zugangsdaten-fd", 0, "Dateideskriptor für die einmalige Ausgabe der Initialpasswörter ohne Terminal (etwa 3 mit 3>datei)")
 	var laborFile string
 	if labor.Available {
@@ -165,6 +166,10 @@ func installCmd(args []string, stdout, stderr io.Writer) int {
 	o.Out = stdout
 	o.In = os.Stdin
 	o.ForceStructured = o.NonInteractive
+	if o.NextcloudGB < 0 {
+		fmt.Fprintln(stderr, "--nextcloud-gb erwartet eine ganze Zahl von GB.")
+		return install.ExitUsage
+	}
 	if o.ZugangsdatenFD != 0 && (o.ZugangsdatenFD < 3 || o.ZugangsdatenFD > 255) {
 		fmt.Fprintln(stderr, "--zugangsdaten-fd erwartet einen Dateideskriptor ab 3.")
 		return install.ExitUsage

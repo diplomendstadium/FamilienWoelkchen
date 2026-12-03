@@ -35,7 +35,7 @@ var plattenplan = []struct {
 	Name  string
 	Bytes uint64
 }{
-	{"Nextcloud-Nutzdateien (20 GB)", 20_000_000_000},
+	{"Nextcloud-Volume (mindestens 5 GB, Größe bei der Installation gewählt)", 5_000_000_000},
 	{"Sammelpostfach (Kontingent 1 GB)", 1_000_000_000},
 	{"Etherpad-Daten", 1 << 30},
 	{"Programme, Pakete und Komponenten", 3 << 30},
@@ -47,7 +47,7 @@ var plattenplan = []struct {
 // Posten des Plattenplans, die nach der Einrichtung von Nextcloud schon
 // belegt sind: das vorab belegte Nextcloud-Volume und die Programme.
 const (
-	postenNextcloud = "Nextcloud-Nutzdateien (20 GB)"
+	postenNextcloud = "Nextcloud-Volume (mindestens 5 GB, Größe bei der Installation gewählt)"
 	postenProgramme = "Programme, Pakete und Komponenten"
 )
 
@@ -71,9 +71,22 @@ func PlanRest() uint64 {
 }
 
 // FreiNachNextcloud ist der freie Platz, den das Nextcloud-Volume bei seiner
-// Anlage übrig lässt (Entscheidung des Herausgebers: Nextcloud erhält den
-// Rest der Platte, die übrigen Bereiche behalten ihren Plan).
+// Anlage mindestens übrig lässt: Die übrigen Bereiche behalten ihren Plan.
 func FreiNachNextcloud() uint64 { return PlanRest() + Betriebsspielraum }
+
+// RestBeiInstallation ist der Mindestrest, der vor der Einrichtung neben dem
+// gewählten Nextcloud-Volume frei bleiben muss: alle Posten außer Nextcloud
+// einschließlich der noch zu installierenden Programme.
+func RestBeiInstallation() uint64 { return FreiNachNextcloud() + postenBytes(postenProgramme) }
+
+func postenBytes(name string) uint64 {
+	for _, x := range plattenplan {
+		if x.Name == name {
+			return x.Bytes
+		}
+	}
+	return 0
+}
 
 // PlattenplanSumme ist der mindestens freie Platz für die Erstinstallation.
 func PlattenplanSumme() uint64 {
@@ -153,7 +166,7 @@ func (p *runner) checkDisk(dir string) {
 		}
 	} else {
 		ab := []string{
-			"Einen Server mit 40 GB Festplatte wählen oder die Festplatte beim Anbieter vergrößern.",
+			"Einen Server mit mindestens 25 GB Festplatte wählen (empfohlen 40 GB) oder die Festplatte beim Anbieter vergrößern.",
 			"Der Plan setzt sich zusammen aus:",
 		}
 		for _, x := range plattenplan {

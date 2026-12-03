@@ -140,3 +140,18 @@ func TestNextcloudPfadeKonsistent(t *testing.T) {
 		t.Fatal("Volume ließe weniger frei als der Plan verlangt")
 	}
 }
+
+func TestNextcloudPlatzText(t *testing.T) {
+	// 40-GB-Referenz vor der Installation: etwa 36,9 GiB frei.
+	p, err := nextcloud.Waehlbar(369*nextcloud.GiB/10, preflight.RestBeiInstallation(), nextcloud.MindestGroesse)
+	if err != nil {
+		t.Fatal(err)
+	}
+	txt := NextcloudPlatzText(p)
+	t.Log(txt)
+	for _, w := range []string{"39,6 GB", "Empfehlung", "volume-vergroessern", "5 bis "} {
+		if !strings.Contains(txt, w) {
+			t.Fatalf("%q fehlt", w)
+		}
+	}
+}

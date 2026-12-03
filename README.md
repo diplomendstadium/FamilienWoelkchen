@@ -91,8 +91,8 @@ Geplante Voraussetzungen (Einzelheiten in [SPEC.md](SPEC.md), Abschnitte 2 und 9
 
 - ein frisch installierter Server mit Debian 13 (amd64), der nur für
   FamilienWölkchen genutzt wird, als vollwertige virtuelle Maschine mit etwa
-  zwei CPU-Kernen, 4 GB Arbeitsspeicher und 40 GB Speicherplatz sowie öffentlicher
-  IPv4; mit 2 GB Arbeitsspeicher läuft eine kleinere, gemessene Auswahl der
+  zwei CPU-Kernen, 4 GB Arbeitsspeicher und 40 GB Speicherplatz (mindestens etwa
+  25 GB; dann bleibt für Nextcloud nur wenig Platz) sowie öffentlicher IPv4; mit 2 GB Arbeitsspeicher läuft eine kleinere, gemessene Auswahl der
   Bestandteile;
 - eine eigene Domain, deren benötigte Namen auf diesen Server zeigen;
 - Port 25 für E-Mail, eingehend und ausgehend (bei manchen Anbietern muss er erst
@@ -176,10 +176,15 @@ den persönlichen Einstellungen von Nextcloud wird empfohlen.
 - **Links:** Öffentliche Links, auch zum Hochladen, brauchen immer ein Passwort und
   laufen nach höchstens 14 Tagen ab. Teilen mit anderen Nextcloud-Servern und per
   E-Mail gibt es nicht. Innerhalb der Familie teilst du ohne diese Beschränkung.
-- **Speicher:** Nextcloud bekommt bei der Installation den freien Platz der
-  Festplatte bis auf etwa 11 GiB für alle übrigen Bereiche (mindestens 20 GB). Ist er
-  voll, nimmt Nextcloud keine neuen Dateien an; vorhandene bleiben lesbar. Nach dem
-  Vergrößern der Festplatte beim Anbieter:
+- **Speicher:** Wie viel Platz Nextcloud bekommt, entscheidest du bei der
+  Installation. Der Installer zeigt dir, wie viel die Festplatte frei hat, wie viel
+  alle übrigen Bereiche mindestens brauchen und wie viel frei bleiben sollte, damit
+  später größere Updates und weitere Postfächer Platz haben; auf einem
+  40-GB-Server sind das zum Beispiel 5 bis 24 GB für Nextcloud, empfohlen 19 GB.
+  Ohne Terminal gibst du die Größe mit `--nextcloud-gb N` an, sonst gilt die
+  Empfehlung. Der Platz ist fest reserviert. Ist er voll, nimmt Nextcloud keine neuen
+  Dateien an; vorhandene bleiben lesbar. Vergrößern geht später (auch nach dem
+  Vergrößern der Festplatte beim Anbieter), Verkleinern nicht:
 
   ```bash
   sudo familienwoelkchen nextcloud volume-vergroessern

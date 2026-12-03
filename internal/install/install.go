@@ -81,6 +81,9 @@ type Options struct {
 	// sich die Firewall- oder SSH-Konfiguration, endet der Aufruf vor jeder
 	// Änderung mit ExitUpdateNetz.
 	Update bool
+	// NextcloudGB ist die Größe des Nextcloud-Volumes in GB; 0 = interaktiv
+	// fragen (ohne Terminal: Empfehlung).
+	NextcloudGB int
 }
 
 type installer struct {
@@ -91,6 +94,8 @@ type installer struct {
 	out   io.Writer
 	rel   *releaseverify.Result
 	frame componentframe.Frame
+	// ncWahl ist die in diesem Aufruf gewählte Größe des Nextcloud-Volumes.
+	ncWahl uint64
 }
 
 // Run führt Vorprüfung und Installation aus und liefert den Exitcode.
@@ -176,6 +181,9 @@ Es wurde nichts verändert.`)
 	}
 	in.facts = facts
 	in.rel = facts.Release
+	if code := in.waehleNextcloud(); code != 0 {
+		return code
+	}
 	if opt.Update {
 		// Vor jeder Änderung: Ein Update, das Firewall oder SSH ändert, braucht
 		// die Bestätigung aus einer zweiten SSH-Sitzung und läuft daher nicht
@@ -404,8 +412,13 @@ func (in *installer) initState() error {
 	s.Version = in.rel.Manifest.Version.String()
 	s.ManifestSHA256 = in.rel.ManifestSHA256
 	s.BuildKind = in.rel.Manifest.BuildKind
+	ncBytes := s.Inputs.NextcloudBytes
+	if in.ncWahl != 0 {
+		ncBytes = in.ncWahl
+	}
 	s.Inputs = StoredInputs{
-		Domain: in.opt.Domain, IPv4: in.facts.IPv4.String(), UseIPv6: in.opt.IPv6 == "ja",
+		NextcloudBytes: ncBytes,
+		Domain:         in.opt.Domain, IPv4: in.facts.IPv4.String(), UseIPv6: in.opt.IPv6 == "ja",
 		Etherpad: !in.opt.NoEtherpad, DNSFilter: !in.opt.NoDNSFilter, Tor: !in.opt.NoTor,
 		SSHPort: in.opt.SSHPort, Contact: in.opt.Contact, Profil: string(in.facts.Profil),
 	}

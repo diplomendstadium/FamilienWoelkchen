@@ -25,20 +25,55 @@ import (
 )
 
 func TestGroesse(t *testing.T) {
-	// 40-GB-Referenz: nach der Installation etwa 32 GiB frei.
-	const frei = 11 * GiB
-	g, err := Groesse(32*GiB, frei)
-	if err != nil || g != 21*GiB {
-		t.Fatalf("32 GiB frei: %d %v", g/GiB, err)
+	const rest = 11 * GiB
+	g, err := Groesse(32*GiB, rest, 20*GB)
+	if err != nil || g != 20*GB/raster*raster {
+		t.Fatalf("20 GB gewählt: %d %v", g, err)
 	}
-	if _, err := Groesse(frei+MindestGroesse-1, frei); !errors.Is(err, ErrZuWenigPlatz) {
+	if _, err := Groesse(32*GiB, rest, 22*GiB); !errors.Is(err, ErrZuWenigPlatz) {
+		t.Fatal("Rest unterschritten angenommen")
+	}
+	if _, err := Groesse(32*GiB, rest, 4*GB); !errors.Is(err, ErrZuWenigPlatz) {
 		t.Fatal("unter Mindestgröße angenommen")
 	}
-	if g, _ := Groesse(frei+MindestGroesse+12345, frei); g%raster != 0 || g < MindestGroesse-raster {
-		t.Fatal("Raster", g)
+}
+
+func TestWaehlbar(t *testing.T) {
+	// 40-GB-Referenz vor der Installation: etwa 36,9 GiB frei, Mindestrest
+	// etwa 13,5 GiB (Plattenplan ohne Nextcloud plus Spielraum).
+	frei, rest := 369*GiB/10, 135*GiB/10
+	p, err := Waehlbar(frei, rest, MindestGroesse)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if Erweiterung(frei, frei) != 0 || Erweiterung(frei+GiB, frei) != 0 || Erweiterung(frei+5*GiB, frei) != 5*GiB {
-		t.Fatal("Erweiterung")
+	if p.Max != (frei-rest)/raster*raster || p.RestEmpfohlen != rest+Spielraum {
+		t.Fatalf("%+v", p)
+	}
+	if p.EmpfohlenGB() != int((frei-rest-Spielraum)/GB) || p.Empfohlen%GB != 0 {
+		t.Fatalf("Empfehlung %d", p.EmpfohlenGB())
+	}
+	if _, err := p.Waehle(4, MindestGroesse); err == nil {
+		t.Fatal("4 GB angenommen")
+	}
+	if _, err := p.Waehle(p.MaxGB()+1, MindestGroesse); err == nil {
+		t.Fatal("über Maximum angenommen")
+	}
+	if b, err := p.Waehle(5, MindestGroesse); err != nil || b > 5*GB || b+raster < 5*GB {
+		t.Fatal("5 GB", b, err)
+	}
+	if b, err := p.Waehle(p.MaxGB(), MindestGroesse); err != nil || b > p.Max {
+		t.Fatal("Maximum", b, err)
+	}
+	// Knapper Platz: Empfehlung fällt auf die Mindestgröße.
+	p, err = Waehlbar(rest+6*GB, rest, MindestGroesse)
+	if err != nil || p.Empfohlen != MindestGroesse {
+		t.Fatalf("knapp: %+v %v", p, err)
+	}
+	if _, err := Waehlbar(rest+4*GB, rest, MindestGroesse); !errors.Is(err, ErrZuWenigPlatz) {
+		t.Fatal("zu knapp angenommen")
+	}
+	if GBText(36_900_000_000) != "36,9 GB" {
+		t.Fatal(GBText(36_900_000_000))
 	}
 }
 
