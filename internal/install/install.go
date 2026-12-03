@@ -340,6 +340,7 @@ var installSteps = []progress.Step{
 	{Name: "Nextcloud", Max: 15 * time.Minute, WaitHint: "Download, Signaturprüfung, Datenvolume und Einrichtung von Nextcloud dauern einige Minuten."},
 	{Name: "Etherpad", Max: 5 * time.Minute, WaitHint: "Entpacken, Datenvolume und erster Start von Etherpad dauern einige Minuten."},
 	{Name: "Firewall und SSH", Max: 10 * time.Minute, WaitHint: "Hier wartet der Installer auf deine Bestätigung aus einer zweiten SSH-Verbindung."},
+	{Name: "VPN und DNS-Filter", Max: 2 * time.Minute},
 	{Name: "HTTPS-Zertifikate", Max: 7 * time.Minute, WaitHint: "Let's Encrypt stellt die Zertifikate nacheinander aus; Abwarten ist sinnvoll."},
 	{Name: "Verwaltungszugänge", Max: 10 * time.Minute, WaitHint: "Hier wartet der Installer, bis du die Initialpasswörter notiert hast."},
 	{Name: "Autostart und Abschluss", Max: time.Minute},
@@ -374,7 +375,7 @@ func (in *installer) install(ctx context.Context) int {
 		{"freigabe", in.stepRelease}, {"paketquellen", in.stepSources}, {"pakete", in.stepPackages},
 		{"rohlogs", in.stepLogs}, {"resolver", in.stepResolver}, {"zeit", in.stepTime},
 		{"dienstkonten", in.stepAccounts}, {"broker", in.stepBroker}, {"verwaltung", in.stepVerwaltung},
-		{"betrieb", in.stepBetrieb}, {"nextcloud", in.stepNextcloud}, {"etherpad", in.stepEtherpad}, {"netz", in.stepNetwork}, {"https", in.stepHTTPS}, {"zugaenge", in.stepZugaenge}, {"abschluss", in.stepFinish},
+		{"betrieb", in.stepBetrieb}, {"nextcloud", in.stepNextcloud}, {"etherpad", in.stepEtherpad}, {"netz", in.stepNetwork}, {"vpn", in.stepVPN}, {"https", in.stepHTTPS}, {"zugaenge", in.stepZugaenge}, {"abschluss", in.stepFinish},
 	}
 	for i, s := range steps {
 		in.disp.Begin(i, installSteps[i].Name)
@@ -421,6 +422,7 @@ func (in *installer) initState() error {
 	}
 	s := in.st
 	s.Phase = PhaseIncomplete
+	s.pruefeULA()
 	s.Version = in.rel.Manifest.Version.String()
 	s.ManifestSHA256 = in.rel.ManifestSHA256
 	s.BuildKind = in.rel.Manifest.BuildKind
@@ -695,7 +697,7 @@ func contains(s []string, v string) bool {
 
 // --- Schritt 3: Pakete ---------------------------------------------------
 
-var basePackages = append([]string{"nftables", "unbound", "dns-root-data", "chrony", "caddy"}, nextcloud.Pakete...)
+var basePackages = append(append([]string{"nftables", "unbound", "dns-root-data", "chrony", "caddy"}, vpnPakete...), nextcloud.Pakete...)
 
 func installedPackages(ctx context.Context) map[string]bool {
 	out, _ := sysx.Output(ctx, sysx.Cmd{Prog: "dpkg-query", Args: []string{"-W", "-f", "${Package} ${db:Status-Abbrev}\n"}, Timeout: time.Minute})
@@ -1045,6 +1047,9 @@ func (in *installer) stepAccounts(ctx context.Context) error {
 			return err
 		}
 	}
+	if err := in.vpnKonten(ctx); err != nil {
+		return err
+	}
 	// Etherpad-Konto und Socketgruppe immer anlegen: Der Broker startet mit
 	// dieser Gruppe, auch wenn Etherpad erst später gewählt wird.
 	return in.epKonto(ctx)
@@ -1230,6 +1235,7 @@ func (in *installer) stepFinish(ctx context.Context) error {
 	units = append(append(units, sockets...), services...)
 	units = append(units, betriebUnitsAktiv...)
 	units = append(units, nextcloud.Units...)
+	units = append(units, vpnUnits...)
 	if err := in.run(ctx, "systemctl", append([]string{"enable"}, units...)...); err != nil {
 		return err
 	}

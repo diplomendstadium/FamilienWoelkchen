@@ -54,12 +54,24 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /etherpad", s.etherpadSeite)
 	m.HandleFunc("POST /etherpad/aktion", s.etherpadAktion)
 	m.HandleFunc("POST /etherpad/abwaehlen", s.etherpadAbwaehlen)
+	m.HandleFunc("POST /dns-filter", s.dnsFilterWaehlen)
 	m.HandleFunc("POST /sicherung/schluessel", s.sicherungSchluessel)
 	m.HandleFunc("POST /sicherung/empfaenger", s.sicherungEmpfaenger)
 	m.HandleFunc("POST /sicherung/erstellen", s.sicherungErstellen)
 	m.HandleFunc("POST /sicherung/erinnerung", s.sicherungErinnerung)
 	m.HandleFunc("POST /sicherung/auswahl", s.sicherungAuswahl)
 	m.HandleFunc("POST /sicherung/herunterladen", s.sicherungHerunterladen)
+	m.HandleFunc("GET /geraete/neu", s.vpnNeuForm)
+	m.HandleFunc("POST /geraete/neu", s.vpnNeu)
+	m.HandleFunc("GET /geraete/{id}", s.vpnGeraet)
+	m.HandleFunc("GET /geraete/{id}/konfig", s.vpnGeraetKonfig)
+	m.HandleFunc("POST /geraete/{id}", s.vpnGeraetAktion)
+	m.HandleFunc("POST /freigeben", s.vpnFreigeben)
+	m.HandleFunc("GET /dns", s.vpnDNS)
+	m.HandleFunc("POST /dns", s.vpnDNSAktion)
+	m.HandleFunc("GET /anleitungen", s.vpnAnleitungen)
+	m.HandleFunc("GET /qr.js", s.skript("qr.js"))
+	m.HandleFunc("GET /vpn.js", s.skript("vpn.js"))
 	m.HandleFunc("GET /api/v1/metriken", s.apiMetriken)
 	m.HandleFunc("GET /api/v1/jobs", s.apiJobs)
 	m.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -138,6 +150,10 @@ func (s *Server) start(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(ss.CodesZeigen) > 0 {
 		redirect(w, r, "/einrichtung/codes")
+		return
+	}
+	if s.cfg.Dienst == "vpn" {
+		s.vpnStart(w, r, ss)
 		return
 	}
 	s.render(w, http.StatusOK, "uebersicht", "Übersicht", ss, "", s.uebersicht(r.Context()))

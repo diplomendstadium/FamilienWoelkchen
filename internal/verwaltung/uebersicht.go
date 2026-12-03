@@ -22,6 +22,8 @@ var unitNamen = []struct{ unit, name string }{
 	{"familienwoelkchen-verwaltung@vpn.service", "VPN-Verwaltung"},
 	{"familienwoelkchen-monitor.service", "Überwachung"},
 	{"familienwoelkchen-protokoll.service", "Vorangestellte Protokollauswertung"},
+	{"familienwoelkchen-vpn.service", "VPN-Tunnel (WireGuard-Adapter)"},
+	{"familienwoelkchen-dns.service", "DNS-Filter"},
 }
 
 type dienstZeile struct{ Name, Zustand, Klasse string }
@@ -41,6 +43,8 @@ type uebersichtDaten struct {
 	Phase, Version string
 	Ereignisse     []ereignisZeile
 	Betrieb        *betriebDaten
+	// DNS ist die Wahl der Sperrlisten (SPEC.md 3.3.1); nil ohne Broker.
+	DNS *dnsWahl
 
 	roheDienste    map[string]string
 	rohePhase      string
@@ -91,6 +95,14 @@ func (s *Server) uebersicht(ctx context.Context) uebersichtDaten {
 		t, k := zustandText(st)
 		u.Dienste = append(u.Dienste, dienstZeile{x.name, t, k})
 	}
+	var dns struct {
+		Erreichbar  bool `json:"erreichbar"`
+		FilterAktiv bool `json:"filter_aktiv"`
+		Regeln      int  `json:"regeln"`
+	}
+	if decode("dns.status", &dns) {
+		u.DNS = &dnsWahl{Erreichbar: dns.Erreichbar, Aktiv: dns.FilterAktiv, Regeln: zahlText(int64(dns.Regeln))}
+	}
 	var inst struct{ Phase, Version string }
 	if decode("status.installation", &inst) {
 		u.rohePhase, u.Version = inst.Phase, inst.Version
@@ -129,4 +141,9 @@ func (s *Server) uebersicht(ctx context.Context) uebersichtDaten {
 	}
 	u.Betrieb = s.betrieb(ctx)
 	return u
+}
+
+type dnsWahl struct {
+	Erreichbar, Aktiv bool
+	Regeln            string
 }

@@ -227,3 +227,39 @@ func (s *Server) etherpadAktion(w http.ResponseWriter, r *http.Request) {
 	}
 	redirect(w, r, zurueck)
 }
+
+// dnsFilterWaehlen wählt die DNS-Sperrlisten ab oder wieder an (SPEC.md
+// 3.3.1). Das Abwählen ändert den Schutz aller Geräte und verlangt deshalb
+// Häkchen und frische Bestätigung; das Wiederwählen nicht.
+func (s *Server) dnsFilterWaehlen(w http.ResponseWriter, r *http.Request) {
+	ss, f, ok := s.adminPost(w, r, "aktiv", "verstanden")
+	if !ok {
+		return
+	}
+	aktiv := f["aktiv"] == "ja"
+	if !aktiv && f["aktiv"] != "nein" {
+		s.fehler(w, r, http.StatusBadRequest, "Ungültige Anfrage.")
+		return
+	}
+	if !aktiv {
+		if f["verstanden"] != "ja" {
+			ss.Hinweis = "Bitte bestätigen, dass die Sperrlisten für alle Geräte abgewählt werden."
+			redirect(w, r, "/")
+			return
+		}
+		if !s.frisch(ss) {
+			ss.Hinweis = "Bitte zuerst mit Passwort und Code bestätigen; danach das Abwählen erneut auslösen."
+			redirect(w, r, "/bestaetigen")
+			return
+		}
+	}
+	switch _, ok := s.brokerOK(r.Context(), "dns.filter", map[string]bool{"aktiv": aktiv}); {
+	case !ok:
+		ss.Hinweis = "Die Wahl ließ sich nicht ändern; der DNS-Filter ist gerade nicht erreichbar."
+	case aktiv:
+		ss.Hinweis = "Die Sperrlisten sind wieder gewählt und werden geladen."
+	default:
+		ss.Hinweis = "Die Sperrlisten sind abgewählt. DNS wird weiter verschlüsselt weitergeleitet, aber nicht gefiltert."
+	}
+	redirect(w, r, "/")
+}

@@ -13,8 +13,7 @@ import (
 )
 
 // Adapter sichert und stellt eine Komponente wieder her. Jede Komponente
-// bringt ihren eigenen Adapter mit (Nextcloud, Etherpad, Mail und VPN folgen
-// mit ihren Stufen).
+// bringt ihren eigenen Adapter mit (Mail folgt mit ihrer Stufe).
 type Adapter interface {
 	Name() string
 	Titel() string
@@ -32,7 +31,9 @@ var Ausschluesse = []string{
 	"Ereignisse, Metriken, Aufträge und Benachrichtigungsstand",
 	"Release-Schlüssel und Freigabestand (werden nie aus einer Sicherung übernommen)",
 	"Empfängerschlüssel der Sicherung",
-	"Mail und VPN: in dieser Version noch nicht enthalten",
+	"VPN: private Schlüssel der Geräte (kennt der Server nie); nach einer Wiederherstellung bleiben die Geräte gesperrt, bis sie in der VPN-Oberfläche freigegeben werden",
+	"DNS-Filter: heruntergeladene Filterlisten (werden nach einer Wiederherstellung neu geladen)",
+	"Mail: in dieser Version noch nicht enthalten",
 }
 
 // SchluesselNextcloud ist die Auswahl „Nextcloud in kleine Sicherungen

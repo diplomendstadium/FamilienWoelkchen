@@ -1,0 +1,61 @@
+{{define "inhalt"}}{{with .Daten}}<h1>{{.G.Name}}</h1>
+<div class="karte">
+<p><span class="zustand {{.G.Klasse}}">{{.G.Status}}</span>{{if .G.Ablauf}} · gültig bis {{.G.Ablauf}}{{end}}</p>
+<p>Tunneladressen <code>{{.G.Adresse4}}</code> und <code>{{.G.Adresse6}}</code> · eingerichtet {{.Erstellt}} · letzte Verbindung {{.G.Letzte}}</p>
+<p>Verkehr 24 Stunden: ↑ {{.G.Empfangen24}} vom Gerät, ↓ {{.G.Gesendet24}} zum Gerät. 14 Tage: ↑ {{.Empfangen14}}, ↓ {{.Gesendet14}}.</p>
+</div>
+
+<h2>Verkehr der letzten 14 Tage</h2>
+<svg class="verlauf" viewBox="0 0 336 62" preserveAspectRatio="none" role="img" aria-label="Verkehr je Stunde, letzte 336 Stunden">
+<line class="grundlinie" x1="0" y1="61" x2="336" y2="61"/>
+{{range .Balken}}{{if .H}}<rect class="{{if .Ungefaehr}}ungefaehr{{else}}balken{{end}}" x="{{.X}}" y="{{.Y}}" width="1" height="{{.H}}"/>{{else if .Ungefaehr}}<rect class="ungefaehr" x="{{.X}}" y="58" width="1" height="3"/>{{end}}{{end}}
+</svg>
+<table>
+<thead><tr><th scope="col">Tag</th><th scope="col">↑ vom Gerät</th><th scope="col">↓ zum Gerät</th></tr></thead>
+<tbody>{{range .Tage}}<tr><td>{{.Tag}}</td><td>{{if .Ungefaehr}}≈ {{end}}{{.Empfangen}}</td><td>{{if .Ungefaehr}}≈ {{end}}{{.Gesendet}}</td></tr>{{end}}</tbody></table>
+{{if .Ungefaehr}}<p class="leise klein">≈ und helle Balken: ungefähre Werte. Gemessen wird jede Minute; nach einem Neustart oder einer Messlücke lässt sich der Verkehr nicht genau einer Stunde zuordnen.</p>{{end}}
+<p class="leise klein">Gespeichert werden nur stündliche Bytesummen, keine Ziele, Domains oder Inhalte, und keine öffentliche Adresse des Geräts.</p>
+
+<h2>Einstellungen</h2>
+<div class="karte">
+<form method="post" action="/geraete/{{.G.ID}}"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="umbenennen">
+<label for="name">Name</label>
+<input type="text" id="name" name="name" value="{{.G.Name}}" maxlength="40" required autocomplete="off">
+<button class="zweit" type="submit">Umbenennen</button>
+</form>
+</div>
+{{if not .Widerrufen}}<div class="karte">
+<form method="post" action="/geraete/{{.G.ID}}"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="ablauf">
+<label for="ablauf">Gültig bis</label>
+<input type="date" id="ablauf" name="ablauf" value="{{.AblaufFeld}}" min="{{.Heute}}" max="{{.Spaetestens}}">
+<p class="leise klein">Leer lassen und speichern: kein Ablauf. Ein abgelaufenes Gerät wird mit einem neuen Datum wieder freigeschaltet.</p>
+<button class="zweit" type="submit">Ablauf speichern</button>
+</form>
+</div>
+<div class="karte">
+<form method="post" action="/geraete/{{.G.ID}}"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="torrent">
+<p><strong>Torrent-Protokollregeln</strong>: {{if .G.TorrentFrei}}für dieses Gerät ausgesetzt{{else}}aktiv{{end}}.</p>
+<p class="leise klein">Die Regeln sperren klassische BitTorrent-Ports und erkennbare unverschlüsselte BitTorrent-Pakete. Stört das eine legitime Anwendung (Fehlalarm), lassen sie sich hier für ein Gerät aussetzen. Die Sperrlisten gelten weiter. Mehr dazu unter <a href="/anleitungen#torrent">Torrent-Sperre</a>.</p>
+{{if .G.TorrentFrei}}<input type="hidden" name="frei" value="nein"><button class="zweit" type="submit">Regeln wieder anwenden</button>
+{{else}}<input type="hidden" name="frei" value="ja"><button class="zweit" type="submit">Regeln für dieses Gerät aussetzen</button>{{end}}
+</form>
+</div>
+<p><a href="/geraete/{{.G.ID}}/konfig">Konfiguration ohne privaten Schlüssel herunterladen</a> <span class="leise klein">– zum Prüfen von Serverschlüssel, Adressen und DNS; der private Schlüssel ist nirgends gespeichert.</span></p>
+<div class="karte">
+<h2>Widerrufen</h2>
+<p>Sperrt das Gerät dauerhaft, trennt bestehende Verbindungen sofort und lässt sich nicht rückgängig machen. Der Verkehr bleibt bis zum Löschen sichtbar.</p>
+<form method="post" action="/geraete/{{.G.ID}}"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="widerrufen">
+<label class="wahl"><input type="checkbox" name="verstanden" value="ja" required> Gerät dauerhaft sperren</label>
+<button class="gefahr" type="submit">Widerrufen</button>
+</form>
+</div>{{end}}
+<div class="karte">
+<h2>Löschen</h2>
+<p>Entfernt das Gerät mit seinem Verkehr und seinen DNS-Zählern endgültig. Ein aktives Gerät wird dabei auch gesperrt. Verlangt eine frische Bestätigung.</p>
+<form method="post" action="/geraete/{{.G.ID}}"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="loeschen">
+<label class="wahl"><input type="checkbox" name="verstanden" value="ja" required> Gerät und Statistik endgültig löschen</label>
+<button class="gefahr" type="submit">Löschen</button>
+</form>
+</div>
+<p><a href="/">Alle Geräte</a></p>
+{{end}}{{end}}

@@ -37,11 +37,39 @@ func TestFixNSSHosts(t *testing.T) {
 
 func TestTemplates(t *testing.T) {
 	for _, v6 := range []bool{false, true} {
-		nft, err := render("nftables.conf.tmpl", map[string]any{"SSHPort": 2222, "IPv6": v6})
+		st := &State{Inputs: StoredInputs{SSHPort: 2222, UseIPv6: v6}}
+		st.pruefeULA()
+		data, err := (&installer{st: st}).netzDaten()
+		if err != nil {
+			t.Fatal(err)
+		}
+		nft, err := render("nftables.conf.tmpl", data)
 		if err != nil {
 			t.Fatal(err)
 		}
 		s := string(nft)
+		// Peer-Sperren stehen vor jedem Accept für bestehenden Verkehr (SPEC.md 6).
+		for _, kette := range []string{"chain vpn_ein {", "chain vpn_aus {"} {
+			k := s[strings.Index(s, kette):]
+			k = k[:strings.Index(k, "\n\t}")]
+			sperre, est := strings.Index(k, "saddr != @vpn_peer6 drop"), strings.Index(k, "accept")
+			if sperre < 0 || est < sperre {
+				t.Fatalf("%s: Peer-Sperre nicht zuerst:\n%s", kette, k)
+			}
+		}
+		fw := s[strings.Index(s, "chain forward {"):]
+		fw = fw[:strings.Index(fw, "\n\t}")]
+		if strings.Index(fw, "established") < strings.Index(fw, "jump vpn_aus") {
+			t.Fatal("forward akzeptiert bestehenden Verkehr vor der Peer-Prüfung")
+		}
+		if strings.Contains(s, "ip6 saddr fd") != v6 {
+			t.Fatalf("IPv6-NAT falsch für v6=%v", v6)
+		}
+		for _, want := range []string{"dnat ip to 10.218.0.1", "udp dport 51820 accept", `oifname "wg-fw" drop`, "@ih,0,128 0x13426974546f7272656e742070726f74"} {
+			if !strings.Contains(s, want) {
+				t.Errorf("Firewall ohne %q", want)
+			}
+		}
 		if !strings.Contains(s, "tcp dport 2222 accept") || !strings.Contains(s, "policy drop") || strings.Contains(s, " log ") {
 			t.Fatal(s)
 		}

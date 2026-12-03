@@ -1,0 +1,56 @@
+# FamilienWölkchen – WireGuard-Adapter (SPEC.md 5.2, 12). Erzeugt vom Installer.
+# Eigenes Konto fw-wg mit nur CAP_NET_ADMIN: Schnittstelle wg-fw, Peers, die
+# Peer-Sets der Firewall und das Trennen bestehender Verbindungen. Keine
+# allgemeine Kommandoausführung; Bedienung über den Unix-Socket mit fester
+# Operationsliste.
+[Unit]
+Description=FamilienWölkchen WireGuard-Adapter
+After=network-online.target nftables.service
+Wants=network-online.target
+
+[Service]
+Type=notify
+NotifyAccess=main
+ExecStart=/usr/local/sbin/familienwoelkchen vpn-dienst
+User=fw-wg
+Group=fw-wg
+# fw-broker: Ereignisse und Plattenstufe; fw-dns-api: DNS-Zähler entfernter Geräte.
+SupplementaryGroups=fw-broker fw-dns-api
+UMask=0077
+StateDirectory=familienwoelkchen-vpn
+StateDirectoryMode=0700
+RuntimeDirectory=familienwoelkchen-vpn
+RuntimeDirectoryMode=0755
+Environment=GOMEMLIMIT=48MiB
+Restart=always
+RestartSec=2
+AmbientCapabilities=CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
+DevicePolicy=closed
+MemoryHigh=64M
+MemoryMax=96M
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

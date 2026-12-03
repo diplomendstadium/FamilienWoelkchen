@@ -28,6 +28,7 @@ import (
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/broker"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/konto"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/lokalrpc"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/schutz"
 )
 
@@ -61,6 +62,8 @@ type Config struct {
 	Broker      BrokerClient
 	Argon2      konto.Argon2Params
 	Argon2Lock  string
+	// Lokal erreicht WireGuard-Adapter und DNS-Filter (nur VPN-Oberfläche).
+	Lokal LokalClient
 	// Limiter ersetzt die Standardgrenzen (nur Tests).
 	Limiter *schutz.Limiter
 	Now     func() time.Time
@@ -100,6 +103,9 @@ func New(cfg Config) (*Server, error) {
 	}
 	if cfg.Broker == nil {
 		cfg.Broker = broker.Call
+	}
+	if cfg.Lokal == nil {
+		cfg.Lokal = lokalrpc.Aufruf
 	}
 	s := &Server{
 		cfg: cfg, host: cfg.Dienst + "." + cfg.Domain,

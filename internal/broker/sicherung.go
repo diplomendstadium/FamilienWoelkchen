@@ -9,10 +9,29 @@ import (
 	"strconv"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/dnsfilter"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/vpn"
 )
+
+// weitereKomponenten sind die Titel der eingerichteten Komponenten, die
+// jede kleine Sicherung neben den Betriebseinstellungen enthält.
+func weitereKomponenten() []string {
+	var out []string
+	if etherpad.Installiert() {
+		out = append(out, etherpad.Adapter{}.Titel())
+	}
+	if vpn.Installiert() {
+		out = append(out, vpn.Adapter{}.Titel())
+	}
+	if dnsfilter.Installiert() {
+		out = append(out, dnsfilter.Adapter{}.Titel())
+	}
+	return out
+}
 
 func init() {
 	adminJobs["sicherung-klein"] = true
@@ -39,7 +58,7 @@ func init() {
 				out := map[string]any{"empfaenger": sicherung.Kurz(empf), "empfaenger_gesetzt": empf != "",
 					"erinnerung_tage": tage, "letztes_voll": letzte, "erinnerung_faellig": len(offen) > 0, "archive": l,
 					"nextcloud":             betriebdb.Einstellung(ctx, db, sicherung.SchluesselNextcloud, "an") == "an",
-					"nextcloud_installiert": nextcloud.Installiert()}
+					"nextcloud_installiert": nextcloud.Installiert(), "weitere": weitereKomponenten()}
 				js, _ := jobs()
 				if j, err := js.Letzter(ctx, "sicherung-klein"); err == nil {
 					j.Ergebnis = ""

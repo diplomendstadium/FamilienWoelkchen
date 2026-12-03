@@ -1,0 +1,9 @@
+# FamilienWölkchen – Weiterleitung für den WireGuard-Tunnel (SPEC.md 12.2).
+# IPv6-Weiterleitung ist auch ohne IPv6-Ausgang an, damit die Firewall
+# IPv6 aus dem Tunnel mit schneller Rückmeldung ablehnen kann.
+net.ipv4.ip_forward=1
+net.ipv6.conf.all.forwarding=1
+{{- range .RAInterfaces}}
+# Router Advertisements trotz Weiterleitung annehmen (SLAAC des Hosters).
+net.ipv6.conf.{{.}}.accept_ra=2
+{{- end}}

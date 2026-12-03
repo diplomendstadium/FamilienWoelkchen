@@ -10,8 +10,10 @@ Type=simple
 ExecStart=/usr/local/sbin/familienwoelkchen broker
 User=root
 Group=fw-broker
-# Zugang zum Etherpad-Socket (interne Schnittstelle mit eigenem Schlüssel).
-SupplementaryGroups=fw-etherpad-web
+# Zugang zum Etherpad-Socket (interne Schnittstelle mit eigenem Schlüssel)
+# und zum Socket des DNS-Filters (Auswahl der Sperrlisten im Adminbereich).
+# Ohne Capabilities gelten für root hier die normalen Dateirechte.
+SupplementaryGroups=fw-etherpad-web fw-dns-api
 UMask=0007
 RuntimeDirectory=familienwoelkchen
 RuntimeDirectoryMode=0750

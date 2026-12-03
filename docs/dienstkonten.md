@@ -1,4 +1,4 @@
-# Dienstkonten, Dateirechte und Berechtigungen (Stand S4)
+# Dienstkonten, Dateirechte und Berechtigungen (Stand S6)
 
 SPEC.md 5.2 verlangt dokumentierte Identitäten, Dateirechte und tatsächliche
 Berechtigungen je Sicherheitsdomäne. Diese Datei beschreibt den aktuellen Stand und
@@ -21,6 +21,8 @@ wird mit jeder Stufe fortgeschrieben (bis S1 unter `docs/s1/dienstkonten.md`).
 | `mysql` | Paket `mariadb-server` | Nextcloud-Datenbank (nur Unix-Socket, `skip-networking`) | `mysql` | S4 |
 | `valkey` | Paket `valkey-server` | RAM-Cache für Sperren, Fehlversuche und Ratenbegrenzung von Nextcloud (nur Unix-Socket, keine Persistenz) | `valkey` | S4 |
 | `fw-etherpad` | eigenes Systemkonto | Etherpad (Node.js mit dem Plugin `ep_familienwoelkchen`) | Primärgruppe `fw-etherpad-web` | S5 |
+| `fw-wg` | eigenes Systemkonto | WireGuard-Adapter: Schnittstelle `wg-fw`, Peers, Peer-Sets der Firewall, Trennen bestehender Verbindungen | `fw-wg`, `fw-broker`; im Dienst zusätzlich `fw-dns-api` | S6 |
+| `fw-dns` | eigenes Systemkonto | DNS-Filter für die VPN-Geräte (dnsproxy, Sperrlisten, DoH-Weiterleitung) | `fw-dns`, `fw-broker` | S6 |
 
 Die Gruppe `fw-nextcloud-web` (seit S4) enthält nur `fw-nextcloud` und `caddy` und
 öffnet ausschließlich den PHP-Socket `/run/familienwoelkchen-nextcloud/php.sock`
@@ -33,6 +35,15 @@ den Etherpad-Socket `/run/familienwoelkchen-etherpad/etherpad.sock` (0770). Die
 Konfiguration liegt unter `/var/lib/familienwoelkchen-etherpad/konfig` (0700), die
 Daten auf dem Volume unter `/srv/etherpad/daten` (0700); beides kann Caddy nicht lesen.
 
+Die Gruppe `fw-dns-api` (seit S6) hat keine Mitglieder in `/etc/group`; sie wird
+nur über `SupplementaryGroups` vergeben: an die VPN-Oberfläche (Listen, Resolver,
+Freigaben, Statistik), den WireGuard-Adapter (DNS-Zähler gelöschter Geräte entfernen)
+und den Broker (Auswahl der Sperrlisten im Adminbereich). Sie öffnet nur den Socket
+`/run/familienwoelkchen-dns/dns.sock` (`fw-dns:fw-dns-api` 0660). Den Socket des
+Adapters `/run/familienwoelkchen-vpn/vpn.sock` (`fw-wg:fw-wg` 0660) öffnet außer root
+nur die VPN-Oberfläche (`SupplementaryGroups=fw-wg`, Drop-in
+`familienwoelkchen-verwaltung@vpn.service.d/familienwoelkchen-vpn.conf`).
+
 Die eigenen Konten sind Systemkonten ohne Heimatverzeichnis (`/nonexistent`), mit
 Shell `/usr/sbin/nologin` und gesperrtem Passwort (`usermod --lock`). Die Gruppe
 `fw-broker` öffnet nur den Zugang zum Broker-Socket; welche Operation ein Konto
@@ -42,7 +53,7 @@ aufrufen darf, entscheidet der Broker nach der Identität des Aufrufers.
 
 | Dienst | Läuft als | Wichtigste Grenzen | Schreibbar |
 |---|---|---|---|
-| `familienwoelkchen-broker` | root ohne Capabilities, Gruppe `fw-broker`; schreibt zusätzlich (S4) nur die Caddy-Sperrdatei für Nextcloud und belegt das Nextcloud-Volume nach | `CapabilityBoundingSet=` (leer), `PrivateNetwork`, `IPAddressDeny=any`, `RestrictAddressFamilies=AF_UNIX`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, `MemoryDenyWriteExecute`, Systemaufruffilter `@system-service` ohne `@privileged`, ausdrücklich erlaubt nur `fchown`/`fchownat` (SQLite als root; ohne `CAP_CHOWN` wirkungslos für Eigentümerwechsel), `MemoryMax=64M`, `TasksMax=32` | `/run/familienwoelkchen`, `/var/lib/familienwoelkchen-betrieb`, `/etc/caddy/familienwoelkchen-sperre`, `/var/lib/familienwoelkchen-nextcloud` |
+| `familienwoelkchen-broker` | root ohne Capabilities, Gruppe `fw-broker`, zusätzlich `fw-etherpad-web` und `fw-dns-api` (S5, S6); schreibt zusätzlich (S4) nur die Caddy-Sperrdatei für Nextcloud und belegt das Nextcloud-Volume nach; veröffentlicht die Plattenstufe in `/run/familienwoelkchen/plattenstufe` (0640, S6) | `CapabilityBoundingSet=` (leer), `PrivateNetwork`, `IPAddressDeny=any`, `RestrictAddressFamilies=AF_UNIX`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, `MemoryDenyWriteExecute`, Systemaufruffilter `@system-service` ohne `@privileged`, ausdrücklich erlaubt nur `fchown`/`fchownat` (SQLite als root; ohne `CAP_CHOWN` wirkungslos für Eigentümerwechsel), `MemoryMax=64M`, `TasksMax=32` | `/run/familienwoelkchen`, `/var/lib/familienwoelkchen-betrieb`, `/etc/caddy/familienwoelkchen-sperre`, `/var/lib/familienwoelkchen-nextcloud` |
 | `familienwoelkchen-verwaltung@{admin,mail,vpn}` | `fw-admin`, `fw-mail`, `fw-vpn` | keine Capabilities, `PrivateNetwork` (nur Loopback), `IPAddressDeny=any`, `RestrictAddressFamilies=AF_UNIX`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, `ProtectProc=invisible`, `ProcSubset=pid`, `MemoryDenyWriteExecute`, Systemaufruffilter `@system-service` ohne `@privileged`, `UMask=0077`, `MemoryHigh=96M`, `MemoryMax=128M`, `TasksMax=32`; TOTP-Schutzschlüssel nur über `LoadCredential=`; `systemd-analyze security`: 0.5 (SAFE) | nur das eigene `/var/lib/familienwoelkchen-<zugang>` |
 | `familienwoelkchen-verwaltung@….socket` | systemd | Socket `/run/familienwoelkchen-web/<zugang>.sock`, `root:caddy` 0660; nur Caddy und root verbinden | – |
 | `caddy` | `caddy` | `ProtectSystem=strict`, `CapabilityBoundingSet=CAP_NET_BIND_SERVICE`, `NoNewPrivileges`, Systemaufruffilter, `MemoryMax=192M`; startet nur nach `nftables.service` (`Requires`) | `/var/lib/caddy`, `/run/caddy` |
@@ -56,6 +67,8 @@ aufrufen darf, entscheidet der Broker nach der Identität des Aufrufers.
 | `familienwoelkchen-nextcloud-cron` (Timer alle 5 Minuten) | `fw-nextcloud` | dieselbe Sandbox, `MemoryMax=600M`; der Festplattenschutz hält den Timer ab D1 an | wie PHP-FPM |
 | `srv-nextcloud.mount` | systemd | vorab belegtes ext4-Volume (`/var/lib/familienwoelkchen-nextcloud/daten.img`, root 0600) mit `nodiscard,nosuid,nodev,noexec`, nicht in `/etc/fstab` | – |
 | `mariadb`, `valkey-server` | `mysql`, `valkey` (Debian-Units) | nur Unix-Sockets; MariaDB-Anmeldung von `fw-nextcloud` per `unix_socket` ohne Passwort; Valkey `save ""`, `appendonly no`, `maxmemory 32mb` | Debian-Vorgabe |
+| `familienwoelkchen-vpn` | `fw-wg`, nur `CAP_NET_ADMIN` (ambient und Grenze) | `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, `ProtectKernelModules` (das Modul `wireguard` lädt der Installer), `MemoryDenyWriteExecute`, Systemaufruffilter `@system-service`, Adressfamilien `AF_UNIX`, `AF_NETLINK`, `AF_INET`, `AF_INET6`, `UMask=0077`, `MemoryMax=96M`, `TasksMax=64`; ruft nur `wg`, `ip`, `nft` und `conntrack` mit festen Argumenten auf | `/var/lib/familienwoelkchen-vpn` (0700: `vpn.db`, `server.key` 0600), `/run/familienwoelkchen-vpn` |
+| `familienwoelkchen-dns` | `fw-dns`, nur `CAP_NET_BIND_SERVICE` | wie der Adapter, zusätzlich `ProcSubset=pid` und Systemaufruffilter ohne `@privileged`; lauscht nur auf `10.218.0.1:53` und der IPv6-Tunneladresse; ausgehend nur HTTPS: zu den DoH-Resolvern über feste, beim Speichern als öffentlich geprüfte Bootstrapadressen und zu den Listenquellen (öffentliche Zieladresse bei jedem Verbindungsaufbau geprüft, keine Umleitung auf private Netze); `MemoryHigh=200M`, `MemoryMax=240M`, `GOMEMLIMIT=180MiB` | `/var/lib/familienwoelkchen-dns` (0700: `dns.db`, `listen/`), `/run/familienwoelkchen-dns` |
 | `familienwoelkchen-jobs` | root | startet bei Bedarf (Broker, minütlicher Timer, Boot) und endet ohne wartende Aufträge; feste Jobarten, keine Programmargumente; `ProtectHome`, `PrivateTmp`, `MemoryMax=256M`, `TasksMax=64`. Volle Root-Rechte, weil der Selbsttest Firewall, wirksame SSH-Konfiguration und Kernelfunktionen (WireGuard-Testschnittstelle, Sandbox-Testunit) wie die Vorprüfung liest | `betrieb.db` |
 
 Sandbox-Negativtests (`docs/s1/labor/basishost-pruefen.sh`, `docs/s2/labor/abnahme.sh`):
@@ -96,11 +109,13 @@ gleichzeitige Verbindungen, Zeitgrenzen 5 s (Ein-/Ausgabe) und 30 s (Operation).
 
 | Operation | Argumente | Erlaubt für | Wirkung |
 |---|---|---|---|
-| `status.dienste` | keine | `root`, `fw-admin`, `fw-monitor` | Zustand der festen Unit-Liste (nftables, unbound, chrony, caddy, ssh, Broker, drei Verwaltungsdienste, Überwachung, Protokollauswertung) |
+| `status.dienste` | keine | `root`, `fw-admin`, `fw-monitor` | Zustand der festen Unit-Liste (nftables, unbound, chrony, caddy, ssh, Broker, drei Verwaltungsdienste, Überwachung, Protokollauswertung, Nextcloud- und Etherpad-Dienste, seit S6 WireGuard-Adapter und DNS-Filter) |
 | `status.installation` | keine | `root`, `fw-admin`, `fw-monitor` | Phase und Version der Installation |
-| `ereignis.melden` | `code` (Form `^[A-Z][A-Z0-9_]{1,63}$`) | `root`, `fw-admin`, `fw-mail`, `fw-vpn`, `fw-monitor` | vermerkt ein typisiertes Ereignis; die Komponente ergibt sich aus dem Aufrufer, nie aus der Anfrage; Codes anderer Komponenten und Root-Codes (`ACCOUNT_EMERGENCY_RESET`) werden abgelehnt, unbekannte Codes als `EVENT_UNBEKANNT` gespeichert |
+| `ereignis.melden` | `code` (Form `^[A-Z][A-Z0-9_]{1,63}$`), optional `param` (nur Allowlistwerte des Codes, seit S6) | `root`, `fw-admin`, `fw-mail`, `fw-vpn`, `fw-monitor`, `fw-wg`, `fw-dns` | vermerkt ein typisiertes Ereignis; die Komponente ergibt sich aus dem Aufrufer, nie aus der Anfrage (`fw-wg` → `tunnel`, `fw-dns` → `dns`); Codes anderer Komponenten und Root-Codes (`ACCOUNT_EMERGENCY_RESET`) werden abgelehnt, unbekannte Codes als `EVENT_UNBEKANNT` gespeichert, ein nicht freigegebener Parameter abgelehnt |
 | `ereignisse.liste` | keine | `root`, `fw-admin`, `fw-monitor` | höchstens 200 Ereignisse der letzten 90 Tage |
-| `ereignis.behoben` | `code`, `komponente`, `param` (nur Allowlistwerte) | `root`, `fw-admin` | markiert ein offenes Ereignis als behoben |
+| `ereignis.behoben` | `code`, `komponente`, `param` (nur Allowlistwerte) | `root`, `fw-admin`; `fw-wg` und `fw-dns` nur für die eigene Komponente | markiert ein offenes Ereignis als behoben |
+| `dns.status` | keine | `root`, `fw-admin` | Erreichbarkeit des DNS-Filters, Wahl der Sperrlisten, Zahl wirksamer Einträge |
+| `dns.filter` | `aktiv` | `root`, `fw-admin` | wählt die Sperrlisten für alle Geräte an oder ab (SPEC.md 3.3.1; die Oberfläche verlangt fürs Abwählen eine frische Bestätigung) und vermerkt `DNS_FILTER_ABGEWAEHLT` |
 | `metrik.melden` | `minute`, `cpu`, `ram` (Promille 0–1000), `sekunden` (1–60) | `fw-monitor` | speichert einen Minutenwert (höchstens zehn Minuten alt, nie überschreibend), entfernt Werte älter als sieben Tage |
 | `platte.pruefen` | keine | `root`, `fw-monitor` | misst `/var/lib` selbst (statvfs) und führt den Festplattenschutz D0–D4; der Aufrufer liefert keine Messwerte |
 | `platte.enospc` | keine | `root`, `fw-admin`, `fw-mail`, `fw-vpn`, `fw-monitor` | meldet einen Schreibfehler „kein Platz“; sofort D4 |
@@ -194,3 +209,30 @@ IP-Adressen, `PrivateTmp`, `PrivateDevices`, Systemaufruffilter `@system-service
 `MemoryDenyWriteExecute` bleibt aus, weil V8 Maschinencode erzeugt. Caddy leitet für
 `pad.` nur den Editor und seine Assets weiter; Adminoberfläche, HTTP-API, Statusseiten
 und `/fw-intern` sind von außen nicht erreichbar.
+
+## VPN und DNS-Filter (S6)
+
+| Pfad | Eigentümer, Modus | Inhalt |
+|---|---|---|
+| `/etc/familienwoelkchen/vpn.json`, `dns.json` | root 0644 | Domain, ULA-Präfix, IPv6-Ausgang, anfängliche Wahl der Sperrlisten, eigene Serveradressen (nie Ziel einer Freigabe); keine Geheimnisse |
+| `/etc/familienwoelkchen/dns-labor-ca.pem` | root 0644 | nur im Testbuild: Labor-CA für die Listenquellen im Labornetz |
+| `/var/lib/familienwoelkchen-vpn/server.key` | `fw-wg` 0600 | privater WireGuard-Schlüssel des Servers |
+| `/var/lib/familienwoelkchen-vpn/vpn.db` | `fw-wg` 0600 | Geräte (Name, öffentlicher Schlüssel, Index, Ablauf, Widerruf, letzter Handshake, Torrent-Ausnahme), stündliche Byte-Summen 336 Stunden, Adressquarantäne; keine Endpunktadressen, keine Ziele |
+| `/var/lib/familienwoelkchen-dns/dns.db` | `fw-dns` 0600 | Listenauswahl und Abrufstand, Resolver, Freigaben, Zähler je Tunneladresse und Stunde (14 Tage), Resolverversuche (24 Stunden); keine Namen, keine Einzelanfragen |
+| `/var/lib/familienwoelkchen-dns/listen/` | `fw-dns` 0750 | normalisierte Sperrlisten (letzter plausibler Stand) |
+| `/etc/sysctl.d/91-familienwoelkchen-vpn.conf` | root 0644 | Weiterleitung IPv4/IPv6, Router Advertisements trotz Weiterleitung auf der Standardschnittstelle |
+
+Operationen des Adapters (`vpn.sock`): `status` (`fw-vpn`, `root`, `fw-monitor`);
+`geraete`, `geraet`, `konfig`, `anlegen`, `widerrufen`, `loeschen`, `ablauf`,
+`umbenennen`, `torrent`, `freigeben` (`fw-vpn`, `root`). Der Adapter nimmt nur
+öffentliche Schlüssel an; private Geräteschlüssel entstehen im Browser oder flüchtig
+in der Oberfläche und werden nie gespeichert.
+
+Operationen des DNS-Filters (`dns.sock`): `status` (`fw-vpn`, `root`, `fw-monitor`);
+`liste.aktiv`, `liste.neu`, `liste.entfernen`, `listen.standard`,
+`listen.aktualisieren`, `resolver.setzen`, `resolver.standard`, `freigaben.setzen`
+(`fw-vpn`, `root`); `zaehler.entfernen` (`fw-wg`, `root`); `filter.waehlen` (nur
+`root`, also über den Broker aus dem Adminbereich).
+
+Beide Sockets prüfen den Aufrufer per `SO_PEERCRED`, nehmen eine JSON-Zeile mit
+strengem Schema an und kennen keine Befehle, Pfade oder Schnittstellennamen.

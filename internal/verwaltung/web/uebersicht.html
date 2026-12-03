@@ -24,6 +24,17 @@
 <thead><tr><th scope="col">Dienst</th><th scope="col">Zustand</th></tr></thead>
 <tbody>{{range .Daten.Dienste}}<tr><td>{{.Name}}</td><td><span class="zustand {{.Klasse}}">{{.Zustand}}</span></td></tr>{{end}}</tbody></table>
 <p>Installation: {{.Daten.Phase}}{{if .Daten.Version}}, Version {{.Daten.Version}}{{end}}</p>{{end}}
+{{with .Daten.DNS}}<h2>DNS-Filterlisten</h2>
+<div class="karte">
+{{if not .Erreichbar}}<p class="meldung warnung">Der DNS-Filter ist gerade nicht erreichbar; die Wahl lässt sich nicht ändern.</p>
+{{else if .Aktiv}}<p><span class="zustand gut">Gewählt</span> Die Sperrlisten gelten für alle VPN-Geräte ({{.Regeln}} wirksame Einträge). Sie sperren Werbung, Schadseiten, Torrent-Tracker und Erwachseneninhalte. Welche Listen gelten, steht in der VPN-Verwaltung.</p>
+<form method="post" action="/dns-filter"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktiv" value="nein">
+<p><label><input type="checkbox" name="verstanden" value="ja" required> Ich wähle die Sperrlisten für alle Geräte ab. DNS wird weiter verschlüsselt weitergeleitet, aber nicht gefiltert; auch Erwachseneninhalte sind dann erreichbar.</label></p>
+<p><button class="zweit" type="submit">Sperrlisten abwählen</button> <span class="leise klein">Verlangt eine frische Bestätigung mit Passwort und Code.</span></p></form>
+{{else}}<p><span class="zustand warn">Abgewählt</span> DNS wird für die VPN-Geräte verschlüsselt weitergeleitet, aber nicht gefiltert.</p>
+<form method="post" action="/dns-filter"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktiv" value="ja"><input type="hidden" name="verstanden" value="ja">
+<p><button type="submit">Sperrlisten wieder wählen</button> <span class="leise klein">Die gewählten Listen werden sofort geladen.</span></p></form>{{end}}
+</div>{{end}}
 <h2>Ereignisse der letzten 90 Tage</h2>
 {{if .Daten.BrokerFehler}}<p class="leise">Ohne Broker nicht abrufbar.</p>{{else if not .Daten.Ereignisse}}<p class="leise">Keine Ereignisse.</p>{{else}}
 {{range .Daten.Ereignisse}}<div class="karte">
@@ -35,6 +46,4 @@
 </div>{{end}}{{end}}
 {{else if eq .Dienst "mail"}}
 <p>Hier verwaltest du künftig Maildomains, Aliase und Postfächer. Diese Funktionen folgen mit der Entwicklungsstufe S8; bis dahin ist nur die Kontoverwaltung verfügbar.</p>
-{{else}}
-<p>Hier verwaltest du künftig WireGuard-Geräte, DNS-Filter und den Tor-Modus. Diese Funktionen folgen mit den Entwicklungsstufen S6 und S7; bis dahin ist nur die Kontoverwaltung verfügbar.</p>
 {{end}}{{end}}

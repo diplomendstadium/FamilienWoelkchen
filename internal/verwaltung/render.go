@@ -19,7 +19,8 @@ var berlin = func() *time.Location {
 // zeit formatiert deutsch in Europe/Berlin (T22).
 func zeit(t time.Time) string { return t.In(berlin).Format("02.01.2006, 15:04") }
 
-var seiten = []string{"anmelden", "faktor", "passwort", "totp", "codes", "konto", "bestaetigen", "uebersicht", "fehler", "selbsttest", "benachrichtigungen", "updates", "sicherung", "nextcloud", "etherpad"}
+var seiten = []string{"anmelden", "faktor", "passwort", "totp", "codes", "konto", "bestaetigen", "uebersicht", "fehler", "selbsttest", "benachrichtigungen", "updates", "sicherung", "nextcloud", "etherpad",
+	"vpn", "vpn_neu", "vpn_fertig", "vpn_geraet", "vpn_dns", "vpn_anleitungen"}
 
 func (s *Server) loadTemplates() error {
 	base, err := template.ParseFS(webFS, "web/layout.html")
@@ -54,14 +55,26 @@ type seite struct {
 	// Refresh lädt die Seite nach so vielen Sekunden neu (begrenztes Polling
 	// laufender Aufträge ohne JavaScript).
 	Refresh int
+	// Skript bindet die Skripte der VPN-Oberfläche ein (eigene CSP).
+	Skript bool
 }
 
 func (s *Server) render(w http.ResponseWriter, status int, name, titel string, ss *Sitzung, fehler string, daten any) {
 	s.renderRefresh(w, status, name, titel, ss, fehler, daten, 0)
 }
 
+// renderSkript rendert eine Seite mit den Skripten der VPN-Oberfläche; der
+// Aufrufer setzt vorher die CSP mit script-src 'self'.
+func (s *Server) renderSkript(w http.ResponseWriter, status int, name, titel string, ss *Sitzung, fehler string, daten any) {
+	s.renderSeite(w, status, name, seite{Titel: titel, Fehler: fehler, Daten: daten, Skript: true}, ss)
+}
+
 func (s *Server) renderRefresh(w http.ResponseWriter, status int, name, titel string, ss *Sitzung, fehler string, daten any, refresh int) {
-	p := seite{Titel: titel, Dienst: s.cfg.Dienst, DienstTitel: DienstTitel[s.cfg.Dienst], Fehler: fehler, Daten: daten, Refresh: refresh}
+	s.renderSeite(w, status, name, seite{Titel: titel, Fehler: fehler, Daten: daten, Refresh: refresh}, ss)
+}
+
+func (s *Server) renderSeite(w http.ResponseWriter, status int, name string, p seite, ss *Sitzung) {
+	p.Dienst, p.DienstTitel = s.cfg.Dienst, DienstTitel[s.cfg.Dienst]
 	if ss != nil {
 		p.Sitzung = true
 		p.Voll = ss.Stufe == StufeVoll

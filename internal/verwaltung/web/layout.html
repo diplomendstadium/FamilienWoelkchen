@@ -7,6 +7,8 @@
 {{if .Refresh}}<meta http-equiv="refresh" content="{{.Refresh}}">{{end}}
 <title>{{.Titel}} – {{.DienstTitel}} – FamilienWölkchen</title>
 <link rel="stylesheet" href="/stil.css">
+{{if .Skript}}<script src="/qr.js" defer></script>
+<script src="/vpn.js" defer></script>{{end}}
 </head>
 <body>
 <header class="kopf">
@@ -19,6 +21,8 @@
 <a href="/sicherung">Sicherung</a>
 <a href="/selbsttest">Selbsttest</a>
 <a href="/benachrichtigungen">Benachrichtigungen</a>
+{{end}}{{if eq .Dienst "vpn"}}<a href="/dns">DNS-Filter</a>
+<a href="/anleitungen">Anleitungen</a>
 {{end}}<a href="/konto">Konto und Sicherheit</a>
 <form method="post" action="/abmelden"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="link" type="submit">Abmelden</button></form>
 </nav>{{else if .Sitzung}}<nav aria-label="Abmelden"><form method="post" action="/abmelden"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="link" type="submit">Abbrechen und abmelden</button></form></nav>{{end}}

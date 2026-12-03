@@ -1,0 +1,166 @@
+package selbsttest
+
+import (
+	"context"
+	"fmt"
+	"net/netip"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/dnsfilter"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/lokalrpc"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/vpn"
+)
+
+// vpnPruefen prüft WireGuard-Adapter, Weiterleitung und Prüfzustand nach
+// einer Wiederherstellung (SPEC.md 12, 17.5). Der Selbsttest ändert nichts.
+func (r *runner) vpnPruefen(ctx context.Context) {
+	p := Pruefung{Bereich: "VPN", Titel: "WireGuard-Tunnel"}
+	var u vpn.Uebersicht
+	cctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	err := lokalrpc.Aufruf(cctx, vpn.Socket, "status", nil, &u)
+	cancel()
+	fwd, _ := os.ReadFile("/proc/sys/net/ipv4/ip_forward")
+	_, ifErr := sysx.Output(ctx, sysx.Cmd{Prog: "ip", Args: []string{"-o", "link", "show", "dev", vpn.Schnittstelle}, Timeout: 10 * time.Second})
+	switch {
+	case err != nil:
+		p.Status, p.Text = Problem, "Der WireGuard-Adapter antwortet nicht."
+		p.Schritt = "„sudo familienwoelkchen diagnose familienwoelkchen“ ansehen; danach „sudo familienwoelkchen install“ erneut ausführen."
+	case ifErr != nil:
+		p.Status, p.Text = Problem, "Die Tunnelschnittstelle "+vpn.Schnittstelle+" fehlt."
+		p.Schritt = "„sudo systemctl restart familienwoelkchen-vpn“; hilft das nicht, „sudo familienwoelkchen install“ erneut ausführen."
+	case strings.TrimSpace(string(fwd)) != "1":
+		p.Status, p.Text = Problem, "Die Weiterleitung (ip_forward) ist aus; Geräte erreichen das Internet nicht über den Tunnel."
+		p.Schritt = "„sudo familienwoelkchen install“ erneut ausführen; es setzt die Kerneleinstellung wieder."
+	case !u.AbgleichOK:
+		p.Status, p.Text = Problem, "Der letzte Abgleich der Geräte mit WireGuard und Firewall ist fehlgeschlagen."
+		p.Schritt = "„sudo familienwoelkchen diagnose familienwoelkchen“ ansehen; der Abgleich wird alle 15 Sekunden wiederholt."
+	case u.Pruefung != nil && !u.Pruefung.NetzPasst:
+		p.Status, p.Text = Problem, "Nach einer Wiederherstellung ist das Gerätenetz der Sicherung noch nicht übernommen; die wiederhergestellten Geräte bleiben gesperrt."
+		p.Schritt = "„sudo familienwoelkchen install“ ausführen, danach die Geräte in der VPN-Verwaltung prüfen und freigeben."
+	case u.Pruefung != nil:
+		p.Status, p.Text = Hinweis, "Nach einer Wiederherstellung sind die wiederhergestellten Geräte gesperrt, bis sie in der VPN-Verwaltung freigegeben werden."
+		p.Schritt = "In der VPN-Verwaltung die Geräteliste prüfen und freigeben."
+	default:
+		p.Status, p.Text = OK, fmt.Sprintf("Tunnel und Weiterleitung aktiv; %d von %d möglichen Geräten aktiv.", u.Aktive, u.Max)
+	}
+	r.add(p)
+}
+
+// dnsPruefen prüft den DNS-Filter: Wahl der Listen, Resolver und dass Port 53
+// nur auf Loopback und den Tunneladressen bedient wird (kein offener
+// Resolver, SPEC.md 13.1).
+func (r *runner) dnsPruefen(ctx context.Context) {
+	p := Pruefung{Bereich: "DNS-Filter", Titel: "Filter und verschlüsselte Weiterleitung"}
+	var st dnsfilter.Status
+	cctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	err := lokalrpc.Aufruf(cctx, dnsfilter.Socket, "status", nil, &st)
+	cancel()
+	if err != nil {
+		p.Status, p.Text = Problem, "Der DNS-Filter antwortet nicht; Geräte im Tunnel können keine Namen auflösen."
+		p.Schritt = "„sudo familienwoelkchen diagnose familienwoelkchen“ ansehen; danach „sudo familienwoelkchen install“ erneut ausführen."
+		r.add(p)
+	} else {
+		var aus []string
+		for _, z := range st.Resolver {
+			if !z.Erreichbar {
+				aus = append(aus, fmt.Sprintf("Rang %d", z.Rang))
+			}
+		}
+		var listen []string
+		for _, l := range st.Listen {
+			if l.Aktiv && l.Fehler != "" {
+				listen = append(listen, l.ID)
+			}
+		}
+		filter := fmt.Sprintf("Sperrlisten aktiv mit %d Einträgen", st.Regeln)
+		if !st.FilterAktiv {
+			filter = "Sperrlisten abgewählt (nur verschlüsselte Weiterleitung)"
+		}
+		switch {
+		case len(st.Resolver) > 0 && len(aus) == len(st.Resolver):
+			p.Status, p.Text = Problem, "Keiner der verschlüsselten Resolver ist erreichbar; Namensauflösung im Tunnel schlägt fehl."
+			p.Schritt = "Ausgehende HTTPS-Verbindungen des Servers prüfen; in der VPN-Verwaltung unter „DNS-Filter“ die Standardresolver wiederherstellen."
+		case len(aus) > 0 || len(listen) > 0:
+			p.Status = Hinweis
+			p.Text = filter + "."
+			if len(aus) > 0 {
+				p.Text += " Nicht erreichbar: Resolver " + strings.Join(aus, ", ") + "."
+			}
+			if len(listen) > 0 {
+				p.Text += " Abruffehler bei Liste " + strings.Join(listen, ", ") + "; der letzte gute Stand bleibt aktiv."
+			}
+			p.Schritt = "In der VPN-Verwaltung unter „DNS-Filter“ Einzelheiten ansehen."
+		default:
+			p.Status, p.Text = OK, filter+"; alle Resolver erreichbar."
+		}
+		r.add(p)
+	}
+
+	q := Pruefung{Bereich: "DNS-Filter", Titel: "Kein offener Resolver"}
+	erlaubt := []netip.Addr{vpn.Server4()}
+	if n6, err := (vpn.Konfig{ULA: r.st.VPNULA}).Netz6(); err == nil {
+		erlaubt = append(erlaubt, vpn.Server6(n6))
+	}
+	var fremd []string
+	for _, proto := range []string{"-Hlnu", "-Hlnt"} {
+		b, err := sysx.Output(ctx, sysx.Cmd{Prog: "ss", Args: []string{proto, "sport", "=", ":53"}, Timeout: 10 * time.Second})
+		if err != nil {
+			q.Status, q.Text = NichtPruefbar, "Die offenen Ports ließen sich nicht lesen."
+			r.add(q)
+			return
+		}
+		fremd = append(fremd, fremdeDNSAdressen(string(b), erlaubt)...)
+	}
+	if len(fremd) > 0 {
+		q.Status, q.Text = Problem, "Port 53 ist auch auf anderen Adressen offen: "+strings.Join(fremd, ", ")+". Die Firewall sperrt ihn von außen, die Vorgabe ist aber Loopback und Tunnel."
+		q.Schritt = "Prüfen, ob ein anderes Programm einen DNS-Server startet; danach „sudo familienwoelkchen install“ erneut ausführen."
+	} else {
+		q.Status, q.Text = OK, "DNS wird nur auf Loopback und den Tunneladressen beantwortet."
+	}
+	r.add(q)
+}
+
+// fremdeDNSAdressen liefert aus der Ausgabe von „ss -H -l“ die lokalen
+// Adressen, die weder Loopback noch eine erlaubte Tunneladresse sind.
+func fremdeDNSAdressen(ausgabe string, erlaubt []netip.Addr) []string {
+	var out []string
+	for _, zeile := range strings.Split(ausgabe, "\n") {
+		f := strings.Fields(zeile)
+		if len(f) < 5 {
+			continue
+		}
+		lokal := f[3]
+		i := strings.LastIndex(lokal, ":")
+		if i < 0 {
+			continue
+		}
+		host := strings.Trim(lokal[:i], "[]")
+		if j := strings.IndexByte(host, '%'); j >= 0 {
+			host = host[:j]
+		}
+		a, err := netip.ParseAddr(host)
+		if err == nil {
+			a = a.Unmap()
+		}
+		ok := err == nil && a.IsLoopback()
+		for _, e := range erlaubt {
+			ok = ok || (err == nil && a == e)
+		}
+		if !ok && !contains(out, lokal) {
+			out = append(out, lokal)
+		}
+	}
+	return out
+}
+
+func contains(l []string, s string) bool {
+	for _, x := range l {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}

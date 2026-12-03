@@ -1,0 +1,43 @@
+{{define "inhalt"}}<h1>Neues Gerät einrichten</h1>
+{{with .Daten}}{{if .Fehler}}<p class="meldung fehler" role="alert">{{.Fehler}}</p>{{end}}
+{{if .Voll}}<p class="meldung warnung">Alle {{.Max}} Plätze sind belegt. Für ein neues Gerät zuerst ein altes widerrufen oder löschen.</p>{{else}}
+<div id="neu-bereich">
+<form id="neu-form" method="post" action="/geraete/neu">
+<input type="hidden" name="csrf" value="{{$.CSRF}}">
+<label for="name">Name des Geräts</label>
+<input type="text" id="name" name="name" value="{{.Name}}" maxlength="40" required autocomplete="off" placeholder="z. B. Handy von Mia">
+<p class="leise klein">Nur zur Anzeige; höchstens 40 Zeichen.</p>
+<label for="ablauf">Gültig bis (optional)</label>
+<input type="date" id="ablauf" name="ablauf" value="{{.Ablauf}}" min="{{.Heute}}" max="{{.Spaetestens}}">
+<p class="leise klein">Leer lassen für ein Gerät ohne Ablauf. Das Gerät gilt bis zum Ende des gewählten Tages und ist danach gesperrt, bis du einen neuen Ablauf setzt.</p>
+<fieldset>
+<legend>Schlüssel</legend>
+<label class="wahl"><input type="radio" name="verfahren" value="browser" id="verfahren-browser" disabled> Im Browser erzeugen (empfohlen) <span class="leise" id="browser-hinweis">– braucht JavaScript und einen aktuellen Browser</span></label>
+<label class="wahl"><input type="radio" name="verfahren" value="server" {{if eq .Verfahren "server"}}checked{{end}}> Vom Server erzeugen lassen</label>
+<label class="wahl"><input type="radio" name="verfahren" value="eigen" id="verfahren-eigen" {{if eq .Verfahren "eigen"}}checked{{end}}> Eigenen öffentlichen Schlüssel verwenden</label>
+<label for="public_key">Öffentlicher Schlüssel (nur bei eigenem Schlüssel)</label>
+<input type="text" id="public_key" name="public_key" value="{{.Eigener}}" maxlength="64" autocomplete="off" spellcheck="false" class="code-eingabe">
+</fieldset>
+<input type="hidden" name="antwort" value="html" id="antwort">
+<button type="submit">Gerät anlegen</button>
+</form>
+</div>
+<div id="ergebnis" hidden>
+<p class="meldung hinweis" role="status">Das Gerät ist angelegt. Der private Schlüssel wurde in diesem Browser erzeugt und nie an den Server geschickt. Er wird nur jetzt angezeigt.</p>
+<h2>QR-Code für die WireGuard-App</h2>
+<p class="qr"><canvas id="qr-bild" width="300" height="300" aria-label="QR-Code der Konfiguration"></canvas></p>
+<p><a id="download" class="knopf" href="#">Konfigurationsdatei herunterladen</a></p>
+<details><summary>Konfiguration als Text</summary><pre class="geheim" id="konfig-text"></pre></details>
+<p class="meldung warnung">Wer diesen QR-Code oder die Datei sieht, kann sich als dieses Gerät verbinden. Nicht fotografieren oder weiterleiten; nach dem Einrichten die Datei löschen.</p>
+<p><a id="zum-geraet" href="/">Zum Gerät</a> · <a href="/anleitungen">Anleitungen</a></p>
+</div>
+<div class="karte">
+<h2>Welches Verfahren?</h2>
+<ul>
+<li><strong>Im Browser:</strong> Der private Schlüssel entsteht nur auf deinem Rechner. Der Server kennt ihn nie.</li>
+<li><strong>Vom Server:</strong> Der Server erzeugt den Schlüssel einmalig, zeigt ihn genau einmal und speichert ihn nicht. Gut ohne JavaScript.</li>
+<li><strong>Eigener Schlüssel:</strong> Du erzeugst das Schlüsselpaar selbst, etwa in der WireGuard-App, und trägst hier nur den öffentlichen Schlüssel ein. Den privaten Schlüssel setzt du dann selbst in die Konfiguration ein.</li>
+</ul>
+<p class="leise">Später lässt sich die vollständige Konfiguration nicht erneut anzeigen, weil der private Schlüssel nirgends gespeichert ist. Geht ein Gerät verloren oder wird neu aufgesetzt: altes Gerät widerrufen und neu einrichten.</p>
+</div>
+{{end}}{{end}}{{end}}

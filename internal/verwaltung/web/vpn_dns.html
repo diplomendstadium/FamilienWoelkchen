@@ -1,0 +1,75 @@
+{{define "inhalt"}}<h1>DNS-Filter</h1>
+{{with .Daten}}{{if .Fehler}}<p class="meldung warnung">{{.Fehler}}</p>{{else}}
+{{if .Notanker}}<p class="meldung warnung"><strong>Notanker aktiv:</strong> Rang 1 und 2 sind nicht erreichbar; Anfragen beantwortet gerade der Resolver auf Rang 3. Sobald ein früherer Rang wieder antwortet, geht der Verkehr zu ihm zurück.</p>{{end}}
+<div class="karte">
+{{if .FilterAktiv}}<p><span class="zustand gut">Sperrlisten aktiv</span>: {{.Regeln}} wirksame Einträge, Filterset seit {{.Seit}}.</p>
+<p class="leise">Mit den Standardlisten sperrt der Filter Werbung, Tracker, Schadseiten, Torrent-Tracker und <strong>Erwachseneninhalte</strong>, für alle Geräte gleich. Gesperrte Namen beantwortet er mit „Name existiert nicht“ (NXDOMAIN).</p>
+<p class="leise">Nächste Aktualisierung {{.Naechste}}{{if .Laeuft}}; gerade läuft eine Aktualisierung{{end}}.{{if .Pausiert}} <span class="zustand warn">Wegen Speichermangels pausiert; das bisherige Filterset bleibt aktiv.</span>{{end}}</p>
+{{else}}<p><span class="zustand warn">Sperrlisten abgewählt.</span> Der Filter leitet DNS verschlüsselt weiter, sperrt aber nichts. Die Wahl ändert der Adminbereich.</p>{{end}}
+<p class="leise klein">Kein Filter ist lückenlos: Verschlüsseltes DNS einer App oder eines Browsers (DoH, DoT) und direkte IP-Verbindungen umgehen ihn. Unverschlüsseltes DNS im Tunnel geht immer an diesen Filter, auch wenn ein Gerät einen anderen Server einträgt.</p>
+</div>
+
+<h2>Kennzahlen</h2>
+<table>
+<thead><tr><th scope="col"></th><th scope="col">Anfragen 24 h</th><th scope="col">Sperrquote 24 h</th><th scope="col">Cachequote 24 h</th><th scope="col">Anfragen 14 Tage</th><th scope="col">Sperrquote 14 Tage</th></tr></thead>
+<tbody>{{with .Gesamt24}}<tr><th scope="row">{{.Name}}</th><td>{{.Anfragen24}}</td><td>{{.Quote24}}</td><td>{{.Cache24}}</td><td>{{.Anfragen14}}</td><td>{{.Quote14}}</td></tr>{{end}}
+{{range .Geraete}}<tr><td>{{.Name}}</td><td>{{.Anfragen24}}</td><td>{{.Quote24}}</td><td>{{.Cache24}}</td><td>{{.Anfragen14}}</td><td>{{.Quote14}}</td></tr>{{end}}</tbody></table>
+<details><summary>So sind die Kennzahlen definiert</summary>
+<ul>
+<li><strong>Anfragen</strong>: gültige DNS-Anfragen der Geräte an diesen Filter. Wiederholte Anfragen zählen einzeln; das ist keine Zahl von Personen oder Seitenaufrufen.</li>
+<li><strong>Sperrquote</strong>: durch die Sperrlisten gesperrte Anfragen geteilt durch alle Anfragen. Sperren der Resolver selbst zählen nicht dazu.</li>
+<li><strong>Cachequote</strong>: aus dem Zwischenspeicher ({{.CacheMiB}} MiB, nur im Arbeitsspeicher) beantwortete Anfragen geteilt durch alle nicht gesperrten Anfragen.</li>
+<li>Gespeichert werden nur diese Summen je Stunde und Gerät, 14 Tage lang; keine Domains, Antworten oder Zeitpunkte einzelner Anfragen. Zuletzt gespeichert {{.Gespeichert}}.</li>
+</ul></details>
+{{if .Luecken}}<p class="leise klein">Messlücken (letzte Minute vor einem unerwarteten Ende nicht gespeichert): {{range $i, $l := .Luecken}}{{if $i}}, {{end}}{{$l}}{{end}}.</p>{{end}}
+
+<h2>Resolver</h2>
+<p class="leise">Anfragen gehen verschlüsselt (DNS over HTTPS) an Rang 1. Rang 2 wird nur gefragt, wenn Rang 1 nicht erreichbar ist, Rang 3 nur, wenn beide ausfallen. Fallen alle aus, antwortet der Filter aus dem Zwischenspeicher oder mit einem Fehler, nie unverschlüsselt. Jeder Resolver wird alle fünf Minuten geprüft.</p>
+{{range .Resolver}}<div class="karte">
+<p><strong>Rang {{.Rang}}</strong> <span class="zustand {{if .Erreichbar}}gut{{else}}schlecht{{end}}">{{if .Erreichbar}}erreichbar{{else}}nicht erreichbar seit {{.Ausfall}}{{end}}</span></p>
+<p class="leise klein">Letzte Prüfung {{.Check}} · weitergegebene Anfragen 24 h: {{.Versuche}}, davon beantwortet {{.Erfolge}}</p>
+<form method="post" action="/dns"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="resolver"><input type="hidden" name="rang" value="{{.Rang}}">
+<label for="url{{.Rang}}">Adresse (https://…)</label>
+<input type="text" id="url{{.Rang}}" name="url" value="{{.URL}}" maxlength="512" spellcheck="false">
+<label for="bs{{.Rang}}">IP-Adressen des Resolvers (1 bis 4, durch Komma getrennt)</label>
+<input type="text" id="bs{{.Rang}}" name="bootstrap" value="{{.Bootstrap}}" maxlength="400" spellcheck="false">
+<button class="zweit" type="submit">Speichern</button>
+</form>
+</div>{{end}}
+<p class="leise klein">Die IP-Adressen sind nötig, damit der Name des Resolvers nie unverschlüsselt aufgelöst wird; das Zertifikat wird trotzdem für den Namen geprüft. Ohne IPv6 am Server werden nur die IPv4-Adressen verwendet.</p>
+<form method="post" action="/dns"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="resolver_standard"><button class="zweit" type="submit">Standardresolver wiederherstellen</button></form>
+
+{{if .FilterAktiv}}<h2>Sperrlisten</h2>
+<p class="leise">Jede Liste wird täglich gegen 3 Uhr neu geladen. Ein leerer, kaputter oder stark geschrumpfter Download ersetzt nie die letzte gültige Fassung; Fehler und Alter stehen bei der Liste.</p>
+{{range .Listen}}<div class="karte">
+<p><strong>{{.Titel}}</strong> {{if .Aktiv}}<span class="zustand gut">aktiv</span>{{else}}<span class="zustand warn">ausgeschaltet</span>{{end}}{{if .Fehler}} <span class="zustand schlecht">{{.Fehler}}</span>{{end}}{{if .Veraltet}} <span class="zustand warn">seit über 48 Stunden nicht aktualisiert</span>{{end}}</p>
+<p class="leise klein"><code>{{.URL}}</code><br>Lizenz laut Quelle: {{.Lizenz}}</p>
+<p class="leise klein">Letzte erfolgreiche Aktualisierung {{.Erfolg}} ({{.Alter}}), Inhalt zuletzt geändert {{.Geaendert}} · {{.Eintraege}} gültige Einträge aus {{.Zeilen}} Zeilen, {{.Verworf}} verworfen · {{.Groesse}}</p>
+<form class="zeile" method="post" action="/dns"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}">
+{{if .Aktiv}}<input type="hidden" name="aktiv" value="nein"><button class="zweit" type="submit" name="aktion" value="liste_aktiv">Ausschalten</button>
+{{else}}<input type="hidden" name="aktiv" value="ja"><button class="zweit" type="submit" name="aktion" value="liste_aktiv">Einschalten</button>{{end}}
+<button class="zweit" type="submit" name="aktion" value="liste_entfernen">Entfernen</button>
+</form>
+</div>{{end}}
+<form method="post" action="/dns"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="listen_aktualisieren"><button type="submit">Jetzt aktualisieren</button></form>
+<div class="karte">
+<h3>Eigene Liste hinzufügen</h3>
+<form method="post" action="/dns"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="liste_neu">
+<label for="neu-titel">Name</label><input type="text" id="neu-titel" name="titel" maxlength="60" required>
+<label for="neu-url">Adresse (nur https://, Hosts-, Domain- oder Adblock-Format)</label><input type="text" id="neu-url" name="url" maxlength="512" required spellcheck="false">
+<button class="zweit" type="submit">Hinzufügen</button>
+</form>
+<p class="leise klein">Höchstens {{.MaxListen}} Listen. Adressen in lokalen oder privaten Netzen werden abgelehnt. Prüfe selbst, ob du die Liste nutzen darf.</p>
+</div>
+<form method="post" action="/dns"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="listen_standard"><button class="zweit" type="submit">Standardlisten wiederherstellen</button></form>
+
+<h2>Freigaben</h2>
+<div class="karte">
+<p>Hier freigegebene Namen werden nie gesperrt, auch wenn eine Liste sie enthält; ihre Unternamen ebenfalls. So behebst du Fehlalarme, ohne eine ganze Liste auszuschalten.</p>
+<form method="post" action="/dns"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="freigaben">
+<label for="namen">Ein Name je Zeile (z. B. <code>beispiel.de</code>), höchstens {{.MaxFreigaben}}</label>
+<textarea id="namen" name="namen" rows="5" spellcheck="false">{{.Freigaben}}</textarea>
+<button class="zweit" type="submit">Freigaben speichern</button>
+</form>
+</div>{{end}}
+{{end}}{{end}}{{end}}

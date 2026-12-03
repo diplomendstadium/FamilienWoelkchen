@@ -40,9 +40,11 @@ func verwaltungUnits() (sockets, services []string) {
 
 func (in *installer) stepVerwaltung(ctx context.Context) error {
 	in.disp.Activity("Konfiguration und Schlüssel der Verwaltung")
-	cfg := zugang.Config{Domain: in.st.Inputs.Domain, TunnelNetze: []string{}}
-	if c := labor.Active(); c != nil && len(c.TunnelNetze) > 0 {
-		cfg.TunnelNetze = c.TunnelNetze
+	// Die Tunnelnetze der Geräte zählen beim Anmeldeschutz als eigenes Netz
+	// (SPEC.md 7); das Labor kann zusätzliche Netze simulieren.
+	cfg := zugang.Config{Domain: in.st.Inputs.Domain, TunnelNetze: TunnelNetze(in.st)}
+	if c := labor.Active(); c != nil {
+		cfg.TunnelNetze = append(cfg.TunnelNetze, c.TunnelNetze...)
 	}
 	cb, _ := json.MarshalIndent(cfg, "", "  ")
 	chCfg, err := put(zugang.ConfigPath, append(cb, '\n'), 0o644)

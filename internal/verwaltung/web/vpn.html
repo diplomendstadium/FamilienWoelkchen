@@ -1,0 +1,42 @@
+{{define "inhalt"}}<h1>Geräte</h1>
+{{with .Daten}}{{if .Fehler}}<p class="meldung warnung">{{.Fehler}}</p>{{else}}
+{{if .Status.PlatteD4}}<p class="meldung warnung">Notbetrieb wegen Speichermangels: Der Tunnel läuft weiter, Verkehr und Verbindungszeiten werden aber nicht gespeichert.</p>{{end}}
+{{if not .Status.AbgleichOK}}<p class="meldung warnung">Der letzte Abgleich der Geräte mit WireGuard und Firewall ist fehlgeschlagen; er wird alle 15 Sekunden wiederholt. Bleibt die Meldung, im Adminbereich den Selbsttest ansehen.</p>{{end}}
+{{if .Status.Pruefung}}<div class="karte hinweis-karte" role="region" aria-label="Wiederherstellung prüfen">
+<h2>Wiederhergestellte Geräte prüfen</h2>
+<p>Am {{.PruefungSeit}} wurde eine Sicherung vom <strong>{{.PruefungSicherung}}</strong> wiederhergestellt. Die {{.Gesperrte}} damals aktiven Geräte sind gesperrt, bis du sie freigibst. Abgelaufene und widerrufene Geräte bleiben in jedem Fall gesperrt; neu eingerichtete Geräte gelten sofort.</p>
+<p>Eine Sicherung kann Geräte zurückbringen, die inzwischen nicht mehr berechtigt sein sollen. Vor allem nach einem Sicherheitsvorfall: unbekannte oder verlorene Geräte zuerst widerrufen oder löschen.</p>
+{{if not .Status.Pruefung.NetzPasst}}<p class="meldung warnung">Die Sicherung nutzt ein anderes Gerätenetz als diese Installation. Zuerst auf dem Server <code>sudo familienwoelkchen install</code> ausführen, damit die Geräte ihre Adressen behalten; erst danach ist die Freigabe möglich.</p>
+{{else}}<form method="post" action="/freigeben">
+<input type="hidden" name="csrf" value="{{$.CSRF}}">
+<p><label><input type="checkbox" name="verstanden" value="ja" required> Ich habe die Geräteliste geprüft.</label></p>
+<p><button type="submit">Geräte freigeben</button> <span class="leise klein">Verlangt eine frische Bestätigung mit Passwort und Code.</span></p>
+</form>{{end}}
+</div>{{end}}
+{{with .DNS}}{{if .Notanker}}<p class="meldung warnung"><strong>Notanker aktiv:</strong> Die Resolver auf Rang 1 und 2 antworten nicht; DNS-Anfragen beantwortet gerade Rang 3. Details unter <a href="/dns">DNS-Filter</a>.</p>{{end}}{{end}}
+<div class="karte">
+<p><strong>{{.Status.Aktive}}</strong> von {{.Status.Max}} möglichen aktiven Geräten. Verbindungsziel <code>{{.Status.Endpoint}}</code>, Tunnel für IPv4 und IPv6{{if not .Status.IPv6Ausgang}} (der Server hat keinen IPv6-Ausgang: IPv6 bleibt im Tunnel gesperrt, Geräte nutzen IPv4){{end}}.</p>
+{{if .Voll}}<p class="meldung warnung">Alle Plätze sind belegt. Für ein neues Gerät zuerst ein altes widerrufen oder löschen.</p>{{else}}<p><a class="knopf" href="/geraete/neu">Neues Gerät einrichten</a></p>{{end}}
+</div>
+{{if .Geraete}}<table>
+<thead><tr><th scope="col">Gerät</th><th scope="col">Zustand</th><th scope="col">Letzte Verbindung</th><th scope="col">Verkehr 24 h</th></tr></thead>
+<tbody>{{range .Geraete}}<tr>
+<td><a href="/geraete/{{.ID}}">{{.Name}}</a><br><span class="leise klein">{{.Adresse4}}</span></td>
+<td><span class="zustand {{.Klasse}}">{{.Status}}</span>{{if .Ablauf}}<br><span class="leise klein">bis {{.Ablauf}}</span>{{end}}{{if .TorrentFrei}}<br><span class="leise klein">Torrent-Regeln ausgesetzt</span>{{end}}</td>
+<td>{{.Letzte}}</td>
+<td>↑ {{.Empfangen24}}<br>↓ {{.Gesendet24}}</td>
+</tr>{{end}}</tbody></table>
+<p class="leise klein">„Letzte Verbindung“ ist der letzte erfolgreiche WireGuard-Handshake. Er zeigt, dass das Gerät verbunden war, nicht, dass jemand es benutzt hat. ↑ vom Gerät gesendet, ↓ zum Gerät.</p>
+{{else}}<p class="leise">Noch keine Geräte eingerichtet.</p>{{end}}
+{{end}}
+<h2>DNS-Filter</h2>
+{{if .DNSFehler}}<p class="meldung warnung">Der DNS-Filter ist gerade nicht erreichbar.</p>
+{{else}}{{with .DNS}}<div class="karte">
+{{if .FilterAktiv}}<p><span class="zustand gut">Sperrlisten aktiv</span> mit {{.Regeln}} wirksamen Einträgen.{{if .ListenMitFehler}} <span class="zustand warn">{{.ListenMitFehler}} Liste(n) mit Abruffehler</span>{{end}}</p>
+{{else}}<p><span class="zustand warn">Sperrlisten abgewählt.</span> DNS wird weiterhin verschlüsselt weitergeleitet, aber nicht gefiltert. Die Wahl ändert der Adminbereich.</p>{{end}}
+{{if .ResolverAusgefallen}}<p><span class="zustand warn">Nicht erreichbar: Resolver Rang {{range $i, $r := .ResolverAusgefallen}}{{if $i}}, {{end}}{{$r}}{{end}}</span></p>{{end}}
+{{if .Pausiert}}<p><span class="zustand warn">Listenaktualisierung wegen Speichermangels pausiert; das bisherige Filterset bleibt aktiv.</span></p>{{end}}
+<p>Letzte 24 Stunden: {{.Anfragen}} Anfragen, Sperrquote {{.Sperrquote}}, Cachequote {{.Cache}}. <a href="/dns">Details, Listen und Resolver</a></p>
+</div>{{end}}{{end}}
+<p class="leise">Mit den Standardlisten sperrt der Filter Werbung, Schadseiten, Torrent-Tracker und <strong>Erwachseneninhalte</strong>, für alle Geräte gleich. Einrichtung auf den Geräten: <a href="/anleitungen">Anleitungen</a>.</p>
+{{end}}{{end}}

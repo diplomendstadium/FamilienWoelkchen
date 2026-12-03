@@ -1,0 +1,15 @@
+{{define "inhalt"}}<h1>Gerät „{{.Daten.Name}}“ eingerichtet</h1>
+{{with .Daten}}{{if .MitSchluessel}}
+<p class="meldung hinweis" role="status">Der Server hat den privaten Schlüssel einmalig erzeugt. Er steht nur auf dieser Seite und wird nirgends gespeichert; nach dem Verlassen der Seite ist er nicht mehr abrufbar.</p>
+<h2>QR-Code für die WireGuard-App</h2>
+<p class="qr">{{.QR}}</p>
+<p><a class="knopf" href="{{.Download}}" download="{{.Dateiname}}">Konfigurationsdatei herunterladen</a></p>
+<details><summary>Konfiguration als Text</summary><pre class="geheim">{{.Konfig}}</pre></details>
+<p class="meldung warnung">Wer diesen QR-Code oder die Datei sieht, kann sich als dieses Gerät verbinden. Nicht fotografieren oder weiterleiten; nach dem Einrichten die Datei löschen.</p>
+{{else}}
+<p class="meldung hinweis" role="status">Das Gerät ist mit deinem eigenen öffentlichen Schlüssel angelegt. Ersetze in der Konfiguration <code>&lt;PRIVATER_SCHLUESSEL&gt;</code> durch deinen privaten Schlüssel, bevor du sie importierst.</p>
+<pre class="geheim">{{.Konfig}}</pre>
+<p><a class="knopf" href="{{.Download}}" download="{{.Dateiname}}">Konfiguration ohne Schlüssel herunterladen</a></p>
+{{end}}
+<p><a href="/geraete/{{.ID}}">Zum Gerät</a> · <a href="/anleitungen">Anleitungen</a> · <a href="/">Alle Geräte</a></p>
+{{end}}{{end}}

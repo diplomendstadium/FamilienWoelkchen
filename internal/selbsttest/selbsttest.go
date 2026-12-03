@@ -31,6 +31,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/releaseverify"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/version"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/vpn"
 )
 
 // Ergebnisformat (siehe Paket pruefbericht).
@@ -69,6 +70,7 @@ var Units = []struct{ Unit, Name string }{
 	{"srv-nextcloud.mount", "Nextcloud-Datenvolume"}, {"mariadb.service", "Nextcloud-Datenbank (MariaDB)"},
 	{"valkey-server.service", "Nextcloud-Cache (Valkey)"}, {"familienwoelkchen-nextcloud-php.service", "Nextcloud (PHP-FPM)"},
 	{"familienwoelkchen-nextcloud-cron.timer", "Nextcloud-Hintergrundjobs"},
+	{"familienwoelkchen-vpn.service", "VPN-Tunnel (WireGuard-Adapter)"}, {"familienwoelkchen-dns.service", "DNS-Filter"},
 }
 
 type runner struct {
@@ -110,6 +112,8 @@ func Ausfuehren(ctx context.Context, fp Fortschritt) (Ergebnis, error) {
 	fp.Schritt(2)
 	r.nextcloudPruefen(ctx)
 	r.etherpadPruefen(ctx)
+	r.vpnPruefen(ctx)
+	r.dnsPruefen(ctx)
 	r.zertifikate(ctx)
 	r.firewall(ctx)
 	r.ssh(ctx)
@@ -354,7 +358,9 @@ func (r *runner) firewall(ctx context.Context) {
 	s := string(b)
 	var fehlt []string
 	for _, want := range []string{"hook input priority filter; policy drop;", "hook forward priority filter; policy drop;", "tcp dport 443 accept",
-		fmt.Sprintf("tcp dport %d accept", r.st.Inputs.SSHPort)} {
+		fmt.Sprintf("tcp dport %d accept", r.st.Inputs.SSHPort), fmt.Sprintf("udp dport %d accept", vpn.Port),
+		`iifname "` + vpn.Schnittstelle + `" jump vpn_ein`, `iifname "` + vpn.Schnittstelle + `" jump vpn_aus`,
+		"set " + vpn.NftSet4, "set " + vpn.NftSet6} {
 		if !strings.Contains(s, want) {
 			fehlt = append(fehlt, want)
 		}
@@ -375,7 +381,7 @@ func (r *runner) firewall(ctx context.Context) {
 		if !r.st.Inputs.UseIPv6 {
 			ip6 = "IPv6 ist vollständig gesperrt"
 		}
-		p.Status, p.Text = OK, "Eingehend nur SSH und HTTPS, Weiterleitung gesperrt; "+ip6+". Die Erreichbarkeit von außen kann der Server nicht selbst messen."
+		p.Status, p.Text = OK, "Eingehend nur SSH, HTTPS und WireGuard; weitergeleitet wird nur Verkehr aktiver VPN-Geräte ins Internet; "+ip6+". Die Erreichbarkeit von außen kann der Server nicht selbst messen."
 	}
 	r.add(p)
 }
@@ -417,7 +423,7 @@ func (r *runner) offen() {
 	r.add(Pruefung{Bereich: "Sicherung", Titel: "Backupstatus", Status: NichtPruefbar,
 		Text:    "Sicherungen sind in diesem Entwicklungsstand noch nicht enthalten.",
 		Schritt: "Keine Handlung möglich; folgt mit dem nächsten Entwicklungsschritt."})
-	r.add(Pruefung{Bereich: "Komponenten", Titel: "Mail, WireGuard, DNS-Filter und Tor", Status: NichtPruefbar,
+	r.add(Pruefung{Bereich: "Komponenten", Titel: "Mail und Tor", Status: NichtPruefbar,
 		Text:    "Diese Komponenten sind in diesem Entwicklungsstand noch nicht enthalten; ihre Prüfungen kommen mit ihnen.",
 		Schritt: "Keine Handlung nötig."})
 }

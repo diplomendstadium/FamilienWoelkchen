@@ -91,7 +91,12 @@ var FixedUnits = []string{"nftables.service", "unbound.service", "chrony.service
 // stammt nie aus der Anfrage.
 var callerComponent = map[string]string{
 	"root": "system", "fw-admin": "admin", "fw-mail": "mail", "fw-vpn": "vpn", "fw-monitor": "system",
+	"fw-wg": "tunnel", "fw-dns": "dns",
 }
+
+// eigeneKomponente sind Dienstkonten, die nur ihre eigenen Ereignisse als
+// behoben melden dürfen.
+var eigeneKomponente = map[string]bool{"fw-wg": true, "fw-dns": true}
 
 // EventPath ist der Ereignisspeicher (für Tests änderbar).
 var EventPath = ereignis.Path
@@ -121,12 +126,13 @@ var errForbidden = errors.New("nicht erlaubt")
 // operations ist die vollständige Operationsliste dieser Stufe.
 var operations = map[string]operation{
 	"ereignis.melden": {
-		allowed: []string{"root", "fw-admin", "fw-mail", "fw-vpn", "fw-monitor"},
+		allowed: []string{"root", "fw-admin", "fw-mail", "fw-vpn", "fw-monitor", "fw-wg", "fw-dns"},
 		run: func(ctx context.Context, raw json.RawMessage) (any, error) {
 			var a struct {
-				Code string `json:"code"`
+				Code  string `json:"code"`
+				Param string `json:"param,omitempty"`
 			}
-			if err := strictjson.Decode(raw, 128, &a); err != nil {
+			if err := strictjson.Decode(raw, 192, &a); err != nil {
 				return nil, err
 			}
 			if !ereignis.ValidCode(a.Code) {
@@ -136,11 +142,16 @@ var operations = map[string]operation{
 			if _, known := ereignis.Katalog[a.Code]; known && !ereignis.AllowedFor(a.Code, comp) {
 				return nil, errForbidden
 			}
+			// Der Parameter muss in der Allowlist des Codes stehen (kein Freitext).
+			if _, _, p := ereignis.NormalizeParam(a.Code, comp, a.Param); p != a.Param {
+				return nil, errors.New("strictjson: Parameter nicht freigegeben")
+			}
 			st, err := events()
 			if err != nil {
 				return nil, err
 			}
-			return nil, st.Record(ctx, a.Code, comp)
+			_, err = st.RecordParam(ctx, a.Code, comp, a.Param)
+			return nil, err
 		},
 	},
 	"ereignisse.liste": {

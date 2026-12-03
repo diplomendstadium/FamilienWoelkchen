@@ -52,7 +52,10 @@ type State struct {
 	SMTPOutV6      bool              `json:"port25_ausgehend_ipv6"`
 	SMTPInProven   bool              `json:"port25_eingehend_nachgewiesen"`
 	PTROK          bool              `json:"reverse_dns_ok"`
-	UpdatedAt      string            `json:"aktualisiert"`
+	// VPNULA ist das zufällige ULA-/48 der Tunnelnetze (ab S6); es bleibt
+	// über Wiederholungen und Reparaturen gleich.
+	VPNULA    string `json:"vpn_ula,omitempty"`
+	UpdatedAt string `json:"aktualisiert"`
 }
 
 // StoredInputs sind die festgelegten Einrichtungseingaben.

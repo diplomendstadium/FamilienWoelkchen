@@ -1,0 +1,630 @@
+package vpn
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"net/netip"
+	"os"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/lokalrpc"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson"
+)
+
+// Takte des Dienstes (SPEC.md 12.1, 12.3): Ablauf und Widerruf wirken
+// spätestens nach 60 Sekunden, hier nach höchstens 15; gemessen wird alle
+// 60 Sekunden.
+const (
+	AbgleichTakt = 15 * time.Second
+	MessTakt     = 60 * time.Second
+	// MaxAblauf ist der späteste wählbare Ablauf.
+	MaxAblauf = 5 * 365 * 24 * time.Hour
+)
+
+// Dienst ist der laufende VPN-Adapter.
+type Dienst struct {
+	K   Konfig
+	S   *Store
+	Sys System
+	// Melde und Behoben geben Ereignisse an den Broker (Ausfall unkritisch).
+	Melde   func(code, param string)
+	Behoben func(code, param string)
+	// PlatteKritisch meldet D4 (keine neue Persistenz, SPEC.md 19.2).
+	PlatteKritisch func() bool
+	// DNSZaehlerEntfernen entfernt die DNS-Zähler einer früheren Geräteadresse.
+	DNSZaehlerEntfernen func(ctx context.Context, adressen []netip.Addr) error
+	Logf                func(format string, args ...any)
+	// SchluesselPfad ersetzt den Pfad des Serverschlüssels (nur Tests).
+	SchluesselPfad string
+
+	mu        sync.Mutex
+	netz6     netip.Prefix
+	serverPub string
+	fehler    bool
+	zuletzt   time.Time
+}
+
+// Vorbereiten lädt oder erzeugt den Serverschlüssel und richtet die
+// Schnittstelle ein. Abgelaufene Geräte werden vor der Freigabe entfernt,
+// weil der Abgleich nur aktive Geräte einträgt (SPEC.md 12.1).
+func (d *Dienst) Vorbereiten(ctx context.Context) error {
+	if d.Logf == nil {
+		d.Logf = log.Printf
+	}
+	for _, f := range []*func(string, string){&d.Melde, &d.Behoben} {
+		if *f == nil {
+			*f = func(string, string) {}
+		}
+	}
+	if d.PlatteKritisch == nil {
+		d.PlatteKritisch = func() bool { return false }
+	}
+	n6, err := d.K.Netz6()
+	if err != nil {
+		return err
+	}
+	d.netz6 = n6
+	if d.SchluesselPfad == "" {
+		d.SchluesselPfad = SchluesselP
+	}
+	pub, err := ServerSchluessel(d.SchluesselPfad)
+	if err != nil {
+		return err
+	}
+	d.serverPub = pub
+	neu, err := d.Sys.SchnittstelleSichern(ctx, n6)
+	if err != nil {
+		return fmt.Errorf("WireGuard-Schnittstelle nicht einrichtbar: %w", err)
+	}
+	if neu {
+		if err := d.S.NeueSchnittstelle(ctx); err != nil {
+			return err
+		}
+	}
+	return d.Abgleichen(ctx)
+}
+
+// ServerSchluessel liest den privaten Serverschlüssel oder erzeugt ihn
+// (0600, nur für das Dienstkonto) und liefert den öffentlichen.
+func ServerSchluessel(pfad string) (string, error) {
+	b, err := os.ReadFile(pfad)
+	if errors.Is(err, os.ErrNotExist) {
+		k, err := NeuerSchluessel()
+		if err != nil {
+			return "", err
+		}
+		tmp := pfad + ".neu"
+		if err := os.WriteFile(tmp, []byte(SchluesselText(k)+"\n"), 0o600); err != nil {
+			return "", err
+		}
+		if err := os.Rename(tmp, pfad); err != nil {
+			return "", err
+		}
+		b = []byte(SchluesselText(k) + "\n")
+	} else if err != nil {
+		return "", err
+	}
+	priv, err := ParseSchluessel(strings.TrimSpace(string(b)))
+	if err != nil {
+		return "", errors.New("Serverschlüssel unlesbar")
+	}
+	pub, err := Oeffentlich(priv)
+	if err != nil {
+		return "", err
+	}
+	return SchluesselText(pub), nil
+}
+
+func (d *Dienst) adressen(g Geraet) []netip.Prefix {
+	return []netip.Prefix{netip.PrefixFrom(Adresse4(g.Index), 32), netip.PrefixFrom(Adresse6(d.netz6, g.Index), 128)}
+}
+
+// Abgleichen bringt Firewall-Sets und Schnittstelle auf den Stand der
+// Datenbank. Reihenfolge: zuerst die Sets (gesperrte Adressen verlieren
+// sofort jede Weiterleitung), dann die Peers, dann die Verbindungseinträge.
+func (d *Dienst) Abgleichen(ctx context.Context) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	err := d.abgleichen(ctx)
+	if err != nil {
+		if !d.fehler {
+			d.Melde("VPN_ABGLEICH_FEHLER", "")
+		}
+		d.fehler = true
+		return err
+	}
+	if d.fehler {
+		d.Behoben("VPN_ABGLEICH_FEHLER", "")
+	}
+	d.fehler = false
+	return nil
+}
+
+func (d *Dienst) abgleichen(ctx context.Context) error {
+	aktive, err := d.S.Aktive(ctx)
+	if err != nil {
+		return err
+	}
+	// Nach einer Wiederherstellung bleiben die wiederhergestellten Geräte
+	// bis zur Freigabe durch den Betreiber gesperrt (SPEC.md 17.5).
+	if p := d.S.LiesPruefung(ctx, d.K.ULA); p != nil {
+		frei := aktive[:0]
+		for _, g := range aktive {
+			if g.Erstellt > p.Seit {
+				frei = append(frei, g)
+			}
+		}
+		aktive = frei
+	}
+	var sets Sets
+	soll := map[string]Geraet{}
+	for _, g := range aktive {
+		soll[g.PublicKey] = g
+		a4, a6 := Adresse4(g.Index), Adresse6(d.netz6, g.Index)
+		sets.V4, sets.V6 = append(sets.V4, a4), append(sets.V6, a6)
+		if g.TorrentFrei {
+			sets.Frei4, sets.Frei6 = append(sets.Frei4, a4), append(sets.Frei6, a6)
+		}
+	}
+	if err := d.Sys.SetsSetzen(ctx, sets); err != nil {
+		return fmt.Errorf("Firewall-Sets: %w", err)
+	}
+	dump, err := d.Sys.Dump(ctx)
+	if err != nil {
+		return err
+	}
+	_, ist, err := ParseDump(dump)
+	if err != nil {
+		return err
+	}
+	alle, err := d.S.Geraete(ctx)
+	if err != nil {
+		return err
+	}
+	nachSchluessel := map[string]Geraet{}
+	for _, g := range alle {
+		nachSchluessel[g.PublicKey] = g
+	}
+	var trennen []netip.Addr
+	for pub, z := range ist {
+		if _, ok := soll[pub]; ok {
+			continue
+		}
+		if err := d.Sys.PeerEntfernen(ctx, pub); err != nil {
+			return err
+		}
+		if g, ok := nachSchluessel[pub]; ok {
+			d.S.ZaehlerVergessen(ctx, g.ID)
+		}
+		for _, ip := range z.AllowedIPs {
+			if p, err := netip.ParsePrefix(ip); err == nil && p.IsSingleIP() {
+				trennen = append(trennen, p.Addr())
+			}
+		}
+	}
+	for pub, g := range soll {
+		want := d.adressen(g)
+		if z, ok := ist[pub]; ok && gleicheIPs(z.AllowedIPs, want) {
+			continue
+		}
+		if err := d.Sys.PeerSetzen(ctx, pub, want); err != nil {
+			return err
+		}
+	}
+	if len(trennen) > 0 {
+		if err := d.Sys.VerbindungenTrennen(ctx, trennen); err != nil {
+			d.Logf("Verbindungseinträge nicht vollständig entfernt: %v", err)
+		}
+	}
+	return nil
+}
+
+func gleicheIPs(ist []string, soll []netip.Prefix) bool {
+	if len(ist) != len(soll) {
+		return false
+	}
+	a := append([]string(nil), ist...)
+	b := make([]string, len(soll))
+	for i, p := range soll {
+		b[i] = p.String()
+	}
+	sort.Strings(a)
+	sort.Strings(b)
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// Messen liest die Zähler und speichert sie (nicht bei D4).
+func (d *Dienst) Messen(ctx context.Context) error {
+	dump, err := d.Sys.Dump(ctx)
+	if err != nil {
+		return err
+	}
+	_, peers, err := ParseDump(dump)
+	if err != nil {
+		return err
+	}
+	if d.PlatteKritisch() {
+		return nil
+	}
+	if err := d.S.Messen(ctx, peers); err != nil {
+		return err
+	}
+	d.mu.Lock()
+	d.zuletzt = d.S.Now()
+	d.mu.Unlock()
+	return nil
+}
+
+// dnsBereinigen entfernt offene DNS-Zähler freigewordener Adressen.
+func (d *Dienst) dnsBereinigen(ctx context.Context) {
+	if d.DNSZaehlerEntfernen == nil {
+		return
+	}
+	idx, err := d.S.OffeneDNSBereinigung(ctx)
+	if err != nil {
+		return
+	}
+	for _, i := range idx {
+		if err := d.DNSZaehlerEntfernen(ctx, []netip.Addr{Adresse4(i), Adresse6(d.netz6, i)}); err != nil {
+			return
+		}
+		d.S.DNSBereinigt(ctx, i)
+	}
+}
+
+// Laufen führt die Takte aus, bis ctx endet.
+func (d *Dienst) Laufen(ctx context.Context) {
+	ab := time.NewTicker(AbgleichTakt)
+	defer ab.Stop()
+	mess := time.NewTicker(MessTakt)
+	defer mess.Stop()
+	d.Messen(ctx)
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ab.C:
+			if err := d.Abgleichen(ctx); err != nil {
+				d.Logf("Abgleich fehlgeschlagen: %v", err)
+			}
+		case <-mess.C:
+			if err := d.Messen(ctx); err != nil {
+				d.Logf("Messung fehlgeschlagen: %v", err)
+			}
+			d.dnsBereinigen(ctx)
+		}
+	}
+}
+
+// Operationen des Sockets (SPEC.md 21.2: peers, traffic; Peer anlegen,
+// widerrufen, befristen). Erlaubt sind die VPN-Oberfläche und root.
+
+// GeraetAnsicht ist ein Gerät mit abgeleiteten Angaben für die Oberfläche.
+type GeraetAnsicht struct {
+	Geraet
+	Status   string   `json:"status"`
+	Adressen []string `json:"adressen"`
+	RX24     int64    `json:"rx24"`
+	TX24     int64    `json:"tx24"`
+	RX14     int64    `json:"rx14"`
+	TX14     int64    `json:"tx14"`
+	// Gesperrt: aus einer Wiederherstellung, noch nicht freigegeben.
+	Gesperrt bool `json:"gesperrt,omitempty"`
+}
+
+// Uebersicht ist der Zustand des Adapters.
+type Uebersicht struct {
+	ServerPub     string `json:"server_pub"`
+	Endpoint      string `json:"endpoint"`
+	Netz4         string `json:"netz4"`
+	Netz6         string `json:"netz6"`
+	IPv6Ausgang   bool   `json:"ipv6_ausgang"`
+	Aktive        int    `json:"aktive"`
+	Max           int    `json:"max"`
+	LetzteMessung int64  `json:"letzte_messung"`
+	AbgleichOK    bool   `json:"abgleich_ok"`
+	PlatteD4      bool   `json:"platte_d4"`
+	// Pruefung ist der offene Prüfzustand nach einer Wiederherstellung.
+	Pruefung *Pruefung `json:"pruefung,omitempty"`
+}
+
+var erlaubt = []string{"fw-vpn", "root"}
+
+func fachfehler(err error) error {
+	switch {
+	case errors.Is(err, ErrNichtDa):
+		return lokalrpc.NeuerFehler("VPN_GERAET_UNBEKANNT", "Dieses Gerät gibt es nicht (mehr).")
+	case errors.Is(err, ErrVoll):
+		return lokalrpc.NeuerFehler("VPN_GERAETE_VOLL", fmt.Sprintf("Es sind bereits %d aktive Geräte eingerichtet. Widerrufe oder lösche zuerst ein Gerät.", MaxGeraete))
+	case errors.Is(err, ErrSchluesselDa):
+		return lokalrpc.NeuerFehler("VPN_SCHLUESSEL_VERGEBEN", "Dieser Schlüssel gehört schon zu einem Gerät. Erzeuge für jedes Gerät einen eigenen Schlüssel.")
+	case errors.Is(err, ErrKeineAdressen):
+		return lokalrpc.NeuerFehler("VPN_KEINE_ADRESSE", "Gerade ist keine Tunneladresse frei. Bitte in zehn Minuten erneut versuchen.")
+	}
+	return err
+}
+
+func eingabefehler(msg string) error { return lokalrpc.NeuerFehler("VPN_EINGABE", msg) }
+
+func (d *Dienst) pruefeAblauf(ablauf int64) error {
+	if ablauf == 0 {
+		return nil
+	}
+	now := d.S.Now()
+	if ablauf <= now.Unix() {
+		return eingabefehler("Der Ablauf muss in der Zukunft liegen.")
+	}
+	if ablauf > now.Add(MaxAblauf).Unix() {
+		return eingabefehler("Der Ablauf darf höchstens fünf Jahre in der Zukunft liegen.")
+	}
+	return nil
+}
+
+func (d *Dienst) ansicht(g Geraet, summen map[string][4]int64) GeraetAnsicht {
+	v := summen[g.ID]
+	a := GeraetAnsicht{Geraet: g, Status: g.Status(d.S.Now()),
+		Adressen: []string{Adresse4(g.Index).String(), Adresse6(d.netz6, g.Index).String()},
+		RX24:     v[0], TX24: v[1], RX14: v[2], TX14: v[3]}
+	if p := d.S.LiesPruefung(context.Background(), d.K.ULA); p != nil && a.Status == StatusAktiv && g.Erstellt <= p.Seit {
+		a.Gesperrt = true
+	}
+	return a
+}
+
+func decodeID(raw json.RawMessage) (string, error) {
+	var a struct {
+		ID string `json:"id"`
+	}
+	if err := strictjson.Decode(raw, 128, &a); err != nil {
+		return "", err
+	}
+	if !GueltigeID(a.ID) {
+		return "", errors.New("strictjson: ID ungültig")
+	}
+	return a.ID, nil
+}
+
+// Konfig liefert den Konfigurationstext eines Geräts ohne privaten Schlüssel.
+func (d *Dienst) konfig(g Geraet) (map[string]string, error) {
+	t, err := KonfigText(d.K, d.serverPub, g.Name, g.Index, time.Unix(g.Erstellt, 0))
+	if err != nil {
+		return nil, err
+	}
+	return map[string]string{"konfig": t, "dateiname": Dateiname(g.ID), "platzhalter": Platzhalter}, nil
+}
+
+// Ops liefert die Operationsliste.
+func (d *Dienst) Ops() map[string]lokalrpc.Op {
+	return map[string]lokalrpc.Op{
+		"status": {Erlaubt: append([]string{"fw-monitor"}, erlaubt...), Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
+			if err := lokalrpc.Leer(raw); err != nil {
+				return nil, err
+			}
+			aktive, err := d.S.Aktive(ctx)
+			if err != nil {
+				return nil, err
+			}
+			d.mu.Lock()
+			u := Uebersicht{ServerPub: d.serverPub, Endpoint: fmt.Sprintf("vpn.%s:%d", d.K.Domain, Port), Netz4: Netz4.String(),
+				Netz6: d.netz6.String(), IPv6Ausgang: d.K.IPv6, Aktive: len(aktive), Max: MaxGeraete,
+				LetzteMessung: d.zuletzt.Unix(), AbgleichOK: !d.fehler, PlatteD4: d.PlatteKritisch(),
+				Pruefung: d.S.LiesPruefung(ctx, d.K.ULA)}
+			if d.zuletzt.IsZero() {
+				u.LetzteMessung = 0
+			}
+			d.mu.Unlock()
+			return u, nil
+		}},
+		"geraete": {Erlaubt: erlaubt, Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
+			if err := lokalrpc.Leer(raw); err != nil {
+				return nil, err
+			}
+			alle, err := d.S.Geraete(ctx)
+			if err != nil {
+				return nil, err
+			}
+			summen, err := d.S.Summen(ctx)
+			if err != nil {
+				return nil, err
+			}
+			out := make([]GeraetAnsicht, 0, len(alle))
+			for _, g := range alle {
+				out = append(out, d.ansicht(g, summen))
+			}
+			return out, nil
+		}},
+		"geraet": {Erlaubt: erlaubt, Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
+			id, err := decodeID(raw)
+			if err != nil {
+				return nil, err
+			}
+			g, err := d.S.Geraet(ctx, id)
+			if err != nil {
+				return nil, fachfehler(err)
+			}
+			summen, err := d.S.Summen(ctx)
+			if err != nil {
+				return nil, err
+			}
+			v, err := d.S.Verkehr(ctx, id)
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"geraet": d.ansicht(g, summen), "verkehr": v}, nil
+		}},
+		"konfig": {Erlaubt: erlaubt, Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
+			id, err := decodeID(raw)
+			if err != nil {
+				return nil, err
+			}
+			g, err := d.S.Geraet(ctx, id)
+			if err != nil {
+				return nil, fachfehler(err)
+			}
+			return d.konfig(g)
+		}},
+		"anlegen": {Erlaubt: erlaubt, Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
+			var a struct {
+				Name      string `json:"name"`
+				PublicKey string `json:"public_key"`
+				Ablauf    int64  `json:"ablauf"`
+			}
+			if err := strictjson.Decode(raw, 1024, &a); err != nil {
+				return nil, err
+			}
+			name, err := PruefeName(a.Name)
+			if err != nil {
+				return nil, eingabefehler(err.Error())
+			}
+			k, err := ParseSchluessel(a.PublicKey)
+			if err != nil {
+				return nil, eingabefehler(err.Error())
+			}
+			if SchluesselText(k) == d.serverPub {
+				return nil, eingabefehler("Das ist der Schlüssel des Servers, nicht der des Geräts.")
+			}
+			if err := d.pruefeAblauf(a.Ablauf); err != nil {
+				return nil, err
+			}
+			g, err := d.S.Anlegen(ctx, name, SchluesselText(k), a.Ablauf)
+			if err != nil {
+				return nil, fachfehler(err)
+			}
+			if err := d.Abgleichen(ctx); err != nil {
+				d.Logf("Abgleich nach Anlage: %v", err)
+			}
+			k2, err := d.konfig(g)
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"geraet": d.ansicht(g, nil), "konfig": k2["konfig"], "dateiname": k2["dateiname"], "platzhalter": Platzhalter}, nil
+		}},
+		"widerrufen": {Erlaubt: erlaubt, Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
+			id, err := decodeID(raw)
+			if err != nil {
+				return nil, err
+			}
+			g, err := d.S.Widerrufen(ctx, id)
+			if err != nil {
+				return nil, fachfehler(err)
+			}
+			if err := d.Abgleichen(ctx); err != nil {
+				return nil, err
+			}
+			return d.ansicht(g, nil), nil
+		}},
+		"loeschen": {Erlaubt: erlaubt, Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
+			id, err := decodeID(raw)
+			if err != nil {
+				return nil, err
+			}
+			if _, err := d.S.Loeschen(ctx, id); err != nil {
+				return nil, fachfehler(err)
+			}
+			if err := d.Abgleichen(ctx); err != nil {
+				return nil, err
+			}
+			d.dnsBereinigen(ctx)
+			return nil, nil
+		}},
+		"ablauf": {Erlaubt: erlaubt, Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
+			var a struct {
+				ID     string `json:"id"`
+				Ablauf int64  `json:"ablauf"`
+			}
+			if err := strictjson.Decode(raw, 256, &a); err != nil {
+				return nil, err
+			}
+			if !GueltigeID(a.ID) {
+				return nil, errors.New("strictjson: ID ungültig")
+			}
+			if err := d.pruefeAblauf(a.Ablauf); err != nil {
+				return nil, err
+			}
+			g, err := d.S.SetzeAblauf(ctx, a.ID, a.Ablauf)
+			if err != nil {
+				if errors.Is(err, ErrNichtDa) || errors.Is(err, ErrVoll) {
+					return nil, fachfehler(err)
+				}
+				return nil, eingabefehler(err.Error())
+			}
+			if err := d.Abgleichen(ctx); err != nil {
+				return nil, err
+			}
+			return d.ansicht(g, nil), nil
+		}},
+		"umbenennen": {Erlaubt: erlaubt, Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
+			var a struct {
+				ID   string `json:"id"`
+				Name string `json:"name"`
+			}
+			if err := strictjson.Decode(raw, 512, &a); err != nil {
+				return nil, err
+			}
+			if !GueltigeID(a.ID) {
+				return nil, errors.New("strictjson: ID ungültig")
+			}
+			name, err := PruefeName(a.Name)
+			if err != nil {
+				return nil, eingabefehler(err.Error())
+			}
+			g, err := d.S.Umbenennen(ctx, a.ID, name)
+			if err != nil {
+				return nil, fachfehler(err)
+			}
+			return d.ansicht(g, nil), nil
+		}},
+		"torrent": {Erlaubt: erlaubt, Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
+			var a struct {
+				ID   string `json:"id"`
+				Frei bool   `json:"frei"`
+			}
+			if err := strictjson.Decode(raw, 256, &a); err != nil {
+				return nil, err
+			}
+			if !GueltigeID(a.ID) {
+				return nil, errors.New("strictjson: ID ungültig")
+			}
+			g, err := d.S.SetzeTorrentFrei(ctx, a.ID, a.Frei)
+			if err != nil {
+				return nil, fachfehler(err)
+			}
+			if err := d.Abgleichen(ctx); err != nil {
+				return nil, err
+			}
+			return d.ansicht(g, nil), nil
+		}},
+		// freigeben beendet den Prüfzustand nach einer Wiederherstellung. Die
+		// Oberfläche verlangt dafür eine frische Bestätigung; solange die
+		// Installation das Netz der Sicherung nicht übernommen hat, passen die
+		// Geräteadressen nicht und die Freigabe wird abgelehnt.
+		"freigeben": {Erlaubt: erlaubt, Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
+			if err := lokalrpc.Leer(raw); err != nil {
+				return nil, err
+			}
+			p := d.S.LiesPruefung(ctx, d.K.ULA)
+			if p == nil {
+				return nil, nil
+			}
+			if !p.NetzPasst {
+				return nil, lokalrpc.NeuerFehler("VPN_NETZ_ABWEICHEND",
+					"Das Gerätenetz der Sicherung ist noch nicht übernommen. Zuerst auf dem Server „sudo familienwoelkchen install“ ausführen.")
+			}
+			if err := d.S.PruefungBeenden(ctx); err != nil {
+				return nil, err
+			}
+			return nil, d.Abgleichen(ctx)
+		}},
+	}
+}

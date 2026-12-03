@@ -20,6 +20,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/dnsfilter"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/ereignis"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
@@ -29,6 +30,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/u1"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/version"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/vpn"
 )
 
 // Einstellungsschlüssel der Sicherung.
@@ -47,6 +49,12 @@ func adapterListe(l *laufzeit) ([]sicherung.Adapter, []string) {
 	if etherpad.Installiert() {
 		a = append(a, etherpad.Adapter{})
 	}
+	if vpn.Installiert() {
+		a = append(a, vpn.Adapter{})
+	}
+	if dnsfilter.Installiert() {
+		a = append(a, dnsfilter.Adapter{})
+	}
 	switch {
 	case !nextcloud.Installiert():
 	case betriebdb.Einstellung(context.Background(), l.db, sicherung.SchluesselNextcloud, "an") == "an":
@@ -59,7 +67,32 @@ func adapterListe(l *laufzeit) ([]sicherung.Adapter, []string) {
 
 // adapterAlle sind alle Komponenten, die diese Version wiederherstellen kann.
 func adapterAlle(l *laufzeit) []sicherung.Adapter {
-	return []sicherung.Adapter{sicherung.Betrieb{DB: l.db}, nextcloud.Adapter{}, etherpad.Adapter{}}
+	return []sicherung.Adapter{sicherung.Betrieb{DB: l.db}, nextcloud.Adapter{}, etherpad.Adapter{},
+		vpn.Adapter{ULAUebernehmen: ulaUebernehmen}, dnsfilter.Adapter{}}
+}
+
+// netzUebernommen meldet, dass die Wiederherstellung das Gerätenetz der
+// Sicherung in den Installationszustand übernommen hat.
+var netzUebernommen bool
+
+// ulaUebernehmen übernimmt das ULA-Präfix der Sicherung: Die Geräte tragen
+// ihre Tunneladressen in ihren Konfigurationen. Firewall, VPN und DNS-Filter
+// werden mit der nächsten Installation („sudo familienwoelkchen install“)
+// angeglichen; bis dahin lehnt der Adapter die Freigabe der Geräte ab.
+func ulaUebernehmen(ula string) error {
+	st, err := install.LoadState()
+	if err != nil || st == nil {
+		return errors.New("Installationszustand nicht lesbar")
+	}
+	if st.VPNULA == ula {
+		return nil
+	}
+	st.VPNULA = ula
+	if err := st.Save(); err != nil {
+		return err
+	}
+	netzUebernommen = true
+	return nil
 }
 
 func sicherungAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (string, string, string) {
@@ -230,6 +263,14 @@ func restoreCmd(args []string, stdout, stderr io.Writer) int {
 	}
 	l.ev.RecordParam(ctx, "SICHERUNG_WIEDERHERGESTELLT", "system", "")
 	fmt.Fprintln(stdout, "Wiederhergestellt. Bitte die Einstellungen im Adminbereich prüfen.")
+	for _, k := range m.Komponenten {
+		if k.Name == "vpn" {
+			fmt.Fprintln(stdout, "VPN: Die wiederhergestellten Geräte bleiben gesperrt. Unter vpn. die Geräteliste prüfen (Unbekanntes widerrufen oder löschen) und sie dann freigeben.")
+		}
+	}
+	if netzUebernommen {
+		fmt.Fprintln(stdout, "VPN: Die Sicherung nutzt ein anderes Gerätenetz. Damit die Geräte ihre Adressen behalten, jetzt „sudo familienwoelkchen install“ ausführen; erst danach lassen sich die Geräte freigeben.")
+	}
 	return 0
 }
 

@@ -1667,6 +1667,10 @@ Standard ist ein vollständiger Tunnel für IPv4 und IPv6. Wenn kein sicherer
 IPv6-Ausgang konfiguriert ist, IPv6 innerhalb des Tunnels geschlossen sperren;
 nicht nur die IPv6-Route im Client weglassen und dadurch einen direkten Ausweg
 erlauben. Betriebsfähiges IPv6 bevorzugen, einschließlich korrekter MTU/ICMPv6.
+Geräte erhalten interne ULA-Adressen aus einem je Installation zufälligen /48
+(Gerätenetz ist dessen erstes /64) und gehen wie bei IPv4 per NAT über die
+IPv6-Adresse des Servers ins Internet; der Hoster muss dafür nichts einrichten, und
+die Geräte sind nach außen nicht einzeln unterscheidbar.
 Peer-Adressen gegen Spoofing absichern. Keine Peer-zu-Peer-, Broker-, Datenbank-,
 Cloud-Metadaten- oder privaten Hostnetzzugriffe als Nebenwirkung eines Internet-VPN.
 Ausnahmen nur gezielt für vorgesehenes DNS und notwendige Betriebsfunktionen.
@@ -1703,6 +1707,9 @@ Keine universell wirksame Killswitch-Einstellung für alle Betriebssysteme behau
 
 Bestmögliche Torrent-Sperre: gepflegte Tracker-/Domainlisten, sinnvolle bekannte
 Protokoll-/Portregeln und begrenzte, nachgewiesene Erkennung etablierter Werkzeuge.
+Umgesetzt als Standardliste L7 (Abschnitt 13.1), Sperre der klassischen
+BitTorrent-Ports und Erkennung des unverschlüsselten BitTorrent-Handshakes sowie
+der DHT- und UDP-Tracker-Pakete in der Firewall.
 Keine Entschlüsselung privater HTTPS-Verbindungen oder Speicherung von Traffic-
 Inhalten dafür. Beliebige verschlüsselte Tunnel und unbekannte Gegenstellen können
 Erkennung umgehen; bloßes Sperren klassischer Torrentports wird nicht als vollständige
@@ -1733,11 +1740,12 @@ Standardquellen:
 | L4 | https://nsfw.oisd.nl | DNS-/Adblockformat prüfen |
 | L5 | https://small.oisd.nl | DNS-/Adblockformat prüfen |
 | L6 | https://blocklistproject.github.io/Lists/porn.txt | Hosts-/Domainformat prüfen |
+| L7 | https://blocklistproject.github.io/Lists/torrent.txt | Hosts-/Domainformat; Tracker- und Torrentseiten (Abschnitt 12.4) |
 
-Alle sechs Quellen gehören zur Standardkonfiguration. Damit sperrt der
-Standard neben Werbung und Schadseiten über L1, L4 und L6 auch Erwachseneninhalte,
-und zwar für alle VPN-Geräte gleichermaßen; README und VPN-Oberfläche sagen das
-ausdrücklich. Downloads werden
+Alle sieben Quellen gehören zur Standardkonfiguration. Damit sperrt der
+Standard neben Werbung und Schadseiten über L1, L4 und L6 auch Erwachseneninhalte
+und über L7 Torrent-Tracker und -Seiten, und zwar für alle VPN-Geräte gleichermaßen;
+README und VPN-Oberfläche sagen das ausdrücklich. Downloads werden
 nicht allein wegen erfolgreichem HTTP-Abruf als inhaltlich aktuell dargestellt.
 Der Betreiber kann jede Liste grafisch deaktivieren, entfernen oder ersetzen.
 Lizenz und Nutzungsrechte müssen vor Weiterverteilung von Daten geprüft werden;

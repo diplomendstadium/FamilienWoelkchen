@@ -1,0 +1,430 @@
+package vpn
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/netip"
+	"path/filepath"
+	"sort"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/lokalrpc"
+)
+
+// fakeSys bildet Schnittstelle, Sets und Verbindungsverfolgung nach.
+type fakeSys struct {
+	peers    map[string]PeerZaehler
+	v4, v6   []netip.Addr
+	frei4    []netip.Addr
+	getrennt []netip.Addr
+	log      []string
+	neu      bool
+}
+
+func (f *fakeSys) SchnittstelleSichern(context.Context, netip.Prefix) (bool, error) {
+	return f.neu, nil
+}
+func (f *fakeSys) Dump(context.Context) ([]byte, error) {
+	var b strings.Builder
+	b.WriteString("PRIV\tPUB\t51820\toff\n")
+	keys := make([]string, 0, len(f.peers))
+	for k := range f.peers {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		p := f.peers[k]
+		ips := strings.Join(p.AllowedIPs, ",")
+		if ips == "" {
+			ips = "(none)"
+		}
+		fmt.Fprintf(&b, "%s\t(none)\t203.0.113.9:4444\t%s\t%d\t%d\t%d\toff\n", k, ips, p.Handshake, p.RX, p.TX)
+	}
+	return []byte(b.String()), nil
+}
+func (f *fakeSys) PeerSetzen(_ context.Context, pub string, ips []netip.Prefix) error {
+	s := make([]string, len(ips))
+	for i, p := range ips {
+		s[i] = p.String()
+	}
+	p := f.peers[pub]
+	p.AllowedIPs = s
+	f.peers[pub] = p
+	f.log = append(f.log, "setzen")
+	return nil
+}
+func (f *fakeSys) PeerEntfernen(_ context.Context, pub string) error {
+	delete(f.peers, pub)
+	f.log = append(f.log, "entfernen")
+	return nil
+}
+func (f *fakeSys) SetsSetzen(_ context.Context, s Sets) error {
+	f.v4, f.v6, f.frei4 = s.V4, s.V6, s.Frei4
+	f.log = append(f.log, "sets")
+	return nil
+}
+func (f *fakeSys) VerbindungenTrennen(_ context.Context, a []netip.Addr) error {
+	f.getrennt = append(f.getrennt, a...)
+	f.log = append(f.log, "trennen")
+	return nil
+}
+
+func testDienst(t *testing.T) (*Dienst, *fakeSys, *time.Time) {
+	t.Helper()
+	dir := t.TempDir()
+	st, err := OeffneStore(filepath.Join(dir, "vpn.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.DB.Close() })
+	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	st.Now = func() time.Time { return now }
+	fs := &fakeSys{peers: map[string]PeerZaehler{}}
+	d := &Dienst{K: Konfig{Domain: "familie.test", ULA: "fd12:3456:789a::/48"}, S: st, Sys: fs}
+	alt := SchluesselP
+	t.Cleanup(func() { _ = alt })
+	n6, _ := d.K.Netz6()
+	d.netz6 = n6
+	k, _ := NeuerSchluessel()
+	p, _ := Oeffentlich(k)
+	d.serverPub = SchluesselText(p)
+	d.Logf = t.Logf
+	d.Melde, d.Behoben = func(string, string) {}, func(string, string) {}
+	d.PlatteKritisch = func() bool { return false }
+	return d, fs, &now
+}
+
+func neuerPub(t *testing.T) string {
+	k, err := NeuerSchluessel()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, _ := Oeffentlich(k)
+	return SchluesselText(p)
+}
+
+func rufe(t *testing.T, d *Dienst, op string, args any) (lokalrpc.Antwort, map[string]any) {
+	t.Helper()
+	b, _ := json.Marshal(args)
+	req, _ := json.Marshal(lokalrpc.Anfrage{V: 1, Op: op, Args: b})
+	a := lokalrpc.Verteile(context.Background(), d.Ops(), "fw-vpn", req)
+	var m map[string]any
+	json.Unmarshal(a.Daten, &m)
+	return a, m
+}
+
+func TestNetz6UndAdressen(t *testing.T) {
+	k := Konfig{Domain: "x.de", ULA: "fd12:3456:789a::/48"}
+	n6, err := k.Netz6()
+	if err != nil || n6.String() != "fd12:3456:789a:1::/64" {
+		t.Fatal(n6, err)
+	}
+	if Adresse4(5).String() != "10.218.0.5" || Adresse6(n6, 5).String() != "fd12:3456:789a:1::5" {
+		t.Fatal(Adresse4(5), Adresse6(n6, 5))
+	}
+	if IndexAus(n6, netip.MustParseAddr("10.218.0.7")) != 7 || IndexAus(n6, netip.MustParseAddr("fd12:3456:789a:1::7")) != 7 {
+		t.Fatal("Index")
+	}
+	for _, a := range []string{"10.218.0.1", "10.218.1.7", "fd12:3456:789a:1:1::7", "fd12:3456:789a:2::7", "192.168.0.7"} {
+		if IndexAus(n6, netip.MustParseAddr(a)) != 0 {
+			t.Fatal("kein Gerät erwartet:", a)
+		}
+	}
+	for _, u := range []string{"fc00::/48", "fd12:3456:789a:1::/48", "fd12::/32", "2001:db8::/48", "kaputt"} {
+		if _, err := (Konfig{ULA: u}).Netz6(); err == nil {
+			t.Fatal("ULA angenommen:", u)
+		}
+	}
+	u := NeuesULA()
+	if _, err := (Konfig{ULA: u}).Netz6(); err != nil || u == NeuesULA() {
+		t.Fatal(u, err)
+	}
+}
+
+func TestSchluessel(t *testing.T) {
+	pub := neuerPub(t)
+	if _, err := ParseSchluessel(pub); err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{"", "abc", strings.Repeat("A", 43) + "=", pub[:43] + "A", pub + " ", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+		// Punkte kleiner Ordnung (Curve25519)
+		"4Ot6fDtBuK4WVuP68Z/EatoJjeucMrH9hmIFFl9JuAA=", "X5yVvKNQjCSx0LFVnIPvWwREXMRYHI6G2CJO3dCfEVc="} {
+		if _, err := ParseSchluessel(s); err == nil {
+			t.Fatal("Schlüssel angenommen:", s)
+		}
+	}
+	dir := t.TempDir()
+	p1, err := ServerSchluessel(filepath.Join(dir, "k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p2, _ := ServerSchluessel(filepath.Join(dir, "k"))
+	if p1 != p2 {
+		t.Fatal("Serverschlüssel nicht stabil")
+	}
+}
+
+func TestNamen(t *testing.T) {
+	for _, ok := range []string{"Handy von Oma", "Laptop (Büro)", "Tablet_2", "Ömer's Phone"} {
+		if _, err := PruefeName(ok); err != nil {
+			t.Fatal(ok, err)
+		}
+	}
+	for _, bad := range []string{"", "   ", "a\nb", "x;rm -rf /", "../etc", strings.Repeat("a", 41), "a\x00", "<script>"} {
+		if _, err := PruefeName(bad); err == nil {
+			t.Fatal("Name angenommen:", bad)
+		}
+	}
+}
+
+func TestKonfigText(t *testing.T) {
+	k := Konfig{Domain: "familie.test", ULA: "fd12:3456:789a::/48"}
+	txt, err := KonfigText(k, "SERVERPUB", "Handy", 5, time.Date(2026, 12, 3, 23, 30, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{"PrivateKey = " + Platzhalter, "Address = 10.218.0.5/32, fd12:3456:789a:1::5/128",
+		"DNS = 10.218.0.1, fd12:3456:789a:1::1", "AllowedIPs = 0.0.0.0/0, ::/0", "Endpoint = vpn.familie.test:51820",
+		"PublicKey = SERVERPUB", "04.12.2026"} {
+		if !strings.Contains(txt, s) {
+			t.Fatalf("%q fehlt in\n%s", s, txt)
+		}
+	}
+	if Dateiname("0123456789abcdef") != "wolke-012345.conf" || len(strings.TrimSuffix(Dateiname("0123456789abcdef"), ".conf")) > 15 {
+		t.Fatal(Dateiname("0123456789abcdef"))
+	}
+}
+
+func TestDelta(t *testing.T) {
+	cases := []struct {
+		vor, jetzt uint64
+		abstand    time.Duration
+		d          uint64
+		u          bool
+	}{
+		{100, 300, time.Minute, 200, false},
+		{300, 100, time.Minute, 100, true},      // Zählerreset
+		{100, 300, 10 * time.Minute, 200, true}, // Lücke
+		{0, 1 << 60, time.Minute, 0, true},      // unplausibel
+		{0, 70_000_000_000, time.Minute, 70_000_000_000, false},
+	}
+	for _, c := range cases {
+		d, u := Delta(c.vor, c.jetzt, c.abstand)
+		if d != c.d || u != c.u {
+			t.Fatalf("%+v: %d %v", c, d, u)
+		}
+	}
+}
+
+func TestParseDump(t *testing.T) {
+	_, p, err := ParseDump([]byte("PRIV\tPUB\t51820\toff\nK1\t(none)\t198.51.100.20:5555\t10.218.0.2/32,fd12::2/128\t1700000000\t10\t20\toff\nK2\t(none)\t(none)\t(none)\t0\t0\t0\toff\n"))
+	if err != nil || len(p) != 2 || p["K1"].RX != 10 || p["K1"].TX != 20 || len(p["K1"].AllowedIPs) != 2 || p["K2"].AllowedIPs != nil {
+		t.Fatal(p, err)
+	}
+	for _, bad := range []string{"", "a\tb\n", "PRIV\tPUB\tx\toff\n", "PRIV\tPUB\t1\toff\nK\t1\n", "PRIV\tPUB\t1\toff\nK\t(none)\t(none)\t(none)\tx\t0\t0\toff\n"} {
+		if _, _, err := ParseDump([]byte(bad)); err == nil {
+			t.Fatal("angenommen:", bad)
+		}
+	}
+}
+
+func TestAnlegenAbgleichWiderruf(t *testing.T) {
+	d, fs, now := testDienst(t)
+	pub := neuerPub(t)
+	a, m := rufe(t, d, "anlegen", map[string]any{"name": "Handy", "public_key": pub, "ablauf": 0})
+	if !a.OK {
+		t.Fatal(a)
+	}
+	if !strings.Contains(m["konfig"].(string), "10.218.0.2/32") || m["dateiname"] == "" {
+		t.Fatal(m)
+	}
+	if _, ok := fs.peers[pub]; !ok || len(fs.v4) != 1 || fs.v4[0].String() != "10.218.0.2" || fs.v6[0].String() != "fd12:3456:789a:1::2" {
+		t.Fatal(fs.peers, fs.v4, fs.v6)
+	}
+	// Doppelter Schlüssel, Serverschlüssel, kaputte Eingaben.
+	if a, _ := rufe(t, d, "anlegen", map[string]any{"name": "B", "public_key": pub, "ablauf": 0}); a.Code != "VPN_SCHLUESSEL_VERGEBEN" {
+		t.Fatal(a)
+	}
+	if a, _ := rufe(t, d, "anlegen", map[string]any{"name": "B", "public_key": d.serverPub, "ablauf": 0}); a.Code != "VPN_EINGABE" {
+		t.Fatal(a)
+	}
+	if a, _ := rufe(t, d, "anlegen", map[string]any{"name": "B", "public_key": neuerPub(t), "ablauf": now.Unix() - 1}); a.Code != "VPN_EINGABE" {
+		t.Fatal(a)
+	}
+	if a, _ := rufe(t, d, "anlegen", map[string]any{"name": "B", "public_key": neuerPub(t), "ablauf": 0, "extra": 1}); a.Code != lokalrpc.CodeUngueltig {
+		t.Fatal(a)
+	}
+	// Ablauf: Gerät B läuft in 30 Sekunden ab.
+	pubB := neuerPub(t)
+	a, m = rufe(t, d, "anlegen", map[string]any{"name": "B", "public_key": pubB, "ablauf": now.Unix() + 30})
+	if !a.OK {
+		t.Fatal(a)
+	}
+	idB := m["geraet"].(map[string]any)["id"].(string)
+	*now = now.Add(31 * time.Second)
+	fs.log = nil
+	if err := d.Abgleichen(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := fs.peers[pubB]; ok || len(fs.v4) != 1 {
+		t.Fatal("abgelaufenes Gerät noch eingetragen")
+	}
+	if strings.Join(fs.log, ",") != "sets,entfernen,trennen" {
+		t.Fatal("Reihenfolge:", fs.log)
+	}
+	if len(fs.getrennt) != 2 || fs.getrennt[0].String() != "10.218.0.3" && fs.getrennt[1].String() != "10.218.0.3" {
+		t.Fatal(fs.getrennt)
+	}
+	// Verlängern bringt es zurück.
+	if a, _ := rufe(t, d, "ablauf", map[string]any{"id": idB, "ablauf": 0}); !a.OK {
+		t.Fatal(a)
+	}
+	if _, ok := fs.peers[pubB]; !ok {
+		t.Fatal("verlängertes Gerät fehlt")
+	}
+	// Widerruf wirkt sofort.
+	if a, _ := rufe(t, d, "widerrufen", map[string]any{"id": idB}); !a.OK {
+		t.Fatal(a)
+	}
+	if _, ok := fs.peers[pubB]; ok {
+		t.Fatal("widerrufenes Gerät eingetragen")
+	}
+	if a, _ := rufe(t, d, "ablauf", map[string]any{"id": idB, "ablauf": 0}); a.Code != "VPN_EINGABE" {
+		t.Fatal("widerrufenes Gerät verlängert", a)
+	}
+	// Löschen: Adresse in Quarantäne, neues Gerät bekommt eine andere.
+	if a, _ := rufe(t, d, "loeschen", map[string]any{"id": idB}); !a.OK {
+		t.Fatal(a)
+	}
+	_, m = rufe(t, d, "anlegen", map[string]any{"name": "C", "public_key": neuerPub(t), "ablauf": 0})
+	if ad := m["geraet"].(map[string]any)["adressen"].([]any)[0]; ad != "10.218.0.4" {
+		t.Fatal("Adresse aus Quarantäne vergeben:", ad)
+	}
+	// DNS-Bereinigung und Ablauf der Quarantäne geben sie wieder frei.
+	var entfernt []netip.Addr
+	d.DNSZaehlerEntfernen = func(_ context.Context, a []netip.Addr) error { entfernt = append(entfernt, a...); return nil }
+	d.dnsBereinigen(context.Background())
+	if len(entfernt) != 2 || entfernt[0].String() != "10.218.0.3" {
+		t.Fatal(entfernt)
+	}
+	*now = now.Add(11 * time.Minute)
+	_, m = rufe(t, d, "anlegen", map[string]any{"name": "D", "public_key": neuerPub(t), "ablauf": 0})
+	if ad := m["geraet"].(map[string]any)["adressen"].([]any)[0]; ad != "10.218.0.3" {
+		t.Fatal("freie Adresse nicht wiederverwendet:", ad)
+	}
+	// Unbekannte ID, fremder Aufrufer.
+	if a, _ := rufe(t, d, "widerrufen", map[string]any{"id": "0000000000000000"}); a.Code != "VPN_GERAET_UNBEKANNT" {
+		t.Fatal(a)
+	}
+	req, _ := json.Marshal(lokalrpc.Anfrage{V: 1, Op: "geraete", Args: json.RawMessage(`{}`)})
+	if a := lokalrpc.Verteile(context.Background(), d.Ops(), "fw-admin", req); a.Code != lokalrpc.CodeVerboten {
+		t.Fatal(a)
+	}
+}
+
+func TestBudget(t *testing.T) {
+	d, _, now := testDienst(t)
+	var letzte string
+	for i := 0; i < MaxGeraete; i++ {
+		a, m := rufe(t, d, "anlegen", map[string]any{"name": fmt.Sprint("G", i), "public_key": neuerPub(t), "ablauf": now.Unix() + 60})
+		if !a.OK {
+			t.Fatal(i, a)
+		}
+		letzte = m["geraet"].(map[string]any)["id"].(string)
+	}
+	if a, _ := rufe(t, d, "anlegen", map[string]any{"name": "zu viel", "public_key": neuerPub(t), "ablauf": 0}); a.Code != "VPN_GERAETE_VOLL" {
+		t.Fatal(a)
+	}
+	*now = now.Add(2 * time.Minute)
+	// Alle abgelaufen: ein neues Gerät passt, das Verlängern eines alten
+	// danach nur, solange das Budget reicht.
+	if a, _ := rufe(t, d, "anlegen", map[string]any{"name": "neu", "public_key": neuerPub(t), "ablauf": 0}); !a.OK {
+		t.Fatal(a)
+	}
+	if a, _ := rufe(t, d, "ablauf", map[string]any{"id": letzte, "ablauf": 0}); !a.OK {
+		t.Fatal(a)
+	}
+}
+
+func TestMessung(t *testing.T) {
+	d, fs, now := testDienst(t)
+	ctx := context.Background()
+	pub := neuerPub(t)
+	_, m := rufe(t, d, "anlegen", map[string]any{"name": "Handy", "public_key": pub, "ablauf": 0})
+	id := m["geraet"].(map[string]any)["id"].(string)
+	setze := func(rx, tx uint64, hs int64) {
+		p := fs.peers[pub]
+		p.RX, p.TX, p.Handshake = rx, tx, hs
+		fs.peers[pub] = p
+	}
+	setze(1000, 2000, now.Unix()-5)
+	if err := d.Messen(ctx); err != nil {
+		t.Fatal(err)
+	}
+	*now = now.Add(time.Minute)
+	setze(1500, 2600, now.Unix()-3)
+	d.Messen(ctx)
+	v, _ := d.S.Verkehr(ctx, id)
+	letzte := v[len(v)-1]
+	if len(v) != Stunden || letzte.RX != 1500 || letzte.TX != 2600 || letzte.Ungefaehr || !letzte.Messung {
+		t.Fatal(letzte)
+	}
+	g, _ := d.S.Geraet(ctx, id)
+	if g.Handshake != now.Unix()-3 {
+		t.Fatal(g.Handshake)
+	}
+	// Neustart der Schnittstelle: Zähler fallen auf null zurück.
+	*now = now.Add(time.Hour)
+	d.S.NeueSchnittstelle(ctx)
+	setze(10, 20, now.Unix())
+	d.Messen(ctx)
+	v, _ = d.S.Verkehr(ctx, id)
+	letzte = v[len(v)-1]
+	if letzte.RX != 10 || letzte.TX != 20 || !letzte.Ungefaehr {
+		t.Fatal("nach Reset:", letzte)
+	}
+	if v[len(v)-2].RX != 1500 {
+		t.Fatal(v[len(v)-2])
+	}
+	// Lücke von zehn Minuten.
+	*now = now.Add(10 * time.Minute)
+	setze(30, 40, now.Unix())
+	d.Messen(ctx)
+	// Aufbewahrung: nach 336 Stunden ist die erste Stunde weg.
+	*now = now.Add(Stunden * time.Hour)
+	setze(30, 40, now.Unix())
+	d.Messen(ctx)
+	var n int
+	d.S.DB.QueryRow(`SELECT count(*) FROM traffic_hour WHERE hour_utc < ?`, Stunde(*now)-Stunden+1).Scan(&n)
+	if n != 0 {
+		t.Fatal("alte Stunden nicht entfernt:", n)
+	}
+	// D4: keine neue Persistenz.
+	d.PlatteKritisch = func() bool { return true }
+	*now = now.Add(time.Minute)
+	setze(1e6, 1e6, now.Unix())
+	d.Messen(ctx)
+	v, _ = d.S.Verkehr(ctx, id)
+	if v[len(v)-1].RX > 1e5 {
+		t.Fatal("bei D4 gespeichert")
+	}
+	// Löschen entfernt die Statistik.
+	d.S.Loeschen(ctx, id)
+	d.S.DB.QueryRow(`SELECT count(*) FROM traffic_hour`).Scan(&n)
+	if n != 0 {
+		t.Fatal("Statistik nach Löschen vorhanden")
+	}
+}
+
+func TestSetsText(t *testing.T) {
+	s := SetsText(Sets{V4: []netip.Addr{netip.MustParseAddr("10.218.0.2")}, Frei6: []netip.Addr{netip.MustParseAddr("fd00::2")}})
+	want := "flush set inet familienwoelkchen vpn_peer4\nflush set inet familienwoelkchen vpn_peer6\n" +
+		"flush set inet familienwoelkchen vpn_torrent_frei4\nflush set inet familienwoelkchen vpn_torrent_frei6\n" +
+		"add element inet familienwoelkchen vpn_peer4 { 10.218.0.2 }\nadd element inet familienwoelkchen vpn_torrent_frei6 { fd00::2 }\n"
+	if s != want {
+		t.Fatalf("%q", s)
+	}
+}

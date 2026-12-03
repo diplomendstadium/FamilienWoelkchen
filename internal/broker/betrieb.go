@@ -50,6 +50,7 @@ var unitParam = map[string]string{
 	"familienwoelkchen-verwaltung@admin.service": "verwaltung-admin", "familienwoelkchen-verwaltung@mail.service": "verwaltung-mail",
 	"familienwoelkchen-verwaltung@vpn.service": "verwaltung-vpn", "familienwoelkchen-monitor.service": "monitor",
 	"familienwoelkchen-protokoll.service": "protokoll",
+	"familienwoelkchen-vpn.service":       "tunnel", "familienwoelkchen-dns.service": "dns",
 }
 
 func unitState(ctx context.Context, u string) string {
@@ -163,6 +164,7 @@ func plattePruefen(ctx context.Context) (map[string]any, error) {
 // (S5); Mail folgt mit S8. Jobs mit Platzbedarf prüfen die Stufe selbst
 // und reservieren (platte.Reservierungen).
 func anwenden(ctx context.Context, alt, neu platte.Stufe) {
+	stufeVeroeffentlichen(neu)
 	ncAnwenden(ctx, alt, neu)
 	epAnwenden(ctx, alt, neu)
 }
@@ -444,7 +446,7 @@ func init() {
 			},
 		},
 		"ereignis.behoben": {
-			allowed: []string{"root", "fw-admin"},
+			allowed: []string{"root", "fw-admin", "fw-wg", "fw-dns"},
 			run: func(ctx context.Context, raw json.RawMessage) (any, error) {
 				var a struct {
 					Code       string `json:"code"`
@@ -457,6 +459,9 @@ func init() {
 				code, comp, param := ereignis.NormalizeParam(a.Code, a.Komponente, a.Param)
 				if code != a.Code || comp != a.Komponente || param != a.Param {
 					return nil, errors.New("strictjson: Ereignis unbekannt")
+				}
+				if c := callerFrom(ctx); eigeneKomponente[c] && comp != callerComponent[c] {
+					return nil, errForbidden
 				}
 				st, err := events()
 				if err != nil {

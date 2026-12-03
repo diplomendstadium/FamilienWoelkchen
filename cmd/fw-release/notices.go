@@ -73,7 +73,9 @@ func makeNotices(srcDir, bin string, licenses map[string]string) ([]byte, error)
 	}
 	var b bytes.Buffer
 	b.WriteString("FamilienWölkchen – Lizenztexte und Hinweise der einkompilierten Fremdbestandteile\n")
-	b.WriteString("Der eigene Code steht unter der MIT-Lizenz (Datei LICENSE).\n")
+	b.WriteString("Der eigene Code steht unter der MIT-Lizenz (Datei LICENSE). Das Programm enthält AdGuard urlfilter\n")
+	b.WriteString("(GPL-3.0) und wird deshalb als Ganzes unter der GNU General Public License Version 3 weitergegeben;\n")
+	b.WriteString("deren Text steht unten im Abschnitt zu github.com/AdguardTeam/urlfilter (SPEC.md 5.4).\n")
 	section := func(title, dir string, files []string) error {
 		fmt.Fprintf(&b, "\n%s\n%s\n", strings.Repeat("=", 78), title)
 		for _, f := range files {

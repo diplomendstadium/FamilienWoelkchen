@@ -555,8 +555,10 @@ func makeSBOM(bin string, v version.Version, commit string, t time.Time, gover s
 			"tools":     map[string]any{"components": []map[string]string{{"type": "application", "name": "go", "version": gover}}},
 			"component": map[string]any{
 				"type": "application", "bom-ref": "familienwoelkchen", "name": "familienwoelkchen", "version": v.String(),
-				"purl":       "pkg:github/diplomendstadium/FamilienWoelkchen@" + v.String(),
-				"licenses":   mkLic("MIT"),
+				"purl": "pkg:github/diplomendstadium/FamilienWoelkchen@" + v.String(),
+				// Eigener Code MIT; das Programm enthält AdGuard urlfilter
+				// (GPL-3.0) und steht als Ganzes unter GPL-3.0 (SPEC.md 5.4).
+				"licenses":   mkLic("GPL-3.0-only"),
 				"properties": []map[string]string{{"name": "familienwoelkchen:source_commit", "value": commit}},
 			},
 		},

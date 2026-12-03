@@ -31,7 +31,10 @@ const (
 // systemd-Timer sie zurück, auch wenn der Installer oder die Sitzung abbricht.
 // netzAenderung meldet, ob stepNetwork Firewall oder SSH ändern würde.
 func (in *installer) netzAenderung(ctx context.Context) (bool, error) {
-	data := map[string]any{"SSHPort": in.st.Inputs.SSHPort, "IPv6": in.st.Inputs.UseIPv6}
+	data, err := in.netzDaten()
+	if err != nil {
+		return true, err
+	}
 	nft, err := render("nftables.conf.tmpl", data)
 	if err != nil {
 		return true, err
@@ -46,7 +49,10 @@ func (in *installer) netzAenderung(ctx context.Context) (bool, error) {
 }
 
 func (in *installer) stepNetwork(ctx context.Context) error {
-	data := map[string]any{"SSHPort": in.st.Inputs.SSHPort, "IPv6": in.st.Inputs.UseIPv6}
+	data, err := in.netzDaten()
+	if err != nil {
+		return err
+	}
 	nft, err := render("nftables.conf.tmpl", data)
 	if err != nil {
 		return err

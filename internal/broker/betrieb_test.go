@@ -15,6 +15,7 @@ import (
 
 func betriebUmgebung(t *testing.T) *time.Time {
 	EventPath = t.TempDir() + "/betrieb.db"
+	StufePfad = t.TempDir() + "/plattenstufe"
 	InstallState = t.TempDir() + "/installation.json"
 	os.WriteFile(InstallState, []byte(`{"phase":"fertig","eingaben":{"domain":"familie.test"}}`), 0o600)
 	now := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)

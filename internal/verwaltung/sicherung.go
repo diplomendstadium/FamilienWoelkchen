@@ -84,6 +84,7 @@ func (s *Server) sicherungDaten(ctx context.Context) (sicherungDaten, int) {
 		Job               *job.Job           `json:"job"`
 		Nextcloud         bool               `json:"nextcloud"`
 		NextcloudInst     bool               `json:"nextcloud_installiert"`
+		Weitere           []string           `json:"weitere"`
 	}
 	if json.Unmarshal(b, &roh) != nil {
 		d.BrokerFehler = true
@@ -98,6 +99,7 @@ func (s *Server) sicherungDaten(ctx context.Context) (sicherungDaten, int) {
 	} else if d.NextcloudVorhanden {
 		d.Ausschluesse = append(d.Ausschluesse, sicherung.AusschlussNextcloudAbgewaehlt)
 	}
+	d.Komponenten = append(d.Komponenten, roh.Weitere...)
 	d.LetztesVoll = "noch keines"
 	if roh.LetztesVoll > 0 {
 		d.LetztesVoll = datum(roh.LetztesVoll)

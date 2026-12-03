@@ -1,0 +1,550 @@
+package dnsfilter
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/AdguardTeam/dnsproxy/proxy"
+	"github.com/AdguardTeam/dnsproxy/upstream"
+	"github.com/miekg/dns"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/sqlitex"
+)
+
+func TestNormalisieren(t *testing.T) {
+	liste := strings.Join([]string{
+		"# Kommentar",
+		"! Adblock-Kommentar",
+		"[Adblock Plus 2.0]",
+		"0.0.0.0 ads.example.com",
+		"127.0.0.1 localhost",
+		"0.0.0.0 0.0.0.0",
+		"::1 ip6-localhost",
+		"192.0.2.7 umleitung.example.com",
+		"||tracker.example.net^",
+		"||Gross.Example.ORG^",
+		"|nur.example.org^",
+		"@@||ok.ads.example.com^",
+		"||wichtig.example.com^$important",
+		"||dritt.example.com^$third-party",
+		"example.com##.banner",
+		"/^werbung[0-9]+\\./",
+		"||umschreiben.example.com^$dnsrewrite=1.2.3.4",
+		"||doppelt.example.net^",
+		"||doppelt.example.net^",
+		"||x.doppelt.example.net^",
+	}, "\n")
+	r, err := Normalisieren([]byte(liste))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]string{
+		"sub":   {"doppelt.example.net", "gross.example.org", "tracker.example.net", "wichtig.example.com"},
+		"exakt": {"ads.example.com", "nur.example.org"},
+		"aus":   {"ok.ads.example.com"},
+	}
+	got := map[string][]string{"sub": r.Sub, "exakt": r.Exakt, "aus": r.Ausnahme}
+	for k, w := range want {
+		if strings.Join(got[k], ",") != strings.Join(w, ",") {
+			t.Errorf("%s = %v, erwartet %v", k, got[k], w)
+		}
+	}
+	if r.Verworfen < 6 {
+		t.Errorf("verworfen = %d, erwartet mindestens 6", r.Verworfen)
+	}
+	r2, err := LiesText(r.Text())
+	if err != nil || r2.Anzahl() != r.Anzahl() {
+		t.Fatalf("Rundreise: %v %d/%d", err, r2.Anzahl(), r.Anzahl())
+	}
+	if _, err := LiesText([]byte("||ok.example^\nkaputt\n")); err == nil {
+		t.Error("beschädigte gespeicherte Liste angenommen")
+	}
+	if _, err := Normalisieren([]byte("a\x00b")); !errors.Is(err, ErrKeinText) {
+		t.Errorf("Binärdaten: %v", err)
+	}
+}
+
+func TestTabelle(t *testing.T) {
+	a, _ := Normalisieren([]byte("||werbung.example^\n|genau.example.org^\n@@||frei.werbung.example^\n||tief.werbung.example^\n"))
+	b, _ := Normalisieren([]byte("0.0.0.0 x.werbung.example\n0.0.0.0 andere.example.net\n"))
+	tab := Kombinieren([]*Regelsatz{a, b})
+	// tief.werbung.example und x.werbung.example sind durch die Elternsperre abgedeckt.
+	if tab.Anzahl() != 4 {
+		t.Errorf("Anzahl = %d, erwartet 4", tab.Anzahl())
+	}
+	for name, gesperrt := range map[string]bool{
+		"werbung.example.":           true,
+		"a.b.WERBUNG.example":        true,
+		"frei.werbung.example.":      false,
+		"unter.frei.werbung.example": false,
+		"genau.example.org":          true,
+		"sub.genau.example.org":      false,
+		"andere.example.net":         true,
+		"example.net":                false,
+		"nichtwerbung.example":       false,
+	} {
+		if tab.Gesperrt(name) != gesperrt {
+			t.Errorf("Gesperrt(%q) = %v", name, !gesperrt)
+		}
+	}
+	if LeereTabelle.Gesperrt("werbung.example") {
+		t.Error("leere Tabelle sperrt")
+	}
+}
+
+func TestPruefeURL(t *testing.T) {
+	for _, u := range []string{
+		"https://example.com/liste.txt", "https://example.com:443/x", "https://93.184.215.14/x",
+	} {
+		if _, err := PruefeURL(u); err != nil {
+			t.Errorf("%s abgelehnt: %v", u, err)
+		}
+	}
+	for _, u := range []string{
+		"http://example.com/x", "https://user@example.com/x", "https://example.com/x#a", "https://example.com:8443/x",
+		"https://localhost/x", "https://router/x", "https://nas.local/x", "https://x.home.arpa/x", "https://10.0.0.1/x",
+		"https://[::1]/x", "https://169.254.169.254/latest", "https://[fd00:ec2::254]/x", "https://100.64.1.1/x",
+		"https://[::ffff:127.0.0.1]/x", "file:///etc/passwd", "https://example.com/a b", "https://ex\\ample.com/",
+	} {
+		if _, err := PruefeURL(u); err == nil {
+			t.Errorf("%s angenommen", u)
+		}
+	}
+	r := Resolver{Rang: 1, URL: "https://dns.example.net/dns-query", Bootstrap: adressen("9.9.9.9")}
+	if err := PruefeResolver(r); err != nil {
+		t.Error(err)
+	}
+	for _, f := range []func(*Resolver){
+		func(r *Resolver) { r.Rang = 4 },
+		func(r *Resolver) { r.URL = "https://9.9.9.9/dns-query" },
+		func(r *Resolver) { r.URL = "https://dns.example.net/" },
+		func(r *Resolver) { r.Bootstrap = adressen("192.168.1.1") },
+		func(r *Resolver) { r.Bootstrap = nil },
+	} {
+		x := r
+		f(&x)
+		if PruefeResolver(x) == nil {
+			t.Errorf("Resolver %+v angenommen", x)
+		}
+	}
+}
+
+func TestAbrufKontrolle(t *testing.T) {
+	a, err := NeuerAbrufer(nil, adressen("203.0.113.9"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for adr, ok := range map[string]bool{
+		"93.184.215.14:443": true, "[2606:4700::1]:443": true,
+		"93.184.215.14:80": false, "10.1.2.3:443": false, "127.0.0.1:443": false, "[::1]:443": false,
+		"169.254.169.254:443": false, "[fe80::1]:443": false, "203.0.113.9:443": false, "[::ffff:10.0.0.1]:443": false,
+	} {
+		if err := a.kontrolle("tcp", adr, nil); (err == nil) != ok {
+			t.Errorf("kontrolle(%s) = %v", adr, err)
+		}
+	}
+}
+
+// testUp ist ein steuerbarer Upstream.
+type testUp struct {
+	mu     sync.Mutex
+	fehler bool
+	n      int
+}
+
+func (u *testUp) Exchange(_ context.Context, m *dns.Msg) (*dns.Msg, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.n++
+	if u.fehler {
+		return nil, errors.New("nicht erreichbar")
+	}
+	r := new(dns.Msg).SetReply(m)
+	r.Answer = append(r.Answer, &dns.A{Hdr: dns.RR_Header{Name: m.Question[0].Name, Rrtype: dns.TypeA, Class: dns.ClassINET, Ttl: 300},
+		A: netip.MustParseAddr("192.0.2.1").AsSlice()})
+	return r, nil
+}
+func (u *testUp) Address() string { return "test" }
+func (u *testUp) Close() error    { return nil }
+func (u *testUp) setze(f bool)    { u.mu.Lock(); u.fehler = f; u.mu.Unlock() }
+func (u *testUp) zahl() int       { u.mu.Lock(); defer u.mu.Unlock(); return u.n }
+
+type uhr struct {
+	mu sync.Mutex
+	t  time.Time
+}
+
+func (u *uhr) Now() time.Time         { u.mu.Lock(); defer u.mu.Unlock(); return u.t }
+func (u *uhr) weiter(d time.Duration) { u.mu.Lock(); u.t = u.t.Add(d); u.mu.Unlock() }
+
+func frage(name string) *dns.Msg {
+	m := new(dns.Msg)
+	m.SetQuestion(dns.Fqdn(name), dns.TypeA)
+	return m
+}
+
+func TestKette(t *testing.T) {
+	u := &uhr{t: time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)}
+	ups := []*testUp{{}, {}, {}}
+	k := NeueKetteMit(Standardresolver, []upstream.Upstream{ups[0], ups[1], ups[2]}, u.Now)
+	ctx := context.Background()
+	if _, err := k.Exchange(ctx, frage("a.example")); err != nil || ups[0].zahl() != 1 || ups[1].zahl() != 0 {
+		t.Fatalf("Rang 1: %v", err)
+	}
+	ups[0].setze(true)
+	if _, err := k.Exchange(ctx, frage("b.example")); err != nil || ups[1].zahl() != 1 {
+		t.Fatalf("Rückfall auf Rang 2: %v", err)
+	}
+	// Während der Pause wird Rang 1 übersprungen.
+	k.Exchange(ctx, frage("c.example"))
+	if ups[0].zahl() != 2 || ups[1].zahl() != 2 {
+		t.Errorf("Pause: %d/%d", ups[0].zahl(), ups[1].zahl())
+	}
+	if z := k.Zustand(); z[0].Erreichbar || !z[1].Erreichbar {
+		t.Errorf("Zustand: %+v", z)
+	}
+	// Nach der Pause und Erholung kehrt der Verkehr zu Rang 1 zurück.
+	ups[0].setze(false)
+	u.weiter(Pause + time.Second)
+	k.Exchange(ctx, frage("d.example"))
+	if ups[0].zahl() != 3 || ups[1].zahl() != 2 || !k.Zustand()[0].Erreichbar {
+		t.Errorf("Rückkehr: %d/%d", ups[0].zahl(), ups[1].zahl())
+	}
+	// Notanker: Rang 1 und 2 aus.
+	ups[0].setze(true)
+	ups[1].setze(true)
+	if _, err := k.Exchange(ctx, frage("e.example")); err != nil || ups[2].zahl() != 1 || !k.NotankerAktiv() {
+		t.Fatalf("Notanker: %v", err)
+	}
+	u.weiter(NotankerFenster + time.Second)
+	if k.NotankerAktiv() {
+		t.Error("Notanker bleibt nach Fenster aktiv")
+	}
+	// Alle aus: Fehler; ausgefallene Ränge werden nicht dauerhaft übersprungen.
+	ups[2].setze(true)
+	if _, err := k.Exchange(ctx, frage("f.example")); err == nil {
+		t.Fatal("kein Fehler bei Totalausfall")
+	}
+	n0 := ups[0].zahl()
+	k.Exchange(ctx, frage("g.example"))
+	if ups[0].zahl() != n0+1 {
+		t.Error("bei Totalausfall wird Rang 1 übersprungen")
+	}
+	// Prüfung setzt Ausfallbeginn zurück.
+	for _, x := range ups {
+		x.setze(false)
+	}
+	k.Pruefen(ctx)
+	for _, z := range k.Zustand() {
+		if !z.Erreichbar || z.AusfallSeit != 0 || z.LetzterCheck == 0 {
+			t.Errorf("nach Prüfung: %+v", z)
+		}
+	}
+}
+
+func testSpeicher(t *testing.T, u *uhr) *Speicher {
+	t.Helper()
+	sp, err := OeffneSpeicher(filepath.Join(t.TempDir(), "dns.db"), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { sp.DB.Close() })
+	sp.Now = u.Now
+	return sp
+}
+
+func TestSpeicher(t *testing.T) {
+	u := &uhr{t: time.Date(2026, 12, 1, 12, 30, 0, 0, time.UTC)}
+	sp := testSpeicher(t, u)
+	ctx := context.Background()
+	if s, _ := sp.LiesStatistik(ctx); s.Gesamt24.Eingang != 0 {
+		t.Fatal("nicht leer")
+	}
+	if _, ok := (Summen{}).Sperrquote(); ok {
+		t.Error("Sperrquote ohne Daten")
+	}
+	if _, ok := (Summen{Eingang: 3, Gesperrt: 3}).Cachequote(); ok {
+		t.Error("Cachequote ohne erlaubte Anfragen")
+	}
+	if q, ok := (Summen{Eingang: 10, Gesperrt: 2, Cache: 4}).Cachequote(); !ok || q != 0.5 {
+		t.Errorf("Cachequote = %v", q)
+	}
+	a1, a2 := netip.MustParseAddr("10.218.0.2"), netip.MustParseAddr("fd12:3456:789a:1::3")
+	z := NeuerZaehler()
+	for _, e := range []Ereignis{Eingegangen, Gesperrt, Eingegangen, AusCache, Eingegangen, Weitergeleitet} {
+		z.Zaehle(a1, e)
+	}
+	z.Zaehle(a2, Eingegangen)
+	z.Zaehle(a2, Fehler)
+	z.Versuch(1, false)
+	z.Versuch(2, true)
+	if err := sp.Speichern(ctx, z); err != nil {
+		t.Fatal(err)
+	}
+	// Vor 20 Tagen: außerhalb des 14-Tage-Fensters, wird beim Speichern gelöscht.
+	sp.DB.Exec(`INSERT INTO dns_bucket (addr, hour_utc, eingang, gesperrt, cache, weitergeleitet, fehler) VALUES ('10.218.0.2', ?, 99, 0, 0, 0, 0)`, stunde(u.t)-20*24)
+	// Vor zwei Tagen: nur in 14 Tagen.
+	sp.DB.Exec(`INSERT INTO dns_bucket (addr, hour_utc, eingang, gesperrt, cache, weitergeleitet, fehler) VALUES ('10.218.0.2', ?, 5, 5, 0, 0, 0)`, stunde(u.t)-48)
+	z.Zaehle(a1, Eingegangen)
+	if err := sp.Speichern(ctx, z); err != nil {
+		t.Fatal(err)
+	}
+	s, err := sp.LiesStatistik(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g := s.Adresse24["10.218.0.2"]; g.Eingang != 4 || g.Gesperrt != 1 || g.Cache != 1 || g.Weitergeleitet != 1 {
+		t.Errorf("24 h: %+v", g)
+	}
+	if g := s.Adresse14["10.218.0.2"]; g.Eingang != 9 || g.Gesperrt != 6 {
+		t.Errorf("14 Tage: %+v", g)
+	}
+	if s.Gesamt24.Eingang != 5 || s.Gesamt24.Fehler != 1 || s.Versuche[1] != [2]int64{1, 0} || s.Versuche[2] != [2]int64{1, 1} {
+		t.Errorf("Gesamt: %+v %v", s.Gesamt24, s.Versuche)
+	}
+	if err := sp.AdressenEntfernen(ctx, []netip.Addr{a1}); err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := sp.LiesStatistik(ctx); len(s.Adresse14) != 1 {
+		t.Errorf("nach Entfernen: %v", s.Adresse14)
+	}
+	// Unsauberes Ende hinterlässt eine Lücke, sauberes nicht.
+	sp.StartVermerken(ctx)
+	sp.StartVermerken(ctx)
+	if s, _ := sp.LiesStatistik(ctx); len(s.Luecken) != 1 {
+		t.Errorf("Lücken = %v", s.Luecken)
+	}
+	sp.EndeVermerken(ctx)
+	sp.StartVermerken(ctx)
+	if s, _ := sp.LiesStatistik(ctx); len(s.Luecken) != 1 {
+		t.Errorf("Lücken nach sauberem Ende = %v", s.Luecken)
+	}
+}
+
+func TestPlausibel(t *testing.T) {
+	r := func(text string) *Regelsatz { x, _ := Normalisieren([]byte(text)); return x }
+	if k := Plausibel(r("# nur Kommentar\n"), 0); k != FehlerLeer {
+		t.Errorf("leer: %q", k)
+	}
+	if k := Plausibel(r("<html>\n<body>\n||a.example^\n</body>\n"), 0); k != FehlerUngueltig {
+		t.Errorf("HTML: %q", k)
+	}
+	if k := Plausibel(r("||a.example^\n"), 10); k != FehlerZuKlein {
+		t.Errorf("geschrumpft: %q", k)
+	}
+	if k := Plausibel(r("||a.example^\n||b.example^\n||c.example^\n"), 10); k != "" {
+		t.Errorf("plausibel: %q", k)
+	}
+}
+
+func TestNaechsterLauf(t *testing.T) {
+	for _, c := range []struct{ jetzt, erwartet string }{
+		{"2026-12-01T01:00:00Z", "2026-12-01T02:05:00Z"}, // 03:05 MEZ
+		{"2026-12-01T02:30:00Z", "2026-12-02T02:05:00Z"}, // schon vorbei
+		{"2026-07-01T00:30:00Z", "2026-07-01T01:05:00Z"}, // 03:05 MESZ
+		{"2026-03-29T00:30:00Z", "2026-03-29T01:05:00Z"}, // Tag der Umstellung
+	} {
+		j, _ := time.Parse(time.RFC3339, c.jetzt)
+		if g := naechsterLauf(j, 5*time.Minute).UTC().Format(time.RFC3339); g != c.erwartet {
+			t.Errorf("%s: %s, erwartet %s", c.jetzt, g, c.erwartet)
+		}
+	}
+}
+
+func testDienst(t *testing.T) (*Dienst, *testUp) {
+	t.Helper()
+	u := &uhr{t: time.Now()}
+	d := &Dienst{K: Konfig{ULA: "fd12:3456:789a::/48", FilterInitial: true}, Sp: testSpeicher(t, u), ListenDir: t.TempDir(), Now: u.Now,
+		Logf: func(string, ...any) {}}
+	if err := d.vorbelegen(); err != nil {
+		t.Fatal(err)
+	}
+	up := &testUp{}
+	k := NeueKetteMit(Standardresolver[:1], []upstream.Upstream{up}, u.Now)
+	k.Versuch = d.z.Versuch
+	d.kette.Store(k)
+	return d, up
+}
+
+func TestHandler(t *testing.T) {
+	d, up := testDienst(t)
+	ctx := context.Background()
+	os.WriteFile(d.listenDatei("L1"), []byte("||werbung.example^\n"), 0o640)
+	if err := d.Neuaufbau(ctx); err != nil {
+		t.Fatal(err)
+	}
+	px, err := proxy.New(&proxy.Config{
+		UpstreamConfig: &proxy.UpstreamConfig{Upstreams: []upstream.Upstream{wechsel{d}}},
+		CacheEnabled:   true, CacheSizeBytes: CacheBytes, RefuseAny: true,
+		Logger: slog.New(slog.DiscardHandler),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	geraet := netip.MustParseAddrPort("10.218.0.2:40000")
+	geraet6 := netip.MustParseAddrPort("[fd12:3456:789a:1::2]:40000")
+	anfrage := func(von netip.AddrPort, name string) *dns.Msg {
+		dctx := &proxy.DNSContext{Proto: proxy.ProtoUDP, Req: frage(name), Addr: von}
+		if err := d.Handler(ctx, px, dctx); err != nil {
+			t.Fatal(err)
+		}
+		return dctx.Res
+	}
+	// Kein offener Resolver: fremde und gefälschte Quellen erhalten REFUSED.
+	for _, von := range []string{"198.51.100.7:5353", "10.218.1.5:53", "10.218.0.1:53", "[fd12:3456:789a::1]:53", "[2001:db8::1]:53"} {
+		if r := anfrage(netip.MustParseAddrPort(von), "example.org"); r.Rcode != dns.RcodeRefused {
+			t.Errorf("%s: %s", von, dns.RcodeToString[r.Rcode])
+		}
+	}
+	if up.zahl() != 0 {
+		t.Error("fremde Quelle hat den Upstream erreicht")
+	}
+	if r := anfrage(geraet, "ads.werbung.example"); r.Rcode != dns.RcodeNameError {
+		t.Errorf("Sperre: %s", dns.RcodeToString[r.Rcode])
+	}
+	if r := anfrage(geraet, "example.org"); r.Rcode != dns.RcodeSuccess || len(r.Answer) != 1 {
+		t.Errorf("weitergeleitet: %v", r)
+	}
+	if r := anfrage(geraet6, "example.org"); r.Rcode != dns.RcodeSuccess || up.zahl() != 1 {
+		t.Errorf("Cache: %v, Upstream %d", r, up.zahl())
+	}
+	up.setze(true)
+	if r := anfrage(geraet, "neu.example.org"); r.Rcode != dns.RcodeServerFailure {
+		t.Errorf("Ausfall: %s", dns.RcodeToString[r.Rcode])
+	}
+	// Eine zuvor gecachte, jetzt gesperrte Antwort wird nicht ausgeliefert.
+	os.WriteFile(d.listenDatei("L1"), []byte("||werbung.example^\n||example.org^\n"), 0o640)
+	d.Neuaufbau(ctx)
+	if r := anfrage(geraet, "example.org"); r.Rcode != dns.RcodeNameError {
+		t.Errorf("Sperre vor Cache: %s", dns.RcodeToString[r.Rcode])
+	}
+	if err := d.Sp.Speichern(ctx, d.z); err != nil {
+		t.Fatal(err)
+	}
+	s, _ := d.Sp.LiesStatistik(ctx)
+	g, g6 := s.Adresse24["10.218.0.2"], s.Adresse24["fd12:3456:789a:1::2"]
+	if g.Eingang != 4 || g.Gesperrt != 2 || g.Weitergeleitet != 1 || g.Fehler != 1 || g6.Cache != 1 {
+		t.Errorf("Zähler: %+v / %+v", g, g6)
+	}
+	if len(s.Adresse24) != 2 {
+		t.Errorf("fremde Quellen gezählt: %v", s.Adresse24)
+	}
+	// Eigene Freigabe geht der Listensperre vor.
+	namen, err := PruefeFreigaben([]string{" *.Werbung.Example. ", "", "werbung.example"})
+	if err != nil || len(namen) != 1 {
+		t.Fatalf("Freigaben: %v %v", namen, err)
+	}
+	if _, err := PruefeFreigaben([]string{"kein name"}); err == nil {
+		t.Error("ungültige Freigabe angenommen")
+	}
+	d.Sp.SetzeEinstellung(ctx, "freigaben", namen[0])
+	d.Neuaufbau(ctx)
+	up.setze(false)
+	if r := anfrage(geraet, "ads.werbung.example"); r.Rcode != dns.RcodeSuccess {
+		t.Errorf("Freigabe: %s", dns.RcodeToString[r.Rcode])
+	}
+	d.Sp.SetzeEinstellung(ctx, "freigaben", "")
+	// Abgewählte Filterlisten: nichts wird gesperrt.
+	d.Sp.SetzeEinstellung(ctx, "filter_aktiv", "0")
+	d.Neuaufbau(ctx)
+	up.setze(false)
+	if r := anfrage(geraet, "ads.werbung.example"); r.Rcode != dns.RcodeSuccess {
+		t.Errorf("abgewählt: %s", dns.RcodeToString[r.Rcode])
+	}
+}
+
+func TestListeBehaeltAltstand(t *testing.T) {
+	d, _ := testDienst(t)
+	ctx := context.Background()
+	var gemeldet []string
+	d.Melde = func(c, p string) { gemeldet = append(gemeldet, c+"/"+p) }
+	// Bisher: 100 gültige Einträge.
+	var b strings.Builder
+	for i := range 100 {
+		b.WriteString("||n" + string(rune('a'+i%26)) + strings.Repeat("x", i/26) + ".example^\n")
+	}
+	alt := []byte(b.String())
+	os.WriteFile(d.listenDatei("L2"), alt, 0o640)
+	d.Sp.SetzeStand(ctx, "L2", Stand{LetzterErfolg: d.Now().Add(-time.Hour).Unix(), Eintraege: 100})
+	// Ein leerer Download (Abrufer kann im Test nicht ins Netz) wird über
+	// Plausibel geprüft; hier direkt der Pfad ohne Netz:
+	r, _ := Normalisieren([]byte("<html>Fehlerseite</html>\n"))
+	if Plausibel(r, 100) == "" {
+		t.Fatal("Fehlerseite plausibel")
+	}
+	if got, _ := os.ReadFile(d.listenDatei("L2")); string(got) != string(alt) {
+		t.Error("Altstand verändert")
+	}
+	// Abruffehler bei frischem Erfolg: kein Ereignis; nach 48 h: Ereignis.
+	a, _ := NeuerAbrufer(nil, nil)
+	d.Abrufer = a
+	q := Quelle{ID: "L2", URL: "https://127.0.0.1/liste.txt", Aktiv: true}
+	d.aktualisiereListe(ctx, q, new(atomic.Int64))
+	if len(gemeldet) != 0 {
+		t.Errorf("zu früh gemeldet: %v", gemeldet)
+	}
+	st, _ := d.Sp.Stand(ctx, "L2")
+	if st.Fehler == "" || st.Eintraege != 100 {
+		t.Errorf("Stand: %+v", st)
+	}
+	d.Sp.SetzeStand(ctx, "L2", Stand{LetzterErfolg: d.Now().Add(-49 * time.Hour).Unix(), Eintraege: 100})
+	d.aktualisiereListe(ctx, q, new(atomic.Int64))
+	d.aktualisiereListe(ctx, q, new(atomic.Int64))
+	if strings.Join(gemeldet, ",") != "DNS_LISTE_FEHLER/L2" {
+		t.Errorf("gemeldet: %v", gemeldet)
+	}
+	if got, _ := os.ReadFile(d.listenDatei("L2")); string(got) != string(alt) {
+		t.Error("Altstand nach Fehler verändert")
+	}
+}
+
+func TestSicherungRundweg(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	sp, err := OeffneSpeicher(filepath.Join(dir, "dns.db"), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sp.SetzeEinstellung(ctx, "freigaben", "beispiel.de")
+	sp.DB.Close()
+	a := Adapter{Datenbank: filepath.Join(dir, "dns.db"), OhneDienst: true}
+	ds, err := a.Sichern(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inhalt := map[string][]byte{ds[0].Name: ds[0].Daten}
+	k := sicherung.Komponente{Name: "dns", Schema: 1}
+	if err := a.Pruefen(k, inhalt); err != nil {
+		t.Fatal(err)
+	}
+	// Fremde Datenbank (anderes Schema) wird abgelehnt.
+	fremd, _ := sqlitex.Open(filepath.Join(dir, "fremd.db"))
+	sqlitex.Migrate(fremd, []string{`CREATE TABLE schema_version (version INTEGER NOT NULL); CREATE TABLE x (a TEXT);`})
+	fremd.Close()
+	fb, _ := os.ReadFile(filepath.Join(dir, "fremd.db"))
+	if err := a.Pruefen(k, map[string][]byte{sDB: fb}); err == nil {
+		t.Fatal("fremde Datenbank angenommen")
+	}
+	ziel := Adapter{Datenbank: filepath.Join(t.TempDir(), "dns.db"), OhneDienst: true}
+	if err := ziel.Wiederherstellen(ctx, inhalt); err != nil {
+		t.Fatal(err)
+	}
+	sp2, err := OeffneSpeicher(ziel.Datenbank, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sp2.DB.Close()
+	if sp2.Einstellung(ctx, "freigaben") != "beispiel.de" || sp2.Einstellung(ctx, "filter_aktiv") != "1" {
+		t.Fatal("Einstellungen nicht wiederhergestellt")
+	}
+}

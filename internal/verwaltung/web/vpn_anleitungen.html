@@ -1,0 +1,77 @@
+{{define "inhalt"}}<h1>Anleitungen</h1>
+<p>So verbindest du ein Gerät mit dem VPN von FamilienWölkchen. Zuerst unter <a href="/geraete/neu">Neues Gerät einrichten</a> eine Konfiguration erzeugen; sie besteht aus einem QR-Code und einer Datei <code>wolke-….conf</code>. Danach auf dem Gerät die offizielle WireGuard-App installieren und die Konfiguration importieren.</p>
+<p class="leise klein">Mindestversionen und Bezugsquellen geprüft am {{.Daten.Geprueft}} anhand der offiziellen Seiten von WireGuard und der App-Stores. Die Bezeichnungen von Schaltflächen können je nach Sprache und App-Version leicht abweichen.</p>
+
+<div class="karte">
+<h2>Was der Tunnel leistet und was nicht</h2>
+<ul>
+<li>Solange der Tunnel steht, läuft der gesamte Internetverkehr des Geräts über den Server, für IPv4 und IPv6, und DNS über den Filter.</li>
+<li>Ist der Tunnel getrennt, geht das Gerät direkt ins Internet, ungefiltert. Der Server kann das nicht verhindern. Dagegen hilft nur eine Einstellung auf dem Gerät, die Verkehr ohne VPN sperrt („Killswitch“). Ob und wie es die gibt, steht bei jeder Plattform; eine Einstellung, die überall gleich wirkt, gibt es nicht.</li>
+<li>Geräte im VPN erreichen sich nicht gegenseitig und auch keine privaten Netze, etwa das Heimnetz am Server. Dienste dieses Servers (Cloud, Verwaltung) sind wie gewohnt über ihre Adressen erreichbar.</li>
+</ul>
+</div>
+
+<h2 id="android">Android</h2>
+<p class="leise">Ab Android 7.0. App: <a href="https://play.google.com/store/apps/details?id=com.wireguard.android" rel="noreferrer">WireGuard bei Google Play</a> oder als APK direkt von <a href="https://download.wireguard.com/android-client/" rel="noreferrer">download.wireguard.com</a>.</p>
+<ol>
+<li>WireGuard-App installieren und öffnen.</li>
+<li>Unten auf <strong>+</strong> tippen, dann <strong>Aus QR-Code scannen</strong> und den QR-Code am Bildschirm scannen. Alternativ <strong>Aus Datei oder Archiv importieren</strong> und die Datei wählen.</li>
+<li>Einen Namen vergeben, den Tunnel einschalten und die VPN-Anfrage von Android bestätigen.</li>
+</ol>
+<p><strong>Dauerhaft und mit Killswitch:</strong> In den Android-Einstellungen unter <em>Netzwerk &amp; Internet → VPN</em> beim Eintrag WireGuard das Zahnrad öffnen, <em>Durchgehend aktives VPN</em> und <em>Verbindungen ohne VPN blockieren</em> einschalten. Die Bezeichnungen unterscheiden sich je nach Hersteller etwas. Damit sperrt Android Verkehr, solange der Tunnel nicht steht.</p>
+
+<h2 id="ios">iPhone (iOS) und iPad (iPadOS)</h2>
+<p class="leise">Ab iOS 15.0 beziehungsweise iPadOS 15.0. App: <a href="https://apps.apple.com/app/wireguard/id1441195209" rel="noreferrer">WireGuard im App Store</a>.</p>
+<ol>
+<li>WireGuard-App installieren und öffnen.</li>
+<li><strong>Tunnel hinzufügen</strong> → <strong>Mit QR-Code erstellen</strong> und den QR-Code scannen. Alternativ die Datei über <em>Dateien</em> oder AirDrop öffnen und mit WireGuard importieren.</li>
+<li>Einen Namen vergeben, das Hinzufügen der VPN-Konfiguration erlauben und den Tunnel einschalten.</li>
+</ol>
+<p><strong>Dauerhaft:</strong> Den Tunnel bearbeiten und <em>On-Demand-Aktivierung</em> für WLAN und Mobilfunk einschalten; dann baut das Gerät den Tunnel selbst wieder auf. <strong>Killswitch:</strong> Die App bietet keinen. Beim Neustart des Geräts oder kurz nach einem Netzwechsel kann Verkehr direkt laufen.</p>
+
+<h2 id="macos">macOS</h2>
+<p class="leise">Ab macOS 12.0. App: <a href="https://apps.apple.com/app/wireguard/id1451685025" rel="noreferrer">WireGuard im Mac App Store</a>.</p>
+<ol>
+<li>App installieren und öffnen; sie erscheint als Symbol in der Menüleiste.</li>
+<li><strong>Tunnel aus Datei importieren</strong> und die heruntergeladene Datei wählen; das Hinzufügen der VPN-Konfiguration erlauben.</li>
+<li>Den Tunnel über das Menüleistensymbol aktivieren.</li>
+</ol>
+<p><strong>Dauerhaft:</strong> Im Tunnel unter <em>Bearbeiten</em> die On-Demand-Aktivierung für WLAN und Ethernet einschalten. <strong>Killswitch:</strong> Die App bietet keinen; ohne Tunnel läuft Verkehr direkt.</p>
+
+<h2 id="windows">Windows</h2>
+<p class="leise">Windows 10 und 11 sowie Windows Server 2016 bis 2025. Installer: <a href="https://download.wireguard.com/windows-client/wireguard-installer.exe" rel="noreferrer">wireguard-installer.exe von download.wireguard.com</a>.</p>
+<ol>
+<li>Installer ausführen; danach öffnet sich das WireGuard-Fenster.</li>
+<li><strong>Tunnel aus Datei importieren</strong> und die heruntergeladene Datei wählen.</li>
+<li><strong>Aktivieren</strong> klicken.</li>
+</ol>
+<p><strong>Killswitch:</strong> Weil der Tunnel allen Verkehr führt, zeigt WireGuard unter <em>Bearbeiten</em> die Option <em>Block untunneled traffic (kill-switch)</em>, in deutscher Oberfläche sinngemäß „nicht getunnelten Verkehr blockieren“. Sie sollte eingeschaltet sein. <strong>Dauerhaft:</strong> Prüfe nach einem Neustart im WireGuard-Fenster, ob der Tunnel wieder aktiv ist.</p>
+
+<h2 id="linux">Linux</h2>
+<p class="leise">Mit WireGuard im Kernel (ab Linux 5.6, etwa Debian 11 und neuer, Ubuntu 20.04 und neuer). Paket <code>wireguard-tools</code> aus der Distribution.</p>
+<ol>
+<li>Installieren: <code>sudo apt install wireguard-tools</code> (Fedora: <code>sudo dnf install wireguard-tools</code>). Für den DNS-Eintrag braucht <code>wg-quick</code> <code>resolvconf</code>; mit systemd-resolved liefert es das Paket <code>systemd-resolved</code>, sonst <code>openresolv</code>.</li>
+<li>Die Datei als <code>/etc/wireguard/wolke.conf</code> speichern und schützen: <code>sudo chmod 600 /etc/wireguard/wolke.conf</code>.</li>
+<li>Starten: <code>sudo wg-quick up wolke</code>; prüfen mit <code>sudo wg show</code> (ein aktueller „latest handshake“ heißt verbunden).</li>
+</ol>
+<p><strong>Dauerhaft:</strong> <code>sudo systemctl enable --now wg-quick@wolke</code>. <strong>Killswitch:</strong> Solange der Tunnel steht, leitet <code>wg-quick</code> allen Verkehr hinein. Wird er gestoppt, läuft Verkehr direkt. Eine echte Sperre braucht eigene Firewallregeln; NetworkManager-Oberflächen bieten das nicht einheitlich.</p>
+
+<div class="karte">
+<h2>Prüfen, ob es funktioniert</h2>
+<ul>
+<li>In der Geräteliste steht bei „Letzte Verbindung“ nach dem Einschalten „gerade eben“.</li>
+<li>Eine Seite, die die eigene IP-Adresse anzeigt, zeigt die Adresse dieses Servers, nicht die des Heim- oder Mobilfunknetzes.</li>
+<li>Unter <a href="/dns">DNS-Filter</a> steigen die Anfragen des Geräts.</li>
+<li>Kommt keine Verbindung zustande: Prüfe, ob das Netz UDP-Port 51820 nach außen erlaubt (manche Firmen- und Gastnetze sperren das), und ob das Gerät aktiv und nicht abgelaufen ist.</li>
+</ul>
+</div>
+
+<h2 id="torrent">Torrent-Sperre</h2>
+<p>Das VPN soll nicht für Filesharing über BitTorrent genutzt werden. Die Sperre arbeitet bestmöglich, aber nicht lückenlos:</p>
+<ul>
+<li><strong>Listen:</strong> Bekannte Torrent-Tracker und -Portale sperrt die Liste „Block List Project: Torrent“ im DNS-Filter, solange die Sperrlisten gewählt sind.</li>
+<li><strong>Protokollregeln:</strong> Die Firewall sperrt die klassischen BitTorrent-Ports 6881–6889 und 6969 sowie erkennbare unverschlüsselte BitTorrent-Verbindungen, DHT-Pakete und UDP-Tracker-Anfragen.</li>
+<li><strong>Grenzen:</strong> Verschlüsselte BitTorrent-Verbindungen, frei gewählte Ports, Tracker über HTTPS oder ein weiterer Tunnel im Tunnel lassen sich nicht erkennen. Private HTTPS-Verbindungen werden dafür weder entschlüsselt noch gespeichert.</li>
+<li><strong>Fehlalarme:</strong> Andere Programme können die genannten Ports zufällig nutzen. Dann lassen sich die Protokollregeln auf der Seite des Geräts für dieses eine Gerät aussetzen. Sperrt eine Liste eine harmlose Seite, hilft eine <a href="/dns">Freigabe</a>.</li>
+</ul>
+{{end}}

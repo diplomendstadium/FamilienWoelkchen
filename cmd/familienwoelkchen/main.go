@@ -87,6 +87,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return restoreCmd(args[1:], stdout, stderr)
 	case "diagnose":
 		return diagnoseCmd(args[1:], stdout, stderr)
+	case "vpn-dienst":
+		return vpnDienstCmd(stderr)
+	case "dns-filter":
+		return dnsFilterCmd(stderr)
 	default:
 		usage(stderr)
 		return 2

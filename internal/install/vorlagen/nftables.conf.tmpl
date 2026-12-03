@@ -1,16 +1,39 @@
 #!/usr/sbin/nft -f
-# FamilienWölkchen – Firewall des Hosts (SPEC.md Abschnitt 6).
+# FamilienWölkchen – Firewall des Hosts (SPEC.md Abschnitt 6, 12.2, 12.4, 13.1).
 # Erzeugt vom Installer; Änderungen von Hand werden bei der nächsten
 # Installation oder Reparatur überschrieben. Keine LOG-/NFLOG-Regeln (SPEC.md 8.2).
+#
+# Die Peer-Sets füllt der WireGuard-Adapter (familienwoelkchen-vpn.service) mit
+# den Adressen der aktiven Geräte. Pakete aus dem Tunnel werden bei jedem Paket
+# gegen diese Sets geprüft, bevor bestehender Verkehr erlaubt wird: Widerruf und
+# Ablauf stoppen damit auch bestehende Verbindungen (SPEC.md 6, 12.1).
 
 flush ruleset
 
 table inet familienwoelkchen {
+	set vpn_peer4 { type ipv4_addr; }
+	set vpn_peer6 { type ipv6_addr; }
+	# Geräte mit Ausnahme von den Torrent-Protokollregeln (VPN-Oberfläche).
+	set vpn_torrent_frei4 { type ipv4_addr; }
+	set vpn_torrent_frei6 { type ipv6_addr; }
+
+	# Ziele, die aus dem Tunnel nie erreichbar sind: lokale, private, gemeinsam
+	# genutzte und reservierte Netze sowie Metadatendienste der Hoster.
+	set privat4 {
+		type ipv4_addr; flags interval;
+		elements = { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12,
+			192.0.0.0/24, 192.168.0.0/16, 198.18.0.0/15, 224.0.0.0/4, 240.0.0.0/4 }
+	}
+	set privat6 {
+		type ipv6_addr; flags interval;
+		elements = { ::/127, ::ffff:0:0/96, 64:ff9b:1::/48, 100::/64, fc00::/7, fe80::/10, ff00::/8 }
+	}
+
 	chain input {
 		type filter hook input priority filter; policy drop;
 		iif "lo" accept
 		ct state invalid drop
-		# Ab S6 stehen Peer-Sperren vor dieser Regel (SPEC.md 6, letzter Absatz).
+		iifname "{{.WG}}" jump vpn_ein
 		ct state established,related accept
 		meta l4proto icmp icmp type { echo-request, destination-unreachable, time-exceeded, parameter-problem } limit rate 50/second accept
 		# Notwendiges lokales ICMPv6: Neighbor Discovery und Router Advertisements.
@@ -23,13 +46,79 @@ table inet familienwoelkchen {
 {{- end}}
 		tcp dport {{.SSHPort}} accept comment "SSH (nur Schlüssel)"
 		tcp dport 443 accept comment "HTTPS"
+		udp dport {{.WGPort}} accept comment "WireGuard"
+	}
+
+	# Pakete aus dem Tunnel an den Server selbst.
+	chain vpn_ein {
+		meta nfproto ipv4 ip saddr != @vpn_peer4 drop comment "nur aktive Geräte, keine gefälschten Absender"
+		meta nfproto ipv6 ip6 saddr != @vpn_peer6 drop comment "nur aktive Geräte, keine gefälschten Absender"
+		ct state established,related accept
+		ip daddr {{.Server4}} meta l4proto { tcp, udp } th dport 53 accept comment "DNS-Filter"
+		ip6 daddr {{.Server6}} meta l4proto { tcp, udp } th dport 53 accept comment "DNS-Filter"
+		meta l4proto icmp icmp type { echo-request, destination-unreachable, time-exceeded, parameter-problem } limit rate 50/second accept
+		meta l4proto ipv6-icmp icmpv6 type { echo-request, destination-unreachable, packet-too-big, time-exceeded, parameter-problem } limit rate 50/second accept
+		tcp dport { {{.SSHPort}}, 443 } accept comment "Dienste des Servers über ihre normale Adresse"
+		drop
 	}
 
 	chain forward {
 		type filter hook forward priority filter; policy drop;
+		ct state invalid drop
+		tcp flags syn / syn,rst tcp option maxseg size set rt mtu
+		iifname "{{.WG}}" jump vpn_aus
+		# Antworten an aktive Geräte; widerrufene fallen aus dem Set.
+		oifname "{{.WG}}" ip daddr @vpn_peer4 ct state established,related accept
+		oifname "{{.WG}}" ip6 daddr @vpn_peer6 ct state established,related accept
+	}
+
+	# Pakete aus dem Tunnel ins Internet (SPEC.md 12.2).
+	chain vpn_aus {
+		meta nfproto ipv4 ip saddr != @vpn_peer4 drop comment "nur aktive Geräte, keine gefälschten Absender"
+		meta nfproto ipv6 ip6 saddr != @vpn_peer6 drop comment "nur aktive Geräte, keine gefälschten Absender"
+		oifname "{{.WG}}" drop comment "keine Verbindungen zwischen Geräten"
+		ip daddr @privat4 reject with icmp type admin-prohibited
+		ip6 daddr @privat6 reject with icmpv6 type admin-prohibited
+{{- if not .IPv6}}
+		# Server ohne IPv6-Ausgang: IPv6 im Tunnel geschlossen sperren, mit
+		# schneller Rückmeldung, damit Geräte sofort IPv4 verwenden.
+		meta nfproto ipv6 reject with icmpv6 type admin-prohibited
+{{- end}}
+		meta nfproto ipv4 ip saddr != @vpn_torrent_frei4 jump vpn_torrent
+		meta nfproto ipv6 ip6 saddr != @vpn_torrent_frei6 jump vpn_torrent
+		accept
+	}
+
+	# Bestmögliche Torrent-Sperre (SPEC.md 12.4): klassische Ports und die
+	# unverschlüsselten Erkennungsmerkmale etablierter Werkzeuge. Verschlüsselte
+	# Verbindungen (MSE/PE, uTP über fremde Ports, Tunnel) erkennen diese Regeln
+	# nicht; die VPN-Oberfläche erklärt die Grenzen.
+	chain vpn_torrent {
+		tcp dport { 6881-6889, 6969 } reject with tcp reset comment "klassische BitTorrent-Ports"
+		udp dport { 6881-6889, 6969 } reject comment "klassische BitTorrent-Ports"
+		meta l4proto tcp @ih,0,128 0x13426974546f7272656e742070726f74 reject with tcp reset comment "BitTorrent-Handshake im Klartext"
+		meta l4proto udp @ih,0,96 0x64313a6164323a696432303a drop comment "DHT-Anfrage"
+		meta l4proto udp @ih,0,96 0x64313a7264323a696432303a drop comment "DHT-Antwort"
+		meta l4proto udp @ih,0,64 0x0000041727101980 drop comment "UDP-Tracker"
 	}
 
 	chain output {
 		type filter hook output priority filter; policy accept;
+	}
+
+	# Unverschlüsseltes DNS aus dem Tunnel geht immer an den eigenen Filter
+	# (SPEC.md 13.1), auch wenn ein Gerät einen anderen Server einträgt.
+	chain vpn_vor {
+		type nat hook prerouting priority dstnat; policy accept;
+		iifname "{{.WG}}" meta nfproto ipv4 meta l4proto { tcp, udp } th dport 53 dnat ip to {{.Server4}}
+		iifname "{{.WG}}" meta nfproto ipv6 meta l4proto { tcp, udp } th dport 53 dnat ip6 to {{.Server6}}
+	}
+
+	chain vpn_nach {
+		type nat hook postrouting priority srcnat; policy accept;
+		ip saddr {{.Netz4}} oifname != "{{.WG}}" masquerade
+{{- if .IPv6}}
+		ip6 saddr {{.Netz6}} oifname != "{{.WG}}" masquerade
+{{- end}}
 	}
 }

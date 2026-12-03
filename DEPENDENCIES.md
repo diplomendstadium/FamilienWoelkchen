@@ -1,7 +1,7 @@
 # Abhängigkeiten von FamilienWölkchen
 
-Stand: 3. Dezember 2026. S0 bis S4 abgeschlossen; S5 (Etherpad) umgesetzt und in
-lokalen VMs geprüft, Stufenbericht in [docs/s5/stufenbericht.md](docs/s5/stufenbericht.md).
+Stand: 3. Dezember 2026. S0 bis S5 abgeschlossen; S6 (WireGuard und DNS-Filter)
+umgesetzt, Stufenbericht in [docs/s6/stufenbericht.md](docs/s6/stufenbericht.md).
 Diese Liste erfasst jede direkte und transitive Abhängigkeit mit genauer Version,
 Zweck, Herkunft und SPDX-Lizenz (SPEC.md Abschnitt 5.4). Die maschinenlesbare
 Fassung ist die `sbom.json` jeder Freigabe; `release/go-licenses.json` ordnet jedem
@@ -16,9 +16,9 @@ Die Auswahl beruht auf der Recherche in
 
 | Programm | Bestandteile | Gesamtlizenz | Status |
 |---|---|---|---|
-| `familienwoelkchen` (Programmarchiv) | eigener Code, Go-Standardbibliothek und die einkompilierten Module unten; eingebettet der öffentliche Signaturschlüssel der Caddy-APT-Quelle (Daten), die deutsche Wortliste des Herausgebers und eigene Namenslisten für Testadressen (Daten, siehe unten) | MIT (eigener Code); einkompiliert BSD-3-Clause, MIT, Apache-2.0 und SQLite (gemeinfrei, SPDX `blessing`), alle verträglich; Lizenztexte und NOTICE-Dateien liegen als `THIRD_PARTY_NOTICES.txt` im Programmarchiv | umgesetzt |
+| `familienwoelkchen` (Programmarchiv) | eigener Code, Go-Standardbibliothek und die einkompilierten Module unten; eingebettet der öffentliche Signaturschlüssel der Caddy-APT-Quelle (Daten), die deutsche Wortliste des Herausgebers und eigene Namenslisten für Testadressen (Daten, siehe unten) | **GPL-3.0-only für das Programm als Ganzes**, weil es AdGuard urlfilter (GPL-3.0) einkompiliert (Entscheidung des Herausgebers in S6, SPEC.md 5.4); der eigene Code bleibt MIT. Einkompiliert außerdem BSD-3-Clause, MIT, Apache-2.0, Unlicense und SQLite (gemeinfrei, SPDX `blessing`), alle mit GPL-3.0 verträglich; Lizenztexte und NOTICE-Dateien liegen als `THIRD_PARTY_NOTICES.txt` im Programmarchiv, die SBOM nennt für das Programm `GPL-3.0-only` | umgesetzt (GPL-3.0 seit S6) |
 | `familienwoelkchen-install.sh` (Startskript) | eigener Code | MIT | umgesetzt |
-| DNS-Filterdienst (eigenes Go-Programm oder Teil des Programmarchivs) | eigener Code, dnsproxy (Apache-2.0), urlfilter (GPL-3.0) | GPL-3.0 für das Programm, das urlfilter einkompiliert | gewählt; Zuschnitt in S6 |
+| DNS-Filterdienst (Unterbefehl `dns-filter` von `familienwoelkchen`) | eigener Code, dnsproxy (Apache-2.0), urlfilter (GPL-3.0) | Teil des Programmarchivs, also GPL-3.0-only wie dieses | umgesetzt (S6) |
 | Mail-Milter (Absenderkorrektur, DKIM, SPF, DMARC) | eigener Code, go-milter (BSD-2-Clause), go-msgauth (MIT), spf (MIT) | MIT | gewählt |
 | Etherpad-Komponente (gebündelt, `familienwoelkchen-vX.Y-etherpad-linux-amd64.tar.gz`) | Etherpad 3.3.22 (Apache-2.0) mit 608 npm-Paketversionen für linux-x64, darunter `languages4translatewiki` (GPL-2.0-or-later), und das eigene Plugin `ep_familienwoelkchen` (MIT) | GPL-3.0-or-later für die Komponente als Ganzes | umgesetzt (S5) |
 
@@ -47,6 +47,18 @@ Programmarchivs):
 | `github.com/remyoudompheng/bigfft` | v0.0.0-20230129092748-24d4a6f8daec | von `modernc.org/mathutil` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
 | `filippo.io/age` | v1.3.2 | Verschlüsselung der Sicherungen (nur X25519-Empfänger, keine Plugins); in S3 geprüft: aktuelle Version, keine OSV-Meldung für v1.3.2 (die Meldung GHSA-32gq-x56h-299c zu Plugin-Namen betrifft ältere Versionen und Plugins, die FamilienWölkchen nicht verwendet) | https://proxy.golang.org/ | BSD-3-Clause |
 | `filippo.io/hpke` | v0.4.0 | von `filippo.io/age` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
+| `github.com/AdguardTeam/dnsproxy` | v0.86.0 | DNS-Filter: Annahme der Anfragen aus dem Tunnel, Cache, DoH-Weiterleitung (S6) | https://proxy.golang.org/ | Apache-2.0 |
+| `github.com/AdguardTeam/urlfilter` | v0.23.4 | DNS-Filter: Parser der Filterlisten; der Abgleich läuft in einer eigenen kompakten Tabelle (S6) | https://proxy.golang.org/ | GPL-3.0-only |
+| `github.com/AdguardTeam/golibs` | v0.35.13 | von `dnsproxy` und `urlfilter` genutzt | https://proxy.golang.org/ | Unlicense |
+| `github.com/AdguardTeam/dnscrypt` | v0.0.2 | von `dnsproxy` genutzt (DNSCrypt wird nicht verwendet) | https://proxy.golang.org/ | Unlicense |
+| `github.com/ameshkov/dnsstamps` | v1.0.3 | von `dnsproxy` genutzt | https://proxy.golang.org/ | Unlicense |
+| `github.com/bluele/gcache` | v0.0.2 | von `dnsproxy` genutzt (nur im QUIC-Server, den FamilienWölkchen nicht startet) | https://proxy.golang.org/ | MIT |
+| `github.com/quic-go/quic-go` | v0.60.0 | von `dnsproxy` genutzt (HTTP/3, DoQ; FamilienWölkchen nutzt nur DoH über HTTP/2) | https://proxy.golang.org/ | MIT |
+| `github.com/quic-go/qpack` | v0.6.0 | von `quic-go` genutzt | https://proxy.golang.org/ | MIT |
+| `github.com/robfig/cron/v3` | v3.0.1 | von `golibs` genutzt (Zeitpläne) | https://proxy.golang.org/ | MIT |
+| `golang.org/x/exp` | v0.0.0-20260611194520-c48552f49976 | von `golibs` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
+| `golang.org/x/text` | v0.44.0 | von `x/net` und `golibs` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
+| `gonum.org/v1/gonum` | v0.17.0 | von `dnsproxy` genutzt (gewichtete Upstreamwahl; hier ohne Wirkung, weil der DNS-Filter genau einen Upstream mit eigener fester Rangfolge übergibt) | https://proxy.golang.org/ | BSD-3-Clause |
 
 Nur beim Bauen oder für Tests aufgelöst, nicht einkompiliert: `golang.org/x/mod` v0.42.0,
 `golang.org/x/sync` v0.24.0, `golang.org/x/tools` v0.52.0, `golang.org/x/term` v0.48.0,
@@ -59,13 +71,13 @@ folgen mit `go.sum` beim Einbinden):
 
 | Modul | Version | Zweck | SPDX-Lizenz |
 |---|---|---|---|
-| `github.com/AdguardTeam/dnsproxy` | v0.86.0 | DNS-Weiterleitung, DoH/DoT, Cache | Apache-2.0 |
-| `github.com/AdguardTeam/urlfilter` | v0.23.4 | Parser der Filterlisten (Abgleich in eigener kompakter Tabelle) | GPL-3.0 |
-| `golang.zx2c4.com/wireguard/wgctrl` | v0.0.0-20241231184526-a9ab2273dd10 | WireGuard-Steuerung | MIT |
-| `golang.org/x/net` | v0.63.0 (bereits eingebunden) | zusätzlich IDNA | BSD-3-Clause |
 | `github.com/emersion/go-milter` | v0.5.0 | Milter-Protokoll | BSD-2-Clause |
 | `github.com/emersion/go-msgauth` | v0.7.1 | DKIM, DMARC, Authentication-Results | MIT |
 | `blitiri.com.ar/go/spf` | v1.6.0 | SPF | MIT |
+
+Nicht übernommen: `golang.zx2c4.com/wireguard/wgctrl`. Der WireGuard-Adapter steuert die
+Schnittstelle über `wg`, `ip`, `nft` und `conntrack` aus Debian (S6); das spart die
+Netlink-Bibliotheken und hält die Rechte beim Konto `fw-wg`.
 
 Diese Module verlangen Go 1.26 oder neuer. `go.mod` verlangt `go 1.26.0` und pinnt die
 offizielle Toolchain `go1.27.4` (docs/s0/teilpaket-b.md, E-B5); `tools/test`,
@@ -81,8 +93,8 @@ erlaubte Hauptversion und Mindestversion im Komponentenrahmen.
 Seit S1 installiert der Installer `nftables`, `unbound`, `dns-root-data` und `chrony`
 (dazu `caddy` aus der Caddy-Quelle unten), seit S4 `mariadb-server`, `php8.4-fpm`,
 `php8.4-cli` mit den Modulen `mysql`, `gd`, `curl`, `mbstring`, `xml`, `zip`, `intl`,
-`bcmath`, `gmp`, `apcu` und `redis`, dazu `valkey-server` und `bzip2`; die übrigen folgen
-mit ihren Stufen.
+`bcmath`, `gmp`, `apcu` und `redis`, dazu `valkey-server` und `bzip2`, seit S6
+`wireguard-tools` und `conntrack`; die übrigen folgen mit ihren Stufen.
 
 | Komponente (Pakete) | Version | Zweck | Rahmen | SPDX-Lizenz laut Debian-`copyright` |
 |---|---|---|---|---|
@@ -92,7 +104,8 @@ mit ihren Stufen.
 | unbound (`unbound`) | 1.26.2-0+deb13u1 | lokaler validierender Resolver | 1, ab 1.26.2 | BSD-3-Clause und weitere BSD-artige Lizenzen, ISC |
 | chrony (`chrony`) | 4.6.1-3+deb13u2 | Zeit mit NTS | 4, ab 4.6.1 | GPL-2.0-only |
 | nftables (`nftables`) | 1.1.3-1 | Firewall | – | GPL-2.0-only |
-| WireGuard-Werkzeuge (`wireguard-tools`) | 1.0.20210914-3 | Schlüssel und Schnittstelle | – | GPL-2.0-only |
+| WireGuard-Werkzeuge (`wireguard-tools`) | 1.0.20210914-3 | Schnittstelle und Peers (`wg`); das Kernelmodul `wireguard` gehört zum Debian-Kernel | – | GPL-2.0-only |
+| conntrack (`conntrack`) | laut Laborabnahme S6 | Trennen bestehender Verbindungen bei Widerruf und Ablauf | – | GPL-2.0-or-later |
 | MariaDB (`mariadb-server`) | 1:11.8.9+ds-0+deb13u1 | Nextcloud-Datenbank | 11, ab 11.8.9 | GPL-2.0-only und weitere |
 | PHP (`php8.4-fpm` und Module) | 8.4.28-1~deb13u1 | Nextcloud-Laufzeit | 8, ab 8.4.28 | PHP-3.01 und weitere |
 | APCu (`php-apcu`) | 5.1.24-1 | lokaler Nextcloud-Cache | – | PHP-3.01 |
@@ -143,6 +156,7 @@ Die Instanz lädt diese Daten selbst; FamilienWölkchen liefert sie nicht aus.
 | Filterliste L3 | AdAway | CC BY 3.0 |
 | Filterlisten L4, L5 | OISD nsfw, small | GPL-3.0 |
 | Filterliste L6 | Block List Project porn | Unlicense |
+| Filterliste L7 | Block List Project torrent | Unlicense |
 | Mail-Sperrliste | Spamhaus ZEN | DNSBL Fair Use Policy: kostenlos für nicht-kommerzielle Nutzung, Abfrage über eigenen rekursiven Resolver |
 
 ## Laufzeitwerkzeuge auf dem Server

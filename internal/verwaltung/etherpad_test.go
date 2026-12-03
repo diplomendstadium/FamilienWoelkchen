@@ -73,3 +73,49 @@ func TestEtherpadSeite(t *testing.T) {
 		t.Errorf("Jobart %v", a)
 	}
 }
+
+// DNS-Sperrlisten (SPEC.md 3.3.1): Abwählen nur mit Häkchen und frischer
+// Bestätigung, Wiederwählen ohne.
+func TestDNSFilterWahl(t *testing.T) {
+	u := neueUmgebung(t, "admin")
+	c := u.client()
+	seed, _ := c.einrichten(neuPW)
+	u.uhr.add(6 * time.Minute)
+	u.br.daten = map[string]any{"dns.status": map[string]any{"erreichbar": true, "filter_aktiv": true, "regeln": 123456}}
+	b := c.do("GET", "/", nil).Body.String()
+	for _, want := range []string{"DNS-Filterlisten", "123.456 wirksame Einträge", "Sperrlisten abwählen"} {
+		if !strings.Contains(b, want) {
+			t.Errorf("Übersicht ohne %q", want)
+		}
+	}
+	gesendet := func() int {
+		n := 0
+		for _, op := range u.br.ops {
+			if op == "dns.filter" {
+				n++
+			}
+		}
+		return n
+	}
+	wantRedirect(t, c.post("/dns-filter", "aktiv", "nein"), "/")
+	wantRedirect(t, c.post("/dns-filter", "aktiv", "nein", "verstanden", "ja"), "/bestaetigen")
+	if gesendet() != 0 {
+		t.Fatal("ohne Bestätigung abgewählt")
+	}
+	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/konto")
+	wantRedirect(t, c.post("/dns-filter", "aktiv", "nein", "verstanden", "ja"), "/")
+	if gesendet() != 1 || u.br.args[len(u.br.args)-1].(map[string]bool)["aktiv"] {
+		t.Fatal("Abwahl nicht gesendet", u.br.args)
+	}
+	u.br.daten["dns.status"] = map[string]any{"erreichbar": true, "filter_aktiv": false}
+	if b := c.do("GET", "/", nil).Body.String(); !strings.Contains(b, "Sperrlisten wieder wählen") {
+		t.Error("Wiederwahl fehlt")
+	}
+	wantRedirect(t, c.post("/dns-filter", "aktiv", "ja"), "/")
+	if gesendet() != 2 || !u.br.args[len(u.br.args)-1].(map[string]bool)["aktiv"] {
+		t.Fatal("Wiederwahl nicht gesendet")
+	}
+	if w := c.post("/dns-filter", "aktiv", "vielleicht"); w.Code != 400 {
+		t.Errorf("ungültige Wahl: %d", w.Code)
+	}
+}

@@ -1,6 +1,8 @@
 # FamilienWölkchen ☁️
 
-Stand: 3. Dezember 2026. Lizenz: [MIT](LICENSE).
+Stand: 3. Dezember 2026. Lizenz: eigener Code [MIT](LICENSE); das ausgelieferte Programm
+steht als Ganzes unter GPL-3.0, weil es den Listenparser AdGuard urlfilter (GPL-3.0)
+enthält (Einzelheiten in [DEPENDENCIES.md](DEPENDENCIES.md)).
 
 ## Teil 1: Worum geht es?
 
@@ -21,9 +23,9 @@ Geplant ist:
   automatisch gelöscht, eine Seite, in die nie etwas geschrieben wurde, schon nach
   einem Tag.
 - **Sicheres Surfen unterwegs** (mit WireGuard): Handy oder Laptop verbinden sich
-  über den eigenen Server mit dem Internet. Werbung, bekannte schädliche Seiten
-  und in der Grundeinstellung auch Seiten mit Erwachseneninhalten werden dabei für
-  alle Geräte gleich herausgefiltert. Auf Wunsch läuft der Verkehr eines Geräts
+  über den eigenen Server mit dem Internet. Werbung, bekannte schädliche Seiten,
+  Torrent-Tracker und in der Grundeinstellung auch Seiten mit Erwachseneninhalten
+  werden dabei für alle Geräte gleich herausgefiltert. Auf Wunsch läuft der Verkehr eines Geräts
   zusätzlich über das Tor-Netz.
 - **Eigene E-Mail** auf dem eigenen Server: Für jeden Onlineshop oder Dienst eine
   eigene Adresse unter den eigenen Domains, die sich bei Werbung einzeln abschalten
@@ -83,8 +85,12 @@ bekommt einen fest reservierten Speicherbereich, verlangt von jedem Konto einen
 zweiten Faktor, erlaubt öffentliche Links nur mit Passwort und höchstens 14 Tagen
 Gültigkeit und spricht nicht mit fremden Diensten. Neu sind die gemeinsamen
 Textseiten (Etherpad) mit automatischer Löschfrist, die der Betreiber bei Missbrauch
-sperren oder löschen kann. Das alles ist bisher nur in einer Testumgebung auf dem
-Entwicklungsrechner geprüft. E-Mail und VPN folgen in den nächsten Schritten. Der
+sperren oder löschen kann. Neu ist das VPN: Geräte werden in der VPN-Verwaltung mit
+QR-Code eingerichtet (der private Schlüssel entsteht im Browser), können ablaufen
+oder sofort gesperrt werden, und alle Anfragen nach Webadressen laufen über einen
+eigenen Filter mit Sperrlisten und verschlüsselter Weiterleitung. Das alles ist
+bisher nur in einer Testumgebung auf dem Entwicklungsrechner geprüft. E-Mail und der
+Tor-Modus folgen in den nächsten Schritten. Der
 vollständige Plan steht in [SPEC.md](SPEC.md). Die erste Version wird v0.1 heißen.
 
 ## Teil 2: Für Betreiber – Installation und Nutzung
@@ -303,6 +309,20 @@ auf dem Server mit:
 ```bash
 sudo familienwoelkchen restore --archiv DATEI.age
 ```
+
+Nach einer Wiederherstellung bleiben die VPN-Geräte aus der Sicherung gesperrt, bis
+du sie in der VPN-Verwaltung freigibst; prüfe vorher die Geräteliste. Nennt die
+Wiederherstellung ein anderes Gerätenetz, führe zuerst `sudo familienwoelkchen
+install` aus, damit die Geräte ihre Adressen behalten.
+
+**VPN-Geräte.** In der VPN-Verwaltung (`vpn.DEINE-DOMAIN`) richtest du jedes Gerät
+einzeln ein: Name, auf Wunsch ein Ablaufdatum, dann zeigt die Seite einmalig einen
+QR-Code und eine Konfigurationsdatei. Den QR-Code scannt die offizielle
+WireGuard-App; Anleitungen für Android, iPhone/iPad, Windows, macOS und Linux stehen
+unter „Anleitungen“. Ein widerrufenes oder abgelaufenes Gerät verliert sofort jede
+Verbindung. Die Sperrlisten des DNS-Filters wählst du im Adminbereich auf der
+Übersicht ab oder wieder an; welche Listen gelten, Ausnahmen für einzelne Adressen
+und die Statistik findest du in der VPN-Verwaltung unter „DNS-Filter“.
 
 **Mailprogramm einrichten (geplant für v0.1, mit dem Mailserver).** Thunderbird
 richtet ein Postfach normalerweise selbst ein: „Konto hinzufügen“, Name, Adresse und
