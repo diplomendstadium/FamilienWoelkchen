@@ -1,0 +1,10 @@
+{
+  "name": "ep_familienwoelkchen",
+  "version": "0.1.0",
+  "description": "FamilienWölkchen: Fristen, Aufrufzähler, Sperren und Grenzen für öffentliche Pads",
+  "license": "MIT",
+  "type": "commonjs",
+  "main": "index.js",
+  "private": true,
+  "engines": {"node": ">=24"}
+}

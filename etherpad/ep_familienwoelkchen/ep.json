@@ -1,0 +1,21 @@
+{
+  "parts": [
+    {
+      "name": "familienwoelkchen",
+      "hooks": {
+        "init_ep_familienwoelkchen": "ep_familienwoelkchen/index",
+        "expressPreSession": "ep_familienwoelkchen/index",
+        "expressCreateServer": "ep_familienwoelkchen/index",
+        "shutdown": "ep_familienwoelkchen/index",
+        "onAccessCheck": "ep_familienwoelkchen/index",
+        "handleMessage": "ep_familienwoelkchen/index",
+        "padCreate": "ep_familienwoelkchen/index",
+        "padUpdate": "ep_familienwoelkchen/index",
+        "padLoad": "ep_familienwoelkchen/index",
+        "padRemove": "ep_familienwoelkchen/index",
+        "userJoin": "ep_familienwoelkchen/index",
+        "clientVars": "ep_familienwoelkchen/index"
+      }
+    }
+  ]
+}
