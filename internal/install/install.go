@@ -57,13 +57,13 @@ const (
 
 // Options steuert einen Aufruf.
 type Options struct {
-	Domain          string
-	IPv4            string
-	IPv6            string
-	NoEtherpad      bool
+	Domain     string
+	IPv4       string
+	IPv6       string
+	NoEtherpad bool
 	// MitEtherpad wählt ein früher abgewähltes Etherpad wieder (SPEC.md 3.3.1);
 	// die Vorprüfung prüft dann auch pad. erneut.
-	MitEtherpad bool
+	MitEtherpad     bool
 	NoDNSFilter     bool
 	NoTor           bool
 	SSHPort         int
