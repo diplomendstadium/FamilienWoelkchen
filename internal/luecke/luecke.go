@@ -50,10 +50,12 @@ type Abfrage struct {
 	Version    string `json:"version"`
 }
 
-var nameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/~+-]{0,250}$`)
+var nameRe = regexp.MustCompile(`^@?[A-Za-z0-9][A-Za-z0-9._/~+-]{0,250}$`)
 var versionRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+~-]{0,100}$`)
 
-// AusSBOM liest die Go-Bestandteile einer CycloneDX-SBOM (purl pkg:golang/…).
+// AusSBOM liest die U1-Bestandteile einer CycloneDX-SBOM: Go-Module
+// (pkg:golang/…), die npm-Pakete des Etherpad-Bündels (pkg:npm/…) und
+// Etherpad selbst (auf osv.dev als npm-Paket ep_etherpad-lite geführt).
 func AusSBOM(b []byte) ([]Abfrage, error) {
 	var s struct {
 		Components []struct {
@@ -67,15 +69,22 @@ func AusSBOM(b []byte) ([]Abfrage, error) {
 	}
 	var out []Abfrage
 	for _, c := range s.Components {
-		if !strings.HasPrefix(c.Purl, "pkg:golang/") || !nameRe.MatchString(c.Name) || !versionRe.MatchString(c.Version) {
+		if !nameRe.MatchString(c.Name) || !versionRe.MatchString(c.Version) {
 			continue
 		}
-		out = append(out, Abfrage{Oekosystem: "Go", Name: c.Name, Version: strings.TrimPrefix(c.Version, "v")})
+		switch {
+		case strings.HasPrefix(c.Purl, "pkg:golang/"):
+			out = append(out, Abfrage{Oekosystem: "Go", Name: c.Name, Version: strings.TrimPrefix(c.Version, "v")})
+		case strings.HasPrefix(c.Purl, "pkg:npm/"):
+			out = append(out, Abfrage{Oekosystem: "npm", Name: c.Name, Version: c.Version})
+		case strings.HasPrefix(c.Purl, "pkg:github/ether/etherpad-lite@"):
+			out = append(out, Abfrage{Oekosystem: "npm", Name: "ep_etherpad-lite", Version: c.Version})
+		}
 	}
 	if len(out) == 0 {
 		return nil, errors.New("SBOM ohne Go-Bestandteile")
 	}
-	if len(out) > 500 {
+	if len(out) > 1000 {
 		return nil, errors.New("SBOM zu groß")
 	}
 	return out, nil

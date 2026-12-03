@@ -18,9 +18,11 @@ import (
 func TestSBOM(t *testing.T) {
 	b := []byte(`{"components":[{"name":"stdlib","version":"1.27.4","purl":"pkg:golang/stdlib@1.27.4"},
 	{"name":"golang.org/x/net","version":"v0.1.0","purl":"pkg:golang/golang.org/x/net@v0.1.0"},
-	{"name":"x; rm -rf /","version":"1","purl":"pkg:golang/x"},{"name":"npm","version":"1","purl":"pkg:npm/x@1"}]}`)
+	{"name":"x; rm -rf /","version":"1","purl":"pkg:golang/x"},{"name":"@scope/paket","version":"1.2.3","purl":"pkg:npm/%40scope/paket@1.2.3"},
+	{"name":"etherpad","version":"3.3.22","purl":"pkg:github/ether/etherpad-lite@3.3.22"},{"name":"fremd","version":"1","purl":"pkg:pypi/fremd@1"}]}`)
 	qs, err := AusSBOM(b)
-	if err != nil || len(qs) != 2 || qs[1].Version != "0.1.0" || qs[0].Oekosystem != "Go" {
+	if err != nil || len(qs) != 4 || qs[1].Version != "0.1.0" || qs[0].Oekosystem != "Go" ||
+		qs[2] != (Abfrage{"npm", "@scope/paket", "1.2.3"}) || qs[3] != (Abfrage{"npm", "ep_etherpad-lite", "3.3.22"}) {
 		t.Fatal(qs, err)
 	}
 }
