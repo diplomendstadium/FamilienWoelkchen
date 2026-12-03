@@ -36,12 +36,18 @@ const (
 	KonfigDir       = StateDir + "/konfig"
 	Settings        = KonfigDir + "/settings.json"
 	VarDir          = KonfigDir + "/var"
-	Mount           = "/srv/etherpad"
-	DataDir         = Mount + "/daten"
-	RunDir          = "/run/familienwoelkchen-etherpad"
-	Socket          = RunDir + "/etherpad.sock"
-	Unit            = "familienwoelkchen-etherpad.service"
-	MountUnit       = "srv-etherpad.mount"
+	// PluginDir ist die je Start frisch befüllte Pluginablage (Sperrdatei der
+	// Pluginverwaltung); gebunden an src/plugin_packages des Bündels.
+	PluginDir = StateDir + "/plugins"
+	// PluginQuelle ist die root-eigene Kopie aus dem Bündel, aus der jeder
+	// Start PluginDir befüllt.
+	PluginQuelle = StateDir + "/plugins-quelle"
+	Mount        = "/srv/etherpad"
+	DataDir      = Mount + "/daten"
+	RunDir       = "/run/familienwoelkchen-etherpad"
+	Socket       = RunDir + "/etherpad.sock"
+	Unit         = "familienwoelkchen-etherpad.service"
+	MountUnit    = "srv-etherpad.mount"
 	// VolumeGroesse ist das harte Budget aus dem Plattenplan (SPEC.md 20.1).
 	VolumeGroesse = uint64(1) << 30
 	// CaddySperre wird in den pad.-Block importiert (Notbetrieb D4).

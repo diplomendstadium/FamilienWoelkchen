@@ -150,7 +150,7 @@ func (in *installer) stepEtherpad(ctx context.Context) error {
 	if _, _, err := etherpad.Daten.Nachbelegen(ctx); err != nil {
 		return err
 	}
-	for _, d := range []string{etherpad.DataDir, etherpad.KonfigDir, etherpad.VarDir} {
+	for _, d := range []string{etherpad.DataDir, etherpad.KonfigDir, etherpad.VarDir, etherpad.PluginDir} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			return err
 		}
@@ -162,6 +162,16 @@ func (in *installer) stepEtherpad(ctx context.Context) error {
 		}
 	}
 
+	// Root-eigene Quelle der Pluginablage (siehe Unit): bei jedem Lauf neu.
+	if err := os.RemoveAll(etherpad.PluginQuelle); err != nil {
+		return err
+	}
+	if err := in.run(ctx, "cp", "-a", filepath.Join(code, "src", "plugin_packages"), etherpad.PluginQuelle); err != nil {
+		return err
+	}
+	if err := os.Chmod(etherpad.PluginQuelle, 0o755); err != nil {
+		return err
+	}
 	in.disp.Activity("Etherpad konfigurieren")
 	schluessel, err := epSchluessel()
 	if err != nil {
@@ -180,6 +190,8 @@ func (in *installer) stepEtherpad(ctx context.Context) error {
 		return err
 	}
 	ch2, err := sysx.WriteFileAtomic(filepath.Join(etherpad.VarDir, "installed_plugins.json"), plugins, 0o600, uid, gid)
+	// Neue Pluginfassung: Neustart nötig, auch wenn sich sonst nichts ändert.
+	ch2 = ch2 || vorher != code
 	if err != nil {
 		return err
 	}

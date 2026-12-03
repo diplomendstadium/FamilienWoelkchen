@@ -20,11 +20,16 @@ ExecStart=/usr/bin/node --max-old-space-size={{.Heap}} --require tsx/cjs node/se
 # var/ (Plugin-Liste, Cache der gebündelten Skripte) liegt beschreibbar im Zustandsverzeichnis.
 # Etherpads Pluginverwaltung legt beim Start eine Sperrdatei im Pluginverzeichnis an
 # (S5-Laborbefund); es wird deshalb vor jedem Start frisch aus dem schreibgeschützten
-# Bündel kopiert (Dateien root-eigen) und an seine Stelle gebunden. Änderungen
+# Bündel kopiert (über plugins-quelle, root-eigen; der Pfad im Bündel ist schon von
+# der Bindung verdeckt) und an seine Stelle gebunden; die Quelle einer Bindung muss
+# schon beim Aufbau des Namensraums bestehen (S5-Laborbefunde). Änderungen
 # daran überleben keinen Neustart.
-ExecStartPre=+/bin/sh -c 'rm -rf /run/familienwoelkchen-etherpad/plugins && cp -a {{.Code}}/src/plugin_packages /run/familienwoelkchen-etherpad/plugins && chown fw-etherpad /run/familienwoelkchen-etherpad/plugins && chmod 0700 /run/familienwoelkchen-etherpad/plugins'
+ExecStartPre=+/usr/bin/find /var/lib/familienwoelkchen-etherpad/plugins -mindepth 1 -delete
+ExecStartPre=+/bin/cp -a /var/lib/familienwoelkchen-etherpad/plugins-quelle/. /var/lib/familienwoelkchen-etherpad/plugins/
+ExecStartPre=+/bin/chown fw-etherpad /var/lib/familienwoelkchen-etherpad/plugins
+ExecStartPre=+/bin/chmod 0700 /var/lib/familienwoelkchen-etherpad/plugins
 BindPaths=/var/lib/familienwoelkchen-etherpad/konfig/var:{{.Code}}/var
-BindPaths=/run/familienwoelkchen-etherpad/plugins:{{.Code}}/src/plugin_packages
+BindPaths=/var/lib/familienwoelkchen-etherpad/plugins:{{.Code}}/src/plugin_packages
 Restart=on-failure
 RestartSec=5s
 TimeoutStopSec=30s
