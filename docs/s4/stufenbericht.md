@@ -1,7 +1,8 @@
 # Stufenbericht S4 – Nextcloud
 
 Stand: 3. Dezember 2026. Status: **umgesetzt und in lokalen VMs mit Testbuilds geprüft;
-wartet auf die Zustimmung des Herausgebers.** Noch nichts auf einem vServer geprüft,
+vom Herausgeber abgenommen, Entscheidungen zu V-S4-1 bis V-S4-5 eingearbeitet (siehe
+Stufenbericht S5).** Noch nichts auf einem vServer geprüft,
 keine Freigabe.
 
 ## Entscheidungen des Herausgebers vor der Umsetzung (3. Dezember 2026)

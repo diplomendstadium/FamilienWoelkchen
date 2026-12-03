@@ -1,7 +1,8 @@
 # Stufenbericht S5 – Etherpad
 
 Stand: 3. Dezember 2026. Status: **umgesetzt und in lokalen VMs mit Testbuilds geprüft;
-wartet auf die Zustimmung des Herausgebers.** Noch nichts auf einem vServer geprüft,
+vom Herausgeber am 3. Dezember 2026 abgenommen, V-S5-1 bis V-S5-5 übernommen
+(SPEC.md 3.3.1, 11.1 bis 11.3, 17.1, 17.4, 26.2).** Noch nichts auf einem vServer geprüft,
 keine Freigabe.
 
 ## Entscheidungen des Herausgebers in dieser Stufe (3. Dezember 2026)

@@ -36,8 +36,7 @@ S5 (Etherpad) ist umgesetzt und in lokalen VMs mit Testbuilds geprüft; Stufenbe
 Etherpad als U1-Bestandteil, Plugin für Fristen, Zähler, Sperren und Grenzen (11),
 eigener Dienst nur auf Unix-Socket mit 1-GiB-Volume, Startseite von pad., Adminseite
 mit Suche, Sperren, Löschen und Abwahl, Plattenstufen D2 bis D4 für Etherpad,
-Sicherungsadapter und Lückenabgleich der npm-Pakete. Die Vorschläge aus S5 warten auf
-die Zustimmung des Herausgebers.
+Sicherungsadapter und Lückenabgleich der npm-Pakete. Die Vorschläge aus S5 sind übernommen.
 Noch nichts auf einem vServer geprüft; es gibt keine Freigabe.
 
 ## 0. Kernregeln
@@ -275,7 +274,11 @@ werden alle Pads samt Revisionen, Chat, Autorenbezügen und Statistik aus dem
 Livebestand gelöscht, bevor der Dienst stoppt; vorhandene Backups behalten ihre
 Fristen (Abschnitt 17). Reaktivieren beginnt mit leerem Padbestand. Vorprüfung, Selbsttest, Backup und
 Updates berücksichtigen nur gewählte Komponenten. Reaktivieren startet die
-betroffenen Vorprüfungen (etwa DNS für pad.) erneut. Sicherheitsregeln einer
+betroffenen Vorprüfungen (etwa DNS für pad.) erneut. Etherpad wird im Adminpanel
+abgewählt; die Wiederanwahl braucht Vorprüfung von pad. (DNS, Zertifikat),
+Paketinstallation und Caddy-Konfiguration und erfolgt deshalb als Root mit
+`sudo familienwoelkchen install --mit-etherpad`; das Adminpanel nennt diesen Befehl.
+Sicherheitsregeln einer
 Komponente gelten unverändert, solange sie gewählt ist.
 
 ### 3.4 Verbindliche Implementierungsregeln
@@ -1525,6 +1528,10 @@ Editorseite soll nicht schon eine Datenbankneuanlage auslösen; die Neuanlage ka
 beim gültigen Editorbeitritt erfolgen. Kein getrenntes manuelles Freischalten nötig.
 Reservierte Verwaltungs-/API-Pfade, unzulässige Namen, Traversal, Steuerzeichen und
 überlange Eingaben ablehnen. Namen und URLs konsistent normalisieren und sicher kodieren.
+Zulässige Padnamen bestehen aus `a-z`, `0-9`, `_` und `-`, beginnen mit Buchstabe oder
+Ziffer und sind 1 bis 50 Zeichen lang; ein Aufruf mit Großbuchstaben wird auf den
+kleingeschriebenen Namen umgeleitet. Nur-Lesen-Links haben die Form `r.` plus
+zufällige Kennung und legen nie ein Pad an.
 
 Verbindlicher einfacher Standardtext neuer Pads:
 
@@ -1558,7 +1565,9 @@ aufgerufener Name wird einfach wieder angelegt.
 Ab Ablauf ist das Pad nicht mehr lesbar oder bearbeitbar. Der stündliche Löschjob
 entfernt Inhalt, Revisionen, Chat, nicht mehr nötige Autorenbezüge, Metadateneinträge
 und Monatsstatistik spätestens innerhalb einer Stunde im laufenden System. Bei
-Neustart Bereinigung beziehungsweise Zugriffssperre vor Wiederfreigabe. Bereits
+Neustart Bereinigung beziehungsweise Zugriffssperre vor Wiederfreigabe. Die
+Umsetzung bereinigt alle 5 Minuten, beim Start vor dem ersten Lauschen und bei jedem
+Zugriff auf ein abgelaufenes Pad sofort. Bereits
 offene Editorverbindungen müssen ebenfalls gesperrt werden. Eine unmittelbar
 gleichzeitige letzte Bearbeitung und Löschung benötigt transaktionale Sperre oder
 gleichwertige Synchronisierung. Der zuletzt verbindlich gespeicherte Ablauf entscheidet.
@@ -1588,7 +1597,13 @@ gleichzeitige Editorverbindungen und begrenzte Nachrichten-/Änderungsrate. Gren
 nach Messung dokumentieren. Ein Textlimit allein begrenzt keine endlose
 Revisionshistorie; zusätzliches hartes Budget und Schreibsperre sind erforderlich.
 Keine Nutzinhalte automatisch wegen Missbrauchsverdacht löschen; Sperren und Löschen
-einzelner Pads ist eine bewusste Entscheidung des Admins nach Abschnitt 11.4. Ist das
+einzelner Pads ist eine bewusste Entscheidung des Admins nach Abschnitt 11.4.
+Etherpad speichert auf einem vorab belegten Volume von 1 GiB: Unter 15 % frei werden
+keine neuen Pads angelegt, unter 5 % gilt eine Schreibsperre, die offene Editoren
+trennt. Die Plattenstufen aus Abschnitt 19 wirken zusätzlich: D2 keine neuen Pads,
+D3 Schreibsperre mit Trennung offener Editoren, D4 Etherpad gestoppt (pad. antwortet
+mit 503). Alle Sperren heben sich selbst auf, sobald fünf Minuten lang wieder genug
+Platz frei ist. Ist das
 Padkontingent erschöpft, meldet das Adminpanel das und benachrichtigt (Abschnitt 16.4).
 Bürodateiimport, Plugins, AI-Anbindungen und native Administration sind nicht
 öffentlich freigegeben. Der Padchat ist abgeschaltet: Die Oberfläche zeigt ihn nicht,
@@ -2352,6 +2367,9 @@ Client-Private-Keys, Zugangsdaten der Verwaltungszugänge admin, mail und vpn,
 unnötigen Caches oder SMTP-Nachrichtenwarteschlangen sichern (Abschnitt 17.5).
 Benötigte Datenbanksicherung über unterstützten konsistenten Dump-/Backupmechanismus,
 nicht durch unkoordiniertes Kopieren einer laufenden SQLite-/MariaDB-Datei.
+Puffert ein Dienst Schreibvorgänge im Speicher (Etherpad), wird er für die Kopie
+kurz geordnet gestoppt; diese Pause von wenigen Sekunden ist zulässig, wird im
+Sicherungsablauf angezeigt, und offene Editoren verbinden sich danach neu.
 
 ### 17.2 Vollbackup als Stream
 
@@ -2423,6 +2441,11 @@ bedarf es eines nachgewiesenen vollständigen Snapshot-/Backupwegs. Fehlt er auf
 40 GB Platte, das betreffende Update mit konkretem Grund zurückstellen und
 externe Sicherung/mehr Platz als Abhilfe erklären. Keine automatische Datenmigration
 mit einem nur scheinbar ausreichenden Backup.
+
+Ändert eine Freigabe die Hauptversion von Etherpad, sichert das Update die
+Etherpad-Datenbank vorher in einen eigenen Checkpoint bis 1 GiB. Er gilt zusätzlich
+zum Deckel oben, ist im Plattenplan reserviert, gilt ebenfalls höchstens 48 Stunden
+und wird bei einer Rücknahme mit dem Code zurückgespielt.
 
 ### 17.5 Wiederherstellung
 
@@ -3240,9 +3263,14 @@ ssh-keygen -l -E sha256 -f "$FW_SIGNING_PUBLIC_KEY"
 test "$(ssh-keygen -l -E sha256 -f "$FW_SIGNING_PUBLIC_KEY" | awk '{print $2}')" \
   = "$FW_EXPECTED_FINGERPRINT"
 
+# Etherpad-Bündel reproduzierbar bauen (Node.js 26, Netz zu GitHub und npm). Die
+# Prüfsumme muss dem Pin release/etherpad.json im Commit entsprechen.
+tools/release etherpad --output "$FW_RELEASE_DIR.etherpad.tar.gz"
+
 tools/release prepare \
   --version "$FW_VERSION" \
   --commit "$FW_SOURCE_COMMIT" \
+  --etherpad "$FW_RELEASE_DIR.etherpad.tar.gz" \
   --signing-public-key "$FW_SIGNING_PUBLIC_KEY" \
   --git-signer-identity "$FW_GIT_SIGNER_IDENTITY" \
   --output "$FW_RELEASE_DIR"
@@ -3304,6 +3332,7 @@ gh release create "$FW_VERSION" \
   "$FW_RELEASE_DIR/familienwoelkchen-install.sh" \
   "$FW_RELEASE_DIR/familienwoelkchen-install.sh.sig" \
   "$FW_RELEASE_DIR/familienwoelkchen-${FW_VERSION}-linux-amd64.tar.gz" \
+  "$FW_RELEASE_DIR/familienwoelkchen-${FW_VERSION}-etherpad-linux-amd64.tar.gz" \
   "$FW_RELEASE_DIR/familienwoelkchen-${FW_VERSION}-source.tar.gz" \
   "$FW_RELEASE_DIR/sbom.json" \
   "$FW_RELEASE_DIR/DEPENDENCIES.md" \
@@ -3325,6 +3354,12 @@ gh release edit "$FW_VERSION" \
   --draft=false \
   --latest
 ```
+
+Ein neuer Etherpad-Stand wird vorab mit `tools/release etherpad --output DATEI
+--pin-aktualisieren` gebaut; der geänderte Pin `release/etherpad.json` wird
+committet, sodass jeder das Bündel nachbauen und die Prüfsumme vergleichen kann.
+`prepare` lehnt ein Bündel ab, dessen Prüfsumme oder Pluginstand vom Pin im Commit
+abweicht.
 
 Der SHA in der tatsächlich vorbereiteten Befehlsfolge muss der zuvor geprüfte
 Commit sein; kein unbemerkter Wechsel durch neue Arbeitsbaumänderungen.
