@@ -158,11 +158,12 @@ func plattePruefen(ctx context.Context) (map[string]any, error) {
 	return platteDaten(), nil
 }
 
-// anwenden setzt die Maßnahmen der Stufe um: Nextcloud (S4); Etherpad und
-// Mail folgen mit S5 und S8. Jobs mit Platzbedarf prüfen die Stufe selbst
+// anwenden setzt die Maßnahmen der Stufe um: Nextcloud (S4) und Etherpad
+// (S5); Mail folgt mit S8. Jobs mit Platzbedarf prüfen die Stufe selbst
 // und reservieren (platte.Reservierungen).
 func anwenden(ctx context.Context, alt, neu platte.Stufe) {
 	ncAnwenden(ctx, alt, neu)
+	epAnwenden(ctx, alt, neu)
 }
 
 func platteDaten() map[string]any {
@@ -308,7 +309,7 @@ func init() {
 				aus := []string{}
 				for _, u := range FixedUnits {
 					p := unitParam[u]
-					if ncAbsichtlichGestoppt(u) {
+					if ncAbsichtlichGestoppt(u) || epAbsichtlichGestoppt(u) {
 						st.ResolveParam(ctx, "DIENST_AUSGEFALLEN", "system", p)
 						continue
 					}

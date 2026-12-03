@@ -83,6 +83,7 @@ func monitorCmd(stderr io.Writer) int {
 		if now.Sub(letztesVolume) >= time.Hour {
 			letztesVolume = now
 			call("nextcloud.volume", nil)
+			call("etherpad.volume", nil)
 		}
 		if now.Sub(letzteBenachr) >= 10*time.Minute {
 			letzteBenachr = now
