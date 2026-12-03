@@ -51,6 +51,8 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /updates/luecke", s.updatesLuecke)
 	m.HandleFunc("GET /sicherung", s.sicherungSeite)
 	m.HandleFunc("GET /nextcloud", s.nextcloudSeite)
+	m.HandleFunc("GET /etherpad", s.etherpadSeite)
+	m.HandleFunc("POST /etherpad/aktion", s.etherpadAktion)
 	m.HandleFunc("POST /sicherung/schluessel", s.sicherungSchluessel)
 	m.HandleFunc("POST /sicherung/empfaenger", s.sicherungEmpfaenger)
 	m.HandleFunc("POST /sicherung/erstellen", s.sicherungErstellen)

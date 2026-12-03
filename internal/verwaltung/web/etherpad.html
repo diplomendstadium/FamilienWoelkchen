@@ -1,0 +1,47 @@
+{{define "inhalt"}}<h1>Etherpad</h1>
+{{with .Daten}}{{if .BrokerFehler}}<p class="meldung warnung">Der Systembroker ist nicht erreichbar; der Zustand von Etherpad ist gerade nicht abrufbar.</p>
+{{else if not .Installiert}}<p class="meldung">Etherpad ist auf diesem Server nicht gewählt.</p>
+{{else}}
+<div class="karte">
+<p>Öffentliche Pads unter <a href="{{.Adresse}}">{{.Adresse}}</a>.</p>
+<p><span class="zustand {{.SchutzKlasse}}">{{.SchutzText}}</span></p>
+<p><span class="zustand {{.VolumeKlasse}}">Speicher: {{.VolumeText}}</span></p>
+{{if .NichtErreichbar}}<p class="meldung warnung">Etherpad antwortet gerade nicht. Abhilfe: auf dem Server <code>sudo familienwoelkchen diagnose etherpad</code> ansehen.</p>
+{{else}}<p><strong>{{.Pads}}</strong> bestehende Pads (Grenze {{.Grenze}}){{if .Gesperrt}}, davon {{.Gesperrt}} gesperrt{{end}}; {{.Verbindungen}} offene Editorverbindungen.</p>{{end}}
+</div>
+
+{{if not .NichtErreichbar}}<h2>Meistaufgerufene Pads im {{.Vormonat}}</h2>
+{{if .Top}}<table><thead><tr><th scope="col">Pad</th><th scope="col">Aufrufe</th></tr></thead><tbody>
+{{range .Top}}<tr><td><a href="{{.Link}}" rel="noreferrer">{{.Name}}</a></td><td>{{.Aufrufe}}</td></tr>{{end}}
+</tbody></table>
+{{else}}<p class="leise">Für den {{.Vormonat}} liegen keine Aufrufe vor, etwa weil der Server erst seit diesem Monat läuft.</p>{{end}}
+<p class="leise">Ein Aufruf ist ein Öffnen des Editors; Neuladen und Bots zählen mit. Es werden keine Besucher unterschieden.</p>{{end}}
+
+<h2>Pad suchen</h2>
+<form method="get" action="/etherpad">
+<label for="suche">Exakter Padname oder Link</label>
+<input type="text" id="suche" name="suche" value="{{.Suche}}" maxlength="300" autocomplete="off" spellcheck="false">
+<button type="submit">Suchen</button>
+</form>
+{{if .SucheFehler}}<p class="meldung warnung">{{.SucheFehler}}</p>{{end}}
+{{if .NichtGefunden}}<p class="meldung">Unter diesem Namen gibt es kein Pad.</p>{{end}}
+{{with .Treffer}}<div class="karte">
+<p><a href="{{.Link}}" rel="noreferrer">{{.Name}}</a>{{if .Gesperrt}} <span class="zustand schlecht">gesperrt seit {{.GesperrtSeit}}</span>{{end}}</p>
+<p>Angelegt {{.Angelegt}}; {{if .Zuletzt}}zuletzt bearbeitet {{.Zuletzt}}{{else}}noch nicht bearbeitet{{end}}; wird gelöscht am {{.Ablauf}}.</p>
+<form method="post" action="/etherpad/aktion"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="name" value="{{.Name}}">
+{{if .Gesperrt}}<button type="submit" name="aktion" value="entsperren">Entsperren</button>{{else}}<button type="submit" name="aktion" value="sperren">Sperren</button>{{end}}
+<button class="gefahr" type="submit" name="aktion" value="loeschen">Endgültig löschen</button>
+</form>
+<p class="leise">Sperren macht das Pad sofort unzugänglich, auch für offene Editoren; der Inhalt bleibt bis zum Entsperren oder zum Fristablauf erhalten. Löschen entfernt Inhalt, Revisionen und Zähler sofort; vorhandene Sicherungen behalten das Pad bis zu ihrem Ablauf. Beides verlangt eine frische Bestätigung.</p>
+</div>{{end}}
+
+<div class="karte">
+<h2>Gut zu wissen</h2>
+<ul>
+<li><strong>Fristen:</strong> Ein Pad wird zwei Kalendermonate nach der letzten Bearbeitung gelöscht, ein neues Pad ohne Bearbeitung nach einem Tag. Lesen verlängert die Frist nicht.</li>
+<li><strong>Keine Liste:</strong> Es gibt bewusst keine Liste aller Pads; gesucht wird nur nach dem exakten Namen.</li>
+<li><strong>Chat und Import</strong> sind abgeschaltet. Herunterladen als Text oder HTML ist möglich. Wer ein Pad angelegt hat, kann es mit dem dabei angezeigten Löschcode selbst löschen.</li>
+<li><strong>Grenzen:</strong> höchstens {{.Grenze}} Pads, 256 KiB Text je Pad und 30 gleichzeitige Editoren; neue Pads sind je Adresse begrenzt.</li>
+</ul>
+</div>
+{{end}}{{end}}{{end}}

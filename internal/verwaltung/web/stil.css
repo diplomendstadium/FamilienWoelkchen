@@ -95,3 +95,4 @@ td button { margin-top: 0; }
 select { font: inherit; color: var(--text); background: var(--grund); border: 1px solid var(--rand); border-radius: .4rem; padding: .5rem .6rem; }
 form + form { margin-top: .5rem; }
 button[disabled] { opacity: .55; cursor: not-allowed; }
+button.gefahr { color: #fff; background: #b3261e; border-color: #b3261e; }

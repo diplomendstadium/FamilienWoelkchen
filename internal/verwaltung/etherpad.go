@@ -1,0 +1,203 @@
+package verwaltung
+
+// Adminseite „Etherpad“ (SPEC.md 11.3, 11.4): Zahl der Pads, Topliste des
+// Vormonats, Suche nach exaktem Namen oder Link, Sperren, Entsperren und
+// endgültiges Löschen mit frischer Bestätigung. Eine Liste aller Pads gibt es
+// bewusst nicht.
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"time"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
+)
+
+type epTop struct {
+	Name, Link string
+	Aufrufe    int
+}
+
+type epTreffer struct {
+	Name, Link                string
+	Angelegt, Zuletzt, Ablauf string
+	Gesperrt                  bool
+	GesperrtSeit              string
+}
+
+type etherpadDaten struct {
+	BrokerFehler, Installiert, NichtErreichbar bool
+	Adresse                                    string
+	Pads, Grenze, Gesperrt, Verbindungen       int
+	Vormonat                                   string
+	Top                                        []epTop
+	SchutzText, SchutzKlasse                   string
+	VolumeText, VolumeKlasse                   string
+	Suche                                      string
+	SucheFehler                                string
+	Treffer                                    *epTreffer
+	NichtGefunden                              bool
+}
+
+func monatText(m string) string {
+	t, err := time.Parse("2006-01", m)
+	if err != nil {
+		return m
+	}
+	namen := []string{"Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"}
+	return fmt.Sprintf("%s %d", namen[t.Month()-1], t.Year())
+}
+
+func msDatum(ms int64) string {
+	if ms <= 0 {
+		return ""
+	}
+	return datum(ms / 1000)
+}
+
+func (s *Server) padLink(name string) string {
+	return "https://pad." + s.cfg.Domain + "/p/" + url.PathEscape(name)
+}
+
+func (s *Server) etherpadDaten(ctx context.Context) etherpadDaten {
+	d := etherpadDaten{Adresse: "https://pad." + s.cfg.Domain + "/"}
+	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+	r, err := s.cfg.Broker(ctx, "etherpad.status", nil)
+	if err != nil || !r.OK {
+		d.BrokerFehler = true
+		return d
+	}
+	b, _ := json.Marshal(r.Daten)
+	var roh struct {
+		Installiert bool                 `json:"installiert"`
+		Eingehaengt bool                 `json:"eingehaengt"`
+		Frei        uint64               `json:"frei"`
+		Gesamt      uint64               `json:"gesamt"`
+		Stufe       int                  `json:"stufe"`
+		Fehler      string               `json:"fehler"`
+		Uebersicht  *etherpad.Uebersicht `json:"uebersicht"`
+	}
+	if json.Unmarshal(b, &roh) != nil {
+		d.BrokerFehler = true
+		return d
+	}
+	d.Installiert = roh.Installiert
+	if !roh.Installiert {
+		return d
+	}
+	mib := func(x uint64) string { return fmt.Sprintf("%d MiB", x>>20) }
+	switch {
+	case !roh.Eingehaengt:
+		d.VolumeKlasse, d.VolumeText = "schlecht", "Datenvolume nicht eingehängt – siehe Selbsttest."
+	case roh.Gesamt > 0 && roh.Frei*100 < roh.Gesamt*15:
+		d.VolumeKlasse, d.VolumeText = "warn", fmt.Sprintf("%s von %s frei – neue Pads sind gesperrt, bis wieder Platz frei ist.", mib(roh.Frei), mib(roh.Gesamt))
+	default:
+		d.VolumeKlasse, d.VolumeText = "gut", fmt.Sprintf("%s von %s frei, fest reserviert.", mib(roh.Frei), mib(roh.Gesamt))
+	}
+	switch etherpad.Stufe(roh.Stufe) {
+	case etherpad.KeineNeuen:
+		d.SchutzKlasse, d.SchutzText = "warn", "Speicherschutz: Neue Pads sind gesperrt; bestehende Pads lassen sich weiter bearbeiten."
+	case etherpad.Schreibsperre:
+		d.SchutzKlasse, d.SchutzText = "schlecht", "Speicherschutz: Pads sind nur noch lesbar."
+	case etherpad.Angehalten:
+		d.SchutzKlasse, d.SchutzText = "schlecht", "Notbetrieb: Etherpad ist wegen Speichermangels angehalten."
+	default:
+		d.SchutzKlasse, d.SchutzText = "gut", "Normalbetrieb."
+	}
+	u := roh.Uebersicht
+	if roh.Fehler != "" || u == nil {
+		d.NichtErreichbar = true
+		return d
+	}
+	d.Pads, d.Grenze, d.Gesperrt, d.Verbindungen = u.Pads, u.Grenze, u.Gesperrt, u.Verbindungen
+	d.Vormonat = monatText(u.Vormonat)
+	for _, t := range u.Top {
+		d.Top = append(d.Top, epTop{Name: t.Pad, Link: s.padLink(t.Pad), Aufrufe: t.Aufrufe})
+	}
+	return d
+}
+
+func (s *Server) etherpadSeite(w http.ResponseWriter, r *http.Request) {
+	ss, ok := s.adminVoll(w, r)
+	if !ok {
+		return
+	}
+	d := s.etherpadDaten(r.Context())
+	if q := r.URL.Query().Get("suche"); q != "" && d.Installiert && !d.BrokerFehler {
+		d.Suche = q
+		if len(q) > 300 {
+			d.SucheFehler = "Die Eingabe ist zu lang."
+		} else if name, err := etherpad.NameAusEingabe(q); err != nil {
+			d.SucheFehler = "Kein gültiger Padname oder Padlink. Padnamen bestehen aus a–z, 0–9, Bindestrich und Unterstrich."
+		} else {
+			d.Treffer, d.NichtGefunden = s.padSuchen(r.Context(), name)
+			if d.Treffer == nil && !d.NichtGefunden {
+				d.SucheFehler = "Etherpad ist gerade nicht erreichbar."
+			}
+		}
+	}
+	s.render(w, http.StatusOK, "etherpad", "Etherpad", ss, "", d)
+}
+
+func (s *Server) padSuchen(ctx context.Context, name string) (*epTreffer, bool) {
+	m, ok := s.brokerOK(ctx, "etherpad.pad", map[string]string{"name": name})
+	if !ok {
+		return nil, false
+	}
+	b, _ := json.Marshal(m)
+	var p etherpad.Pad
+	if json.Unmarshal(b, &p) != nil {
+		return nil, false
+	}
+	if !p.Existiert {
+		return nil, true
+	}
+	t := &epTreffer{Name: p.Name, Link: s.padLink(p.Name), Angelegt: msDatum(p.Angelegt), Ablauf: msDatum(p.Ablauf)}
+	if p.Zuletzt != nil {
+		t.Zuletzt = msDatum(*p.Zuletzt)
+	}
+	if p.Gesperrt != nil {
+		t.Gesperrt, t.GesperrtSeit = true, msDatum(*p.Gesperrt)
+	}
+	return t, false
+}
+
+// etherpadAktion sperrt, entsperrt oder löscht ein Pad; verlangt eine
+// frische Bestätigung (SPEC.md 7.4, 11.4).
+func (s *Server) etherpadAktion(w http.ResponseWriter, r *http.Request) {
+	ss, f, ok := s.adminPost(w, r, "name", "aktion")
+	if !ok {
+		return
+	}
+	name, err := etherpad.NameAusEingabe(f["name"])
+	aktion := f["aktion"]
+	if err != nil || (aktion != "sperren" && aktion != "entsperren" && aktion != "loeschen") {
+		s.fehler(w, r, http.StatusBadRequest, "Ungültige Anfrage.")
+		return
+	}
+	zurueck := "/etherpad?suche=" + url.QueryEscape(name)
+	if !s.frisch(ss) {
+		ss.Hinweis = "Bitte zuerst mit Passwort und Code bestätigen; danach das Pad erneut suchen und die Aktion auslösen."
+		redirect(w, r, "/bestaetigen")
+		return
+	}
+	m, ok := s.brokerOK(r.Context(), "etherpad.aktion", map[string]string{"aktion": aktion, "name": name})
+	switch {
+	case !ok:
+		ss.Hinweis = "Die Aktion ist fehlgeschlagen; Etherpad ist gerade nicht erreichbar."
+	case m["gefunden"] != true:
+		ss.Hinweis = "Das Pad existiert nicht mehr."
+	case aktion == "sperren":
+		ss.Hinweis = "Das Pad ist gesperrt; auch offene Editoren wurden getrennt."
+	case aktion == "entsperren":
+		ss.Hinweis = "Das Pad ist wieder zugänglich."
+	default:
+		ss.Hinweis = "Das Pad ist mit allen Revisionen und Zählern gelöscht. Derselbe Name kann neu angelegt werden."
+		zurueck = "/etherpad"
+	}
+	redirect(w, r, zurueck)
+}
