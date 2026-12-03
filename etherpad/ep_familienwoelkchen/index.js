@@ -10,6 +10,7 @@ const {GRENZEN, normalisiereName, Begrenzer, adressSchluessel} = require('./rege
 
 const DB = require('ep_etherpad-lite/node/db/DB');
 const padManager = require('ep_etherpad-lite/node/db/PadManager');
+const readOnlyManager = require('ep_etherpad-lite/node/db/ReadOnlyManager');
 const padMessageHandler = require('ep_etherpad-lite/node/handler/PadMessageHandler');
 const settings = require('ep_etherpad-lite/node/utils/Settings');
 const {unpack} = require('ep_etherpad-lite/static/js/Changeset');
@@ -401,6 +402,16 @@ exports.expressPreSession = async (hookName, {app}) => {
         roh = decodeURIComponent(t[1]);
       } catch {
         return sende(res, 'ungueltig');
+      }
+      // Nur-Lesen-Links: Kennung r.<32 hex> auf das echte Pad abbilden und
+      // dessen Frist und Sperre prüfen; nie ein Pad neu anlegen.
+      if (/^r\.[0-9a-f]{32}$/.test(roh)) {
+        const echt = await readOnlyManager.getPadId(roh);
+        if (!echt || normalisiereName(echt) !== echt || !(await padManager.doesPadExist(echt))) return sende(res, 'ungueltig');
+        if (t[2] == null && !begrenzer.oeffnenJeAdresse.erlaubt(clientAdresse(req))) return sende(res, 'zuviel');
+        const z = await zugang(echt);
+        if (z !== 'ok') return sende(res, z);
+        return next();
       }
       const id = normalisiereName(roh);
       if (id == null) return sende(res, 'ungueltig');

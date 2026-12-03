@@ -138,6 +138,7 @@ const phaseEditor = async () => {
   A.s.close();
   B.s.close();
   console.log(`PAD ${pad}`);
+  console.log(`RO ${a.m.data.readOnlyId}`);
 };
 
 const phaseOffen = async (pad, sekunden) => {

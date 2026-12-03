@@ -93,9 +93,11 @@ for p in /admin /admin/ /api/1.3.0/listAllPads /api /health /stats /fw-intern/ue
 pruef $(! grep -v " 404$" "$tmp/pf" | grep -q .; echo $?) "Admin, API, Status, interne Schnittstelle, Import und ungültige Namen antworten 404"
 
 echo "== Editor über Caddy"
-pad editor > "$tmp/e" 2>&1; cat "$tmp/e" | grep -v '^PAD\|^Fehler'
+pad editor > "$tmp/e" 2>&1; cat "$tmp/e" | grep -v '^PAD\|^RO\|^Fehler'
 grep -q "^Fehler: 0" "$tmp/e" || fails=$((fails+1))
 P1=$(sed -n 's/^PAD //p' "$tmp/e")
+RO=$(sed -n 's/^RO //p' "$tmp/e")
+pruef $([ "$(url "https://pad.familie.test/p/$RO" | cut -d' ' -f1)" = 200 ]; echo $?) "Nur-Lesen-Link über HTTP erreichbar"
 
 echo "== Fristen"
 meta "$P1" > "$tmp/m1"
