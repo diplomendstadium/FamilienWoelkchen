@@ -1576,7 +1576,7 @@ nicht durch die Rangliste unbeabsichtigt ein neues Pad gleichen Namens erzeugen.
 Maximal laufender und vorheriger Monatszähler. Bei fehlendem Vormonat klare Anzeige.
 
 Anfängliche Schutzwerte für die Referenzabnahme: 1.000 Pads insgesamt, 256 KiB Text
-je Pad, begrenztes Gesamt-Datenbankbudget inklusive Revisionen und Chat, 30
+je Pad, begrenztes Gesamt-Datenbankbudget inklusive Revisionen, 30
 gleichzeitige Editorverbindungen und begrenzte Nachrichten-/Änderungsrate. Grenzwerte
 nach Messung dokumentieren. Ein Textlimit allein begrenzt keine endlose
 Revisionshistorie; zusätzliches hartes Budget und Schreibsperre sind erforderlich.
@@ -1584,7 +1584,9 @@ Keine Nutzinhalte automatisch wegen Missbrauchsverdacht löschen; Sperren und L�
 einzelner Pads ist eine bewusste Entscheidung des Admins nach Abschnitt 11.4. Ist das
 Padkontingent erschöpft, meldet das Adminpanel das und benachrichtigt (Abschnitt 16.4).
 Bürodateiimport, Plugins, AI-Anbindungen und native Administration sind nicht
-öffentlich freigegeben.
+öffentlich freigegeben. Der Padchat ist abgeschaltet: Die Oberfläche zeigt ihn nicht,
+und der Server verwirft Chatnachrichten, sodass keine Chatdaten entstehen. Das
+Herunterladen eines Pads als Text, HTML oder Etherpad-Datei bleibt möglich.
 
 ### 11.4 Sperren und Löschen durch den Admin
 
@@ -1602,7 +1604,13 @@ gefundenes Pad stehen zur Wahl:
   Danach kann derselbe Name neu angelegt werden.
 
 Beides verlangt die frische Bestätigung aus Abschnitt 7.4 und erzeugt ein Ereignis
-ohne Padinhalt. Vorhandene Backups behalten ihre Fristen (Abschnitt 17); ein Restore
+ohne Padinhalt.
+
+Unabhängig davon kann der Ersteller eines Pads es mit Etherpads nativem Löschcode
+selbst löschen: Etherpad zeigt ihn beim Anlegen einmal dem anlegenden Browser an. Die
+Löschung wirkt wie die endgültige Löschung durch den Admin (Inhalt, Revisionen,
+Autorenbezüge, Metadaten und Statistik). Eine allgemeine Löschung durch beliebige
+Besucher (`allowPadDeletionByAllUsers`) bleibt aus. Vorhandene Backups behalten ihre Fristen (Abschnitt 17); ein Restore
 kann ein später gelöschtes Pad zurückbringen und wird nach Abschnitt 17.5 vor
 öffentlicher Freigabe geprüft.
 
