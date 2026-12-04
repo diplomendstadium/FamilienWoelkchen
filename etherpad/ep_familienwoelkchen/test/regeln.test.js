@@ -64,3 +64,14 @@ test('nur DOCX-Export gesperrt', () => {
   assert.ok(r.exportGesperrt('docx'));
   for (const t of ['pdf', 'txt', 'html', 'etherpad', 'doc', 'odt', 'DOCX', undefined]) assert.equal(r.exportGesperrt(t), false, String(t));
 });
+
+test('bestehende Verbindung nur zu freiem, bestehendem Pad', () => {
+  const jetzt = 1000;
+  const frei = {a: 0, e: null, x: 2000, s: null};
+  assert.ok(r.verbindungGueltig({meta: frei, existiert: true, imLoeschen: false, jetzt}));
+  assert.equal(r.verbindungGueltig({meta: frei, existiert: true, imLoeschen: true, jetzt}), false, 'in Löschung');
+  assert.equal(r.verbindungGueltig({meta: {...frei, s: 500}, existiert: true, imLoeschen: false, jetzt}), false, 'gesperrt');
+  assert.equal(r.verbindungGueltig({meta: {...frei, x: 1000}, existiert: true, imLoeschen: false, jetzt}), false, 'abgelaufen');
+  assert.equal(r.verbindungGueltig({meta: null, existiert: false, imLoeschen: false, jetzt}), false, 'gelöscht');
+  assert.ok(r.verbindungGueltig({meta: null, existiert: true, imLoeschen: false, jetzt}), 'Pad ohne Metadaten (vor padLoad)');
+});

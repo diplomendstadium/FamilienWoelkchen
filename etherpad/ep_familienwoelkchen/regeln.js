@@ -87,4 +87,16 @@ const ohneWordExport = (html) => String(html).replace(WORD_LINK, '');
 // /p/:pad{/:rev}/export/:type (exakt, nach Dekodierung durch Express).
 const exportGesperrt = (typ) => typ === 'docx';
 
-module.exports = {GRENZEN, normalisiereName, Begrenzer, adressSchluessel, ohneWordExport, exportGesperrt};
+// verbindungGueltig: Darf eine bestehende Editorverbindung noch Nachrichten zu
+// ihrem Pad senden? Nur, solange das Pad besteht, nicht gesperrt, nicht
+// abgelaufen und nicht in Löschung ist. Etherpads Trennung („disconnect“) ist
+// nur eine Nachricht an den Client; ein Client, der sie ignoriert, bliebe sonst
+// verbunden und könnte etwa den Verlauf eines gesperrten Pads lesen oder ein
+// gelöschtes Pad neu anlegen.
+const verbindungGueltig = ({meta, existiert, imLoeschen, jetzt}) => {
+  if (imLoeschen) return false;
+  if (meta == null) return existiert === true;
+  return meta.s == null && !(meta.x <= jetzt);
+};
+
+module.exports = {GRENZEN, normalisiereName, Begrenzer, adressSchluessel, ohneWordExport, exportGesperrt, verbindungGueltig};

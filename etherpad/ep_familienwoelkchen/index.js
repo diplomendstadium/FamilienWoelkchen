@@ -6,7 +6,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const frist = require('./frist');
-const {GRENZEN, normalisiereName, Begrenzer, adressSchluessel, ohneWordExport, exportGesperrt} = require('./regeln');
+const {GRENZEN, normalisiereName, Begrenzer, adressSchluessel, ohneWordExport, exportGesperrt, verbindungGueltig} = require('./regeln');
 
 const DB = require('ep_etherpad-lite/node/db/DB');
 const padManager = require('ep_etherpad-lite/node/db/PadManager');
@@ -302,9 +302,11 @@ const sende = (res, art) => {
 };
 
 const clientAdresse = (req) => adressSchluessel(req.ip);
+// Wie trust proxy = 1: der rechte Eintrag stammt von Caddy, linke kann der
+// Client selbst mitschicken.
 const socketAdresse = (socket) => {
   const h = socket.request && socket.request.headers && socket.request.headers['x-forwarded-for'];
-  return adressSchluessel(typeof h === 'string' ? h.split(',')[0] : socket.request && socket.request.ip);
+  return adressSchluessel(typeof h === 'string' ? h.split(',').pop().trim() : socket.request && socket.request.ip);
 };
 
 // --- Interne Verwaltungsschnittstelle -----------------------------------------
@@ -396,6 +398,13 @@ exports.init_ep_familienwoelkchen = async () => {
 };
 
 exports.expressPreSession = async (hookName, {app}) => {
+  // Etherpad setzt bei trustProxy `trust proxy = true`; Express nimmt dann den
+  // linken Eintrag aus X-Forwarded-For, den ein Client selbst mitschicken kann
+  // (Meldung ERR_ERL_PERMISSIVE_TRUST_PROXY von express-rate-limit). Vor
+  // Etherpad steht genau ein Proxy (Caddy über den Unix-Socket); es zählt nur
+  // dessen Eintrag. Gilt auch für socket.io, das die Vertrauensfunktion der App
+  // verwendet.
+  if (settings.trustProxy) app.set('trust proxy', 1);
   app.use(async (req, res, next) => {
     try {
       if (req.path.startsWith('/fw-intern/')) return await intern(req, res);
@@ -460,10 +469,12 @@ exports.shutdown = async () => {
   zeitgeber = [];
 };
 
-exports.onAccessCheck = async (hookName, {padID}) => {
-  const z = await zugang(padID);
-  return z === 'ok' ? undefined : false;
-};
+// Etherpad ruft onAccessCheck synchron auf (für jede Socket-Nachricht und jeden
+// Export) und wertet nur ein direkt geliefertes false aus; ein Promise würde
+// übergangen. Synchron bekannt ist nur eine laufende Löschung. Sperre, Ablauf und
+// Grenzen prüfen expressPreSession (HTTP unter /p/) und handleMessage (jede
+// Socket-Nachricht).
+exports.onAccessCheck = (hookName, {padID}) => (imLoeschen.has(padID) ? false : undefined);
 
 const abweisen = (socket, grund) => {
   socket.emit('message', {disconnect: grund});
@@ -483,13 +494,19 @@ exports.handleMessage = async (hookName, {message, sessionInfo, socket}) => {
     }
     return undefined;
   }
+  // Jede weitere Nachricht (Bearbeiten, Verlauf, Namensänderung, …) nur, solange
+  // das Pad besteht und frei ist; sonst die Verbindung wirklich trennen.
+  if (id == null) return abweisen(socket, 'deleted');
+  const m = await metaLesen(id);
+  const existiert = m != null || (await padManager.doesPadExist(id));
+  if (!verbindungGueltig({meta: m, existiert, imLoeschen: imLoeschen.has(id), jetzt: Date.now()})) {
+    return abweisen(socket, 'deleted');
+  }
   if (message.type !== 'COLLABROOM' || message.data == null) return undefined;
   const art = message.data.type;
   if (art === 'CHAT_MESSAGE') return null; // Chat ist abgeschaltet
   if (art !== 'USER_CHANGES') return undefined;
-  if (id == null || imLoeschen.has(id) || schutz === 'schreibsperre') return abweisen(socket, 'deleted');
-  const m = await metaLesen(id);
-  if (m != null && (m.s != null || abgelaufen(m))) return abweisen(socket, 'deleted');
+  if (schutz === 'schreibsperre') return abweisen(socket, 'deleted');
   try {
     if (unpack(message.data.changeset).newLen > GRENZEN.textBytes) return abweisen(socket, 'badChangeset');
   } catch {
