@@ -207,3 +207,28 @@ func TestBetriebAblauf(t *testing.T) {
 		t.Fatalf("%s", b)
 	}
 }
+
+func TestSicherungAuswahl(t *testing.T) {
+	betriebUmgebung(t)
+	for _, a := range []any{map[string]string{}, map[string]string{"mail": "ja"}, map[string]string{"nextcloud": "an", "mail": "x"},
+		map[string]string{"mail": "aus", "anderes": "an"}} {
+		if r := call(t, "root", "sicherung.auswahl", a); r.OK {
+			t.Errorf("%v angenommen", a)
+		}
+	}
+	if r := call(t, "fw-maild", "sicherung.auswahl", map[string]string{"mail": "aus"}); r.OK {
+		t.Error("fw-maild darf die Auswahl ändern")
+	}
+	if r := call(t, "fw-admin", "sicherung.auswahl", map[string]string{"mail": "aus"}); !r.OK {
+		t.Fatalf("Mail abwählen: %+v", r)
+	}
+	if r := call(t, "fw-admin", "sicherung.auswahl", map[string]string{"nextcloud": "aus"}); !r.OK {
+		t.Fatalf("Nextcloud abwählen: %+v", r)
+	}
+	call(t, "fw-admin", "sicherung.auswahl", map[string]string{"mail": "an"})
+	st, _ := events()
+	ctx := context.Background()
+	if m, n := betriebdb.Einstellung(ctx, st.DB(), "sicherung.mail", ""), betriebdb.Einstellung(ctx, st.DB(), "sicherung.nextcloud", ""); m != "an" || n != "aus" {
+		t.Errorf("gespeichert: mail=%q nextcloud=%q", m, n)
+	}
+}

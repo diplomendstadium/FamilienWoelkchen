@@ -252,8 +252,8 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
   „Gesperrte Aliase endgültig entfernen“ sie samt Block entfernt. Einzelaktionen an
   Testadressen (Zugang, Kontingent, Entfernen, Sperren, Löschen) lehnt der Maildienst
   ab. Oberfläche: Formular auf der Seite einer aktiven Domain, einmalige Zugangsliste
-  mit Druck-Stylesheet (ein Zettel je Adresse, kein Seitenumbruch im Zettel,
-  `Cache-Control: no-store`), Block als eine Zeile in Postfach- und Aliasübersicht,
+  als kopierbarer Textblock ohne Einrückung mit Druck-Stylesheet (ein Abschnitt je
+  Adresse, `Cache-Control: no-store`; P7: auf Wunsch des Herausgebers statt Zetteln), Block als eine Zeile in Postfach- und Aliasübersicht,
   Detailseite mit Ablauf ändern, Zugangsdaten neu erzeugen, sofort löschen (nennt die
   Zahl der Mails) und Aliase entfernen; die drei letzten verlangen eine frische
   Bestätigung. Ereignisse `MAIL_TESTBLOCK_ANGELEGT`, `_ABGELAUFEN`, `_GELOESCHT`
@@ -379,6 +379,10 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
   **C** Kleine Sicherungen enthalten nur die Maildatenbank (Domains, Aliase, Zugänge),
   nie die Postfächer; als unvollständige Mailsicherung gekennzeichnet.
   **Empfehlung: A** (gleiche Bedienung wie Nextcloud, keine stille Teilsicherung).
+  **Entschieden: A** (Herausgeber folgt der Empfehlung). Umgesetzt: Einstellung
+  `sicherung.mail` (Standard „an“), Broker `sicherung.auswahl` nimmt `nextcloud` und
+  `mail` je optional, Sicherungsseite mit beiden Auswahlen; abgewählt steht Mail mit
+  eigenem Ausschlusstext im Manifest und auf der Seite.
 
 ## Offene Punkte
 
@@ -386,6 +390,8 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
    bestätigen (B-S8-5).
 2. DNSSEC der Testdomain nach Aktivierung beim Registrar nachprüfen.
 3. P7 abschließen (siehe Stand oben); Barracuda-Austragung der Testserver-IP nachprüfen.
-4. Ab Plattenstufe D3 sperren die Milter nur neue Mail; Schreiben über IMAP (Ablegen,
-   Verschieben von Entwürfen) bleibt bis D4 möglich. Reicht das, oder soll Dovecot ab D3
-   per Kontingent nur noch Löschen erlauben?
+4. Entschieden (Herausgeber folgt der Empfehlung): Ab D3 lehnen die Milter neue Mail
+   und Versand ab; IMAP bleibt bis D4 nutzbar. Verschieben ist in Maildir ein
+   Umbenennen ohne Zuwachs, Löschen (in vielen Programmen „in den Papierkorb
+   verschieben“) muss möglich bleiben, damit Nutzer Platz schaffen können, und das
+   Postfachkontingent begrenzt jeden Zuwachs. SPEC.md 19.2 (Zeile D3) ist angepasst.

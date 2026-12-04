@@ -56,17 +56,24 @@ func adapterListe(l *laufzeit) ([]sicherung.Adapter, []string) {
 	if dnsfilter.Installiert() {
 		a = append(a, dnsfilter.Adapter{})
 	}
-	if mail.Installiert() {
+	var aus []string
+	ctx := context.Background()
+	switch {
+	case !mail.Installiert():
+	case betriebdb.Einstellung(ctx, l.db, sicherung.SchluesselMail, "an") == "an":
 		a = append(a, mailAdapter())
+	default:
+		aus = append(aus, sicherung.AusschlussMailAbgewaehlt)
 	}
 	switch {
 	case !nextcloud.Installiert():
-	case betriebdb.Einstellung(context.Background(), l.db, sicherung.SchluesselNextcloud, "an") == "an":
-		return append(a, nextcloud.Adapter{}), []string{sicherung.AusschlussNextcloudTeile}
+	case betriebdb.Einstellung(ctx, l.db, sicherung.SchluesselNextcloud, "an") == "an":
+		a = append(a, nextcloud.Adapter{})
+		aus = append(aus, sicherung.AusschlussNextcloudTeile)
 	default:
-		return a, []string{sicherung.AusschlussNextcloudAbgewaehlt}
+		aus = append(aus, sicherung.AusschlussNextcloudAbgewaehlt)
 	}
-	return a, nil
+	return a, aus
 }
 
 // adapterAlle sind alle Komponenten, die diese Version wiederherstellen kann.

@@ -24,13 +24,17 @@
 <h2>Kleine Sicherung</h2>
 <p>Erstellt ein verschlüsseltes Archiv auf dem Server, das du 48 Stunden lang herunterladen kannst; danach wird es gelöscht. Höchstens 256 MiB je Archiv und 512 MiB insgesamt.</p>
 <p>Enthalten: {{range $i, $k := .Komponenten}}{{if $i}}; {{end}}{{$k}}{{end}}.</p>
-{{if .NextcloudVorhanden}}<form method="post" action="/sicherung/auswahl"><input type="hidden" name="csrf" value="{{$.CSRF}}">
-<fieldset><legend>Nextcloud in kleine Sicherungen aufnehmen</legend>
+{{if or .NextcloudVorhanden .MailVorhanden}}<form method="post" action="/sicherung/auswahl"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+{{if .NextcloudVorhanden}}<fieldset><legend>Nextcloud in kleine Sicherungen aufnehmen</legend>
 <label><input type="radio" name="nextcloud" value="an"{{if .NextcloudAn}} checked{{end}}> Ja (passt nur, solange Dateien und Datenbank zusammen unter 256 MiB bleiben)</label>
-<label><input type="radio" name="nextcloud" value="aus"{{if not .NextcloudAn}} checked{{end}}> Nein, nur die übrigen Komponenten sichern</label>
-</fieldset>
+<label><input type="radio" name="nextcloud" value="aus"{{if not .NextcloudAn}} checked{{end}}> Nein, Nextcloud nicht sichern</label>
+</fieldset>{{end}}
+{{if .MailVorhanden}}<fieldset><legend>Mail in kleine Sicherungen aufnehmen</legend>
+<label><input type="radio" name="mail" value="an"{{if .MailAn}} checked{{end}}> Ja (passt nur, solange alle Postfächer zusammen mit dem Rest unter 256 MiB bleiben)</label>
+<label><input type="radio" name="mail" value="aus"{{if not .MailAn}} checked{{end}}> Nein, Mail nicht sichern</label>
+</fieldset>{{end}}
 <button class="zweit" type="submit">Auswahl speichern</button></form>
-<p class="leise">Ist Nextcloud größer, bricht die kleine Sicherung mit einem Hinweis ab, statt Dateien wegzulassen. Für Nextcloud mit allen Dateien ist das Vollbackup gedacht. Während der Sicherung ist Nextcloud kurz im Wartungsmodus.</p>{{end}}
+<p class="leise">Ist das Archiv zu groß, bricht die kleine Sicherung mit einem Hinweis ab, statt Dateien oder Mails wegzulassen. Für Nextcloud und Mail mit allen Inhalten ist das Vollbackup gedacht.{{if .NextcloudVorhanden}} Während der Sicherung ist Nextcloud kurz im Wartungsmodus.{{end}}</p>{{end}}
 <details><summary>Was nicht enthalten ist</summary><ul>{{range .Ausschluesse}}<li>{{.}}</li>{{end}}</ul></details>
 {{if .JobText}}<p><span class="zustand {{.JobKlasse}}">{{.JobText}}</span></p>{{end}}
 {{if not .Laeuft}}<form method="post" action="/sicherung/erstellen"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit"{{if not .EmpfaengerGesetzt}} disabled{{end}}>Kleine Sicherung erstellen</button></form>{{end}}

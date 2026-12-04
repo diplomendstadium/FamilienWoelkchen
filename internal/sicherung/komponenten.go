@@ -40,11 +40,21 @@ var Ausschluesse = []string{
 // aufnehmen“ (an/aus, Standard an; SPEC.md 17.1).
 const SchluesselNextcloud = "sicherung.nextcloud"
 
-// Ausschlüsse je nach Auswahl von Nextcloud (SPEC.md 17.1: sichtbar im Manifest).
+// SchluesselMail ist die Auswahl „Mail in kleine Sicherungen aufnehmen“
+// (an/aus, Standard an; SPEC.md 17.3, V-S8-2).
+const SchluesselMail = "sicherung.mail"
+
+// Ausschlüsse je nach Auswahl von Nextcloud und Mail (SPEC.md 17.1: sichtbar
+// im Manifest).
 const (
 	AusschlussNextcloudAbgewaehlt = "Nextcloud (bewusst abgewählt): Konten, Freigaben, Notizen und Dateien sind nicht enthalten. Diese Sicherung ist keine Sicherung der Nextcloud."
 	AusschlussNextcloudTeile      = "Nextcloud: Vorschaubilder, Uploadreste und Sitzungen (entstehen neu)"
+	AusschlussMailAbgewaehlt      = "Mail (bewusst abgewählt): Domains, Postfächer mit allen Mails, Aliase, Zugänge und DKIM-Schlüssel sind nicht enthalten. Diese Sicherung ist keine Sicherung der Mail."
 )
+
+// AuswahlWert prüft einen Auswahlwert für Nextcloud oder Mail: "an", "aus"
+// oder leer (unverändert lassen).
+func AuswahlWert(v string) bool { return v == "" || v == "an" || v == "aus" }
 
 // Betrieb sichert die Betriebseinstellungen der Adminoberfläche.
 type Betrieb struct {

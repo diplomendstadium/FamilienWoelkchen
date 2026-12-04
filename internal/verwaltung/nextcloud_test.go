@@ -42,4 +42,38 @@ func TestNextcloudSeite(t *testing.T) {
 	if op := u.br.ops[len(u.br.ops)-1]; op != "sicherung.auswahl" {
 		t.Errorf("letzte Brokeroperation %s", op)
 	}
+	if a, _ := u.br.args[len(u.br.args)-1].(map[string]string); len(a) != 1 || a["nextcloud"] != "aus" {
+		t.Errorf("Argumente %v", u.br.args[len(u.br.args)-1])
+	}
+}
+
+func TestSicherungMailAuswahl(t *testing.T) {
+	u := neueUmgebung(t, "admin")
+	c := u.client()
+	c.einrichten(neuPW)
+	u.uhr.add(6 * time.Minute)
+	status := func(an bool) string {
+		u.br.daten = map[string]any{"status.sicherung": map[string]any{"empfaenger_gesetzt": true, "erinnerung_tage": 30,
+			"mail": an, "mail_installiert": true}}
+		return c.do("GET", "/sicherung", nil).Body.String()
+	}
+	b := status(true)
+	if !strings.Contains(b, "Mail in kleine Sicherungen aufnehmen") || !strings.Contains(b, "; Mail (Domains, Aliase") ||
+		strings.Contains(b, "Mail (bewusst abgewählt)") || strings.Contains(b, `name="nextcloud"`) {
+		t.Errorf("Mail aufgenommen:\n%s", b)
+	}
+	b = status(false)
+	if strings.Contains(b, "; Mail (Domains, Aliase") || !strings.Contains(b, "Mail (bewusst abgewählt)") {
+		t.Errorf("Mail abgewählt:\n%s", b)
+	}
+	for _, v := range []url.Values{{"mail": {"vielleicht"}}, {"nextcloud": {"an"}, "mail": {"ja"}}, {}} {
+		v.Set("csrf", c.csrf("/sicherung"))
+		if w := c.do("POST", "/sicherung/auswahl", v); w.Code != 400 {
+			t.Errorf("%v: %d", v, w.Code)
+		}
+	}
+	c.do("POST", "/sicherung/auswahl", url.Values{"csrf": {c.csrf("/sicherung")}, "mail": {"aus"}})
+	if a, _ := u.br.args[len(u.br.args)-1].(map[string]string); u.br.ops[len(u.br.ops)-1] != "sicherung.auswahl" || len(a) != 1 || a["mail"] != "aus" {
+		t.Errorf("Auswahl: %v %v", u.br.ops[len(u.br.ops)-1], u.br.args[len(u.br.args)-1])
+	}
 }

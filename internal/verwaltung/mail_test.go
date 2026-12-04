@@ -215,10 +215,14 @@ func TestMailTestblock(t *testing.T) {
 	ablauf := time.Now().In(berlin).AddDate(0, 0, 7).Format(time.DateOnly)
 	w := c.post("/testbloecke/neu", "domain", "1", "anzahl", "2", "ablauf", ablauf, "kontingent", "50", "grenze", "10", "name", "Kurs <A>")
 	b = w.Body.String()
-	pw := regexp.MustCompile(`<code class="geheim">([a-zäöüß]+(?:-[a-zäöüß]+){4})</code>`).FindAllStringSubmatch(b, -1)
+	pw := regexp.MustCompile(`\nPasswort: ([a-zäöüß]+(?:-[a-zäöüß]+){4})\n`).FindAllStringSubmatch(b, -1)
+	text := regexp.MustCompile(`(?s)<pre class="klartext"[^>]*>(.*?)</pre>`).FindStringSubmatch(b)
+	if text == nil || regexp.MustCompile(`(?m)^[ \t]`).MatchString(text[1]) || strings.Contains(text[1], "<") {
+		t.Fatalf("Zugangsliste ohne schlichten Text:\n%s", b)
+	}
 	if w.Code != 200 || len(pw) != 2 || w.Header().Get("Cache-Control") != "no-store" ||
 		!strings.Contains(b, "Gültig bis einschließlich "+datumText(ablauf)+"; danach werden Adresse und alle Mails gelöscht.") ||
-		!strings.Contains(b, "Kurs &lt;A&gt;") || !strings.Contains(b, "mail.familie.test</code>, Port 993") || strings.Count(b, `class="zettel"`) != 2 {
+		!strings.Contains(b, "„Kurs &lt;A&gt;“\nDomain: familie.test\n") || !strings.Contains(b, "\nPosteingang (IMAP): mail.familie.test, Port 993, SSL/TLS\n") || strings.Count(b, "\nE-Mail-Adresse: ") != 2 {
 		t.Fatalf("Zugangsliste %d:\n%s", w.Code, b)
 	}
 

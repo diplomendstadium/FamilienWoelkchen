@@ -31,9 +31,6 @@ func weitereKomponenten() []string {
 	if dnsfilter.Installiert() {
 		out = append(out, dnsfilter.Adapter{}.Titel())
 	}
-	if mail.Installiert() {
-		out = append(out, mail.SicherungAdapter{}.Titel())
-	}
 	return out
 }
 
@@ -62,7 +59,8 @@ func init() {
 				out := map[string]any{"empfaenger": sicherung.Kurz(empf), "empfaenger_gesetzt": empf != "",
 					"erinnerung_tage": tage, "letztes_voll": letzte, "erinnerung_faellig": len(offen) > 0, "archive": l,
 					"nextcloud":             betriebdb.Einstellung(ctx, db, sicherung.SchluesselNextcloud, "an") == "an",
-					"nextcloud_installiert": nextcloud.Installiert(), "weitere": weitereKomponenten()}
+					"nextcloud_installiert": nextcloud.Installiert(), "weitere": weitereKomponenten(),
+					"mail": betriebdb.Einstellung(ctx, db, sicherung.SchluesselMail, "an") == "an", "mail_installiert": mail.Installiert()}
 				js, _ := jobs()
 				if j, err := js.Letzter(ctx, "sicherung-klein"); err == nil {
 					j.Ergebnis = ""
@@ -74,20 +72,30 @@ func init() {
 		"sicherung.auswahl": {
 			allowed: []string{"root", "fw-admin"},
 			run: func(ctx context.Context, raw json.RawMessage) (any, error) {
+				// Jede Auswahl ist einzeln optional; leer bleibt unverändert.
 				var a struct {
-					Nextcloud string `json:"nextcloud"`
+					Nextcloud string `json:"nextcloud,omitempty"`
+					Mail      string `json:"mail,omitempty"`
 				}
 				if err := strictjson.Decode(raw, 64, &a); err != nil {
 					return nil, err
 				}
-				if a.Nextcloud != "an" && a.Nextcloud != "aus" {
+				if !sicherung.AuswahlWert(a.Nextcloud) || !sicherung.AuswahlWert(a.Mail) || a.Nextcloud+a.Mail == "" {
 					return nil, errors.New("strictjson: Auswahl ungültig")
 				}
 				st, err := events()
 				if err != nil {
 					return nil, err
 				}
-				return nil, betriebdb.SetzeEinstellung(ctx, st.DB(), sicherung.SchluesselNextcloud, a.Nextcloud, Now())
+				for _, w := range [][2]string{{sicherung.SchluesselNextcloud, a.Nextcloud}, {sicherung.SchluesselMail, a.Mail}} {
+					if w[1] == "" {
+						continue
+					}
+					if err := betriebdb.SetzeEinstellung(ctx, st.DB(), w[0], w[1], Now()); err != nil {
+						return nil, err
+					}
+				}
+				return nil, nil
 			},
 		},
 		"sicherung.empfaenger": {

@@ -63,14 +63,38 @@ func blockZeileAus(b mail.TestblockAnsicht) blockZeile {
 // testlisteSeite ist die einmalige Zugangsliste.
 type testlisteSeite struct {
 	mail.TestZugaenge
-	Titel, AblaufText string
-	Neu               bool
+	Titel, AblaufText, Text string
+	Neu                     bool
+}
+
+// zugangsText ist die Zugangsliste als schlichter Text: ohne Einrückung,
+// eine Angabe je Zeile, damit sie kopiert in einem Textdokument genauso
+// lesbar bleibt wie im Browser oder auf Papier. Jeder Abschnitt steht für
+// sich und kann einzeln weitergegeben werden.
+func zugangsText(z mail.TestZugaenge, titel, ablauf string) string {
+	var b strings.Builder
+	b.WriteString("Zugangsliste: " + titel + "\n")
+	b.WriteString("Domain: " + z.Domain + "\n")
+	b.WriteString(strconv.Itoa(len(z.Zugaenge)) + " Adressen, gültig bis einschließlich " + ablauf + "\n")
+	for _, a := range z.Zugaenge {
+		b.WriteString("\n----------------------------------------\n\n")
+		b.WriteString("E-Mail-Adresse: " + a.Anzeige + "\n")
+		b.WriteString("Passwort: " + a.Passwort + "\n")
+		b.WriteString("Anmeldename: " + a.Adresse + "\n")
+		b.WriteString("Posteingang (IMAP): " + z.Host + ", Port 993, SSL/TLS\n")
+		b.WriteString("Postausgang (SMTP): " + z.Host + ", Port 465, SSL/TLS\n\n")
+		b.WriteString("Thunderbird: „Neues E-Mail-Konto“ wählen, Adresse und Passwort eingeben; die Servereinstellungen findet Thunderbird selbst.\n")
+		b.WriteString("Andere Mailprogramme: die Werte oben eintragen, Anmeldung mit normalem Passwort.\n\n")
+		b.WriteString("Gültig bis einschließlich " + ablauf + "; danach werden Adresse und alle Mails gelöscht.\n")
+	}
+	return b.String()
 }
 
 func (s *Server) zeigeTestliste(w http.ResponseWriter, ss *Sitzung, z mail.TestZugaenge, neu bool) {
 	w.Header().Set("Cache-Control", "no-store")
+	titel, ablauf := blockTitel(z.Name), datumText(z.Ablauf)
 	s.render(w, http.StatusOK, "mail_testliste", "Zugangsliste", ss, "",
-		testlisteSeite{TestZugaenge: z, Titel: blockTitel(z.Name), AblaufText: datumText(z.Ablauf), Neu: neu})
+		testlisteSeite{TestZugaenge: z, Titel: titel, AblaufText: ablauf, Text: zugangsText(z, titel, ablauf), Neu: neu})
 }
 
 // mailTestblockNeu legt einen Block an und zeigt die Zugangsliste.

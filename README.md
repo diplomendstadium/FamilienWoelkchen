@@ -276,6 +276,10 @@ Benutzername ist jeweils die vollständige Adresse. **Andere Mailprogramme** (au
 dem Handy) brauchen dieselben Werte. Port 143, Port 587 und POP3 gibt es nicht; ein
 Mailprogramm, das nur diese anbietet, kann sich nicht verbinden.
 
+Kleine Sicherungen enthalten alle Postfächer, solange alles zusammen unter 256 MiB
+bleibt; unter „Sicherung“ im Adminbereich kannst du Mail abwählen, damit die übrigen
+Dienste weiter gesichert werden.
+
 ### Täglicher Betrieb
 
 Der Adminbereich (`admin.DEINE-DOMAIN`) zeigt oben die mittlere Auslastung von

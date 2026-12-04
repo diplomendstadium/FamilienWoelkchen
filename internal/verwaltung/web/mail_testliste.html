@@ -1,21 +1,9 @@
 {{define "inhalt"}}{{with .Daten}}<div class="nicht-drucken">
 <h1>Zugangsliste: {{.Titel}}</h1>
-<p class="meldung hinweis" role="status">Die Passwörter stehen nur auf dieser Seite. Der Server speichert nur Prüfwerte; nach dem Verlassen der Seite sind sie nicht mehr abrufbar. Jetzt drucken oder über den Druckdialog des Browsers als PDF speichern.</p>
-{{if .Neu}}<p>{{len .Zugaenge}} Adressen auf {{.Domain}} sind angelegt, jede mit eigenem Postfach. Jeder Abschnitt passt auf einen Zettel zum Ausschneiden.</p>{{end}}
+<p class="meldung hinweis" role="status">Die Passwörter stehen nur auf dieser Seite. Der Server speichert nur Prüfwerte; nach dem Verlassen der Seite sind sie nicht mehr abrufbar. Jetzt den Text unten markieren und in ein Textdokument kopieren, drucken oder über den Druckdialog des Browsers als PDF speichern.</p>
+{{if .Neu}}<p>{{len .Zugaenge}} Adressen auf {{.Domain}} sind angelegt, jede mit eigenem Postfach. Jeder Abschnitt steht für sich und kann einzeln weitergegeben werden.</p>{{end}}
 {{if .Beendet}}<p>Alle bisherigen Passwörter des Blocks sind ungültig, bestehende Verbindungen beendet; Mailprogramme fragen nach dem neuen Passwort.</p>{{end}}
 </div>
-<div class="zettel-liste">{{range .Zugaenge}}
-<section class="zettel" aria-label="{{.Anzeige}}">
-<h2><code class="umbruch">{{.Anzeige}}</code></h2>
-<dl>
-<dt>Passwort</dt><dd><code class="geheim">{{.Passwort}}</code></dd>
-<dt>Anmeldename</dt><dd><code class="umbruch">{{.Adresse}}</code></dd>
-<dt>Posteingang (IMAP)</dt><dd><code>{{$.Daten.Host}}</code>, Port 993, SSL/TLS</dd>
-<dt>Postausgang (SMTP)</dt><dd><code>{{$.Daten.Host}}</code>, Port 465, SSL/TLS</dd>
-</dl>
-<p class="klein">Thunderbird: „Neues E-Mail-Konto“ wählen, Adresse und Passwort eingeben; die Servereinstellungen findet Thunderbird selbst. Andere Mailprogramme: die Werte oben eintragen, Anmeldung mit normalem Passwort.</p>
-<p class="klein"><strong>Gültig bis einschließlich {{$.Daten.AblaufText}}; danach werden Adresse und alle Mails gelöscht.</strong></p>
-</section>{{end}}
-</div>
+<pre class="klartext" aria-label="Zugangsliste als Text">{{.Text}}</pre>
 <p class="nicht-drucken"><a href="/testbloecke/{{.ID}}">Zum Block</a> · <a href="/">Zur Übersicht</a></p>
 {{end}}{{end}}

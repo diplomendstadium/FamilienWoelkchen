@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
 )
 
@@ -45,9 +46,11 @@ type sicherungDaten struct {
 	TageAuswahl       []int
 	Komponenten       []string
 	Ausschluesse      []string
-	// Nextcloud-Auswahl für kleine Sicherungen (SPEC.md 17.1).
+	// Auswahl von Nextcloud und Mail für kleine Sicherungen (SPEC.md 17.1, 17.3).
 	NextcloudVorhanden bool
 	NextcloudAn        bool
+	MailVorhanden      bool
+	MailAn             bool
 }
 
 func groesseText(b int64) string {
@@ -85,6 +88,8 @@ func (s *Server) sicherungDaten(ctx context.Context) (sicherungDaten, int) {
 		Nextcloud         bool               `json:"nextcloud"`
 		NextcloudInst     bool               `json:"nextcloud_installiert"`
 		Weitere           []string           `json:"weitere"`
+		Mail              bool               `json:"mail"`
+		MailInst          bool               `json:"mail_installiert"`
 	}
 	if json.Unmarshal(b, &roh) != nil {
 		d.BrokerFehler = true
@@ -100,6 +105,12 @@ func (s *Server) sicherungDaten(ctx context.Context) (sicherungDaten, int) {
 		d.Ausschluesse = append(d.Ausschluesse, sicherung.AusschlussNextcloudAbgewaehlt)
 	}
 	d.Komponenten = append(d.Komponenten, roh.Weitere...)
+	d.MailVorhanden, d.MailAn = roh.MailInst, roh.Mail
+	if d.MailVorhanden && d.MailAn {
+		d.Komponenten = append(d.Komponenten, mail.SicherungAdapter{}.Titel())
+	} else if d.MailVorhanden {
+		d.Ausschluesse = append(d.Ausschluesse, sicherung.AusschlussMailAbgewaehlt)
+	}
 	d.LetztesVoll = "noch keines"
 	if roh.LetztesVoll > 0 {
 		d.LetztesVoll = datum(roh.LetztesVoll)
@@ -193,17 +204,24 @@ func (s *Server) sicherungErstellen(w http.ResponseWriter, r *http.Request) {
 	redirect(w, r, "/sicherung")
 }
 
-// sicherungAuswahl speichert, ob kleine Sicherungen Nextcloud enthalten.
+// sicherungAuswahl speichert, ob kleine Sicherungen Nextcloud und Mail
+// enthalten; das Formular enthält nur die installierten Komponenten.
 func (s *Server) sicherungAuswahl(w http.ResponseWriter, r *http.Request) {
-	ss, f, ok := s.adminPost(w, r, "nextcloud")
+	ss, f, ok := s.adminPost(w, r, "nextcloud", "mail")
 	if !ok {
 		return
 	}
-	if f["nextcloud"] != "an" && f["nextcloud"] != "aus" {
+	if !sicherung.AuswahlWert(f["nextcloud"]) || !sicherung.AuswahlWert(f["mail"]) || f["nextcloud"]+f["mail"] == "" {
 		s.fehler(w, r, http.StatusBadRequest, "Ungültige Auswahl.")
 		return
 	}
-	if _, ok := s.brokerOK(r.Context(), "sicherung.auswahl", map[string]string{"nextcloud": f["nextcloud"]}); ok {
+	args := map[string]string{}
+	for _, k := range []string{"nextcloud", "mail"} {
+		if f[k] != "" {
+			args[k] = f[k]
+		}
+	}
+	if _, ok := s.brokerOK(r.Context(), "sicherung.auswahl", args); ok {
 		ss.Hinweis = "Auswahl gespeichert."
 	}
 	redirect(w, r, "/sicherung")

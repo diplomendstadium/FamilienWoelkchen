@@ -2257,13 +2257,15 @@ enthalten. Gespeichert wird nur der Prüfwert nach Abschnitt 15.2. Sonst gelten 
 Testadressen alle Regeln eines Alias-Postfachs (Absenderregeln, Kontingent,
 Versandgrenze, Ratenbegrenzung, Benachrichtigungen).
 
-Zugangsliste: Nach dem Anlegen zeigt die Oberfläche genau einmal eine übersichtliche
-druckbare Liste (eigenes Druck-Stylesheet, auch als PDF über den Druckdialog des
-Browsers speicherbar): je Adresse ein Abschnitt mit Adresse, Passwort, Anmeldename,
-den Servereinstellungen aus Abschnitt 15.2, dem Hinweis auf die automatische
-Einrichtung in Thunderbird und der Zeile „Gültig bis einschließlich TT.MM.JJJJ;
-danach werden Adresse und alle Mails gelöscht.“ Jeder Abschnitt passt auf einen
-ausschneidbaren Zettel; ein Abschnitt wird nicht über einen Seitenumbruch geteilt.
+Zugangsliste: Nach dem Anlegen zeigt die Oberfläche genau einmal die Liste als
+schlichten Textblock ohne Einrückung, eine Angabe je Zeile („Bezeichnung: Wert“),
+damit sie in ein Textdokument kopiert lesbar bleibt; sie ist auch druckbar (eigenes
+Druck-Stylesheet, als PDF über den Druckdialog des Browsers speicherbar). Kopf mit
+Blockname, Domain und Ablaufdatum; danach je Adresse ein durch eine Strichlinie
+getrennter Abschnitt mit Adresse, Passwort, Anmeldename, den Servereinstellungen aus
+Abschnitt 15.2, dem Hinweis auf die automatische Einrichtung in Thunderbird und der
+Zeile „Gültig bis einschließlich TT.MM.JJJJ; danach werden Adresse und alle Mails
+gelöscht.“ Jeder Abschnitt steht für sich und kann einzeln weitergegeben werden.
 Die Passwörter werden danach nicht mehr angezeigt. „Zugangsdaten des Blocks neu
 erzeugen“ verlangt eine frische Bestätigung, ersetzt alle Passwörter des Blocks
 atomar, beendet bestehende Sitzungen und zeigt eine neue Liste.
@@ -2477,8 +2479,9 @@ oder Datenbanken zu großen Archivs in eine unvollständige Sicherung. Stattdess
 Direktstream oder bewusst kleinere Komponentenauswahl anbieten.
 
 Welche Komponenten kleine Sicherungen enthalten, ist eine dauerhafte Einstellung im
-Adminpanel (Seite „Sicherung“). Nextcloud ist darin einzeln abwählbar, Standard ist
-„aufnehmen“. Eine abgewählte Komponente steht im Manifest des Archivs ausdrücklich
+Adminpanel (Seite „Sicherung“). Nextcloud und Mail sind darin einzeln abwählbar,
+Standard ist jeweils „aufnehmen“; Postfächer wachsen schnell über die Archivgrenze,
+und dann soll nicht jede kleine Sicherung der übrigen Dienste scheitern. Eine abgewählte Komponente steht im Manifest des Archivs ausdrücklich
 als ausgeschlossen, und die Oberfläche zeigt den Ausschluss beim Erstellen und
 Herunterladen; eine solche Sicherung gilt nie als vollständige Sicherung dieser
 Komponente (Abschnitt 17.1).
@@ -2787,7 +2790,7 @@ keine Komponente stillschweigend weglassen und die Reserve nicht reduzieren.
 | D0 normal | mindestens 4 GiB | Normalbetrieb innerhalb aller Budgets und Reservierungen |
 | D1 geschützt | unter 4 GiB | Nextcloud-Schreibzugriffe einschließlich Hintergrundwachstum sperren; neue lokale Archive und Updates ohne ausreichende separate Reservation nicht beginnen; klare Warnung |
 | D2 eingeschränkt | unter 3,5 GiB | Neue Pads sperren, Listen-/Index-Neubauten und weitere nicht nötige Wachstumsjobs pausieren; bestehendes gültiges Filterset behalten; nur sicher entbehrliche temporäre Daten bereinigen |
-| D3 kritisch | unter 3 GiB | Padbearbeitung geordnet sperren und bei weiterem Wachstum Etherpad geordnet stoppen; neue Mailannahme vor endgültiger Annahme und IMAP-Schreibzugriffe temporär zurückweisen; bestehende Queue nach außen leeren, soweit sicher; Statistikpersistenz auf begrenzte Aggregate reduzieren |
+| D3 kritisch | unter 3 GiB | Padbearbeitung geordnet sperren und bei weiterem Wachstum Etherpad geordnet stoppen; neue Mailannahme und Versand vor endgültiger Annahme temporär zurückweisen; IMAP bleibt nutzbar, damit Nutzer durch Verschieben und Löschen Platz schaffen können (Zuwachs begrenzt das Postfachkontingent, ab D4 ist Mail angehalten); bestehende Queue nach außen leeren, soweit sicher; Statistikpersistenz auf begrenzte Aggregate reduzieren |
 | D4 Notbetrieb | unter 2 GiB oder bevor Datenbankkonsistenz gefährdet wird | Noch schreibende Datendienste und betroffene Datenbanken geordnet stoppen; Adminstatus, SSH, Firewall und möglichst VPN/DNS ohne neue Persistenz erhalten; kein direkter DNS-/Tor-Fallback |
 
 Bei unerwartetem massivem Wachstum dürfen Stufen unmittelbar übersprungen werden.
