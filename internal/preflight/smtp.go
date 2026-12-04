@@ -103,61 +103,99 @@ type SMTPState struct {
 	InBindable   bool // eingehend lokal bindbar
 }
 
-func (p *runner) checkSMTP(ctx context.Context) {
-	targets := p.smtpTargets(ctx)
-	fams := []struct {
-		name string
-		src  netip.Addr
-		v6   bool
-	}{{"IPv4", p.facts.IPv4, false}}
-	if p.in.IPv6 == "ja" {
-		fams = append(fams, struct {
-			name string
-			src  netip.Addr
-			v6   bool
-		}{"IPv6", p.facts.IPv6, true})
+// smtpErgebnis ist das Ergebnis der ausgehenden Port-25-Prüfung einer IP-Familie.
+type smtpErgebnis struct {
+	OK, Fehlgeschlagen, OhneAdresse []string
+}
+
+// Nachgewiesen gilt bei mindestens smtpMinSuccess erfolgreichen Prüfzielen.
+func (e smtpErgebnis) Nachgewiesen() bool { return len(e.OK) >= smtpMinSuccess }
+
+// Beobachtung beschreibt das Ergebnis und trennt Prüfziele ohne Adresse der
+// Familie von gescheiterten Verbindungen (V-S8-1).
+func (e smtpErgebnis) Beobachtung(familie string) string {
+	geprueft := len(e.OK) + len(e.Fehlgeschlagen)
+	var teile []string
+	if geprueft == 0 {
+		teile = append(teile, "kein Prüfziel hat eine "+familie+"-Adresse")
+	} else {
+		teile = append(teile, fmt.Sprintf("Begrüßung von %d von %d erreichbaren Prüfzielen", len(e.OK), geprueft))
 	}
-	for _, f := range fams {
-		var okList, badList []string
-		for _, t := range targets {
-			for _, a := range t.addrs {
-				if a.Is6() != f.v6 {
-					continue
-				}
-				p.activity("Port 25 ausgehend (" + f.name + ") zu " + t.label)
-				if err := smtpGreeting(ctx, f.src, a); err != nil {
-					badList = append(badList, t.label)
-				} else {
-					okList = append(okList, t.label)
-				}
+	if len(e.OK) > 0 {
+		teile = append(teile, "verbunden: "+strings.Join(e.OK, ", "))
+	}
+	if len(e.Fehlgeschlagen) > 0 {
+		teile = append(teile, "Verbindung gescheitert: "+strings.Join(e.Fehlgeschlagen, ", "))
+	}
+	if len(e.OhneAdresse) > 0 && geprueft > 0 {
+		teile = append(teile, "ohne "+familie+"-Adresse (nicht prüfbar): "+strings.Join(e.OhneAdresse, ", "))
+	}
+	return strings.Join(teile, "; ")
+}
+
+// smtpAuswerten verbindet sich je Prüfziel mit dessen erster Adresse der Familie.
+func (p *runner) smtpAuswerten(ctx context.Context, targets []smtpTarget, name string, src netip.Addr, v6 bool,
+	gruss func(context.Context, netip.Addr, netip.Addr) error) smtpErgebnis {
+	var e smtpErgebnis
+	for _, t := range targets {
+		var dst netip.Addr
+		for _, a := range t.addrs {
+			if a.Is6() == v6 && !a.Is4In6() {
+				dst = a
+				break
 			}
 		}
-		if len(okList) >= smtpMinSuccess {
-			if f.v6 {
-				p.facts.SMTP.OutV6 = true
-			} else {
-				p.facts.SMTP.OutV4 = true
-			}
-			p.ok(bMail, "Port 25 ausgehend ("+f.name+")", "Verbindung zu "+strings.Join(okList, ", "))
+		if !dst.IsValid() {
+			e.OhneAdresse = append(e.OhneAdresse, t.label)
 			continue
 		}
-		obs := fmt.Sprintf("Verbindung nur zu %d von %d Prüfzielen möglich", len(okList), len(okList)+len(badList))
-		if len(badList) > 0 {
-			obs += "; ohne Verbindung: " + strings.Join(badList, ", ")
+		p.activity("Port 25 ausgehend (" + name + ") zu " + t.label)
+		if err := gruss(ctx, src, dst); err != nil {
+			e.Fehlgeschlagen = append(e.Fehlgeschlagen, t.label)
+		} else {
+			e.OK = append(e.OK, t.label)
 		}
-		p.warn(Result{Code: "PF_SMTP_AUSGEHEND", Bereich: bMail, Voraussetzung: "Port 25 ausgehend (" + f.name + ")",
-			Beobachtet: obs,
-			Soll:       fmt.Sprintf("TCP-Verbindung auf Port 25 zu mindestens %d unabhängigen Mailservern über %s", smtpMinSuccess, f.name),
-			Abhilfe: []string{
-				"Viele Anbieter sperren ausgehenden Port 25 für neue Konten; die Freigabe beim Anbieter beantragen (bei Hetzner: Support-Anfrage „Port 25 freischalten“).",
-				"Ist die Freigabe schon erteilt, die Firewall des Anbieters auf ausgehende Sperren für TCP 25 prüfen.",
-				"Die Installation läuft weiter. Mailempfang und -versand bleiben inaktiv, bis Port 25 in beide Richtungen nachgewiesen ist; die Prüfung lässt sich später in der Mailverwaltung wiederholen.",
-			}})
+	}
+	return e
+}
+
+// checkSMTP prüft ausgehendes TCP 25. Zwingend für den Mailbetrieb ist der
+// Nachweis über IPv4, weil der Versand IPv4 bevorzugt (SPEC.md 9.2, 15.5);
+// das Ergebnis über IPv6 wird nur angezeigt.
+func (p *runner) checkSMTP(ctx context.Context) {
+	targets := p.smtpTargets(ctx)
+	v4 := p.smtpAuswerten(ctx, targets, "IPv4", p.facts.IPv4, false, smtpGreeting)
+	p.facts.SMTP.OutV4 = v4.Nachgewiesen()
+	if v4.Nachgewiesen() {
+		p.ok(bMail, "Port 25 ausgehend (IPv4)", v4.Beobachtung("IPv4"))
+	} else {
+		abhilfe := []string{
+			"Viele Anbieter sperren ausgehenden Port 25 für neue Konten; die Freigabe beim Anbieter beantragen (bei Hetzner: Support-Anfrage „Port 25 freischalten“).",
+			"Ist die Freigabe schon erteilt, die Firewall des Anbieters auf ausgehende Sperren für TCP 25 prüfen.",
+		}
+		if len(v4.OK)+len(v4.Fehlgeschlagen) < smtpMinSuccess {
+			abhilfe = []string{"Zu wenige Prüfziele waren auflösbar. Den lokalen Resolver prüfen (sudo familienwoelkchen diagnose unbound) und die Prüfung später wiederholen."}
+		}
+		abhilfe = append(abhilfe, "Die Installation läuft weiter. Mailempfang und -versand bleiben inaktiv, bis Port 25 in beide Richtungen nachgewiesen ist; die Prüfung lässt sich später in der Mailverwaltung wiederholen.")
+		p.warn(Result{Code: "PF_SMTP_AUSGEHEND", Bereich: bMail, Voraussetzung: "Port 25 ausgehend (IPv4)",
+			Beobachtet: v4.Beobachtung("IPv4"),
+			Soll:       fmt.Sprintf("SMTP-Begrüßung von mindestens %d unabhängigen Mailservern über IPv4", smtpMinSuccess),
+			Abhilfe:    abhilfe})
+	}
+	if p.in.IPv6 == "ja" {
+		v6 := p.smtpAuswerten(ctx, targets, "IPv6", p.facts.IPv6, true, smtpGreeting)
+		p.facts.SMTP.OutV6 = len(v6.OK) > 0
+		p.hint(bMail, "Port 25 ausgehend (IPv6, nur Anzeige)",
+			v6.Beobachtung("IPv6")+". Der Versand nutzt IPv4 und IPv6 nur für Ziele ohne IPv4; dieses Ergebnis hält den Mailbetrieb nicht an")
 	}
 	// Eingehend: lokal bindbar; den externen Nachweis liefert erst die Testmail.
 	bindOK := true
-	for _, f := range fams {
-		l, err := net.Listen("tcp", netip.AddrPortFrom(f.src, 25).String())
+	eigene := []netip.Addr{p.facts.IPv4}
+	if p.in.IPv6 == "ja" {
+		eigene = append(eigene, p.facts.IPv6)
+	}
+	for _, a := range eigene {
+		l, err := net.Listen("tcp", netip.AddrPortFrom(a, 25).String())
 		if err != nil {
 			bindOK = false
 			continue

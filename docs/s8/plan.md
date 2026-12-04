@@ -67,10 +67,10 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
   bestehen; dafür ist ein zusätzlicher Außenkontakt nach SPEC.md 8.3 festzulegen.
   **C** Über IPv6 genügt ein Prüfziel, sofern höchstens eines der Ziele IPv6 hat.
   **Empfehlung: A.** In jedem Fall unterscheidet die Hilfe „Ziel ohne IPv6“ von „Verbindung
-  gescheitert“.
+  gescheitert“. **Entschieden am 4. Dezember 2026: A**; in SPEC.md 9.2 und 15.5
+  eingetragen, Vorprüfung und Installer angepasst (IPv6 nur Anzeige). Postfix erhält
+  `smtp_address_preference = ipv4` mit P1.
 
 ## Offene Punkte
 
-1. Herausgeber: A- und AAAA-Eintrag für `admin.` ergänzen; danach installiert der Agent
-   den Testbuild mit dem Stand von S7.
-2. Herausgeber: Entscheidung zu V-S8-1.
+1. Installation des Testbuilds (Stand S7 mit V-S8-1) auf dem Testserver.

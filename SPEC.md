@@ -1171,7 +1171,7 @@ Die eigentliche Installation startet ohne erfolgreiche vollständige Vorprüfung
 | Domain | Hauptdomain und www., cloud., mail., vpn., admin. sowie pad. bei gewähltem Etherpad lösen über A auf die öffentliche IPv4 des Zielservers auf; mit aktiviertem IPv6 zusätzlich über AAAA auf dessen IPv6, ohne IPv6 existiert für diese Namen kein AAAA |
 | DNS-Sonderfälle | CNAME-Ketten begrenzt korrekt auflösen; falsche, zusätzliche fremde oder veraltete A-/AAAA-Ziele, NXDOMAIN, noch ausstehende Delegation und DNSSEC-Fehler führen zum Abbruch; CAA muss den vorgesehenen Zertifikatsaussteller zulassen |
 | Öffentliche Pfade | Erforderliches Routing/Firewall, freie oder eindeutig eigene Portbelegung einschließlich TCP 465 und 993 sowie externer Nachweis für TCP 443 über die Zertifikatsausstellung; WireGuard-UDP gemäß vorgesehenem Prüfdialog |
-| SMTP ausgehend (Warnung) | Tatsächliche TCP-Verbindung auf Port 25 zu mindestens zwei voneinander unabhängigen dokumentierten geeigneten SMTP-Prüfzielen; Prüfziele sind die Mailserver (MX mit niedrigster Präferenz) von posteo.de, gmx.net und mailbox.org; nachgewiesen ist Port 25, wenn je verwendeter IP-Familie mindestens zwei davon die SMTP-Begrüßung senden; danach nur `QUIT`, keine Mail zur bloßen Portprüfung versenden. Ein Fehlschlag führt zu deutlicher Warnung statt Abbruch; Mailempfang und -versand bleiben inaktiv |
+| SMTP ausgehend (Warnung) | Tatsächliche TCP-Verbindung auf Port 25 zu mindestens zwei voneinander unabhängigen dokumentierten geeigneten SMTP-Prüfzielen; Prüfziele sind die Mailserver (MX mit niedrigster Präferenz) von posteo.de, gmx.net und mailbox.org; nachgewiesen ist Port 25, wenn über IPv4 mindestens zwei davon die SMTP-Begrüßung senden; danach nur `QUIT`, keine Mail zur bloßen Portprüfung versenden. Weil der Versand IPv4 bevorzugt (Abschnitt 15.5), wird das Ergebnis über IPv6 nur angezeigt und hält den Mailbetrieb nicht an; Prüfziele ohne Adresse der jeweiligen IP-Familie werden als „nicht prüfbar“ ausgewiesen, nicht als gescheiterte Verbindung. Ein Fehlschlag über IPv4 führt zu deutlicher Warnung statt Abbruch; Mailempfang und -versand bleiben inaktiv |
 | SMTP eingehend (Warnung) | Auf eigener IPv4 und gegebenenfalls IPv6 bindbarer Port 25 und offene lokale Firewall; die externe Erreichbarkeit belegt erst die Testmail aus Abschnitt 15.1. Ein Fehlschlag oder fehlender Nachweis führt zu deutlicher Warnung statt Abbruch; Mailempfang und -versand bleiben bis zum Nachweis inaktiv; kein Schluss allein aus einer funktionierenden ausgehenden Verbindung |
 | Zertifikate | Erreichbarer TLS-ALPN-01-Pfad auf 443, funktionierende Auflösung und Ausstellerkommunikation; die erfolgreiche Ausstellung gilt als externer Nachweis für TCP 443; eine nicht mögliche Zertifikatsausstellung beendet die Einrichtung |
 
@@ -2160,7 +2160,10 @@ wegen voller Platte verlieren.
 ### 15.5 TLS, Warteschlange und Speicherung
 
 Eingehend auf Port 25 vor STARTTLS nur die nötige Protokollaushandlung, keine
-Annahme von Mailinhalten. Ausgehend ist Verschlüsselung immer Pflicht; keine
+Annahme von Mailinhalten. Ausgehend stellt der Server bevorzugt über IPv4 zu und
+nutzt IPv6 nur für Ziele ohne IPv4-Adresse, weil große Empfänger an IPv6-Absender
+strengere Anforderungen stellen; eingehend sind IPv4 und IPv6 gleichwertig.
+Ausgehend ist Verschlüsselung immer Pflicht; keine
 Notzustellung im Klartext. Mit Zertifikats- und Namensprüfung wird an jede
 Empfängerdomain zugestellt, die DANE (über den validierenden lokalen Resolver,
 Abschnitt 6.1) oder MTA-STS veröffentlicht; schlägt diese Prüfung fehl, wird nicht

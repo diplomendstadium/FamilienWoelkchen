@@ -1279,7 +1279,8 @@ func (in *installer) summary() {
 	}
 	fmt.Fprintln(w, "Zugang verloren? Nur als root auf dem Server: sudo familienwoelkchen account-reset admin|mail|vpn|nextcloud-hausmeister")
 	fmt.Fprintf(w, "SSH: nur mit Schlüssel auf Port %d. Firewall: nur SSH und HTTPS offen.\n", s.Inputs.SSHPort)
-	if !s.SMTPOutV4 || (s.Inputs.UseIPv6 && !s.SMTPOutV6) || !s.SMTPInProven {
+	// Zwingend ist ausgehend nur IPv4; der Versand bevorzugt IPv4 (V-S8-1).
+	if !s.SMTPOutV4 || !s.SMTPInProven {
 		fmt.Fprintln(w, "Hinweis: Port 25 ist noch nicht in beide Richtungen nachgewiesen; Mailempfang und -versand bleiben bis dahin inaktiv.")
 	}
 	if !s.PTROK {
