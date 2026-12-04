@@ -2,6 +2,7 @@ package install
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/user"
@@ -98,7 +99,8 @@ func (in *installer) mailDaten() (map[string]any, error) {
 		"Schluessel": mail.ZertSchluessel, "Kette": mail.ZertKette,
 		"TLSSocket": mail.TLSSocket, "TLSMap": mail.TLSMapName,
 		"VmailKonto": mail.PostfachKonto, "VmailUID": uid, "VmailGID": gid,
-		"PostfachDir": mail.PostfachDir, "PostfachDatei": mail.PostfachDatei,
+		"PostfachDir": mail.PostfachDir, "PostfachDatei": mail.PostfachDatei, "ZugangDatei": mail.ZugangDatei,
+		"Maps": "proxy:socketmap:unix:" + mail.MapSocket, "Verworfen": mail.VerworfenDomain,
 	}, nil
 }
 
@@ -129,13 +131,22 @@ func (in *installer) stepMail(ctx context.Context) error {
 	if err := ensureDir(postfachDateiDir, os.ModeSetgid|0o750, muid, dovecotGID); err != nil {
 		return err
 	}
-	if _, err := os.Stat(mail.PostfachDatei); os.IsNotExist(err) {
-		if _, err := sysx.WriteFileAtomic(mail.PostfachDatei, nil, 0o640, muid, dovecotGID); err != nil {
+	// Zugangs- und Postfachdatei schreibt der Maildienst (Umbenennen im
+	// setgid-Verzeichnis); hier nur anlegen und Besitz durchsetzen.
+	for _, f := range []string{mail.PostfachDatei, mail.ZugangDatei} {
+		if _, err := os.Stat(f); os.IsNotExist(err) {
+			if _, err := sysx.WriteFileAtomic(f, nil, 0o640, muid, dovecotGID); err != nil {
+				return err
+			}
+		} else if err := os.Chown(f, muid, dovecotGID); err != nil {
+			return err
+		} else if err := os.Chmod(f, 0o640); err != nil {
 			return err
 		}
-	} else if err := os.Chown(mail.PostfachDatei, muid, dovecotGID); err != nil {
-		return err
-	} else if err := os.Chmod(mail.PostfachDatei, 0o640); err != nil {
+	}
+	kb, _ := json.MarshalIndent(mail.Konfig{Domain: in.st.Inputs.Domain, IPv4: in.st.Inputs.IPv4, IPv6: ipv6Wenn(in.st.Inputs)}, "", "  ")
+	chK, err := put(mail.KonfigPfad, append(kb, '\n'), 0o644)
+	if err != nil {
 		return err
 	}
 
@@ -163,6 +174,7 @@ func (in *installer) stepMail(ctx context.Context) error {
 		{"/etc/systemd/system/familienwoelkchen-maild.service", "maild.service", false},
 		{"/etc/systemd/system/familienwoelkchen-mail-zertifikat.service", "mail-zertifikat.service", false},
 		{"/etc/systemd/system/familienwoelkchen-mail-zertifikat.timer", "mail-zertifikat.timer", false},
+		{"/etc/systemd/system/familienwoelkchen-verwaltung@mail.service.d/familienwoelkchen-mail.conf", "verwaltung-mail.conf", false},
 	} {
 		b := file(f.vorlage)
 		if f.tmpl {
@@ -193,14 +205,32 @@ func (in *installer) stepMail(ctx context.Context) error {
 	}
 	for _, u := range units {
 		verb := "start"
-		if geaendert && u != "familienwoelkchen-mail-zertifikat.timer" {
+		switch {
+		case u == "familienwoelkchen-mail-zertifikat.timer":
+		case geaendert:
+			verb = "restart"
+		case u == "familienwoelkchen-maild.service" && (chK || !runsCurrent(ctx, u)):
+			// Neue Freigabe oder Konfiguration: der Maildienst läuft mit
+			// dem neuen Programm.
 			verb = "restart"
 		}
 		if err := in.run(ctx, "systemctl", verb, u); err != nil {
 			return failStep(ExitStep, u+" startet nicht: "+err.Error(), "„sudo familienwoelkchen diagnose mail“ ansehen und den Aufruf wiederholen.")
 		}
 	}
+	if geaendert {
+		// Die Mailoberfläche erhält die Gruppe fw-maild erst mit einem Neustart.
+		sysx.Run(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"try-restart", "familienwoelkchen-verwaltung@mail.service"}, Timeout: 30 * time.Second})
+	}
 	return nil
+}
+
+// ipv6Wenn liefert die IPv6-Adresse, wenn IPv6 aktiv ist.
+func ipv6Wenn(in StoredInputs) string {
+	if in.UseIPv6 {
+		return in.IPv6
+	}
+	return ""
 }
 
 // ensureDir legt ein Verzeichnis an und setzt Rechte und Besitzer.

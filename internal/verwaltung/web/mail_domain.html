@@ -1,0 +1,69 @@
+{{define "inhalt"}}{{with .Daten}}<h1>{{.D.Anzeige}}</h1>
+<div class="karte">
+<p><span class="zustand {{.Klasse}}">{{.Status}}</span>{{if .D.Primaer}} · Hauptdomain{{end}}</p>
+<p>{{.Angenommen}} Mails angenommen, {{.Versen}} versendet. DNS zuletzt geprüft: {{.Geprueft}}.</p>
+<form method="post"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="pruefen">
+<button type="submit">DNS jetzt prüfen</button> <span class="leise klein">Der Server prüft außerdem alle sechs Stunden. Neue Einträge brauchen beim DNS-Anbieter oft einige Minuten.</span></form>
+</div>
+
+<h2>DNS-Einträge</h2>
+<p>Diese Einträge trägst du bei dem Anbieter ein, bei dem die Domain registriert ist. Eine erreichbare Webseite allein heißt nicht, dass Mailzustellung funktioniert.</p>
+{{if .Unvollstaendig}}<p class="meldung warnung">Nicht alle Einträge ließen sich abfragen. Der bisherige Status bleibt, bis eine Prüfung vollständig gelingt.</p>{{end}}
+<table class="dns">
+<thead><tr><th scope="col">Eintrag</th><th scope="col">Sollwert</th><th scope="col">Zustand</th></tr></thead>
+<tbody>{{range .DNS}}<tr>
+<td><strong>{{.Art}}</strong>{{if not .Pflicht}} <span class="leise klein">(Hinweis)</span>{{end}}<br>Typ {{.Typ}}<br><code class="umbruch">{{.Name}}</code></td>
+<td><code class="umbruch">{{.Soll}}</code>{{if .Ist}}<br><span class="leise klein">gefunden: <code class="umbruch">{{.Ist}}</code></span>{{end}}</td>
+<td><span class="zustand {{.Klasse}}">{{.Zustand}}</span>{{if .Text}}<br><span class="klein">{{.Text}}</span>{{end}}</td>
+</tr>{{end}}</tbody></table>
+<p class="leise klein">Lange TXT-Werte (DKIM) dürfen beim Anbieter in mehrere Stücke geteilt sein; der Server setzt sie zusammen. Viele Anbieter erwarten den Namen ohne die Domain am Ende, also etwa <code>_dmarc</code> statt <code>_dmarc.{{.D.Name}}</code>.</p>
+
+<h2>Einstellungen</h2>
+<form method="post" class="karte">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="einstellen">
+<p><label><input type="checkbox" name="annahme" value="ja"{{if .D.Annahme}} checked{{end}}> Mails annehmen</label><br>
+<span class="leise klein">Ausgeschaltet lehnt der Server Mails an diese Domain dauerhaft ab; postmaster@ und abuse@ kommen weiter an.</span></p>
+<p><label><input type="checkbox" name="catchall" value="ja"{{if .D.Catchall}} checked{{end}}> Catchall: Mails an noch unbekannte Adressen annehmen</label><br>
+<span class="leise klein">Ausgeschaltet nimmt der Server nur angelegte Aliase und die reservierten Adressen an.</span></p>
+<p><button type="submit">Speichern</button></p>
+</form>
+
+<h2>Aliase</h2>
+<form method="post" class="karte">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="alias">
+<p><label for="lokalteil">Neuer Alias</label><br><input id="lokalteil" name="lokalteil" required maxlength="64" autocomplete="off"> @{{.D.Anzeige}}</p>
+<p class="leise klein">Erlaubt sind Buchstaben a–z, Ziffern und . _ + -. Groß- und Kleinschreibung zählen nicht; Punkte und Plus-Anteile schon („a.b“ und „ab“ sind verschiedene Aliase). postmaster@ und abuse@ sind reserviert und landen immer im Sammelpostfach.</p>
+<p><button type="submit">Alias anlegen</button></p>
+</form>
+{{if .Aliase}}<table>
+<thead><tr><th scope="col">Alias</th><th scope="col">Herkunft</th><th scope="col">Letzte Mail</th><th scope="col">Angenommen / versendet</th><th scope="col">Postfach</th><th scope="col">Aktion</th></tr></thead>
+<tbody>{{range .Aliase}}<tr>
+<td>{{.Anzeige}}{{if .Gesperrt}}<br><span class="zustand schlecht">gesperrt</span>{{end}}<br><span class="leise klein">seit {{.Erstellt}}</span></td>
+<td>{{.Herkunft}}</td>
+<td>{{.Letzte}}</td>
+<td>{{.Ein}} / {{.Aus}}</td>
+<td>{{if .PostfachID}}<a href="/postfaecher/{{.PostfachID}}">eigenes</a>{{else}}Sammelpostfach{{end}}</td>
+<td>{{if not .PostfachID}}<form method="post"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="alias" value="{{.ID}}">
+{{if .Gesperrt}}<button type="submit" name="aktion" value="entsperren">Entsperren</button>{{else}}<button type="submit" name="aktion" value="sperren">Sperren</button>{{end}}
+{{if .Loeschbar}}<button type="submit" name="aktion" value="alias_loeschen">Löschen</button>{{end}}
+</form>
+{{if not .Gesperrt}}<details><summary>Eigenes Postfach</summary>
+<form method="post" action="/postfaecher/neu"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="alias" value="{{.ID}}"><input type="hidden" name="domain" value="{{$.Daten.D.ID}}">
+<p><label>Kontingent in MB<br><input name="kontingent" value="1000" inputmode="numeric" size="8" required></label></p>
+<p><label>Mails je Tag höchstens<br><input name="grenze" value="50" inputmode="numeric" size="5" required></label></p>
+<p class="leise klein">Mails an diesen Alias landen dann nur noch in seinem Postfach, nicht mehr im Sammelpostfach.</p>
+<p><button type="submit">Postfach anlegen</button></p>
+</form></details>{{end}}{{end}}</td>
+</tr>{{end}}</tbody></table>
+<p class="leise klein">Gesperrte Aliase nehmen Mails ohne Fehlermeldung an den Absender an und verwerfen sie; sie dürfen auch nicht mehr senden. Nur nie benutzte Aliase lassen sich löschen.</p>
+{{else}}<p class="leise">Noch keine Aliase. {{if .D.Catchall}}Mit Catchall entstehen sie bei der ersten angenommenen Mail.{{end}}</p>{{end}}
+
+{{if not .D.Primaer}}<h2>Domain entfernen</h2>
+<form method="post" class="karte">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="entfernen">
+<p>Entfernt die Domain mit allen Aliasen. Mails an sie werden danach abgelehnt. Alias-Postfächer müssen vorher entfernt sein.</p>
+<p><label><input type="checkbox" name="verstanden" value="ja" required> Ich will diese Domain entfernen.</label></p>
+<p><button class="gefahr" type="submit">Entfernen</button> <span class="leise klein">Verlangt eine frische Bestätigung mit Passwort und Code.</span></p>
+</form>{{end}}
+<p><a href="/">Zurück zur Übersicht</a></p>
+{{end}}{{end}}

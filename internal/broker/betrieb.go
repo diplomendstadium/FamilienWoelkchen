@@ -447,7 +447,7 @@ func init() {
 			},
 		},
 		"ereignis.behoben": {
-			allowed: []string{"root", "fw-admin", "fw-wg", "fw-dns"},
+			allowed: []string{"root", "fw-admin", "fw-wg", "fw-dns", "fw-maild"},
 			run: func(ctx context.Context, raw json.RawMessage) (any, error) {
 				var a struct {
 					Code       string `json:"code"`

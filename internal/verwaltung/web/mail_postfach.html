@@ -1,0 +1,59 @@
+{{define "inhalt"}}{{with .Daten}}<h1>{{.P.Anzeige}}</h1>
+<div class="karte">
+<p>{{.Z.Art}}. Belegung {{.Z.Belegt}} von {{.Z.Kontingent}}{{if .Z.Warnung}} – <span class="zustand warn">zu {{.Z.Quote}} % belegt</span>{{end}}. Versandgrenze {{.Z.Grenze}}, heute versendet: {{.P.VersandHeute}}.</p>
+{{if .Z.Warnung}}<p class="meldung warnung">Ist das Kontingent voll, lehnt der Server neue Mails für dieses Postfach vorübergehend ab. Alte Mails löschen oder das Kontingent erhöhen.</p>{{end}}
+</div>
+
+<h2>Einstellungen für Mailprogramme</h2>
+<table>
+<tbody>
+<tr><th scope="row">Benutzername</th><td><code>{{.P.Login}}</code> (immer die vollständige Adresse)</td></tr>
+<tr><th scope="row">Posteingang (IMAP)</th><td><code>{{.Host}}</code>, Port <code>993</code>, SSL/TLS, Passwort normal</td></tr>
+<tr><th scope="row">Postausgang (SMTP)</th><td><code>{{.Host}}</code>, Port <code>465</code>, SSL/TLS, Passwort normal</td></tr>
+</tbody></table>
+<details><summary>Schritt für Schritt in Thunderbird</summary>
+<ol>
+<li>Konto hinzufügen: Name, die Adresse <code>{{.P.Login}}</code> und das Passwort eingeben.</li>
+<li>Findet Thunderbird die Einstellungen nicht, „Manuell einrichten“ wählen.</li>
+<li>Posteingangsserver: IMAP, <code>{{.Host}}</code>, Port 993, SSL/TLS, Passwort normal.</li>
+<li>Postausgangsserver: SMTP, <code>{{.Host}}</code>, Port 465, SSL/TLS, Passwort normal.</li>
+<li>Benutzername jeweils die vollständige Adresse <code>{{.P.Login}}</code>.</li>
+</ol>
+<p class="leise klein">Andere Mailprogramme brauchen dieselben Werte. Port 143, 587 und POP3 gibt es nicht.</p>
+</details>
+
+<h2>Zugangsdaten</h2>
+<form method="post" class="karte">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="zugang">
+{{if .P.HatZugang}}<p>Das Passwort erzeugt der Server; es wird nur einmal angezeigt. Neue Zugangsdaten machen das bisherige Passwort sofort ungültig und beenden bestehende Verbindungen der Mailprogramme.</p>
+<p><label><input type="checkbox" name="verstanden" value="ersetzen" required> Das bisherige Passwort soll nicht mehr gelten.</label></p>
+<p><button type="submit">Zugangsdaten neu erzeugen</button> <span class="leise klein">Verlangt eine frische Bestätigung mit Passwort und Code.</span></p>
+{{else}}<p>Dieses Postfach hat noch keine Zugangsdaten. Das Passwort erzeugt der Server; es wird nur einmal angezeigt.</p>
+<p><button type="submit">Zugangsdaten erzeugen</button></p>{{end}}
+</form>
+
+<h2>Kontingent und Versandgrenze</h2>
+<form method="post" class="karte">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="einstellen">
+<p><label>Kontingent in MB<br><input name="kontingent" value="{{.KontingentMB}}" inputmode="numeric" size="8" required></label></p>
+<p><label>Mails je Tag höchstens<br><input name="grenze" value="{{.P.Versandgrenze}}" inputmode="numeric" size="5" required></label></p>
+<p class="leise klein">Die Summe aller Kontingente muss mit Reserve auf die Platte passen; sonst lehnt der Server die Änderung mit Erklärung ab. Der Kalendertag gilt in deutscher Zeit.</p>
+<p><button type="submit">Speichern</button></p>
+</form>
+
+{{if .Sammel}}<h2>Standardabsender</h2>
+<form method="post" class="karte">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="absender">
+<p><label for="absender">Absender, wenn eine Mail aus dem Sammelpostfach keinen passenden Alias nennt</label><br>
+<select id="absender" name="absender"><option value="0">keiner</option>{{range .Absender}}<option value="{{.ID}}"{{if eq .ID $.Daten.P.StandardAbsender}} selected{{end}}>{{.Anzeige}}</option>{{end}}</select></p>
+<p><button type="submit">Speichern</button></p>
+</form>
+{{else}}<h2>Postfach entfernen</h2>
+<form method="post" class="karte">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="entfernen">
+<p>Löscht das Postfach (Belegung: {{.Z.Belegt}}) unwiderruflich. Vorher eine Sicherung erstellen oder die Mails im Mailprogramm lokal speichern. Neue Mails an den Alias landen danach wieder im Sammelpostfach.</p>
+<p><label><input type="checkbox" name="verstanden" value="ja" required> Alle Mails dieses Postfachs sollen gelöscht werden.</label></p>
+<p><button class="gefahr" type="submit">Postfach entfernen</button> <span class="leise klein">Verlangt eine frische Bestätigung mit Passwort und Code.</span></p>
+</form>{{end}}
+<p><a href="/">Zurück zur Übersicht</a></p>
+{{end}}{{end}}

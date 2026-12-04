@@ -73,6 +73,12 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /anleitungen", s.vpnAnleitungen)
 	m.HandleFunc("GET /qr.js", s.skript("qr.js"))
 	m.HandleFunc("GET /vpn.js", s.skript("vpn.js"))
+	m.HandleFunc("POST /domains", s.mailDomainNeu)
+	m.HandleFunc("GET /domains/{id}", s.mailDomain)
+	m.HandleFunc("POST /domains/{id}", s.mailDomainAktion)
+	m.HandleFunc("POST /postfaecher/neu", s.mailPostfachNeu)
+	m.HandleFunc("GET /postfaecher/{id}", s.mailPostfach)
+	m.HandleFunc("POST /postfaecher/{id}", s.mailPostfachAktion)
 	m.HandleFunc("GET /api/v1/metriken", s.apiMetriken)
 	m.HandleFunc("GET /api/v1/jobs", s.apiJobs)
 	m.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -155,6 +161,10 @@ func (s *Server) start(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.cfg.Dienst == "vpn" {
 		s.vpnStart(w, r, ss)
+		return
+	}
+	if s.cfg.Dienst == "mail" {
+		s.mailStart(w, r, ss)
 		return
 	}
 	s.render(w, http.StatusOK, "uebersicht", "Übersicht", ss, "", s.uebersicht(r.Context()))

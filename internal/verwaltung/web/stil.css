@@ -118,3 +118,4 @@ svg.verlauf .ungefaehr { fill: var(--warn); opacity: .6; }
 svg.verlauf .grundlinie { stroke: var(--rand); stroke-width: 1; }
 code { overflow-wrap: anywhere; }
 .karte.hinweis-karte { border-left: .35rem solid var(--warn); }
+.umbruch { word-break: break-all; }

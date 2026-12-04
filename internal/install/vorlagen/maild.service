@@ -1,7 +1,9 @@
 # FamilienWölkchen – Maildienst (SPEC.md 15). Erzeugt vom Installer.
-# Eigenes Konto fw-maild ohne Capabilities. P1: TLS-Richtlinie für Postfix'
-# ausgehende Zustellung (DANE über den lokalen unbound, MTA-STS über HTTPS
-# zur Empfängerdomain). Der Socket nimmt nur Postfix und root an (SO_PEERCRED).
+# Eigenes Konto fw-maild ohne Capabilities: Mailbestand (SQLite), Postfix-
+# Tabellen für Domains, Aliase, Postfächer und TLS-Richtlinie (DANE über den
+# lokalen unbound, MTA-STS über HTTPS), Dovecots Zugangs- und Postfachdatei
+# und der Socket der Mailoberfläche. Postfix-Sockets nehmen nur Postfix und
+# root an (SO_PEERCRED). ARGON2ID braucht 64 MiB je Berechnung (seriell).
 [Unit]
 Description=FamilienWölkchen Maildienst
 After=network-online.target unbound.service
@@ -18,7 +20,10 @@ SupplementaryGroups=fw-broker
 UMask=0077
 RuntimeDirectory=familienwoelkchen-maild
 RuntimeDirectoryMode=0755
-Environment=GOMEMLIMIT=48MiB
+StateDirectory=familienwoelkchen-maild
+StateDirectoryMode=0700
+ReadWritePaths=/etc/familienwoelkchen/mail
+Environment=GOMEMLIMIT=112MiB
 Restart=always
 RestartSec=2
 CapabilityBoundingSet=
@@ -46,8 +51,8 @@ SystemCallArchitectures=native
 SystemCallFilter=@system-service
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 DevicePolicy=closed
-MemoryHigh=48M
-MemoryMax=64M
+MemoryHigh=160M
+MemoryMax=192M
 TasksMax=64
 
 [Install]

@@ -121,6 +121,30 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
   Lebensdauer 48 h. Selbsttest prüft Dienste, TLS auf allen drei Ports, geschlossene
   Altports und die TLS-Richtlinie. Offen für P4: Queuebudget 512 MiB und die Sperre bis
   zum Port-25-Nachweis (erst mit Domains und Postfächern aus P2 wirksam).
+- **P2 Domains, Aliase, Postfächer, Mailoberfläche: umgesetzt und auf dem Testserver
+  nachgewiesen** (Testbuild v0.6). Mailbestand des Maildienstes in SQLite (Domains mit
+  TXT-Nachweis und DKIM-Schlüssel RSA 2048, Aliase mit Herkunft und Summen, Postfächer
+  mit nie wiederverwendeter ID). Postfix fragt Domains, Aliase, Postfächer und die
+  Annahme auf Port 25 über Socketmaps des Maildienstes ab; Antworten kommen aus einer
+  Momentaufnahme im Speicher, nie direkt aus SQLite. Gesperrte Aliase zeigen auf eine
+  Verwerfadresse, deren Domain `transport_maps` an `discard:` gibt: verworfen wird nur
+  dieser Empfänger. Ohne bestandene DNS-Prüfung oder ohne Port-25-Nachweis antwortet
+  Port 25 mit `450 4.7.1`; abgeschaltete Annahme `550 5.1.1` außer für postmaster@ und
+  abuse@; mail.HAUPTDOMAIN nimmt von außen nichts an (Prüfadresse folgt in P4).
+  Dovecot liest Prüfwerte (ARGON2ID, im Maildienst erzeugt, 64 MiB/3 Durchläufe, seriell)
+  und Postfächer aus getrennten Dateien, damit ein Postfach ohne Zugangsdaten nie mit
+  leerem Passwort in der passdb steht. DNS-Prüfung je Domain alle 6 h und per Knopf: MX,
+  SPF (direkt erlaubt, `-all`; `~all` als Hinweis), DKIM (Schlüssel muss passen), DMARC
+  (`p=reject`, `quarantine` als Hinweis); vorübergehende DNS-Fehler ändern den
+  Annahmestatus nicht. Root-Arbeiten (Belegung, Löschen, Sitzungen beenden) erledigt der
+  Broker ohne Capabilities über kurze Prozesse unter `fw-vmail` bzw. `postfix`
+  (systemd-run); `doveadm -S` gibt es in Dovecot 2.4 nicht mehr. Nachweis auf dem
+  Server: Tabellenabfragen mit `postmap -q`, Anmeldung mit erzeugtem Passwort
+  (`doveadm auth test`), lokale Zustellung an eigenes Postfach, Catchall, postmaster@ und
+  gesperrten Alias (verworfen), Zugang neu (Submission-Verbindung beendet), Entfernen
+  (Verzeichnis gelöscht, Alias wieder im Sammelpostfach); Selbsttest 0 Probleme.
+  Offen: automatisches Anlegen von Catchall-Aliasen erst mit der Zählung aus den
+  Zustellzeilen (P4), Autoconfig für Thunderbird (P2b, mit P7).
 
 ## Vorschläge (brauchen Zustimmung)
 

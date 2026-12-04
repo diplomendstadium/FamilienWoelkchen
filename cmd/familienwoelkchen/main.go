@@ -95,6 +95,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return mailDienstCmd(stderr)
 	case "mail-zertifikat":
 		return mailZertifikatCmd(stdout, stderr)
+	case "mail-postfach":
+		return mailPostfachCmd(args[1:], stdout, stderr)
 	default:
 		usage(stderr)
 		return 2

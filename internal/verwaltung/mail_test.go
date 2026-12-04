@@ -1,0 +1,180 @@
+package verwaltung
+
+import (
+	"context"
+	"encoding/json"
+	"html"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/lokalrpc"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
+)
+
+// mailUmgebung verbindet die Oberfläche in-process mit einem echten
+// Maildienst; Broker und Platte sind ersetzt.
+func mailUmgebung(t *testing.T) (*umgebung, *mail.Dienst, *[]string) {
+	u := neueUmgebung(t, "mail")
+	dir := t.TempDir()
+	st, err := mail.OeffneStore(filepath.Join(dir, "mail.db"), "familie.test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.DB.Close() })
+	var aufrufe []string
+	d := &mail.Dienst{K: mail.Konfig{Domain: "familie.test", IPv4: "203.0.113.5"}, S: st,
+		ZugangPfad: filepath.Join(dir, "zugaenge"), PostfachPfad: filepath.Join(dir, "postfaecher"),
+		Frei: func() (int64, error) { return 30 << 30, nil },
+		Broker: func(_ context.Context, op string, args, aus any) error {
+			aufrufe = append(aufrufe, op)
+			if op == "mail.belegung" {
+				// Sammelpostfach zu 95 % belegt, alle anderen leer.
+				out := map[string]map[string]int64{}
+				for _, id := range args.(map[string][]int64)["ids"] {
+					out[strconv.FormatInt(id, 10)] = map[string]int64{"bytes": 0}
+				}
+				out["1"] = map[string]int64{"bytes": 950_000_000, "mails": 12}
+				b, _ := json.Marshal(out)
+				return json.Unmarshal(b, aus)
+			}
+			return nil
+		},
+		Logf: func(string, ...any) {}}
+	if err := d.Vorbereiten(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	ops := d.Ops()
+	u.s.cfg.Lokal = func(ctx context.Context, socket, op string, args, aus any) error {
+		if socket != mail.Socket {
+			t.Errorf("falscher Socket %s", socket)
+		}
+		if args == nil {
+			args = struct{}{}
+		}
+		a, _ := json.Marshal(args)
+		raw, _ := json.Marshal(lokalrpc.Anfrage{V: 1, Op: op, Args: a})
+		ant := lokalrpc.Verteile(ctx, ops, "fw-mail", raw)
+		if !ant.OK {
+			return &lokalrpc.Fehler{Code: ant.Code, Meldung: ant.Meldung}
+		}
+		if aus != nil && len(ant.Daten) > 0 {
+			return json.Unmarshal(ant.Daten, aus)
+		}
+		return nil
+	}
+	return u, d, &aufrufe
+}
+
+func TestMailOberflaeche(t *testing.T) {
+	u, d, aufrufe := mailUmgebung(t)
+	c := u.client()
+	seed, _ := c.einrichten(neuPW)
+	u.uhr.add(6 * time.Minute)
+
+	b := c.do("GET", "/", nil).Body.String()
+	for _, want := range []string{"familie.test", "Einrichtung offen", "Port 25 noch nicht nachgewiesen", "sammelpostfach@mail.familie.test",
+		"noch keine Zugangsdaten", "zu 95 % belegt"} {
+		if !strings.Contains(b, want) {
+			t.Errorf("Startseite ohne %q", want)
+		}
+	}
+	// Die VPN-Seiten gibt es hier nicht, die Mailseiten nicht in der VPN-Oberfläche.
+	if w := c.do("GET", "/dns", nil); w.Code != 404 {
+		t.Errorf("VPN-Seite in der Mailoberfläche: %d", w.Code)
+	}
+
+	// Domainseite zeigt die Sollwerte schon vor der ersten Prüfung.
+	b = c.do("GET", "/domains/1", nil).Body.String()
+	for _, want := range []string{"10 mail.familie.test", "v=spf1 a:mail.familie.test -all", "fw1._domainkey.familie.test", "v=DKIM1; k=rsa; p=", "p=reject", "noch nicht geprüft"} {
+		if !strings.Contains(html.UnescapeString(b), want) {
+			t.Errorf("Domainseite ohne %q", want)
+		}
+	}
+
+	// Weitere Domain mit Unicode; Nachweis erscheint.
+	w := c.post("/domains", "name", "Bücher.test")
+	if loc := w.Header().Get("Location"); loc != "/domains/2" {
+		t.Fatalf("Anlegen: %d %q", w.Code, loc)
+	}
+	b = c.do("GET", "/domains/2", nil).Body.String()
+	if !strings.Contains(b, "bücher.test") || !strings.Contains(b, "_familienwoelkchen.xn--bcher-kva.test") || !strings.Contains(b, "Nachweis offen") {
+		t.Errorf("weitere Domain:\n%s", b)
+	}
+
+	// Alias anlegen, doppelt mit verständlicher Meldung.
+	wantRedirect(t, c.post("/domains/1", "aktion", "alias", "lokalteil", "Anna"), "/domains/1")
+	wantRedirect(t, c.post("/domains/1", "aktion", "alias", "lokalteil", "anna"), "/domains/1")
+	if b := c.do("GET", "/domains/1", nil).Body.String(); !strings.Contains(b, "Diesen Alias gibt es schon") || !strings.Contains(b, "anna@familie.test") {
+		t.Errorf("Alias:\n%s", b)
+	}
+
+	// Postfach anlegen: Passwort genau einmal in der Antwort.
+	w = c.post("/postfaecher/neu", "alias", "1", "domain", "1", "kontingent", "500", "grenze", "20")
+	b = w.Body.String()
+	m := regexp.MustCompile(`<code class="geheim">([A-Za-z0-9]{32})</code>`).FindStringSubmatch(b)
+	if w.Code != 200 || m == nil || w.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("Zugangsseite %d:\n%s", w.Code, b)
+	}
+	ps, _ := d.S.Postfaecher(context.Background())
+	if len(ps) != 2 || ps[1].Login != "anna@familie.test" || ps[1].Kontingent != 500_000_000 || !mail.PruefwertPasst(ps[1].Pruefwert, m[1]) {
+		t.Fatalf("Postfach: %+v", ps)
+	}
+	if strings.Contains(c.do("GET", "/postfaecher/2", nil).Body.String(), m[1]) {
+		t.Fatal("Passwort erneut abrufbar")
+	}
+
+	// Zugangsdaten ersetzen verlangt Häkchen und frische Bestätigung.
+	wantRedirect(t, c.post("/postfaecher/2", "aktion", "zugang"), "/postfaecher/2")
+	if v, _ := d.S.PostfachNach(context.Background(), 2); v.Version != 1 {
+		t.Fatal("Zugang ohne Häkchen ersetzt")
+	}
+	wantRedirect(t, c.post("/postfaecher/2", "aktion", "zugang", "verstanden", "ersetzen"), "/bestaetigen")
+	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/konto")
+	*aufrufe = nil
+	b = c.post("/postfaecher/2", "aktion", "zugang", "verstanden", "ersetzen").Body.String()
+	m2 := regexp.MustCompile(`<code class="geheim">([A-Za-z0-9]{32})</code>`).FindStringSubmatch(b)
+	if m2 == nil || m2[1] == m[1] || !strings.Contains(b, "Bestehende Verbindungen") {
+		t.Fatalf("Zugang neu:\n%s", b)
+	}
+	if n := len(*aufrufe); n == 0 || (*aufrufe)[n-1] != "mail.sitzungen.beenden" {
+		t.Errorf("Broker: %v", *aufrufe)
+	}
+
+	// Sammelpostfach: erstmalige Zugangsdaten ohne Bestätigung.
+	u.uhr.add(10 * time.Minute)
+	b = c.post("/postfaecher/1", "aktion", "zugang").Body.String()
+	if !strings.Contains(b, "sammelpostfach@mail.familie.test") || !strings.Contains(b, `<code class="geheim">`) {
+		t.Errorf("Sammelpostfach:\n%s", b)
+	}
+
+	// Kontingent über dem Plattenplan wird erklärt abgelehnt.
+	wantRedirect(t, c.post("/postfaecher/2", "aktion", "einstellen", "kontingent", "40000", "grenze", "20"), "/postfaecher/2")
+	if b := c.do("GET", "/postfaecher/2", nil).Body.String(); !strings.Contains(b, "Plattenplan") {
+		t.Errorf("Plattenplan nicht erklärt:\n%s", b)
+	}
+
+	// Postfach entfernen: Häkchen, frische Bestätigung, dann Broker.
+	wantRedirect(t, c.post("/postfaecher/2", "aktion", "entfernen", "verstanden", "ja"), "/bestaetigen")
+	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/konto")
+	*aufrufe = nil
+	wantRedirect(t, c.post("/postfaecher/2", "aktion", "entfernen", "verstanden", "ja"), "/")
+	if strings.Join(*aufrufe, ",") != "mail.sitzungen.beenden,mail.postfach.loeschen" {
+		t.Errorf("Broker: %v", *aufrufe)
+	}
+	if w := c.do("GET", "/postfaecher/2", nil); w.Code != 503 || !strings.Contains(w.Body.String(), "gibt es nicht") {
+		t.Errorf("entferntes Postfach: %d", w.Code)
+	}
+
+	// Alias sperren und Sammelpostfach-Standardabsender.
+	wantRedirect(t, c.post("/domains/1", "aktion", "sperren", "alias", "1"), "/domains/1")
+	if b := c.do("GET", "/domains/1", nil).Body.String(); !strings.Contains(b, "gesperrt") || !strings.Contains(b, "Entsperren") {
+		t.Error("Sperre nicht angezeigt")
+	}
+	if got := d.Tabellen()[mail.MapAliase](context.Background(), "anna@familie.test"); got != mail.Gefunden(mail.VerworfenAdresse) {
+		t.Errorf("Sperre nicht wirksam: %+v", got)
+	}
+}

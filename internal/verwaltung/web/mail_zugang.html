@@ -1,0 +1,13 @@
+{{define "inhalt"}}{{with .Daten}}<h1>Zugangsdaten für {{.Login}}</h1>
+<p class="meldung hinweis" role="status">Das Passwort steht nur auf dieser Seite. Der Server speichert nur einen Prüfwert; nach dem Verlassen der Seite ist es nicht mehr abrufbar.</p>
+{{if .Neu}}<p>Das Postfach ist angelegt. Mails an diese Adresse landen ab jetzt hier, nicht mehr im Sammelpostfach.</p>{{end}}
+{{if .Beendet}}<p>Bestehende Verbindungen mit dem alten Passwort sind beendet; Mailprogramme fragen nach dem neuen.</p>{{end}}
+<table><tbody>
+<tr><th scope="row">Benutzername</th><td><code>{{.Login}}</code></td></tr>
+<tr><th scope="row">Passwort</th><td><code class="geheim">{{.Passwort}}</code></td></tr>
+<tr><th scope="row">IMAP</th><td><code>{{.Host}}</code>, Port 993, SSL/TLS</td></tr>
+<tr><th scope="row">SMTP</th><td><code>{{.Host}}</code>, Port 465, SSL/TLS</td></tr>
+</tbody></table>
+<p class="meldung warnung">Das Passwort direkt ins Mailprogramm übernehmen oder in einem Passwortmanager speichern, nicht auf Papier oder per Nachricht weitergeben.</p>
+<p><a href="/postfaecher/{{.ID}}">Zum Postfach</a> · <a href="/">Zur Übersicht</a></p>
+{{end}}{{end}}

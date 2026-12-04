@@ -1,0 +1,35 @@
+{{define "inhalt"}}<h1>Mail</h1>
+{{with .Daten}}{{if .Fehler}}<p class="meldung warnung">{{.Fehler}}</p>{{else}}
+{{if .U.PlatteD4}}<p class="meldung warnung">Die Festplatte ist fast voll: Bis Platz frei ist, lassen sich keine Domains, Aliase oder Postfächer anlegen. Bestehende Postfächer empfangen weiter, solange ihr Kontingent reicht.</p>{{end}}
+{{if not .U.Port25}}<div class="karte hinweis-karte" role="region" aria-label="Port 25">
+<h2>Port 25 noch nicht nachgewiesen</h2>
+<p>Bis der Server nachweislich Mails auf Port 25 senden und empfangen kann, lehnt er eingehende Mails an deine Domains vorübergehend ab (Absender versuchen es später erneut) und versendet nichts nach außen. Abruf per IMAP funktioniert schon.</p>
+</div>{{end}}
+<h2>Domains</h2>
+<table>
+<thead><tr><th scope="col">Domain</th><th scope="col">Status</th><th scope="col">Aliase</th><th scope="col">Angenommen / versendet</th></tr></thead>
+<tbody>{{range .Domains}}<tr>
+<td><a href="/domains/{{.ID}}">{{.Anzeige}}</a>{{if .Primaer}}<br><span class="leise klein">Hauptdomain</span>{{end}}<br><span class="leise klein">seit {{.Erstellt}}</span></td>
+<td><span class="zustand {{.Klasse}}">{{.Status}}</span></td>
+<td>{{.Aliase}}</td>
+<td>{{.Angenommen}} / {{.Versendet}}</td>
+</tr>{{end}}</tbody></table>
+<details class="karte"><summary>Weitere Domain hinzufügen</summary>
+<form method="post" action="/domains">
+<input type="hidden" name="csrf" value="{{$.CSRF}}">
+<p><label for="name">Domain</label><br><input id="name" name="name" required maxlength="253" autocomplete="off" placeholder="beispiel.de"></p>
+<p class="leise klein">Die Domain nimmt erst Mails an, wenn ein TXT-Eintrag zeigt, dass sie dir gehört, und MX, SPF, DKIM und DMARC passen. Internationale Domains (mit Umlauten) sind möglich.</p>
+<p><button type="submit">Domain anlegen</button></p>
+</form></details>
+
+<h2>Postfächer</h2>
+<table>
+<thead><tr><th scope="col">Postfach</th><th scope="col">Belegung</th><th scope="col">Versandgrenze</th></tr></thead>
+<tbody>{{range .Postfaecher}}<tr>
+<td><a href="/postfaecher/{{.ID}}">{{.Anzeige}}</a><br><span class="leise klein">{{.Art}}</span>{{if .OhneZugang}}<br><span class="zustand warn">noch keine Zugangsdaten</span>{{end}}</td>
+<td>{{.Belegt}} von {{.Kontingent}}{{if .Warnung}}<br><span class="zustand warn">zu {{.Quote}} % belegt</span>{{end}}</td>
+<td>{{.Grenze}}</td>
+</tr>{{end}}</tbody></table>
+<p class="leise klein">Zugesagt sind {{.Zugesagt}} für alle Postfächer; frei auf der Platte {{.Frei}}. Ein Alias-Postfach legst du auf der Seite der Domain beim jeweiligen Alias an.</p>
+<p class="leise klein">Mails liegen auf dem Server unverschlüsselt in den Postfächern, geschützt durch die Härtung des Servers. Wer den Server kontrolliert, kann sie lesen.</p>
+{{end}}{{end}}{{end}}

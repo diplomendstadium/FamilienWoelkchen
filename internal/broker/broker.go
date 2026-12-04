@@ -91,12 +91,12 @@ var FixedUnits = []string{"nftables.service", "unbound.service", "chrony.service
 // stammt nie aus der Anfrage.
 var callerComponent = map[string]string{
 	"root": "system", "fw-admin": "admin", "fw-mail": "mail", "fw-vpn": "vpn", "fw-monitor": "system",
-	"fw-wg": "tunnel", "fw-dns": "dns",
+	"fw-wg": "tunnel", "fw-dns": "dns", "fw-maild": "mail",
 }
 
 // eigeneKomponente sind Dienstkonten, die nur ihre eigenen Ereignisse als
 // behoben melden dürfen.
-var eigeneKomponente = map[string]bool{"fw-wg": true, "fw-dns": true}
+var eigeneKomponente = map[string]bool{"fw-wg": true, "fw-dns": true, "fw-maild": true}
 
 // EventPath ist der Ereignisspeicher (für Tests änderbar).
 var EventPath = ereignis.Path
@@ -126,7 +126,7 @@ var errForbidden = errors.New("nicht erlaubt")
 // operations ist die vollständige Operationsliste dieser Stufe.
 var operations = map[string]operation{
 	"ereignis.melden": {
-		allowed: []string{"root", "fw-admin", "fw-mail", "fw-vpn", "fw-monitor", "fw-wg", "fw-dns"},
+		allowed: []string{"root", "fw-admin", "fw-mail", "fw-vpn", "fw-monitor", "fw-wg", "fw-dns", "fw-maild"},
 		run: func(ctx context.Context, raw json.RawMessage) (any, error) {
 			var a struct {
 				Code  string `json:"code"`

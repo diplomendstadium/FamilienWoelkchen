@@ -29,12 +29,12 @@ last_valid_uid = {{.VmailUID}}
 first_valid_gid = {{.VmailGID}}
 last_valid_gid = {{.VmailGID}}
 mail_driver = maildir
-mail_home = {{.PostfachDir}}/%{user | domain}/%{user | username}
 mail_path = ~/Maildir
 mail_privileged_group =
 
 # Kontingent je Postfach (SPEC.md 15.2); der Wert kommt aus der Postfachdatei
-# (userdb_quota_storage_size). Volles Kontingent lehnt LMTP schon bei RCPT ab.
+# (userdb_quota_storage_size, Bytes). Das Heimverzeichnis ebenfalls:
+# {{.PostfachDir}}/ID. Volles Kontingent lehnt LMTP schon bei RCPT ab.
 mail_plugins {
   quota = yes
 }
@@ -62,8 +62,10 @@ namespace inbox {
   }
 }
 
+# Prüfwerte (ARGON2ID) und Postfächer schreibt der Maildienst in getrennte
+# Dateien: Ein Postfach ohne Zugangsdaten steht nie in der passdb.
 passdb passwd-file {
-  passwd_file_path = {{.PostfachDatei}}
+  passwd_file_path = {{.ZugangDatei}}
 }
 userdb passwd-file {
   passwd_file_path = {{.PostfachDatei}}

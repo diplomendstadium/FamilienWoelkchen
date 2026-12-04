@@ -52,17 +52,23 @@ smtpd_client_restrictions =
 smtpd_helo_restrictions = reject_invalid_helo_hostname, reject_non_fqdn_helo_hostname
 smtpd_sender_restrictions = reject_non_fqdn_sender
 smtpd_relay_restrictions = reject_unauth_destination
-smtpd_recipient_restrictions = reject_non_fqdn_recipient, reject_unlisted_recipient
+# Annahme nach Domainstatus (Maildienst, Tabelle extern): nicht aktive
+# Domains vorübergehend, abgeschaltete Annahme dauerhaft ablehnen.
+smtpd_recipient_restrictions = reject_non_fqdn_recipient, check_recipient_access {{.Maps}}:extern, reject_unlisted_recipient
 smtpd_data_restrictions = reject_unauth_pipelining
 smtpd_sasl_type = dovecot
 smtpd_sasl_path = private/auth
 smtpd_sasl_auth_enable = no
 
-# Postfächer: Zustellung über LMTP an Dovecot (SPEC.md 15.5).
-virtual_mailbox_domains =
-virtual_mailbox_maps =
-virtual_alias_maps =
+# Postfächer: Domains, Aliase und Postfächer beantwortet der Maildienst
+# (SPEC.md 15.1, 15.2); Zustellung über LMTP an Dovecot (SPEC.md 15.5).
+virtual_mailbox_domains = {{.Maps}}:domains
+virtual_mailbox_maps = {{.Maps}}:postfaecher
+virtual_alias_maps = {{.Maps}}:aliase
 virtual_transport = lmtp:unix:private/dovecot-lmtp
+# Gesperrte Aliase zeigen auf {{.Verworfen}}; nur dieser Empfänger
+# wird verworfen, andere derselben Nachricht werden beliefert.
+transport_maps = inline:{ {{.Verworfen}}=discard: }
 
 # Ausgehend: immer verschlüsselt, nie Klartext; DANE und MTA-STS mit
 # Zertifikatsprüfung über die Richtlinie des Maildienstes (SPEC.md 15.5).
@@ -74,4 +80,4 @@ smtp_address_preference = ipv4
 smtp_tls_CAfile = /etc/ssl/certs/ca-certificates.crt
 smtp_tls_loglevel = 1
 smtp_tls_session_cache_database =
-proxy_read_maps = $smtp_tls_policy_maps
+proxy_read_maps = $smtp_tls_policy_maps $virtual_mailbox_domains $virtual_mailbox_maps $virtual_alias_maps {{.Maps}}:extern

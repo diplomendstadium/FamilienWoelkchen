@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -9,20 +11,33 @@ import (
 	"os"
 	"os/signal"
 	"os/user"
+	"path/filepath"
 	"strconv"
 	"syscall"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/broker"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/lokalrpc"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/platte"
 )
 
 // Mailserver (S8): Maildienst (fw-maild) und Zertifikatsadapter (root).
 
-// mailDienstCmd startet den Maildienst. P1: TLS-Richtlinie für Postfix.
+// mailDienstCmd startet den Maildienst: Mailbestand, Postfix-Tabellen,
+// TLS-Richtlinie und Socket der Mailoberfläche.
 func mailDienstCmd(stderr io.Writer) int {
 	if !dienstKonto(mail.Konto, stderr) {
 		return 2
+	}
+	var k mail.Konfig
+	if !liesKonfig(mail.KonfigPfad, &k, stderr) {
+		return 1
+	}
+	if k.Domain == "" {
+		fmt.Fprintln(stderr, "Konfiguration ohne Domain")
+		return 1
 	}
 	pf, err := user.Lookup("postfix")
 	if err != nil {
@@ -33,32 +48,79 @@ func mailDienstCmd(stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	os.Remove(mail.TLSSocket)
-	l, err := net.ListenUnix("unix", &net.UnixAddr{Name: mail.TLSSocket, Net: "unix"})
+	st, err := mail.OeffneStore(mail.DBPfad, k.Domain)
+	if err != nil {
+		fmt.Fprintln(stderr, "Mailbestand:", err)
+		return 1
+	}
+	defer st.DB.Close()
+	dnsAbfrage := mail.LokalerDNS("127.0.0.1:53")
+	d := &mail.Dienst{K: k, S: st, DNS: dnsAbfrage,
+		Broker: func(ctx context.Context, op string, args, aus any) error {
+			r, err := broker.Call(ctx, op, args)
+			if err != nil {
+				return err
+			}
+			if !r.OK {
+				return errors.New(r.Code + ": " + r.Meldung)
+			}
+			if aus == nil || r.Daten == nil {
+				return nil
+			}
+			b, err := json.Marshal(r.Daten)
+			if err != nil {
+				return err
+			}
+			return json.Unmarshal(b, aus)
+		},
+		PlatteKritisch: func() bool { return platte.LiesStufeDatei(platte.StufeDatei) >= platte.D4 },
+		Logf:           log.Printf}
+	if err := d.Vorbereiten(ctx); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+
+	// Postfix-Sockets: Zugriff prüft SO_PEERCRED (nur Postfix' proxymap und
+	// root); der Modus erlaubt das Verbinden, weil proxymap nicht in einer
+	// gemeinsamen Gruppe läuft.
+	nurPostfix := func(c *net.UnixConn) bool {
+		uid, err := mail.PeerUID(c)
+		return err == nil && (uid == pfUID || uid == 0)
+	}
+	tr := &mail.TLSRichtlinie{DNS: dnsAbfrage, STS: mail.HTTPSTS()}
+	for _, x := range []struct {
+		pfad     string
+		tabellen map[string]mail.Tabelle
+	}{
+		{mail.TLSSocket, map[string]mail.Tabelle{mail.TLSMapName: tr.Nachschlagen}},
+		{mail.MapSocket, d.Tabellen()},
+	} {
+		os.Remove(x.pfad)
+		l, err := net.ListenUnix("unix", &net.UnixAddr{Name: x.pfad, Net: "unix"})
+		if err != nil {
+			fmt.Fprintln(stderr, "Socket:", err)
+			return 1
+		}
+		if err := os.Chmod(x.pfad, 0o666); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		srv := &mail.SocketmapServer{Tabellen: x.tabellen, Erlaubt: nurPostfix, Zeitlimit: 30 * time.Second, Logf: log.Printf}
+		go func() {
+			if err := srv.Bedienen(ctx, l); err != nil && ctx.Err() == nil {
+				log.Printf("Socketmap %s: %v", x.pfad, err)
+				stop()
+			}
+		}()
+	}
+	ui, err := lokalrpc.Lauschen(mail.Socket, mail.SocketGrp, d.Ops())
 	if err != nil {
 		fmt.Fprintln(stderr, "Socket:", err)
 		return 1
 	}
-	// Zugriff prüft SO_PEERCRED: nur Postfix (proxymap) und root.
-	if err := os.Chmod(mail.TLSSocket, 0o666); err != nil {
-		fmt.Fprintln(stderr, err)
-		return 1
-	}
-	tr := &mail.TLSRichtlinie{DNS: mail.LokalerDNS("127.0.0.1:53"), STS: mail.HTTPSTS()}
-	srv := &mail.SocketmapServer{
-		Tabellen: map[string]mail.Tabelle{mail.TLSMapName: tr.Nachschlagen},
-		Erlaubt: func(c *net.UnixConn) bool {
-			uid, err := mail.PeerUID(c)
-			return err == nil && (uid == pfUID || uid == 0)
-		},
-		Zeitlimit: 30 * time.Second,
-		Logf:      log.Printf,
-	}
+	go ui.Bedienen(ctx)
 	sdNotify("READY=1")
-	if err := srv.Bedienen(ctx, l); err != nil {
-		fmt.Fprintln(stderr, err)
-		return 1
-	}
+	d.Laufen(ctx)
 	return 0
 }
 
@@ -81,6 +143,61 @@ func mailZertifikatCmd(stdout, stderr io.Writer) int {
 	}
 	if neu {
 		fmt.Fprintln(stdout, "Neues Zertifikat für", mail.Hostname(st.Inputs.Domain), "übernommen.")
+	}
+	return 0
+}
+
+// mailPostfachCmd sind die Hilfsarbeiten an den Postfächern, die der Broker
+// über systemd-run unter dem zuständigen Konto startet:
+//
+//	belegung ID…         (fw-vmail) Größe und Mailzahl als JSON
+//	loeschen ID          (fw-vmail) Postfachverzeichnis löschen
+//	submission-beenden   (postfix)  laufende Submission-Prozesse beenden
+func mailPostfachCmd(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 {
+		fmt.Fprintln(stderr, "Aufruf: mail-postfach belegung|loeschen|submission-beenden")
+		return 2
+	}
+	soll := mail.PostfachKonto
+	if args[0] == "submission-beenden" {
+		soll = "postfix"
+	}
+	if u, err := user.Current(); err != nil || u.Username != soll {
+		fmt.Fprintln(stderr, "Nur als "+soll+" (über den Broker).")
+		return 2
+	}
+	switch {
+	case args[0] == "belegung":
+		out := map[string]mail.Belegung{}
+		for _, a := range args[1:] {
+			id, ok := mail.GueltigeID(a)
+			if !ok {
+				fmt.Fprintln(stderr, "Postfach-ID ungültig")
+				return 2
+			}
+			b, err := mail.MessePostfach(filepath.Join(mail.PostfachDir, strconv.FormatInt(id, 10)))
+			if err != nil {
+				fmt.Fprintln(stderr, err)
+				return 1
+			}
+			out[strconv.FormatInt(id, 10)] = b
+		}
+		json.NewEncoder(stdout).Encode(out)
+	case args[0] == "loeschen" && len(args) == 2:
+		id, ok := mail.GueltigeID(args[1])
+		if !ok {
+			fmt.Fprintln(stderr, "Postfach-ID ungültig")
+			return 2
+		}
+		if err := os.RemoveAll(filepath.Join(mail.PostfachDir, strconv.FormatInt(id, 10))); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+	case args[0] == "submission-beenden" && len(args) == 1:
+		fmt.Fprintln(stdout, mail.SubmissionBeenden("/proc"))
+	default:
+		fmt.Fprintln(stderr, "Aufruf: mail-postfach belegung|loeschen|submission-beenden")
+		return 2
 	}
 	return 0
 }

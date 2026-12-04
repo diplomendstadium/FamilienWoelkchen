@@ -14,7 +14,8 @@ const (
 	// PostfachKonto besitzt die Postfächer (Dovecot schreibt als dieses
 	// Konto; kein Login, keine Shell).
 	PostfachKonto = "fw-vmail"
-	// PostfachDir enthält die Postfächer: DOMAIN/LOKALTEIL/Maildir.
+	// PostfachDir enthält die Postfächer: ID/Maildir (ID aus dem
+	// Mailbestand, nie wiederverwendet).
 	PostfachDir = "/var/lib/familienwoelkchen-postfach"
 	// LaufDir ist das Laufzeitverzeichnis des Maildienstes.
 	LaufDir = "/run/familienwoelkchen-maild"
@@ -32,6 +33,33 @@ const (
 	// PostfachDatei ist Dovecots passwd-file mit den Postfächern (ab P2
 	// vom Maildienst geschrieben).
 	PostfachDatei = "/etc/familienwoelkchen/mail/postfaecher"
+	// ZugangDatei ist Dovecots passwd-file mit den Prüfwerten (passdb).
+	ZugangDatei = "/etc/familienwoelkchen/mail/zugaenge"
+	// StateDir enthält den Mailbestand (nur fw-maild).
+	StateDir = "/var/lib/familienwoelkchen-maild"
+	// DBPfad ist der Mailbestand.
+	DBPfad = StateDir + "/mail.db"
+	// KonfigPfad ist die Konfiguration des Maildienstes (vom Installer).
+	KonfigPfad = "/etc/familienwoelkchen/mail.json"
+	// Socket ist der lokale Socket für die Mailoberfläche (Gruppe SocketGrp).
+	Socket    = LaufDir + "/mail.sock"
+	SocketGrp = Konto
+	// MapSocket beantwortet Postfix' Tabellen für Domains, Aliase,
+	// Postfächer und die Annahmeprüfung auf Port 25.
+	MapSocket = LaufDir + "/maps.sock"
+	// VerworfenAdresse ist das Ziel gesperrter Aliase; transport_maps
+	// leitet ihre Domain an discard (SPEC.md 15.1: still verwerfen, andere
+	// Empfänger derselben Nachricht weiter beliefern).
+	VerworfenDomain  = "fw-verworfen.invalid"
+	VerworfenAdresse = "verworfen@" + VerworfenDomain
+)
+
+// Tabellen auf MapSocket.
+const (
+	MapDomains     = "domains"
+	MapAliase      = "aliase"
+	MapPostfaecher = "postfaecher"
+	MapExtern      = "extern"
 )
 
 // Grenzen nach SPEC.md 15.4 und 15.5.

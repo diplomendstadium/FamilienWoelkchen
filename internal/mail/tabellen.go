@@ -1,0 +1,204 @@
+package mail
+
+import (
+	"context"
+	"strings"
+	"sync/atomic"
+)
+
+// Postfix-Tabellen des Maildienstes (SPEC.md 15.1, 15.2). Sie werden aus
+// einer Momentaufnahme des Mailbestands beantwortet, nie direkt aus der
+// Datenbank: Eine Änderung in der Oberfläche ersetzt die Momentaufnahme
+// atomar, Postfix-Abfragen warten nie auf SQLite.
+//
+//	domains      virtual_mailbox_domains: mail.HAUPTDOMAIN und nachgewiesene Domains
+//	aliase       virtual_alias_maps: Alias → Sammelpostfach, gesperrt → Verwerfen
+//	postfaecher  virtual_mailbox_maps: Anmeldenamen aller Postfächer
+//	extern       check_recipient_access nur auf Port 25: Annahme nach Status
+//
+// Gesperrte Aliase zeigen auf VerworfenAdresse; transport_maps stellt deren
+// Domain an discard zu. Postfix entfernt so nur diesen Empfänger, nicht die
+// ganze Nachricht.
+
+// DomainSicht ist der für Postfix relevante Zustand einer Domain.
+type DomainSicht struct {
+	Annahme  bool
+	Catchall bool
+	// Aktiv: DNS-Prüfung bestanden (Port 25 steht in Sicht.Port25).
+	DNSOK bool
+}
+
+// AliasSicht ist der für Postfix relevante Zustand eines Alias.
+type AliasSicht struct {
+	Gesperrt bool
+	Postfach bool
+}
+
+// Sicht ist eine unveränderliche Momentaufnahme.
+type Sicht struct {
+	Intern      string
+	Sammel      string
+	Domains     map[string]DomainSicht
+	Aliase      map[string]AliasSicht // lokalteil@domain
+	Postfaecher map[string]bool
+	// Port25 ist der Nachweis in beide Richtungen (P4); ohne ihn werden
+	// eingehende Mails an Aliase vorübergehend abgelehnt.
+	Port25 bool
+}
+
+// SichtLaden baut die Momentaufnahme aus dem Bestand.
+func (s *Store) SichtLaden(ctx context.Context) (*Sicht, error) {
+	v := &Sicht{Intern: s.Intern(), Sammel: s.SammelLogin(), Domains: map[string]DomainSicht{},
+		Aliase: map[string]AliasSicht{}, Postfaecher: map[string]bool{},
+		Port25: s.Einstellung(ctx, EinstellungPort25, "") == "ja"}
+	ds, err := s.Domains(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, d := range ds {
+		if d.Verifiziert {
+			v.Domains[d.Name] = DomainSicht{Annahme: d.Annahme, Catchall: d.Catchall, DNSOK: d.DNSOK}
+		}
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT a.localpart || '@' || d.name, a.blocked, a.mailbox_id IS NOT NULL FROM alias a JOIN domain d ON d.id = a.domain_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var k string
+		var a AliasSicht
+		if err := rows.Scan(&k, &a.Gesperrt, &a.Postfach); err != nil {
+			return nil, err
+		}
+		v.Aliase[k] = a
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	ps, err := s.Postfaecher(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range ps {
+		v.Postfaecher[p.Login] = true
+	}
+	return v, nil
+}
+
+// EinstellungPort25 hält den Port-25-Nachweis („ja“, sonst offen).
+const EinstellungPort25 = "port25_nachweis"
+
+// adresse trennt einen Postfix-Schlüssel lokalteil@domain. Schlüssel ohne
+// Lokalteil (@domain) oder ohne @ fragt Postfix nur ergänzend ab.
+func adresse(k string) (lokal, domain string, ok bool) {
+	k = strings.ToLower(k)
+	i := strings.LastIndexByte(k, '@')
+	if i <= 0 || i == len(k)-1 {
+		return "", "", false
+	}
+	return k[:i], k[i+1:], true
+}
+
+// Domain beantwortet virtual_mailbox_domains.
+func (v *Sicht) Domain(k string) Antwort {
+	k = strings.ToLower(k)
+	if _, ok := v.Domains[k]; ok || k == v.Intern {
+		return Gefunden(k)
+	}
+	return NichtGefunden()
+}
+
+// Alias beantwortet virtual_alias_maps.
+func (v *Sicht) Alias(k string) Antwort {
+	lokal, domain, ok := adresse(k)
+	if !ok {
+		return NichtGefunden()
+	}
+	d, ok := v.Domains[domain]
+	if !ok {
+		// mail.HAUPTDOMAIN ist keine Aliasdomain; das Sammelpostfach steht
+		// in postfaecher.
+		return NichtGefunden()
+	}
+	if Reserviert[lokal] {
+		return Gefunden(v.Sammel)
+	}
+	if a, ok := v.Aliase[lokal+"@"+domain]; ok {
+		switch {
+		case a.Gesperrt:
+			return Gefunden(VerworfenAdresse)
+		case a.Postfach:
+			return NichtGefunden()
+		}
+		return Gefunden(v.Sammel)
+	}
+	if d.Catchall {
+		// Nur Lokalteile, die als Alias gespeichert werden könnten; andere
+		// (Unicode, Anführungszeichen) bleiben unbekannt und werden abgelehnt.
+		if _, err := NormLokalteil(lokal); err == nil {
+			return Gefunden(v.Sammel)
+		}
+	}
+	return NichtGefunden()
+}
+
+// Postfach beantwortet virtual_mailbox_maps.
+func (v *Sicht) Postfach(k string) Antwort {
+	k = strings.ToLower(k)
+	if v.Postfaecher[k] {
+		return Gefunden(k)
+	}
+	return NichtGefunden()
+}
+
+// SMTP-Antworten der Annahmeprüfung (ASCII, SMTP-Antworttext).
+const (
+	antwortNichtAktiv = "450 4.7.1 Diese Domain nimmt noch keine Mails an"
+	antwortAbgelehnt  = "550 5.1.1 Diese Adresse nimmt keine Mails an"
+	antwortIntern     = "550 5.1.1 Interne Adresse"
+)
+
+// Extern beantwortet check_recipient_access auf Port 25. „DUNNO“ beendet
+// die Suche nach Teilschlüsseln; die übrigen Prüfungen (reject_unlisted_
+// recipient) entscheiden dann.
+func (v *Sicht) Extern(k string) Antwort {
+	lokal, domain, ok := adresse(k)
+	if !ok {
+		return NichtGefunden()
+	}
+	if domain == v.Intern {
+		// P4: Prüfadresse für den eingehenden Nachweis.
+		return Gefunden(antwortIntern)
+	}
+	d, ok := v.Domains[domain]
+	if !ok {
+		return Gefunden("DUNNO")
+	}
+	if !d.DNSOK || !v.Port25 {
+		return Gefunden(antwortNichtAktiv)
+	}
+	if !d.Annahme && !Reserviert[lokal] {
+		return Gefunden(antwortAbgelehnt)
+	}
+	return Gefunden("DUNNO")
+}
+
+// Tabellen liefert die Socketmap-Tabellen über eine austauschbare Sicht.
+func Tabellen(aktuell *atomic.Pointer[Sicht]) map[string]Tabelle {
+	mit := func(f func(*Sicht, string) Antwort) Tabelle {
+		return func(_ context.Context, k string) Antwort {
+			v := aktuell.Load()
+			if v == nil {
+				return Voruebergehend("Mailbestand noch nicht geladen")
+			}
+			return f(v, k)
+		}
+	}
+	return map[string]Tabelle{
+		MapDomains:     mit((*Sicht).Domain),
+		MapAliase:      mit((*Sicht).Alias),
+		MapPostfaecher: mit((*Sicht).Postfach),
+		MapExtern:      mit((*Sicht).Extern),
+	}
+}
