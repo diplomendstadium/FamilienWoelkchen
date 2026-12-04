@@ -12,11 +12,11 @@
 <table class="dns">
 <thead><tr><th scope="col">Eintrag</th><th scope="col">Sollwert</th><th scope="col">Zustand</th></tr></thead>
 <tbody>{{range .DNS}}<tr>
-<td><strong>{{.Art}}</strong>{{if not .Pflicht}} <span class="leise klein">({{if eq .Art "Autoconfig"}}optional{{else}}Hinweis{{end}})</span>{{end}}<br>Typ {{.Typ}}<br><code class="umbruch">{{.Name}}</code></td>
+<td><strong>{{.Art}}</strong>{{if not .Pflicht}} <span class="leise klein">({{if eq .Art "Autoconfig"}}optional{{else}}Hinweis{{end}})</span>{{end}}<br>Typ {{.Typ}}{{if .Host}}<br>Host: <code class="umbruch">{{.Host}}</code><br><span class="leise klein">vollständig: <code class="umbruch">{{.Name}}</code></span>{{else}}<br><code class="umbruch">{{.Name}}</code>{{end}}</td>
 <td><code class="umbruch">{{.Soll}}</code>{{if .Ist}}<br><span class="leise klein">gefunden: <code class="umbruch">{{.Ist}}</code></span>{{end}}</td>
 <td><span class="zustand {{.Klasse}}">{{.Zustand}}</span>{{if .Text}}<br><span class="klein">{{.Text}}</span>{{end}}</td>
 </tr>{{end}}</tbody></table>
-<p class="leise klein">Lange TXT-Werte (DKIM) dürfen beim Anbieter in mehrere Stücke geteilt sein; der Server setzt sie zusammen. Viele Anbieter erwarten den Namen ohne die Domain am Ende, also etwa <code>_dmarc</code> statt <code>_dmarc.{{.D.Name}}</code>.</p>
+<p class="leise klein">Lange TXT-Werte (DKIM) dürfen beim Anbieter in mehrere Stücke geteilt sein; der Server setzt sie zusammen. Ins Feld „Host“ gehört bei den meisten Anbietern (auch Netcup) nur der Wert hinter „Host:“, also ohne die Domain am Ende; „@“ steht für die Domain selbst. Wer dort den vollständigen Namen einträgt, bekommt die Domain doppelt (etwa <code>_dmarc.{{.D.Name}}.{{.D.Name}}</code>); die Prüfung erkennt das und sagt es beim Eintrag. Verlangt dein Anbieter den vollständigen Namen, nimm den unter „vollständig“.</p>
 
 <h2>Einstellungen</h2>
 <form method="post" class="karte">

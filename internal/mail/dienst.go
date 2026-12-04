@@ -305,6 +305,7 @@ func (d *Dienst) domainAnsicht(x Domain, port25 bool) DomainAnsicht {
 	if x.DNSZustand != "" {
 		var e DNSErgebnis
 		if json.Unmarshal([]byte(x.DNSZustand), &e) == nil {
+			e.HostFelderSetzen(x.Name)
 			a.DNS = &e
 		}
 	}

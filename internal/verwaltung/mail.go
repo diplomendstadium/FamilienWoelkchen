@@ -222,8 +222,8 @@ func (s *Server) mailDomainNeu(w http.ResponseWriter, r *http.Request) {
 }
 
 type dnsZeile struct {
-	Art, Name, Typ, Soll, Ist, Zustand, Klasse, Text string
-	Pflicht                                          bool
+	Art, Name, Host, Typ, Soll, Ist, Zustand, Klasse, Text string
+	Pflicht                                                bool
 }
 
 type aliasZeile struct {
@@ -273,7 +273,7 @@ func (s *Server) mailDomain(w http.ResponseWriter, r *http.Request) {
 		d.Unvollstaendig = ds.Domain.DNS.Unvollstaendig
 		for _, e := range ds.Domain.DNS.Eintraege {
 			z := dnsZustandText[e.Zustand]
-			d.DNS = append(d.DNS, dnsZeile{Art: e.Art, Name: e.Name, Typ: e.Typ, Soll: e.Soll, Ist: strings.Join(e.Ist, "\n"),
+			d.DNS = append(d.DNS, dnsZeile{Art: e.Art, Name: e.Name, Host: e.Host, Typ: e.Typ, Soll: e.Soll, Ist: strings.Join(e.Ist, "\n"),
 				Zustand: z[0], Klasse: z[1], Text: e.Text, Pflicht: e.Pflicht})
 		}
 	}

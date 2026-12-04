@@ -292,6 +292,12 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
   Caddyfile importiert, und lädt Caddy nur bei Änderung neu; erst dann bestellt Caddy
   das Zertifikat über TLS-ALPN-01. Manuelle Anleitung in README („E-Mail im
   Mailprogramm einrichten“) und auf der Seite jedes Postfachs.
+- **DNS-Prüfung erklärt das Host-Feld** (Testbuild v0.14; Befund auf dem Testserver:
+  DKIM und DMARC standen beim Registrar mit vollständigem Namen im Feld „Host“, die
+  Domain also doppelt). Jeder Eintrag nennt den Wert für das Feld „Host“ (ohne Domain,
+  „@“ für die Domain selbst) und daneben den vollständigen Namen. Fehlt ein Eintrag,
+  sucht die Prüfung ihn zusätzlich unter NAME.DOMAIN.DOMAIN und sagt bei einem Treffer,
+  was ins Feld „Host“ gehört; diese Zusatzabfrage ändert keinen Zustand.
 
 ## Vorschläge (brauchen Zustimmung)
 

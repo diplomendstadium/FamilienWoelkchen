@@ -39,6 +39,9 @@ type DNSEintrag struct {
 	Ist     []string `json:"ist,omitempty"`
 	Zustand string   `json:"zustand"`
 	Text    string   `json:"text,omitempty"`
+	// Host ist der Name für das Feld „Host“ der meisten DNS-Anbieter
+	// (ohne die Domain, „@“ für die Domain selbst; leer bei PTR).
+	Host string `json:"host,omitempty"`
 	// Pflicht: entscheidet über die Annahme.
 	Pflicht bool `json:"pflicht"`
 }
@@ -326,11 +329,64 @@ func (p *DNSPruefer) Pruefen(ctx context.Context, d Domain) DNSErgebnis {
 			add(y, err)
 		}
 	}
+	p.hostFelder(ctx, d.Name, &e)
 	e.OK = pflichtOK && !e.MXFremd
 	if !d.Primaer && !d.Verifiziert && !e.Nachweis {
 		e.OK = false
 	}
 	return e
+}
+
+// HostFeld ist name, wie ihn die meisten DNS-Anbieter im Feld „Host“
+// erwarten: ohne die Domain am Ende, „@“ für die Domain selbst. Leer, wenn
+// name nicht zur Domain gehört.
+func HostFeld(name, domain string) string {
+	switch {
+	case name == domain:
+		return "@"
+	case strings.HasSuffix(name, "."+domain):
+		return strings.TrimSuffix(name, "."+domain)
+	}
+	return ""
+}
+
+// HostFelderSetzen ergänzt das Host-Feld (für ältere gespeicherte Ergebnisse).
+func (e *DNSErgebnis) HostFelderSetzen(domain string) {
+	for i := range e.Eintraege {
+		if e.Eintraege[i].Host == "" {
+			e.Eintraege[i].Host = HostFeld(e.Eintraege[i].Name, domain)
+		}
+	}
+}
+
+// doppeltTyp ist der Abfragetyp, unter dem ein fehlender Eintrag mit
+// doppelter Domain gesucht wird (CNAME: über die Adresse dahinter).
+var doppeltTyp = map[string]uint16{"TXT": dns.TypeTXT, "MX": dns.TypeMX, "CNAME": dns.TypeA, "A": dns.TypeA, "AAAA": dns.TypeAAAA}
+
+// hostFelder setzt das Host-Feld und sucht fehlende Einträge unter dem
+// Namen mit doppelter Domain (NAME.DOMAIN.DOMAIN): Das entsteht, wenn im
+// Feld „Host“ der vollständige Name steht und der Anbieter die Domain noch
+// einmal anhängt. Diese Zusatzabfragen ändern keinen Zustand.
+func (p *DNSPruefer) hostFelder(ctx context.Context, domain string, e *DNSErgebnis) {
+	for i := range e.Eintraege {
+		x := &e.Eintraege[i]
+		x.Host = HostFeld(x.Name, domain)
+		fehlt := x.Zustand == DNSFehlt || (x.Art == "Autoconfig" && x.Zustand == DNSHinweis && len(x.Ist) == 0)
+		typ, ok := doppeltTyp[x.Typ]
+		if x.Host == "" || !fehlt || !ok {
+			continue
+		}
+		doppelt := x.Name + "." + domain
+		if rrs, err := p.abfrage(ctx, doppelt, typ); err != nil || len(rrs) == 0 {
+			continue
+		}
+		soll := "„" + x.Host + "“"
+		if x.Host == "@" {
+			soll = "„@“ (oder das Feld leer lassen)"
+		}
+		x.Text = "Der Eintrag steht unter " + doppelt + ", die Domain also doppelt. Beim DNS-Anbieter im Feld „Host“ nur " +
+			soll + " eintragen; die Domain hängt der Anbieter selbst an."
+	}
 }
 
 // autoconfigText erklärt den optionalen Eintrag.
@@ -397,6 +453,7 @@ func (p *DNSPruefer) Sollwerte(d Domain) []DNSEintrag {
 	}
 	for i := range out {
 		out[i].Zustand = DNSUngeprueft
+		out[i].Host = HostFeld(out[i].Name, d.Name)
 	}
 	return out
 }
