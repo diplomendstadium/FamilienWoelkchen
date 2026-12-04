@@ -51,6 +51,9 @@ Filters, geschlossener Moduswechsel mit Kernelnachweis, Wahl und Abwahl im Admin
 (3.3.1, 14); Paketbeobachtung bei Ausfall, Manipulation, Umschaltung, Neustart und
 Wiederherstellung. Die Vorschläge aus S7 sind übernommen; die Moduswahl beim Anlegen
 (V-S7-4) ist umgesetzt und mit Unit-Tests geprüft.
+S8 (Mailserver) ist begonnen: Arbeitsplan in [docs/s8/plan.md](docs/s8/plan.md),
+Ressourcen und Anleitung für Testserver und DNS in
+[docs/s8/server-und-dns.md](docs/s8/server-und-dns.md).
 Noch nichts auf einem vServer geprüft; es gibt keine Freigabe.
 
 ## 0. Kernregeln
