@@ -7,6 +7,13 @@
 # den Adressen der aktiven Geräte. Pakete aus dem Tunnel werden bei jedem Paket
 # gegen diese Sets geprüft, bevor bestehender Verkehr erlaubt wird: Widerruf und
 # Ablauf stoppen damit auch bestehende Verbindungen (SPEC.md 6, 12.1).
+#
+# Tor-Modus (SPEC.md 14): Geräte im Tor-Modus stehen nur in vpn_tor4/6, nie
+# zugleich in vpn_peer4/6. Ihre Pakete werden vor jeder allgemeinen Regel
+# erkannt: DNS geht an den Tor-Lauscher des DNS-Filters, TCP an Tors
+# TransPort, alles andere wird abgewiesen. Weitergeleitet wird für sie
+# nichts; eine Adresse ohne Set erhält gar keinen Weg (geschlossen bei
+# Tor-Ausfall, Regelreload, Neustart und Moduswechsel).
 
 flush ruleset
 
@@ -16,6 +23,9 @@ table inet familienwoelkchen {
 	# Geräte mit Ausnahme von den Torrent-Protokollregeln (VPN-Oberfläche).
 	set vpn_torrent_frei4 { type ipv4_addr; }
 	set vpn_torrent_frei6 { type ipv6_addr; }
+	# Geräte im Tor-Modus (disjunkt zu vpn_peer4/6).
+	set vpn_tor4 { type ipv4_addr; }
+	set vpn_tor6 { type ipv6_addr; }
 
 	# Ziele, die aus dem Tunnel nie erreichbar sind: lokale, private, gemeinsam
 	# genutzte und reservierte Netze sowie Metadatendienste der Hoster.
@@ -51,6 +61,8 @@ table inet familienwoelkchen {
 
 	# Pakete aus dem Tunnel an den Server selbst.
 	chain vpn_ein {
+		ip saddr @vpn_tor4 jump tor_ein
+		ip6 saddr @vpn_tor6 jump tor_ein
 		meta nfproto ipv4 ip saddr != @vpn_peer4 drop comment "nur aktive Geräte, keine gefälschten Absender"
 		meta nfproto ipv6 ip6 saddr != @vpn_peer6 drop comment "nur aktive Geräte, keine gefälschten Absender"
 		ct state established,related accept
@@ -60,6 +72,16 @@ table inet familienwoelkchen {
 		meta l4proto ipv6-icmp icmpv6 type { echo-request, destination-unreachable, packet-too-big, time-exceeded, parameter-problem } limit rate 50/second accept
 		tcp dport { {{.SSHPort}}, 443 } accept comment "Dienste des Servers über ihre normale Adresse"
 		drop
+	}
+
+	# Tor-Geräte am Server: nur die umgeleiteten Verbindungen zum Tor-Lauscher
+	# des DNS-Filters und zu Tors TransPort, sonst nichts.
+	chain tor_ein {
+		ip daddr {{.Server4}} meta l4proto { tcp, udp } th dport {{.TorFilterPort}} ct status dnat accept comment "DNS über Tor"
+		ip6 daddr {{.Server6}} meta l4proto { tcp, udp } th dport {{.TorFilterPort}} ct status dnat accept comment "DNS über Tor"
+		ip daddr {{.Server4}} tcp dport {{.TorTransPort}} ct status dnat accept comment "TCP über Tor"
+		meta l4proto tcp reject with tcp reset
+		reject with icmpx admin-prohibited
 	}
 
 	chain forward {
@@ -74,6 +96,8 @@ table inet familienwoelkchen {
 
 	# Pakete aus dem Tunnel ins Internet (SPEC.md 12.2).
 	chain vpn_aus {
+		ip saddr @vpn_tor4 jump tor_aus
+		ip6 saddr @vpn_tor6 jump tor_aus
 		meta nfproto ipv4 ip saddr != @vpn_peer4 drop comment "nur aktive Geräte, keine gefälschten Absender"
 		meta nfproto ipv6 ip6 saddr != @vpn_peer6 drop comment "nur aktive Geräte, keine gefälschten Absender"
 		oifname "{{.WG}}" drop comment "keine Verbindungen zwischen Geräten"
@@ -87,6 +111,14 @@ table inet familienwoelkchen {
 		meta nfproto ipv4 ip saddr != @vpn_torrent_frei4 jump vpn_torrent
 		meta nfproto ipv6 ip6 saddr != @vpn_torrent_frei6 jump vpn_torrent
 		accept
+	}
+
+	# Tor-Geräte: kein direkter Weg ins Internet, weder IPv4 noch IPv6, weder
+	# UDP noch ICMP (SPEC.md 14). Schnelle Rückmeldung statt stillem Verwerfen,
+	# damit Programme sofort auf TCP über Tor ausweichen.
+	chain tor_aus {
+		meta l4proto tcp reject with tcp reset
+		reject with icmpx admin-prohibited
 	}
 
 	# Bestmögliche Torrent-Sperre (SPEC.md 12.4): klassische Ports und die
@@ -104,12 +136,32 @@ table inet familienwoelkchen {
 
 	chain output {
 		type filter hook output priority filter; policy accept;
+		# Tors Ports sind keine allgemeinen lokalen Dienste (SPEC.md 6, 14):
+		# Den DNSPort fragt nur der DNS-Filter, den TransPort erreichen nur
+		# umgeleitete Tor-Geräte, nie ein Prozess des Servers.
+		oifname "lo" meta l4proto { tcp, udp } th dport {{.TorDNSPort}} meta skuid != {{.DNSUID}} reject
+		oifname "lo" tcp dport {{.TorTransPort}} reject with tcp reset
+		# Tor selbst spricht nach außen nur TCP mit Tor-Knoten. WireGuard
+		# verschlüsselt Tors Antworten an Tor-Geräte noch im Kontext von Tors
+		# Socket; das äußere UDP-Paket vom WireGuard-Port gehört dem Tunnel,
+		# nicht Tor (den belegten Port kann fw-tor nicht selbst binden).
+		meta skuid {{.TorUID}} udp sport {{.WGPort}} oifname != { "lo", "{{.WG}}" } return
+		meta skuid {{.TorUID}} oifname != "lo" meta l4proto != tcp reject
 	}
 
 	# Unverschlüsseltes DNS aus dem Tunnel geht immer an den eigenen Filter
 	# (SPEC.md 13.1), auch wenn ein Gerät einen anderen Server einträgt.
 	chain vpn_vor {
 		type nat hook prerouting priority dstnat; policy accept;
+		# Tor-Geräte zuerst: DNS an den Tor-Lauscher, TCP an Tors TransPort.
+		# Ziele im privaten Netz (auch der Server im Tunnel) werden nicht
+		# umgeleitet und danach abgewiesen.
+		iifname "{{.WG}}" ip saddr @vpn_tor4 meta l4proto { tcp, udp } th dport 53 dnat ip to {{.Server4}}:{{.TorFilterPort}}
+		iifname "{{.WG}}" ip6 saddr @vpn_tor6 meta l4proto { tcp, udp } th dport 53 dnat ip6 to [{{.Server6}}]:{{.TorFilterPort}}
+		# Klassische BitTorrent-Ports werden nicht umgeleitet (SPEC.md 12.4);
+		# tor_aus weist sie danach ab.
+		iifname "{{.WG}}" ip saddr @vpn_tor4 ip saddr != @vpn_torrent_frei4 tcp dport { 6881-6889, 6969 } return
+		iifname "{{.WG}}" ip saddr @vpn_tor4 ip daddr != @privat4 meta l4proto tcp dnat ip to {{.Server4}}:{{.TorTransPort}}
 		iifname "{{.WG}}" meta nfproto ipv4 meta l4proto { tcp, udp } th dport 53 dnat ip to {{.Server4}}
 		iifname "{{.WG}}" meta nfproto ipv6 meta l4proto { tcp, udp } th dport 53 dnat ip6 to {{.Server6}}
 	}

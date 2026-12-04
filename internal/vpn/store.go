@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sqlitex"
@@ -210,7 +211,7 @@ func (s *Store) Anlegen(ctx context.Context, name, pub string, ablauf int64) (Ge
 	if idx == 0 {
 		return Geraet{}, ErrKeineAdressen
 	}
-	g := Geraet{ID: NeueID(), Name: name, PublicKey: pub, Index: idx, Modus: "normal", Erstellt: now.Unix(), Ablauf: ablauf}
+	g := Geraet{ID: NeueID(), Name: name, PublicKey: pub, Index: idx, Modus: ModusNormal, Erstellt: now.Unix(), Ablauf: ablauf}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM address_quarantine WHERE idx = ?`, idx); err != nil {
 		return Geraet{}, err
 	}
@@ -296,6 +297,70 @@ func (s *Store) SetzeTorrentFrei(ctx context.Context, id string, frei bool) (Ger
 	return s.Geraet(ctx, id)
 }
 
+// Moduswechsel (SPEC.md 14). Eine offene Umschaltung hält das Gerät aus
+// allen Firewall-Sets, bis der neue Pfad eingerichtet und geprüft ist; nach
+// einem Fehler bleibt sie offen und das Gerät gesperrt. Gespeichert wird sie
+// als Einstellung, damit das Schema (und damit die Sicherung) unverändert bleibt.
+
+func umschaltSchluessel(id string) string { return "umschaltung." + id }
+
+// UmschaltungOffen meldet eine offene Umschaltung.
+func (s *Store) UmschaltungOffen(ctx context.Context, id string) bool {
+	return s.Einstellung(ctx, umschaltSchluessel(id)) != ""
+}
+
+// OffeneUmschaltungen liefert die IDs mit offener Umschaltung.
+func (s *Store) OffeneUmschaltungen(ctx context.Context) (map[string]bool, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT key FROM setting WHERE key LIKE 'umschaltung.%'`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var k string
+		if err := rows.Scan(&k); err != nil {
+			return nil, err
+		}
+		out[strings.TrimPrefix(k, "umschaltung.")] = true
+	}
+	return out, rows.Err()
+}
+
+// UmschaltungBeginnen setzt den neuen Modus und öffnet die Umschaltung in
+// einer Transaktion.
+func (s *Store) UmschaltungBeginnen(ctx context.Context, id, modus string) (Geraet, error) {
+	if modus != ModusNormal && modus != ModusTor {
+		return Geraet{}, errors.New("Modus ungültig")
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return Geraet{}, err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `UPDATE peer SET mode = ? WHERE id = ?`, modus, id)
+	if err != nil {
+		return Geraet{}, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return Geraet{}, ErrNichtDa
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO setting (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+		umschaltSchluessel(id), modus); err != nil {
+		return Geraet{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Geraet{}, err
+	}
+	return s.Geraet(ctx, id)
+}
+
+// UmschaltungBeenden schließt die Umschaltung.
+func (s *Store) UmschaltungBeenden(ctx context.Context, id string) error {
+	_, err := s.DB.ExecContext(ctx, `DELETE FROM setting WHERE key = ?`, umschaltSchluessel(id))
+	return err
+}
+
 // Loeschen entfernt ein Gerät mit seiner Statistik (SPEC.md 12.3); die
 // Adresse geht in Quarantäne, bis auch die DNS-Zähler entfernt sind.
 func (s *Store) Loeschen(ctx context.Context, id string) (Geraet, error) {
@@ -312,6 +377,9 @@ func (s *Store) Loeschen(ctx context.Context, id string) (Geraet, error) {
 		return g, err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM peer WHERE id = ?`, id); err != nil {
+		return g, err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM setting WHERE key = ?`, umschaltSchluessel(id)); err != nil {
 		return g, err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO address_quarantine (idx, until, dns_cleared) VALUES (?, ?, 0)

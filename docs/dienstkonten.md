@@ -23,6 +23,7 @@ wird mit jeder Stufe fortgeschrieben (bis S1 unter `docs/s1/dienstkonten.md`).
 | `fw-etherpad` | eigenes Systemkonto | Etherpad (Node.js mit dem Plugin `ep_familienwoelkchen`) | Primärgruppe `fw-etherpad-web` | S5 |
 | `fw-wg` | eigenes Systemkonto | WireGuard-Adapter: Schnittstelle `wg-fw`, Peers, Peer-Sets der Firewall, Trennen bestehender Verbindungen | `fw-wg`, `fw-broker`; im Dienst zusätzlich `fw-dns-api` | S6 |
 | `fw-dns` | eigenes Systemkonto | DNS-Filter für die VPN-Geräte (dnsproxy, Sperrlisten, DoH-Weiterleitung) | `fw-dns`, `fw-broker`; im Dienst Primärgruppe `fw-dns-api` (Socketgruppe, ohne `chown`) | S6 |
+| `fw-tor` | eigenes Systemkonto | Tor-Client des Tor-Modus: TransPort `10.218.0.1:9040`, DNSPort `127.0.0.1:9053` (nur UDP), kein SOCKS- und kein Steuerport | `fw-tor` (nicht `fw-broker`) | S7 |
 
 Die Gruppe `fw-nextcloud-web` (seit S4) enthält nur `fw-nextcloud` und `caddy` und
 öffnet ausschließlich den PHP-Socket `/run/familienwoelkchen-nextcloud/php.sock`
@@ -54,7 +55,7 @@ aufrufen darf, entscheidet der Broker nach der Identität des Aufrufers.
 
 | Dienst | Läuft als | Wichtigste Grenzen | Schreibbar |
 |---|---|---|---|
-| `familienwoelkchen-broker` | root ohne Capabilities, Gruppe `fw-broker`, zusätzlich `fw-etherpad-web` und `fw-dns-api` (S5, S6); schreibt zusätzlich (S4) nur die Caddy-Sperrdatei für Nextcloud und belegt das Nextcloud-Volume nach; veröffentlicht die Plattenstufe in `/run/familienwoelkchen/plattenstufe` (0640, S6) | `CapabilityBoundingSet=` (leer), `PrivateNetwork`, `IPAddressDeny=any`, `RestrictAddressFamilies=AF_UNIX`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, `MemoryDenyWriteExecute`, Systemaufruffilter `@system-service` ohne `@privileged`, ausdrücklich erlaubt nur `fchown`/`fchownat` (SQLite als root; ohne `CAP_CHOWN` wirkungslos für Eigentümerwechsel), `MemoryMax=64M`, `TasksMax=32` | `/run/familienwoelkchen`, `/var/lib/familienwoelkchen-betrieb`, `/etc/caddy/familienwoelkchen-sperre`, `/var/lib/familienwoelkchen-nextcloud` |
+| `familienwoelkchen-broker` | root ohne Capabilities, Gruppe `fw-broker`, zusätzlich `fw-etherpad-web`, `fw-dns-api` und `fw-wg` (S5, S6, S7; `fw-wg` nur, um nach einer geänderten Wahl des Tor-Modus den Abgleich des Adapters anzustoßen); schreibt zusätzlich (S4) nur die Caddy-Sperrdatei für Nextcloud und belegt das Nextcloud-Volume nach; veröffentlicht die Plattenstufe in `/run/familienwoelkchen/plattenstufe` (0640, S6) | `CapabilityBoundingSet=` (leer), `PrivateNetwork`, `IPAddressDeny=any`, `RestrictAddressFamilies=AF_UNIX`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, `MemoryDenyWriteExecute`, Systemaufruffilter `@system-service` ohne `@privileged`, ausdrücklich erlaubt nur `fchown`/`fchownat` (SQLite als root; ohne `CAP_CHOWN` wirkungslos für Eigentümerwechsel), `MemoryMax=64M`, `TasksMax=32` | `/run/familienwoelkchen`, `/var/lib/familienwoelkchen-betrieb`, `/etc/caddy/familienwoelkchen-sperre`, `/var/lib/familienwoelkchen-nextcloud`, `/etc/familienwoelkchen/tor` (nur die Wahl des Tor-Modus, S7) |
 | `familienwoelkchen-verwaltung@{admin,mail,vpn}` | `fw-admin`, `fw-mail`, `fw-vpn` | keine Capabilities, `PrivateNetwork` (nur Loopback), `IPAddressDeny=any`, `RestrictAddressFamilies=AF_UNIX`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, `ProtectProc=invisible`, `ProcSubset=pid`, `MemoryDenyWriteExecute`, Systemaufruffilter `@system-service` ohne `@privileged`, `UMask=0077`, `MemoryHigh=96M`, `MemoryMax=128M`, `TasksMax=32`; TOTP-Schutzschlüssel nur über `LoadCredential=`; `systemd-analyze security`: 0.5 (SAFE) | nur das eigene `/var/lib/familienwoelkchen-<zugang>` |
 | `familienwoelkchen-verwaltung@….socket` | systemd | Socket `/run/familienwoelkchen-web/<zugang>.sock`, `root:caddy` 0660; nur Caddy und root verbinden | – |
 | `caddy` | `caddy` | `ProtectSystem=strict`, `CapabilityBoundingSet=CAP_NET_BIND_SERVICE`, `NoNewPrivileges`, Systemaufruffilter, `MemoryMax=192M`; startet nur nach `nftables.service` (`Requires`) | `/var/lib/caddy`, `/run/caddy` |
@@ -69,7 +70,8 @@ aufrufen darf, entscheidet der Broker nach der Identität des Aufrufers.
 | `srv-nextcloud.mount` | systemd | vorab belegtes ext4-Volume (`/var/lib/familienwoelkchen-nextcloud/daten.img`, root 0600) mit `nodiscard,nosuid,nodev,noexec`, nicht in `/etc/fstab` | – |
 | `mariadb`, `valkey-server` | `mysql`, `valkey` (Debian-Units) | nur Unix-Sockets; MariaDB-Anmeldung von `fw-nextcloud` per `unix_socket` ohne Passwort; Valkey `save ""`, `appendonly no`, `maxmemory 32mb` | Debian-Vorgabe |
 | `familienwoelkchen-vpn` | `fw-wg`, nur `CAP_NET_ADMIN` (ambient und Grenze) | `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, `ProtectKernelModules` (das Modul `wireguard` lädt der Installer), `MemoryDenyWriteExecute`, Systemaufruffilter `@system-service`, Adressfamilien `AF_UNIX`, `AF_NETLINK`, `AF_INET`, `AF_INET6`, `UMask=0077`, `MemoryMax=96M`, `TasksMax=64`; ruft nur `wg`, `ip`, `nft` und `conntrack` mit festen Argumenten auf | `/var/lib/familienwoelkchen-wg` (0700: `vpn.db`, `server.key` 0600), `/run/familienwoelkchen-wg` |
-| `familienwoelkchen-dns` | `fw-dns`, nur `CAP_NET_BIND_SERVICE` | wie der Adapter, zusätzlich `ProcSubset=pid` und Systemaufruffilter ohne `@privileged`; lauscht nur auf `10.218.0.1:53` und der IPv6-Tunneladresse; ausgehend nur HTTPS: zu den DoH-Resolvern über feste, beim Speichern als öffentlich geprüfte Bootstrapadressen und zu den Listenquellen (öffentliche Zieladresse bei jedem Verbindungsaufbau geprüft, keine Umleitung auf private Netze); `MemoryHigh=200M`, `MemoryMax=240M`, `GOMEMLIMIT=180MiB` | `/var/lib/familienwoelkchen-dns` (0700: `dns.db`, `listen/`), `/run/familienwoelkchen-dns` |
+| `familienwoelkchen-dns` | `fw-dns`, nur `CAP_NET_BIND_SERVICE` | wie der Adapter, zusätzlich `ProcSubset=pid` und Systemaufruffilter ohne `@privileged`; lauscht nur auf `10.218.0.1:53` und der IPv6-Tunneladresse, seit S7 zusätzlich auf Port 5300 derselben Adressen (Tor-Lauscher; die Firewall lässt dort nur umgeleitete Anfragen von Tor-Geräten zu, sein einziger Upstream ist Tors DNSPort); ausgehend nur HTTPS: zu den DoH-Resolvern über feste, beim Speichern als öffentlich geprüfte Bootstrapadressen und zu den Listenquellen (öffentliche Zieladresse bei jedem Verbindungsaufbau geprüft, keine Umleitung auf private Netze); `MemoryHigh=200M`, `MemoryMax=240M`, `GOMEMLIMIT=180MiB` | `/var/lib/familienwoelkchen-dns` (0700: `dns.db`, `listen/`), `/run/familienwoelkchen-dns` |
+| `familienwoelkchen-tor` | `fw-tor`, keine Capabilities | `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, `ProtectProc=invisible`, `ProcSubset=pid`, `MemoryDenyWriteExecute`, Systemaufruffilter `@system-service` ohne `@privileged`, Adressfamilien `AF_UNIX`, `AF_NETLINK`, `AF_INET`, `AF_INET6`, `UMask=0077`, `MemoryHigh=96M`, `MemoryMax=128M`, `TasksMax=64`; Firewall: nach außen nur TCP, DNSPort nur für `fw-dns`, TransPort nur für umgeleitete Tor-Geräte; Protokoll nur nach journald (`SafeLogging`) | `/var/lib/familienwoelkchen-tor` (0700, Tor-Zustand) |
 | `familienwoelkchen-jobs` | root | startet bei Bedarf (Broker, minütlicher Timer, Boot) und endet ohne wartende Aufträge; feste Jobarten, keine Programmargumente; `ProtectHome`, `PrivateTmp`, `MemoryMax=256M`, `TasksMax=64`. Volle Root-Rechte, weil der Selbsttest Firewall, wirksame SSH-Konfiguration und Kernelfunktionen (WireGuard-Testschnittstelle, Sandbox-Testunit) wie die Vorprüfung liest | `betrieb.db` |
 
 Sandbox-Negativtests (`docs/s1/labor/basishost-pruefen.sh`, `docs/s2/labor/abnahme.sh`):
@@ -116,6 +118,8 @@ gleichzeitige Verbindungen, Zeitgrenzen 5 s (Ein-/Ausgabe) und 30 s (Operation).
 | `ereignisse.liste` | keine | `root`, `fw-admin`, `fw-monitor` | höchstens 200 Ereignisse der letzten 90 Tage |
 | `ereignis.behoben` | `code`, `komponente`, `param` (nur Allowlistwerte) | `root`, `fw-admin`; `fw-wg` und `fw-dns` nur für die eigene Komponente | markiert ein offenes Ereignis als behoben |
 | `dns.status` | keine | `root`, `fw-admin` | Erreichbarkeit des DNS-Filters, Wahl der Sperrlisten, Zahl wirksamer Einträge |
+| `tor.status` | – | `root`, `fw-admin` | Wahl des Tor-Modus, Zustand des Tor-Clients, Zustand des Tor-Pfads laut DNS-Filter (S7) |
+| `tor.waehlen` | `aktiv` | `root`, `fw-admin` | wählt den Tor-Modus an oder ab (SPEC.md 3.3.1): Abwahl schreibt zuerst die Wahl, lässt den Adapter abgleichen (Tor-Geräte gesperrt, Verbindungen getrennt) und stoppt dann Tor; Wiederwahl startet Tor, dann die Wahl; vermerkt bzw. hebt `TOR_ABGEWAEHLT` auf (die Oberfläche verlangt fürs Abwählen eine frische Bestätigung) |
 | `dns.filter` | `aktiv` | `root`, `fw-admin` | wählt die Sperrlisten für alle Geräte an oder ab (SPEC.md 3.3.1; die Oberfläche verlangt fürs Abwählen eine frische Bestätigung) und vermerkt `DNS_FILTER_ABGEWAEHLT` |
 | `metrik.melden` | `minute`, `cpu`, `ram` (Promille 0–1000), `sekunden` (1–60) | `fw-monitor` | speichert einen Minutenwert (höchstens zehn Minuten alt, nie überschreibend), entfernt Werte älter als sieben Tage |
 | `platte.pruefen` | keine | `root`, `fw-monitor` | misst `/var/lib` selbst (statvfs) und führt den Festplattenschutz D0–D4; der Aufrufer liefert keine Messwerte |
@@ -218,21 +222,27 @@ und `/fw-intern` sind von außen nicht erreichbar.
 | `/etc/familienwoelkchen/vpn.json`, `dns.json` | root 0644 | Domain, ULA-Präfix, IPv6-Ausgang, anfängliche Wahl der Sperrlisten, eigene Serveradressen (nie Ziel einer Freigabe); keine Geheimnisse |
 | `/etc/familienwoelkchen/dns-labor-ca.pem` | root 0644 | nur im Testbuild: Labor-CA für die Listenquellen im Labornetz |
 | `/var/lib/familienwoelkchen-wg/server.key` | `fw-wg` 0600 | privater WireGuard-Schlüssel des Servers |
-| `/var/lib/familienwoelkchen-wg/vpn.db` | `fw-wg` 0600 | Geräte (Name, öffentlicher Schlüssel, Index, Ablauf, Widerruf, letzter Handshake, Torrent-Ausnahme), stündliche Byte-Summen 336 Stunden, Adressquarantäne; keine Endpunktadressen, keine Ziele |
+| `/var/lib/familienwoelkchen-wg/vpn.db` | `fw-wg` 0600 | Geräte (Name, öffentlicher Schlüssel, Index, Modus, Ablauf, Widerruf, letzter Handshake, Torrent-Ausnahme), offene Moduswechsel (S7), stündliche Byte-Summen 336 Stunden, Adressquarantäne; keine Endpunktadressen, keine Ziele |
 | `/var/lib/familienwoelkchen-dns/dns.db` | `fw-dns` 0600 | Listenauswahl und Abrufstand, Resolver, Freigaben, Zähler je Tunneladresse und Stunde (14 Tage), Resolverversuche (24 Stunden); keine Namen, keine Einzelanfragen |
 | `/var/lib/familienwoelkchen-dns/listen/` | `fw-dns` 0700 | normalisierte Sperrlisten (letzter plausibler Stand) |
+| `/etc/familienwoelkchen/torrc` | root 0644 | Konfiguration des Tor-Clients (vom Installer erzeugt, S7) |
+| `/etc/familienwoelkchen/tor/wahl.json` | root 0644 | Wahl des Tor-Modus; fehlt oder ist sie unlesbar, gilt Tor als abgewählt (Tor-Geräte gesperrt, S7) |
+| `/var/lib/familienwoelkchen-tor/` | `fw-tor` 0700 | Zustand von Tor (Konsens, Schlüssel der Guards); keine Ziele, keine Geräteadressen |
 | `/etc/sysctl.d/91-familienwoelkchen-vpn.conf` | root 0644 | Weiterleitung IPv4/IPv6, Router Advertisements trotz Weiterleitung auf der Standardschnittstelle |
 
 Operationen des Adapters (`vpn.sock`): `status` (`fw-vpn`, `root`, `fw-monitor`);
 `geraete`, `geraet`, `konfig`, `anlegen`, `widerrufen`, `loeschen`, `ablauf`,
-`umbenennen`, `torrent`, `freigeben` (`fw-vpn`, `root`). Der Adapter nimmt nur
+`umbenennen`, `torrent`, `freigeben`, `modus` (Moduswechsel normal/Tor, S7) (`fw-vpn`,
+`root`); `abgleichen` (nur `root`, also über den Broker nach einer geänderten Wahl
+des Tor-Modus, S7). Der Adapter nimmt nur
 öffentliche Schlüssel an; private Geräteschlüssel entstehen im Browser oder flüchtig
 in der Oberfläche und werden nie gespeichert.
 
 Operationen des DNS-Filters (`dns.sock`): `status` (`fw-vpn`, `root`, `fw-monitor`);
 `liste.aktiv`, `liste.neu`, `liste.entfernen`, `listen.standard`,
 `listen.aktualisieren`, `resolver.setzen`, `resolver.standard`, `freigaben.setzen`
-(`fw-vpn`, `root`); `zaehler.entfernen` (`fw-wg`, `root`); `filter.waehlen` (nur
+(`fw-vpn`, `root`); `zaehler.entfernen` und `tor.pruefen` (Prüfung des Tor-Pfads vor
+der Freigabe eines Geräts im Tor-Modus, S7) (`fw-wg`, `root`); `filter.waehlen` (nur
 `root`, also über den Broker aus dem Adminbereich).
 
 Beide Sockets prüfen den Aufrufer per `SO_PEERCRED`, nehmen eine JSON-Zeile mit

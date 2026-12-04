@@ -548,3 +548,92 @@ func TestSicherungRundweg(t *testing.T) {
 		t.Fatal("Einstellungen nicht wiederhergestellt")
 	}
 }
+
+// Tor-Pfad (SPEC.md 14): eigener Cache, dieselben Listen, einziger Upstream
+// ist Tor; ein Tor-Ausfall ergibt SERVFAIL und berührt die DoH-Kette nie.
+func TestTorPfad(t *testing.T) {
+	d, doh := testDienst(t)
+	ctx := context.Background()
+	u := &uhr{t: time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)}
+	d.Now = u.Now
+	torUp := &testUp{}
+	d.tor = NeuerTorPfadMit(torUp, u.Now)
+	gewaehlt := true
+	d.TorGewaehlt = func() bool { return gewaehlt }
+	var gemeldet, behoben []string
+	d.Melde = func(c, p string) { gemeldet = append(gemeldet, c+"/"+p) }
+	d.Behoben = func(c, p string) { behoben = append(behoben, c+"/"+p) }
+	os.WriteFile(d.listenDatei("L1"), []byte("||werbung.example^\n"), 0o640)
+	d.Neuaufbau(ctx)
+	neu := func(up upstream.Upstream) *proxy.Proxy {
+		px, err := d.neuerProxy(nil, nil, up)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return px
+	}
+	pxNormal, pxTor := neu(wechsel{d}), neu(d.tor)
+	anfrage := func(px *proxy.Proxy, name string) *dns.Msg {
+		dctx := &proxy.DNSContext{Proto: proxy.ProtoUDP, Req: frage(name), Addr: netip.MustParseAddrPort("10.218.0.5:40000")}
+		if err := d.Handler(ctx, px, dctx); err != nil {
+			t.Fatal(err)
+		}
+		return dctx.Res
+	}
+	if r := anfrage(pxTor, "ads.werbung.example"); r.Rcode != dns.RcodeNameError || torUp.zahl() != 0 {
+		t.Fatalf("Sperrliste im Tor-Pfad: %s", dns.RcodeToString[r.Rcode])
+	}
+	if r := anfrage(pxTor, "example.org"); r.Rcode != dns.RcodeSuccess || torUp.zahl() != 1 || doh.zahl() != 0 {
+		t.Fatalf("über Tor: %v tor=%d doh=%d", r, torUp.zahl(), doh.zahl())
+	}
+	// Eigener Cache: Der normale Pfad kennt die Antwort nicht und umgekehrt.
+	anfrage(pxNormal, "example.org")
+	if doh.zahl() != 1 {
+		t.Fatal("normaler Pfad nutzt den Tor-Cache")
+	}
+	anfrage(pxTor, "example.org")
+	if torUp.zahl() != 1 {
+		t.Fatal("Tor-Cache nicht genutzt")
+	}
+	// Tor aus: SERVFAIL, kein Rückfall auf DoH.
+	torUp.setze(true)
+	vorher := doh.zahl()
+	if r := anfrage(pxTor, "neu.example.org"); r.Rcode != dns.RcodeServerFailure || doh.zahl() != vorher {
+		t.Fatalf("Tor-Ausfall: %s, DoH %d→%d", dns.RcodeToString[r.Rcode], vorher, doh.zahl())
+	}
+	// Prüfung und Ereignis erst nach einer Stunde Ausfall.
+	d.torPruefen(ctx)
+	if z := d.tor.Zustand(); z.Erreichbar || z.AusfallSeit == 0 || len(gemeldet) != 0 {
+		t.Fatalf("Zustand %+v, gemeldet %v", z, gemeldet)
+	}
+	u.weiter(AusfallMeldenAb + time.Minute)
+	d.torPruefen(ctx)
+	if len(gemeldet) != 1 || gemeldet[0] != "DNS_TOR_AUSFALL/tor" {
+		t.Fatal(gemeldet)
+	}
+	torUp.setze(false)
+	d.torPruefen(ctx)
+	if len(behoben) != 1 || !d.tor.Zustand().Erreichbar {
+		t.Fatal(behoben)
+	}
+	// Abgewählt: keine Prüfung über Tor.
+	gewaehlt = false
+	n := torUp.zahl()
+	d.torPruefen(ctx)
+	if torUp.zahl() != n {
+		t.Fatal("Prüfung trotz Abwahl")
+	}
+	// Eine leere Antwort (etwa NOTIMP für MX) ist keine erfolgreiche Prüfung.
+	leer := NeuerTorPfadMit(antwortUp{rcode: dns.RcodeNotImplemented}, u.Now)
+	if err := leer.Pruefen(ctx); err == nil {
+		t.Fatal("NOTIMP als erreichbar gewertet")
+	}
+}
+
+type antwortUp struct{ rcode int }
+
+func (a antwortUp) Exchange(_ context.Context, m *dns.Msg) (*dns.Msg, error) {
+	return new(dns.Msg).SetRcode(m, a.rcode), nil
+}
+func (antwortUp) Address() string { return "antwort" }
+func (antwortUp) Close() error    { return nil }

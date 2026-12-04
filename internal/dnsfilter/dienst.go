@@ -29,6 +29,7 @@ import (
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lokalrpc"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/tor"
 )
 
 // Feste Namen und Pfade.
@@ -98,6 +99,11 @@ type Dienst struct {
 	Behoben      func(code, param string)
 	Logf         func(format string, args ...any)
 	Now          func() time.Time
+	// TorGewaehlt meldet die Wahl des Tor-Modus (Prüfung und Ereignis des
+	// Tor-Pfads nur dann, SPEC.md 13.2).
+	TorGewaehlt func() bool
+	// TorUpstream ersetzt Tors DNSPort (nur Tests).
+	TorUpstream string
 
 	n4, n6  netip.Prefix
 	a4, a6  netip.Addr
@@ -106,6 +112,8 @@ type Dienst struct {
 	kette   atomic.Pointer[Kette]
 	z       *Zaehler
 	px      *proxy.Proxy
+	tor     *TorPfad
+	pxTor   *proxy.Proxy
 
 	aktMu      sync.Mutex
 	laeuft     atomic.Bool
@@ -142,6 +150,12 @@ func (d *Dienst) vorbelegen() error {
 	if d.Plattenstufe == nil {
 		d.Plattenstufe = func() int { return 0 }
 	}
+	if d.TorGewaehlt == nil {
+		d.TorGewaehlt = func() bool { return false }
+	}
+	if d.TorUpstream == "" {
+		d.TorUpstream = tor.DNSUpstream()
+	}
 	if d.ListenDir == "" {
 		d.ListenDir = ListenDir
 	}
@@ -153,7 +167,8 @@ func (d *Dienst) vorbelegen() error {
 	}
 	d.z = NeuerZaehler()
 	d.tab.Store(LeereTabelle)
-	return nil
+	d.tor, err = NeuerTorPfad(d.TorUpstream, d.Now)
+	return err
 }
 
 // Vorbereiten lädt Filterset und Resolver ohne Netzzugriff.
@@ -354,26 +369,24 @@ func adresseVorhanden(a netip.Addr) bool {
 	return false
 }
 
-// Starten öffnet die Lauscher auf den Tunneladressen des Servers.
-func (d *Dienst) Starten(ctx context.Context) error {
-	udp := []*net.UDPAddr{{IP: d.a4.AsSlice(), Port: 53}}
-	tcp := []*net.TCPAddr{{IP: d.a4.AsSlice(), Port: 53}}
+// lauscher liefert die Adressen auf den Tunneladressen des Servers.
+func (d *Dienst) lauscher(port int) ([]*net.UDPAddr, []*net.TCPAddr) {
+	udp := []*net.UDPAddr{{IP: d.a4.AsSlice(), Port: port}}
+	tcp := []*net.TCPAddr{{IP: d.a4.AsSlice(), Port: port}}
 	if adresseVorhanden(d.a6) {
-		udp = append(udp, &net.UDPAddr{IP: d.a6.AsSlice(), Port: 53})
-		tcp = append(tcp, &net.TCPAddr{IP: d.a6.AsSlice(), Port: 53})
+		udp = append(udp, &net.UDPAddr{IP: d.a6.AsSlice(), Port: port})
+		tcp = append(tcp, &net.TCPAddr{IP: d.a6.AsSlice(), Port: port})
 	} else {
-		d.Logf("IPv6-Tunneladresse fehlt; DNS nur über IPv4")
+		d.Logf("IPv6-Tunneladresse fehlt; DNS auf Port %d nur über IPv4", port)
 	}
-	px, err := proxy.New(&proxy.Config{
-		UDPListenAddr: udp, TCPListenAddr: tcp,
-		UpstreamConfig: &proxy.UpstreamConfig{Upstreams: []upstream.Upstream{wechsel{d}}},
-		UpstreamMode:   proxy.UpstreamModeLoadBalance,
-		CacheEnabled:   true, CacheSizeBytes: CacheBytes,
-		RefuseAny:      true,
-		RequestHandler: proxy.HandlerFunc(d.Handler),
-		MaxGoroutines:  256,
-		Logger:         slog.New(slog.DiscardHandler),
-	})
+	return udp, tcp
+}
+
+// Starten öffnet die Lauscher auf den Tunneladressen des Servers: Port 53
+// für normale Geräte (verschlüsselte Resolver) und den Tor-Lauscher.
+func (d *Dienst) Starten(ctx context.Context) error {
+	udp, tcp := d.lauscher(53)
+	px, err := d.neuerProxy(udp, tcp, wechsel{d})
 	if err != nil {
 		return err
 	}
@@ -381,7 +394,31 @@ func (d *Dienst) Starten(ctx context.Context) error {
 		return err
 	}
 	d.px = px
+	udp, tcp = d.lauscher(tor.FilterPort)
+	pt, err := d.neuerProxy(udp, tcp, d.tor)
+	if err != nil {
+		return err
+	}
+	if err := pt.Start(ctx); err != nil {
+		return err
+	}
+	d.pxTor = pt
 	return nil
+}
+
+// neuerProxy erzeugt einen Lauscher mit genau einem Upstream und eigenem
+// Cache (16 MiB je Ausgangskontext, SPEC.md 13.3).
+func (d *Dienst) neuerProxy(udp []*net.UDPAddr, tcp []*net.TCPAddr, up upstream.Upstream) (*proxy.Proxy, error) {
+	return proxy.New(&proxy.Config{
+		UDPListenAddr: udp, TCPListenAddr: tcp,
+		UpstreamConfig: &proxy.UpstreamConfig{Upstreams: []upstream.Upstream{up}},
+		UpstreamMode:   proxy.UpstreamModeLoadBalance,
+		CacheEnabled:   true, CacheSizeBytes: CacheBytes,
+		RefuseAny:      true,
+		RequestHandler: proxy.HandlerFunc(d.Handler),
+		MaxGoroutines:  256,
+		Logger:         slog.New(slog.DiscardHandler),
+	})
 }
 
 // Beenden schließt den Proxy und speichert die letzten Summen.
@@ -390,6 +427,9 @@ func (d *Dienst) Beenden() {
 	defer cancel()
 	if d.px != nil {
 		d.px.Shutdown(ctx)
+	}
+	if d.pxTor != nil {
+		d.pxTor.Shutdown(ctx)
 	}
 	if d.Plattenstufe() < 4 {
 		if err := d.Sp.Speichern(ctx, d.z); err == nil {
@@ -481,6 +521,25 @@ func (d *Dienst) pruefen(ctx context.Context) {
 		} else if z.AusfallSeit == 0 {
 			d.behoben("DNS_RESOLVER_AUSFALL", p)
 		}
+	}
+	d.torPruefen(ctx)
+}
+
+// torPruefen prüft den Tor-Pfad getrennt (SPEC.md 13.2), aber nur bei
+// gewähltem Tor-Modus; abgewählt gibt es nichts zu melden.
+func (d *Dienst) torPruefen(ctx context.Context) {
+	if !d.TorGewaehlt() {
+		d.behoben("DNS_TOR_AUSFALL", "tor")
+		return
+	}
+	cctx, cancel := context.WithTimeout(ctx, TorTimeout+5*time.Second)
+	d.tor.Pruefen(cctx)
+	cancel()
+	z := d.tor.Zustand()
+	if z.AusfallSeit != 0 && d.Now().Sub(time.Unix(z.AusfallSeit, 0)) > AusfallMeldenAb {
+		d.melde("DNS_TOR_AUSFALL", "tor")
+	} else if z.AusfallSeit == 0 {
+		d.behoben("DNS_TOR_AUSFALL", "tor")
 	}
 }
 
@@ -677,6 +736,7 @@ type Status struct {
 	Notanker      bool              `json:"notanker"`
 	Statistik     Statistik         `json:"statistik"`
 	CacheMiB      int               `json:"cache_mib"`
+	Tor           TorZustand        `json:"tor"`
 }
 
 var (
@@ -715,6 +775,8 @@ func (d *Dienst) StatusLesen(ctx context.Context) (Status, error) {
 	}
 	st.Freigaben = d.Freigaben(ctx)
 	st.Resolver = d.kette.Load().Zustand()
+	st.Tor = d.tor.Zustand()
+	st.Tor.Gewaehlt = d.TorGewaehlt()
 	st.Statistik, err = d.Sp.LiesStatistik(ctx)
 	return st, err
 }
@@ -944,6 +1006,22 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			// Noch nicht gespeicherte Zähler dieser Adressen gehen mit.
 			d.Sp.Speichern(ctx, d.z)
 			return nil, d.Sp.AdressenEntfernen(ctx, as)
+		}},
+		// tor.pruefen prüft den Tor-Pfad sofort (Moduswechsel normal→tor im
+		// Adapter, SPEC.md 14).
+		"tor.pruefen": {Erlaubt: []string{"fw-wg", "root"}, Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
+			if err := lokalrpc.Leer(raw); err != nil {
+				return nil, err
+			}
+			if !d.TorGewaehlt() {
+				return nil, lokalrpc.NeuerFehler("DNS_TOR_ABGEWAEHLT", "Der Tor-Modus ist abgewählt.")
+			}
+			cctx, cancel := context.WithTimeout(ctx, TorTimeout+5*time.Second)
+			defer cancel()
+			if err := d.tor.Pruefen(cctx); err != nil {
+				return nil, lokalrpc.NeuerFehler("DNS_TOR_NICHT_ERREICHBAR", "Tor beantwortet gerade keine Anfragen.")
+			}
+			return nil, nil
 		}},
 		"filter.waehlen": {Erlaubt: []string{"root"}, Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
 			var a struct {

@@ -99,3 +99,67 @@ func TestDNSFilterWahl(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+
+// Wahl des Tor-Modus (SPEC.md 3.3.1): Abwahl sperrt zuerst die Geräte
+// (Abgleich), dann stoppt Tor; Wiederwahl startet zuerst Tor.
+func TestTorWaehlen(t *testing.T) {
+	betriebUmgebung(t)
+	altP, altS, altV := TorWahlPfad, TorSystemctl, VPNAufruf
+	t.Cleanup(func() { TorWahlPfad, TorSystemctl, VPNAufruf = altP, altS, altV })
+	TorWahlPfad = t.TempDir() + "/wahl.json"
+	var schritte []string
+	TorSystemctl = func(_ context.Context, args ...string) error {
+		schritte = append(schritte, strings.Join(args, " "))
+		return nil
+	}
+	VPNAufruf = func(_ context.Context, op string, _, _ any) error {
+		schritte = append(schritte, "adapter "+op)
+		return nil
+	}
+	wahl := func() string {
+		b, _ := os.ReadFile(TorWahlPfad)
+		return strings.Join(strings.Fields(string(b)), "")
+	}
+	if r := call(t, "fw-vpn", "tor.waehlen", map[string]bool{"aktiv": false}); r.OK {
+		t.Fatal("VPN-Oberfläche darf Tor nicht abwählen")
+	}
+	if r := call(t, "fw-admin", "tor.waehlen", map[string]bool{"aktiv": false}); !r.OK {
+		t.Fatal(r)
+	}
+	if wahl() != `{"gewaehlt":false}` || strings.Join(schritte, "|") != "adapter abgleichen|disable --now familienwoelkchen-tor.service|reset-failed familienwoelkchen-tor.service" {
+		t.Fatalf("Abwahl: %s / %v", wahl(), schritte)
+	}
+	if !torAbsichtlichGestoppt("familienwoelkchen-tor.service") {
+		t.Fatal("gestopptes Tor gilt als Ausfall")
+	}
+	st, _ := events()
+	rows, _ := st.List(context.Background())
+	offen := false
+	for _, r := range rows {
+		offen = offen || (r.Code == "TOR_ABGEWAEHLT" && r.Behoben == 0)
+	}
+	if !offen {
+		t.Fatal("kein Hinweis-Ereignis")
+	}
+	schritte = nil
+	if r := call(t, "fw-admin", "tor.waehlen", map[string]bool{"aktiv": true}); !r.OK {
+		t.Fatal(r)
+	}
+	if wahl() != `{"gewaehlt":true}` || strings.Join(schritte, "|") != "reset-failed familienwoelkchen-tor.service|enable --now familienwoelkchen-tor.service|adapter abgleichen" {
+		t.Fatalf("Wiederwahl: %s / %v", wahl(), schritte)
+	}
+	if torAbsichtlichGestoppt("familienwoelkchen-tor.service") {
+		t.Fatal("gewähltes Tor gilt als absichtlich gestoppt")
+	}
+	// Startet Tor nicht, bleibt die Wahl unverändert (Tor-Geräte gesperrt).
+	call(t, "fw-admin", "tor.waehlen", map[string]bool{"aktiv": false})
+	TorSystemctl = func(_ context.Context, args ...string) error {
+		if args[0] == "enable" {
+			return errors.New("Start fehlgeschlagen")
+		}
+		return nil
+	}
+	if r := call(t, "fw-admin", "tor.waehlen", map[string]bool{"aktiv": true}); r.OK || wahl() != `{"gewaehlt":false}` {
+		t.Fatalf("%v %s", r, wahl())
+	}
+}

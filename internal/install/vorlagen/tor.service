@@ -1,0 +1,57 @@
+# FamilienWölkchen – Tor-Client für den Tor-Modus der VPN-Geräte (SPEC.md 5.2,
+# 14). Erzeugt vom Installer. Eigenes Konto fw-tor ohne Capabilities; kein
+# SOCKS- und kein Steuerport. TransPort nur auf der Tunneladresse, DNSPort nur
+# auf Loopback; wer diese Ports erreicht, legt die Firewall fest. Die
+# Debian-Instanz (tor.service, tor@default.service) ist maskiert.
+[Unit]
+Description=FamilienWölkchen Tor-Client (Tor-Modus)
+# Der TransPort liegt auf der Tunneladresse; die Schnittstelle legt der
+# WireGuard-Adapter an. Keine harte Abhängigkeit: Ohne Tor bleiben Tor-Geräte
+# gesperrt, normale Geräte sind nicht betroffen (SPEC.md 5.3).
+After=network-online.target nftables.service familienwoelkchen-vpn.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/tor -f /etc/familienwoelkchen/torrc --defaults-torrc /dev/null
+User=fw-tor
+Group=fw-tor
+SyslogIdentifier=tor
+UMask=0077
+StateDirectory=familienwoelkchen-tor
+StateDirectoryMode=0700
+Restart=always
+RestartSec=5
+LimitNOFILE=8192
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
+DevicePolicy=closed
+MemoryHigh=96M
+MemoryMax=128M
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

@@ -139,6 +139,8 @@ type geraetZeile struct {
 	Letzte, Ablauf                               string
 	Empfangen24, Gesendet24                      string
 	TorrentFrei                                  bool
+	// Tor: Gerät im Tor-Modus (SPEC.md 14).
+	Tor bool
 }
 
 type vpnStartDaten struct {
@@ -167,15 +169,21 @@ type dnsKurz struct {
 func (s *Server) geraetZeile(g vpn.GeraetAnsicht) geraetZeile {
 	st := statusText[g.Status]
 	z := geraetZeile{ID: g.ID, Name: g.Name, Status: st[0], Klasse: st[1], Letzte: alterText(s.cfg.Now(), g.Handshake),
-		Empfangen24: bytesText(g.RX24), Gesendet24: bytesText(g.TX24), TorrentFrei: g.TorrentFrei}
+		Empfangen24: bytesText(g.RX24), Gesendet24: bytesText(g.TX24), TorrentFrei: g.TorrentFrei, Tor: g.Modus == vpn.ModusTor}
 	if len(g.Adressen) == 2 {
 		z.Adresse4, z.Adresse6 = g.Adressen[0], g.Adressen[1]
 	}
 	if g.Ablauf > 0 {
 		z.Ablauf = datum(g.Ablauf)
 	}
-	if g.Gesperrt {
+	switch {
+	case g.Gesperrt:
 		z.Status, z.Klasse = "gesperrt bis zur Freigabe", "warn"
+	case g.Status != vpn.StatusAktiv:
+	case g.UmschaltungOffen:
+		z.Status, z.Klasse = "gesperrt: Umstellung nicht abgeschlossen", "schlecht"
+	case g.TorGesperrt:
+		z.Status, z.Klasse = "gesperrt: Tor-Modus abgewählt", "schlecht"
 	}
 	return z
 }
@@ -404,6 +412,9 @@ type vpnGeraetDaten struct {
 	Gesendet14         string
 	Ungefaehr          bool
 	Heute, Spaetestens string
+	// Tor-Modus: Wahl im Adminbereich und Zustand der Umstellung.
+	TorGewaehlt, UmschaltungOffen bool
+	TorPfadAus                    bool
 }
 
 func (s *Server) vpnGeraet(w http.ResponseWriter, r *http.Request) {
@@ -431,7 +442,16 @@ func (s *Server) vpnGeraet(w http.ResponseWriter, r *http.Request) {
 	}
 	g := a.Geraet
 	d := vpnGeraetDaten{G: s.geraetZeile(g), Erstellt: datum(g.Erstellt), Aktiv: g.Status == vpn.StatusAktiv, Widerrufen: g.Status == vpn.StatusWiderrufen,
-		Empfangen14: bytesText(g.RX14), Gesendet14: bytesText(g.TX14)}
+		Empfangen14: bytesText(g.RX14), Gesendet14: bytesText(g.TX14), UmschaltungOffen: g.UmschaltungOffen}
+	var u vpn.Uebersicht
+	if s.lokal(r.Context(), vpn.Socket, "status", nil, &u) == nil {
+		d.TorGewaehlt = u.TorGewaehlt
+	}
+	if d.TorGewaehlt {
+		if st, err := s.dnsStatus(r.Context()); err == nil && st.Tor.Geprueft && !st.Tor.Erreichbar {
+			d.TorPfadAus = true
+		}
+	}
 	if g.Ablauf > 0 {
 		d.AblaufFeld = time.Unix(g.Ablauf-1, 0).In(berlin).Format("2006-01-02")
 	}
@@ -496,7 +516,7 @@ func (s *Server) vpnGeraetKonfig(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) vpnGeraetAktion(w http.ResponseWriter, r *http.Request) {
-	ss, f, ok := s.vpnPost(w, r, "aktion", "name", "ablauf", "frei", "verstanden")
+	ss, f, ok := s.vpnPost(w, r, "aktion", "name", "ablauf", "frei", "verstanden", "modus")
 	if !ok {
 		return
 	}
@@ -527,6 +547,23 @@ func (s *Server) vpnGeraetAktion(w http.ResponseWriter, r *http.Request) {
 		ss.Hinweis = "Die Torrent-Protokollregeln gelten wieder für dieses Gerät."
 		if f["frei"] == "ja" {
 			ss.Hinweis = "Die Torrent-Protokollregeln sind für dieses Gerät ausgesetzt. Die Sperrlisten gelten weiter."
+		}
+	case "modus":
+		// Die Umstellung sperrt, trennt, prüft den Tor-Pfad und gibt frei;
+		// das kann mit dem Aufbau eines Tor-Circuits einige Sekunden dauern
+		// (Tor-Prüfung höchstens 20 s). Die Grenze bleibt unter der
+		// WriteTimeout des Servers (30 s), damit die Antwort ankommt; bricht
+		// sie ab, bleibt das Gerät gesperrt und der Aufruf lässt sich wiederholen.
+		if f["modus"] != vpn.ModusNormal && f["modus"] != vpn.ModusTor {
+			s.fehler(w, r, http.StatusBadRequest, "Ungültige Anfrage.")
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 27*time.Second)
+		err = s.cfg.Lokal(ctx, vpn.Socket, "modus", map[string]string{"id": id, "modus": f["modus"]}, nil)
+		cancel()
+		ss.Hinweis = "Das Gerät ist auf normal umgestellt. Bestehende Verbindungen wurden getrennt; Apps verbinden sich neu."
+		if f["modus"] == vpn.ModusTor {
+			ss.Hinweis = "Das Gerät ist auf den Tor-Modus umgestellt. Bestehende Verbindungen wurden getrennt; ab jetzt geht TCP-Verkehr nur über Tor."
 		}
 	case "widerrufen":
 		if f["verstanden"] != "ja" {
@@ -626,6 +663,13 @@ type dnsSeite struct {
 	Luecken                    []string
 	Gespeichert                string
 	CacheMiB                   int
+	// Tor-Pfad (SPEC.md 13.2, 14).
+	Tor dnsTor
+}
+
+type dnsTor struct {
+	Gewaehlt, Erreichbar, Geprueft bool
+	Check, Ausfall, Antwort        string
 }
 
 var listenFehler = map[string]string{
@@ -660,6 +704,8 @@ func (s *Server) vpnDNS(w http.ResponseWriter, r *http.Request) {
 	now := s.cfg.Now()
 	d.FilterAktiv, d.Regeln, d.Seit = st.FilterAktiv, zahlText(int64(st.Regeln)), datum(st.FiltersetSeit)
 	d.Laeuft, d.Pausiert, d.Notanker, d.Naechste, d.CacheMiB = st.Laeuft, st.Pausiert, st.Notanker, datum(st.Naechste), st.CacheMiB
+	d.Tor = dnsTor{Gewaehlt: st.Tor.Gewaehlt, Erreichbar: st.Tor.Erreichbar, Geprueft: st.Tor.Geprueft,
+		Check: datum(st.Tor.LetzterCheck), Ausfall: datum(st.Tor.AusfallSeit), Antwort: alterText(now, st.Tor.LetzteAntwort)}
 	for _, l := range st.Listen {
 		x := dnsListe{ID: l.ID, Titel: l.Titel, URL: l.URL, Lizenz: l.Lizenz, Standard: l.Standard, Aktiv: l.Aktiv,
 			Erfolg: datum(l.LetzterErfolg), Alter: alterText(now, l.LetzterErfolg), Geaendert: datum(l.InhaltGeaendert),

@@ -89,8 +89,9 @@ sperren oder löschen kann. Neu ist das VPN: Geräte werden in der VPN-Verwaltun
 QR-Code eingerichtet (der private Schlüssel entsteht im Browser), können ablaufen
 oder sofort gesperrt werden, und alle Anfragen nach Webadressen laufen über einen
 eigenen Filter mit Sperrlisten und verschlüsselter Weiterleitung. Das alles ist
-bisher nur in einer Testumgebung auf dem Entwicklungsrechner geprüft. E-Mail und der
-Tor-Modus folgen in den nächsten Schritten. Der
+bisher nur in einer Testumgebung auf dem Entwicklungsrechner geprüft. Auch der
+Tor-Modus für einzelne Geräte ist fertig und dort geprüft. E-Mail folgt in den
+nächsten Schritten. Der
 vollständige Plan steht in [SPEC.md](SPEC.md). Die erste Version wird v0.1 heißen.
 
 ## Teil 2: Für Betreiber – Installation und Nutzung
@@ -323,6 +324,15 @@ unter „Anleitungen“. Ein widerrufenes oder abgelaufenes Gerät verliert sofo
 Verbindung. Die Sperrlisten des DNS-Filters wählst du im Adminbereich auf der
 Übersicht ab oder wieder an; welche Listen gelten, Ausnahmen für einzelne Adressen
 und die Statistik findest du in der VPN-Verwaltung unter „DNS-Filter“.
+
+**Tor-Modus.** Auf der Seite eines Geräts in der VPN-Verwaltung stellst du es auf den
+Tor-Modus um. Seine Webseiten und anderen TCP-Verbindungen gehen dann über das
+Tor-Netz, Namen werden über Tor aufgelöst; UDP (auch QUIC und viele Videoanrufe),
+Ping und IPv6 ins Internet sind für dieses Gerät gesperrt. Läuft Tor nicht, erreicht
+das Gerät nichts, statt still direkt ins Internet zu gehen. Der Tor-Modus ist
+langsamer, manche Seiten sperren Tor, und er ersetzt nicht den Tor Browser. Im
+Adminbereich kannst du den Tor-Modus auf der Übersicht für alle Geräte abwählen
+(Tor wird dann gestoppt) und wieder wählen.
 
 **Mailprogramm einrichten (geplant für v0.1, mit dem Mailserver).** Thunderbird
 richtet ein Postfach normalerweise selbst ein: „Konto hinzufügen“, Name, Adresse und

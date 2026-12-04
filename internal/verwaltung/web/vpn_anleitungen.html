@@ -66,6 +66,16 @@
 </ul>
 </div>
 
+<h2 id="tor">Tor-Modus</h2>
+<p>Ein Gerät im Tor-Modus schickt seine Verbindungen nicht über die Adresse des Servers ins Internet, sondern über das Tor-Netz. Besuchte Dienste sehen dann die Adresse eines Tor-Ausgangsknotens. Umstellen lässt sich jedes Gerät einzeln auf seiner Seite in dieser Verwaltung; auf dem Gerät selbst ändert sich nichts.</p>
+<ul>
+<li><strong>Was geht:</strong> Webseiten und andere TCP-Verbindungen. Namen löst der DNS-Filter über Tor auf, mit denselben Sperrlisten.</li>
+<li><strong>Was gesperrt ist:</strong> UDP (auch QUIC, viele Videoanrufe und Spiele), ICMP (Ping) und IPv6 ins Internet. Browser weichen bei QUIC von selbst auf TCP aus. Die klassischen BitTorrent-Ports bleiben gesperrt.</li>
+<li><strong>Geschlossen bei Störungen:</strong> Läuft Tor nicht, ist der Tor-Modus abgewählt oder eine Umstellung nicht abgeschlossen, erreicht das Gerät nichts. Es fällt nie still auf direkten Verkehr zurück.</li>
+<li><strong>Grenzen:</strong> Der Tor-Modus ist langsamer, und manche Seiten sperren Tor. Er ersetzt nicht den Tor Browser: Apps und Browser verraten sich weiter über Konten, Cookies und Fingerabdrücke. Der Ausgangsknoten sieht unverschlüsselten Verkehr; Inhalte schützt nur HTTPS. Jedes Gerät hat eigene Tor-Verbindungen; DNS-Anfragen aller Tor-Geräte teilen sich die Verbindungen des Servers.</li>
+<li><strong>Prüfen:</strong> <code>https://check.torproject.org</code> meldet im Tor-Modus „Congratulations“.</li>
+</ul>
+
 <h2 id="torrent">Torrent-Sperre</h2>
 <p>Das VPN soll nicht für Filesharing über BitTorrent genutzt werden. Die Sperre arbeitet bestmöglich, aber nicht lückenlos:</p>
 <ul>

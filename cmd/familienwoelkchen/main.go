@@ -107,7 +107,7 @@ func usage(w io.Writer) {
   sudo familienwoelkchen selbsttest
   sudo familienwoelkchen update
   sudo familienwoelkchen restore --archiv DATEI.age
-  sudo familienwoelkchen diagnose caddy|unbound|chrony|ssh|nextcloud|mariadb|etherpad|familienwoelkchen|system
+  sudo familienwoelkchen diagnose caddy|unbound|chrony|ssh|nextcloud|mariadb|etherpad|tor|familienwoelkchen|system
   sudo familienwoelkchen account-reset admin|mail|vpn|nextcloud-hausmeister
   sudo familienwoelkchen nextcloud faktor-zuruecksetzen KONTO
   sudo familienwoelkchen nextcloud volume-vergroessern`)

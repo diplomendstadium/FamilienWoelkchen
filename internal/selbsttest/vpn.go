@@ -11,6 +11,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/dnsfilter"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lokalrpc"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/tor"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/vpn"
 )
 
@@ -163,4 +164,38 @@ func contains(l []string, s string) bool {
 		}
 	}
 	return false
+}
+
+// torPruefen prüft den Tor-Modus (SPEC.md 3.3.1, 14): Bei gewähltem Modus
+// müssen Tor-Client und Tor-Pfad des DNS-Filters arbeiten; abgewählt ist der
+// gestoppte Client kein Fehler, Tor-Geräte bleiben dann gesperrt.
+func (r *runner) torPruefen(ctx context.Context) {
+	p := Pruefung{Bereich: "VPN", Titel: "Tor-Modus"}
+	if !tor.Gewaehlt() {
+		p.Status, p.Text = Hinweis, "Der Tor-Modus ist abgewählt; Geräte im Tor-Modus haben keinen Internetzugang."
+		p.Schritt = "Bei Bedarf im Adminbereich unter „Tor-Modus“ wieder wählen."
+		r.add(p)
+		return
+	}
+	act := show(ctx, tor.Unit, "ActiveState")
+	var st dnsfilter.Status
+	cctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	err := lokalrpc.Aufruf(cctx, dnsfilter.Socket, "status", nil, &st)
+	cancel()
+	switch {
+	case act != "active":
+		p.Status, p.Text = Problem, "Der Tor-Client läuft nicht ("+act+"); Geräte im Tor-Modus haben keinen Internetzugang, normale Geräte sind nicht betroffen."
+		p.Schritt = "„sudo familienwoelkchen diagnose tor“ ansehen; danach „sudo systemctl restart familienwoelkchen-tor“."
+	case err != nil:
+		p.Status, p.Text = NichtPruefbar, "Der DNS-Filter antwortet nicht; der Tor-Pfad ließ sich nicht prüfen."
+	case !st.Tor.Geprueft:
+		p.Status, p.Text = Hinweis, "Der Tor-Client läuft; der Tor-Pfad wurde seit dem Start noch nicht geprüft."
+		p.Schritt = "Den Selbsttest in einigen Minuten wiederholen."
+	case !st.Tor.Erreichbar:
+		p.Status, p.Text = Problem, "Der Tor-Client läuft, beantwortet aber keine Anfragen; Geräte im Tor-Modus erreichen das Internet nicht."
+		p.Schritt = "Ausgehende Verbindungen des Servers prüfen; „sudo familienwoelkchen diagnose tor“ ansehen."
+	default:
+		p.Status, p.Text = OK, "Tor-Client und Tor-Pfad arbeiten; Geräte im Tor-Modus erreichen das Internet nur über Tor."
+	}
+	r.add(p)
 }

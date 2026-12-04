@@ -35,6 +35,17 @@
 <form method="post" action="/dns-filter"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktiv" value="ja"><input type="hidden" name="verstanden" value="ja">
 <p><button type="submit">Sperrlisten wieder wählen</button> <span class="leise klein">Die gewählten Listen werden sofort geladen.</span></p></form>{{end}}
 </div>{{end}}
+{{with .Daten.Tor}}<h2>Tor-Modus</h2>
+<div class="karte">
+{{if .Gewaehlt}}<p><span class="zustand gut">Gewählt</span> VPN-Geräte lassen sich in der VPN-Verwaltung einzeln auf den Tor-Modus umstellen. Ihr TCP-Verkehr geht dann nur über Tor; UDP, ICMP und IPv6 ins Internet sind für sie gesperrt.</p>
+<p>Tor-Client: <span class="zustand {{.Klasse}}">{{.Dienst}}</span>{{if .PfadBekannt}} · Tor-Pfad: {{if not .PfadGeprueft}}<span class="zustand warn">noch nicht geprüft</span>{{else if .PfadOK}}<span class="zustand gut">erreichbar</span>{{else}}<span class="zustand schlecht">nicht erreichbar</span>{{end}}{{end}}</p>
+<form method="post" action="/tor"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktiv" value="nein">
+<p><label><input type="checkbox" name="verstanden" value="ja" required> Ich wähle den Tor-Modus ab. Tor wird gestoppt; Geräte im Tor-Modus verlieren sofort jeden Internetzugang, bis sie auf normal umgestellt werden.</label></p>
+<p><button class="zweit" type="submit">Tor-Modus abwählen</button> <span class="leise klein">Verlangt eine frische Bestätigung mit Passwort und Code.</span></p></form>
+{{else}}<p><span class="zustand warn">Abgewählt</span> Tor läuft nicht. Geräte, die noch im Tor-Modus stehen, sind gesperrt; sie fallen nie auf direkten Verkehr zurück.</p>
+<form method="post" action="/tor"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktiv" value="ja"><input type="hidden" name="verstanden" value="ja">
+<p><button type="submit">Tor-Modus wieder wählen</button> <span class="leise klein">Startet Tor; der Aufbau der Verbindungen dauert etwa eine Minute.</span></p></form>{{end}}
+</div>{{end}}
 <h2>Ereignisse der letzten 90 Tage</h2>
 {{if .Daten.BrokerFehler}}<p class="leise">Ohne Broker nicht abrufbar.</p>{{else if not .Daten.Ereignisse}}<p class="leise">Keine Ereignisse.</p>{{else}}
 {{range .Daten.Ereignisse}}<div class="karte">

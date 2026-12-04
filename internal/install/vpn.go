@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/netip"
+	"os"
 	"os/user"
 	"regexp"
 	"strings"
@@ -14,14 +15,26 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/labor"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lokalrpc"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/tor"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/vpn"
 )
 
 // VPN und DNS-Filter (S6, SPEC.md 5.2, 12, 13).
 
 // vpnPakete ergänzen die Basispakete: wg für die Schnittstelle, conntrack
-// zum Trennen bestehender Verbindungen bei Widerruf und Ablauf.
-var vpnPakete = []string{"wireguard-tools", "conntrack"}
+// zum Trennen bestehender Verbindungen bei Widerruf und Ablauf, tor für den
+// Tor-Modus. Tor wird immer installiert, damit die Wahl im Adminbereich ohne
+// Paketinstallation umschaltbar ist; abgewählt bleibt der Dienst gestoppt.
+var vpnPakete = []string{"wireguard-tools", "conntrack", "tor"}
+
+// kontoUID liefert die UID eines Kontos (für Tests ersetzbar).
+var kontoUID = func(name string) (string, error) {
+	u, err := user.Lookup(name)
+	if err != nil {
+		return "", err
+	}
+	return u.Uid, nil
+}
 
 // vpnKonten legt die Konten fw-wg und fw-dns sowie die Socketgruppe
 // fw-dns-api an. Beide Dienste melden Ereignisse über den Broker.
@@ -32,7 +45,7 @@ func (in *installer) vpnKonten(ctx context.Context) error {
 		}
 	}
 	for _, k := range []struct{ name, zweck string }{
-		{vpn.Konto, "WireGuard-Adapter (ab S6)"}, {dnsfilter.Konto, "DNS-Filter (ab S6)"},
+		{vpn.Konto, "WireGuard-Adapter (ab S6)"}, {dnsfilter.Konto, "DNS-Filter (ab S6)"}, {tor.Konto, "Tor-Client (ab S7)"},
 	} {
 		if _, err := user.Lookup(k.name); err != nil {
 			if err := in.run(ctx, "useradd", "--system", "--no-create-home", "--home-dir", "/nonexistent",
@@ -40,8 +53,10 @@ func (in *installer) vpnKonten(ctx context.Context) error {
 				return err
 			}
 		}
-		if err := in.run(ctx, "usermod", "--append", "--groups", "fw-broker", k.name); err != nil {
-			return err
+		if k.name != tor.Konto {
+			if err := in.run(ctx, "usermod", "--append", "--groups", "fw-broker", k.name); err != nil {
+				return err
+			}
 		}
 		if err := in.run(ctx, "usermod", "--lock", "--expiredate", "", k.name); err != nil {
 			return err
@@ -57,11 +72,21 @@ func (in *installer) netzDaten() (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
+	dnsUID, err := kontoUID(dnsfilter.Konto)
+	if err != nil {
+		return nil, err
+	}
+	torUID, err := kontoUID(tor.Konto)
+	if err != nil {
+		return nil, err
+	}
 	return map[string]any{
 		"SSHPort": in.st.Inputs.SSHPort, "IPv6": in.st.Inputs.UseIPv6,
 		"WG": vpn.Schnittstelle, "WGPort": vpn.Port,
 		"Netz4": vpn.Netz4.String(), "Server4": vpn.Server4().String(),
 		"Netz6": n6.String(), "Server6": vpn.Server6(n6).String(),
+		"TorFilterPort": tor.FilterPort, "TorTransPort": tor.TransPort, "TorDNSPort": tor.DNSPort,
+		"DNSUID": dnsUID, "TorUID": torUID,
 	}, nil
 }
 
@@ -199,7 +224,72 @@ func (in *installer) stepVPN(ctx context.Context) error {
 				"Mit „sudo familienwoelkchen selbsttest“ den Zustand ansehen und den Aufruf wiederholen.")
 		}
 	}
+	return in.torEinrichten(ctx)
+}
+
+// torEinrichten schreibt Konfiguration, Wahl und Unit von Tor und startet
+// oder stoppt den Dienst nach der Wahl (SPEC.md 3.3.1, 14). Der Tor-Pfad
+// selbst steht schon in der Firewall; die Wahl liest der Adapter bei jedem
+// Abgleich.
+func (in *installer) torEinrichten(ctx context.Context) error {
+	in.disp.Activity("Tor-Modus einrichten")
+	rc, err := tor.Torrc(vpn.Server4())
+	if err != nil {
+		return err
+	}
+	chC, err := put(tor.TorrcPfad, []byte(rc), 0o644)
+	if err != nil {
+		return err
+	}
+	chU, err := put("/etc/systemd/system/"+tor.Unit, file("tor.service"), 0o644)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(tor.WahlDir, 0o755); err != nil {
+		return err
+	}
+	if _, err := put(tor.WahlPfad, tor.WahlText(in.st.Inputs.Tor), 0o644); err != nil {
+		return err
+	}
+	if chU {
+		if err := in.run(ctx, "systemctl", "daemon-reload"); err != nil {
+			return err
+		}
+	}
+	if !in.st.Inputs.Tor {
+		sysx.Run(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"disable", "--now", tor.Unit}, Timeout: time.Minute})
+		sysx.Run(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"reset-failed", tor.Unit}, Timeout: 30 * time.Second})
+	} else {
+		if err := in.run(ctx, "systemctl", "enable", tor.Unit); err != nil {
+			return err
+		}
+		if chC || chU || !unitActive(ctx, tor.Unit) {
+			sysx.Run(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"reset-failed", tor.Unit}, Timeout: 30 * time.Second})
+			if err := in.run(ctx, "systemctl", "restart", tor.Unit); err != nil {
+				return failStep(ExitStep, "Tor startet nicht: "+err.Error(),
+					"Mit „sudo familienwoelkchen selbsttest“ den Zustand ansehen und den Aufruf wiederholen.")
+			}
+		}
+	}
+	// Der Adapter übernimmt die Wahl sofort (sonst spätestens nach 15 Sekunden).
+	lokalrpc.Aufruf(ctx, vpn.Socket, "abgleichen", nil, nil)
 	return nil
+}
+
+// unitActive meldet einen laufenden Dienst.
+func unitActive(ctx context.Context, unit string) bool {
+	out, _ := sysx.Output(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"is-active", unit}, Timeout: 10 * time.Second})
+	return strings.TrimSpace(string(out)) == "active"
+}
+
+// TorWahlAktuell liefert die geltende Wahl des Tor-Modus: Nach der
+// Erstinstallation entscheidet der Adminbereich (tor.json), nicht die
+// damalige Eingabe.
+func TorWahlAktuell(gespeichert bool) bool {
+	if _, err := os.Stat(tor.WahlPfad); err == nil {
+		return tor.Gewaehlt()
+	}
+	return gespeichert
 }
 
 // vpnUnits sind die Dienste dieser Stufe für Abschluss und Überwachung.

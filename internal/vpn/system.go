@@ -24,6 +24,9 @@ type System interface {
 	PeerEntfernen(ctx context.Context, pub string) error
 	// SetsSetzen ersetzt die Peer-Sets der Firewall in einer Transaktion.
 	SetsSetzen(ctx context.Context, s Sets) error
+	// SetsLesen liest die Peer-Sets aus dem Kernel (Nachweis nach einem
+	// Moduswechsel, SPEC.md 14).
+	SetsLesen(ctx context.Context) (Sets, error)
 	// VerbindungenTrennen entfernt Verbindungsverfolgungseinträge der Adressen.
 	VerbindungenTrennen(ctx context.Context, adressen []netip.Addr) error
 }
@@ -121,22 +124,52 @@ func (Linux) PeerEntfernen(ctx context.Context, pub string) error {
 	return err
 }
 
-// Sets sind die Adressmengen der Firewall: freigegebene Geräte und Geräte
-// mit Ausnahme von den Torrent-Protokollregeln.
+// Sets sind die Adressmengen der Firewall: Geräte im normalen Modus, davon
+// die mit Ausnahme von den Torrent-Protokollregeln, und Geräte im Tor-Modus.
 type Sets struct {
-	V4, V6, Frei4, Frei6 []netip.Addr
+	V4, V6, Frei4, Frei6, Tor4, Tor6 []netip.Addr
+}
+
+func (s *Sets) felder() []struct {
+	set string
+	a   *[]netip.Addr
+} {
+	return []struct {
+		set string
+		a   *[]netip.Addr
+	}{{NftSet4, &s.V4}, {NftSet6, &s.V6}, {NftFrei4, &s.Frei4}, {NftFrei6, &s.Frei6}, {NftTor4, &s.Tor4}, {NftTor6, &s.Tor6}}
+}
+
+// Klasse liefert den Pfad einer Adresse: normal, tor oder "" (gesperrt).
+func (s Sets) Klasse(a netip.Addr) string {
+	enthalten := func(l []netip.Addr) bool {
+		for _, x := range l {
+			if x == a {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case enthalten(s.V4) || enthalten(s.V6):
+		return ModusNormal
+	case enthalten(s.Tor4) || enthalten(s.Tor6):
+		return ModusTor
+	}
+	return ""
 }
 
 // SetsText erzeugt die nft-Transaktion für die Sets; nft wendet sie atomar an.
 func SetsText(s Sets) string {
 	var b strings.Builder
-	for _, n := range []string{NftSet4, NftSet6, NftFrei4, NftFrei6} {
-		fmt.Fprintf(&b, "flush set inet %s %s\n", NftTabelle, n)
+	for _, x := range s.felder() {
+		fmt.Fprintf(&b, "flush set inet %s %s\n", NftTabelle, x.set)
 	}
-	for _, x := range []struct {
-		set string
-		a   []netip.Addr
-	}{{NftSet4, s.V4}, {NftSet6, s.V6}, {NftFrei4, s.Frei4}, {NftFrei6, s.Frei6}} {
+	for _, y := range s.felder() {
+		x := struct {
+			set string
+			a   []netip.Addr
+		}{y.set, *y.a}
 		if len(x.a) == 0 {
 			continue
 		}
@@ -152,6 +185,54 @@ func SetsText(s Sets) string {
 func (Linux) SetsSetzen(ctx context.Context, s Sets) error {
 	_, err := lauf(ctx, "nft", SetsText(s), "-f", "-")
 	return err
+}
+
+func (Linux) SetsLesen(ctx context.Context) (Sets, error) {
+	var s Sets
+	for _, x := range s.felder() {
+		b, err := lauf(ctx, "nft", "", "-j", "list", "set", "inet", NftTabelle, x.set)
+		if err != nil {
+			return s, err
+		}
+		a, err := ParseSetJSON(b)
+		if err != nil {
+			return s, err
+		}
+		*x.a = a
+	}
+	return s, nil
+}
+
+// ParseSetJSON liest die Elemente aus „nft -j list set“.
+func ParseSetJSON(b []byte) ([]netip.Addr, error) {
+	var v struct {
+		Nftables []struct {
+			Set *struct {
+				Elem []json.RawMessage `json:"elem"`
+			} `json:"set"`
+		} `json:"nftables"`
+	}
+	if err := json.Unmarshal(b, &v); err != nil {
+		return nil, err
+	}
+	var out []netip.Addr
+	for _, o := range v.Nftables {
+		if o.Set == nil {
+			continue
+		}
+		for _, e := range o.Set.Elem {
+			var t string
+			if json.Unmarshal(e, &t) != nil {
+				return nil, fmt.Errorf("unerwartetes Set-Element %s", e)
+			}
+			a, err := netip.ParseAddr(t)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, a)
+		}
+	}
+	return out, nil
 }
 
 func (Linux) VerbindungenTrennen(ctx context.Context, adressen []netip.Addr) error {

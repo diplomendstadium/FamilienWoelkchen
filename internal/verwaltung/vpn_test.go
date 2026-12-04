@@ -25,6 +25,11 @@ import (
 type fakeWG struct {
 	peers map[string]bool
 	st    *vpn.Store
+	sets  vpn.Sets
+	// Tor-Modus: Wahl und Ergebnis der Tor-Prüfung.
+	tor       bool
+	torFehler error
+	d         *vpn.Dienst
 }
 
 func (f *fakeWG) SchnittstelleSichern(context.Context, netip.Prefix) (bool, error) { return false, nil }
@@ -40,7 +45,8 @@ func (f *fakeWG) PeerSetzen(_ context.Context, pub string, _ []netip.Prefix) err
 	return nil
 }
 func (f *fakeWG) PeerEntfernen(_ context.Context, pub string) error { delete(f.peers, pub); return nil }
-func (f *fakeWG) SetsSetzen(context.Context, vpn.Sets) error        { return nil }
+func (f *fakeWG) SetsSetzen(_ context.Context, s vpn.Sets) error    { f.sets = s; return nil }
+func (f *fakeWG) SetsLesen(context.Context) (vpn.Sets, error)       { return f.sets, nil }
 func (f *fakeWG) VerbindungenTrennen(context.Context, []netip.Addr) error {
 	return nil
 }
@@ -64,7 +70,9 @@ func vpnUmgebung(t *testing.T) (*umgebung, *fakeWG) {
 	st.Now = u.uhr.now
 	wg := &fakeWG{peers: map[string]bool{}, st: st}
 	vd := &vpn.Dienst{K: vpn.Konfig{Domain: "familie.test", ULA: "fd12:3456:789a::/48"}, S: st, Sys: wg, Logf: func(string, ...any) {},
-		SchluesselPfad: filepath.Join(dir, "server.key")}
+		SchluesselPfad: filepath.Join(dir, "server.key"),
+		TorGewaehlt:    func() bool { return wg.tor }, TorPruefen: func(context.Context) error { return wg.torFehler }}
+	wg.d = vd
 	if err := vd.Vorbereiten(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -267,5 +275,82 @@ func TestVPNFreigabeNachWiederherstellung(t *testing.T) {
 	}
 	if b := c.do("GET", "/", nil).Body.String(); strings.Contains(b, "Wiederhergestellte Geräte prüfen") || !strings.Contains(b, "freigegeben") {
 		t.Error("Startseite nach Freigabe")
+	}
+}
+
+// TestVPNTorModus: Moduswechsel auf der Geräteseite (SPEC.md 14). Ein
+// fehlgeschlagener Wechsel lässt das Gerät gesperrt, ein abgewählter
+// Tor-Modus sperrt Tor-Geräte; nie steht ein Tor-Gerät im normalen Pfad.
+func TestVPNTorModus(t *testing.T) {
+	u, wg := vpnUmgebung(t)
+	c := u.client()
+	c.einrichten(neuPW)
+	b := c.post("/geraete/neu", "name", "Laptop", "ablauf", "", "verfahren", "server", "public_key", "", "antwort", "html").Body.String()
+	id := geraeteLink.FindStringSubmatch(b)[1]
+	seite := func() string { return c.do("GET", "/geraete/"+id, nil).Body.String() }
+	pfad := func() (n4, t4 int) { return len(wg.sets.V4), len(wg.sets.Tor4) }
+
+	b = seite()
+	if !strings.Contains(b, "Modus <strong>normal</strong>") || strings.Contains(b, "Auf Tor-Modus umstellen") || !strings.Contains(b, "im Adminbereich abgewählt") {
+		t.Fatalf("Geräteseite bei abgewähltem Tor:\n%s", b)
+	}
+	// Abgewählt: Umstellen wird abgelehnt, das Gerät bleibt normal.
+	wantRedirect(t, c.post("/geraete/"+id, "aktion", "modus", "modus", "tor"), "/geraete/"+id)
+	if b = seite(); !strings.Contains(b, "Erst dort wieder wählen") {
+		t.Error("Ablehnung ohne Hinweis")
+	}
+	if n4, t4 := pfad(); n4 != 1 || t4 != 0 {
+		t.Fatalf("Pfade nach Ablehnung: normal %d, tor %d", n4, t4)
+	}
+
+	// Tor gewählt, Tor-Pfad antwortet nicht: Gerät bleibt gesperrt.
+	wg.tor, wg.torFehler = true, errors.New("kein Circuit")
+	if !strings.Contains(seite(), "Auf Tor-Modus umstellen") {
+		t.Fatal("kein Umstellknopf bei gewähltem Tor")
+	}
+	wantRedirect(t, c.post("/geraete/"+id, "aktion", "modus", "modus", "tor"), "/geraete/"+id)
+	b = seite()
+	if !strings.Contains(b, "Umstellung nicht abgeschlossen") || !strings.Contains(b, "Umstellung abschließen") || !strings.Contains(b, "bleibt gesperrt") {
+		t.Fatalf("Geräteseite nach Fehlschlag:\n%s", b)
+	}
+	if n4, t4 := pfad(); n4 != 0 || t4 != 0 {
+		t.Fatalf("Gerät nach Fehlschlag nicht gesperrt: normal %d, tor %d", n4, t4)
+	}
+
+	// Erneuter Versuch gelingt.
+	wg.torFehler = nil
+	wantRedirect(t, c.post("/geraete/"+id, "aktion", "modus", "modus", "tor"), "/geraete/"+id)
+	if b = seite(); !strings.Contains(b, "Modus <strong>Tor</strong>") || !strings.Contains(b, "nur über Tor") {
+		t.Fatalf("Geräteseite nach Umstellung:\n%s", b)
+	}
+	if n4, t4 := pfad(); n4 != 0 || t4 != 1 {
+		t.Fatalf("Pfade im Tor-Modus: normal %d, tor %d", n4, t4)
+	}
+	if !strings.Contains(c.do("GET", "/", nil).Body.String(), "Tor-Modus") {
+		t.Error("Liste ohne Kennzeichnung")
+	}
+
+	// Abwahl im Adminbereich: gesperrt, nie normal.
+	wg.tor = false
+	// Der Broker stößt nach der Abwahl einen Abgleich an.
+	if err := wg.d.Abgleichen(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(seite(), "gesperrt: Tor-Modus abgewählt") {
+		t.Error("Abwahl nicht angezeigt")
+	}
+	if n4, t4 := pfad(); n4 != 0 || t4 != 0 {
+		t.Fatalf("Tor-Gerät nach Abwahl: normal %d, tor %d", n4, t4)
+	}
+	// Zurück auf normal geht auch ohne Tor.
+	wantRedirect(t, c.post("/geraete/"+id, "aktion", "modus", "modus", "normal"), "/geraete/"+id)
+	if n4, t4 := pfad(); n4 != 1 || t4 != 0 {
+		t.Fatalf("Pfade nach Rückkehr: normal %d, tor %d", n4, t4)
+	}
+	if w := c.post("/geraete/"+id, "aktion", "modus", "modus", "direkt"); w.Code != 400 {
+		t.Errorf("ungültiger Modus: %d", w.Code)
+	}
+	if b := c.do("GET", "/dns", nil).Body.String(); !strings.Contains(b, "Tor-Pfad") || !strings.Contains(b, "Tor-Modus abgewählt") {
+		t.Error("DNS-Seite ohne Tor-Pfad")
 	}
 }

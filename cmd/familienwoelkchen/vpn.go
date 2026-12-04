@@ -17,6 +17,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lokalrpc"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/platte"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/tor"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/vpn"
 )
 
@@ -107,6 +108,10 @@ func vpnDienstCmd(stderr io.Writer) int {
 				s[i] = a.String()
 			}
 			return lokalrpc.Aufruf(ctx, dnsfilter.Socket, "zaehler.entfernen", map[string][]string{"adressen": s}, nil)
+		},
+		TorGewaehlt: tor.Gewaehlt,
+		TorPruefen: func(ctx context.Context) error {
+			return lokalrpc.Aufruf(ctx, dnsfilter.Socket, "tor.pruefen", nil, nil)
 		}}
 	// Erst Schnittstelle und Abgleich (abgelaufene Geräte sind dann schon
 	// gesperrt), dann Bereitschaft melden.
@@ -164,7 +169,8 @@ func dnsFilterCmd(stderr io.Writer) int {
 	defer sp.DB.Close()
 	melde, behoben := ereignisMelder("dns")
 	d := &dnsfilter.Dienst{K: k, Sp: sp, Abrufer: ab, Melde: melde, Behoben: behoben,
-		Plattenstufe: func() int { return int(platte.LiesStufeDatei(platte.StufeDatei)) }}
+		Plattenstufe: func() int { return int(platte.LiesStufeDatei(platte.StufeDatei)) },
+		TorGewaehlt:  tor.Gewaehlt}
 	if err := d.Vorbereiten(ctx); err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1

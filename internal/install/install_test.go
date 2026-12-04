@@ -9,6 +9,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/verwaltung"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -37,6 +38,11 @@ func TestFixNSSHosts(t *testing.T) {
 }
 
 func TestTemplates(t *testing.T) {
+	alt := kontoUID
+	t.Cleanup(func() { kontoUID = alt })
+	kontoUID = func(name string) (string, error) {
+		return map[string]string{"fw-dns": "991", "fw-tor": "992"}[name], nil
+	}
 	for _, v6 := range []bool{false, true} {
 		st := &State{Inputs: StoredInputs{SSHPort: 2222, UseIPv6: v6}}
 		st.pruefeULA()
@@ -73,6 +79,42 @@ func TestTemplates(t *testing.T) {
 		}
 		if !strings.Contains(s, "tcp dport 2222 accept") || !strings.Contains(s, "policy drop") || strings.Contains(s, " log ") {
 			t.Fatal(s)
+		}
+		// Tor-Modus (SPEC.md 14): Tor-Geräte werden vor jeder allgemeinen
+		// Regel erkannt, ihre Ketten akzeptieren nur umgeleitete Verbindungen
+		// zu Tor und dem Tor-Lauscher und leiten nie weiter.
+		for _, kette := range []string{"chain vpn_ein {", "chain vpn_aus {"} {
+			k := s[strings.Index(s, kette):]
+			k = k[:strings.Index(k, "\n\t}")]
+			if !strings.HasPrefix(strings.TrimSpace(k[len(kette):]), "ip saddr @vpn_tor4 jump tor_") {
+				t.Fatalf("%s: Tor-Prüfung nicht zuerst:\n%s", kette, k)
+			}
+		}
+		te := s[strings.Index(s, "chain tor_ein {"):]
+		te = te[:strings.Index(te, "\n\t}")]
+		for _, z := range strings.Split(te, "\n")[1:] {
+			if strings.Contains(z, "accept") && !strings.Contains(z, "ct status dnat") {
+				t.Fatalf("tor_ein akzeptiert ohne Umleitung: %s", z)
+			}
+		}
+		ta := s[strings.Index(s, "chain tor_aus {"):]
+		ta = ta[:strings.Index(ta, "\n\t}")]
+		if strings.Contains(ta, "accept") || strings.Contains(s, "@vpn_tor4 accept") {
+			t.Fatal("Tor-Geräte werden weitergeleitet")
+		}
+		vor := s[strings.Index(s, "chain vpn_vor {"):]
+		if strings.Index(vor, "@vpn_tor4 meta l4proto { tcp, udp } th dport 53 dnat ip to 10.218.0.1:5300") < 0 ||
+			strings.Index(vor, "dnat ip to 10.218.0.1:9040") < 0 ||
+			strings.Index(vor, "dnat ip to 10.218.0.1:9040") > strings.Index(vor, "th dport 53 dnat ip to 10.218.0.1\n") {
+			t.Fatalf("Umleitung der Tor-Geräte fehlt oder steht zu spät:\n%s", vor)
+		}
+		if i := strings.Index(vor, "tcp dport { 6881-6889, 6969 } return"); i < 0 || i > strings.Index(vor, "dnat ip to 10.218.0.1:9040") {
+			t.Fatalf("Torrent-Ports der Tor-Geräte werden umgeleitet:\n%s", vor)
+		}
+		for _, want := range []string{"th dport 9053 meta skuid != 991 reject", `oifname "lo" tcp dport 9040 reject`, "meta skuid 992 udp sport 51820 oifname != { \"lo\", \"wg-fw\" } return\n\t\tmeta skuid 992 oifname != \"lo\" meta l4proto != tcp reject"} {
+			if !strings.Contains(s, want) {
+				t.Errorf("Firewall ohne %q", want)
+			}
 		}
 		if strings.Contains(s, "meta nfproto ipv6 drop") == v6 {
 			t.Fatalf("IPv6-Sperre falsch für v6=%v", v6)
@@ -221,5 +263,27 @@ func TestDienstverzeichnisseEindeutig(t *testing.T) {
 				belegt[schluessel] = n
 			}
 		}
+	}
+}
+
+// Jeder schreibbare Pfad des Brokers wird vor seinem Start angelegt (S7-Labor:
+// das Tor-Wahlverzeichnis entstand erst danach und blieb schreibgeschützt).
+func TestBrokerSchreibpfadeVorStart(t *testing.T) {
+	var unit []string
+	for _, z := range strings.Split(string(file("broker.service")), "\n") {
+		if v, ok := strings.CutPrefix(z, "ReadWritePaths="); ok {
+			for _, f := range strings.Fields(v) {
+				unit = append(unit, strings.TrimPrefix(f, "-"))
+			}
+		}
+	}
+	if len(unit) == 0 {
+		t.Fatal("broker.service ohne ReadWritePaths")
+	}
+	sort.Strings(unit)
+	angelegt := append([]string(nil), brokerSchreibpfade...)
+	sort.Strings(angelegt)
+	if strings.Join(unit, " ") != strings.Join(angelegt, " ") {
+		t.Fatalf("ReadWritePaths %v, vor dem Start angelegt %v", unit, angelegt)
 	}
 }

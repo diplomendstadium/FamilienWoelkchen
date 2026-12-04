@@ -10,10 +10,11 @@ Type=simple
 ExecStart=/usr/local/sbin/familienwoelkchen broker
 User=root
 Group=fw-broker
-# Zugang zum Etherpad-Socket (interne Schnittstelle mit eigenem Schlüssel)
-# und zum Socket des DNS-Filters (Auswahl der Sperrlisten im Adminbereich).
+# Zugang zum Etherpad-Socket (interne Schnittstelle mit eigenem Schlüssel),
+# zum Socket des DNS-Filters (Auswahl der Sperrlisten im Adminbereich) und zum
+# Socket des WireGuard-Adapters (Abgleich nach der Wahl des Tor-Modus).
 # Ohne Capabilities gelten für root hier die normalen Dateirechte.
-SupplementaryGroups=fw-etherpad-web fw-dns-api
+SupplementaryGroups=fw-etherpad-web fw-dns-api fw-wg
 UMask=0007
 RuntimeDirectory=familienwoelkchen
 RuntimeDirectoryMode=0750
@@ -22,7 +23,8 @@ StateDirectory=familienwoelkchen-betrieb
 StateDirectoryMode=0700
 # Festplattenschutz für Nextcloud (S4): nur die Sperrdatei für Caddy und
 # das Verzeichnis des vorab belegten Datenvolumes.
-ReadWritePaths=-/etc/caddy/familienwoelkchen-sperre -/var/lib/familienwoelkchen-nextcloud -/var/lib/familienwoelkchen-etherpad
+# Wahl des Tor-Modus (S7): nur das eigene Verzeichnis unter /etc.
+ReadWritePaths=-/etc/caddy/familienwoelkchen-sperre -/var/lib/familienwoelkchen-nextcloud -/var/lib/familienwoelkchen-etherpad -/etc/familienwoelkchen/tor
 Restart=on-failure
 RestartSec=2
 NoNewPrivileges=yes

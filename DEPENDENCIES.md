@@ -94,7 +94,9 @@ Seit S1 installiert der Installer `nftables`, `unbound`, `dns-root-data` und `ch
 (dazu `caddy` aus der Caddy-Quelle unten), seit S4 `mariadb-server`, `php8.4-fpm`,
 `php8.4-cli` mit den Modulen `mysql`, `gd`, `curl`, `mbstring`, `xml`, `zip`, `intl`,
 `bcmath`, `gmp`, `apcu` und `redis`, dazu `valkey-server` und `bzip2`, seit S6
-`wireguard-tools` und `conntrack`; die übrigen folgen mit ihren Stufen.
+`wireguard-tools` und `conntrack`, seit S7 `tor` (die Debian-Instanzen `tor.service`
+und `tor@default.service` maskiert der Installer vorher); die übrigen folgen mit ihren
+Stufen.
 
 | Komponente (Pakete) | Version | Zweck | Rahmen | SPDX-Lizenz laut Debian-`copyright` |
 |---|---|---|---|---|

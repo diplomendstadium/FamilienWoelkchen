@@ -73,6 +73,8 @@ func dienstVon(ident string) string {
 		return "mariadb"
 	case "etherpad":
 		return "etherpad"
+	case "tor":
+		return "tor"
 	}
 	return "system"
 }

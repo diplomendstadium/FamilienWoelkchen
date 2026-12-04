@@ -39,6 +39,15 @@
 <p class="leise klein">Die IP-Adressen sind nötig, damit der Name des Resolvers nie unverschlüsselt aufgelöst wird; das Zertifikat wird trotzdem für den Namen geprüft. Ohne IPv6 am Server werden nur die IPv4-Adressen verwendet.</p>
 <form method="post" action="/dns"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="resolver_standard"><button class="zweit" type="submit">Standardresolver wiederherstellen</button></form>
 
+<h2 id="tor">Tor-Pfad</h2>
+{{with .Tor}}<div class="karte">
+{{if not .Gewaehlt}}<p><span class="zustand warn">Tor-Modus abgewählt.</span> Geräte im Tor-Modus sind gesperrt. Die Wahl ändert der Adminbereich.</p>
+{{else if not .Geprueft}}<p><span class="zustand warn">noch nicht geprüft</span> Tor baut seine Verbindungen auf; die erste Prüfung folgt in wenigen Minuten.</p>
+{{else if .Erreichbar}}<p><span class="zustand gut">erreichbar</span> · letzte Prüfung {{.Check}} · letzte Antwort {{.Antwort}}</p>
+{{else}}<p><span class="zustand schlecht">nicht erreichbar seit {{.Ausfall}}</span> · letzte Prüfung {{.Check}}. Geräte im Tor-Modus können so lange keine Namen auflösen; normale Geräte sind nicht betroffen.</p>{{end}}
+<p class="leise klein">DNS-Anfragen von Geräten im Tor-Modus beantwortet ein eigener Teil dieses Filters mit denselben Sperrlisten, aber eigenem Zwischenspeicher. Er fragt ausschließlich über Tor, nie über die Resolver oben, und weicht bei einem Ausfall nicht aus. Über Tor lassen sich nur Adressen (A, AAAA) und Rückwärtsnamen auflösen; andere Abfragen beantwortet er mit einem Fehler.</p>
+</div>{{end}}
+
 {{if .FilterAktiv}}<h2>Sperrlisten</h2>
 <p class="leise">Jede Liste wird täglich gegen 3 Uhr neu geladen. Ein leerer, kaputter oder stark geschrumpfter Download ersetzt nie die letzte gültige Fassung; Fehler und Alter stehen bei der Liste.</p>
 {{range .Listen}}<div class="karte">

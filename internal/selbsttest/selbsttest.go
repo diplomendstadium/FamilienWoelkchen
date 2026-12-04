@@ -114,6 +114,7 @@ func Ausfuehren(ctx context.Context, fp Fortschritt) (Ergebnis, error) {
 	r.etherpadPruefen(ctx)
 	r.vpnPruefen(ctx)
 	r.dnsPruefen(ctx)
+	r.torPruefen(ctx)
 	r.zertifikate(ctx)
 	r.firewall(ctx)
 	r.ssh(ctx)
@@ -360,7 +361,8 @@ func (r *runner) firewall(ctx context.Context) {
 	for _, want := range []string{"hook input priority filter; policy drop;", "hook forward priority filter; policy drop;", "tcp dport 443 accept",
 		fmt.Sprintf("tcp dport %d accept", r.st.Inputs.SSHPort), fmt.Sprintf("udp dport %d accept", vpn.Port),
 		`iifname "` + vpn.Schnittstelle + `" jump vpn_ein`, `iifname "` + vpn.Schnittstelle + `" jump vpn_aus`,
-		"set " + vpn.NftSet4, "set " + vpn.NftSet6} {
+		"set " + vpn.NftSet4, "set " + vpn.NftSet6, "set " + vpn.NftTor4, "set " + vpn.NftTor6,
+		"ip saddr @" + vpn.NftTor4 + " jump tor_ein", "ip saddr @" + vpn.NftTor4 + " jump tor_aus", "chain tor_aus"} {
 		if !strings.Contains(s, want) {
 			fehlt = append(fehlt, want)
 		}

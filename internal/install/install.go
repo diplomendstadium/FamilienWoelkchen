@@ -38,6 +38,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/releaseverify"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sshsig"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/tor"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/version"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/verwaltung"
 )
@@ -257,7 +258,14 @@ func (in *installer) resolveInputs() int {
 			return ExitUsage
 		}
 		o.NoDNSFilter = o.NoDNSFilter || !si.DNSFilter
-		o.NoTor = o.NoTor || !si.Tor
+		// Nach der Erstinstallation wird Tor im Adminbereich gewählt oder
+		// abgewählt (SPEC.md 3.3.1); eine Wiederholung übernimmt diese Wahl.
+		torAktuell := TorWahlAktuell(si.Tor)
+		if o.NoTor && torAktuell {
+			fmt.Fprintln(in.out, "Der Tor-Modus wird im Adminbereich auf der Übersicht abgewählt, nicht über --ohne-tor.")
+			return ExitUsage
+		}
+		o.NoTor = !torAktuell
 		if o.ReleaseDir == "" && s.Version != "" {
 			o.ReleaseDir = filepath.Join(ReleasesDir, s.Version)
 		}
@@ -712,6 +720,11 @@ func installedPackages(ctx context.Context) map[string]bool {
 }
 
 func (in *installer) stepPackages(ctx context.Context) error {
+	// Debians eigene Tor-Instanz (mit SOCKS-Port) darf nie laufen; maskiert,
+	// bevor das Paket sie bei Installation oder Update starten kann.
+	if err := in.run(ctx, "systemctl", append([]string{"mask"}, strings.Fields(tor.DebianUnits)...)...); err != nil {
+		return err
+	}
 	before := installedPackages(ctx)
 	missing := false
 	for _, p := range basePackages {
@@ -1057,10 +1070,14 @@ func (in *installer) stepAccounts(ctx context.Context) error {
 
 // --- Schritt 8: Broker ---------------------------------------------------
 
+// brokerSchreibpfade sind die ReadWritePaths aus broker.service. Sie müssen
+// vor dem Start des Brokers bestehen, sonst bleiben sie in seinem Namensraum
+// bis zum nächsten Neustart schreibgeschützt (ein „-“-Pfad, der beim Start
+// fehlt, wird übersprungen).
+var brokerSchreibpfade = []string{nextcloud.SperreDir, nextcloud.StateDir, etherpad.StateDir, tor.WahlDir}
+
 func (in *installer) stepBroker(ctx context.Context) error {
-	// Schreibbare Pfade des Brokers müssen vor seinem Start bestehen, sonst
-	// bleiben sie in seinem Namensraum schreibgeschützt (broker.service).
-	for _, d := range []string{nextcloud.SperreDir, nextcloud.StateDir, etherpad.StateDir} {
+	for _, d := range brokerSchreibpfade {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			return err
 		}

@@ -55,6 +55,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /etherpad/aktion", s.etherpadAktion)
 	m.HandleFunc("POST /etherpad/abwaehlen", s.etherpadAbwaehlen)
 	m.HandleFunc("POST /dns-filter", s.dnsFilterWaehlen)
+	m.HandleFunc("POST /tor", s.torWaehlen)
 	m.HandleFunc("POST /sicherung/schluessel", s.sicherungSchluessel)
 	m.HandleFunc("POST /sicherung/empfaenger", s.sicherungEmpfaenger)
 	m.HandleFunc("POST /sicherung/erstellen", s.sicherungErstellen)

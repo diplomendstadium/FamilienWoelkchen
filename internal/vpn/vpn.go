@@ -46,6 +46,16 @@ const (
 	// Geräte mit Ausnahme von den Torrent-Protokollregeln.
 	NftFrei4 = "vpn_torrent_frei4"
 	NftFrei6 = "vpn_torrent_frei6"
+	// Geräte im Tor-Modus (SPEC.md 14). Die Sets sind zu vpn_peer4/6
+	// disjunkt: Eine Adresse in keinem Set wird nie weitergeleitet.
+	NftTor4 = "vpn_tor4"
+	NftTor6 = "vpn_tor6"
+)
+
+// Modi eines Geräts (SPEC.md 12.1, 14).
+const (
+	ModusNormal = "normal"
+	ModusTor    = "tor"
 )
 
 // Netz4 ist das interne IPv4-Netz der Geräte; der Server hat .1. Es liegt

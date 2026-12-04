@@ -119,3 +119,49 @@ func TestDNSFilterWahl(t *testing.T) {
 		t.Errorf("ungültige Wahl: %d", w.Code)
 	}
 }
+
+// Tor-Modus (SPEC.md 3.3.1): Abwählen nur mit Häkchen und frischer
+// Bestätigung, Wiederwählen ohne; Zustand von Client und Pfad sichtbar.
+func TestTorWahl(t *testing.T) {
+	u := neueUmgebung(t, "admin")
+	c := u.client()
+	seed, _ := c.einrichten(neuPW)
+	u.uhr.add(6 * time.Minute)
+	u.br.daten = map[string]any{"tor.status": map[string]any{"gewaehlt": true, "dienst": "active", "pfad": map[string]any{"erreichbar": true, "geprueft": true}}}
+	b := c.do("GET", "/", nil).Body.String()
+	for _, want := range []string{"<h2>Tor-Modus</h2>", "Tor-Modus abwählen", "Tor-Pfad: <span class=\"zustand gut\">erreichbar"} {
+		if !strings.Contains(b, want) {
+			t.Errorf("Übersicht ohne %q", want)
+		}
+	}
+	gesendet := func() int {
+		n := 0
+		for _, op := range u.br.ops {
+			if op == "tor.waehlen" {
+				n++
+			}
+		}
+		return n
+	}
+	wantRedirect(t, c.post("/tor", "aktiv", "nein"), "/")
+	wantRedirect(t, c.post("/tor", "aktiv", "nein", "verstanden", "ja"), "/bestaetigen")
+	if gesendet() != 0 {
+		t.Fatal("ohne Bestätigung abgewählt")
+	}
+	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/konto")
+	wantRedirect(t, c.post("/tor", "aktiv", "nein", "verstanden", "ja"), "/")
+	if gesendet() != 1 || u.br.args[len(u.br.args)-1].(map[string]bool)["aktiv"] {
+		t.Fatal("Abwahl nicht gesendet", u.br.args)
+	}
+	u.br.daten["tor.status"] = map[string]any{"gewaehlt": false, "dienst": "inactive"}
+	if b := c.do("GET", "/", nil).Body.String(); !strings.Contains(b, "Tor-Modus wieder wählen") || !strings.Contains(b, "nie auf direkten Verkehr") {
+		t.Error("Wiederwahl fehlt")
+	}
+	wantRedirect(t, c.post("/tor", "aktiv", "ja"), "/")
+	if gesendet() != 2 || !u.br.args[len(u.br.args)-1].(map[string]bool)["aktiv"] {
+		t.Fatal("Wiederwahl nicht gesendet")
+	}
+	if w := c.post("/tor", "aktiv", "vielleicht"); w.Code != 400 {
+		t.Errorf("ungültige Wahl: %d", w.Code)
+	}
+}

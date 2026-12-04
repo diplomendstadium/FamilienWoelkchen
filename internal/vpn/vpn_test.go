@@ -3,6 +3,7 @@ package vpn
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/netip"
 	"path/filepath"
@@ -16,12 +17,15 @@ import (
 
 // fakeSys bildet Schnittstelle, Sets und Verbindungsverfolgung nach.
 type fakeSys struct {
-	peers    map[string]PeerZaehler
-	v4, v6   []netip.Addr
-	frei4    []netip.Addr
-	getrennt []netip.Addr
-	log      []string
-	neu      bool
+	peers       map[string]PeerZaehler
+	v4, v6      []netip.Addr
+	frei4       []netip.Addr
+	tor4        []netip.Addr
+	tor6        []netip.Addr
+	lesenFehler error
+	getrennt    []netip.Addr
+	log         []string
+	neu         bool
 }
 
 func (f *fakeSys) SchnittstelleSichern(context.Context, netip.Prefix) (bool, error) {
@@ -63,8 +67,12 @@ func (f *fakeSys) PeerEntfernen(_ context.Context, pub string) error {
 }
 func (f *fakeSys) SetsSetzen(_ context.Context, s Sets) error {
 	f.v4, f.v6, f.frei4 = s.V4, s.V6, s.Frei4
+	f.tor4, f.tor6 = s.Tor4, s.Tor6
 	f.log = append(f.log, "sets")
 	return nil
+}
+func (f *fakeSys) SetsLesen(context.Context) (Sets, error) {
+	return Sets{V4: f.v4, V6: f.v6, Frei4: f.frei4, Tor4: f.tor4, Tor6: f.tor6}, f.lesenFehler
 }
 func (f *fakeSys) VerbindungenTrennen(_ context.Context, a []netip.Addr) error {
 	f.getrennt = append(f.getrennt, a...)
@@ -423,8 +431,155 @@ func TestSetsText(t *testing.T) {
 	s := SetsText(Sets{V4: []netip.Addr{netip.MustParseAddr("10.218.0.2")}, Frei6: []netip.Addr{netip.MustParseAddr("fd00::2")}})
 	want := "flush set inet familienwoelkchen vpn_peer4\nflush set inet familienwoelkchen vpn_peer6\n" +
 		"flush set inet familienwoelkchen vpn_torrent_frei4\nflush set inet familienwoelkchen vpn_torrent_frei6\n" +
+		"flush set inet familienwoelkchen vpn_tor4\nflush set inet familienwoelkchen vpn_tor6\n" +
 		"add element inet familienwoelkchen vpn_peer4 { 10.218.0.2 }\nadd element inet familienwoelkchen vpn_torrent_frei6 { fd00::2 }\n"
 	if s != want {
 		t.Fatalf("%q", s)
 	}
+}
+
+func TestParseSetJSON(t *testing.T) {
+	leer := `{"nftables": [{"metainfo": {"version": "1.1.3"}}, {"set": {"family": "inet", "name": "vpn_tor4", "table": "familienwoelkchen", "type": "ipv4_addr", "handle": 4}}]}`
+	if a, err := ParseSetJSON([]byte(leer)); err != nil || len(a) != 0 {
+		t.Fatal(a, err)
+	}
+	voll := `{"nftables": [{"metainfo": {}}, {"set": {"name": "vpn_peer6", "elem": ["fd12::2", "fd12::3"]}}]}`
+	if a, err := ParseSetJSON([]byte(voll)); err != nil || len(a) != 2 || a[1].String() != "fd12::3" {
+		t.Fatal(a, err)
+	}
+	if _, err := ParseSetJSON([]byte(`{"nftables": [{"set": {"elem": [{"prefix": {}}]}}]}`)); err == nil {
+		t.Fatal("unerwartetes Element angenommen")
+	}
+}
+
+// Moduswechsel (SPEC.md 14): sperren, trennen, nachweisen, prüfen, freigeben.
+func TestUmschaltenTor(t *testing.T) {
+	d, fs, _ := testDienst(t)
+	ctx := context.Background()
+	gewaehlt, torOK := true, true
+	var pruefungen int
+	d.TorGewaehlt = func() bool { return gewaehlt }
+	d.TorPruefen = func(context.Context) error {
+		pruefungen++
+		// Beim Prüfen ist das Gerät in keinem Set.
+		if len(fs.v4)+len(fs.tor4) != 1 {
+			t.Errorf("während der Prüfung: v4=%v tor4=%v", fs.v4, fs.tor4)
+		}
+		if !torOK {
+			return fmt.Errorf("Tor antwortet nicht")
+		}
+		return nil
+	}
+	a, _ := d.S.Anlegen(ctx, "Normal", neuerPub(t), 0)
+	b, _ := d.S.Anlegen(ctx, "Kind", neuerPub(t), 0)
+	if err := d.Abgleichen(ctx); err != nil {
+		t.Fatal(err)
+	}
+	b4 := Adresse4(b.Index)
+	if len(fs.v4) != 2 || len(fs.tor4) != 0 {
+		t.Fatalf("v4=%v tor4=%v", fs.v4, fs.tor4)
+	}
+	fs.getrennt, fs.log = nil, nil
+	g, err := d.Umschalten(ctx, b.ID, ModusTor)
+	if err != nil || g.Modus != ModusTor {
+		t.Fatal(g, err)
+	}
+	if len(fs.tor4) != 1 || fs.tor4[0] != b4 || len(fs.v4) != 1 || fs.v4[0] != Adresse4(a.Index) {
+		t.Fatalf("nach Umschalten v4=%v tor4=%v", fs.v4, fs.tor4)
+	}
+	if pruefungen != 1 || !enthaelt(fs.getrennt, b4) || enthaelt(fs.getrennt, Adresse4(a.Index)) {
+		t.Fatalf("Prüfungen %d, getrennt %v", pruefungen, fs.getrennt)
+	}
+	if d.S.UmschaltungOffen(ctx, b.ID) {
+		t.Fatal("Umschaltung bleibt offen")
+	}
+
+	// Fehlgeschlagene Prüfung: Das Gerät bleibt gesperrt, auch über weitere Abgleiche.
+	if _, err := d.Umschalten(ctx, b.ID, ModusNormal); err != nil {
+		t.Fatal(err)
+	}
+	torOK = false
+	if _, err := d.Umschalten(ctx, b.ID, ModusTor); !errors.Is(err, ErrUmschaltung) {
+		t.Fatal(err)
+	}
+	d.Abgleichen(ctx)
+	if enthaelt(fs.v4, b4) || enthaelt(fs.tor4, b4) || !d.S.UmschaltungOffen(ctx, b.ID) {
+		t.Fatalf("nach Fehler v4=%v tor4=%v", fs.v4, fs.tor4)
+	}
+	if v := d.ansicht(mustGeraet(t, d, b.ID), nil); !v.UmschaltungOffen {
+		t.Fatal("Ansicht zeigt die offene Umschaltung nicht")
+	}
+	torOK = true
+	if _, err := d.Umschalten(ctx, b.ID, ModusTor); err != nil {
+		t.Fatal(err)
+	}
+	if !enthaelt(fs.tor4, b4) {
+		t.Fatal("erneuter Versuch gibt nicht frei")
+	}
+
+	// Abgewählter Tor-Modus: Tor-Gerät gesperrt, nie normal; Umstellen auf tor abgelehnt.
+	gewaehlt = false
+	fs.getrennt = nil
+	d.Abgleichen(ctx)
+	if enthaelt(fs.v4, b4) || enthaelt(fs.tor4, b4) || !enthaelt(fs.getrennt, b4) {
+		t.Fatalf("abgewählt: v4=%v tor4=%v getrennt=%v", fs.v4, fs.tor4, fs.getrennt)
+	}
+	if !d.ansicht(mustGeraet(t, d, b.ID), nil).TorGesperrt {
+		t.Fatal("Ansicht zeigt die Sperre nicht")
+	}
+	if _, err := d.Umschalten(ctx, a.ID, ModusTor); !errors.Is(err, ErrTorAbgewaehlt) {
+		t.Fatal(err)
+	}
+	// Ein erneuter Abgleich trennt nichts mehr (keine Wiederholung bei jedem Takt).
+	fs.getrennt = nil
+	d.Abgleichen(ctx)
+	if len(fs.getrennt) != 0 {
+		t.Fatal(fs.getrennt)
+	}
+	gewaehlt = true
+	d.Abgleichen(ctx)
+	if !enthaelt(fs.tor4, b4) {
+		t.Fatal("Wiederwahl gibt nicht frei")
+	}
+
+	// Rücklesen widerspricht der Sperre: Umschaltung bricht ab, Gerät bleibt gesperrt.
+	fs.lesenFehler = fmt.Errorf("nft nicht lesbar")
+	if _, err := d.Umschalten(ctx, b.ID, ModusNormal); !errors.Is(err, ErrUmschaltung) {
+		t.Fatal(err)
+	}
+	if enthaelt(fs.v4, b4) || enthaelt(fs.tor4, b4) {
+		t.Fatal("trotz Fehler freigegeben")
+	}
+}
+
+// Ein Regelreload leert die Sets im Kernel; der Abgleich füllt sie wieder,
+// ohne die Verbindungen normaler Geräte zu trennen.
+func TestAbgleichNachReload(t *testing.T) {
+	d, fs, _ := testDienst(t)
+	ctx := context.Background()
+	d.TorGewaehlt = func() bool { return true }
+	a, _ := d.S.Anlegen(ctx, "A", neuerPub(t), 0)
+	d.Abgleichen(ctx)
+	fs.v4, fs.v6, fs.getrennt = nil, nil, nil
+	d.Abgleichen(ctx)
+	if !enthaelt(fs.v4, Adresse4(a.Index)) || len(fs.getrennt) != 0 {
+		t.Fatal(fs.v4, fs.getrennt)
+	}
+}
+
+func enthaelt(l []netip.Addr, a netip.Addr) bool {
+	for _, x := range l {
+		if x == a {
+			return true
+		}
+	}
+	return false
+}
+
+func mustGeraet(t *testing.T, d *Dienst, id string) Geraet {
+	g, err := d.S.Geraet(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return g
 }

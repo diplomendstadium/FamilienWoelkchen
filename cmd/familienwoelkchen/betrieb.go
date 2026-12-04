@@ -475,11 +475,11 @@ func protokollCmd(stderr io.Writer) int {
 func diagnoseCmd(args []string, stdout, stderr io.Writer) int {
 	if len(args) != 1 {
 		fmt.Fprintln(stderr, "Aufruf: sudo familienwoelkchen diagnose DIENST")
-		fmt.Fprintln(stderr, "Dienste: caddy, unbound, chrony, ssh, familienwoelkchen, system")
+		fmt.Fprintln(stderr, "Dienste: caddy, unbound, chrony, ssh, nextcloud, mariadb, etherpad, tor, familienwoelkchen, system")
 		return 2
 	}
 	if _, ok := ereignis.DiagnoseDienste[args[0]]; !ok {
-		fmt.Fprintln(stderr, "Unbekannter Dienst. Möglich: caddy, unbound, chrony, ssh, familienwoelkchen, system")
+		fmt.Fprintln(stderr, "Unbekannter Dienst. Möglich: caddy, unbound, chrony, ssh, nextcloud, mariadb, etherpad, tor, familienwoelkchen, system")
 		return 2
 	}
 	if os.Geteuid() != 0 {

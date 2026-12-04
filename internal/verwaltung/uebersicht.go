@@ -24,6 +24,7 @@ var unitNamen = []struct{ unit, name string }{
 	{"familienwoelkchen-protokoll.service", "Vorangestellte Protokollauswertung"},
 	{"familienwoelkchen-vpn.service", "VPN-Tunnel (WireGuard-Adapter)"},
 	{"familienwoelkchen-dns.service", "DNS-Filter"},
+	{"familienwoelkchen-tor.service", "Tor-Client"},
 }
 
 type dienstZeile struct{ Name, Zustand, Klasse string }
@@ -45,6 +46,8 @@ type uebersichtDaten struct {
 	Betrieb        *betriebDaten
 	// DNS ist die Wahl der Sperrlisten (SPEC.md 3.3.1); nil ohne Broker.
 	DNS *dnsWahl
+	// Tor ist die Wahl des Tor-Modus (SPEC.md 3.3.1); nil ohne Broker.
+	Tor *torWahl
 
 	roheDienste    map[string]string
 	rohePhase      string
@@ -103,6 +106,7 @@ func (s *Server) uebersicht(ctx context.Context) uebersichtDaten {
 	if decode("dns.status", &dns) {
 		u.DNS = &dnsWahl{Erreichbar: dns.Erreichbar, Aktiv: dns.FilterAktiv, Regeln: zahlText(int64(dns.Regeln))}
 	}
+	u.Tor = s.torKarte(ctx)
 	var inst struct{ Phase, Version string }
 	if decode("status.installation", &inst) {
 		u.rohePhase, u.Version = inst.Phase, inst.Version
