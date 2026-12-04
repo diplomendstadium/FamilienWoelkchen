@@ -25,6 +25,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/platte"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
@@ -55,6 +56,9 @@ func adapterListe(l *laufzeit) ([]sicherung.Adapter, []string) {
 	if dnsfilter.Installiert() {
 		a = append(a, dnsfilter.Adapter{})
 	}
+	if mail.Installiert() {
+		a = append(a, mailAdapter())
+	}
 	switch {
 	case !nextcloud.Installiert():
 	case betriebdb.Einstellung(context.Background(), l.db, sicherung.SchluesselNextcloud, "an") == "an":
@@ -68,7 +72,17 @@ func adapterListe(l *laufzeit) ([]sicherung.Adapter, []string) {
 // adapterAlle sind alle Komponenten, die diese Version wiederherstellen kann.
 func adapterAlle(l *laufzeit) []sicherung.Adapter {
 	return []sicherung.Adapter{sicherung.Betrieb{DB: l.db}, nextcloud.Adapter{}, etherpad.Adapter{},
-		vpn.Adapter{ULAUebernehmen: ulaUebernehmen}, dnsfilter.Adapter{}}
+		vpn.Adapter{ULAUebernehmen: ulaUebernehmen}, dnsfilter.Adapter{}, mailAdapter()}
+}
+
+// mailAdapter prüft bei der Wiederherstellung die Hauptdomain der
+// Installation: Postfachnamen und DKIM gehören zu ihr.
+func mailAdapter() mail.SicherungAdapter {
+	a := mail.SicherungAdapter{}
+	if st, err := install.LoadState(); err == nil && st != nil {
+		a.Haupt = st.Inputs.Domain
+	}
+	return a
 }
 
 // netzUebernommen meldet, dass die Wiederherstellung das Gerätenetz der

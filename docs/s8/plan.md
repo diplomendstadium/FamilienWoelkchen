@@ -238,6 +238,27 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
   Anmeldung danach abgelehnt und Adresse verworfen, Verzeichnisse nach 1,6 s (50: 18,5 s)
   gelöscht; nach „Aliase entfernen“ wieder Catchall; Ereignisse ohne Adressen;
   Selbsttest 0 Probleme.
+- **P6 Betrieb: umgesetzt, Nachweis auf dem Testserver folgt** (Testbuild v0.12).
+  Sicherungsadapter `mail` (Schema 1): `mail.db` als konsistente SQLite-Kopie ohne
+  Port-25-Nachweis, Prüfadressen, Versandzähler und abgelaufene Zuordnungen,
+  `postfaecher.tar` (Dovecot währenddessen angehalten; nur Verzeichnisse und reguläre
+  Dateien unter `<Postfach-ID>/`), `stand.json` mit Zeitpunkt und Hauptdomain. Die
+  Prüfung lehnt fremde Hauptdomain, absolute Pfade, `..` und Links ab. Die
+  Wiederherstellung entpackt neben das alte Verzeichnis, setzt den Besitz, hält
+  Maildienst und Dovecot an, ersetzt Datenbank und Postfächer und startet beide.
+  Blöcke, die seit der Sicherung abgelaufen sind, kommen ohne Postfächer und mit
+  gesperrten Adressen zurück. Danach gilt ein Prüfzustand: keine Annahme von außen
+  (450) und kein Versand (451), bis der Verwalter in der Mailoberfläche mit frischer
+  Bestätigung freigibt; der Selbsttest weist darauf hin. Kleine Sicherungen enthalten
+  Mail, sobald der Mailserver eingerichtet ist; über 256 MiB scheitert die kleine
+  Sicherung mit `SICHERUNG_ZU_GROSS` (siehe V-S8-2).
+  Plattenstufen: Ab D3 lehnen beide Milter neue Mail mit 452 ab („Speicherplatz“), ab D4
+  hält der Broker Postfix, Dovecot und den Maildienst an und startet sie beim Verlassen
+  von D4 wieder; absichtlich angehaltene Dienste zählen nicht als Ausfall. Die
+  Dienstüberwachung kennt `postfix`, `dovecot` und `maild`.
+  Selbsttest: Bestand (Domains, Postfächer, Blöcke), DNS-Prüfung je Domain mit Alter,
+  Port-25-Nachweis, Prüfzustand. Lückenabgleich: Go-Abhängigkeiten des Mailteils sind
+  über die SBOM erfasst; Debian-Pakete bleiben nach SPEC.md ausgenommen.
 
 ## Vorschläge (brauchen Zustimmung)
 
@@ -255,9 +276,21 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
   eingetragen, Vorprüfung und Installer angepasst (IPv6 nur Anzeige). Postfix erhält
   `smtp_address_preference = ipv4` mit P1.
 
+- **V-S8-2 Mail in kleinen Sicherungen (SPEC.md 17.3).** Postfächer wachsen schnell
+  über 256 MiB; dann scheitert jede kleine Sicherung, auch die der übrigen Dienste.
+  **A** Mail ist wie Nextcloud einzeln abwählbar (Standard „aufnehmen“); abgewählt steht
+  sie im Manifest als ausgeschlossen, und die Oberfläche zeigt das beim Erstellen.
+  **B** Mail bleibt immer enthalten; ist sie zu groß, bleibt nur der Direktstream.
+  **C** Kleine Sicherungen enthalten nur die Maildatenbank (Domains, Aliase, Zugänge),
+  nie die Postfächer; als unvollständige Mailsicherung gekennzeichnet.
+  **Empfehlung: A** (gleiche Bedienung wie Nextcloud, keine stille Teilsicherung).
+
 ## Offene Punkte
 
 1. Anmeldung an Admin-, Mail- und VPN-Oberfläche im Browser durch den Herausgeber
    bestätigen (B-S8-5).
 2. DNSSEC der Testdomain nach Aktivierung beim Registrar nachprüfen.
 3. P1 bis P7.
+4. Ab Plattenstufe D3 sperren die Milter nur neue Mail; Schreiben über IMAP (Ablegen,
+   Verschieben von Entwürfen) bleibt bis D4 möglich. Reicht das, oder soll Dovecot ab D3
+   per Kontingent nur noch Löschen erlauben?

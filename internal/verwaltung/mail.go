@@ -106,6 +106,8 @@ func (s *Server) mailStart(w http.ResponseWriter, r *http.Request, ss *Sitzung) 
 		Zugesagt    string
 		Frei        string
 		P25         port25Zeile
+		// PruefungSicherung ist das Datum der wiederhergestellten Sicherung.
+		PruefungSicherung string
 	}{}
 	if err := s.lokal(r.Context(), mail.Socket, "uebersicht", nil, &u); err != nil {
 		d.Fehler = fachText(err, mailNichtErreichbar)
@@ -126,6 +128,9 @@ func (s *Server) mailStart(w http.ResponseWriter, r *http.Request, ss *Sitzung) 
 	}
 	d.Zugesagt, d.Frei = mbText(u.Kontingente), mbText(u.Frei)
 	d.P25 = port25Anzeige(u.Port25Info, s.cfg.Now())
+	if u.Pruefung != nil {
+		d.PruefungSicherung = tagText(u.Pruefung.Sicherung)
+	}
 	s.render(w, http.StatusOK, "mail", "Mail", ss, "", d)
 }
 
@@ -170,6 +175,31 @@ func (s *Server) mailPort25(w http.ResponseWriter, r *http.Request) {
 		}
 	default:
 		ss.Hinweis = "Unbekannte Aktion."
+	}
+	redirect(w, r, "/")
+}
+
+// mailPruefungBeenden gibt den wiederhergestellten Bestand frei (SPEC.md
+// 17.5: bewusste Bestätigung mit starker Authentifizierung).
+func (s *Server) mailPruefungBeenden(w http.ResponseWriter, r *http.Request) {
+	ss, f, ok := s.mailPost(w, r, "verstanden")
+	if !ok {
+		return
+	}
+	if f["verstanden"] != "ja" {
+		ss.Hinweis = "Bitte bestätigen, dass du den Bestand geprüft hast."
+		redirect(w, r, "/")
+		return
+	}
+	if !s.frisch(ss) {
+		ss.Hinweis = "Bitte zuerst mit Passwort und Code bestätigen; danach „Mail freigeben“ erneut auslösen."
+		redirect(w, r, "/bestaetigen")
+		return
+	}
+	if err := s.lokal(r.Context(), mail.Socket, "pruefung.beenden", nil, nil); err != nil {
+		ss.Hinweis = "Nicht freigegeben: " + fachText(err, mailNichtErreichbar)
+	} else {
+		ss.Hinweis = "Mail ist freigegeben. Sobald Port 25 nachgewiesen ist und die DNS-Einträge passen, nimmt der Server wieder Mails an."
 	}
 	redirect(w, r, "/")
 }

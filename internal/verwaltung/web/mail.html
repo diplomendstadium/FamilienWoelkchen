@@ -1,5 +1,14 @@
 {{define "inhalt"}}<h1>Mail</h1>
 {{with .Daten}}{{if .Fehler}}<p class="meldung warnung">{{.Fehler}}</p>{{else}}
+{{with .U.Pruefung}}<div class="karte hinweis-karte" role="region" aria-label="Prüfzustand">
+<h2>Wiederhergestellt: Mail noch nicht freigegeben</h2>
+<p>Der Mailbestand stammt aus einer Sicherung vom {{$.Daten.PruefungSicherung}}. Bis zur Freigabe nimmt der Server keine Mails von außen an und versendet keine; Abruf per IMAP funktioniert.</p>
+<p>Prüfe vorher Domains, Aliase, Postfächer und Testadressen. Nach einem Sicherheitsvorfall die Zugangsdaten der Postfächer neu erzeugen: Eine Sicherung kann alte Zugänge zurückbringen. Den Port-25-Nachweis musst du auf diesem Server neu erbringen.</p>
+<form method="post" action="/pruefung">
+<input type="hidden" name="csrf" value="{{$.CSRF}}">
+<p><label><input type="checkbox" name="verstanden" value="ja" required> Ich habe den Bestand geprüft.</label></p>
+<p><button type="submit">Mail freigeben</button> <span class="leise klein">Verlangt eine frische Bestätigung mit Passwort und Code.</span></p>
+</form></div>{{end}}
 {{if .U.PlatteD4}}<p class="meldung warnung">Die Festplatte ist fast voll: Bis Platz frei ist, lassen sich keine Domains, Aliase oder Postfächer anlegen. Bestehende Postfächer empfangen weiter, solange ihr Kontingent reicht.</p>{{end}}
 <div class="karte{{if not .U.Port25}} hinweis-karte{{end}}" role="region" aria-label="Port 25">
 {{if .U.Port25}}<h2>Port 25 nachgewiesen</h2>

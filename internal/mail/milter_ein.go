@@ -200,8 +200,8 @@ func (m *MilterEin) MailFrom(from string, _ *milter.Modifier) (milter.Response, 
 	if m.v == nil {
 		return einFehler, nil
 	}
-	if m.u.Voll != nil && m.u.Voll() {
-		return warteschlangeVoll, nil
+	if a := m.u.annahmeGesperrt(); a != nil {
+		return a, nil
 	}
 	if m.zen == "" {
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)

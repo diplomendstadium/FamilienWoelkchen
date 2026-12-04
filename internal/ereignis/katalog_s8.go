@@ -50,6 +50,9 @@ var katalogS8 = map[string]Def{
 
 func init() {
 	DiagnoseDienste["mail"] = "Mailserver (Postfix, Dovecot)"
+	DienstParams["postfix"] = "Mailannahme und -versand (Postfix)"
+	DienstParams["dovecot"] = "Postfächer (Dovecot)"
+	DienstParams["maild"] = "Maildienst (Domains, Aliase, Milter)"
 	for k, v := range katalogS8 {
 		Katalog[k] = v
 	}

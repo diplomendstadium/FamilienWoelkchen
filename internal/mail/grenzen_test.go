@@ -68,6 +68,19 @@ func TestGrenzen(t *testing.T) {
 		t.Error("Sperre nicht aufgehoben")
 	}
 
+	// Plattenstufe D3: ebenfalls 452, mit eigenem Text.
+	eng := true
+	u.PlatteEng = func() bool { return eng }
+	e = senden(t, m.sitzung(u.NeuerMilterEin, milter.OptAddHeader|milter.OptChangeHeader), "198.51.100.7", testMail{from: "a@extern.test", rcpt: []string{"x@example.org"}})
+	if e.stufe != "mail" || e.code() != 452 || !strings.Contains(e.act.SMTPText, "Speicherplatz") {
+		t.Errorf("Empfang bei D3: %s %d %q", e.stufe, e.code(), e.act.SMTPText)
+	}
+	e = senden(t, m.sitzung(u.NeuerMilterAus, milter.OptAddHeader|milter.OptChangeHeader), "198.51.100.7", testMail{login: "sammelpostfach@mail.example.org", from: "x@example.org"})
+	if e.stufe != "mail" || e.code() != 452 {
+		t.Errorf("Versand bei D3: %s %d", e.stufe, e.code())
+	}
+	eng = false
+
 	// Gedrosselt: dasselbe Ereignis nicht sofort erneut.
 	mu.Lock()
 	n := len(gemeldet)

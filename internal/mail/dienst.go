@@ -54,6 +54,8 @@ type Dienst struct {
 	Frei func() (int64, error)
 	// PlatteKritisch meldet D4: keine neuen Aliase, Postfächer oder Domains.
 	PlatteKritisch func() bool
+	// PlatteEng meldet D3 oder schlechter: keine neuen Mails.
+	PlatteEng func() bool
 	// Gruss ist der Verbindungstest des Port-25-Nachweises.
 	Gruss SMTPGruss
 	// LMTP ist Dovecots Socket für Benachrichtigungen (Tests ersetzen ihn).
@@ -85,6 +87,9 @@ func (d *Dienst) standard() {
 	}
 	if d.PlatteKritisch == nil {
 		d.PlatteKritisch = func() bool { return false }
+	}
+	if d.PlatteEng == nil {
+		d.PlatteEng = func() bool { return false }
 	}
 	if d.Frei == nil {
 		d.Frei = func() (int64, error) {
@@ -151,6 +156,7 @@ func (d *Dienst) Milter() *MilterUmgebung {
 		EigeneIPs: []string{d.K.IPv4, d.K.IPv6},
 		Melden:    d.melden,
 		Voll:      d.voll.Load,
+		PlatteEng: d.PlatteEng,
 		Eingang: func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
@@ -379,10 +385,12 @@ func (d *Dienst) belegung(ctx context.Context, ps []PostfachAnsicht) {
 
 // Uebersicht ist die Startseite der Mailoberfläche.
 type Uebersicht struct {
-	Host        string             `json:"host"`
-	Haupt       string             `json:"haupt"`
-	Port25      bool               `json:"port25"`
-	Port25Info  Port25Status       `json:"port25_info"`
+	Host       string       `json:"host"`
+	Haupt      string       `json:"haupt"`
+	Port25     bool         `json:"port25"`
+	Port25Info Port25Status `json:"port25_info"`
+	// Pruefung ist der offene Prüfzustand nach einer Wiederherstellung.
+	Pruefung    *Pruefzustand      `json:"pruefung,omitempty"`
 	Domains     []DomainAnsicht    `json:"domains"`
 	Postfaecher []PostfachAnsicht  `json:"postfaecher"`
 	Bloecke     []TestblockAnsicht `json:"bloecke"`
@@ -794,6 +802,14 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			}
 			return d.S.Port25(ctx), nil
 		}),
+		// Freigabe nach einer Wiederherstellung (SPEC.md 17.5; die Oberfläche
+		// verlangt eine frische Bestätigung).
+		"pruefung.beenden": aendernd(func(ctx context.Context, raw json.RawMessage) (any, error) {
+			if err := strictjson.Decode(raw, 16, &struct{}{}); err != nil {
+				return nil, err
+			}
+			return nil, d.S.PruefungBeenden(ctx)
+		}),
 		"port25.pruefadresse": aendernd(func(ctx context.Context, raw json.RawMessage) (any, error) {
 			if err := strictjson.Decode(raw, 16, &struct{}{}); err != nil {
 				return nil, err
@@ -854,6 +870,7 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 func (d *Dienst) uebersicht(ctx context.Context) (Uebersicht, error) {
 	u := Uebersicht{Host: Hostname(d.K.Domain), Haupt: d.K.Domain, PlatteD4: d.PlatteKritisch()}
 	u.Port25Info = d.S.Port25(ctx)
+	u.Pruefung = d.S.Pruefung(ctx)
 	u.Port25 = u.Port25Info.Nachgewiesen
 	ds, err := d.S.Domains(ctx)
 	if err != nil {

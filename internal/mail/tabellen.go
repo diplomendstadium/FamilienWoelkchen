@@ -75,13 +75,16 @@ type Sicht struct {
 	// Port25 ist der Nachweis in beide Richtungen (P4); ohne ihn werden
 	// eingehende Mails an Aliase vorübergehend abgelehnt.
 	Port25 bool
+	// Pruefung: wiederhergestellter Bestand noch nicht freigegeben; keine
+	// Annahme von außen, kein Versand (SPEC.md 17.5).
+	Pruefung bool
 }
 
 // SichtLaden baut die Momentaufnahme aus dem Bestand.
 func (s *Store) SichtLaden(ctx context.Context) (*Sicht, error) {
 	v := &Sicht{Intern: s.Intern(), Sammel: s.SammelLogin(), Domains: map[string]DomainSicht{},
 		Aliase: map[string]AliasSicht{}, Postfaecher: map[string]PostfachSicht{}, DKIM: map[string]DKIMSicht{},
-		Port25: s.Einstellung(ctx, EinstellungPort25, "") == "ja", Jetzt: s.Now}
+		Port25: s.Einstellung(ctx, EinstellungPort25, "") == "ja", Jetzt: s.Now, Pruefung: s.Pruefung(ctx) != nil}
 	v.Pruefadresse, v.PruefBis = s.pruefadresse(ctx)
 	ds, err := s.Domains(ctx)
 	if err != nil {
@@ -247,7 +250,7 @@ func (v *Sicht) Extern(k string) Antwort {
 	if !ok {
 		return Gefunden("DUNNO")
 	}
-	if !d.DNSOK || !v.Port25 {
+	if !d.DNSOK || !v.Port25 || v.Pruefung {
 		return Gefunden(antwortNichtAktiv)
 	}
 	if !d.Annahme && !Reserviert[lokal] {

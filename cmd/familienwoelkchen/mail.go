@@ -75,6 +75,7 @@ func mailDienstCmd(stderr io.Writer) int {
 			return json.Unmarshal(b, aus)
 		},
 		PlatteKritisch: func() bool { return platte.LiesStufeDatei(platte.StufeDatei) >= platte.D4 },
+		PlatteEng:      func() bool { return platte.LiesStufeDatei(platte.StufeDatei) >= platte.D3 },
 		Logf:           log.Printf}
 	if err := d.Vorbereiten(ctx); err != nil {
 		fmt.Fprintln(stderr, err)

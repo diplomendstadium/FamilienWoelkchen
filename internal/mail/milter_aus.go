@@ -43,7 +43,10 @@ type MilterUmgebung struct {
 	Melden func(code string)
 	// Voll meldet das erschöpfte Warteschlangenbudget.
 	Voll func() bool
-	Logf func(format string, args ...any)
+	// PlatteEng meldet Plattenstufe D3 oder schlechter (SPEC.md 19.2): neue
+	// Mails vor der endgültigen Annahme vorübergehend zurückweisen.
+	PlatteEng func() bool
+	Logf      func(format string, args ...any)
 }
 
 func (u *MilterUmgebung) logf(f string, a ...any) {
@@ -75,6 +78,8 @@ var (
 	ausVoruebergehend = antwort(451, "4.3.0 Voruebergehender Fehler; spaeter erneut versuchen")
 	ausZuGross        = antwort(552, "5.3.4 Nachricht zu gross")
 	warteschlangeVoll = antwort(452, "4.3.1 Mailwarteschlange voll; spaeter erneut versuchen")
+	platteEng         = antwort(452, "4.3.1 Speicherplatz des Servers knapp; spaeter erneut versuchen")
+	ausPruefung       = antwort(451, "4.7.1 Mailbestand nach Wiederherstellung noch nicht freigegeben")
 )
 
 // signierteKoepfe sind die Kopfzeilen, die die DKIM-Signatur abdeckt, wenn
@@ -162,8 +167,8 @@ func (m *MilterAus) MailFrom(from string, mod *milter.Modifier) (milter.Response
 	if m.v == nil {
 		return ausVoruebergehend, nil
 	}
-	if m.u.Voll != nil && m.u.Voll() {
-		return warteschlangeVoll, nil
+	if a := m.u.annahmeGesperrt(); a != nil {
+		return a, nil
 	}
 	m.login = strings.ToLower(makro(mod, "auth_authen"))
 	p, ok := m.v.Postfaecher[m.login]
@@ -171,6 +176,9 @@ func (m *MilterAus) MailFrom(from string, mod *milter.Modifier) (milter.Response
 		return ausOhneAnmeldung, nil
 	}
 	m.postf = p
+	if m.v.Pruefung {
+		return ausPruefung, nil
+	}
 	a, ok := reineAdresse(from)
 	if !ok {
 		return ausAbsender, nil
@@ -426,5 +434,17 @@ func (m *MilterAus) Body(mod *milter.Modifier) (milter.Response, error) {
 
 func (m *MilterAus) Abort(*milter.Modifier) error {
 	m.zuruecksetzen()
+	return nil
+}
+
+// annahmeGesperrt liefert die vorübergehende Ablehnung bei voller
+// Warteschlange oder knapper Platte (nil: Annahme offen).
+func (u *MilterUmgebung) annahmeGesperrt() milter.Response {
+	switch {
+	case u.PlatteEng != nil && u.PlatteEng():
+		return platteEng
+	case u.Voll != nil && u.Voll():
+		return warteschlangeVoll
+	}
 	return nil
 }
