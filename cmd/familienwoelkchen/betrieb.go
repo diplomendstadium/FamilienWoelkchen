@@ -236,7 +236,7 @@ func ausfuehren(ctx context.Context, l *laufzeit, j job.Job) bool {
 
 func selbsttestAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (string, string, string) {
 	fp := &jobFortschritt{ctx: ctx, js: l.js, id: j.ID, n: len(job.Arten[j.Art].Schritte)}
-	erg, err := selbsttest.Ausfuehren(ctx, fp)
+	erg, err := selbsttest.Ausfuehren(ctx, fp, l.db)
 	if errors.Is(err, context.Canceled) && fp.Abbruch() {
 		return job.Cancelled, "", ""
 	}

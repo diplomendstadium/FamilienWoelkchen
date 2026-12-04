@@ -13,9 +13,14 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/componentframe"
 )
+
+// Frist ist die Zeit ohne erfolgreichen Debian-Updatelauf, nach der
+// Überwachung und Selbsttest ein Problem melden (SPEC.md 18.3).
+const Frist = 72 * time.Hour
 
 // Quelle ist eine in APT konfigurierte Paketquelle (aus „apt-cache policy“).
 type Quelle struct {

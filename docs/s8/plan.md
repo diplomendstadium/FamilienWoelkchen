@@ -54,6 +54,23 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
   Mit IPv6 ist die Regel daher nie erfüllbar, und Mail bliebe nach 15.1 dauerhaft inaktiv.
   Die Hilfe nennt zudem eine Anbietersperre als Ursache, obwohl die Ziele kein IPv6 haben.
   Siehe V-S8-1.
+- **Installation auf dem Testserver** (Testbuild v0.1, Stand S7 mit V-S8-1): Der erste Lauf
+  brach in Schritt 13 („Firewall und SSH“) ab, weil die Bestätigung aus einer zweiten
+  SSH-Verbindung ausblieb (Fehler im Steuerskript des Agenten, nicht im Produkt). Der
+  Installer nahm Firewall und SSH-Härtung nach 9 Minuten wie vorgesehen zurück. Die
+  Wiederholung setzte in 2 Minuten fort, ohne Schlüssel oder Daten zu überschreiben.
+  Danach: alle 20 Dienste aktiv, gültige Let's-Encrypt-Zertifikate für alle Namen, HSTS,
+  externer IPv6-Nachweis über `v6check`, Reverse-DNS in beiden Richtungen, von außen nur
+  SSH, HTTPS und WireGuard offen, Selbsttest 45 in Ordnung, 0 Probleme. Nextcloud erhielt
+  die Empfehlung von 16 GB.
+- **B-S8-2 Veraltete Texte.** Die Abschlussmeldung des Installers nannte „Stufe S4“ und
+  „Firewall: nur SSH und HTTPS offen“ (WireGuard fehlte). Behoben.
+- **B-S8-3 Selbsttest ohne Update- und Backupstatus.** SPEC.md 16.2 verlangt beide; der
+  Selbsttest meldete sie aus einem frühen Entwicklungsstand als „noch nicht enthalten“,
+  ebenso Tor, das seit S7 eine eigene Prüfung hat. Behoben: Der Selbsttest bewertet U1
+  (zurückgenommenes Update, gescheiterte Suche, verfügbare Freigabe), U2 (72-Stunden-Frist
+  wie die Überwachung) und das letzte Vollbackup gegen die Erinnerungsfrist. Offen als
+  „nicht prüfbar“ bleibt nur Mail.
 
 ## Vorschläge (brauchen Zustimmung)
 

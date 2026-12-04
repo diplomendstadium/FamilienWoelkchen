@@ -15,6 +15,7 @@ import (
 	"bufio"
 	"context"
 	"crypto/tls"
+	"database/sql"
 	"fmt"
 	"net"
 	"net/netip"
@@ -83,7 +84,9 @@ type runner struct {
 func (r *runner) add(p Pruefung) { r.e.Pruefungen = append(r.e.Pruefungen, p) }
 
 // Ausfuehren führt alle Prüfungen aus.
-func Ausfuehren(ctx context.Context, fp Fortschritt) (Ergebnis, error) {
+// db ist die Betriebsdatenbank für Update- und Backupstatus; nil macht diese
+// Prüfungen „nicht prüfbar“.
+func Ausfuehren(ctx context.Context, fp Fortschritt, db *sql.DB) (Ergebnis, error) {
 	r := &runner{fp: fp, now: time.Now(), e: Ergebnis{ZertifikatTage: -1}}
 	st, err := install.LoadState()
 	if err != nil || st == nil {
@@ -119,6 +122,7 @@ func Ausfuehren(ctx context.Context, fp Fortschritt) (Ergebnis, error) {
 	r.firewall(ctx)
 	r.ssh(ctx)
 	fp.Schritt(3)
+	r.betrieb(ctx, db)
 	r.offen()
 	return r.e, nil
 }
@@ -419,13 +423,7 @@ func (r *runner) ssh(ctx context.Context) {
 
 // offen nennt ehrlich, was dieser Entwicklungsstand noch nicht prüfen kann.
 func (r *runner) offen() {
-	r.add(Pruefung{Bereich: "Updates", Titel: "Updates und Versionen", Status: NichtPruefbar,
-		Text:    "Installiert ist Version " + r.st.Version + ". Die tägliche Updateprüfung ist in diesem Entwicklungsstand noch nicht enthalten.",
-		Schritt: "Keine Handlung möglich; folgt mit dem nächsten Entwicklungsschritt."})
-	r.add(Pruefung{Bereich: "Sicherung", Titel: "Backupstatus", Status: NichtPruefbar,
-		Text:    "Sicherungen sind in diesem Entwicklungsstand noch nicht enthalten.",
-		Schritt: "Keine Handlung möglich; folgt mit dem nächsten Entwicklungsschritt."})
-	r.add(Pruefung{Bereich: "Komponenten", Titel: "Mail und Tor", Status: NichtPruefbar,
-		Text:    "Diese Komponenten sind in diesem Entwicklungsstand noch nicht enthalten; ihre Prüfungen kommen mit ihnen.",
+	r.add(Pruefung{Bereich: "Mail", Titel: "Mail-DNS, IMAP, Submission und TLS", Status: NichtPruefbar,
+		Text:    "Der Mailserver ist in diesem Entwicklungsstand noch nicht enthalten; seine Prüfungen kommen mit ihm.",
 		Schritt: "Keine Handlung nötig."})
 }

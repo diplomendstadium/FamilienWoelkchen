@@ -24,6 +24,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/platte"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/u2"
 )
 
 // JobsUnit ist der Dienst, der Jobs ausführt (startet bei Bedarf).
@@ -179,7 +180,7 @@ func platteDaten() map[string]any {
 
 // U2Frist ist die Zeit ohne erfolgreichen Debian-Updatelauf, nach der die
 // Überwachung ein Problem meldet (SPEC.md 18.3).
-const U2Frist = 72 * time.Hour
+const U2Frist = u2.Frist
 
 // u2Ueberfaellig prüft unabhängig vom Jobausführer, ob Debian-Updates
 // regelmäßig erfolgreich laufen. Ohne bisherigen Erfolg zählt die Frist ab

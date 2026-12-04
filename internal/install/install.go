@@ -1270,7 +1270,7 @@ func (in *installer) summary() {
 	s := in.st
 	w := in.out
 	fmt.Fprintln(w)
-	fmt.Fprintf(w, "FamilienWölkchen %s: Basishost, Verwaltung, Betrieb und Nextcloud eingerichtet (Stufe S4).\n", s.Version)
+	fmt.Fprintf(w, "FamilienWölkchen %s ist eingerichtet.\n", s.Version)
 	fmt.Fprintf(w, "Startseite: https://%s/\n", s.Inputs.Domain)
 	fmt.Fprintf(w, "Nextcloud: https://cloud.%s/ (Benutzer hausmeister; bei der ersten Anmeldung TOTP einrichten)\n", s.Inputs.Domain)
 	fmt.Fprintln(w, "Verwaltung (Benutzer hausmeister, je eigenes Passwort und eigener zweiter Faktor):")
@@ -1278,7 +1278,7 @@ func (in *installer) summary() {
 		fmt.Fprintf(w, "  %-15s https://%s.%s/\n", verwaltung.DienstTitel[x], x, s.Inputs.Domain)
 	}
 	fmt.Fprintln(w, "Zugang verloren? Nur als root auf dem Server: sudo familienwoelkchen account-reset admin|mail|vpn|nextcloud-hausmeister")
-	fmt.Fprintf(w, "SSH: nur mit Schlüssel auf Port %d. Firewall: nur SSH und HTTPS offen.\n", s.Inputs.SSHPort)
+	fmt.Fprintf(w, "SSH: nur mit Schlüssel auf Port %d. Firewall: eingehend nur SSH, HTTPS und WireGuard (UDP 51820) offen.\n", s.Inputs.SSHPort)
 	// Zwingend ist ausgehend nur IPv4; der Versand bevorzugt IPv4 (V-S8-1).
 	if !s.SMTPOutV4 || !s.SMTPInProven {
 		fmt.Fprintln(w, "Hinweis: Port 25 ist noch nicht in beide Richtungen nachgewiesen; Mailempfang und -versand bleiben bis dahin inaktiv.")
