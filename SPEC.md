@@ -1,6 +1,6 @@
 # FamilienWölkchen – Produktspezifikation
 
-Geplante erste Softwareversion: **v0.1**. Stand: 3. Dezember 2026.
+Geplante erste Softwareversion: **v0.1**. Stand: 4. Dezember 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 Implementierungsstatus: S0 und S1 abgeschlossen ([docs/s0/stufenbericht.md](docs/s0/stufenbericht.md),
@@ -43,7 +43,7 @@ Schlüssel aus dem Browser, Ablauf und Widerruf (12.1), voller Tunnel mit IPv4 u
 ULA-IPv6 (12.2), Firewall gegen Fälschung, Gerätezugriffe und private Netze,
 Torrent-Regeln (12.4), DNS-Filter mit sieben Listen, DoH-Rangfolge, Cache und
 Statistik ohne Querylog (13), VPN-Oberfläche mit Anleitungen, Sicherungsadapter und
-Abwahl der Filterlisten im Adminbereich (3.3.1).
+Abwahl der Filterlisten im Adminbereich (3.3.1). Die Vorschläge aus S6 sind übernommen.
 Noch nichts auf einem vServer geprüft; es gibt keine Freigabe.
 
 ## 0. Kernregeln
@@ -285,6 +285,9 @@ betroffenen Vorprüfungen (etwa DNS für pad.) erneut. Etherpad wird im Adminpan
 abgewählt; die Wiederanwahl braucht Vorprüfung von pad. (DNS, Zertifikat),
 Paketinstallation und Caddy-Konfiguration und erfolgt deshalb als Root mit
 `sudo familienwoelkchen install --mit-etherpad`; das Adminpanel nennt diesen Befehl.
+Die DNS-Filterlisten werden im Adminpanel mit ausdrücklichem Häkchen und frischer
+Bestätigung abgewählt und ohne erneute Bestätigung wieder gewählt; solange sie
+abgewählt sind, bleibt ein Hinweis in der Fehlerübersicht offen.
 Sicherheitsregeln einer
 Komponente gelten unverändert, solange sie gewählt ist.
 
@@ -1667,6 +1670,9 @@ keine Secrets in URLs. Optional nur öffentliche Konfiguration mit vom Nutzer
 selbst erzeugtem Public-Key importieren. Widerruf und Ablauf werden spätestens
 innerhalb von 60 Sekunden wirksam, einschließlich bestehender Verbindungen.
 Nach Neustart und Restore abgelaufene Geräte vor jeder Paketfreigabe sperren.
+Ist der WireGuard-Adapter gestoppt (Neustart, Update, Absturz), bleiben Schnittstelle,
+Peers und Firewall-Sets aktiv, damit das VPN nicht unterbrochen wird; ein Ablauf in
+diesem Fenster wirkt beim nächsten Start vor jeder neuen Freigabe.
 
 ### 12.2 Routing und IPv6
 
@@ -1721,6 +1727,8 @@ Keine Entschlüsselung privater HTTPS-Verbindungen oder Speicherung von Traffic-
 Inhalten dafür. Beliebige verschlüsselte Tunnel und unbekannte Gegenstellen können
 Erkennung umgehen; bloßes Sperren klassischer Torrentports wird nicht als vollständige
 Sperre ausgegeben. Fehlalarme, Ausnahmeverfahren und Grenzen in der VPN-Oberfläche erklären.
+Ausnahmeverfahren: Der Betreiber nimmt ein einzelnes Gerät in der VPN-Oberfläche von den
+Port- und Protokollregeln aus; die Listen (L7) gelten für dieses Gerät weiter.
 
 ## 13. DNS-Filter, Resolver und Statistik
 
@@ -1776,6 +1784,9 @@ gepflegtem Parser validieren, normalisieren und deduplizieren. Einen unerwartet
 leeren/ungültigen Download nicht automatisch zum gültigen Ersatz erklären.
 Alte gültige Fassung behalten, Fehler und Alter anzeigen. Neues Filterset erst
 nach erfolgreicher Validierung atomar aktivieren; Änderung darf den Tor-Schutz nicht lockern.
+
+Freigaben: Der Betreiber kann in der VPN-Oberfläche bis zu 200 Namen freigeben, die
+samt Unternamen trotz Sperrlisten aufgelöst werden (Ausnahmeverfahren bei Fehlalarmen).
 
 ### 13.2 Resolver und Ausfallregeln
 
@@ -2299,7 +2310,8 @@ ein bestätigtes Testziel. Zeitlimit/Parallelität und keine ausführbaren Nutze
 ### 16.3 Fehlerübersicht und Reputationsstatus
 
 Fehler der letzten 90 Tage mit Schwere, betroffenem Dienst, erstem/letztem Auftreten,
-Wiederholungen, aktuellem Zustand und deutscher Abhilfe. Behobene Probleme als
+Wiederholungen, aktuellem Zustand und deutscher Abhilfe. VPN-Tunnel (WireGuard-Adapter)
+und DNS-Filter erscheinen als eigene Komponenten. Behobene Probleme als
 behoben markieren; Rohlogs mit Verbindungsdaten sind kein Produktfeature.
 
 Einmal täglich, Standard 05:00 Uhr mit begrenzter zufälliger Verschiebung und ohne
@@ -2510,6 +2522,9 @@ Wiederhergestellte Fachkonfiguration zunächst in einem gesperrten Prüfzustand
 anzeigen. Freigabe von VPN-Peers, Mailrouting und öffentlichen Daten erst nach
 bewusster Bestätigung des wiederherstellenden Betreibers mit der nötigen starken
 Authentifizierung. Datum und Sicherheitsstand der Sicherung dabei sichtbar nennen.
+Wiederhergestellte VPN-Geräte bleiben gesperrt, bis der Betreiber sie in der
+VPN-Oberfläche nach frischer Bestätigung freigibt. Hat die Sicherung ein anderes
+Gerätenetz, übernimmt `sudo familienwoelkchen install` es vor der Freigabe.
 
 Backups haben Vorrang vor Live-Löschung, aber eine schon abgelaufene Livefrist
 wird durch Restore nicht zurückgesetzt. Heruntergeladene Archive und Anbieter-
@@ -2774,7 +2789,7 @@ Begrenzung; die Summe individueller Maximalwerte ist kein Nachweis eines passend
 | Nextcloud/PHP und lokaler Webserver | ungefähr 384 MiB bei begrenzter Workerzahl |
 | Nextcloud-Datenbank/Cache | ungefähr 192 MiB |
 | Etherpad | ungefähr 320 MiB (S0 gemessen: 237–337 MiB) |
-| DNS/Filter gemeinsam | ungefähr 256 MiB (S0 gemessen mit den sechs Listen und kompakter Tabelle: 75–109 MiB einschließlich unbound; S6 gemessen mit sieben Listen und 1,34 Mio. Regeln: Filter 60 MiB im Betrieb, Spitze 203 MiB beim Neuaufbau; Rest ist Reserve für den Listenwechsel) |
+| DNS/Filter gemeinsam | ungefähr 256 MiB (S0 gemessen mit den sechs Listen und kompakter Tabelle: 75–109 MiB einschließlich unbound; S6 gemessen mit sieben Listen und 1,34 Mio. Regeln: Filter 60 MiB im Betrieb, Spitze 203 MiB beim Neuaufbau, unbound 17–19 MiB; Grenze des Filters `MemoryMax` 256 MiB, in T26 auf der Standardreferenz erneut gemessen; Rest ist Reserve für den Listenwechsel) |
 | Tor | ungefähr 96 MiB |
 | Mailserver (Postfix, Dovecot, DKIM/Policy, Adapter) | ungefähr 192 MiB |
 | Eigene Verwaltung, Schutzschichten und TLS | ungefähr 192 MiB (S2 gemessen: drei Verwaltungsdienste je etwa 15–17 MiB RSS, Caddy 48 MiB, Broker 13 MiB, zusammen etwa 110 MiB im Leerlauf; während einer Passwortprüfung, systemweit höchstens eine gleichzeitig, kurzzeitig etwa 175 MiB; S3 gemessen (cgroup-Speicher): zusätzlich Überwachung etwa 12 MiB und Protokollauswertung etwa 14 MiB, Broker 16 MiB, zusammen etwa 140 MiB im Leerlauf; der Jobausführer läuft nur bei Bedarf) |

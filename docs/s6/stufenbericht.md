@@ -1,8 +1,8 @@
 # Stufenbericht S6 – WireGuard und DNS-Filter
 
 Stand: 4. Dezember 2026. Status: **umgesetzt und in lokalen VMs mit Testbuilds geprüft;
-wartet auf die Abnahme durch den Herausgeber.** Noch nichts auf einem vServer geprüft,
-keine Freigabe.
+vom Herausgeber am 4. Dezember 2026 abgenommen, V-S6-1 bis V-S6-8 wie empfohlen
+entschieden.** Noch nichts auf einem vServer geprüft, keine Freigabe.
 
 ## Entscheidungen des Herausgebers in dieser Stufe (3. Dezember 2026)
 

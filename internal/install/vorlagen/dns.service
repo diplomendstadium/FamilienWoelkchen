@@ -54,7 +54,7 @@ SystemCallFilter=~@privileged
 RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
 DevicePolicy=closed
 MemoryHigh=200M
-MemoryMax=240M
+MemoryMax=256M
 TasksMax=128
 
 [Install]
