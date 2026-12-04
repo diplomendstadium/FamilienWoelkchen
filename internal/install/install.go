@@ -1089,7 +1089,7 @@ func (in *installer) stepAccounts(ctx context.Context) error {
 // vor dem Start des Brokers bestehen, sonst bleiben sie in seinem Namensraum
 // bis zum nächsten Neustart schreibgeschützt (ein „-“-Pfad, der beim Start
 // fehlt, wird übersprungen).
-var brokerSchreibpfade = []string{nextcloud.SperreDir, nextcloud.StateDir, etherpad.StateDir, tor.WahlDir}
+var brokerSchreibpfade = []string{nextcloud.SperreDir, nextcloud.StateDir, etherpad.StateDir, tor.WahlDir, mail.AutoconfigHostsDir}
 
 func (in *installer) stepBroker(ctx context.Context) error {
 	for _, d := range brokerSchreibpfade {
@@ -1145,6 +1145,7 @@ func (in *installer) caddyfile(hsts bool) ([]byte, error) {
 		"Cloud": "cloud." + d, "CloudSperre": nextcloud.SperreDatei, "CloudApps": nextcloud.AppsDir,
 		"CloudCode": nextcloud.CodeLink, "CloudSocket": nextcloud.PHPSocket,
 		"Pad": "", "PadStart": PadStartDir, "PadSocket": etherpad.Socket, "PadSperre": etherpad.CaddySperre,
+		"AutoconfigDir": mail.AutoconfigDir, "AutoconfigDatei": mail.AutoconfigDatei, "AutoconfigHosts": mail.AutoconfigHosts,
 	}
 	if in.st.Inputs.Etherpad {
 		data["Pad"] = "pad." + d
@@ -1168,6 +1169,16 @@ func (in *installer) stepHTTPS(ctx context.Context) error {
 	}
 	if ch1 {
 		if err := in.run(ctx, "systemctl", "daemon-reload"); err != nil {
+			return err
+		}
+	}
+	// Autoconfig für Thunderbird (SPEC.md 15.2): die Datei folgt der
+	// Hauptdomain; die Hostliste weiterer Domains schreibt danach der Broker.
+	if _, err := put(filepath.Join(mail.AutoconfigDir, mail.AutoconfigDatei), mail.AutoconfigXML(in.st.Inputs.Domain), 0o644); err != nil {
+		return err
+	}
+	if _, err := os.Stat(mail.AutoconfigHosts); errors.Is(err, os.ErrNotExist) {
+		if _, err := put(mail.AutoconfigHosts, []byte(mail.AutoconfigLeer), 0o644); err != nil {
 			return err
 		}
 	}

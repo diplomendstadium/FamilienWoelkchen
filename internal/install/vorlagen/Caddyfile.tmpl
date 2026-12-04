@@ -44,12 +44,38 @@
 	}
 }
 
+# Autoconfig für Thunderbird (SPEC.md 15.2): eine statische Datei, gleich für
+# alle Adressen; der Abfrageparameter emailaddress wird nicht ausgewertet.
+(autoconfig) {
+	import statisch
+	@fw_autoconfig path /mail/{{.AutoconfigDatei}} /.well-known/autoconfig/mail/{{.AutoconfigDatei}}
+	handle @fw_autoconfig {
+		root * {{.AutoconfigDir}}
+		rewrite * /{{.AutoconfigDatei}}
+		file_server
+	}
+	handle {
+		respond 404
+	}
+}
+
 # Startseite (SPEC.md 10.1): statische Übersicht ohne Statusdaten.
 {{.Startseite}} {
 	import statisch
-	root * {{.StartseiteDir}}
-	file_server
+	handle /.well-known/autoconfig/mail/{{.AutoconfigDatei}} {
+		root * {{.AutoconfigDir}}
+		rewrite * /{{.AutoconfigDatei}}
+		file_server
+	}
+	handle {
+		root * {{.StartseiteDir}}
+		file_server
+	}
 }
+
+# Weitere Maildomains mit geprüftem Namen autoconfig.DOMAIN (vom Broker
+# geschrieben, sonst nur ein Kommentar).
+import {{.AutoconfigHosts}}
 
 # Verwaltungsoberflächen (SPEC.md 7, 21.2): je ein eigener Dienst hinter einem
 # Unix-Socket. Caddy ersetzt X-FW-Client-IP durch die Clientadresse; diese

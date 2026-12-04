@@ -143,7 +143,7 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
   (`doveadm auth test`), lokale Zustellung an eigenes Postfach, Catchall, postmaster@ und
   gesperrten Alias (verworfen), Zugang neu (Submission-Verbindung beendet), Entfernen
   (Verzeichnis gelöscht, Alias wieder im Sammelpostfach); Selbsttest 0 Probleme.
-  Offen: Autoconfig für Thunderbird (P2b, mit P7).
+  Autoconfig für Thunderbird folgt als P2b (siehe unten).
 - **P3 Milter: umgesetzt und auf dem Testserver nachgewiesen** (Testbuild v0.7).
   Zwei Milter im Maildienst (`go-milter`, Sockets im Postfix-Chroot
   `/var/spool/postfix/fw-milter`, Zugriff nur UID `postfix`/root über `SO_PEERCRED`,
@@ -267,6 +267,25 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
   `SICHERUNG_WIEDERHERGESTELLT`, Freigabe hebt den Prüfzustand auf. Angehaltenes
   Dovecot meldet `DIENST_AUSGEFALLEN` (dovecot) und wird nach dem Start als behoben
   markiert. Die Sicherungsseite nennt Mail unter den enthaltenen Komponenten (ab v0.13).
+- **P2b Autoconfig: umgesetzt, Nachweis auf dem Testserver folgt** (Testbuild v0.13;
+  Thunderbird-Abnahme mit P7). Statische Datei `config-v1.1.xml` (IMAP 993 und SMTP 465
+  mit SSL/TLS, normales Passwort, Anmeldename `%EMAILADDRESS%`), gleich für alle
+  Adressen, vom Installer aus der Hauptdomain erzeugt; Caddy liefert sie unter
+  `https://HAUPTDOMAIN/.well-known/autoconfig/mail/config-v1.1.xml` und für weitere
+  Domains unter `https://autoconfig.DOMAIN/mail/config-v1.1.xml`, sonst 404; keine
+  Access-Logs, der Parameter `emailaddress` wird nicht ausgewertet. Die DNS-Prüfung
+  weiterer Domains enthält den optionalen Eintrag `autoconfig.DOMAIN` (CNAME auf
+  mail.HAUPTDOMAIN, ersatzweise A/AAAA): bestanden nur, wenn alle A- und AAAA-Adressen
+  diesem Server gehören, sonst „falsch“ (kein Zertifikat möglich); er entscheidet nicht
+  über die Annahme, ein vorübergehender DNS-Fehler lässt den letzten Stand stehen. Der
+  Maildienst meldet nach jeder Änderung die Domains mit Nachweis, bestandenen
+  Pflichteinträgen und bestätigtem Autoconfig-Namen über `mail.autoconfig` an den
+  Broker (nur bei Änderung, einmal nach dem Start). Der Broker hat kein Netz; er prüft
+  die Liste formal (gespeicherte ASCII-Form, nur `[a-z0-9.-]`, nicht die Hauptdomain,
+  kein Zusammenfall mit festen Hosts, höchstens 100), schreibt die Hostliste, die das
+  Caddyfile importiert, und lädt Caddy nur bei Änderung neu; erst dann bestellt Caddy
+  das Zertifikat über TLS-ALPN-01. Manuelle Anleitung in README („E-Mail im
+  Mailprogramm einrichten“) und auf der Seite jedes Postfachs.
 
 ## Vorschläge (brauchen Zustimmung)
 

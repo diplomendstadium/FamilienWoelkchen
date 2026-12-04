@@ -254,6 +254,28 @@ Kleine Sicherungen enthalten alle Pads. Etherpad wird mit FamilienWölkchen
 ausgeliefert; Sicherheitsupdates für Etherpad kommen deshalb mit neuen
 FamilienWölkchen-Versionen, nicht über Debian.
 
+### E-Mail im Mailprogramm einrichten
+
+Postfächer ruft man mit einem normalen Mailprogramm ab; Webmail gibt es nicht.
+Benutzername und Passwort eines Postfachs zeigt die Mailoberfläche
+(`mail.` vor deiner Domain) beim Anlegen genau einmal an.
+
+**Thunderbird:** „Neues E-Mail-Konto“ wählen, Name, Adresse und Passwort eingeben.
+Für Adressen der Hauptdomain findet Thunderbird die Einstellungen selbst. Für eine
+weitere Domain gilt das, wenn beim DNS-Anbieter der optionale Eintrag
+`autoconfig.DOMAIN` (CNAME auf `mail.` + Hauptdomain) gesetzt ist; die Seite der
+Domain in der Mailoberfläche nennt ihn und zeigt, ob er passt. Findet Thunderbird
+nichts, „Manuell einrichten“ wählen:
+
+| | Server | Port | Verbindungssicherheit | Authentifizierung |
+|---|---|---|---|---|
+| Posteingang (IMAP) | `mail.` + Hauptdomain | 993 | SSL/TLS | Passwort, normal |
+| Postausgang (SMTP) | `mail.` + Hauptdomain | 465 | SSL/TLS | Passwort, normal |
+
+Benutzername ist jeweils die vollständige Adresse. **Andere Mailprogramme** (auch auf
+dem Handy) brauchen dieselben Werte. Port 143, Port 587 und POP3 gibt es nicht; ein
+Mailprogramm, das nur diese anbietet, kann sich nicht verbinden.
+
 ### Täglicher Betrieb
 
 Der Adminbereich (`admin.DEINE-DOMAIN`) zeigt oben die mittlere Auslastung von

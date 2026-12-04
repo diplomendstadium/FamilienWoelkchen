@@ -2,8 +2,12 @@ package broker
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/platte"
 )
 
@@ -36,5 +40,52 @@ func TestMailPlattenstufen(t *testing.T) {
 		if unitParam[u] == "" {
 			t.Errorf("%s nicht überwacht", u)
 		}
+	}
+}
+
+func TestMailAutoconfig(t *testing.T) {
+	dir := t.TempDir()
+	altP, altK, altR := AutoconfigPfad, MailKonfigPfad, CaddyNeuLaden
+	t.Cleanup(func() { AutoconfigPfad, MailKonfigPfad, CaddyNeuLaden = altP, altK, altR })
+	AutoconfigPfad, MailKonfigPfad = filepath.Join(dir, "hosts.caddy"), filepath.Join(dir, "mail.json")
+	neu := 0
+	CaddyNeuLaden = func(context.Context) error { neu++; return nil }
+
+	// Ohne Mailserver: abgelehnt.
+	if r := call(t, "fw-maild", "mail.autoconfig", map[string][]string{"domains": {}}); r.Code != CodeFailed {
+		t.Errorf("ohne Mail: %+v", r)
+	}
+	os.WriteFile(MailKonfigPfad, []byte(`{"domain":"example.org"}`), 0o644)
+	for _, c := range []struct {
+		caller string
+		args   any
+		code   string
+	}{
+		{"fw-admin", map[string][]string{"domains": {"familie.test"}}, CodeForbidden},
+		{"fw-mail", map[string][]string{"domains": {"familie.test"}}, CodeForbidden},
+		{"fw-maild", map[string][]string{"domains": {"example.org"}}, CodeBadRequest},
+		{"fw-maild", map[string][]string{"domains": {"x.test {\n}\nevil.test"}}, CodeBadRequest},
+		{"fw-maild", map[string]any{"domains": []string{"familie.test"}, "pfad": "/etc"}, CodeBadRequest},
+	} {
+		if r := call(t, c.caller, "mail.autoconfig", c.args); r.Code != c.code {
+			t.Errorf("%s %v: %s", c.caller, c.args, r.Code)
+		}
+	}
+	if _, err := os.Stat(AutoconfigPfad); !os.IsNotExist(err) || neu != 0 {
+		t.Fatal("abgelehnte Anfrage hat geschrieben")
+	}
+	if r := call(t, "fw-maild", "mail.autoconfig", map[string][]string{"domains": {"zweite.test", "familie.test"}}); r.Code != CodeOK {
+		t.Fatalf("gültig: %+v", r)
+	}
+	b, _ := os.ReadFile(AutoconfigPfad)
+	if !strings.Contains(string(b), "https://autoconfig.familie.test, https://autoconfig.zweite.test {") || neu != 1 {
+		t.Errorf("Hostliste (%d):\n%s", neu, b)
+	}
+	// Gleiche Liste: kein Neuladen; leere Liste: nur Kommentar.
+	call(t, "fw-maild", "mail.autoconfig", map[string][]string{"domains": {"familie.test", "zweite.test"}})
+	call(t, "root", "mail.autoconfig", map[string][]string{"domains": {}})
+	b, _ = os.ReadFile(AutoconfigPfad)
+	if string(b) != mail.AutoconfigLeer || neu != 2 {
+		t.Errorf("leer (%d):\n%s", neu, b)
 	}
 }

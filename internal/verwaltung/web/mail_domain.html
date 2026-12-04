@@ -12,7 +12,7 @@
 <table class="dns">
 <thead><tr><th scope="col">Eintrag</th><th scope="col">Sollwert</th><th scope="col">Zustand</th></tr></thead>
 <tbody>{{range .DNS}}<tr>
-<td><strong>{{.Art}}</strong>{{if not .Pflicht}} <span class="leise klein">(Hinweis)</span>{{end}}<br>Typ {{.Typ}}<br><code class="umbruch">{{.Name}}</code></td>
+<td><strong>{{.Art}}</strong>{{if not .Pflicht}} <span class="leise klein">({{if eq .Art "Autoconfig"}}optional{{else}}Hinweis{{end}})</span>{{end}}<br>Typ {{.Typ}}<br><code class="umbruch">{{.Name}}</code></td>
 <td><code class="umbruch">{{.Soll}}</code>{{if .Ist}}<br><span class="leise klein">gefunden: <code class="umbruch">{{.Ist}}</code></span>{{end}}</td>
 <td><span class="zustand {{.Klasse}}">{{.Zustand}}</span>{{if .Text}}<br><span class="klein">{{.Text}}</span>{{end}}</td>
 </tr>{{end}}</tbody></table>

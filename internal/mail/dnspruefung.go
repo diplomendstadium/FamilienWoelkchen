@@ -55,6 +55,9 @@ type DNSErgebnis struct {
 	Unvollstaendig bool `json:"unvollstaendig"`
 	// MXFremd: der MX zeigt auf einen anderen Mailserver.
 	MXFremd bool `json:"mx_fremd"`
+	// Autoconfig: autoconfig.DOMAIN zeigt nur auf diesen Server (nur
+	// weitere Domains; optional, entscheidet nicht über die Annahme).
+	Autoconfig bool `json:"autoconfig,omitempty"`
 }
 
 // NachweisName ist der Name des TXT-Nachweises.
@@ -274,6 +277,10 @@ func (p *DNSPruefer) Pruefen(ctx context.Context, d Domain) DNSErgebnis {
 		add(x, err)
 	}
 
+	if !d.Primaer {
+		add(p.autoconfig(ctx, d.Name, &e))
+	}
+
 	if d.Primaer {
 		// Hinweise: Name des Mailservers und Rückwärtsauflösung (HELO).
 		for _, a := range []struct {
@@ -326,6 +333,53 @@ func (p *DNSPruefer) Pruefen(ctx context.Context, d Domain) DNSErgebnis {
 	return e
 }
 
+// autoconfigText erklärt den optionalen Eintrag.
+const autoconfigText = "Optional: Damit richtet Thunderbird Postfächer dieser Domain allein aus Adresse und Passwort ein. Ersatzweise A/AAAA mit den Adressen des Servers."
+
+// autoconfig prüft den optionalen Namen autoconfig.DOMAIN: Alle Adressen
+// (A und AAAA, auch über CNAME) müssen diesem Server gehören, sonst
+// scheitert die Zertifikatsprüfung über TLS-ALPN-01.
+func (p *DNSPruefer) autoconfig(ctx context.Context, domain string, e *DNSErgebnis) (DNSEintrag, error) {
+	x := DNSEintrag{Art: "Autoconfig", Name: AutoconfigName(domain), Typ: "CNAME", Soll: Hostname(p.Haupt)}
+	treffer, falsch := 0, false
+	var fehler error
+	for _, a := range []struct {
+		typ uint16
+		ip  string
+	}{{dns.TypeA, p.IPv4}, {dns.TypeAAAA, p.IPv6}} {
+		rrs, err := p.abfrage(ctx, x.Name, a.typ)
+		if err != nil {
+			fehler = err
+			continue
+		}
+		for _, rr := range rrs {
+			var ip string
+			switch r := rr.(type) {
+			case *dns.A:
+				ip = r.A.String()
+			case *dns.AAAA:
+				ip = r.AAAA.String()
+			}
+			x.Ist = append(x.Ist, ip)
+			if a.ip != "" && gleicheIP(ip, a.ip) {
+				treffer++
+			} else {
+				falsch = true
+			}
+		}
+	}
+	switch {
+	case treffer > 0 && !falsch:
+		x.Zustand, x.Text = DNSOK, "Thunderbird findet die Einstellungen selbst."
+		e.Autoconfig = fehler == nil
+	case len(x.Ist) == 0:
+		x.Zustand, x.Text = DNSHinweis, autoconfigText
+	default:
+		x.Zustand, x.Text = DNSFalsch, "Zeigt nicht nur auf diesen Server; so gibt es kein Zertifikat dafür. Eintrag korrigieren oder entfernen."
+	}
+	return x, fehler
+}
+
 // Sollwerte liefert die Pflichteinträge ohne Prüfung (vor der ersten).
 func (p *DNSPruefer) Sollwerte(d Domain) []DNSEintrag {
 	var out []DNSEintrag
@@ -338,6 +392,9 @@ func (p *DNSPruefer) Sollwerte(d Domain) []DNSEintrag {
 		DNSEintrag{Art: "SPF", Name: d.Name, Typ: "TXT", Soll: SPFSoll(p.Haupt), Pflicht: true},
 		DNSEintrag{Art: "DKIM", Name: DKIMName(d.Selektor, d.Name), Typ: "TXT", Soll: dkim, Pflicht: true},
 		DNSEintrag{Art: "DMARC", Name: "_dmarc." + d.Name, Typ: "TXT", Soll: DMARCSoll, Pflicht: true})
+	if !d.Primaer {
+		out = append(out, DNSEintrag{Art: "Autoconfig", Name: AutoconfigName(d.Name), Typ: "CNAME", Soll: Hostname(p.Haupt), Text: autoconfigText})
+	}
 	for i := range out {
 		out[i].Zustand = DNSUngeprueft
 	}

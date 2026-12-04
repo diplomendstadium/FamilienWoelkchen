@@ -24,7 +24,8 @@ StateDirectoryMode=0700
 # Festplattenschutz für Nextcloud (S4): nur die Sperrdatei für Caddy und
 # das Verzeichnis des vorab belegten Datenvolumes.
 # Wahl des Tor-Modus (S7): nur das eigene Verzeichnis unter /etc.
-ReadWritePaths=-/etc/caddy/familienwoelkchen-sperre -/var/lib/familienwoelkchen-nextcloud -/var/lib/familienwoelkchen-etherpad -/etc/familienwoelkchen/tor
+# Autoconfig weiterer Maildomains (S8): nur die Hostliste für Caddy.
+ReadWritePaths=-/etc/caddy/familienwoelkchen-sperre -/var/lib/familienwoelkchen-nextcloud -/var/lib/familienwoelkchen-etherpad -/etc/familienwoelkchen/tor -/etc/caddy/familienwoelkchen-autoconfig-hosts
 Restart=on-failure
 RestartSec=2
 NoNewPrivileges=yes

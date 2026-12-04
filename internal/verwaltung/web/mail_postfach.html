@@ -13,7 +13,7 @@
 </tbody></table>
 <details><summary>Schritt für Schritt in Thunderbird</summary>
 <ol>
-<li>Konto hinzufügen: Name, die Adresse <code>{{.P.Login}}</code> und das Passwort eingeben.</li>
+<li>Konto hinzufügen: Name, die Adresse <code>{{.P.Login}}</code> und das Passwort eingeben. Bei der Hauptdomain und bei Domains mit Autoconfig-Eintrag findet Thunderbird die Einstellungen selbst.</li>
 <li>Findet Thunderbird die Einstellungen nicht, „Manuell einrichten“ wählen.</li>
 <li>Posteingangsserver: IMAP, <code>{{.Host}}</code>, Port 993, SSL/TLS, Passwort normal.</li>
 <li>Postausgangsserver: SMTP, <code>{{.Host}}</code>, Port 465, SSL/TLS, Passwort normal.</li>

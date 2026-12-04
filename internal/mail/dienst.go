@@ -70,6 +70,11 @@ type Dienst struct {
 	// hintergrund zählt nebenläufige Läufe.
 	loeschen    sync.Mutex
 	hintergrund sync.WaitGroup
+	// ac ist der zuletzt beim Broker eingetragene Stand der
+	// Autoconfig-Namen (acBekannt: seit dem Start gelungen).
+	acMu      sync.Mutex
+	ac        []string
+	acBekannt bool
 }
 
 func (d *Dienst) standard() {
@@ -113,6 +118,14 @@ func (d *Dienst) Vorbereiten(ctx context.Context) error {
 
 // Aktualisieren schreibt die Dovecot-Dateien und ersetzt die Sicht.
 func (d *Dienst) Aktualisieren(ctx context.Context) error {
+	if err := d.aktualisieren(ctx); err != nil {
+		return err
+	}
+	d.AutoconfigAbgleichen(ctx)
+	return nil
+}
+
+func (d *Dienst) aktualisieren(ctx context.Context) error {
 	d.schreiben.Lock()
 	defer d.schreiben.Unlock()
 	ps, err := d.S.Postfaecher(ctx)
@@ -246,6 +259,8 @@ func (d *Dienst) DomainPruefen(ctx context.Context, x Domain) (DNSErgebnis, erro
 	ok := e.OK
 	if e.Unvollstaendig {
 		ok = x.DNSOK
+		// Autoconfig bleibt ebenso, bis eine Prüfung vollständig gelingt.
+		e.Autoconfig = x.autoconfig()
 	}
 	b, err := json.Marshal(e)
 	if err != nil {

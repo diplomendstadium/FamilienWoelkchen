@@ -6,6 +6,7 @@ import (
 	"crypto/sha1"
 	"encoding/base64"
 	"encoding/hex"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/verwaltung"
@@ -135,7 +136,8 @@ func TestTemplates(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := string(cf)
-	for _, want := range []string{"https://familie.test, https://www.familie.test", "https://pad.familie.test", "disable_http_challenge", "disable_redirects", "admin unix//run/caddy/admin.sock", "default_bind 198.51.100.10", "-Server"} {
+	for _, want := range []string{"https://familie.test, https://www.familie.test", "https://pad.familie.test", "disable_http_challenge", "disable_redirects", "admin unix//run/caddy/admin.sock", "default_bind 198.51.100.10", "-Server",
+		"handle /.well-known/autoconfig/mail/config-v1.1.xml {", "import " + mail.AutoconfigHosts, "(autoconfig) {"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("Caddyfile ohne %q", want)
 		}
