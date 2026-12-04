@@ -70,7 +70,17 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
   ebenso Tor, das seit S7 eine eigene Prüfung hat. Behoben: Der Selbsttest bewertet U1
   (zurückgenommenes Update, gescheiterte Suche, verfügbare Freigabe), U2 (72-Stunden-Frist
   wie die Überwachung) und das letzte Vollbackup gegen die Erinnerungsfrist. Offen als
-  „nicht prüfbar“ bleibt nur Mail.
+  „nicht prüfbar“ bleibt nur Mail. Auf dem Testserver nachgewiesen (nach Update auf v0.2):
+  „Updates“ und „Sicherung“ als Hinweis vor dem ersten Wartungslauf und ohne Vollbackup,
+  46 in Ordnung, 0 Probleme.
+- **U1-Updateweg auf echter Hardware:** v0.1 → v0.2 (Testbuilds) über
+  `--aktualisieren` erfolgreich, alle Dienste weiter aktiv. Ein Testbuild ohne
+  Updatepfad im Manifest wurde zu Recht mit `RELEASE_PATH_UNSUPPORTED` abgelehnt; das
+  Laborskript `docs/s1/labor/testbuild.sh` nimmt dafür jetzt `UPDATE_FROM=vX.Y`.
+- **B-S8-4 timesyncd im Fehlerzustand.** Beim Einrichten von chrony entfernt Debian
+  `systemd-timesyncd` im laufenden Betrieb; dessen Watchdog hinterließ einen
+  Fehlerzustand in `systemctl --failed` bis zum nächsten Neustart. Behoben: Der Installer
+  setzt ihn nach dem Start von chrony zurück.
 
 ## Vorschläge (brauchen Zustimmung)
 

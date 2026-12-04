@@ -2,7 +2,8 @@
 # Testbuild aus dem aktuellen Arbeitsbaum (auch mit nicht committeten
 # Änderungen) für die lokalen Labor-VMs. Baut in einem Wegwerf-Klon mit einem
 # rein lokalen Commit; nichts wird gepusht oder veröffentlicht (SPEC.md 5.7).
-# Aufruf: docs/s1/labor/testbuild.sh VERSION AUSGABEVERZEICHNIS
+# Aufruf: [UPDATE_FROM=vX.Y] docs/s1/labor/testbuild.sh VERSION AUSGABEVERZEICHNIS
+# Mit UPDATE_FROM bietet die Freigabe einen U1-Updatepfad ab dieser Version an.
 set -eu
 ver=$1; out=$2
 root=$(CDPATH= cd -- "$(dirname -- "$0")/../../.." && pwd)
@@ -34,6 +35,6 @@ git -c user.name=labor -c user.email=labor@labor.invalid -c commit.gpgsign=false
 rm -rf "$out"
 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0='*' \
 	tools/release prepare --testbuild --version "$ver" --commit "$(git rev-parse HEAD)" \
-	--signing-public-key "$root/.testkeys/testbuild_ed25519.pub" --etherpad "$ec/$k.tar.gz" --output "$out" >/dev/null
+	--signing-public-key "$root/.testkeys/testbuild_ed25519.pub" --etherpad "$ec/$k.tar.gz" ${UPDATE_FROM:+--test-update-from "$UPDATE_FROM"} --output "$out" >/dev/null
 "$root/tools/release" sign-test --key "$root/.testkeys/testbuild_ed25519" --dir "$out" >/dev/null
 echo "Testbuild $ver in $out (Testschlüssel $(ssh-keygen -l -E sha256 -f "$root/.testkeys/testbuild_ed25519.pub" | awk '{print $2}'))"

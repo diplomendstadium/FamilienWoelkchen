@@ -1003,6 +1003,10 @@ func (in *installer) stepTime(ctx context.Context) error {
 	if err := in.run(ctx, "systemctl", verb, "chrony.service"); err != nil {
 		return err
 	}
+	// chrony verdrängt systemd-timesyncd; Debian entfernt es im laufenden
+	// Betrieb, und der Watchdog hinterlässt einen Fehlerzustand, der bis zum
+	// Neustart in „systemctl --failed“ stünde. Fehlt er, ist nichts zu tun.
+	_ = in.run(ctx, "systemctl", "reset-failed", "systemd-timesyncd.service")
 	in.disp.Activity("auf NTS-authentisierte Synchronisierung warten")
 	var lastErr error
 	err = waitFor(ctx, 150*time.Second, func() bool {
