@@ -83,6 +83,8 @@
       a.href = URL.createObjectURL(new Blob([text], { type: "application/octet-stream" }));
       a.download = j.dateiname;
       document.getElementById("zum-geraet").href = "/geraete/" + encodeURIComponent(j.id);
+      document.getElementById("tor-hinweis").hidden = !j.tor || j.tor_offen;
+      document.getElementById("tor-offen").hidden = !j.tor_offen;
       var alt = document.getElementById("js-fehler");
       if (alt) alt.remove();
     }).catch(function () {

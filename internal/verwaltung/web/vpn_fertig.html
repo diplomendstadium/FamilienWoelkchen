@@ -1,5 +1,7 @@
 {{define "inhalt"}}<h1>Gerät „{{.Daten.Name}}“ eingerichtet</h1>
-{{with .Daten}}{{if .MitSchluessel}}
+{{with .Daten}}{{if .TorOffen}}<p class="meldung warnung" role="alert">Der Tor-Pfad konnte gerade nicht nachgewiesen werden. Das Gerät ist deshalb gesperrt und erreicht nichts, auch nicht direkt. Auf der <a href="/geraete/{{.ID}}">Geräteseite</a> „Umstellung abschließen“ wählen, sobald Tor wieder antwortet.</p>
+{{else if .Tor}}<p class="meldung hinweis">Das Gerät ist im Tor-Modus angelegt: Es erreicht das Internet ausschließlich über Tor.</p>{{end}}
+{{if .MitSchluessel}}
 <p class="meldung hinweis" role="status">Der Server hat den privaten Schlüssel einmalig erzeugt. Er steht nur auf dieser Seite und wird nirgends gespeichert; nach dem Verlassen der Seite ist er nicht mehr abrufbar.</p>
 <h2>QR-Code für die WireGuard-App</h2>
 <p class="qr">{{.QR}}</p>

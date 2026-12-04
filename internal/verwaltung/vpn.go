@@ -248,6 +248,9 @@ type vpnNeuDaten struct {
 	Name, Ablauf, Eigener string
 	Verfahren             string
 	Heute, Spaetestens    string
+	// Modus beim Anlegen (SPEC.md 12.1); Tor nur, wenn im Adminbereich gewählt.
+	Modus       string
+	TorGewaehlt bool
 }
 
 func (s *Server) vpnNeuForm(w http.ResponseWriter, r *http.Request) {
@@ -255,7 +258,7 @@ func (s *Server) vpnNeuForm(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	s.zeigeNeu(w, ss, vpnNeuDaten{Verfahren: "server"}, http.StatusOK)
+	s.zeigeNeu(w, ss, vpnNeuDaten{Verfahren: "server", Modus: vpn.ModusNormal}, http.StatusOK)
 }
 
 func (s *Server) zeigeNeu(w http.ResponseWriter, ss *Sitzung, d vpnNeuDaten, status int) {
@@ -264,6 +267,7 @@ func (s *Server) zeigeNeu(w http.ResponseWriter, ss *Sitzung, d vpnNeuDaten, sta
 		d.Fehler = nichtErreichbar
 	} else {
 		d.Aktive, d.Max, d.Voll = u.Aktive, u.Max, u.Aktive >= u.Max
+		d.TorGewaehlt = u.TorGewaehlt
 	}
 	now := s.cfg.Now().In(berlin)
 	d.Heute = now.AddDate(0, 0, 1).Format("2006-01-02")
@@ -291,6 +295,7 @@ type angelegt struct {
 	Konfig      string            `json:"konfig"`
 	Dateiname   string            `json:"dateiname"`
 	Platzhalter string            `json:"platzhalter"`
+	TorOffen    bool              `json:"tor_offen"`
 }
 
 // vpnFertigDaten zeigt eine fertige Konfiguration ohne JavaScript.
@@ -298,17 +303,18 @@ type vpnFertigDaten struct {
 	ID, Name, Dateiname string
 	Konfig              string
 	MitSchluessel       bool
+	Tor, TorOffen       bool
 	QR                  template.HTML
 	Download            template.URL
 }
 
 func (s *Server) vpnNeu(w http.ResponseWriter, r *http.Request) {
-	ss, f, ok := s.vpnPost(w, r, "name", "ablauf", "verfahren", "public_key", "antwort")
+	ss, f, ok := s.vpnPost(w, r, "name", "ablauf", "verfahren", "public_key", "antwort", "modus")
 	if !ok {
 		return
 	}
 	jsonAntwort := f["antwort"] == "json"
-	d := vpnNeuDaten{Name: f["name"], Ablauf: f["ablauf"], Eigener: f["public_key"], Verfahren: f["verfahren"]}
+	d := vpnNeuDaten{Name: f["name"], Ablauf: f["ablauf"], Eigener: f["public_key"], Verfahren: f["verfahren"], Modus: f["modus"]}
 	scheitern := func(msg string) {
 		if jsonAntwort {
 			writeJSON(w, http.StatusOK, map[string]any{"ok": false, "fehler": msg})
@@ -320,6 +326,14 @@ func (s *Server) vpnNeu(w http.ResponseWriter, r *http.Request) {
 	ablauf, err := ablaufAus(f["ablauf"])
 	if err != nil {
 		scheitern(err.Error())
+		return
+	}
+	modus := f["modus"]
+	if modus == "" {
+		modus = vpn.ModusNormal
+	}
+	if modus != vpn.ModusNormal && modus != vpn.ModusTor {
+		scheitern("Bitte einen Modus wählen.")
 		return
 	}
 	var priv [32]byte
@@ -349,15 +363,16 @@ func (s *Server) vpnNeu(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var a angelegt
-	if err := s.lokal(r.Context(), vpn.Socket, "anlegen", map[string]any{"name": f["name"], "public_key": pub, "ablauf": ablauf}, &a); err != nil {
+	if err := s.lokal(r.Context(), vpn.Socket, "anlegen", map[string]any{"name": f["name"], "public_key": pub, "ablauf": ablauf, "modus": modus}, &a); err != nil {
 		scheitern(fachText(err, nichtErreichbar))
 		return
 	}
 	if jsonAntwort {
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": a.Geraet.ID, "konfig": a.Konfig, "dateiname": a.Dateiname, "platzhalter": a.Platzhalter})
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": a.Geraet.ID, "konfig": a.Konfig, "dateiname": a.Dateiname, "platzhalter": a.Platzhalter, "tor": modus == vpn.ModusTor, "tor_offen": a.TorOffen})
 		return
 	}
-	fd := vpnFertigDaten{ID: a.Geraet.ID, Name: a.Geraet.Name, Dateiname: a.Dateiname, Konfig: a.Konfig}
+	fd := vpnFertigDaten{ID: a.Geraet.ID, Name: a.Geraet.Name, Dateiname: a.Dateiname, Konfig: a.Konfig,
+		Tor: modus == vpn.ModusTor, TorOffen: a.TorOffen}
 	if f["verfahren"] == "server" {
 		fd.Konfig = strings.Replace(a.Konfig, a.Platzhalter, vpn.SchluesselText(priv), 1)
 		fd.MitSchluessel = true

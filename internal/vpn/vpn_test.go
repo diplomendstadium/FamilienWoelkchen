@@ -583,3 +583,68 @@ func mustGeraet(t *testing.T, d *Dienst, id string) Geraet {
 	}
 	return g
 }
+
+// Modus beim Anlegen (SPEC.md 12.1, 14): Ein Tor-Gerät steht vor dem
+// Nachweis des Tor-Pfads in keinem Set und nie im normalen Set.
+func TestAnlegenImTorModus(t *testing.T) {
+	d, fs, _ := testDienst(t)
+	ctx := context.Background()
+	gewaehlt, torOK := false, false
+	freigegeben := 0
+	d.TorGewaehlt = func() bool { return gewaehlt }
+	d.TorPruefen = func(context.Context) error {
+		// Das neue Gerät steht in keinem Set, kein Gerät im normalen.
+		if len(fs.v4)+len(fs.v6) != 0 || len(fs.tor4) != freigegeben || len(fs.tor6) != freigegeben {
+			t.Errorf("während der Prüfung: v4=%v tor4=%v", fs.v4, fs.tor4)
+		}
+		if !torOK {
+			return fmt.Errorf("Tor antwortet nicht")
+		}
+		return nil
+	}
+	if a, _ := rufe(t, d, "anlegen", map[string]any{"name": "A", "public_key": neuerPub(t), "ablauf": 0, "modus": "tor"}); a.Code != "VPN_TOR_ABGEWAEHLT" {
+		t.Fatal("abgewählt angenommen:", a)
+	}
+	if a, _ := rufe(t, d, "anlegen", map[string]any{"name": "A", "public_key": neuerPub(t), "ablauf": 0, "modus": "direkt"}); a.Code != "VPN_EINGABE" {
+		t.Fatal("ungültiger Modus angenommen:", a)
+	}
+	if g, _ := d.S.Geraete(ctx); len(g) != 0 {
+		t.Fatal("abgelehnte Anlage gespeichert:", g)
+	}
+
+	// Tor gewählt, Pfad antwortet nicht: angelegt, aber gesperrt.
+	gewaehlt = true
+	a, m := rufe(t, d, "anlegen", map[string]any{"name": "Kind", "public_key": neuerPub(t), "ablauf": 0, "modus": "tor"})
+	if !a.OK || m["tor_offen"] != true || m["konfig"] == "" {
+		t.Fatal(a, m)
+	}
+	gs, _ := d.S.Geraete(ctx)
+	if len(gs) != 1 || gs[0].Modus != ModusTor || !d.S.UmschaltungOffen(ctx, gs[0].ID) {
+		t.Fatal(gs)
+	}
+	d.Abgleichen(ctx)
+	if len(fs.v4)+len(fs.tor4)+len(fs.v6)+len(fs.tor6) != 0 {
+		t.Fatalf("gesperrtes Tor-Gerät in einem Set: v4=%v tor4=%v", fs.v4, fs.tor4)
+	}
+	torOK = true
+	if _, err := d.Umschalten(ctx, gs[0].ID, ModusTor); err != nil {
+		t.Fatal(err)
+	}
+	if len(fs.tor4) != 1 || len(fs.v4) != 0 {
+		t.Fatalf("nach Abschluss v4=%v tor4=%v", fs.v4, fs.tor4)
+	}
+	freigegeben = 1
+
+	// Pfad antwortet: sofort im Tor-Pfad, nie im normalen.
+	a, m = rufe(t, d, "anlegen", map[string]any{"name": "Tablet", "public_key": neuerPub(t), "ablauf": 0, "modus": "tor"})
+	if !a.OK || m["tor_offen"] != false {
+		t.Fatal(a, m)
+	}
+	if len(fs.tor4) != 2 || len(fs.tor6) != 2 || len(fs.v4) != 0 || len(fs.v6) != 0 {
+		t.Fatalf("v4=%v tor4=%v", fs.v4, fs.tor4)
+	}
+	// Ohne Angabe bleibt der Modus normal.
+	if a, _ := rufe(t, d, "anlegen", map[string]any{"name": "Normal", "public_key": neuerPub(t), "ablauf": 0}); !a.OK || len(fs.v4) != 1 {
+		t.Fatal(a, fs.v4)
+	}
+}

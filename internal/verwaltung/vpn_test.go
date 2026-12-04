@@ -354,3 +354,45 @@ func TestVPNTorModus(t *testing.T) {
 		t.Error("DNS-Seite ohne Tor-Pfad")
 	}
 }
+
+// Modus beim Anlegen (SPEC.md 12.1): Auswahl nur bei gewähltem Tor; ein
+// Tor-Gerät ist nie im normalen Pfad.
+func TestVPNNeuImTorModus(t *testing.T) {
+	u, wg := vpnUmgebung(t)
+	c := u.client()
+	c.einrichten(neuPW)
+	if b := c.do("GET", "/geraete/neu", nil).Body.String(); strings.Contains(b, `value="tor"`) || !strings.Contains(b, "im Adminbereich abgewählt") {
+		t.Fatalf("Formular bei abgewähltem Tor:\n%s", b)
+	}
+	if b := c.post("/geraete/neu", "name", "Kind", "ablauf", "", "verfahren", "server", "public_key", "", "antwort", "html", "modus", "tor").Body.String(); !strings.Contains(b, "Erst dort wieder wählen") {
+		t.Fatalf("Tor trotz Abwahl angenommen:\n%s", b)
+	}
+	if len(wg.sets.V4)+len(wg.sets.Tor4) != 0 {
+		t.Fatal("abgelehntes Gerät in einem Set")
+	}
+
+	wg.tor, wg.torFehler = true, errors.New("kein Circuit")
+	if b := c.do("GET", "/geraete/neu", nil).Body.String(); !strings.Contains(b, `value="tor"`) {
+		t.Fatal("keine Tor-Auswahl bei gewähltem Tor")
+	}
+	b := c.post("/geraete/neu", "name", "Kind", "ablauf", "", "verfahren", "server", "public_key", "", "antwort", "html", "modus", "tor").Body.String()
+	if !strings.Contains(b, "gesperrt und erreicht nichts") || !strings.Contains(b, "PrivateKey") {
+		t.Fatalf("Ergebnis bei ausgefallenem Tor:\n%s", b)
+	}
+	if len(wg.sets.V4)+len(wg.sets.Tor4) != 0 {
+		t.Fatalf("Gerät nicht gesperrt: %v %v", wg.sets.V4, wg.sets.Tor4)
+	}
+	id := geraeteLink.FindStringSubmatch(b)[1]
+	if s := c.do("GET", "/geraete/"+id, nil).Body.String(); !strings.Contains(s, "Umstellung abschließen") || !strings.Contains(s, "Modus <strong>Tor</strong>") {
+		t.Fatalf("Geräteseite:\n%s", s)
+	}
+
+	wg.torFehler = nil
+	b = c.post("/geraete/neu", "name", "Tablet", "ablauf", "", "verfahren", "server", "public_key", "", "antwort", "html", "modus", "tor").Body.String()
+	if !strings.Contains(b, "im Tor-Modus angelegt") || len(wg.sets.Tor4) != 1 || len(wg.sets.V4) != 0 {
+		t.Fatalf("Tor-Anlage: v4=%v tor4=%v\n%s", wg.sets.V4, wg.sets.Tor4, b)
+	}
+	if w := c.post("/geraete/neu", "name", "X", "ablauf", "", "verfahren", "server", "public_key", "", "antwort", "html", "modus", "direkt"); !strings.Contains(w.Body.String(), "Bitte einen Modus wählen") {
+		t.Fatal("ungültiger Modus angenommen")
+	}
+}

@@ -651,9 +651,20 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 				Name      string `json:"name"`
 				PublicKey string `json:"public_key"`
 				Ablauf    int64  `json:"ablauf"`
+				// Modus beim Anlegen (SPEC.md 12.1); leer heißt normal.
+				Modus string `json:"modus,omitempty"`
 			}
 			if err := strictjson.Decode(raw, 1024, &a); err != nil {
 				return nil, err
+			}
+			if a.Modus == "" {
+				a.Modus = ModusNormal
+			}
+			if a.Modus != ModusNormal && a.Modus != ModusTor {
+				return nil, eingabefehler("Der Modus ist ungültig.")
+			}
+			if a.Modus == ModusTor && !d.torGewaehlt() {
+				return nil, fachfehler(ErrTorAbgewaehlt)
 			}
 			name, err := PruefeName(a.Name)
 			if err != nil {
@@ -669,18 +680,30 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			if err := d.pruefeAblauf(a.Ablauf); err != nil {
 				return nil, err
 			}
-			g, err := d.S.Anlegen(ctx, name, SchluesselText(k), a.Ablauf)
+			g, err := d.S.AnlegenMitModus(ctx, name, SchluesselText(k), a.Ablauf, a.Modus)
 			if err != nil {
 				return nil, fachfehler(err)
 			}
-			if err := d.Abgleichen(ctx); err != nil {
+			torOffen := false
+			if a.Modus == ModusTor {
+				// Freigabe erst nach nachgewiesenem Tor-Pfad, wie beim
+				// Moduswechsel. Scheitert sie, bleibt das Gerät gesperrt; die
+				// Konfiguration wird trotzdem ausgeliefert, weil ein vom
+				// Server erzeugter Schlüssel sonst verloren wäre.
+				if g2, err := d.Umschalten(ctx, g.ID, ModusTor); err != nil {
+					d.Logf("Tor-Freigabe nach Anlage: %v", err)
+					torOffen = true
+				} else {
+					g = g2
+				}
+			} else if err := d.Abgleichen(ctx); err != nil {
 				d.Logf("Abgleich nach Anlage: %v", err)
 			}
 			k2, err := d.konfig(g)
 			if err != nil {
 				return nil, err
 			}
-			return map[string]any{"geraet": d.ansicht(g, nil), "konfig": k2["konfig"], "dateiname": k2["dateiname"], "platzhalter": Platzhalter}, nil
+			return map[string]any{"geraet": d.ansicht(g, nil), "konfig": k2["konfig"], "dateiname": k2["dateiname"], "platzhalter": Platzhalter, "tor_offen": torOffen}, nil
 		}},
 		"widerrufen": {Erlaubt: erlaubt, Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
 			id, err := decodeID(raw)

@@ -49,7 +49,8 @@ S7 (Tor-Modus) ist umgesetzt und in lokalen VMs mit Testbuilds geprüft; Stufenb
 Konto, Tor-Geräte über disjunkte Sets nur auf Tors TransPort und den Tor-Lauscher des
 Filters, geschlossener Moduswechsel mit Kernelnachweis, Wahl und Abwahl im Adminbereich
 (3.3.1, 14); Paketbeobachtung bei Ausfall, Manipulation, Umschaltung, Neustart und
-Wiederherstellung. Die Vorschläge aus S7 warten auf Entscheidung.
+Wiederherstellung. Die Vorschläge aus S7 sind übernommen; die Moduswahl beim Anlegen
+(V-S7-4) ist umgesetzt und mit Unit-Tests geprüft.
 Noch nichts auf einem vServer geprüft; es gibt keine Freigabe.
 
 ## 0. Kernregeln
@@ -1661,6 +1662,11 @@ zufällige interne ID, Name, Public-Key, interne Tunneladressen, Modus normal/to
 Erstellung, optionales Ablaufdatum, Status und letzte erfolgreiche Verbindung.
 Namen sind nur Anzeigenamen und werden nie zu Shell-/Dateinamen. Standardbudget
 30 aktive Geräte; Erweiterung nur mit geprüften Grenzen.
+Der Modus normal/tor wird schon beim Anlegen gewählt (Tor nur, solange der Tor-Modus
+gewählt ist, Abschnitt 3.3.1). Ein im Tor-Modus angelegtes Gerät erhält erst nach
+nachgewiesenem Tor-Pfad eine Freigabe und hat nie einen direkten Weg; gelingt der
+Nachweis nicht, bleibt es wie nach einer fehlgeschlagenen Umstellung gesperrt
+(Abschnitt 14). Später lässt sich der Modus auf der Geräteseite ändern.
 
 Client-Private-Keys bevorzugt im Browser mit etablierter WireGuard-kompatibler
 Bibliothek erzeugen. Wenn die gewählte geprüfte Plattform das nicht unterstützt,
@@ -1735,6 +1741,9 @@ Erkennung umgehen; bloßes Sperren klassischer Torrentports wird nicht als volls
 Sperre ausgegeben. Fehlalarme, Ausnahmeverfahren und Grenzen in der VPN-Oberfläche erklären.
 Ausnahmeverfahren: Der Betreiber nimmt ein einzelnes Gerät in der VPN-Oberfläche von den
 Port- und Protokollregeln aus; die Listen (L7) gelten für dieses Gerät weiter.
+Für Geräte im Tor-Modus gelten L7 und die Sperre der klassischen Ports; die
+Protokollerkennung entfällt, weil nur TCP über Tor möglich ist und UDP ohnehin
+gesperrt ist.
 
 ## 13. DNS-Filter, Resolver und Statistik
 
@@ -1818,7 +1827,8 @@ gerade unbenutzten Ausweichservers auffällt. Ist ein Resolver seit mehr als ein
 Stunde ununterbrochen nicht erreichbar, erscheint ein Eintrag in der Fehlerübersicht
 (Abschnitt 16.3) und der Betreiber wird benachrichtigt (Abschnitt 16.4). Wird der
 Resolver wieder erreichbar, markiert die Fehlerübersicht den Eintrag als behoben.
-Die Prüfung erfolgt getrennt je Ausgangspfad, bei gewähltem Tor-Modus also auch über Tor.
+Bei gewähltem Tor-Modus wird zusätzlich der Tor-Pfad des Filters alle fünf Minuten
+geprüft, mit denselben Meldegrenzen.
 
 TLS-Zertifikate vollständig prüfen, SNI korrekt setzen, Zieladressen begrenzen,
 kein EDNS Client Subnet mit Clientinformationen senden. Resolverhostnamen müssen
@@ -1827,9 +1837,12 @@ mit gültiger TLS-Hostname-Prüfung beziehungsweise ein explizit sicherer gleich
 Pfad sind erforderlich. Keine rekursive Abhängigkeit des DoH-Resolvers von sich selbst.
 Änderung der Resolver über die VPN-Oberfläche; sichere Schemata und SSRF-Regeln gelten auch hier.
 
-Tor-Resolver folgen derselben konfigurierten Reihenfolge, erreichen sie aber
-ausschließlich über Tor. Direkter DoH-Verkehr vom Host für Tor-Anfragen wäre ein
-verbotener Ausweichweg. Kein ungeprüfter gemeinsamer Egress-/Bootstrapkontext.
+DNS-Anfragen von Tor-Geräten prüft der DNS-Filter zuerst gegen dieselben Sperrlisten
+und Freigaben; erlaubte Anfragen löst Tor über seinen DNSPort auf (Abschnitt 14). Die
+konfigurierten DoH-Resolver werden für Tor-Geräte nicht verwendet; die Prüfung des
+Tor-Pfads ersetzt für sie die Resolverprüfung. Direkter DoH-Verkehr vom Host für
+Tor-Anfragen wäre ein verbotener Ausweichweg. Kein ungeprüfter gemeinsamer
+Egress-/Bootstrapkontext.
 
 ### 13.3 Definition der Kennzahlen
 
@@ -1881,7 +1894,10 @@ Sperrlisten; sein einziger Upstream ist Tors DNSPort auf einer lokalen Adresse, 
 Fallback und ohne Bootstrap über das Netz. Tor löst darüber nur A- und AAAA-Anfragen
 auf; andere Typen wie MX, TXT oder HTTPS werden mit einem DNS-Fehler beantwortet und
 als Fehler gezählt. Browser fallen dann auf A/AAAA zurück. Ist Tor gestoppt, antwortet
-der Filter mit SERVFAIL (in S0 nachgewiesen).
+der Filter mit SERVFAIL (in S0 nachgewiesen). Die TCP-Ströme jedes Tor-Peers laufen
+über eigene Circuits (Isolation nach Clientadresse); DNS-Anfragen aller Tor-Peers
+gehen dagegen über den gemeinsamen DNSPort und Cache des Servers. Ein Exit sieht so
+Namen mehrerer Geräte, aber keine Geräteadressen; die Anleitungen erklären das.
 
 Direktes Forwarding von Tor-Peer-Adressen auf das öffentliche Interface ist für
 IPv4 und IPv6 verboten. Nur der isolierte Tor-Prozess darf seine notwendigen

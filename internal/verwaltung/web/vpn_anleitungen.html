@@ -67,7 +67,7 @@
 </div>
 
 <h2 id="tor">Tor-Modus</h2>
-<p>Ein Gerät im Tor-Modus schickt seine Verbindungen nicht über die Adresse des Servers ins Internet, sondern über das Tor-Netz. Besuchte Dienste sehen dann die Adresse eines Tor-Ausgangsknotens. Umstellen lässt sich jedes Gerät einzeln auf seiner Seite in dieser Verwaltung; auf dem Gerät selbst ändert sich nichts.</p>
+<p>Ein Gerät im Tor-Modus schickt seine Verbindungen nicht über die Adresse des Servers ins Internet, sondern über das Tor-Netz. Besuchte Dienste sehen dann die Adresse eines Tor-Ausgangsknotens. Den Modus wählst du schon beim Anlegen eines Geräts; ein als Tor-Gerät angelegtes Gerät geht von Anfang an nur über Tor. Umstellen lässt sich jedes Gerät später einzeln auf seiner Seite in dieser Verwaltung; auf dem Gerät selbst ändert sich nichts.</p>
 <ul>
 <li><strong>Was geht:</strong> Webseiten und andere TCP-Verbindungen. Namen löst der DNS-Filter über Tor auf, mit denselben Sperrlisten.</li>
 <li><strong>Was gesperrt ist:</strong> UDP (auch QUIC, viele Videoanrufe und Spiele), ICMP (Ping) und IPv6 ins Internet. Browser weichen bei QUIC von selbst auf TCP aus. Die klassischen BitTorrent-Ports bleiben gesperrt.</li>

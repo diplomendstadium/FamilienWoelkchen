@@ -165,8 +165,20 @@ func (s *Store) Aktive(ctx context.Context) ([]Geraet, error) {
 // wenn die Zuordnung in Messungen und DNS-Zählern sicher abgeschlossen ist.
 const quarantaene = 10 * time.Minute
 
-// Anlegen speichert ein neues Gerät mit der kleinsten freien Adresse.
+// Anlegen speichert ein neues Gerät im normalen Modus mit der kleinsten
+// freien Adresse.
 func (s *Store) Anlegen(ctx context.Context, name, pub string, ablauf int64) (Geraet, error) {
+	return s.AnlegenMitModus(ctx, name, pub, ablauf, ModusNormal)
+}
+
+// AnlegenMitModus speichert ein neues Gerät im gewählten Modus. Ein Gerät im
+// Tor-Modus entsteht in derselben Transaktion mit offener Umschaltung: Es
+// steht damit in keinem Firewall-Set, bis der Tor-Pfad eingerichtet und
+// nachgewiesen ist (SPEC.md 12.1, 14), und hat nie einen direkten Weg.
+func (s *Store) AnlegenMitModus(ctx context.Context, name, pub string, ablauf int64, modus string) (Geraet, error) {
+	if modus != ModusNormal && modus != ModusTor {
+		return Geraet{}, errors.New("Modus ungültig")
+	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return Geraet{}, err
@@ -211,13 +223,18 @@ func (s *Store) Anlegen(ctx context.Context, name, pub string, ablauf int64) (Ge
 	if idx == 0 {
 		return Geraet{}, ErrKeineAdressen
 	}
-	g := Geraet{ID: NeueID(), Name: name, PublicKey: pub, Index: idx, Modus: ModusNormal, Erstellt: now.Unix(), Ablauf: ablauf}
+	g := Geraet{ID: NeueID(), Name: name, PublicKey: pub, Index: idx, Modus: modus, Erstellt: now.Unix(), Ablauf: ablauf}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM address_quarantine WHERE idx = ?`, idx); err != nil {
 		return Geraet{}, err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO peer (`+geraetSpalten+`) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0)`,
 		g.ID, g.Name, g.PublicKey, g.Index, g.Modus, g.Erstellt, g.Ablauf); err != nil {
 		return Geraet{}, err
+	}
+	if modus == ModusTor {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO setting (key, value) VALUES (?, ?)`, umschaltSchluessel(g.ID), modus); err != nil {
+			return Geraet{}, err
+		}
 	}
 	return g, tx.Commit()
 }
