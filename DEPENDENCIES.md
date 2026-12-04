@@ -105,7 +105,7 @@ Seit S1 installiert der Installer `nftables`, `unbound`, `dns-root-data` und `ch
 | chrony (`chrony`) | 4.6.1-3+deb13u2 | Zeit mit NTS | 4, ab 4.6.1 | GPL-2.0-only |
 | nftables (`nftables`) | 1.1.3-1 | Firewall | – | GPL-2.0-only |
 | WireGuard-Werkzeuge (`wireguard-tools`) | 1.0.20210914-3 | Schnittstelle und Peers (`wg`); das Kernelmodul `wireguard` gehört zum Debian-Kernel | – | GPL-2.0-only |
-| conntrack (`conntrack`) | laut Laborabnahme S6 | Trennen bestehender Verbindungen bei Widerruf und Ablauf | – | GPL-2.0-or-later |
+| conntrack (`conntrack`) | 1:1.4.8-2 | Trennen bestehender Verbindungen bei Widerruf und Ablauf | – | GPL-2.0-or-later |
 | MariaDB (`mariadb-server`) | 1:11.8.9+ds-0+deb13u1 | Nextcloud-Datenbank | 11, ab 11.8.9 | GPL-2.0-only und weitere |
 | PHP (`php8.4-fpm` und Module) | 8.4.28-1~deb13u1 | Nextcloud-Laufzeit | 8, ab 8.4.28 | PHP-3.01 und weitere |
 | APCu (`php-apcu`) | 5.1.24-1 | lokaler Nextcloud-Cache | – | PHP-3.01 |

@@ -194,6 +194,7 @@ type listener struct {
 	proto string
 	addr  netip.AddrPort
 	inode string
+	uid   string
 }
 
 func readListeners() []listener {
@@ -222,7 +223,7 @@ func readListeners() []listener {
 			if !ok {
 				continue
 			}
-			out = append(out, listener{proto: f.proto, addr: ap, inode: x[9]})
+			out = append(out, listener{proto: f.proto, addr: ap, inode: x[9], uid: x[7]})
 		}
 		fh.Close()
 	}
@@ -264,6 +265,20 @@ func processForInode(inode string) string {
 	return "unbekannt"
 }
 
+// wireGuardKonto ist das Dienstkonto des WireGuard-Adapters (vpn.Konto).
+const wireGuardKonto = "fw-wg"
+
+// eigeneWireGuard erkennt den UDP-Socket der eigenen WireGuard-Schnittstelle:
+// Er gehört dem Kernel (kein Prozess hält ihn), trägt aber die UID des
+// Kontos, das die Schnittstelle eingerichtet hat (S6-Laborbefund 3).
+func eigeneWireGuard(proto string, port uint16, uid string) bool {
+	if proto != "udp" || port != 51820 {
+		return false
+	}
+	u, err := user.Lookup(wireGuardKonto)
+	return err == nil && u.Uid == uid
+}
+
 // ownProcess meldet, ob ein Prozessname zu FamilienWölkchen gehört.
 var ownProcess = map[string]bool{"caddy": true, "unbound": true, "chronyd": true, "familienwoelkch": true}
 
@@ -297,6 +312,9 @@ func (p *runner) checkPorts() {
 				continue
 			}
 			proc := processForInode(l.inode)
+			if proc == "unbekannt" && eigeneWireGuard(w.proto, w.port, l.uid) {
+				continue
+			}
 			if w.sshOK && proc == "sshd" {
 				continue
 			}

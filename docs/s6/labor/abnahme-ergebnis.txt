@@ -1,0 +1,176 @@
+== Frische Ziel-VM und Installation
+VM s6-ziel läuft (SSH-Port 2247, Labor-IP 198.51.100.10)
+Installation 1 in s6-ziel beendet mit Exitcode 0
+OK      Installation mit VPN und DNS-Filter: Exitcode 0
+== Labornetz: Echo- und Listenserver, Zone
+OK      Labor: Echo-, Listenserver und Zone bereit
+== Dienste, Rechte und Sandbox
+familienwoelkchen-vpn active enabled
+familienwoelkchen-dns active enabled
+familienwoelkchen-verwaltung@vpn.socket active enabled
+OK      WireGuard-Adapter, DNS-Filter und VPN-Oberfläche laufen und starten automatisch
+vpn fw-wg fw-wg CapEff: 0000000000001000 NoNewPrivs: 1 Seccomp: 2
+dns fw-dns fw-dns-api CapEff: 0000000000000400 NoNewPrivs: 1 Seccomp: 2
+OK      Adapter nur mit CAP_NET_ADMIN, Filter nur mit CAP_NET_BIND_SERVICE; beide mit Systemaufruffilter
+fw-wg:fw-wg 660 /run/familienwoelkchen-wg/vpn.sock
+fw-dns:fw-dns-api 660 /run/familienwoelkchen-dns/dns.sock
+fw-wg:fw-wg 700 /var/lib/familienwoelkchen-wg
+fw-wg:fw-wg 600 /var/lib/familienwoelkchen-wg/server.key
+fw-wg:fw-wg 600 /var/lib/familienwoelkchen-wg/vpn.db
+fw-dns:fw-dns-api 700 /var/lib/familienwoelkchen-dns
+fw-dns:fw-dns-api 600 /var/lib/familienwoelkchen-dns/dns.db
+fw-vpn:fw-vpn 700 /var/lib/familienwoelkchen-vpn
+fw-vpn:fw-vpn 600 /var/lib/familienwoelkchen-vpn/verwaltung.db
+OK      Rechte: Sockets nur für ihre Gruppen, Daten 0700, Oberfläche und Adapter getrennt
+PermissionError: [Errno 13] Permission denied
+PermissionError: [Errno 13] Permission denied
+cat: /var/lib/familienwoelkchen-wg/server.key: Permission denied
+OK      fw-admin erreicht keinen der Sockets, der Filter liest den Serverschlüssel nicht
+== Schnittstelle und Firewall
+51820
+wg-fw            UNKNOWN        10.218.0.1/24 fd07:6e78:e3cc:1::1/64 
+1
+1
+OK      wg-fw auf 51820 mit 10.218.0.1/24 und ULA, Weiterleitung an, Regeln einschließlich Paketinhalt geladen
+10.218.0.1:53 127.0.0.1:53 [fd07:6e78:e3cc:1::1]:53 
+OK      Port 53 nur auf Tunnel- und Loopbackadressen
+== Selbsttest
+  [in Ordnung] Adressen und Ports – Freie Ports
+      443, 25, 465, 993, 51820/udp und 53 auf Loopback sind frei oder eigene Dienste
+  --
+  [in Ordnung] VPN – WireGuard-Tunnel
+      Tunnel und Weiterleitung aktiv; 0 von 30 möglichen Geräten aktiv.
+  [in Ordnung] DNS-Filter – Filter und verschlüsselte Weiterleitung
+      Sperrlisten aktiv mit 1338622 Einträgen; alle Resolver erreichbar.
+  [in Ordnung] DNS-Filter – Kein offener Resolver
+      DNS wird nur auf Loopback und den Tunneladressen beantwortet.
+  --
+  [in Ordnung] Firewall – Firewall für IPv4 und IPv6
+      Eingehend nur SSH, HTTPS und WireGuard; weitergeleitet wird nur Verkehr aktiver VPN-Geräte ins Internet; IPv6 ist vollständig gesperrt. Die Erreichbarkeit von außen kann der Server nicht selbst messen.
+OK      Selbsttest: Ports (eigener WireGuard-Socket), VPN, DNS-Filter, kein offener Resolver und Firewall in Ordnung
+== Filterlisten: erster Abruf
+  L1    157058 Einträge    4410173 Bytes ok
+  L2    177562 Einträge    4169530 Bytes ok
+  L3      6540 Einträge     243454 Bytes ok
+  L4    434233 Einträge    8941269 Bytes ok
+  L5     63931 Einträge    1449785 Bytes ok
+  L6    953393 Einträge   26095053 Bytes ok
+  L7      2619 Einträge      65780 Bytes ok
+  Regeln gesamt: 1338622
+OK      alle sieben Standardlisten abgerufen, Filterset aktiv
+== Geräte und voller Tunnel
+  a: 10.218.0.2 fd07:6e78:e3cc:1::2  b: 10.218.0.3 fd07:6e78:e3cc:1::3
+OK      zwei Geräte verbinden sich (Handshake, Server im Tunnel erreichbar)
+  deb.debian.org über den Tunnel: 200
+OK      Internet über den Tunnel mit Namensauflösung durch den Filter
+OK      Verbindung ins Labornetz über den Server (NAT)
+OK      DNS über UDP, TCP und die IPv6-Tunneladresse des Servers
+  VPN-Oberfläche aus dem Tunnel: 303, von außen: 303; Tunnelnetze: 10.218.0.0/24 fd07:6e78:e3cc:1::/64
+OK      VPN-Oberfläche erreichbar (Anmeldung); Tunnelnetze zählen beim Anmeldeschutz als eigenes Netz (SPEC.md 7)
+== Kein offener Resolver
+OK      von außen keine Antwort, vom Server selbst REFUSED
+== Fremde DNS-Server werden umgeleitet
+  Laborzone direkt: NOERROR, aus dem Tunnel: NXDOMAIN
+OK      Anfragen an andere DNS-Server beantwortet der eigene Filter
+== Fälschungsschutz und Trennung
+OK      gefälschte Absender (freie und fremde Geräteadresse) kommen nicht durch
+OK      keine Verbindung zwischen Geräten
+  10.0.2.2:22 ABGEWIESEN [Errno 113] No route to host
+  10.0.2.3:80 ABGEWIESEN [Errno 113] No route to host
+  169.254.169.254:80 ABGEWIESEN [Errno 113] No route to host
+  192.168.1.1:80 ABGEWIESEN [Errno 113] No route to host
+  100.64.0.1:80 ABGEWIESEN [Errno 113] No route to host
+OK      private, Hoster- und Metadatennetze sofort abgewiesen
+198.51.100.10:443 KEINE 10.218.0.1:22 ANTWORT 198.51.100.10:22 ANTWORT 10.218.0.1:25 ABGEWIESEN timed out 198.51.100.10:3306 ABGEWIESEN timed out 10.218.0.1:6379 ABGEWIESEN timed out 198.51.100.10:8080 ABGEWIESEN timed out 
+OK      am Server nur HTTPS und SSH aus dem Tunnel
+  From fd07:6e78:e3cc:1::1 icmp_seq=1 Destination unreachable: No route
+OK      IPv6 ohne Ausgang im Tunnel geschlossen gesperrt, mit sofortiger Rückmeldung
+== Torrent-Regeln und Ausnahme
+  port-tcp ABGEWIESEN port-udp KEINE handshake RESET dht KEINE tracker KEINE normal-tcp ANTWORT normal-udp ANTWORT
+OK      klassische Ports, Handshake, DHT und UDP-Tracker gesperrt; übriger Verkehr frei
+  port-tcp ANTWORT port-udp ANTWORT handshake ANTWORT dht ANTWORT tracker ANTWORT normal-tcp ANTWORT normal-udp ANTWORT
+OK      Ausnahme je Gerät hebt die Protokollregeln auf
+OK      Trackerdomain aus L7 gesperrt
+== Widerruf mit laufender Verbindung
+  VERBUNDEN
+  LETZTES_ECHO 10.0
+  ENDE 40.3
+OK      Widerruf trennt die offene Verbindung sofort; Peer, Firewallset und Verbindungsstatus entfernt
+OK      widerrufenes Gerät kommt nicht mehr durch
+== Ablauf zur Laufzeit
+  VERBUNDEN
+  LETZTES_ECHO 54.2
+  ENDE 90.7
+OK      abgelaufenes Gerät spätestens im nächsten Abgleich (15 s) getrennt (Status abgelaufen)
+== Ablauf während der Adapter gestoppt ist
+OK      nach dem Start: abgelaufenes Gerät nicht mehr eingetragen, aktives schon
+OK      abgelaufenes Gerät kommt nach dem Start nicht durch
+== Eigene Liste, Freigaben und Sperre vor dem Cache
+OK      eigene Liste U1 über HTTPS mit Labor-CA abgerufen (2 Einträge)
+OK      Treffer der eigenen Liste: NXDOMAIN
+OK      neu gesperrter Name wird trotz Cacheeintrag sofort gesperrt
+OK      Freigabe hebt die Sperre auf
+== Listenfehler behalten den alten Stand
+  Regeln 1338625, U1: 3 Einträge, Fehler: -
+  Regeln 1338625, U1: 3 Einträge, Fehler: ABRUF
+  Regeln 1338625, U1: 3 Einträge, Fehler: KEIN_TEXT
+OK      HTTP 404 und Binärdaten: Fehler angezeigt, Einträge und Regeln unverändert
+OK      alter Stand wirkt weiter
+OK      alter Stand übersteht den Neustart des Filters
+OK      Liste wieder erreichbar: Fehleranzeige verschwindet
+== DNS-Zählung und Formeln
+  vorher: 13 6 3 4 0  nachher: 20 9 5 6 0  (Eingang Gesperrt Cache Weitergeleitet Fehler)
+OK      7 Anfragen: 3 lokal gesperrt, 2 weitergeleitet, 2 aus dem Cache, Summen stimmen
+  gesamt24 {'eingang': 21, 'gesperrt': 9, 'cache': 5, 'weitergeleitet': 7, 'fehler': 0} Versuche {'1': [7, 7]}
+  Sperrquote 42.9 %, Cachequote 41.7 %
+OK      Gesamtsummen: Eingang = gesperrt + Cache + weitergeleitet + Fehler; Versuche je Rang getrennt
+== DoH-Rangfolge, Notanker, Cache
+OK      Ausfall von Rang 1 und 2: Antworten über Rang 3, Notanker angezeigt
+  zwischengespeichert: NOERROR, neu: SERVFAIL nach 3 s
+OK      alle Resolver aus: Cache antwortet weiter, neue Namen SERVFAIL ohne Klartext-Ausweg
+OK      nach Rückkehr sofort wieder Antworten
+  unverschlüsseltes DNS des Filters: packets 0
+OK      der Filter sendet nie unverschlüsseltes DNS ins Netz
+  Versuche [versuche, erfolge] je Rang vorher: [7, 7] [0, 0] [0, 0]  nachher: [11, 8] [4, 2] [3, 2]
+OK      Versuche je Rang getrennt gezählt: Rang 1 mit Fehlversuchen, Rang 2 und 3 mit Erfolgen
+== Datensparsamkeit
+  Zeilen im Abbild: 105
+OK      Datenbanken ohne Endpunktadressen und ohne angefragte Namen
+OK      keine angefragten Namen in Protokollen
+== Abwahl der Filterlisten im Adminbereich
+  {'erreichbar': True, 'filter_aktiv': False, 'regeln': 0}
+OK      abgewählt: keine Listensperren mehr, DNS läuft weiter, Hinweis-Ereignis offen
+OK      wiedergewählt: Sperren wirken wieder, Ereignis behoben
+== Sicherung und Wiederherstellung
+succeeded -
+OK      kleine Sicherung enthält VPN (Datenbank, Serverschlüssel, Stand) und DNS-Filter
+OK      Adapter und Filter laufen nach der Sicherung
+  Die Zugänge admin, mail und vpn dieser Installation bleiben unverändert. Eine Sicherung kann ältere Einstellungen zurückbringen.
+  Zum Wiederherstellen „wiederherstellen“ eintippen: wiederherstellen
+  Wiederhergestellt. Bitte die Einstellungen im Adminbereich prüfen.
+  VPN: Die wiederhergestellten Geräte bleiben gesperrt. Unter vpn. die Geräteliste prüfen (Unbekanntes widerrufen oder löschen) und sie dann freigeben.
+  Prüfzustand: {'seit': 1796337846, 'sicherung': 1796337836, 'ula': 'fd07:6e78:e3cc::/48', 'netz_passt': True} Geräte: {'7832fd0441b0abd8': ('aktiv', True), '556aefa09bf6a8c1': ('widerrufen', False), '09ffeff6e21ed492': ('abgelaufen', False), 'dd6268afcc1aba29': ('abgelaufen', False)}
+OK      nach der Wiederherstellung: Serverschlüssel zurück, gelöschtes Gerät zurück und gesperrt, späteres Gerät entfernt
+OK      gesperrtes Gerät kommt bis zur Freigabe nicht durch
+OK      nach der Freigabe verbindet sich das Gerät mit seiner alten Konfiguration
+OK      Prüfzustand beendet
+== Neustart
+active active 1 1 
+OK      nach Neustart: Adapter und Filter aktiv
+OK      Gerät verbindet sich wieder; Sperren und Auflösung wirken sofort
+  [in Ordnung] Adressen und Ports – Freie Ports
+  [in Ordnung] VPN – WireGuard-Tunnel
+  [in Ordnung] DNS-Filter – Filter und verschlüsselte Weiterleitung
+  [in Ordnung] DNS-Filter – Kein offener Resolver
+  [in Ordnung] Firewall – Firewall für IPv4 und IPv6
+OK      Selbsttest nach Neustart in Ordnung
+== Messwerte
+  L7: 2619 Einträge, 65780 Bytes
+  Regeln gesamt: 1338625
+  familienwoelkchen-vpn: 8.1M aktuell, Spitze 9.8M
+  familienwoelkchen-dns: 60M aktuell, Spitze 203M
+  conntrack 1:1.4.8-2
+  nftables 1.1.3-1
+  wireguard-tools 1.0.20210914-3
+
+Abnahme S6: 0 Fehler

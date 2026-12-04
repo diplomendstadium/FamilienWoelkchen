@@ -576,7 +576,7 @@ func (d *Dienst) Aktualisieren(ctx context.Context) {
 	if err != nil {
 		return
 	}
-	os.MkdirAll(d.ListenDir, 0o750)
+	os.MkdirAll(d.ListenDir, 0o700)
 	var gesamt atomic.Int64
 	var geaendert atomic.Bool
 	sem := make(chan struct{}, ParalleleAbrufe)
@@ -638,7 +638,7 @@ func (d *Dienst) aktualisiereListe(ctx context.Context, q Quelle, gesamt *atomic
 	}
 	if neu {
 		tmp := d.listenDatei(q.ID) + ".neu"
-		if err := os.WriteFile(tmp, text, 0o640); err != nil {
+		if err := os.WriteFile(tmp, text, 0o600); err != nil {
 			return fehler(FehlerAbruf)
 		}
 		if err := os.Rename(tmp, d.listenDatei(q.ID)); err != nil {

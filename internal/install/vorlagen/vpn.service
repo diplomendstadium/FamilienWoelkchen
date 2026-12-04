@@ -17,9 +17,11 @@ Group=fw-wg
 # fw-broker: Ereignisse und Plattenstufe; fw-dns-api: DNS-Zähler entfernter Geräte.
 SupplementaryGroups=fw-broker fw-dns-api
 UMask=0077
-StateDirectory=familienwoelkchen-vpn
+# Eigene Verzeichnisse nach dem Konto: familienwoelkchen-vpn gehört der
+# VPN-Oberfläche (verwaltung@vpn, S6-Laborbefund 2).
+StateDirectory=familienwoelkchen-wg
 StateDirectoryMode=0700
-RuntimeDirectory=familienwoelkchen-vpn
+RuntimeDirectory=familienwoelkchen-wg
 RuntimeDirectoryMode=0755
 Environment=GOMEMLIMIT=48MiB
 Restart=always

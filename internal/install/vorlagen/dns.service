@@ -11,9 +11,14 @@ Wants=network-online.target familienwoelkchen-vpn.service
 Type=simple
 ExecStart=/usr/local/sbin/familienwoelkchen dns-filter
 User=fw-dns
-Group=fw-dns
+# Primärgruppe ist die Socketgruppe (wie bei Etherpad): Der Socket entsteht
+# so gleich mit der richtigen Gruppe, ohne chown (das der Systemaufruffilter
+# ohne @privileged ohnehin verbietet). Die Daten liegen in einem 0700-
+# Verzeichnis und bleiben für die Gruppe unerreichbar (S6-Laborbefund 1).
+Group=fw-dns-api
 SupplementaryGroups=fw-broker
-UMask=0027
+# Nichts gruppenlesbar: die Primärgruppe ist die Socketgruppe.
+UMask=0077
 StateDirectory=familienwoelkchen-dns
 StateDirectoryMode=0700
 RuntimeDirectory=familienwoelkchen-dns

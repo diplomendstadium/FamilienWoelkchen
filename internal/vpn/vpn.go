@@ -27,10 +27,10 @@ const (
 	Konto       = "fw-wg"
 	SocketGrp   = "fw-wg"
 	Unit        = "familienwoelkchen-vpn.service"
-	StateDir    = "/var/lib/familienwoelkchen-vpn"
+	StateDir    = "/var/lib/familienwoelkchen-wg"
 	DBPfad      = StateDir + "/vpn.db"
 	SchluesselP = StateDir + "/server.key"
-	RunDir      = "/run/familienwoelkchen-vpn"
+	RunDir      = "/run/familienwoelkchen-wg"
 	Socket      = RunDir + "/vpn.sock"
 	KonfigPfad  = "/etc/familienwoelkchen/vpn.json"
 	// Schnittstelle ist der Name der WireGuard-Schnittstelle (höchstens 15 Zeichen).

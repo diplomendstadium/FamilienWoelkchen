@@ -22,7 +22,7 @@ wird mit jeder Stufe fortgeschrieben (bis S1 unter `docs/s1/dienstkonten.md`).
 | `valkey` | Paket `valkey-server` | RAM-Cache für Sperren, Fehlversuche und Ratenbegrenzung von Nextcloud (nur Unix-Socket, keine Persistenz) | `valkey` | S4 |
 | `fw-etherpad` | eigenes Systemkonto | Etherpad (Node.js mit dem Plugin `ep_familienwoelkchen`) | Primärgruppe `fw-etherpad-web` | S5 |
 | `fw-wg` | eigenes Systemkonto | WireGuard-Adapter: Schnittstelle `wg-fw`, Peers, Peer-Sets der Firewall, Trennen bestehender Verbindungen | `fw-wg`, `fw-broker`; im Dienst zusätzlich `fw-dns-api` | S6 |
-| `fw-dns` | eigenes Systemkonto | DNS-Filter für die VPN-Geräte (dnsproxy, Sperrlisten, DoH-Weiterleitung) | `fw-dns`, `fw-broker` | S6 |
+| `fw-dns` | eigenes Systemkonto | DNS-Filter für die VPN-Geräte (dnsproxy, Sperrlisten, DoH-Weiterleitung) | `fw-dns`, `fw-broker`; im Dienst Primärgruppe `fw-dns-api` (Socketgruppe, ohne `chown`) | S6 |
 
 Die Gruppe `fw-nextcloud-web` (seit S4) enthält nur `fw-nextcloud` und `caddy` und
 öffnet ausschließlich den PHP-Socket `/run/familienwoelkchen-nextcloud/php.sock`
@@ -38,9 +38,10 @@ Daten auf dem Volume unter `/srv/etherpad/daten` (0700); beides kann Caddy nicht
 Die Gruppe `fw-dns-api` (seit S6) hat keine Mitglieder in `/etc/group`; sie wird
 nur über `SupplementaryGroups` vergeben: an die VPN-Oberfläche (Listen, Resolver,
 Freigaben, Statistik), den WireGuard-Adapter (DNS-Zähler gelöschter Geräte entfernen)
-und den Broker (Auswahl der Sperrlisten im Adminbereich). Sie öffnet nur den Socket
+und den Broker (Auswahl der Sperrlisten im Adminbereich). Der DNS-Filter selbst läuft
+mit ihr als Primärgruppe, damit sein Socket ohne `chown` entsteht. Sie öffnet nur den Socket
 `/run/familienwoelkchen-dns/dns.sock` (`fw-dns:fw-dns-api` 0660). Den Socket des
-Adapters `/run/familienwoelkchen-vpn/vpn.sock` (`fw-wg:fw-wg` 0660) öffnet außer root
+Adapters `/run/familienwoelkchen-wg/vpn.sock` (`fw-wg:fw-wg` 0660) öffnet außer root
 nur die VPN-Oberfläche (`SupplementaryGroups=fw-wg`, Drop-in
 `familienwoelkchen-verwaltung@vpn.service.d/familienwoelkchen-vpn.conf`).
 
@@ -67,7 +68,7 @@ aufrufen darf, entscheidet der Broker nach der Identität des Aufrufers.
 | `familienwoelkchen-nextcloud-cron` (Timer alle 5 Minuten) | `fw-nextcloud` | dieselbe Sandbox, `MemoryMax=600M`; der Festplattenschutz hält den Timer ab D1 an | wie PHP-FPM |
 | `srv-nextcloud.mount` | systemd | vorab belegtes ext4-Volume (`/var/lib/familienwoelkchen-nextcloud/daten.img`, root 0600) mit `nodiscard,nosuid,nodev,noexec`, nicht in `/etc/fstab` | – |
 | `mariadb`, `valkey-server` | `mysql`, `valkey` (Debian-Units) | nur Unix-Sockets; MariaDB-Anmeldung von `fw-nextcloud` per `unix_socket` ohne Passwort; Valkey `save ""`, `appendonly no`, `maxmemory 32mb` | Debian-Vorgabe |
-| `familienwoelkchen-vpn` | `fw-wg`, nur `CAP_NET_ADMIN` (ambient und Grenze) | `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, `ProtectKernelModules` (das Modul `wireguard` lädt der Installer), `MemoryDenyWriteExecute`, Systemaufruffilter `@system-service`, Adressfamilien `AF_UNIX`, `AF_NETLINK`, `AF_INET`, `AF_INET6`, `UMask=0077`, `MemoryMax=96M`, `TasksMax=64`; ruft nur `wg`, `ip`, `nft` und `conntrack` mit festen Argumenten auf | `/var/lib/familienwoelkchen-vpn` (0700: `vpn.db`, `server.key` 0600), `/run/familienwoelkchen-vpn` |
+| `familienwoelkchen-vpn` | `fw-wg`, nur `CAP_NET_ADMIN` (ambient und Grenze) | `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, `ProtectKernelModules` (das Modul `wireguard` lädt der Installer), `MemoryDenyWriteExecute`, Systemaufruffilter `@system-service`, Adressfamilien `AF_UNIX`, `AF_NETLINK`, `AF_INET`, `AF_INET6`, `UMask=0077`, `MemoryMax=96M`, `TasksMax=64`; ruft nur `wg`, `ip`, `nft` und `conntrack` mit festen Argumenten auf | `/var/lib/familienwoelkchen-wg` (0700: `vpn.db`, `server.key` 0600), `/run/familienwoelkchen-wg` |
 | `familienwoelkchen-dns` | `fw-dns`, nur `CAP_NET_BIND_SERVICE` | wie der Adapter, zusätzlich `ProcSubset=pid` und Systemaufruffilter ohne `@privileged`; lauscht nur auf `10.218.0.1:53` und der IPv6-Tunneladresse; ausgehend nur HTTPS: zu den DoH-Resolvern über feste, beim Speichern als öffentlich geprüfte Bootstrapadressen und zu den Listenquellen (öffentliche Zieladresse bei jedem Verbindungsaufbau geprüft, keine Umleitung auf private Netze); `MemoryHigh=200M`, `MemoryMax=240M`, `GOMEMLIMIT=180MiB` | `/var/lib/familienwoelkchen-dns` (0700: `dns.db`, `listen/`), `/run/familienwoelkchen-dns` |
 | `familienwoelkchen-jobs` | root | startet bei Bedarf (Broker, minütlicher Timer, Boot) und endet ohne wartende Aufträge; feste Jobarten, keine Programmargumente; `ProtectHome`, `PrivateTmp`, `MemoryMax=256M`, `TasksMax=64`. Volle Root-Rechte, weil der Selbsttest Firewall, wirksame SSH-Konfiguration und Kernelfunktionen (WireGuard-Testschnittstelle, Sandbox-Testunit) wie die Vorprüfung liest | `betrieb.db` |
 
@@ -216,10 +217,10 @@ und `/fw-intern` sind von außen nicht erreichbar.
 |---|---|---|
 | `/etc/familienwoelkchen/vpn.json`, `dns.json` | root 0644 | Domain, ULA-Präfix, IPv6-Ausgang, anfängliche Wahl der Sperrlisten, eigene Serveradressen (nie Ziel einer Freigabe); keine Geheimnisse |
 | `/etc/familienwoelkchen/dns-labor-ca.pem` | root 0644 | nur im Testbuild: Labor-CA für die Listenquellen im Labornetz |
-| `/var/lib/familienwoelkchen-vpn/server.key` | `fw-wg` 0600 | privater WireGuard-Schlüssel des Servers |
-| `/var/lib/familienwoelkchen-vpn/vpn.db` | `fw-wg` 0600 | Geräte (Name, öffentlicher Schlüssel, Index, Ablauf, Widerruf, letzter Handshake, Torrent-Ausnahme), stündliche Byte-Summen 336 Stunden, Adressquarantäne; keine Endpunktadressen, keine Ziele |
+| `/var/lib/familienwoelkchen-wg/server.key` | `fw-wg` 0600 | privater WireGuard-Schlüssel des Servers |
+| `/var/lib/familienwoelkchen-wg/vpn.db` | `fw-wg` 0600 | Geräte (Name, öffentlicher Schlüssel, Index, Ablauf, Widerruf, letzter Handshake, Torrent-Ausnahme), stündliche Byte-Summen 336 Stunden, Adressquarantäne; keine Endpunktadressen, keine Ziele |
 | `/var/lib/familienwoelkchen-dns/dns.db` | `fw-dns` 0600 | Listenauswahl und Abrufstand, Resolver, Freigaben, Zähler je Tunneladresse und Stunde (14 Tage), Resolverversuche (24 Stunden); keine Namen, keine Einzelanfragen |
-| `/var/lib/familienwoelkchen-dns/listen/` | `fw-dns` 0750 | normalisierte Sperrlisten (letzter plausibler Stand) |
+| `/var/lib/familienwoelkchen-dns/listen/` | `fw-dns` 0700 | normalisierte Sperrlisten (letzter plausibler Stand) |
 | `/etc/sysctl.d/91-familienwoelkchen-vpn.conf` | root 0644 | Weiterleitung IPv4/IPv6, Router Advertisements trotz Weiterleitung auf der Standardschnittstelle |
 
 Operationen des Adapters (`vpn.sock`): `status` (`fw-vpn`, `root`, `fw-monitor`);

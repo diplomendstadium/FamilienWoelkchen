@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/verwaltung"
 	"strings"
 	"testing"
 )
@@ -180,6 +181,45 @@ func TestNextcloudPlatzText(t *testing.T) {
 	for _, w := range []string{"39,6 GB", "Empfehlung", "volume-vergroessern", "5 bis "} {
 		if !strings.Contains(txt, w) {
 			t.Fatalf("%q fehlt", w)
+		}
+	}
+}
+
+// Kein Dienst darf die Zustands- oder Laufzeitverzeichnisse eines anderen
+// belegen; systemd übergäbe sie sonst stillschweigend dem zuletzt gestarteten
+// Konto (S6-Laborbefund 2: WireGuard-Adapter und VPN-Oberfläche).
+func TestDienstverzeichnisseEindeutig(t *testing.T) {
+	belegt := map[string]string{}
+	for _, d := range verwaltung.Dienste {
+		belegt["familienwoelkchen-"+d] = "verwaltung@" + d
+	}
+	eintraege, err := vorlagen.ReadDir("vorlagen")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range eintraege {
+		n := e.Name()
+		if !strings.HasSuffix(n, ".service") && !strings.HasSuffix(n, ".service.tmpl") || strings.HasPrefix(n, "verwaltung@") {
+			continue
+		}
+		for _, z := range strings.Split(string(file(n)), "\n") {
+			k, v, ok := strings.Cut(strings.TrimSpace(z), "=")
+			if !ok || (k != "StateDirectory" && k != "RuntimeDirectory" && k != "LogsDirectory" && k != "CacheDirectory") {
+				continue
+			}
+			for _, dir := range strings.Fields(v) {
+				schluessel := k[:len(k)-len("Directory")] + ":" + dir
+				if k == "StateDirectory" {
+					// Zustandsverzeichnisse der Oberflächen liegen unter /var/lib.
+					if alt, ok := belegt[dir]; ok {
+						t.Errorf("%s: StateDirectory %s gehört %s", n, dir, alt)
+					}
+				}
+				if alt, ok := belegt[schluessel]; ok {
+					t.Errorf("%s: %s doppelt (auch %s)", n, schluessel, alt)
+				}
+				belegt[schluessel] = n
+			}
 		}
 	}
 }
