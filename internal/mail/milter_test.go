@@ -235,15 +235,16 @@ func TestMilterAus(t *testing.T) {
 		rcpt              []string
 		stufe             string
 		code              int
+		text              string
 	}{
-		{"ohne Anmeldung", "", "anna@example.org", nil, nil, "mail", 530},
-		{"fremder Alias", "anna@example.org", "bert@example.org", nil, nil, "mail", 553},
-		{"From weicht ab", "anna@example.org", "anna@example.org", standardKoepfe("bert@example.org"), nil, "header", 550},
-		{"zwei From", "anna@example.org", "anna@example.org", append(standardKoepfe("anna@example.org"), [2]string{"From", "anna@example.org"}), nil, "header", 550},
-		{"Sammel als Alias mit Postfach", sammel, "anna@example.org", nil, nil, "mail", 553},
-		{"Sammel als gesperrter Alias", sammel, "zu@example.org", nil, nil, "mail", 553},
-		{"Sammel als fremde Domain", sammel, "x@fremd.test", nil, nil, "mail", 553},
-		{"Sammel als interne Adresse", sammel, sammel, nil, nil, "mail", 553},
+		{"ohne Anmeldung", "", "anna@example.org", nil, nil, "mail", 530, ""},
+		{"fremder Alias", "anna@example.org", "bert@example.org", nil, nil, "mail", 553, "nicht erlaubt"},
+		{"From weicht ab", "anna@example.org", "anna@example.org", standardKoepfe("bert@example.org"), nil, "header", 550, ""},
+		{"zwei From", "anna@example.org", "anna@example.org", append(standardKoepfe("anna@example.org"), [2]string{"From", "anna@example.org"}), nil, "header", 550, ""},
+		{"Sammel als Alias mit Postfach", sammel, "anna@example.org", nil, nil, "mail", 553, "eigenes Postfach"},
+		{"Sammel als gesperrter Alias", sammel, "zu@example.org", nil, nil, "mail", 553, "nicht erlaubt"},
+		{"Sammel als fremde Domain", sammel, "x@fremd.test", nil, nil, "mail", 553, "nicht erlaubt"},
+		{"Sammel als interne Adresse", sammel, sammel, nil, nil, "mail", 553, "Standardabsender"},
 	} {
 		if c.koepfe == nil {
 			c.koepfe = standardKoepfe(c.from)
@@ -252,7 +253,7 @@ func TestMilterAus(t *testing.T) {
 			c.rcpt = []string{"x@extern.test"}
 		}
 		e := senden(t, m.sitzung(m.u.NeuerMilterAus, aktionen), "192.0.2.10", testMail{login: c.login, from: c.from, rcpt: c.rcpt, koepfe: c.koepfe, body: testText})
-		if e.stufe != c.stufe || e.code() != c.code {
+		if e.stufe != c.stufe || e.code() != c.code || !strings.Contains(e.act.SMTPText, c.text) {
 			t.Errorf("%s: %s %d, soll %s %d (%s)", c.name, e.stufe, e.code(), c.stufe, c.code, e.act.SMTPText)
 		}
 	}

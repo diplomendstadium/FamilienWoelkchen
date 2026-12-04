@@ -319,6 +319,12 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
   „@“ für die Domain selbst) und daneben den vollständigen Namen. Fehlt ein Eintrag,
   sucht die Prüfung ihn zusätzlich unter NAME.DOMAIN.DOMAIN und sagt bei einem Treffer,
   was ins Feld „Host“ gehört; diese Zusatzabfrage ändert keinen Zustand.
+- **Sammelpostfach im Mailprogramm** (Testbuild v0.15; Befund mit Thunderbird: Das Konto
+  übernimmt die Anmeldeadresse sammelpostfach@mail.HAUPTDOMAIN als Absender, die nach
+  SPEC.md 15.3 nie zulässig ist). Der Versand-Milter erklärt diesen Fall jetzt
+  („im Mailprogramm als E-Mail-Adresse den Standardabsender eintragen“) und ebenso einen
+  Alias mit eigenem Postfach; die Seite des Sammelpostfachs nennt die Absenderadresse
+  und den Schritt in Thunderbird.
 
 ## Vorschläge (brauchen Zustimmung)
 

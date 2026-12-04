@@ -5,6 +5,8 @@
 </div>
 
 <h2>Einstellungen für Mailprogramme</h2>
+{{if .Sammel}}<div class="meldung hinweis"><p><strong>Absenderadresse im Mailprogramm:</strong> {{if .Standard}}<code>{{.Standard}}</code> (der Standardabsender){{else}}zuerst unten einen Standardabsender wählen{{end}}. Der Benutzername bleibt <code>{{.P.Login}}</code>; als Absender ist diese interne Adresse nicht erlaubt.</p>
+<p class="klein">In Thunderbird: Konten-Einstellungen → das Konto → „E-Mail-Adresse“ auf den Standardabsender ändern. Antworten auf Mails an andere Aliase verschickt der Server dann automatisch von dem Alias, an den die Mail ging. Andere Aliase lassen sich in Thunderbird als zusätzliche Identität anlegen.</p></div>{{end}}
 <table>
 <tbody>
 <tr><th scope="row">Benutzername</th><td><code>{{.P.Login}}</code> (immer die vollständige Adresse)</td></tr>

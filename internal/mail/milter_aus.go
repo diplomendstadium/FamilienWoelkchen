@@ -69,17 +69,21 @@ func antwort(code int, text string) milter.Response {
 
 // Antworten des Versand-Milters (ASCII, SMTP-Antworttext).
 var (
-	ausOhneAnmeldung  = antwort(530, "5.7.0 Anmeldung erforderlich")
-	ausAbsender       = antwort(553, "5.7.1 Dieser Absender ist fuer dieses Postfach nicht erlaubt")
-	ausFromPasstNicht = antwort(550, "5.7.1 Absender (MAIL FROM) und From muessen dieselbe einzelne Adresse sein")
-	ausGrenze         = antwort(451, "4.7.1 Versandgrenze fuer heute erreicht; morgen erneut versuchen")
-	ausAliasGrenze    = antwort(451, "4.7.1 Heute entstehen fuer diese Domain keine neuen Aliase mehr; morgen erneut versuchen")
-	ausPort25         = antwort(451, "4.7.1 Versand nach aussen erst nach dem Port-25-Nachweis")
-	ausVoruebergehend = antwort(451, "4.3.0 Voruebergehender Fehler; spaeter erneut versuchen")
-	ausZuGross        = antwort(552, "5.3.4 Nachricht zu gross")
-	warteschlangeVoll = antwort(452, "4.3.1 Mailwarteschlange voll; spaeter erneut versuchen")
-	platteEng         = antwort(452, "4.3.1 Speicherplatz des Servers knapp; spaeter erneut versuchen")
-	ausPruefung       = antwort(451, "4.7.1 Mailbestand nach Wiederherstellung noch nicht freigegeben")
+	ausOhneAnmeldung = antwort(530, "5.7.0 Anmeldung erforderlich")
+	ausAbsender      = antwort(553, "5.7.1 Dieser Absender ist fuer dieses Postfach nicht erlaubt")
+	// Das Sammelpostfach mit seiner Anmeldeadresse oder einem Alias mit
+	// eigenem Postfach als Absender: Hinweis, was im Mailprogramm zu ändern ist.
+	ausSammelIntern    = antwort(553, "5.7.1 Das Sammelpostfach sendet nicht als seine Anmeldeadresse; im Mailprogramm als E-Mail-Adresse den Standardabsender eintragen (Mailoberflaeche, Seite des Sammelpostfachs)")
+	ausEigenesPostfach = antwort(553, "5.7.1 Diese Adresse hat ein eigenes Postfach; bitte von dort senden")
+	ausFromPasstNicht  = antwort(550, "5.7.1 Absender (MAIL FROM) und From muessen dieselbe einzelne Adresse sein")
+	ausGrenze          = antwort(451, "4.7.1 Versandgrenze fuer heute erreicht; morgen erneut versuchen")
+	ausAliasGrenze     = antwort(451, "4.7.1 Heute entstehen fuer diese Domain keine neuen Aliase mehr; morgen erneut versuchen")
+	ausPort25          = antwort(451, "4.7.1 Versand nach aussen erst nach dem Port-25-Nachweis")
+	ausVoruebergehend  = antwort(451, "4.3.0 Voruebergehender Fehler; spaeter erneut versuchen")
+	ausZuGross         = antwort(552, "5.3.4 Nachricht zu gross")
+	warteschlangeVoll  = antwort(452, "4.3.1 Mailwarteschlange voll; spaeter erneut versuchen")
+	platteEng          = antwort(452, "4.3.1 Speicherplatz des Servers knapp; spaeter erneut versuchen")
+	ausPruefung        = antwort(451, "4.7.1 Mailbestand nach Wiederherstellung noch nicht freigegeben")
 )
 
 // signierteKoepfe sind die Kopfzeilen, die die DKIM-Signatur abdeckt, wenn
@@ -161,6 +165,21 @@ func (v *Sicht) zulaessig(p PostfachSicht, adresse string) (ok, neu bool) {
 	return !a.Gesperrt && !a.Postfach, false
 }
 
+// ablehnung wählt die Antwort für einen unzulässigen Absender: Beim
+// Sammelpostfach erklärt sie die beiden häufigen Fälle aus dem Mailprogramm.
+func (v *Sicht) ablehnung(p PostfachSicht, adresse string) milter.Response {
+	if p.Art != "sammel" {
+		return ausAbsender
+	}
+	if _, d, _ := strings.Cut(adresse, "@"); d == v.Intern {
+		return ausSammelIntern
+	}
+	if a, ok := v.Aliase[adresse]; ok && a.Postfach {
+		return ausEigenesPostfach
+	}
+	return ausAbsender
+}
+
 func (m *MilterAus) MailFrom(from string, mod *milter.Modifier) (milter.Response, error) {
 	m.zuruecksetzen()
 	m.v = m.u.Sicht()
@@ -185,7 +204,7 @@ func (m *MilterAus) MailFrom(from string, mod *milter.Modifier) (milter.Response
 	}
 	erlaubt, neu := m.v.zulaessig(p, a)
 	if !erlaubt {
-		return ausAbsender, nil
+		return m.v.ablehnung(p, a), nil
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

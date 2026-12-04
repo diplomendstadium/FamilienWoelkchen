@@ -361,6 +361,8 @@ type postfachSeite struct {
 	KontingentMB int64
 	Absender     []mail.AliasAnsicht
 	Sammel       bool
+	// Standard ist die Adresse des Standardabsenders (leer: keiner).
+	Standard string
 }
 
 func (s *Server) mailPostfach(w http.ResponseWriter, r *http.Request) {
@@ -384,6 +386,11 @@ func (s *Server) mailPostfach(w http.ResponseWriter, r *http.Request) {
 	}
 	d := postfachSeite{P: a.Postfach, Z: postfachZeile(a.Postfach), Host: a.Host, KontingentMB: a.Postfach.Kontingent / 1_000_000,
 		Absender: a.Absender, Sammel: a.Postfach.Art == "sammel"}
+	for _, x := range a.Absender {
+		if x.ID == a.Postfach.StandardAbsender {
+			d.Standard = x.Anzeige
+		}
+	}
 	s.render(w, http.StatusOK, "mail_postfach", a.Postfach.Anzeige, ss, "", d)
 }
 
