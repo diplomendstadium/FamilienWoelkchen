@@ -340,6 +340,20 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
   `REPUTATION_PRUEFUNG_FEHLER`, wenn keine Liste antwortet. Übersicht und Selbsttest
   zeigen den Stand, bei Einträgen je Liste den Link zur Austragung. README-Abschnitt
   „Reputation“.
+- **P7 Abnahme: begonnen** (Stand 4. Dezember 2026, Testbuilds v0.13 bis v0.16).
+  Nachgewiesen durch den Herausgeber: Hauptdomain aktiv (MX, SPF, DKIM, DMARC), Port 25
+  ein- und ausgehend; Thunderbird richtet ein Alias-Postfach allein aus Adresse und
+  Passwort ein (Autoconfig der Hauptdomain); Mail von Posteo angenommen, Antwort aus
+  Thunderbird bei Posteo mit `spf=pass`, `dkim=pass` (2048 Bit), `dmarc=pass` (p=reject)
+  über TLS 1.3 und ohne Client-Adresse in den Kopfzeilen; Sammelpostfach mit
+  Standardabsender, Antwort auf eine Mail an einen anderen Alias kommt mit dessen
+  Adresse an (Absenderkorrektur). Befunde: Registrar hängt die Domain an das Host-Feld
+  an (DNS-Prüfung erklärt das jetzt); Thunderbird übernimmt beim Sammelpostfach die
+  Anmeldeadresse als Absender (Meldung und Anleitung ergänzt); Server-IP bei Barracuda
+  gelistet (Austragung beantragt; P6b meldet das jetzt selbst).
+  Offen: Druckbild der Zugangsliste, weitere Domain mit autoconfig-Namen (T38),
+  keine Spoof-/Relay-Wege von außen, gemischte Empfänger, Kontingent-, Queue- und
+  TLS-Fehler, 90-Tage-Ablauf der Zuordnung (nur im Test mit verschobener Zeit).
 
 ## Vorschläge (brauchen Zustimmung)
 
@@ -371,7 +385,7 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
 1. Anmeldung an Admin-, Mail- und VPN-Oberfläche im Browser durch den Herausgeber
    bestätigen (B-S8-5).
 2. DNSSEC der Testdomain nach Aktivierung beim Registrar nachprüfen.
-3. P1 bis P7.
+3. P7 abschließen (siehe Stand oben); Barracuda-Austragung der Testserver-IP nachprüfen.
 4. Ab Plattenstufe D3 sperren die Milter nur neue Mail; Schreiben über IMAP (Ablegen,
    Verschieben von Entwürfen) bleibt bis D4 möglich. Reicht das, oder soll Dovecot ab D3
    per Kontingent nur noch Löschen erlauben?
