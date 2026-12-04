@@ -48,7 +48,11 @@
 <td><a href="/postfaecher/{{.ID}}">{{.Anzeige}}</a><br><span class="leise klein">{{.Art}}</span>{{if .OhneZugang}}<br><span class="zustand warn">noch keine Zugangsdaten</span>{{end}}</td>
 <td>{{.Belegt}} von {{.Kontingent}}{{if .Warnung}}<br><span class="zustand warn">zu {{.Quote}} % belegt</span>{{end}}</td>
 <td>{{.Grenze}}</td>
+</tr>{{end}}{{range .Bloecke}}<tr>
+<td><a href="/testbloecke/{{.ID}}">{{.Titel}}</a><br><span class="leise klein">{{.Anzahl}} Adressen auf {{.Domain}}, angelegt {{.Erstellt}}, gültig bis {{.Ablauf}}</span><br><span class="zustand {{.Klasse}}">{{.Zustand}}</span></td>
+<td>{{if .Abgelaufen}}{{.Aliase}} gesperrte Aliase{{else}}{{.Belegt}} von {{.Kontingent}}<br><span class="leise klein">{{.Ein}} angenommen / {{.Aus}} versendet</span>{{end}}</td>
+<td>{{if not .Abgelaufen}}{{.Grenze}}{{end}}</td>
 </tr>{{end}}</tbody></table>
-<p class="leise klein">Zugesagt sind {{.Zugesagt}} für alle Postfächer; frei auf der Platte {{.Frei}}. Ein Alias-Postfach legst du auf der Seite der Domain beim jeweiligen Alias an.</p>
+<p class="leise klein">Zugesagt sind {{.Zugesagt}} für alle Postfächer; frei auf der Platte {{.Frei}}. Ein Alias-Postfach legst du auf der Seite der Domain beim jeweiligen Alias an, Testadressen-Blöcke ebenfalls auf der Seite einer aktiven Domain.</p>
 <p class="leise klein">Mails liegen auf dem Server unverschlüsselt in den Postfächern, geschützt durch die Härtung des Servers. Wer den Server kontrolliert, kann sie lesen.</p>
 {{end}}{{end}}{{end}}

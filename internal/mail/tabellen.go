@@ -34,6 +34,8 @@ type DomainSicht struct {
 type AliasSicht struct {
 	Gesperrt bool
 	Postfach bool
+	// Sperre: Testadresse, ab diesem Zeitpunkt (Unix) wie gesperrt.
+	Sperre int64
 }
 
 // PostfachSicht ist der für Postfix und Milter relevante Zustand eines
@@ -46,6 +48,9 @@ type PostfachSicht struct {
 	Grenze int64
 	// Standard ist die Adresse des Standardabsenders (nur Sammelpostfach).
 	Standard string
+	// Sperre: Testadresse, ab diesem Zeitpunkt (Unix) weder Anmeldung noch
+	// Versand noch Zustellung.
+	Sperre int64
 }
 
 // DKIMSicht ist der Signaturschlüssel einer Domain.
@@ -90,7 +95,8 @@ func (s *Store) SichtLaden(ctx context.Context) (*Sicht, error) {
 			}
 		}
 	}
-	rows, err := s.DB.QueryContext(ctx, `SELECT a.localpart || '@' || d.name, a.blocked, a.mailbox_id IS NOT NULL FROM alias a JOIN domain d ON d.id = a.domain_id`)
+	rows, err := s.DB.QueryContext(ctx, `SELECT a.localpart || '@' || d.name, a.blocked, a.mailbox_id IS NOT NULL, coalesce(t.sperre, 0)
+		FROM alias a JOIN domain d ON d.id = a.domain_id LEFT JOIN testblock t ON t.id = a.block_id`)
 	if err != nil {
 		return nil, err
 	}
@@ -98,7 +104,7 @@ func (s *Store) SichtLaden(ctx context.Context) (*Sicht, error) {
 	for rows.Next() {
 		var k string
 		var a AliasSicht
-		if err := rows.Scan(&k, &a.Gesperrt, &a.Postfach); err != nil {
+		if err := rows.Scan(&k, &a.Gesperrt, &a.Postfach, &a.Sperre); err != nil {
 			return nil, err
 		}
 		v.Aliase[k] = a
@@ -111,7 +117,7 @@ func (s *Store) SichtLaden(ctx context.Context) (*Sicht, error) {
 		return nil, err
 	}
 	for _, p := range ps {
-		x := PostfachSicht{ID: p.ID, Art: p.Art, Grenze: p.Versandgrenze}
+		x := PostfachSicht{ID: p.ID, Art: p.Art, Grenze: p.Versandgrenze, Sperre: p.Sperre}
 		if p.Art != "sammel" {
 			x.Alias = p.Login
 		} else if p.StandardAbsender != 0 {
@@ -168,7 +174,7 @@ func (v *Sicht) Alias(k string) Antwort {
 	}
 	if a, ok := v.Aliase[lokal+"@"+domain]; ok {
 		switch {
-		case a.Gesperrt:
+		case a.Gesperrt, v.abgelaufen(a.Sperre):
 			return Gefunden(VerworfenAdresse)
 		case a.Postfach:
 			return NichtGefunden()
@@ -188,10 +194,23 @@ func (v *Sicht) Alias(k string) Antwort {
 // Postfach beantwortet virtual_mailbox_maps.
 func (v *Sicht) Postfach(k string) Antwort {
 	k = strings.ToLower(k)
-	if _, ok := v.Postfaecher[k]; ok {
+	if p, ok := v.Postfaecher[k]; ok && !v.abgelaufen(p.Sperre) {
 		return Gefunden(k)
 	}
 	return NichtGefunden()
+}
+
+// abgelaufen meldet, ob eine Testadressen-Sperre begonnen hat (SPEC.md
+// 15.7: ab 00:00 Uhr nach dem Ablaufdatum, nicht erst beim nächsten Laden).
+func (v *Sicht) abgelaufen(sperre int64) bool {
+	return sperre != 0 && v.jetzt().Unix() >= sperre
+}
+
+func (v *Sicht) jetzt() time.Time {
+	if v.Jetzt != nil {
+		return v.Jetzt()
+	}
+	return time.Now()
 }
 
 // SMTP-Antworten der Annahmeprüfung (ASCII, SMTP-Antworttext).
@@ -206,11 +225,7 @@ func (v *Sicht) PruefGueltig(a string) bool {
 	if v.Pruefadresse == "" || a != v.Pruefadresse {
 		return false
 	}
-	jetzt := time.Now
-	if v.Jetzt != nil {
-		jetzt = v.Jetzt
-	}
-	return jetzt().Unix() < v.PruefBis
+	return v.jetzt().Unix() < v.PruefBis
 }
 
 // Extern beantwortet check_recipient_access auf Port 25. „DUNNO“ beendet

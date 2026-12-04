@@ -84,6 +84,23 @@ var migrationen = []string{
 		PRIMARY KEY (mailbox_id, tag)
 	) WITHOUT ROWID;
 	CREATE TABLE zaehler (name TEXT PRIMARY KEY, n INTEGER NOT NULL) WITHOUT ROWID;`,
+	// P5: Testadressen-Blöcke (SPEC.md 15.7). ablauf ist der letzte gültige
+	// Tag (Europe/Berlin), sperre 00:00 Uhr des Folgetags; deleted_at setzt
+	// die Löschung der Postfächer, danach bleiben die Aliase gesperrt.
+	`CREATE TABLE testblock (
+		id INTEGER PRIMARY KEY,
+		name TEXT NOT NULL DEFAULT '' CHECK (length(name) <= 80),
+		domain_id INTEGER NOT NULL REFERENCES domain(id) ON DELETE CASCADE,
+		ablauf TEXT NOT NULL CHECK (length(ablauf) = 10),
+		sperre INTEGER NOT NULL,
+		quota_bytes INTEGER NOT NULL CHECK (quota_bytes > 0),
+		daily_send_limit INTEGER NOT NULL CHECK (daily_send_limit >= 0),
+		anzahl INTEGER NOT NULL CHECK (anzahl BETWEEN 1 AND 50),
+		created_at INTEGER NOT NULL,
+		deleted_at INTEGER NOT NULL DEFAULT 0
+	);
+	ALTER TABLE alias ADD COLUMN block_id INTEGER REFERENCES testblock(id) ON DELETE SET NULL;
+	CREATE INDEX alias_block ON alias(block_id) WHERE block_id IS NOT NULL;`,
 }
 
 // Standardwerte (SPEC.md 15.2).
@@ -325,6 +342,7 @@ type Alias struct {
 	LetzteAus  int64
 	Angenommen int64
 	Versendet  int64
+	BlockID    int64 // 0: kein Testadressen-Block
 }
 
 // Adresse ist lokalteil@domain.
@@ -334,12 +352,12 @@ func (a Alias) Adresse() string { return a.Lokalteil + "@" + a.Domain }
 func (a Alias) Letzte() int64 { return max(a.LetzteEin, a.LetzteAus) }
 
 const aliasSpalten = `a.id, a.domain_id, d.name, a.localpart, a.origin, a.blocked, coalesce(a.mailbox_id, 0), a.created_at,
-	a.last_incoming, a.last_outgoing, a.received_count, a.sent_count`
+	a.last_incoming, a.last_outgoing, a.received_count, a.sent_count, coalesce(a.block_id, 0)`
 
 func scanAlias(r interface{ Scan(...any) error }) (Alias, error) {
 	var a Alias
 	err := r.Scan(&a.ID, &a.DomainID, &a.Domain, &a.Lokalteil, &a.Herkunft, &a.Gesperrt, &a.PostfachID, &a.Angelegt,
-		&a.LetzteEin, &a.LetzteAus, &a.Angenommen, &a.Versendet)
+		&a.LetzteEin, &a.LetzteAus, &a.Angenommen, &a.Versendet, &a.BlockID)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNichtGefunden
 	}
@@ -416,12 +434,12 @@ func (s *Store) AliasSperren(ctx context.Context, id int64, gesperrt bool) error
 // AliasLoeschen löscht einen nie benutzten Alias ohne Postfach; benutzte
 // Aliase werden gesperrt, nicht gelöscht (SPEC.md 15.1).
 func (s *Store) AliasLoeschen(ctx context.Context, id int64) error {
-	res, err := s.DB.ExecContext(ctx, `DELETE FROM alias WHERE id = ? AND received_count = 0 AND sent_count = 0 AND mailbox_id IS NULL`, id)
+	res, err := s.DB.ExecContext(ctx, `DELETE FROM alias WHERE id = ? AND received_count = 0 AND sent_count = 0 AND mailbox_id IS NULL AND block_id IS NULL`, id)
 	if err != nil {
 		return err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		return fachFehler{"Nur nie benutzte Aliase ohne eigenes Postfach lassen sich löschen; benutzte Aliase werden gesperrt."}
+		return fachFehler{"Nur nie benutzte Aliase ohne eigenes Postfach lassen sich löschen; benutzte Aliase werden gesperrt. Testadressen werden über ihren Block verwaltet."}
 	}
 	return nil
 }
@@ -438,14 +456,20 @@ type Postfach struct {
 	StandardAbsender int64
 	Angelegt         int64
 	AliasID          int64
+	// Sperre ist bei Testadressen der Beginn der Sperre (Unix), sonst 0.
+	Sperre int64
 }
 
+// Gesperrt meldet, ob ein Testadressen-Postfach abgelaufen ist.
+func (p Postfach) Gesperrt(jetzt int64) bool { return p.Sperre != 0 && jetzt >= p.Sperre }
+
 const postfachSpalten = `m.id, m.kind, m.login, m.password_verifier, m.credential_version, m.quota_bytes, m.daily_send_limit,
-	coalesce(m.default_sender_alias_id, 0), m.created_at, coalesce((SELECT a.id FROM alias a WHERE a.mailbox_id = m.id), 0)`
+	coalesce(m.default_sender_alias_id, 0), m.created_at, coalesce((SELECT a.id FROM alias a WHERE a.mailbox_id = m.id), 0),
+	coalesce((SELECT t.sperre FROM alias a JOIN testblock t ON t.id = a.block_id WHERE a.mailbox_id = m.id), 0)`
 
 func scanPostfach(r interface{ Scan(...any) error }) (Postfach, error) {
 	var p Postfach
-	err := r.Scan(&p.ID, &p.Art, &p.Login, &p.Pruefwert, &p.Version, &p.Kontingent, &p.Versandgrenze, &p.StandardAbsender, &p.Angelegt, &p.AliasID)
+	err := r.Scan(&p.ID, &p.Art, &p.Login, &p.Pruefwert, &p.Version, &p.Kontingent, &p.Versandgrenze, &p.StandardAbsender, &p.Angelegt, &p.AliasID, &p.Sperre)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNichtGefunden
 	}

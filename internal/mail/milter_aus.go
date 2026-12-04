@@ -167,7 +167,7 @@ func (m *MilterAus) MailFrom(from string, mod *milter.Modifier) (milter.Response
 	}
 	m.login = strings.ToLower(makro(mod, "auth_authen"))
 	p, ok := m.v.Postfaecher[m.login]
-	if m.login == "" || !ok {
+	if m.login == "" || !ok || m.v.abgelaufen(p.Sperre) {
 		return ausOhneAnmeldung, nil
 	}
 	m.postf = p

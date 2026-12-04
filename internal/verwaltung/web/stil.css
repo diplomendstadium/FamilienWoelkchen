@@ -119,3 +119,25 @@ svg.verlauf .grundlinie { stroke: var(--rand); stroke-width: 1; }
 code { overflow-wrap: anywhere; }
 .karte.hinweis-karte { border-left: .35rem solid var(--warn); }
 .umbruch { word-break: break-all; }
+
+/* Zugangsliste der Testadressen (SPEC.md 15.7): ein Zettel je Adresse, im
+   Druck schwarz auf weiß und nie über einen Seitenumbruch geteilt. */
+.zettel { background: var(--flaeche); border: 1px dashed var(--rand); border-radius: .4rem; padding: .8rem 1rem; margin: 0 0 1rem; }
+.zettel h2 { margin: 0 0 .5rem; font-size: 1.05rem; }
+.zettel dl { display: grid; grid-template-columns: max-content 1fr; gap: .2rem .8rem; margin: 0 0 .5rem; }
+.zettel dt { color: var(--leise); }
+.zettel dd { margin: 0; }
+.zettel .geheim { padding: .1rem .4rem; }
+input[type=number], input[type=date] {
+  padding: .5rem .6rem; font: inherit; color: var(--text); background: var(--grund); border: 1px solid var(--rand); border-radius: .4rem;
+}
+@media print {
+  :root { color-scheme: light; }
+  body { background: #fff; color: #000; font-size: 11pt; }
+  .kopf, footer, .nicht-drucken, .meldung { display: none !important; }
+  main { max-width: none; padding: 0; }
+  .zettel { background: #fff; color: #000; border: 1px dashed #000; border-radius: 0; break-inside: avoid; page-break-inside: avoid; }
+  .zettel dt, .leise { color: #000; }
+  .geheim, code { color: #000; background: none; border: 0; }
+  a { color: #000; }
+}

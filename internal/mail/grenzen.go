@@ -36,6 +36,12 @@ func (d *Dienst) melden(code string) {
 	}
 	d.meld.letztes[code] = time.Now()
 	d.meld.mu.Unlock()
+	d.ereignis(code)
+}
+
+// ereignis gibt einen Ereigniscode ungedrosselt an den Broker (Anlage,
+// Ablauf und Löschung von Testadressen-Blöcken).
+func (d *Dienst) ereignis(code string) {
 	if d.Broker == nil {
 		return
 	}

@@ -35,7 +35,7 @@
 <p class="leise klein">Erlaubt sind Buchstaben a–z, Ziffern und . _ + -. Groß- und Kleinschreibung zählen nicht; Punkte und Plus-Anteile schon („a.b“ und „ab“ sind verschiedene Aliase). postmaster@ und abuse@ sind reserviert und landen immer im Sammelpostfach.</p>
 <p><button type="submit">Alias anlegen</button></p>
 </form>
-{{if .Aliase}}<table>
+{{if or .Aliase .Bloecke}}<table>
 <thead><tr><th scope="col">Alias</th><th scope="col">Herkunft</th><th scope="col">Letzte Mail</th><th scope="col">Angenommen / versendet</th><th scope="col">Postfach</th><th scope="col">Aktion</th></tr></thead>
 <tbody>{{range .Aliase}}<tr>
 <td>{{.Anzeige}}{{if .Gesperrt}}<br><span class="zustand schlecht">gesperrt</span>{{end}}<br><span class="leise klein">seit {{.Erstellt}}</span></td>
@@ -54,9 +54,30 @@
 <p class="leise klein">Mails an diesen Alias landen dann nur noch in seinem Postfach, nicht mehr im Sammelpostfach.</p>
 <p><button type="submit">Postfach anlegen</button></p>
 </form></details>{{end}}{{end}}</td>
+</tr>{{end}}{{range .Bloecke}}<tr>
+<td><a href="/testbloecke/{{.ID}}">{{.Titel}}</a><br><span class="zustand {{.Klasse}}">{{.Zustand}}</span><br><span class="leise klein">{{.Anzahl}} Adressen, angelegt {{.Erstellt}}</span></td>
+<td>Testadressen</td>
+<td>gültig bis {{.Ablauf}}</td>
+<td>{{.Ein}} / {{.Aus}}</td>
+<td>{{if .Abgelaufen}}{{.Aliase}} gesperrt{{else}}{{.Postfaecher}} eigene, {{.Belegt}} von {{.Kontingent}}{{end}}</td>
+<td><a href="/testbloecke/{{.ID}}">Block öffnen</a></td>
 </tr>{{end}}</tbody></table>
 <p class="leise klein">Gesperrte Aliase nehmen Mails ohne Fehlermeldung an den Absender an und verwerfen sie; sie dürfen auch nicht mehr senden. Nur nie benutzte Aliase lassen sich löschen.</p>
 {{else}}<p class="leise">Noch keine Aliase. {{if .D.Catchall}}Mit Catchall entstehen sie bei der ersten angenommenen Mail.{{end}}</p>{{end}}
+
+<h2>Testadressen-Block anlegen</h2>
+{{if .Aktiv}}<details class="karte"><summary>Mehrere Adressen mit eigenem Postfach für Tests oder Vorführungen</summary>
+<form method="post" action="/testbloecke/neu">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="domain" value="{{.D.ID}}">
+<p><label for="tb-anzahl">Anzahl Adressen (1 bis {{.V.AnzahlMax}})</label><input id="tb-anzahl" name="anzahl" type="number" min="1" max="{{.V.AnzahlMax}}" value="5" required></p>
+<p><label for="tb-ablauf">Gültig bis einschließlich</label><input id="tb-ablauf" name="ablauf" type="date" min="{{.V.AblaufMin}}" max="{{.V.AblaufMax}}" value="{{.V.AblaufStandard}}" required></p>
+<p><label for="tb-kontingent">Kontingent je Adresse in MB (10 bis {{.V.KontingentMaxMB}})</label><input id="tb-kontingent" name="kontingent" type="number" min="10" max="{{.V.KontingentMaxMB}}" value="{{.V.KontingentMB}}" required></p>
+<p><label for="tb-grenze">Mails je Tag und Adresse höchstens (0 bis {{.V.GrenzeMax}})</label><input id="tb-grenze" name="grenze" type="number" min="0" max="{{.V.GrenzeMax}}" value="{{.V.Grenze}}" required></p>
+<p><label for="tb-name">Name des Blocks (optional)</label><input id="tb-name" name="name" type="text" maxlength="80" autocomplete="off"></p>
+<p class="leise klein">Der Server würfelt Adressen aus häufigen deutschen Vor- und Nachnamen und Passwörter aus fünf Wörtern. Danach erscheint genau einmal eine druckbare Zugangsliste. Ab 00:00 Uhr nach dem Ablaufdatum sind die Adressen gesperrt und ihre Postfächer werden mit allen Mails gelöscht.</p>
+<p><button type="submit">Block anlegen</button></p>
+</form></details>
+{{else}}<p class="leise">Testadressen gibt es erst, wenn die Domain aktiv ist.</p>{{end}}
 
 {{if not .D.Primaer}}<h2>Domain entfernen</h2>
 <form method="post" class="karte">

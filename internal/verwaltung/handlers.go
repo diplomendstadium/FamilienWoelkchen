@@ -80,6 +80,9 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /postfaecher/neu", s.mailPostfachNeu)
 	m.HandleFunc("GET /postfaecher/{id}", s.mailPostfach)
 	m.HandleFunc("POST /postfaecher/{id}", s.mailPostfachAktion)
+	m.HandleFunc("POST /testbloecke/neu", s.mailTestblockNeu)
+	m.HandleFunc("GET /testbloecke/{id}", s.mailTestblock)
+	m.HandleFunc("POST /testbloecke/{id}", s.mailTestblockAktion)
 	m.HandleFunc("GET /api/v1/metriken", s.apiMetriken)
 	m.HandleFunc("GET /api/v1/jobs", s.apiJobs)
 	m.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {

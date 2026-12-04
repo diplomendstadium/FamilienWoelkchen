@@ -1,0 +1,56 @@
+{{define "inhalt"}}{{with .Daten}}<h1>{{.B.Titel}}</h1>
+<div class="karte">
+<p><span class="zustand {{.B.Klasse}}">{{.B.Zustand}}</span></p>
+<ul>
+<li>Domain {{.B.Domain}}, {{.B.Anzahl}} Adressen, angelegt am {{.B.Erstellt}}</li>
+<li>Gültig bis einschließlich {{.B.Ablauf}}; ab 00:00 Uhr danach sind Anmeldung und Versand gesperrt und die Postfächer werden gelöscht.</li>
+{{if not .B.Abgelaufen}}<li>Belegt {{.B.Belegt}} von {{.B.Kontingent}} ({{.B.KontingentJe}} je Adresse), Versandgrenze {{.B.Grenze}}</li>
+<li>{{.B.Ein}} Mails angenommen, {{.B.Aus}} versendet</li>
+{{else}}<li>Postfächer, Mails, Zugangsdaten und Zähler sind gelöscht. {{.B.Aliase}} Adressen bleiben als gesperrte Aliase: Mails an sie werden verworfen und landen nicht im Sammelpostfach.</li>{{end}}
+</ul>
+</div>
+
+<h2>Adressen</h2>
+<table>
+<thead><tr><th scope="col">Adresse</th><th scope="col">Belegung</th><th scope="col">Angenommen / versendet</th><th scope="col">Heute gesendet</th></tr></thead>
+<tbody>{{range .Adressen}}<tr>
+<td><code class="umbruch">{{.Anzeige}}</code>{{if not .Postfach}}<br><span class="zustand schlecht">gesperrt</span>{{end}}</td>
+<td>{{.Belegt}}</td>
+<td>{{.Ein}} / {{.Aus}}</td>
+<td>{{if .Postfach}}{{.Heute}}{{else}}–{{end}}</td>
+</tr>{{end}}</tbody></table>
+<p class="leise klein">Passwörter zeigt der Server nur einmal nach dem Anlegen oder Erneuern. Aktionen gibt es nur für den ganzen Block.</p>
+
+{{if .B.Aktiv}}<h2>Ablaufdatum ändern</h2>
+<form method="post" class="karte">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="ablauf">
+<p><label for="ablauf">Gültig bis einschließlich</label><input id="ablauf" name="ablauf" type="date" min="{{.AblaufMin}}" max="{{.AblaufMax}}" value="{{.Roh.Ablauf}}" required></p>
+<p class="leise klein">Frühestens morgen, höchstens ein Jahr ab heute.</p>
+<p><button type="submit">Speichern</button></p>
+</form>
+
+<h2>Zugangsdaten des Blocks neu erzeugen</h2>
+<form method="post" class="karte">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="zugang">
+<p>Ersetzt alle Passwörter des Blocks auf einmal, beendet bestehende Verbindungen und zeigt eine neue Zugangsliste.</p>
+<p><label><input type="checkbox" name="verstanden" value="ersetzen" required> Alle bisherigen Passwörter werden ungültig.</label></p>
+<p><button type="submit">Neu erzeugen</button> <span class="leise klein">Verlangt eine frische Bestätigung mit Passwort und Code.</span></p>
+</form>{{end}}
+
+{{if not .B.Abgelaufen}}<h2>{{if .B.Aktiv}}Sofort löschen{{else}}Löschung abschließen{{end}}</h2>
+<form method="post" class="karte">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="loeschen">
+<p>Löscht alle {{.B.Postfaecher}} Postfächer des Blocks mit {{.Mails}} gespeicherten Mails, ihre Zugangsdaten und Zähler. Die Adressen bleiben als gesperrte Aliase.</p>
+<p><label><input type="checkbox" name="verstanden" value="ja" required> Ich will die Postfächer und alle Mails löschen.</label></p>
+<p><button class="gefahr" type="submit">Löschen</button> <span class="leise klein">Verlangt eine frische Bestätigung mit Passwort und Code.</span></p>
+</form>{{end}}
+
+{{if .B.Abgelaufen}}<h2>Gesperrte Aliase endgültig entfernen</h2>
+<form method="post" class="karte">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="aliase_entfernen">
+<p>Entfernt die {{.B.Aliase}} gesperrten Aliase und den Block. Danach nimmt die Domain Mails an diese Adressen wieder an, wenn Catchall eingeschaltet ist; sie landen dann im Sammelpostfach.</p>
+<p><label><input type="checkbox" name="verstanden" value="ja" required> Mails an diese Adressen dürfen wieder ankommen.</label></p>
+<p><button class="gefahr" type="submit">Entfernen</button> <span class="leise klein">Verlangt eine frische Bestätigung mit Passwort und Code.</span></p>
+</form>{{end}}
+<p><a href="/">Zurück zur Übersicht</a></p>
+{{end}}{{end}}

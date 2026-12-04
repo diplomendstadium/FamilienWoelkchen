@@ -102,6 +102,7 @@ func (s *Server) mailStart(w http.ResponseWriter, r *http.Request, ss *Sitzung) 
 		U           mail.Uebersicht
 		Domains     []mailDomainZeile
 		Postfaecher []mailPostfachZeile
+		Bloecke     []blockZeile
 		Zugesagt    string
 		Frei        string
 		P25         port25Zeile
@@ -119,6 +120,9 @@ func (s *Server) mailStart(w http.ResponseWriter, r *http.Request, ss *Sitzung) 
 	}
 	for _, p := range u.Postfaecher {
 		d.Postfaecher = append(d.Postfaecher, postfachZeile(p))
+	}
+	for _, b := range u.Bloecke {
+		d.Bloecke = append(d.Bloecke, blockZeileAus(b))
 	}
 	d.Zugesagt, d.Frei = mbText(u.Kontingente), mbText(u.Frei)
 	d.P25 = port25Anzeige(u.Port25Info, s.cfg.Now())
@@ -228,9 +232,12 @@ func (s *Server) mailDomain(w http.ResponseWriter, r *http.Request) {
 		Host               string
 		DNS                []dnsZeile
 		Aliase             []aliasZeile
+		Bloecke            []blockZeile
+		V                  mail.TestblockVorgaben
+		Aktiv              bool
 		Angenommen, Versen string
 		Unvollstaendig     bool
-	}{D: ds.Domain, Status: st[0], Klasse: st[1], Host: ds.Host, Geprueft: alterText(now, ds.Domain.DNSGeprueft),
+	}{D: ds.Domain, V: ds.TestblockStandard, Aktiv: ds.Domain.Status == mail.StatusAktiv, Status: st[0], Klasse: st[1], Host: ds.Host, Geprueft: alterText(now, ds.Domain.DNSGeprueft),
 		Angenommen: zahlText(ds.Domain.Angenommen), Versen: zahlText(ds.Domain.Versendet)}
 	if ds.Domain.DNS != nil {
 		d.Unvollstaendig = ds.Domain.DNS.Unvollstaendig
@@ -244,6 +251,9 @@ func (s *Server) mailDomain(w http.ResponseWriter, r *http.Request) {
 		d.Aliase = append(d.Aliase, aliasZeile{ID: a.ID, Anzeige: a.Anzeige, Herkunft: herkunftText[a.Herkunft], Erstellt: tagText(a.Angelegt),
 			Letzte: alterText(now, a.LetzteEin), Ein: zahlText(a.Angenommen), Aus: zahlText(a.Versendet), Gesperrt: a.Gesperrt,
 			Loeschbar: a.Loeschbar, PostfachID: a.PostfachID})
+	}
+	for _, b := range ds.Bloecke {
+		d.Bloecke = append(d.Bloecke, blockZeileAus(b))
 	}
 	s.render(w, http.StatusOK, "mail_domain", ds.Domain.Anzeige, ss, "", d)
 }

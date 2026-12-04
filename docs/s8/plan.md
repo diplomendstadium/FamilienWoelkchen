@@ -205,6 +205,30 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
   Adressen weiter 550; Benachrichtigung mit zwei offenen Ereignissen im
   Sammelpostfach; Zählung aus echten Postfix-Zeilen (eigene Mail: 1 angenommen,
   1 versendet).
+- **P5 Testadressen-Blöcke: umgesetzt, Nachweis auf dem Server offen** (braucht eine
+  aktive Domain, also DNS-Einträge und eingehenden Port-25-Nachweis).
+  Neue Tabelle `testblock` (Name, Domain, Ablaufdatum als letzter gültiger Tag, Beginn
+  der Sperre um 00:00 Uhr Europe/Berlin des Folgetags, Kontingent, Versandgrenze,
+  Anzahl, Löschzeitpunkt) und `alias.block_id`. Anlage in einer Transaktion auf einer
+  aktiven Domain: 1 bis 50 Adressen (Herkunft `test`, zählen zur Grenze von 1.000,
+  nicht zur Tagesgrenze), Postfächer der Art `test`, Passphrasen aus fünf Wörtern,
+  gespeichert nur der ARGON2ID-Prüfwert; Plattenplan wie bei Kontingentänderungen,
+  bei Überschreitung mit der größten passenden Anzahl. Ab Beginn der Sperre beantwortet
+  die Sicht die Adressen sekundengenau wie gesperrte Aliase, die Postfächer fehlen in
+  `virtual_mailbox_maps`, der Versand-Milter lehnt ab, und die Zugangsdatei enthält sie
+  ab dem nächsten Laden nicht mehr. Der Maildienst löscht abgelaufene Blöcke im
+  Minutentakt (Sitzungen beenden, Postfachverzeichnisse über den Broker, Zeilen samt
+  Versandzählern, Summen der Aliase); scheitert ein Verzeichnis, bleibt das Postfach
+  für den nächsten Lauf. Danach bleiben die Adressen als gesperrte Aliase, bis
+  „Gesperrte Aliase endgültig entfernen“ sie samt Block entfernt. Einzelaktionen an
+  Testadressen (Zugang, Kontingent, Entfernen, Sperren, Löschen) lehnt der Maildienst
+  ab. Oberfläche: Formular auf der Seite einer aktiven Domain, einmalige Zugangsliste
+  mit Druck-Stylesheet (ein Zettel je Adresse, kein Seitenumbruch im Zettel,
+  `Cache-Control: no-store`), Block als eine Zeile in Postfach- und Aliasübersicht,
+  Detailseite mit Ablauf ändern, Zugangsdaten neu erzeugen, sofort löschen (nennt die
+  Zahl der Mails) und Aliase entfernen; die drei letzten verlangen eine frische
+  Bestätigung. Ereignisse `MAIL_TESTBLOCK_ANGELEGT`, `_ABGELAUFEN`, `_GELOESCHT`
+  (Hinweis, ohne Adressen, ohne Mail).
 
 ## Vorschläge (brauchen Zustimmung)
 

@@ -110,6 +110,13 @@ func (d *Dienst) Aktualisieren(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// Abgelaufene Testadressen melden sich nicht mehr an (SPEC.md 15.7).
+	jetzt := d.S.jetzt()
+	for i := range ps {
+		if ps[i].Gesperrt(jetzt) {
+			ps[i].Pruefwert = ""
+		}
+	}
 	z, p, err := DovecotDateien(ps)
 	if err != nil {
 		return err
@@ -181,6 +188,7 @@ func (d *Dienst) Laufen(ctx context.Context) {
 			if err := d.Aktualisieren(ctx); err != nil {
 				d.Logf("Mailbestand nicht geladen: %v", err)
 			}
+			d.TestbloeckePruefen(ctx)
 		case <-dnsT.C:
 			d.AllePruefen(ctx)
 			dnsT.Reset(DNSTakt)
@@ -367,15 +375,16 @@ func (d *Dienst) belegung(ctx context.Context, ps []PostfachAnsicht) {
 
 // Uebersicht ist die Startseite der Mailoberfläche.
 type Uebersicht struct {
-	Host        string            `json:"host"`
-	Haupt       string            `json:"haupt"`
-	Port25      bool              `json:"port25"`
-	Port25Info  Port25Status      `json:"port25_info"`
-	Domains     []DomainAnsicht   `json:"domains"`
-	Postfaecher []PostfachAnsicht `json:"postfaecher"`
-	Kontingente int64             `json:"kontingente"`
-	Frei        int64             `json:"frei"`
-	PlatteD4    bool              `json:"platte_d4"`
+	Host        string             `json:"host"`
+	Haupt       string             `json:"haupt"`
+	Port25      bool               `json:"port25"`
+	Port25Info  Port25Status       `json:"port25_info"`
+	Domains     []DomainAnsicht    `json:"domains"`
+	Postfaecher []PostfachAnsicht  `json:"postfaecher"`
+	Bloecke     []TestblockAnsicht `json:"bloecke"`
+	Kontingente int64              `json:"kontingente"`
+	Frei        int64              `json:"frei"`
+	PlatteD4    bool               `json:"platte_d4"`
 }
 
 // Fehler für die Oberfläche.
@@ -436,18 +445,33 @@ func (d *Dienst) kontingentPruefen(ctx context.Context, ausser, neu int64) error
 	if neu < MinKontingent || neu > MaxKontingent {
 		return eingabe("Das Kontingent muss zwischen 10 MB und 1.000.000 MB liegen.")
 	}
-	summe, err := d.S.KontingentSumme(ctx, ausser)
-	if err != nil {
-		return err
-	}
-	ps, err := d.S.Postfaecher(ctx)
-	if err != nil {
-		return err
-	}
 	if ausser != 0 {
 		if alt, err := d.S.PostfachNach(ctx, ausser); err == nil && neu <= alt.Kontingent {
 			return nil // Verkleinern geht immer.
 		}
+	}
+	verfuegbar, err := d.zusagbar(ctx, ausser)
+	if err != nil {
+		return err
+	}
+	if neu > verfuegbar {
+		return lokalrpc.NeuerFehler("MAIL_PLATTE", fmt.Sprintf(
+			"Das passt nicht in den Plattenplan: Neben den bestehenden Zusagen und %d GiB Reserve sind noch höchstens %d MB frei.",
+			PlattenReserve>>30, verfuegbar/1_000_000))
+	}
+	return nil
+}
+
+// zusagbar liefert, wie viel Kontingent neben allen Zusagen außer der des
+// Postfachs ausser (0: keines) und der Reserve noch auf die Platte passt.
+func (d *Dienst) zusagbar(ctx context.Context, ausser int64) (int64, error) {
+	summe, err := d.S.KontingentSumme(ctx, ausser)
+	if err != nil {
+		return 0, err
+	}
+	ps, err := d.S.Postfaecher(ctx)
+	if err != nil {
+		return 0, err
 	}
 	as := make([]PostfachAnsicht, len(ps))
 	for i, p := range ps {
@@ -457,22 +481,15 @@ func (d *Dienst) kontingentPruefen(ctx context.Context, ausser, neu int64) error
 	var belegt int64
 	for _, a := range as {
 		if !a.BelegungBekannt {
-			return lokalrpc.NeuerFehler("MAIL_PLATTE", "Die Belegung der Postfächer ist gerade nicht messbar; später erneut versuchen.")
+			return 0, lokalrpc.NeuerFehler("MAIL_PLATTE", "Die Belegung der Postfächer ist gerade nicht messbar; später erneut versuchen.")
 		}
 		belegt += min(a.Belegt, a.Kontingent)
 	}
 	frei, err := d.Frei()
 	if err != nil {
-		return err
+		return 0, err
 	}
-	offen := summe + neu - belegt
-	if offen > frei-PlattenReserve {
-		verfuegbar := max(0, frei-PlattenReserve-(summe-belegt))
-		return lokalrpc.NeuerFehler("MAIL_PLATTE", fmt.Sprintf(
-			"Das passt nicht in den Plattenplan: Neben den bestehenden Zusagen und %d GiB Reserve sind noch höchstens %d MB frei.",
-			PlattenReserve>>30, verfuegbar/1_000_000))
-	}
-	return nil
+	return max(0, frei-PlattenReserve-(summe-belegt)), nil
 }
 
 // Ops liefert die Operationen der Mailoberfläche.
@@ -497,7 +514,7 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			return v, nil
 		})
 	}
-	return map[string]lokalrpc.Op{
+	ops := map[string]lokalrpc.Op{
 		"uebersicht": op(func(ctx context.Context, raw json.RawMessage) (any, error) {
 			if err := lokalrpc.Leer(raw); err != nil {
 				return nil, err
@@ -592,6 +609,9 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			x, err := d.S.AliasNach(ctx, a.ID)
 			if err != nil {
 				return nil, err
+			}
+			if x.BlockID != 0 {
+				return nil, errNurBlock
 			}
 			if a.Gesperrt && x.PostfachID != 0 {
 				return nil, fachFehler{"Ein Alias mit eigenem Postfach wird nicht gesperrt; zuerst das Postfach entfernen."}
@@ -693,6 +713,9 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			if err != nil {
 				return nil, err
 			}
+			if p.Art == "test" {
+				return nil, errNurBlock
+			}
 			pw := NeuesPasswort()
 			if err := d.S.ZugangSetzen(ctx, id, Pruefwert(pw)); err != nil {
 				return nil, err
@@ -714,6 +737,9 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			if err := strictjson.Decode(raw, 256, &a); err != nil {
 				return nil, err
 			}
+			if err := d.nurEinzeln(ctx, a.ID); err != nil {
+				return nil, err
+			}
 			if a.Grenze < 0 || a.Grenze > MaxVersand {
 				return nil, eingabe(fmt.Sprintf("Die Versandgrenze muss zwischen 0 und %d liegen.", MaxVersand))
 			}
@@ -730,6 +756,9 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			p, err := d.S.PostfachNach(ctx, id)
 			if err != nil {
 				return nil, err
+			}
+			if p.Art == "test" {
+				return nil, errNurBlock
 			}
 			if err := d.S.PostfachEntfernen(ctx, id); err != nil {
 				if errors.Is(err, ErrNichtGefunden) {
@@ -812,6 +841,10 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			return nil, nil
 		}),
 	}
+	for k, v := range d.testblockOps(op, aendernd) {
+		ops[k] = v
+	}
+	return ops
 }
 
 func (d *Dienst) uebersicht(ctx context.Context) (Uebersicht, error) {
@@ -835,10 +868,16 @@ func (d *Dienst) uebersicht(ctx context.Context) (Uebersicht, error) {
 		return u, err
 	}
 	for _, p := range ps {
-		u.Postfaecher = append(u.Postfaecher, postfachAnsicht(p))
 		u.Kontingente += p.Kontingent
+		if p.Art == "test" {
+			continue // erscheinen als Block
+		}
+		u.Postfaecher = append(u.Postfaecher, postfachAnsicht(p))
 	}
 	d.belegung(ctx, u.Postfaecher)
+	if u.Bloecke, err = d.testbloeckeAnsicht(ctx, 0); err != nil {
+		return u, err
+	}
 	if f, err := d.Frei(); err == nil {
 		u.Frei = f
 	}
@@ -849,8 +888,13 @@ func (d *Dienst) uebersicht(ctx context.Context) (Uebersicht, error) {
 type DomainSeite struct {
 	Domain DomainAnsicht  `json:"domain"`
 	Aliase []AliasAnsicht `json:"aliase"`
-	Host   string         `json:"host"`
-	Port25 bool           `json:"port25"`
+	// Bloecke sind die Testadressen-Blöcke der Domain; ihre Adressen
+	// stehen nicht in Aliase (SPEC.md 15.7).
+	Bloecke []TestblockAnsicht `json:"bloecke"`
+	// TestblockStandard sind die Vorgaben für einen neuen Block.
+	TestblockStandard TestblockVorgaben `json:"testblock_standard"`
+	Host              string            `json:"host"`
+	Port25            bool              `json:"port25"`
 }
 
 func (d *Dienst) domainSeite(ctx context.Context, id int64) (DomainSeite, error) {
@@ -870,9 +914,15 @@ func (d *Dienst) domainSeite(ctx context.Context, id int64) (DomainSeite, error)
 		return s, err
 	}
 	for _, a := range as {
-		s.Aliase = append(s.Aliase, aliasAnsicht(a))
 		s.Domain.Angenommen += a.Angenommen
 		s.Domain.Versendet += a.Versendet
+		if a.BlockID == 0 {
+			s.Aliase = append(s.Aliase, aliasAnsicht(a))
+		}
 	}
+	if s.Bloecke, err = d.testbloeckeAnsicht(ctx, id); err != nil {
+		return s, err
+	}
+	s.TestblockStandard = d.testblockVorgaben()
 	return s, nil
 }

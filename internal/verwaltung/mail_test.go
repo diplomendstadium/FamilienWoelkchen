@@ -190,3 +190,85 @@ func TestMailOberflaeche(t *testing.T) {
 		t.Errorf("Sperre nicht wirksam: %+v", got)
 	}
 }
+
+func TestMailTestblock(t *testing.T) {
+	u, d, aufrufe := mailUmgebung(t)
+	ctx := context.Background()
+	c := u.client()
+	seed, _ := c.einrichten(neuPW)
+	u.uhr.add(6 * time.Minute)
+
+	// Vor der Aktivierung gibt es kein Formular.
+	if b := c.do("GET", "/domains/1", nil).Body.String(); !strings.Contains(b, "erst, wenn die Domain aktiv ist") {
+		t.Error("Formular auf inaktiver Domain")
+	}
+	d.S.DNSSpeichern(ctx, 1, "", true, true)
+	d.S.EinstellungSetzen(ctx, mail.EinstellungPort25, "ja")
+	b := c.do("GET", "/domains/1", nil).Body.String()
+	if !strings.Contains(b, `action="/testbloecke/neu"`) || !strings.Contains(b, `value="50"`) {
+		t.Fatalf("Formular fehlt:\n%s", b)
+	}
+
+	ablauf := time.Now().In(berlin).AddDate(0, 0, 7).Format(time.DateOnly)
+	w := c.post("/testbloecke/neu", "domain", "1", "anzahl", "2", "ablauf", ablauf, "kontingent", "50", "grenze", "10", "name", "Kurs <A>")
+	b = w.Body.String()
+	pw := regexp.MustCompile(`<code class="geheim">([a-zäöüß]+(?:-[a-zäöüß]+){4})</code>`).FindAllStringSubmatch(b, -1)
+	if w.Code != 200 || len(pw) != 2 || w.Header().Get("Cache-Control") != "no-store" ||
+		!strings.Contains(b, "Gültig bis einschließlich "+datumText(ablauf)+"; danach werden Adresse und alle Mails gelöscht.") ||
+		!strings.Contains(b, "Kurs &lt;A&gt;") || !strings.Contains(b, "mail.familie.test</code>, Port 993") || strings.Count(b, `class="zettel"`) != 2 {
+		t.Fatalf("Zugangsliste %d:\n%s", w.Code, b)
+	}
+
+	// Übersicht und Domain zeigen eine Zeile, nicht die Adressen.
+	ps, _ := d.S.Postfaecher(ctx)
+	var test []string
+	for _, p := range ps {
+		if p.Art == "test" {
+			test = append(test, p.Login)
+		}
+	}
+	if len(test) != 2 {
+		t.Fatalf("Postfächer: %+v", ps)
+	}
+	for _, pfad := range []string{"/", "/domains/1"} {
+		b := c.do("GET", pfad, nil).Body.String()
+		if !strings.Contains(b, "Testadressen-Block „Kurs &lt;A&gt;“") || strings.Contains(b, test[0]) {
+			t.Errorf("%s:\n%s", pfad, b)
+		}
+	}
+	b = c.do("GET", "/testbloecke/1", nil).Body.String()
+	if !strings.Contains(b, test[0]) || !strings.Contains(b, test[1]) || strings.Contains(b, pw[0][1]) || !strings.Contains(b, "Ablaufdatum ändern") {
+		t.Fatalf("Detailseite:\n%s", b)
+	}
+
+	// Ablauf ändern ohne Bestätigung; ungültig mit Erklärung.
+	wantRedirect(t, c.post("/testbloecke/1", "aktion", "ablauf", "ablauf", "2000-01-01"), "/testbloecke/1")
+	if b := c.do("GET", "/testbloecke/1", nil).Body.String(); !strings.Contains(b, "frühestens morgen") {
+		t.Errorf("Ablauf nicht erklärt:\n%s", b)
+	}
+
+	// Neu erzeugen: Häkchen und frische Bestätigung, dann neue Liste.
+	u.uhr.add(10 * time.Minute)
+	wantRedirect(t, c.post("/testbloecke/1", "aktion", "zugang"), "/testbloecke/1")
+	wantRedirect(t, c.post("/testbloecke/1", "aktion", "zugang", "verstanden", "ersetzen"), "/bestaetigen")
+	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/konto")
+	b = c.post("/testbloecke/1", "aktion", "zugang", "verstanden", "ersetzen").Body.String()
+	if !strings.Contains(b, "Alle bisherigen Passwörter des Blocks sind ungültig") || strings.Contains(b, pw[0][1]) {
+		t.Fatalf("neu:\n%s", b)
+	}
+
+	// Sofort löschen, dann Aliase entfernen.
+	*aufrufe = nil
+	wantRedirect(t, c.post("/testbloecke/1", "aktion", "loeschen", "verstanden", "ja"), "/testbloecke/1")
+	if strings.Count(strings.Join(*aufrufe, ","), "mail.postfach.loeschen") != 2 {
+		t.Errorf("Broker: %v", *aufrufe)
+	}
+	b = c.do("GET", "/testbloecke/1", nil).Body.String()
+	if !strings.Contains(b, "2 Adressen bleiben als gesperrte Aliase") || !strings.Contains(b, "Gesperrte Aliase endgültig entfernen") {
+		t.Fatalf("nach Löschen:\n%s", b)
+	}
+	wantRedirect(t, c.post("/testbloecke/1", "aktion", "aliase_entfernen", "verstanden", "ja"), "/")
+	if w := c.do("GET", "/testbloecke/1", nil); w.Code != 503 {
+		t.Errorf("Block noch da: %d", w.Code)
+	}
+}

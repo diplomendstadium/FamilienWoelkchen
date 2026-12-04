@@ -27,6 +27,25 @@ var katalogS8 = map[string]Def{
 		Erklaerung: "Die Warteschlange für ausgehende und noch nicht zugestellte Mails hat ihr Budget von 512 MiB erreicht. Neue Mails werden vorübergehend abgelehnt, statt sie ungesehen anzunehmen und später zu verlieren.",
 		Abhilfe:    "Meist sind Gegenstellen gestört und Mails warten auf erneute Zustellung; sie verfallen nach spätestens 48 Stunden. Mit „sudo familienwoelkchen diagnose mail“ die laufende Ausgabe ansehen.",
 	},
+	// Testadressen-Blöcke (SPEC.md 15.7): ohne Adressen, ohne Mail.
+	"MAIL_TESTBLOCK_ANGELEGT": {
+		Schwere: Hinweis, Komponenten: []string{"mail"},
+		Titel:      "Testadressen-Block angelegt",
+		Erklaerung: "In der Mailoberfläche wurde ein Block mit Testadressen und eigenen Postfächern angelegt. Er läuft am gewählten Datum ab; danach werden seine Postfächer mit allen Mails gelöscht.",
+		Abhilfe:    "Nichts zu tun, wenn du das selbst warst. Sonst den Block in der Mailoberfläche sofort löschen und das Passwort des Adminbereichs ändern.",
+	},
+	"MAIL_TESTBLOCK_ABGELAUFEN": {
+		Schwere: Hinweis, Komponenten: []string{"mail"},
+		Titel:      "Testadressen-Block abgelaufen",
+		Erklaerung: "Ein Block mit Testadressen hat sein Ablaufdatum überschritten. Seine Postfächer, Mails, Zugangsdaten und Zähler sind gelöscht; die Adressen bleiben als gesperrte Aliase, damit Mails an sie nicht im Sammelpostfach landen.",
+		Abhilfe:    "Nichts zu tun. Werden die Adressen nicht mehr gebraucht, lassen sich die gesperrten Aliase auf der Seite des Blocks endgültig entfernen.",
+	},
+	"MAIL_TESTBLOCK_GELOESCHT": {
+		Schwere: Hinweis, Komponenten: []string{"mail"},
+		Titel:      "Testadressen-Block gelöscht",
+		Erklaerung: "Ein Block mit Testadressen wurde vor seinem Ablaufdatum gelöscht. Postfächer, Mails, Zugangsdaten und Zähler sind entfernt; die Adressen bleiben als gesperrte Aliase.",
+		Abhilfe:    "Nichts zu tun, wenn du das selbst warst.",
+	},
 }
 
 func init() {
