@@ -76,4 +76,15 @@ const adressSchluessel = (ip) => {
   return `${gruppen.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(':')}::/64`;
 };
 
-module.exports = {GRENZEN, normalisiereName, Begrenzer, adressSchluessel};
+// DOCX-Export ist gesperrt (docs/s8/etherpad-npm-luecken.md): html-to-docx
+// bringt eingebündelte, nicht aktualisierbare Kopien von image-size und nanoid
+// mit. ohneWordExport entfernt den Word-Link aus dem Exportbereich von Pad und
+// Zeitleiste (Hook eejsBlock_exportColumn).
+const WORD_LINK = /[ \t]*<a id="exportworda"[^>]*>[\s\S]*?<\/a>[ \t]*\r?\n?/g;
+const ohneWordExport = (html) => String(html).replace(WORD_LINK, '');
+
+// Exportformat, das nicht ausgeliefert wird; Vergleich wie in Etherpads Route
+// /p/:pad{/:rev}/export/:type (exakt, nach Dekodierung durch Express).
+const exportGesperrt = (typ) => typ === 'docx';
+
+module.exports = {GRENZEN, normalisiereName, Begrenzer, adressSchluessel, ohneWordExport, exportGesperrt};

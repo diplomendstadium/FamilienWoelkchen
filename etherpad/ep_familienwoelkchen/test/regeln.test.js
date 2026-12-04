@@ -38,3 +38,29 @@ test('Adressschlüssel bündelt IPv6 auf /64', () => {
   assert.equal(r.adressSchluessel('2001:db8::1'), '2001:db8:0:0::/64');
   assert.equal(r.adressSchluessel(''), 'unbekannt');
 });
+
+test('Word-Link wird aus dem Exportbereich entfernt', () => {
+  // Ausschnitte wie in pad.html und timeslider.html von Etherpad 3.3.22.
+  const pad = `              <a id="exportplaina" class="exportlink">
+                <span id="exportplain"></span>
+              </a>
+              <a id="exportworda" data-l10n-id="pad.importExport.exportworda.title" target="_blank" rel="noopener" class="exportlink">
+                <span class="exporttype buttonicon buttonicon-file-word" id="exportword" data-l10n-id="pad.importExport.exportword" aria-hidden="true"></span>
+              </a>
+              <a id="exportpdfa" class="exportlink">
+                <span id="exportpdf"></span>
+              </a>
+`;
+  const aus = r.ohneWordExport(pad);
+  assert.ok(!aus.includes('exportword'));
+  assert.ok(aus.includes('exportplaina') && aus.includes('exportpdfa'));
+  assert.equal(aus.split('</a>').length, 3);
+  const zeit = '<a id="exportworda" target="_blank" class="exportlink">\n  <span id="exportword"></span>\n</a>\n<a id="exportpdfa"></a>';
+  assert.equal(r.ohneWordExport(zeit), '<a id="exportpdfa"></a>');
+  assert.equal(r.ohneWordExport('<a id="exporthtmla"></a>'), '<a id="exporthtmla"></a>');
+});
+
+test('nur DOCX-Export gesperrt', () => {
+  assert.ok(r.exportGesperrt('docx'));
+  for (const t of ['pdf', 'txt', 'html', 'etherpad', 'doc', 'odt', 'DOCX', undefined]) assert.equal(r.exportGesperrt(t), false, String(t));
+});

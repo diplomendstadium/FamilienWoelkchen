@@ -5,6 +5,7 @@
       "hooks": {
         "init_ep_familienwoelkchen": "ep_familienwoelkchen/index",
         "expressPreSession": "ep_familienwoelkchen/index",
+        "eejsBlock_exportColumn": "ep_familienwoelkchen/index",
         "expressCreateServer": "ep_familienwoelkchen/index",
         "shutdown": "ep_familienwoelkchen/index",
         "onAccessCheck": "ep_familienwoelkchen/index",

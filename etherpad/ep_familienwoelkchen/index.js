@@ -6,7 +6,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const frist = require('./frist');
-const {GRENZEN, normalisiereName, Begrenzer, adressSchluessel} = require('./regeln');
+const {GRENZEN, normalisiereName, Begrenzer, adressSchluessel, ohneWordExport, exportGesperrt} = require('./regeln');
 
 const DB = require('ep_etherpad-lite/node/db/DB');
 const padManager = require('ep_etherpad-lite/node/db/PadManager');
@@ -430,6 +430,17 @@ exports.expressPreSession = async (hookName, {app}) => {
       return next(err);
     }
   });
+  // DOCX-Export gesperrt. Gleiches Muster wie Etherpads Exportroute, damit
+  // Groß-/Kleinschreibung, Schrägstrich am Ende und Prozentkodierung genauso
+  // ausgewertet werden; die Route liegt vor der von Etherpad.
+  app.get('/p/:pad{/:rev}/export/:type', (req, res, next) => {
+    if (exportGesperrt(req.params.type)) return res.status(404).end();
+    return next();
+  });
+};
+
+exports.eejsBlock_exportColumn = (hookName, args) => {
+  args.content = ohneWordExport(args.content);
 };
 
 exports.expressCreateServer = async () => {
