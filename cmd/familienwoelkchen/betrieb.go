@@ -226,6 +226,8 @@ func ausfuehren(ctx context.Context, l *laufzeit, j job.Job) bool {
 		return z == job.Succeeded && strings.Contains(e, `"neustart":true`)
 	case "lueckenabgleich":
 		abschluss(lueckenabgleichAusfuehren(jctx, l, j))
+	case "reputation":
+		abschluss(reputationAusfuehren(jctx, l, j))
 	case "sicherung-klein":
 		abschluss(sicherungAusfuehren(jctx, l, j))
 	case "etherpad-abwahl":

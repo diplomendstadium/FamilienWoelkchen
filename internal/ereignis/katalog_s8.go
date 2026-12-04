@@ -2,6 +2,12 @@ package ereignis
 
 // Mailserver (S8, SPEC.md 15, 16.4).
 
+// ReputationParams sind die Sperrlisten der Reputationsprüfung
+// (internal/reputation.Quellen; ein Test hält beide gleich).
+var ReputationParams = map[string]string{
+	"Barracuda": "Barracuda", "SpamCop": "SpamCop", "PSBL": "PSBL", "UCEPROTECT Stufe 1": "UCEPROTECT Stufe 1",
+}
+
 var katalogS8 = map[string]Def{
 	"MAIL_ALIASGRENZE": {
 		Schwere: Warnung, Komponenten: []string{"mail"}, Art: "grenzen",
@@ -26,6 +32,19 @@ var katalogS8 = map[string]Def{
 		Titel:      "Mailwarteschlange voll",
 		Erklaerung: "Die Warteschlange für ausgehende und noch nicht zugestellte Mails hat ihr Budget von 512 MiB erreicht. Neue Mails werden vorübergehend abgelehnt, statt sie ungesehen anzunehmen und später zu verlieren.",
 		Abhilfe:    "Meist sind Gegenstellen gestört und Mails warten auf erneute Zustellung; sie verfallen nach spätestens 48 Stunden. Mit „sudo familienwoelkchen diagnose mail“ die laufende Ausgabe ansehen.",
+	},
+	// Reputationsprüfung (SPEC.md 16.3): Parameter ist der Name der Liste.
+	"REPUTATION_GELISTET": {
+		Schwere: Problem, Komponenten: []string{"system"}, Params: ReputationParams, Art: "reputation",
+		Titel:      "Server-IP auf einer Sperrliste",
+		Erklaerung: "Die tägliche Reputationsprüfung hat die öffentliche IPv4-Adresse des Servers auf einer Sperrliste für Mail gefunden. Empfänger, die diese Liste nutzen, lehnen Mails des Servers ab. Oft stammt der Eintrag vom Vornutzer der Adresse.",
+		Abhilfe:    "In der Übersicht des Adminbereichs steht je Liste der Link zur Austragung. Den Antrag dort stellen; danach verschwindet die Meldung mit der nächsten täglichen Prüfung.",
+	},
+	"REPUTATION_PRUEFUNG_FEHLER": {
+		Schwere: Hinweis, Komponenten: []string{"system"},
+		Titel:      "Reputationsprüfung ohne Antwort",
+		Erklaerung: "Keine der geprüften Sperrlisten hat die Abfrage beantwortet, oder der lokale Resolver war gestört. Das ist keine Entwarnung.",
+		Abhilfe:    "Den DNS-Resolver mit dem Selbsttest prüfen. Der nächste tägliche Lauf versucht es erneut.",
 	},
 	// Testadressen-Blöcke (SPEC.md 15.7): ohne Adressen, ohne Mail.
 	"MAIL_TESTBLOCK_ANGELEGT": {

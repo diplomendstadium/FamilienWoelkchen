@@ -317,6 +317,15 @@ Sicherheitslücken haben. Dabei erfährt osv.dev, welche Versionen auf deinem Se
 laufen, aber nichts über Nutzer oder Inhalte. Der Abgleich lässt sich abschalten;
 dann steht dort „nicht geprüft“. Ein Fehler beim Abgleich ist nie eine Entwarnung.
 
+**Reputation.** Einmal täglich prüft der Server, ob seine öffentliche IPv4-Adresse auf
+einer Sperrliste für Mail steht (Barracuda, SpamCop, PSBL, UCEPROTECT Stufe 1).
+Steht sie dort, lehnen Empfänger, die diese Liste nutzen, Mails ab; die Übersicht
+im Adminbereich nennt dann je Liste den Link zur Austragung. Oft stammt ein Eintrag
+vom Vornutzer der Adresse. Die Abfrage läuft unverschlüsselt über den eigenen
+DNS-Resolver des Servers und legt den Listen nur die Server-Adresse offen. Spamhaus
+und Listen für Domains prüft diese Version nicht; „unbekannt“ heißt, dass eine
+Liste nicht geantwortet hat, und ist keine Entwarnung.
+
 **Benachrichtigungen.** Wichtige Ereignisse schickt der Server höchstens einmal am Tag
 per Mail an das Sammelpostfach. Solange es den Mailserver noch nicht gibt, erscheinen
 sie nur im Adminbereich. Hinweise ohne Sicherheitsbezug lassen sich abschalten.

@@ -88,6 +88,8 @@ var Arten = map[string]Art{
 	"update-netz": {Name: "Update mit Firewall-/SSH-Änderung", Komponente: "system", Abbrechbar: false, Exklusiv: true, Schritte: WartungSchritte},
 	"lueckenabgleich": {Name: "Lückenabgleich", Komponente: "system", Abbrechbar: true,
 		Schritte: []string{"Bestandteile aus der SBOM lesen", "Abgleich mit osv.dev", "Ergebnis speichern"}},
+	"reputation": {Name: "Reputationsprüfung", Komponente: "system", Abbrechbar: true,
+		Schritte: []string{"Sperrlisten abfragen", "Ergebnis speichern"}},
 	"sicherung-klein": {Name: "Kleine Sicherung", Komponente: "system", Abbrechbar: true, Exklusiv: true,
 		Schritte: []string{"Größe prüfen und Platz reservieren", "Komponenten sichern", "Verschlüsseln und bereitstellen"}},
 	"etherpad-abwahl": {Name: "Etherpad abwählen", Komponente: "etherpad", Exklusiv: true,

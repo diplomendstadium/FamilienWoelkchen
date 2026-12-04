@@ -42,6 +42,7 @@ type betriebDaten struct {
 	UpdatesKlasse    string
 	LueckeText       string
 	LueckeKlasse     string
+	Reputation       *reputationAnzeige
 
 	roh rohBetrieb
 }
@@ -177,6 +178,7 @@ func (s *Server) betrieb(ctx context.Context) *betriebDaten {
 		}
 		d.LueckeText, d.LueckeKlasse = "Lückenabgleich: "+u.LueckeStand+".", u.LueckeKlasse
 	}
+	d.Reputation = s.reputationDaten(ctx)
 	if j := d.roh.Selbsttest; j != nil {
 		d.SelbsttestText, d.SelbsttestKlasse = selbsttestKurz(*j)
 	} else {

@@ -2363,6 +2363,18 @@ Ausweichweg, insbesondere nicht über den Resolver des Hosters oder öffentliche
 Resolver. Ist für eine Quelle kein zulässiger Weg verfügbar, lautet das Ergebnis
 „nicht prüfbar“ mit Anleitung.
 
+Festgelegte Auswahl (S8, Entscheidung des Herausgebers vom 4. Dezember 2026, Stand
+der Quellenliste `2026-12-04` in `internal/reputation`): geprüft wird die öffentliche
+IPv4-Adresse gegen Barracuda (`b.barracudacentral.org`), SpamCop (`bl.spamcop.net`),
+PSBL (`psbl.surriel.com`) und UCEPROTECT Stufe 1 (`dnsbl-1.uceprotect.net`), über
+den lokalen rekursiven Resolver. Spamhaus ist nicht enthalten, weil es Anfragen aus
+manchen Hosting-Netzen auch über einen eigenen Resolver verweigert (S8-Befund) und
+sonst einen Dienstzugang verlangt. Für Domains gibt es in dieser Version keine
+zulässige Quelle; IPv6 wird nicht geprüft, weil der Versand IPv4 bevorzugt
+(Abschnitt 15.5). Vor jeder Liste wird ihr Kontrolleintrag `127.0.0.2` abgefragt
+(RFC 5782); ohne Treffer dort gilt die Liste als „unbekannt“. Ein neuer Eintrag löst
+die Benachrichtigung aus; die Übersicht nennt je Liste den Link zur Austragung.
+
 Ergebnisse getrennt: gelistet, nicht gelistet, unbekannt/Fehler, Quelle nicht
 konfiguriert. Datum, geprüfte Ziele, Quelle und sichere Abhilfe anzeigen. Eigene
 Ziele werden dafür notwendigerweise gegenüber der gewählten Quelle offengelegt;

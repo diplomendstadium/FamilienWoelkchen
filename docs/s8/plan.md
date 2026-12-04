@@ -325,6 +325,21 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
   („im Mailprogramm als E-Mail-Adresse den Standardabsender eintragen“) und ebenso einen
   Alias mit eigenem Postfach; die Seite des Sammelpostfachs nennt die Absenderadresse
   und den Schritt in Thunderbird.
+- **P6b Reputationsprüfung (A26, SPEC.md 16.3): umgesetzt** (Testbuild v0.16; Anlass:
+  darc.de lehnte Mails ab, weil die Server-IP bei Barracuda steht). Entscheidung des
+  Herausgebers: Spamhaus bleibt draußen (der Testserver bekommt auch über den eigenen
+  unbound nur `127.255.255.254`). Täglicher Auftrag `reputation` zwischen 05:00 und
+  05:30 Uhr (fester zufälliger Zeitpunkt je Tag, wie der Lückenabgleich), auch „jetzt
+  prüfen“ in der Übersicht. Quellen: Barracuda, SpamCop, PSBL, UCEPROTECT Stufe 1; nur
+  IPv4. Je Liste zuerst der Kontrolleintrag 127.0.0.2: ohne Treffer „unbekannt“
+  (abfrage_abgelehnt); Werte außerhalb 127.0.0.2–254 und NODATA „unbekannt“
+  (antwort_unerwartet), Resolverfehler „unbekannt“ (resolver_fehler); nur NXDOMAIN
+  heißt „nicht gelistet“. Tabellen `reputation_result` (Stand mit „seit“) und
+  `reputation_change` (Wechsel, 90 Tage). Ereignisse `REPUTATION_GELISTET` je Liste
+  (neue Benachrichtigungsart „reputation“, abschaltbar) und
+  `REPUTATION_PRUEFUNG_FEHLER`, wenn keine Liste antwortet. Übersicht und Selbsttest
+  zeigen den Stand, bei Einträgen je Liste den Link zur Austragung. README-Abschnitt
+  „Reputation“.
 
 ## Vorschläge (brauchen Zustimmung)
 

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/reputation"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/u1"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/u2"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/version"
@@ -155,4 +156,35 @@ func (r *runner) betrieb(ctx context.Context, db *sql.DB) {
 	letzte, _ := strconv.ParseInt(betriebdb.Einstellung(ctx, db, "sicherung.letztes_voll", "0"), 10, 64)
 	tage, _ := strconv.Atoi(betriebdb.Einstellung(ctx, db, "sicherung.erinnerung_tage", "30"))
 	r.add(bewerteSicherung(r.now, letzte, tage))
+	es, err := reputation.Lesen(ctx, db)
+	r.add(bewerteReputation(r.now, es, err))
+}
+
+// bewerteReputation zeigt den Stand der letzten täglichen Reputationsprüfung
+// (SPEC.md 16.3); der Selbsttest fragt die Listen nicht selbst ab.
+func bewerteReputation(now time.Time, es []reputation.Ergebnis, err error) Pruefung {
+	p := Pruefung{Bereich: "Mail", Titel: "Reputation der Server-IP (Sperrlisten)"}
+	z := reputation.Zusammenfassen(es)
+	switch {
+	case err != nil:
+		p.Status, p.Text = NichtPruefbar, "Der gespeicherte Stand war nicht lesbar."
+	case len(es) == 0:
+		p.Status, p.Text = Hinweis, "Noch nicht geprüft; die Prüfung läuft täglich zwischen 05:00 und 05:30 Uhr."
+		p.Schritt = "Im Adminbereich „Reputation jetzt prüfen“ wählen oder bis morgen warten."
+	case z.Gelistet > 0:
+		p.Status, p.Text = Problem, z.Text()+". Empfänger, die diese Listen nutzen, lehnen Mails des Servers ab."
+		p.Schritt = "In der Übersicht des Adminbereichs je Liste die Austragung beantragen."
+	case z.Unbekannt > 0:
+		p.Status, p.Text = Hinweis, z.Text()+"."
+	default:
+		p.Status, p.Text = OK, z.Text()+"."
+	}
+	if len(es) > 0 && err == nil {
+		alt := now.Sub(time.Unix(es[0].Geprueft, 0))
+		p.Text += " Geprüft am " + datum(es[0].Geprueft) + "; Spamhaus und Domainlisten sind nicht enthalten."
+		if alt > 48*time.Hour && p.Status == OK {
+			p.Status, p.Schritt = Hinweis, "Die letzte Prüfung ist älter als zwei Tage; die Aufträge im Adminbereich ansehen."
+		}
+	}
+	return p
 }

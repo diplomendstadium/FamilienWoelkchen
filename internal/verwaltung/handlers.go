@@ -41,6 +41,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /ereignis/behoben", s.ereignisBehoben)
 	m.HandleFunc("GET /selbsttest", s.selbsttestSeite)
 	m.HandleFunc("POST /selbsttest", s.selbsttestStarten)
+	m.HandleFunc("POST /reputation", s.reputationStarten)
 	m.HandleFunc("POST /selbsttest/abbrechen", s.selbsttestAbbrechen)
 	m.HandleFunc("GET /benachrichtigungen", s.benachrichtigungenSeite)
 	m.HandleFunc("POST /benachrichtigungen", s.benachrichtigungenSetzen)

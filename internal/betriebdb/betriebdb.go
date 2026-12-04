@@ -158,6 +158,27 @@ var Migrations = []string{
 		checked_at INTEGER NOT NULL,
 		PRIMARY KEY (ecosystem, component, version)
 	);`,
+
+	// S8: Reputationsprüfung (SPEC.md 16.3, 21.1): aktueller Stand je Liste
+	// und Adresse, Zustandswechsel höchstens 90 Tage.
+	`CREATE TABLE reputation_result (
+		source TEXT NOT NULL CHECK (length(source) <= 64),
+		target TEXT NOT NULL CHECK (length(target) <= 64),
+		state TEXT NOT NULL CHECK (state IN ('gelistet','nicht_gelistet','unbekannt')),
+		error TEXT NOT NULL DEFAULT '' CHECK (length(error) <= 32),
+		checked_at INTEGER NOT NULL,
+		since INTEGER NOT NULL,
+		PRIMARY KEY (source, target)
+	);
+	CREATE TABLE reputation_change (
+		id INTEGER PRIMARY KEY,
+		source TEXT NOT NULL CHECK (length(source) <= 64),
+		target TEXT NOT NULL CHECK (length(target) <= 64),
+		from_state TEXT NOT NULL CHECK (length(from_state) <= 16),
+		to_state TEXT NOT NULL CHECK (length(to_state) <= 16),
+		at INTEGER NOT NULL
+	);
+	CREATE INDEX reputation_change_at ON reputation_change (at);`,
 }
 
 // Open öffnet den Betriebsspeicher und bringt das Schema auf den neuesten Stand.
