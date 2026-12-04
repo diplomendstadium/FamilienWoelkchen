@@ -11,6 +11,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/dnsfilter"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson"
@@ -29,6 +30,9 @@ func weitereKomponenten() []string {
 	}
 	if dnsfilter.Installiert() {
 		out = append(out, dnsfilter.Adapter{}.Titel())
+	}
+	if mail.Installiert() {
+		out = append(out, mail.SicherungAdapter{}.Titel())
 	}
 	return out
 }

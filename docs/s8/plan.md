@@ -238,7 +238,7 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
   Anmeldung danach abgelehnt und Adresse verworfen, Verzeichnisse nach 1,6 s (50: 18,5 s)
   gelöscht; nach „Aliase entfernen“ wieder Catchall; Ereignisse ohne Adressen;
   Selbsttest 0 Probleme.
-- **P6 Betrieb: umgesetzt, Nachweis auf dem Testserver folgt** (Testbuild v0.12).
+- **P6 Betrieb: umgesetzt und auf dem Testserver nachgewiesen** (Testbuild v0.12).
   Sicherungsadapter `mail` (Schema 1): `mail.db` als konsistente SQLite-Kopie ohne
   Port-25-Nachweis, Prüfadressen, Versandzähler und abgelaufene Zuordnungen,
   `postfaecher.tar` (Dovecot währenddessen angehalten; nur Verzeichnisse und reguläre
@@ -259,6 +259,14 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
   Selbsttest: Bestand (Domains, Postfächer, Blöcke), DNS-Prüfung je Domain mit Alter,
   Port-25-Nachweis, Prüfzustand. Lückenabgleich: Go-Abhängigkeiten des Mailteils sind
   über die SBOM erfasst; Debian-Pakete bleiben nach SPEC.md ausgenommen.
+  Nachweis auf dem Server: kleine Sicherung mit Mail (1,1 MB, Komponenten betrieb,
+  etherpad, vpn, dns, mail, nextcloud; Kopie ohne Port-25-Nachweis und Versandzähler);
+  Wiederherstellung über `familienwoelkchen restore` mit allen Komponenten: Postfix,
+  Dovecot und Maildienst danach aktiv, Besitz `fw-vmail`/`fw-maild` mit 0700, altes
+  Postfachverzeichnis ersetzt, Prüfzustand gesetzt, Selbsttest-Hinweis, Ereignis
+  `SICHERUNG_WIEDERHERGESTELLT`, Freigabe hebt den Prüfzustand auf. Angehaltenes
+  Dovecot meldet `DIENST_AUSGEFALLEN` (dovecot) und wird nach dem Start als behoben
+  markiert. Die Sicherungsseite nennt Mail unter den enthaltenen Komponenten (ab v0.13).
 
 ## Vorschläge (brauchen Zustimmung)
 
