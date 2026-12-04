@@ -44,6 +44,12 @@ ULA-IPv6 (12.2), Firewall gegen Fälschung, Gerätezugriffe und private Netze,
 Torrent-Regeln (12.4), DNS-Filter mit sieben Listen, DoH-Rangfolge, Cache und
 Statistik ohne Querylog (13), VPN-Oberfläche mit Anleitungen, Sicherungsadapter und
 Abwahl der Filterlisten im Adminbereich (3.3.1). Die Vorschläge aus S6 sind übernommen.
+S7 (Tor-Modus) ist umgesetzt und in lokalen VMs mit Testbuilds geprüft; Stufenbericht in
+[docs/s7/stufenbericht.md](docs/s7/stufenbericht.md): eigener Tor-Client unter eigenem
+Konto, Tor-Geräte über disjunkte Sets nur auf Tors TransPort und den Tor-Lauscher des
+Filters, geschlossener Moduswechsel mit Kernelnachweis, Wahl und Abwahl im Adminbereich
+(3.3.1, 14); Paketbeobachtung bei Ausfall, Manipulation, Umschaltung, Neustart und
+Wiederherstellung. Die Vorschläge aus S7 warten auf Entscheidung.
 Noch nichts auf einem vServer geprüft; es gibt keine Freigabe.
 
 ## 0. Kernregeln
@@ -2790,7 +2796,7 @@ Begrenzung; die Summe individueller Maximalwerte ist kein Nachweis eines passend
 | Nextcloud-Datenbank/Cache | ungefähr 192 MiB |
 | Etherpad | ungefähr 320 MiB (S0 gemessen: 237–337 MiB) |
 | DNS/Filter gemeinsam | ungefähr 256 MiB (S0 gemessen mit den sechs Listen und kompakter Tabelle: 75–109 MiB einschließlich unbound; S6 gemessen mit sieben Listen und 1,34 Mio. Regeln: Filter 60 MiB im Betrieb, Spitze 203 MiB beim Neuaufbau, unbound 17–19 MiB; Grenze des Filters `MemoryMax` 256 MiB, in T26 auf der Standardreferenz erneut gemessen; Rest ist Reserve für den Listenwechsel) |
-| Tor | ungefähr 96 MiB |
+| Tor | ungefähr 96 MiB (S7 gemessen im Labor mit zwei Tor-Geräten: 27 MiB, Zustand 8,2 MiB auf Platte; Grenze `MemoryMax` 128 MiB, in T26 auf der Standardreferenz erneut gemessen) |
 | Mailserver (Postfix, Dovecot, DKIM/Policy, Adapter) | ungefähr 192 MiB |
 | Eigene Verwaltung, Schutzschichten und TLS | ungefähr 192 MiB (S2 gemessen: drei Verwaltungsdienste je etwa 15–17 MiB RSS, Caddy 48 MiB, Broker 13 MiB, zusammen etwa 110 MiB im Leerlauf; während einer Passwortprüfung, systemweit höchstens eine gleichzeitig, kurzzeitig etwa 175 MiB; S3 gemessen (cgroup-Speicher): zusätzlich Überwachung etwa 12 MiB und Protokollauswertung etwa 14 MiB, Broker 16 MiB, zusammen etwa 140 MiB im Leerlauf; der Jobausführer läuft nur bei Bedarf) |
 

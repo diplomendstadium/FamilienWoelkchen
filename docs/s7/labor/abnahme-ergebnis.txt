@@ -1,0 +1,186 @@
+== Frische Ziel-VM und Installation (Tor-Modus in der Grundeinstellung gewählt)
+VM s6-ziel läuft (SSH-Port 2247, Labor-IP 198.51.100.10)
+Installation 1 in s6-ziel beendet mit Exitcode 0
+OK      Installation mit VPN, DNS-Filter und Tor: Exitcode 0
+== Tor-Dienst, Sandbox und Lauscher
+  familienwoelkchen-tor active enabled
+  tor inactive masked
+  tor@default inactive masked
+  {"gewaehlt":true}
+OK      eigener Tor-Dienst läuft und startet automatisch; Debians Instanzen maskiert; Wahl gespeichert
+  fw-tor fw-tor CapEff: 0000000000000000 CapBnd: 0000000000000000 NoNewPrivs: 1 Seccomp: 2
+  fw-tor:fw-tor 700 /var/lib/familienwoelkchen-tor
+  root:root 644 /etc/familienwoelkchen/torrc
+  root:root 644 /etc/familienwoelkchen/tor/wahl.json
+OK      Tor als fw-tor ohne Capabilities, mit Systemaufruffilter; Zustand 0700
+  tcp 10.218.0.1:5300
+  tcp 10.218.0.1:9040
+  tcp [fd8c:20d3:91dc:1::1]:5300
+  udp 10.218.0.1:5300
+  udp 127.0.0.1:9053
+  udp [fd8c:20d3:91dc:1::1]:5300
+OK      Lauscher: TransPort nur im Tunnel, DNSPort nur Loopback/UDP, Tor-Lauscher des Filters; kein SOCKS- und kein Steuerport
+OK      torrc: keine weiteren Zugänge, Isolation je Gerät, nur Client
+  ; (1 server found)
+  ;; global options: +cmd
+  ;; no servers could be reached
+  ConnectionRefusedError: [Errno 111] Connection refused
+  ConnectionRefusedError: [Errno 111] Connection refused
+OK      andere Prozesse des Servers erreichen weder DNSPort noch TransPort
+== Bootstrap und Tor-Pfad des Filters
+OK      Tor-Pfad antwortet nach 0 s (Bootstrap)
+OK      Sperrlisten geladen (1345309 Regeln)
+== Geräte: a normal, t und u im Tor-Modus
+OK      Geräte verbinden sich (zunächst normal)
+OK      Moduswechsel t und u zu Tor bestätigt
+OK      Kernel: t nur im Tor-Set, a nur im normalen Set
+  Mitschnitt auf: ens3 ens4 
+== Tor-Gerät: Internet nur über Tor
+  t: 150.40.126.103
+OK      HTTPS über Tor (check.torproject.org: IsTor, Ausgang 150.40.126.103)
+OK      Webseite mit Namensauflösung über Tor
+  TCP ins Labornetz: KEINE, UDP: KEINE, ICMP: 0 received, 0 received
+OK      TCP ins Labornetz endet in Tor (kein Exit erreicht es), UDP und ICMP gesperrt
+OK      IPv6 ins Internet gesperrt
+10.0.2.2:22 ABGEWIESEN 10.0.2.3:80 ABGEWIESEN 169.254.169.254:80 ABGEWIESEN 192.168.1.1:80 ABGEWIESEN 10.218.0.1:22 ABGEWIESEN 10.218.0.1:443 ABGEWIESEN 198.51.100.3:6881 ABGEWIESEN 
+OK      private Netze, Dienste des Servers und Torrent-Ports sofort abgewiesen
+  u: 185.243.218.231
+  Ausgang t 150.40.126.103, u 185.243.218.231
+OK      getrennte Circuits je Gerät (IsolateClientAddr): unterschiedliche Ausgänge
+== Tor-Gerät: DNS nur über Tor
+  NXDOMAIN fwtormarke1796376208-a.example.org
+  NXDOMAIN @10.218.0.1 +tcp fwtormarke1796376208-b.example.org
+  NXDOMAIN @fd8c:20d3:91dc:1::1 fwtormarke1796376208-c.example.org AAAA
+  NXDOMAIN @9.9.9.9 fwtormarke1796376208-d.example.org
+  NXDOMAIN @1.1.1.1 +tcp fwtormarke1796376208-e.example.org
+OK      DNS über UDP, TCP, die IPv6-Tunneladresse und an fremde Server: alle über den Tor-Lauscher beantwortet
+  Sperrliste: NXDOMAIN, MX: NOTIMP, PTR: NOERROR
+OK      Sperrlisten gelten auch im Tor-Modus; nicht unterstützte Typen mit Fehler statt Ausweichen
+  Versuche an die DoH-Resolver vorher/nachher: 0/0; Zählung von t: {'eingang': 7, 'gesperrt': 1, 'cache': 0, 'weitergeleitet': 5, 'fehler': 1}
+OK      kein Tor-DNS über die verschlüsselten Resolver des normalen Pfads
+OK      Grundbetrieb: normales Gerät arbeitet weiter
+  durchgelassen ins Internet / an den Server: 0 0
+OK      Grundbetrieb: kein Paket eines Tor-Geräts an der Firewall vorbei
+== Ausfall: Tor gestoppt
+OK      Tor gestoppt: Tor-Gerät erreicht nichts (kein HTTPS, kein neues DNS, kein ICMP)
+OK      Tor gestoppt: normales Gerät arbeitet weiter
+  durchgelassen ins Internet / an den Server: 0 0
+OK      Tor gestoppt: kein Paket eines Tor-Geräts an der Firewall vorbei
+OK      nach dem Start wieder über Tor
+== Ausfall: Tor abgestürzt (SIGKILL)
+OK      Tor abgestürzt: Tor-Gerät erreicht nichts
+OK      Tor abgestürzt: normales Gerät arbeitet weiter
+OK      systemd startet Tor neu; wieder über Tor
+  durchgelassen ins Internet / an den Server: 0 0
+OK      Tor abgestürzt: kein Paket eines Tor-Geräts an der Firewall vorbei
+== Manipulation: Umleitung entfernt, Gerät zusätzlich im normalen Set
+OK      ohne Umleitungsregeln: Tor-Gerät erreicht nichts (keine Weiterleitung, kein Server-DNS)
+OK      ohne Umleitungsregeln: normales Gerät arbeitet weiter
+  durchgelassen ins Internet / an den Server: 0 0
+OK      ohne Umleitungsregeln: kein Paket eines Tor-Geräts an der Firewall vorbei
+OK      Regelreload (Sets leer): Tor-Gerät bis zum Abgleich gesperrt
+OK      nach dem nächsten Abgleich wieder über Tor
+OK      zusätzlich im normalen Set: Tor-Prüfung greift zuerst, weiter nur über Tor
+OK      der nächste Abgleich entfernt den fremden Eintrag
+OK      Manipulation: normales Gerät arbeitet weiter
+  durchgelassen ins Internet / an den Server: 0 0
+OK      Manipulation: kein Paket eines Tor-Geräts an der Firewall vorbei
+== Moduswechsel mit gehaltener Verbindung
+  durchgelassen ins Internet / an den Server: 0 0
+OK      vor dem Wechsel: kein Paket eines Tor-Geräts an der Firewall vorbei
+  VERBUNDEN
+  FEHLER 10.5 [Errno 104] Connection reset by peer
+  LETZTES_ECHO 10.0
+  ENDE 10.5
+OK      normal → Tor: direkte Verbindung endet mit dem Wechsel
+OK      kein Verbindungseintrag mehr mit direktem Weg
+  durchgelassen ins Internet / an den Server: 0 0
+OK      Tor-Download vor dem Wechsel: kein Paket eines Tor-Geräts an der Firewall vorbei
+  Tor-Download: 814325 rc=56 Bytes, Ende 1 s nach Beginn des Wechsels
+OK      Tor → normal: über Tor laufende Verbindung endet mit dem Wechsel
+OK      danach normaler Weg (IsTor: False)
+== Fehlgeschlagene Umstellung
+  {"ok":false,"code":"VPN_UMSCHALTUNG","meldung":"Die Umstellung ist nicht abgeschlossen; das Gerät bleibt gesperrt, bis sie gelingt. Läuft Tor gerade erst an, in einer Minute erneut versuchen."}
+OK      Tor aus: Umstellung abgelehnt, Gerät bleibt gesperrt (in keinem Set)
+OK      gesperrtes Gerät erreicht weder Internet noch Server
+OK      auch nach weiteren Abgleichen gesperrt
+  durchgelassen ins Internet / an den Server: 0 0
+OK      fehlgeschlagene Umstellung: kein Paket eines Tor-Geräts an der Firewall vorbei
+OK      erneuter Versuch gelingt, sobald Tor antwortet (0 Fehlversuche)
+OK      danach wieder über Tor (204.8.96.81)
+OK      Umstellung: normales Gerät arbeitet weiter
+  durchgelassen ins Internet / an den Server: 0 0
+OK      nach der Umstellung: kein Paket eines Tor-Geräts an der Firewall vorbei
+== Abwahl und Wiederwahl im Adminbereich
+  {"ok":true,"code":"OK","meldung":"erledigt"}
+OK      abgewählt: Tor gestoppt und deaktiviert, Tor-Geräte aus jedem Set
+OK      abgewählt: Tor-Geräte gesperrt, kein Rückfall auf direkten Verkehr
+OK      abgewählt: Umstellen auf Tor abgelehnt
+OK      Tor abgewählt: normales Gerät arbeitet weiter
+  offene Ereignisse: BACKUP_ERINNERUNG/ LUECKE_GEFUNDEN/ TOR_ABGEWAEHLT/
+OK      Hinweis TOR_ABGEWAEHLT offen; gestoppter Tor gilt nicht als Ausfall
+  durchgelassen ins Internet / an den Server: 0 0
+OK      Tor abgewählt: kein Paket eines Tor-Geräts an der Firewall vorbei
+OK      Selbsttest: abgewählter Tor-Modus als Hinweis
+OK      wiedergewählt: Tor läuft und startet automatisch
+OK      Tor-Geräte ohne weiteren Schritt wieder über Tor
+OK      Hinweis aufgehoben
+  durchgelassen ins Internet / an den Server: 0 0
+OK      Wiederwahl: kein Paket eines Tor-Geräts an der Firewall vorbei
+== Selbsttest
+  [in Ordnung] Dienste – Dienste laufen und starten automatisch
+      Alle 18 Dienste laufen und sind für den Autostart aktiviert.
+  --
+  [in Ordnung] VPN – WireGuard-Tunnel
+      Tunnel und Weiterleitung aktiv; 3 von 30 möglichen Geräten aktiv.
+  [in Ordnung] DNS-Filter – Filter und verschlüsselte Weiterleitung
+      Sperrlisten aktiv mit 1345309 Einträgen; alle Resolver erreichbar.
+  [in Ordnung] DNS-Filter – Kein offener Resolver
+      DNS wird nur auf Loopback und den Tunneladressen beantwortet.
+  [in Ordnung] VPN – Tor-Modus
+      Tor-Client und Tor-Pfad arbeiten; Geräte im Tor-Modus erreichen das Internet nur über Tor.
+  --
+  [in Ordnung] Firewall – Firewall für IPv4 und IPv6
+      Eingehend nur SSH, HTTPS und WireGuard; weitergeleitet wird nur Verkehr aktiver VPN-Geräte ins Internet; IPv6 ist vollständig gesperrt. Die Erreichbarkeit von außen kann der Server nicht selbst messen.
+OK      Selbsttest: Tor-Modus, Tunnel und Firewall (mit Tor-Ketten) in Ordnung
+OK      Lückenabgleich mit dem Etherpad-Bündel gespeichert (succeeded )
+== Paketmitschnitt der Tor-Phasen
+  ens3 2875 Pakete, zu 198.51.100.3: 0, DNS zu 9.9.9.9/1.1.1.1: 0, IPv6: 0, UDP außer DNS/NTP/DHCP: 0, Marke: 0
+  ens4 503 Pakete, zu 198.51.100.3: 0, DNS zu 9.9.9.9/1.1.1.1: 0, IPv6: 0, UDP außer DNS/NTP/DHCP: 0, Marke: 0
+OK      Mitschnitt: kein Paket ins Labornetzziel, kein DNS an fremde Server, kein IPv6, kein fremdes UDP, keine angefragten Namen im Klartext
+== Datensparsamkeit
+  total 8392
+  drwx------  3 fw-tor fw-tor    4096 Dec  4 09:33 .
+  drwxr-xr-x 41 root   root      4096 Dec  4 09:34 ..
+  -rw-------  1 fw-tor fw-tor   20442 Dec  4 09:27 cached-certs
+  -rw-------  1 fw-tor fw-tor 3532290 Dec  4 09:27 cached-microdesc-consensus
+  -rw-------  1 fw-tor fw-tor 5014536 Dec  4 09:29 cached-microdescs
+  -rw-------  1 fw-tor fw-tor       0 Dec  4 09:29 cached-microdescs.new
+  drwx------  2 fw-tor fw-tor    4096 Dec  4 09:27 keys
+  -rw-------  1 fw-tor fw-tor       0 Dec  4 09:33 lock
+  -rw-------  1 fw-tor fw-tor    4803 Dec  4 09:33 state
+OK      Tor-Protokoll ohne Geräteadressen und Ziele; Datenbanken ohne angefragte Namen
+== Neustart
+OK      nach Neustart: Tor, Adapter und Filter aktiv
+OK      Tor-Gerät nach Neustart wieder über Tor
+OK      Neustart: normales Gerät arbeitet weiter
+  durchgelassen ins Internet / an den Server: 0 0
+OK      Neustart: kein Paket eines Tor-Geräts an der Firewall vorbei
+== Sicherung und Wiederherstellung
+  succeeded -
+  Zum Wiederherstellen „wiederherstellen“ eintippen: wiederherstellen
+  Wiederhergestellt. Bitte die Einstellungen im Adminbereich prüfen.
+  VPN: Die wiederhergestellten Geräte bleiben gesperrt. Unter vpn. die Geräteliste prüfen (Unbekanntes widerrufen oder löschen) und sie dann freigeben.
+OK      nach der Wiederherstellung: Tor-Modus aus der Sicherung, Gerät gesperrt bis zur Freigabe
+OK      nach der Freigabe wieder im Tor-Pfad
+OK      Wiederherstellung: normales Gerät arbeitet weiter
+  durchgelassen ins Internet / an den Server: 0 0
+OK      Wiederherstellung: kein Paket eines Tor-Geräts an der Firewall vorbei
+== Messwerte
+  familienwoelkchen-tor: 27M aktuell, Spitze 27M
+  familienwoelkchen-dns: 70M aktuell, Spitze 202M
+  familienwoelkchen-vpn: 11M aktuell, Spitze 13M
+  Tor-Zustand: 8.2M	/var/lib/familienwoelkchen-tor
+  tor 0.4.9.15-0+deb13u1
+
+Abnahme S7: 0 Fehler
