@@ -26,7 +26,7 @@ func TestSMTPAuswerten(t *testing.T) {
 		}
 		return nil
 	}
-	v4 := p.smtpAuswerten(context.Background(), targets, "IPv4", a("188.245.4.181"), false, gruss)
+	v4 := p.smtpAuswerten(context.Background(), targets, "IPv4", a("203.0.113.10"), false, gruss)
 	if !v4.Nachgewiesen() || len(v4.OK) != 2 || len(v4.Fehlgeschlagen) != 1 || len(v4.OhneAdresse) != 0 {
 		t.Fatalf("IPv4: %+v", v4)
 	}
