@@ -81,6 +81,16 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
   `systemd-timesyncd` im laufenden Betrieb; dessen Watchdog hinterließ einen
   Fehlerzustand in `systemctl --failed` bis zum nächsten Neustart. Behoben: Der Installer
   setzt ihn nach dem Start von chrony zurück.
+- **B-S8-5 Anmeldung an Admin-, Mail- und VPN-Oberfläche im Browser unmöglich.** Jede
+  Anmeldung endete mit „Die Anfrage kam nicht von dieser Seite“; nur Nextcloud ging. Die
+  drei Oberflächen sendeten `Referrer-Policy: no-referrer`. Nach dem Fetch-Standard setzen
+  Browser bei dieser Richtlinie für Formular-POSTs `Origin: null`, und die Origin-Prüfung
+  (SPEC.md 7.4) lehnte das zu Recht ab. Die Labortests setzten den Origin selbst und
+  konnten den Fehler deshalb nicht zeigen. Behoben mit `Referrer-Policy: same-origin`:
+  Der Referer bleibt in der eigenen Origin, fremde Seiten erfahren weiterhin nichts. Die
+  Prüfung bleibt unverändert streng, auch `Origin: null` wird weiter abgelehnt. Ein Test
+  sichert die Richtlinie. Auf dem Testserver nach Update auf v0.3 nachgewiesen: alle drei
+  Oberflächen senden `same-origin`, ein POST mit eigener Origin passiert die Prüfung.
 
 ## Vorschläge (brauchen Zustimmung)
 
@@ -100,4 +110,7 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
 
 ## Offene Punkte
 
-1. Installation des Testbuilds (Stand S7 mit V-S8-1) auf dem Testserver.
+1. Anmeldung an Admin-, Mail- und VPN-Oberfläche im Browser durch den Herausgeber
+   bestätigen (B-S8-5).
+2. DNSSEC der Testdomain nach Aktivierung beim Registrar nachprüfen.
+3. P1 bis P7.

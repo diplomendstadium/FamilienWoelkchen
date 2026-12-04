@@ -175,7 +175,11 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("X-Frame-Options", "DENY")
-	h.Set("Referrer-Policy", "no-referrer")
+	// „same-origin“ statt „no-referrer“: Bei „no-referrer“ senden Browser bei
+	// Formular-POSTs „Origin: null“, und sameOrigin lehnt jede Änderung ab
+	// (Befund B-S8-5). „same-origin“ gibt den Referer nur an die eigene
+	// Origin weiter; fremde Seiten erfahren weiterhin nichts.
+	h.Set("Referrer-Policy", "same-origin")
 	h.Set("Cross-Origin-Opener-Policy", "same-origin")
 	h.Set("Cross-Origin-Resource-Policy", "same-origin")
 	h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), interest-cohort=()")

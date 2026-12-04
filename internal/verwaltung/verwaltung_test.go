@@ -418,6 +418,7 @@ func TestAnfrageSchutz(t *testing.T) {
 	}{
 		{"ohne Origin", func(r *http.Request) { r.Header.Del("Origin") }, ok, 403},
 		{"fremder Origin", func(r *http.Request) { r.Header.Set("Origin", "https://mail.familie.test") }, ok, 403},
+		{"Origin null", func(r *http.Request) { r.Header.Set("Origin", "null") }, ok, 403},
 		{"Cross-Site", func(r *http.Request) { r.Header.Set("Sec-Fetch-Site", "cross-site") }, ok, 403},
 		{"falsches Token", func(*http.Request) {}, "csrf=falsch", 403},
 		{"ohne Token", func(*http.Request) {}, "", 403},
@@ -743,5 +744,21 @@ func TestGleichzeitigeAnfragenEinerSitzung(t *testing.T) {
 		} else if s != first {
 			t.Fatal("verschiedene Geheimnisse in einer Sitzung")
 		}
+	}
+}
+
+// TestReferrerPolicyErlaubtOrigin sichert B-S8-5: Mit „no-referrer“ senden
+// Browser bei Formular-POSTs „Origin: null“ (Fetch-Standard, „append a request
+// Origin header“), und die Origin-Prüfung lehnt jede Anmeldung ab. Die Richtlinie
+// muss den Origin bei gleicher Herkunft erhalten und darf nach außen nichts
+// preisgeben.
+func TestReferrerPolicyErlaubtOrigin(t *testing.T) {
+	u := neueUmgebung(t, "admin")
+	r := httptest.NewRequest("GET", "https://admin.familie.test/", nil)
+	r.Host = "admin.familie.test"
+	w := httptest.NewRecorder()
+	u.s.Handler().ServeHTTP(w, r)
+	if got := w.Header().Get("Referrer-Policy"); got != "same-origin" {
+		t.Fatalf("Referrer-Policy %q, erwartet same-origin", got)
 	}
 }
