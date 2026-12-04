@@ -42,13 +42,14 @@ func (d *Dienst) melden(code string) {
 // ereignis gibt einen Ereigniscode ungedrosselt an den Broker (Anlage,
 // Ablauf und Löschung von Testadressen-Blöcken).
 func (d *Dienst) ereignis(code string) {
-	if d.Broker == nil {
+	broker := d.Broker
+	if broker == nil {
 		return
 	}
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		if err := d.Broker(ctx, "ereignis.melden", map[string]string{"code": code}, nil); err != nil {
+		if err := broker(ctx, "ereignis.melden", map[string]string{"code": code}, nil); err != nil {
 			d.Logf("Ereignis %s nicht gemeldet: %v", code, err)
 		}
 	}()

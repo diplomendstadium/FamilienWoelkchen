@@ -414,6 +414,9 @@ func testDienst(t *testing.T) (*Dienst, *[]string) {
 		ZugangPfad: filepath.Join(dir, "zugaenge"), PostfachPfad: filepath.Join(dir, "postfaecher"),
 		Frei: func() (int64, error) { return 20 << 30, nil },
 		Broker: func(_ context.Context, op string, args, aus any) error {
+			if op == "ereignis.melden" {
+				return nil // nebenläufig; hier nicht aufgezeichnet
+			}
 			b, _ := json.Marshal(args)
 			aufrufe = append(aufrufe, op+" "+string(b))
 			if op == "mail.belegung" && aus != nil {

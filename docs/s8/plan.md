@@ -205,8 +205,9 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
   Adressen weiter 550; Benachrichtigung mit zwei offenen Ereignissen im
   Sammelpostfach; Zählung aus echten Postfix-Zeilen (eigene Mail: 1 angenommen,
   1 versendet).
-- **P5 Testadressen-Blöcke: umgesetzt, Nachweis auf dem Server offen** (braucht eine
-  aktive Domain, also DNS-Einträge und eingehenden Port-25-Nachweis).
+- **P5 Testadressen-Blöcke: umgesetzt und auf dem Testserver nachgewiesen** (Testbuilds
+  v0.10 und v0.11; Domain dafür im Labor vorübergehend aktiv geschaltet und danach
+  zurückgesetzt). Druckbild der Zugangsliste im Browser prüft der Herausgeber mit P7.
   Neue Tabelle `testblock` (Name, Domain, Ablaufdatum als letzter gültiger Tag, Beginn
   der Sperre um 00:00 Uhr Europe/Berlin des Folgetags, Kontingent, Versandgrenze,
   Anzahl, Löschzeitpunkt) und `alias.block_id`. Anlage in einer Transaktion auf einer
@@ -219,7 +220,8 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
   ab dem nächsten Laden nicht mehr. Der Maildienst löscht abgelaufene Blöcke im
   Minutentakt (Sitzungen beenden, Postfachverzeichnisse über den Broker, Zeilen samt
   Versandzählern, Summen der Aliase); scheitert ein Verzeichnis, bleibt das Postfach
-  für den nächsten Lauf. Danach bleiben die Adressen als gesperrte Aliase, bis
+  für den nächsten Lauf. „Sofort löschen“ sperrt sofort und löscht im Hintergrund;
+  Löschläufe sind nacheinander, damit kein Ereignis doppelt entsteht. Danach bleiben die Adressen als gesperrte Aliase, bis
   „Gesperrte Aliase endgültig entfernen“ sie samt Block entfernt. Einzelaktionen an
   Testadressen (Zugang, Kontingent, Entfernen, Sperren, Löschen) lehnt der Maildienst
   ab. Oberfläche: Formular auf der Seite einer aktiven Domain, einmalige Zugangsliste
@@ -229,6 +231,13 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
   Zahl der Mails) und Aliase entfernen; die drei letzten verlangen eine frische
   Bestätigung. Ereignisse `MAIL_TESTBLOCK_ANGELEGT`, `_ABGELAUFEN`, `_GELOESCHT`
   (Hinweis, ohne Adressen, ohne Mail).
+  Nachweis auf dem Server: Anlage von 2 Adressen in 1,1 s, von 50 in 16,5 s (ARGON2ID
+  nacheinander, MemoryMax 192 MiB lässt keine Parallelität zu; Grenze der Oberfläche
+  27 s); Anmeldung mit Passphrase bei Dovecot, Versand über Submission und Zustellung
+  an die zweite Adresse, Blockzeile mit Summen; sofort löschen antwortet sofort,
+  Anmeldung danach abgelehnt und Adresse verworfen, Verzeichnisse nach 1,6 s (50: 18,5 s)
+  gelöscht; nach „Aliase entfernen“ wieder Catchall; Ereignisse ohne Adressen;
+  Selbsttest 0 Probleme.
 
 ## Vorschläge (brauchen Zustimmung)
 

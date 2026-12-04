@@ -64,6 +64,10 @@ type Dienst struct {
 	sicht     atomic.Pointer[Sicht]
 	voll      atomic.Bool // Warteschlangenbudget erschöpft
 	meld      melder
+	// loeschen ordnet Löschläufe der Testadressen-Blöcke nacheinander;
+	// hintergrund zählt nebenläufige Läufe.
+	loeschen    sync.Mutex
+	hintergrund sync.WaitGroup
 }
 
 func (d *Dienst) standard() {

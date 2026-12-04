@@ -30,6 +30,9 @@ func mailUmgebung(t *testing.T) (*umgebung, *mail.Dienst, *[]string) {
 		ZugangPfad: filepath.Join(dir, "zugaenge"), PostfachPfad: filepath.Join(dir, "postfaecher"),
 		Frei: func() (int64, error) { return 30 << 30, nil },
 		Broker: func(_ context.Context, op string, args, aus any) error {
+			if op == "ereignis.melden" {
+				return nil // nebenläufig; hier nicht aufgezeichnet
+			}
 			aufrufe = append(aufrufe, op)
 			if op == "mail.belegung" {
 				// Sammelpostfach zu 95 % belegt, alle anderen leer.
@@ -260,6 +263,7 @@ func TestMailTestblock(t *testing.T) {
 	// Sofort löschen, dann Aliase entfernen.
 	*aufrufe = nil
 	wantRedirect(t, c.post("/testbloecke/1", "aktion", "loeschen", "verstanden", "ja"), "/testbloecke/1")
+	d.HintergrundWarten()
 	if strings.Count(strings.Join(*aufrufe, ","), "mail.postfach.loeschen") != 2 {
 		t.Errorf("Broker: %v", *aufrufe)
 	}

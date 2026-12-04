@@ -644,10 +644,22 @@ func (d *Dienst) sitzungenBeenden(ctx context.Context, ps []Postfach) bool {
 	return alle
 }
 
-// blockLoeschen sperrt einen Block (falls nicht schon geschehen), beendet
-// Sitzungen und löscht Postfächer, Zugangsdaten und Zähler. Scheitert das
-// Löschen eines Postfachs, bleibt es für den nächsten Lauf.
-func (d *Dienst) blockLoeschen(ctx context.Context, b Testblock, code string) error {
+// blockLoeschen beendet Sitzungen und löscht Postfächer, Zugangsdaten und
+// Zähler eines gesperrten Blocks. Scheitert das Löschen eines Postfachs,
+// bleibt es für den nächsten Lauf. Läufe für denselben Bestand sind
+// nacheinander, damit Ereignisse nicht doppelt entstehen.
+func (d *Dienst) blockLoeschen(ctx context.Context, id int64) error {
+	d.loeschen.Lock()
+	defer d.loeschen.Unlock()
+	b, err := d.S.TestblockNach(ctx, id)
+	if err != nil || b.Zustand(d.S.jetzt()) != BlockLoeschung {
+		return err
+	}
+	// Sofort gelöscht, wenn die Sperre vor dem Ende des Ablaufdatums liegt.
+	code := "MAIL_TESTBLOCK_ABGELAUFEN"
+	if t, err := time.ParseInLocation(time.DateOnly, b.Ablauf, berlin); err == nil && b.Sperre < testadressen.SperrZeitpunkt(t, berlin).Unix() {
+		code = "MAIL_TESTBLOCK_GELOESCHT"
+	}
 	// Erst Anmeldung und Zustellung beenden (Sicht und Dovecot-Dateien).
 	if err := d.Aktualisieren(ctx); err != nil {
 		return err
@@ -674,8 +686,7 @@ func (d *Dienst) blockLoeschen(ctx context.Context, b Testblock, code string) er
 		d.Logf("Mailbestand nach Löschung nicht übernommen: %v", err)
 	}
 	if fehler > 0 {
-		return lokalrpc.NeuerFehler("MAIL_LOESCHEN", fmt.Sprintf(
-			"%d Postfächer des Blocks konnten nicht gelöscht werden; der Maildienst versucht es jede Minute erneut. Anmeldung und Zustellung sind bereits gesperrt.", fehler))
+		return fmt.Errorf("%d Postfächer nicht gelöscht; nächster Versuch im Minutentakt", fehler)
 	}
 	if err := d.S.TestblockAbschliessen(ctx, b.ID); err != nil && !errors.Is(err, ErrNichtGefunden) {
 		return err
@@ -683,6 +694,23 @@ func (d *Dienst) blockLoeschen(ctx context.Context, b Testblock, code string) er
 	d.ereignis(code)
 	return nil
 }
+
+// LoeschenHintergrund löscht einen gesperrten Block nebenläufig; die
+// Antwort an die Oberfläche wartet nicht auf bis zu 50 Postfächer.
+func (d *Dienst) loeschenHintergrund(id int64) {
+	d.hintergrund.Add(1)
+	go func() {
+		defer d.hintergrund.Done()
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		defer cancel()
+		if err := d.blockLoeschen(ctx, id); err != nil {
+			d.Logf("Testadressen-Block %d: %v", id, err)
+		}
+	}()
+}
+
+// HintergrundWarten wartet auf laufende Löschungen (Tests, Beenden).
+func (d *Dienst) HintergrundWarten() { d.hintergrund.Wait() }
 
 // TestbloeckePruefen löscht abgelaufene Blöcke (Minutentakt).
 func (d *Dienst) TestbloeckePruefen(ctx context.Context) {
@@ -694,7 +722,7 @@ func (d *Dienst) TestbloeckePruefen(ctx context.Context) {
 	jetzt := d.S.jetzt()
 	for _, b := range bs {
 		if b.Zustand(jetzt) == BlockLoeschung {
-			if err := d.blockLoeschen(ctx, b, "MAIL_TESTBLOCK_ABGELAUFEN"); err != nil {
+			if err := d.blockLoeschen(ctx, b.ID); err != nil {
 				d.Logf("Testadressen-Block %d: %v", b.ID, err)
 			}
 		}
@@ -764,7 +792,12 @@ func (d *Dienst) testblockOps(op, aendernd func(func(context.Context, json.RawMe
 			if err := d.S.TestblockSperren(ctx, id); err != nil {
 				return nil, err
 			}
-			return nil, d.blockLoeschen(ctx, b, "MAIL_TESTBLOCK_GELOESCHT")
+			// Anmeldung und Zustellung sofort sperren, löschen im Hintergrund.
+			if err := d.Aktualisieren(ctx); err != nil {
+				return nil, err
+			}
+			d.loeschenHintergrund(id)
+			return nil, nil
 		}),
 		"testblock.aliase_entfernen": aendernd(func(ctx context.Context, raw json.RawMessage) (any, error) {
 			id, err := liesID(raw)

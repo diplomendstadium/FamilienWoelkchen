@@ -16,7 +16,7 @@ import (
 
 var blockZustandText = map[string][2]string{
 	mail.BlockAktiv:      {"aktiv", "gut"},
-	mail.BlockLoeschung:  {"abgelaufen, Postfächer werden gelöscht", "warn"},
+	mail.BlockLoeschung:  {"gesperrt, Postfächer werden gelöscht", "warn"},
 	mail.BlockAbgelaufen: {"abgelaufen", "leise"},
 }
 
@@ -186,8 +186,8 @@ func (s *Server) mailTestblockAktion(w http.ResponseWriter, r *http.Request) {
 		if frischNoetig("Block sofort löschen") {
 			return
 		}
-		if err = s.lokalLang(r.Context(), "testblock.loeschen", map[string]int64{"id": id}, nil); err == nil {
-			ss.Hinweis = "Die Postfächer des Blocks und alle ihre Mails sind gelöscht. Die Adressen bleiben als gesperrte Aliase."
+		if err = s.lokal(r.Context(), mail.Socket, "testblock.loeschen", map[string]int64{"id": id}, nil); err == nil {
+			ss.Hinweis = "Anmeldung, Versand und Empfang des Blocks sind gesperrt. Die Postfächer werden jetzt mit allen Mails gelöscht; das dauert bei vielen Adressen bis zu einer halben Minute. Die Adressen bleiben danach als gesperrte Aliase."
 		}
 	case "aliase_entfernen":
 		if f["verstanden"] != "ja" {

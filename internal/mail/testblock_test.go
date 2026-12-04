@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -12,14 +14,47 @@ import (
 // blockDienst ist ein Maildienst mit aktiver Hauptdomain, einer Uhr und
 // einem Broker, der alle Postfächer als leer misst.
 func blockDienst(t *testing.T) (*Dienst, *time.Time, *[]string) {
+	d, jetzt, aufrufe, _ := blockDienstMitEreignissen(t)
+	return d, jetzt, aufrufe
+}
+
+// ereignisse zeichnet nebenläufige Meldungen auf.
+type ereignisse struct {
+	mu    sync.Mutex
+	codes []string
+}
+
+func (e *ereignisse) hat(code string) bool {
+	for range 50 {
+		e.mu.Lock()
+		ok := slices.Contains(e.codes, code)
+		e.mu.Unlock()
+		if ok {
+			return true
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	return false
+}
+
+func blockDienstMitEreignissen(t *testing.T) (*Dienst, *time.Time, *[]string, *ereignisse) {
 	t.Helper()
 	d, _ := testDienst(t)
 	ctx := context.Background()
 	jetzt := time.Date(2026, 3, 28, 15, 0, 0, 0, berlin) // Tag vor der Zeitumstellung
 	d.S.Now = func() time.Time { return jetzt }
 	var aufrufe []string
+	ev := &ereignisse{}
 	d.Broker = func(_ context.Context, op string, args, aus any) error {
 		b, _ := json.Marshal(args)
+		if op == "ereignis.melden" {
+			var a struct{ Code string }
+			json.Unmarshal(b, &a)
+			ev.mu.Lock()
+			ev.codes = append(ev.codes, a.Code)
+			ev.mu.Unlock()
+			return nil
+		}
 		aufrufe = append(aufrufe, op+" "+string(b))
 		if op == "mail.belegung" && aus != nil {
 			var a struct {
@@ -43,7 +78,7 @@ func blockDienst(t *testing.T) (*Dienst, *time.Time, *[]string) {
 	if err := d.Aktualisieren(ctx); err != nil {
 		t.Fatal(err)
 	}
-	return d, &jetzt, &aufrufe
+	return d, &jetzt, &aufrufe, ev
 }
 
 func TestTestblock(t *testing.T) {
@@ -227,7 +262,7 @@ func TestTestblock(t *testing.T) {
 
 func TestTestblockSofortLoeschen(t *testing.T) {
 	ctx := context.Background()
-	d, _, aufrufe := blockDienst(t)
+	d, _, aufrufe, ev := blockDienstMitEreignissen(t)
 	h, _ := d.S.DomainName(ctx, "example.org")
 	var z TestZugaenge
 	if err := aufruf(t, d, "testblock.anlegen", map[string]any{"domain_id": h.ID, "anzahl": 2, "ablauf": "2027-03-28",
@@ -242,6 +277,11 @@ func TestTestblockSofortLoeschen(t *testing.T) {
 	if err := aufruf(t, d, "testblock.loeschen", map[string]int64{"id": z.ID}, nil); err != nil {
 		t.Fatal(err)
 	}
+	// Sofort gesperrt, gelöscht im Hintergrund.
+	if got := d.Tabellen()[MapAliase](ctx, z.Zugaenge[0].Adresse); got != Gefunden(VerworfenAdresse) {
+		t.Errorf("nicht sofort gesperrt: %+v", got)
+	}
+	d.HintergrundWarten()
 	b, _ := d.S.TestblockNach(ctx, z.ID)
 	if b.Zustand(d.S.jetzt()) != BlockAbgelaufen || b.Aliase != 2 {
 		t.Fatalf("nach Löschen: %+v", b)
@@ -263,14 +303,18 @@ func TestTestblockSofortLoeschen(t *testing.T) {
 		}
 		return alt(ctx, op, args, aus)
 	}
-	if err := aufruf(t, d, "testblock.loeschen", map[string]int64{"id": z2.ID}, nil); err == nil {
-		t.Error("Fehler verschwiegen")
+	if err := aufruf(t, d, "testblock.loeschen", map[string]int64{"id": z2.ID}, nil); err != nil {
+		t.Fatal(err)
 	}
+	d.HintergrundWarten()
 	if b, _ := d.S.TestblockNach(ctx, z2.ID); b.Zustand(d.S.jetzt()) != BlockLoeschung {
 		t.Errorf("Zustand: %+v", b)
 	}
 	d.Broker = alt
 	d.TestbloeckePruefen(ctx)
+	if !ev.hat("MAIL_TESTBLOCK_GELOESCHT") || !ev.hat("MAIL_TESTBLOCK_ANGELEGT") {
+		t.Errorf("Ereignisse: %v", ev.codes)
+	}
 	if b, _ := d.S.TestblockNach(ctx, z2.ID); b.Zustand(d.S.jetzt()) != BlockAbgelaufen {
 		t.Errorf("Zustand nach erneutem Lauf: %+v", b)
 	}
