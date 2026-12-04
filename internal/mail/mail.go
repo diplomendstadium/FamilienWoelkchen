@@ -47,6 +47,12 @@ const (
 	// MapSocket beantwortet Postfix' Tabellen für Domains, Aliase,
 	// Postfächer und die Annahmeprüfung auf Port 25.
 	MapSocket = LaufDir + "/maps.sock"
+	// Milter-Sockets im Postfix-Chroot (smtpd läuft mit chroot).
+	MilterDir       = "/var/spool/postfix/fw-milter"
+	MilterEinSock   = MilterDir + "/ein.sock"
+	MilterAusSock   = MilterDir + "/aus.sock"
+	MilterEinChroot = "unix:/fw-milter/ein.sock"
+	MilterAusChroot = "unix:/fw-milter/aus.sock"
 	// VerworfenAdresse ist das Ziel gesperrter Aliase; transport_maps
 	// leitet ihre Domain an discard (SPEC.md 15.1: still verwerfen, andere
 	// Empfänger derselben Nachricht weiter beliefern).

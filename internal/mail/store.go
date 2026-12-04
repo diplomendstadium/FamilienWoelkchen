@@ -67,6 +67,23 @@ var migrationen = []string{
 		UNIQUE (domain_id, localpart)
 	);
 	CREATE TABLE setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);`,
+	// P3: Zuordnung für die Absenderkorrektur (SPEC.md 15.3: Prüfwert der
+	// Message-ID mit eigenem Schlüssel und Alias, 90 Tage), Versandzähler je
+	// Postfach und Kalendertag, Summenzähler je Prüfart (SPEC.md 15.6).
+	`CREATE TABLE zuordnung (
+		pruefwert BLOB NOT NULL,
+		alias TEXT NOT NULL,
+		ablauf INTEGER NOT NULL,
+		PRIMARY KEY (pruefwert, alias)
+	) WITHOUT ROWID;
+	CREATE INDEX zuordnung_ablauf ON zuordnung(ablauf);
+	CREATE TABLE versand (
+		mailbox_id INTEGER NOT NULL REFERENCES mailbox(id) ON DELETE CASCADE,
+		tag TEXT NOT NULL,
+		n INTEGER NOT NULL,
+		PRIMARY KEY (mailbox_id, tag)
+	) WITHOUT ROWID;
+	CREATE TABLE zaehler (name TEXT PRIMARY KEY, n INTEGER NOT NULL) WITHOUT ROWID;`,
 }
 
 // Standardwerte (SPEC.md 15.2).

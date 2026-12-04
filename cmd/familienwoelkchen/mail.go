@@ -21,6 +21,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lokalrpc"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/platte"
+	"github.com/emersion/go-milter"
 )
 
 // Mailserver (S8): Maildienst (fw-maild) und Zertifikatsadapter (root).
@@ -109,6 +110,29 @@ func mailDienstCmd(stderr io.Writer) int {
 		go func() {
 			if err := srv.Bedienen(ctx, l); err != nil && ctx.Err() == nil {
 				log.Printf("Socketmap %s: %v", x.pfad, err)
+				stop()
+			}
+		}()
+	}
+	// Milter: Empfang (Port 25) und Versand (Submission).
+	mu := d.Milter()
+	mu.StandardPruefer(mail.LokalerResolver("127.0.0.1:53"))
+	for _, x := range []struct {
+		pfad     string
+		neu      func() milter.Milter
+		aktionen milter.OptAction
+	}{
+		{mail.MilterEinSock, mu.NeuerMilterEin, milter.OptAddHeader | milter.OptChangeHeader},
+		{mail.MilterAusSock, mu.NeuerMilterAus, milter.OptAddHeader | milter.OptChangeHeader | milter.OptChangeFrom},
+	} {
+		bedienen, err := mail.MilterLauschen(ctx, x.pfad, nurPostfix, x.neu, x.aktionen)
+		if err != nil {
+			fmt.Fprintln(stderr, "Milter:", err)
+			return 1
+		}
+		go func() {
+			if err := bedienen(); err != nil && ctx.Err() == nil {
+				log.Printf("Milter %s: %v", x.pfad, err)
 				stop()
 			}
 		}()

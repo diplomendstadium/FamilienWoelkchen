@@ -1,4 +1,5 @@
 {
+  "blitiri.com.ar/go/spf": "MIT",
   "filippo.io/age": "BSD-3-Clause",
   "filippo.io/hpke": "BSD-3-Clause",
   "github.com/AdguardTeam/dnscrypt": "Unlicense",
@@ -9,6 +10,9 @@
   "github.com/bluele/gcache": "MIT",
   "github.com/boombuler/barcode": "MIT",
   "github.com/dustin/go-humanize": "MIT",
+  "github.com/emersion/go-message": "MIT",
+  "github.com/emersion/go-milter": "BSD-2-Clause",
+  "github.com/emersion/go-msgauth": "MIT",
   "github.com/google/uuid": "BSD-3-Clause",
   "github.com/miekg/dns": "BSD-3-Clause",
   "github.com/pquerna/otp": "Apache-2.0",

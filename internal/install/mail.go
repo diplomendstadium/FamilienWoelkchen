@@ -101,6 +101,7 @@ func (in *installer) mailDaten() (map[string]any, error) {
 		"VmailKonto": mail.PostfachKonto, "VmailUID": uid, "VmailGID": gid,
 		"PostfachDir": mail.PostfachDir, "PostfachDatei": mail.PostfachDatei, "ZugangDatei": mail.ZugangDatei,
 		"Maps": "proxy:socketmap:unix:" + mail.MapSocket, "Verworfen": mail.VerworfenDomain,
+		"MilterEin": mail.MilterEinChroot, "MilterAus": mail.MilterAusChroot,
 	}, nil
 }
 
@@ -129,6 +130,15 @@ func (in *installer) stepMail(ctx context.Context) error {
 	}
 	// Postfachdatei: fw-maild schreibt, Dovecot liest; setgid hält die Gruppe.
 	if err := ensureDir(postfachDateiDir, os.ModeSetgid|0o750, muid, dovecotGID); err != nil {
+		return err
+	}
+	// Milter-Sockets im Postfix-Chroot: fw-maild legt sie an, Postfix
+	// (smtpd) verbindet sich.
+	postfixGID, err := gruppenID("postfix")
+	if err != nil {
+		return failStep(ExitStep, "Postfix ist nicht installiert", "Den Aufruf wiederholen; der Paketschritt installiert Postfix.")
+	}
+	if err := ensureDir(mail.MilterDir, 0o750, muid, postfixGID); err != nil {
 		return err
 	}
 	// Zugangs- und Postfachdatei schreibt der Maildienst (Umbenennen im
@@ -168,7 +178,7 @@ func (in *installer) stepMail(ctx context.Context) error {
 		tmpl          bool
 	}{
 		{"/etc/postfix/main.cf", "postfix-main.cf.tmpl", true},
-		{"/etc/postfix/master.cf", "postfix-master.cf", false},
+		{"/etc/postfix/master.cf", "postfix-master.cf.tmpl", true},
 		{"/etc/postfix/fw-submission-header-checks", "postfix-submission-header-checks.tmpl", true},
 		{"/etc/dovecot/dovecot.conf", "dovecot.conf.tmpl", true},
 		{"/etc/systemd/system/familienwoelkchen-maild.service", "maild.service", false},

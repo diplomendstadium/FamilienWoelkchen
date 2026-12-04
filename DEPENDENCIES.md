@@ -34,7 +34,7 @@ Programmarchivs):
 | Go-Standardbibliothek (`stdlib`) | 1.27.4 | Laufzeit, JSON, tar/gzip, TLS, SHA-256, HTTP-Server, Vorlagen | https://go.dev/ (offizielle Toolchain, E-B5) | BSD-3-Clause |
 | `github.com/miekg/dns` | v1.1.72 | DNS-Nachrichten der Vorprüfung (A/AAAA/CNAME, CAA, PTR, DNSSEC-Status) | https://proxy.golang.org/ | BSD-3-Clause |
 | `golang.org/x/crypto` | v0.59.0 | ACME-Client (`acme`) der Vorprüfung; Argon2id (`argon2`) für Verwaltungspasswörter; XChaCha20-Poly1305 (`chacha20poly1305`) für TOTP-Seeds | https://proxy.golang.org/ | BSD-3-Clause |
-| `golang.org/x/net` | v0.63.0 | von `miekg/dns` genutzt (IPv4/IPv6-Socketoptionen) | https://proxy.golang.org/ | BSD-3-Clause |
+| `golang.org/x/net` | v0.63.0 | von `miekg/dns` genutzt (IPv4/IPv6-Socketoptionen); `publicsuffix` für die organisatorische Domain bei DMARC (S8) | https://proxy.golang.org/ | BSD-3-Clause |
 | `golang.org/x/sys` | v0.50.0 | Terminal, `statfs`/`fallocate`, Systemaufrufe | https://proxy.golang.org/ | BSD-3-Clause |
 | `github.com/pquerna/otp` | v1.5.0 | TOTP nach RFC 6238 (Codeerzeugung, otpauth-URI, QR-Bild); Pflegezustand in S2 geprüft: letzte Sicherheitskorrektur Dezember 2024, nicht archiviert, keine OSV-Meldung | https://proxy.golang.org/ | Apache-2.0 (mit NOTICE) |
 | `github.com/boombuler/barcode` | v1.1.0 | QR-Code-Erzeugung für `pquerna/otp` (lokal, kein Fremddienst) | https://proxy.golang.org/ | MIT |
@@ -59,6 +59,10 @@ Programmarchivs):
 | `golang.org/x/exp` | v0.0.0-20260611194520-c48552f49976 | von `golibs` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
 | `golang.org/x/text` | v0.44.0 | von `x/net` und `golibs` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
 | `gonum.org/v1/gonum` | v0.17.0 | von `dnsproxy` genutzt (gewichtete Upstreamwahl; hier ohne Wirkung, weil der DNS-Filter genau einen Upstream mit eigener fester Rangfolge übergibt) | https://proxy.golang.org/ | BSD-3-Clause |
+| `github.com/emersion/go-milter` | v0.5.0 | Milter-Protokoll zwischen Postfix und Maildienst (Absenderregeln, Basisprüfung; S8) | https://proxy.golang.org/ | BSD-2-Clause |
+| `github.com/emersion/go-msgauth` | v0.7.1 | DKIM-Signatur und -Prüfung, DMARC-Einträge, Authentication-Results (S8) | https://proxy.golang.org/ | MIT |
+| `github.com/emersion/go-message` | v0.18.2 | von `go-msgauth` genutzt (Kopfzeilen) | https://proxy.golang.org/ | MIT |
+| `blitiri.com.ar/go/spf` | v1.6.0 | SPF-Prüfung eingehender Mails nach RFC 7208 über den lokalen Resolver (S8) | https://proxy.golang.org/ | MIT |
 
 Nur beim Bauen oder für Tests aufgelöst, nicht einkompiliert: `golang.org/x/mod` v0.42.0,
 `golang.org/x/sync` v0.24.0, `golang.org/x/tools` v0.52.0, `golang.org/x/term` v0.48.0,

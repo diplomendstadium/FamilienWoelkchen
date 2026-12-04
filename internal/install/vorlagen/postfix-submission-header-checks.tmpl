@@ -1,3 +1,8 @@
-# FamilienWölkchen – entfernt die eigene Received-Zeile der Submission mit der
-# Client-Adresse des Mailprogramms (SPEC.md 15.3). Erzeugt vom Installer.
-/^Received: from .*[[:space:]]by {{.HostRegex}} \(Postfix\) with ESMTPS?A / IGNORE
+# FamilienWölkchen – entfernt bei der Submission Kopfzeilen mit der
+# Client-Adresse des Mailprogramms oder dem Weg der Mail (SPEC.md 15.3):
+# alle Received-Zeilen und übliche Adress-Kopfzeilen. Erzeugt vom Installer.
+/^Received:/ IGNORE
+/^X-Originating-IP:/ IGNORE
+/^X-Forwarded-For:/ IGNORE
+/^X-Real-IP:/ IGNORE
+/^X-Client-IP:/ IGNORE

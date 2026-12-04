@@ -143,8 +143,38 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
   (`doveadm auth test`), lokale Zustellung an eigenes Postfach, Catchall, postmaster@ und
   gesperrten Alias (verworfen), Zugang neu (Submission-Verbindung beendet), Entfernen
   (Verzeichnis gelöscht, Alias wieder im Sammelpostfach); Selbsttest 0 Probleme.
-  Offen: automatisches Anlegen von Catchall-Aliasen erst mit der Zählung aus den
-  Zustellzeilen (P4), Autoconfig für Thunderbird (P2b, mit P7).
+  Offen: Autoconfig für Thunderbird (P2b, mit P7).
+- **P3 Milter: umgesetzt und auf dem Testserver nachgewiesen** (Testbuild v0.7).
+  Zwei Milter im Maildienst (`go-milter`, Sockets im Postfix-Chroot
+  `/var/spool/postfix/fw-milter`, Zugriff nur UID `postfix`/root über `SO_PEERCRED`,
+  `milter_default_action = tempfail`). Versand (Submission): angemeldetes Postfach aus
+  `{auth_authen}`, MAIL FROM und From müssen dieselbe einzelne Adresse sein; Postfach
+  mit eigenem Alias nur als dieser Alias; Sammelpostfach als jeder freie, nicht
+  gesperrte Alias aktiver Domains (auch postmaster@/abuse@), unbekannte Adressen
+  entstehen beim Versand als Alias (Herkunft „versand“, 20 je Domain und Tag);
+  Absenderkorrektur nur für den Standardabsender bei eindeutiger, gültiger Zuordnung
+  über In-Reply-To bzw. letzten References-Eintrag (ChangeFrom und From-Kopfzeile);
+  Sender- und fremde DKIM-Signature-Zeilen entfernt; DKIM (relaxed/relaxed) nach der
+  Korrektur; Versandgrenze je Kalendertag (451 bei MAIL FROM); ohne
+  Port-25-Nachweis 451 für fremde Empfänger. Submission-cleanup entfernt alle
+  Received-Zeilen und X-Originating-IP/X-Forwarded-For/X-Real-IP/X-Client-IP.
+  Empfang (Port 25): Spamhaus ZEN (nur 127.0.0.2–11 als Treffer, Fehlerantworten
+  gezählt), SPF (`blitiri.com.ar/go/spf`), DKIM-Prüfung als Datenstrom, DMARC mit
+  organisatorischer Domain (`publicsuffix`) und Ablehnung bei p=reject (sp für
+  Subdomains), eigene Authentication-Results-Zeile, fremde mit eigener authserv-id
+  entfernt; Catchall-Adressen werden mit der angenommenen Mail zum Alias (Tagesgrenze
+  451 bei RCPT); Zuordnung Message-ID → Alias als HMAC-Prüfwert für 90 Tage;
+  dauerhaft nur Summenzähler je Prüfart; stündliche Bereinigung.
+  Nachweis auf dem Server: Submission eigener Alias angenommen, fremder Alias 553,
+  From-Abweichung 550, fremder Empfänger ohne Port-25-Nachweis 451; zugestellte Mail
+  ohne Sender/X-Originating-IP/Submission-Received, DKIM-Signatur gültig. Eingang
+  über Port 25 (Domain im Labor vorübergehend aktiv geschaltet, danach durch
+  DNS-Prüfung zurückgesetzt): DMARC-Fehlschlag mit echtem p=reject-Eintrag 550,
+  Catchall-Alias angelegt, gefälschte eigene Authentication-Results entfernt;
+  Antwort des Sammelpostfachs als Standardabsender auf diese Mail mit korrigiertem
+  Umschlag- und From-Absender und gültiger DKIM-Signatur. `go-milter` meldet als
+  Server Protokollversion 2; Postfix nimmt ChangeFrom trotzdem an (nachgewiesen).
+  Selbsttest 0 Probleme.
 
 ## Vorschläge (brauchen Zustimmung)
 

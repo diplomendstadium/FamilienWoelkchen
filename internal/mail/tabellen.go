@@ -2,6 +2,7 @@ package mail
 
 import (
 	"context"
+	"crypto"
 	"strings"
 	"sync/atomic"
 )
@@ -34,13 +35,32 @@ type AliasSicht struct {
 	Postfach bool
 }
 
+// PostfachSicht ist der für Postfix und Milter relevante Zustand eines
+// Postfachs.
+type PostfachSicht struct {
+	ID    int64
+	Art   string
+	Alias string // Adresse des Alias (nur Alias-Postfach)
+	// Grenze ist die Versandgrenze je Kalendertag.
+	Grenze int64
+	// Standard ist die Adresse des Standardabsenders (nur Sammelpostfach).
+	Standard string
+}
+
+// DKIMSicht ist der Signaturschlüssel einer Domain.
+type DKIMSicht struct {
+	Selektor string
+	Signer   crypto.Signer
+}
+
 // Sicht ist eine unveränderliche Momentaufnahme.
 type Sicht struct {
 	Intern      string
 	Sammel      string
 	Domains     map[string]DomainSicht
 	Aliase      map[string]AliasSicht // lokalteil@domain
-	Postfaecher map[string]bool
+	Postfaecher map[string]PostfachSicht
+	DKIM        map[string]DKIMSicht
 	// Port25 ist der Nachweis in beide Richtungen (P4); ohne ihn werden
 	// eingehende Mails an Aliase vorübergehend abgelehnt.
 	Port25 bool
@@ -49,7 +69,7 @@ type Sicht struct {
 // SichtLaden baut die Momentaufnahme aus dem Bestand.
 func (s *Store) SichtLaden(ctx context.Context) (*Sicht, error) {
 	v := &Sicht{Intern: s.Intern(), Sammel: s.SammelLogin(), Domains: map[string]DomainSicht{},
-		Aliase: map[string]AliasSicht{}, Postfaecher: map[string]bool{},
+		Aliase: map[string]AliasSicht{}, Postfaecher: map[string]PostfachSicht{}, DKIM: map[string]DKIMSicht{},
 		Port25: s.Einstellung(ctx, EinstellungPort25, "") == "ja"}
 	ds, err := s.Domains(ctx)
 	if err != nil {
@@ -58,6 +78,9 @@ func (s *Store) SichtLaden(ctx context.Context) (*Sicht, error) {
 	for _, d := range ds {
 		if d.Verifiziert {
 			v.Domains[d.Name] = DomainSicht{Annahme: d.Annahme, Catchall: d.Catchall, DNSOK: d.DNSOK}
+			if k, err := dkimSchluessel(d.DKIMSchluessel); err == nil {
+				v.DKIM[d.Name] = DKIMSicht{Selektor: d.Selektor, Signer: k}
+			}
 		}
 	}
 	rows, err := s.DB.QueryContext(ctx, `SELECT a.localpart || '@' || d.name, a.blocked, a.mailbox_id IS NOT NULL FROM alias a JOIN domain d ON d.id = a.domain_id`)
@@ -81,7 +104,15 @@ func (s *Store) SichtLaden(ctx context.Context) (*Sicht, error) {
 		return nil, err
 	}
 	for _, p := range ps {
-		v.Postfaecher[p.Login] = true
+		x := PostfachSicht{ID: p.ID, Art: p.Art, Grenze: p.Versandgrenze}
+		if p.Art != "sammel" {
+			x.Alias = p.Login
+		} else if p.StandardAbsender != 0 {
+			if a, err := s.AliasNach(ctx, p.StandardAbsender); err == nil && !a.Gesperrt && a.PostfachID == 0 {
+				x.Standard = a.Adresse()
+			}
+		}
+		v.Postfaecher[p.Login] = x
 	}
 	return v, nil
 }
@@ -146,7 +177,7 @@ func (v *Sicht) Alias(k string) Antwort {
 // Postfach beantwortet virtual_mailbox_maps.
 func (v *Sicht) Postfach(k string) Antwort {
 	k = strings.ToLower(k)
-	if v.Postfaecher[k] {
+	if _, ok := v.Postfaecher[k]; ok {
 		return Gefunden(k)
 	}
 	return NichtGefunden()

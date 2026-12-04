@@ -66,19 +66,28 @@ func NachweisWert(token string) string { return "familienwoelkchen-nachweis=" + 
 // DKIMName ist der Name des DKIM-Eintrags.
 func DKIMName(selektor, domain string) string { return selektor + "._domainkey." + domain }
 
-// DKIMWert liefert den TXT-Inhalt zum privaten Schlüssel (PEM, PKCS#8).
-func DKIMWert(schluesselPEM string) (string, error) {
+// dkimSchluessel liest den privaten Schlüssel (PEM, PKCS#8).
+func dkimSchluessel(schluesselPEM string) (crypto.Signer, error) {
 	b, _ := pem.Decode([]byte(schluesselPEM))
 	if b == nil {
-		return "", errors.New("DKIM-Schlüssel unlesbar")
+		return nil, errors.New("DKIM-Schlüssel unlesbar")
 	}
 	k, err := x509.ParsePKCS8PrivateKey(b.Bytes)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	pk, ok := k.(crypto.Signer)
 	if !ok {
-		return "", errors.New("DKIM-Schlüssel ohne öffentlichen Teil")
+		return nil, errors.New("DKIM-Schlüssel ohne öffentlichen Teil")
+	}
+	return pk, nil
+}
+
+// DKIMWert liefert den TXT-Inhalt zum privaten Schlüssel (PEM, PKCS#8).
+func DKIMWert(schluesselPEM string) (string, error) {
+	pk, err := dkimSchluessel(schluesselPEM)
+	if err != nil {
+		return "", err
 	}
 	der, err := x509.MarshalPKIXPublicKey(pk.Public())
 	if err != nil {

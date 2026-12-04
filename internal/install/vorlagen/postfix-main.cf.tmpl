@@ -56,6 +56,15 @@ smtpd_relay_restrictions = reject_unauth_destination
 # Domains vorübergehend, abgeschaltete Annahme dauerhaft ablehnen.
 smtpd_recipient_restrictions = reject_non_fqdn_recipient, check_recipient_access {{.Maps}}:extern, reject_unlisted_recipient
 smtpd_data_restrictions = reject_unauth_pipelining
+# Milter des Maildienstes (SPEC.md 15.3/15.6): Basisprüfung beim Empfang;
+# Submission setzt in master.cf den Versand-Milter. Ohne Milter keine
+# Annahme (vorübergehender Fehler). Keine MIME-Umwandlung nach der
+# DKIM-Signatur.
+smtpd_milters = {{.MilterEin}}
+non_smtpd_milters =
+milter_default_action = tempfail
+milter_protocol = 6
+disable_mime_output_conversion = yes
 smtpd_sasl_type = dovecot
 smtpd_sasl_path = private/auth
 smtpd_sasl_auth_enable = no

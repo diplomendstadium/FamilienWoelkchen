@@ -124,6 +124,19 @@ func (d *Dienst) Aktualisieren(ctx context.Context) error {
 // Tabellen liefert die Postfix-Tabellen über die aktuelle Sicht.
 func (d *Dienst) Tabellen() map[string]Tabelle { return Tabellen(&d.sicht) }
 
+// Milter liefert die gemeinsame Umgebung beider Milter. Neu angelegte
+// Aliase laden die Sicht sofort neu, damit Postfix sie kennt.
+func (d *Dienst) Milter() *MilterUmgebung {
+	return &MilterUmgebung{S: d.S, Sicht: d.sicht.Load, DNS: d.DNS, Host: Hostname(d.K.Domain), Logf: d.Logf,
+		Neu: func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			if v, err := d.S.SichtLaden(ctx); err == nil {
+				d.sicht.Store(v)
+			}
+		}}
+}
+
 // Laufen hält Sicht und DNS-Prüfung aktuell, bis ctx endet.
 func (d *Dienst) Laufen(ctx context.Context) {
 	sicht := time.NewTicker(SichtTakt)
@@ -131,6 +144,9 @@ func (d *Dienst) Laufen(ctx context.Context) {
 	// Erste DNS-Prüfung kurz nach dem Start, dann alle sechs Stunden.
 	dnsT := time.NewTimer(time.Minute)
 	defer dnsT.Stop()
+	// Abgelaufene Zuordnungen und alte Versandzähler stündlich entfernen.
+	bereinigen := time.NewTicker(time.Hour)
+	defer bereinigen.Stop()
 	for {
 		select {
 		case <-ctx.Done():
@@ -142,6 +158,10 @@ func (d *Dienst) Laufen(ctx context.Context) {
 		case <-dnsT.C:
 			d.AllePruefen(ctx)
 			dnsT.Reset(DNSTakt)
+		case <-bereinigen.C:
+			if err := d.S.Bereinigen(ctx); err != nil {
+				d.Logf("Bereinigen: %v", err)
+			}
 		}
 	}
 }
