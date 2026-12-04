@@ -21,3 +21,4 @@ die VMs Internetzugang (Debian-Spiegel, deb.nodesource.com, download.nextcloud.c
 |---|---|
 | `abnahme.sh` | gesamte S5-Abnahme in einem Lauf |
 | `pad-pruefen.cjs` | echte Editorverbindungen (socket.io aus dem Bündel) über Caddy gegen `https://pad.familie.test`: Neuanlage, Starttext, zwei Editoren, gleichzeitiges Schreiben, Nur-Lesen, Chat, Textgrenze, offene Editoren, Neuanlagen in Folge |
+| `trennung-pruefen.cjs` | Editorverbindung, die die Trennung ignoriert: nach Sperren oder Löschen kein Verlauf mehr, gelöschtes Pad bleibt gelöscht, Server trennt die Verbindung (Plugin 0.2.1; erwartet „io server disconnect“ und kein „VERLAUF ERHALTEN“) |

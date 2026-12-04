@@ -137,7 +137,8 @@ Die S5-Laborabnahme prüft `/p/x/export/docx` jetzt mit.
   der Job: 602 Abfragen, drei betroffen (@azure/msal-node 5.3.1, basic-ftp 5.3.1,
   image-size 1.2.1), alle übrigen nicht betroffen.
 - Bündel zweimal gebaut, jeweils gleicher SHA256: `40c7f271…f84f` mit Plugin 0.1.0,
-  `7290ca5e…6521` mit Plugin 0.2.0 (jetzt in `release/etherpad.json`).
+  `7290ca5e…6521` mit Plugin 0.2.0; inzwischen Plugin 0.2.1 (`a21cb435…`, siehe
+  `docs/s8/plan.md`), npm-Pakete unverändert.
 - `go test ./...` grün; neue Tests für Einsetzen der Overrides und Patchprüfung.
 
 ## Offene Punkte

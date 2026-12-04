@@ -111,6 +111,25 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
   des Herausgebers gesperrt (Plugin 0.2.0), weil html-to-docx nicht aktualisierbare Kopien
   von image-size und nanoid enthält. Einzelheiten und Belege in
   [etherpad-npm-luecken.md](etherpad-npm-luecken.md).
+- **Etherpad-Plugin: Sperre wirkte nicht auf offene Verbindungen (behoben, Plugin 0.2.1).**
+  Beim lokalen Test aus dem Bündel fiel im Log „PROHIBITED PROMISE BUG“ für
+  `onAccessCheck` auf. Etherpad ruft diesen Hook synchron auf und wertet nur ein direktes
+  `false` aus; unser Hook war `async`, sein Promise wurde übergangen. Etherpads Trennung
+  ist nur eine Nachricht an den Client. Nachgestellt mit einem Client, der sie ignoriert:
+  Nach dem Sperren lieferte der Server noch den Verlauf des Pads, nach dem Löschen legte
+  eine Verlaufsanfrage das Pad neu an (an den Grenzen für neue Pads vorbei). Jetzt prüft
+  `handleMessage` jede Nachricht einer bestehenden Verbindung (Pad besteht, nicht
+  gesperrt, nicht abgelaufen, nicht in Löschung) und trennt sonst die Verbindung;
+  `onAccessCheck` ist synchron. Nachweis: Verbindung wird getrennt, kein Verlauf, Pad
+  bleibt gelöscht; normales Bearbeiten und der Bearbeitungsverlauf funktionieren
+  (Laborwerkzeug `docs/s5/labor/trennung-pruefen.cjs`).
+  Zweite Meldung im selben Log, `ERR_ERL_PERMISSIVE_TRUST_PROXY`: Etherpad setzt
+  `trust proxy = true`, Express nimmt dann den linken, vom Client fälschbaren Eintrag aus
+  `X-Forwarded-For`. Hinter Caddy (setzt den Header neu) war das nicht ausnutzbar; das
+  Plugin setzt jetzt `trust proxy = 1`, es zählt nur Caddys Eintrag. Lokal gemessen mit
+  wechselndem gefälschten linken Eintrag: vorher 70 von 70 Aufrufen durch, jetzt 60 und
+  danach 429 wie vorgesehen. Beide Meldungen sind aus dem Log verschwunden. Bündel mit
+  Plugin 0.2.1 reproduzierbar (SHA256 `a21cb435…`).
 
 ## Stand der Pakete
 
