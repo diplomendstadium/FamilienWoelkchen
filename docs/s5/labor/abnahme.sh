@@ -89,8 +89,8 @@ aussen "curl -s $CR https://familie.test/" | grep -c "pad.familie.test" > "$tmp/
 pruef $(grep -qx 1 "$tmp/hs"; echo $?) "Hauptstartseite verlinkt Etherpad"
 r1=$(url "'https://pad.familie.test/oeffnen?name=Urlaub-2027'"); r2=$(url https://pad.familie.test/p/Urlaub-2027); echo "  $r1 | $r2"
 pruef $(echo "$r1" | grep -q "^303 https://pad.familie.test/p/Urlaub-2027" && echo "$r2" | grep -q "^301 https://pad.familie.test/p/urlaub-2027"; echo $?) "Öffnen ohne JavaScript, Namen werden klein geschrieben"
-for p in /admin /admin/ /api/1.3.0/listAllPads /api /health /stats /fw-intern/uebersicht /p/a.b /p/x/import /tokenTransfer/1 /settings.json /var/installed_plugins.json; do echo "$p $(url "https://pad.familie.test$p" | cut -d' ' -f1)"; done > "$tmp/pf"; tr '\n' ' ' < "$tmp/pf"; echo
-pruef $(! grep -v " 404$" "$tmp/pf" | grep -q .; echo $?) "Admin, API, Status, interne Schnittstelle, Import und ungültige Namen antworten 404"
+for p in /admin /admin/ /api/1.3.0/listAllPads /api /health /stats /fw-intern/uebersicht /p/a.b /p/x/import /p/x/export/docx /tokenTransfer/1 /settings.json /var/installed_plugins.json; do echo "$p $(url "https://pad.familie.test$p" | cut -d' ' -f1)"; done > "$tmp/pf"; tr '\n' ' ' < "$tmp/pf"; echo
+pruef $(! grep -v " 404$" "$tmp/pf" | grep -q .; echo $?) "Admin, API, Status, interne Schnittstelle, Import, DOCX-Export und ungültige Namen antworten 404"
 
 echo "== Editor über Caddy"
 pad editor > "$tmp/e" 2>&1; cat "$tmp/e" | grep -v '^PAD\|^RO\|^Fehler'

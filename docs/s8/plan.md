@@ -107,7 +107,9 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
   Mailteil; Etherpad 3.3.22 ist das neueste Release. Behoben über eigene npm-Overrides mit
   festem Lockfile-Patch (`etherpad/abhaengigkeiten/`, `tools/release etherpad-lockfile`):
   13 Bestandteile angehoben, drei bleiben gemeldet und sind im Betrieb nicht geladen oder
-  nicht aufgerufen (@azure/msal-node, basic-ftp, image-size). Einzelheiten und Belege in
+  nicht aufgerufen (@azure/msal-node, basic-ftp, image-size). DOCX-Export auf Entscheidung
+  des Herausgebers gesperrt (Plugin 0.2.0), weil html-to-docx nicht aktualisierbare Kopien
+  von image-size und nanoid enthält. Einzelheiten und Belege in
   [etherpad-npm-luecken.md](etherpad-npm-luecken.md).
 
 ## Stand der Pakete

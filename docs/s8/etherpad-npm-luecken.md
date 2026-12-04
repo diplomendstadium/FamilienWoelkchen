@@ -8,7 +8,9 @@ npm-Abhängigkeiten des Etherpad-Bündels, keiner aus dem Mailteil.
 **Ergebnis:** 13 der 16 Bestandteile sind über eigene npm-Overrides angehoben. Drei bleiben
 gemeldet. Sie werden im Betrieb nicht geladen oder nicht aufgerufen; die Begründung steht
 unten je Paket. Ein vollständiger Abgleich aller Pakete des neuen Bündels mit OSV
-liefert nur noch diese drei Treffer (vorher 16).
+liefert nur noch diese drei Treffer (vorher 16). Zusätzlich ist der DOCX-Export gesperrt
+(Entscheidung des Herausgebers am 4. Dezember 2026), damit der in html-to-docx
+eingebündelte Code nicht mehr erreichbar ist.
 
 ## Wie die npm-Pakete in die SBOM kommen
 
@@ -60,7 +62,8 @@ und `internal/install`:
   Versionsabruf und Updater aus, `soffice`/`abiword` aus, Admin-OpenAPI aus.
 - Caddy leitet für `pad.` nur Editor, Assets und `/socket.io/*` weiter. `/admin`, API und
   Import antworten 404 (Import zusätzlich im Plugin). Export unter `/p/NAME/export/…`
-  bleibt erreichbar.
+  bleibt für Etherpad, HTML, Text und PDF erreichbar; DOCX sperrt das Plugin (siehe
+  unten).
 
 ## Angehobene Pakete
 
@@ -99,12 +102,31 @@ unverändert (MIT, BSD-3-Clause, BlueOak-1.0.0).
 |---|---|---|
 | @azure/msal-node 5.3.1 | GHSA-xcx6-jx8p-x3h5 (hoch, 7.1.0) | Pfad mssql → tedious → @azure/identity, das `^5.1.0` verlangt. ueberdb2 lädt Datenbanktreiber nur per `import()` je `dbType`; wir setzen `sqlite`, Etherpads Quellen importieren mssql nicht. Die Lücke betrifft außerdem nur den Anmeldeablauf gegen Azure über Netz. Nicht geladen. |
 | basic-ftp 5.3.1 | GHSA-c475-qrg2-pj4r (hoch, 6.2.1), GHSA-r4jh-29pc-gfqr (6.2.3), GHSA-5pm8-86m8-9m6r (6.2.4) | Pfad live-plugin-manager → proxy-agent → pac-proxy-agent → get-uri, das `^5.0.2` verlangt; Etherpad begrenzt selbst auf `<6.0.0`. proxy-agent lädt pac-proxy-agent erst, wenn eine Proxy-Variable mit `pac+`-Adresse gesetzt ist; der Dienst setzt keine. FTP bräuchte zudem Netz. Nicht geladen. |
-| image-size 1.2.1 | GHSA-5p2g-fcmc-qvqq, GHSA-w3rx-r6r6-pgpr (beide hoch, 2.0.3) | Einziger Verwender html-to-docx 1.8.0 (`^1.0.0`) lädt das Paket nicht. Sein `dist` enthält eine eingebündelte ältere Kopie (laut Quellkarte `node_modules/image-size/dist/…`). Ein Override änderte nur die SBOM, nicht den laufenden Code; das Paket bleibt deshalb gemeldet, als Merkposten für die eingebündelte Kopie. Sie läuft nur bei `<img>` im Exportdokument. Etherpad-Kern erzeugt im Export keine Bilder (`ExportSanitizeHtml.ts`: Markup kommt nur über Plugin-Hooks hinzu), unser Plugin hat keine Export-Hooks. Nicht erreichbar. |
+| image-size 1.2.1 | GHSA-5p2g-fcmc-qvqq, GHSA-w3rx-r6r6-pgpr (beide hoch, 2.0.3) | Einziger Verwender html-to-docx 1.8.0 (`^1.0.0`) lädt das Paket nicht. Sein `dist` enthält eine eingebündelte ältere Kopie (laut Quellkarte `node_modules/image-size/dist/…`). Ein Override änderte nur die SBOM, nicht den laufenden Code; das Paket bleibt deshalb gemeldet, als Merkposten für die eingebündelte Kopie. Diese lief nur beim DOCX-Export und dort nur bei `<img>` im Exportdokument, das weder Etherpad-Kern (`ExportSanitizeHtml.ts`) noch unser Plugin erzeugt. Seit Plugin 0.2.0 ist der DOCX-Export gesperrt; html-to-docx wird nie aufgerufen. Nicht erreichbar. |
 
 **Eingebündelte Kopien in html-to-docx.** Neben image-size bündelt html-to-docx auch nanoid
 ein. Das angehobene nanoid-Paket ändert daran nichts. Die beiden nanoid-Lücken setzen
 eine Größe von 0 oder kleiner voraus; html-to-docx ruft `nanoid()` ohne Argument auf. Die
 SBOM sieht eingebündelte Kopien grundsätzlich nicht.
+
+## DOCX-Export gesperrt (Plugin 0.2.0)
+
+Etherpad lädt html-to-docx erst im DOCX-Zweig des Exports (`ExportHandler.ts`, `require`
+im Zweig). Das Plugin `ep_familienwoelkchen` sperrt diesen Zweig:
+
+- Route `GET /p/:pad{/:rev}/export/:type` im Hook `expressPreSession`, also vor Etherpads
+  gleichnamiger Route und mit demselben Muster. Groß-/Kleinschreibung, Schrägstrich am
+  Ende und Prozentkodierung wertet Express deshalb genauso aus wie bei Etherpad; ist der
+  Typ `docx`, antwortet das Plugin 404.
+- Hook `eejsBlock_exportColumn` entfernt den Word-Link aus dem Exportbereich von Pad und
+  Zeitleiste. Etherpads Client setzt den Link nur, wenn das Element existiert.
+
+Nachweis mit Etherpad aus dem neuen Bündel (lokal, Einstellungen wie
+`internal/etherpad`, Pad über die API angelegt): `export/txt`, `html` und `pdf` 200;
+`export/docx`, `docx/`, `EXPORT/docx`, `Export/Docx`, `doc%78`, `%64ocx`, `1/export/docx`,
+`0/export/docx` und `/p/PROBE/export/docx` (nach der Weiterleitung auf Kleinschreibung)
+404. Das Export-Menü im Browser zeigt Etherpad, HTML, Textdatei und PDF, kein Word.
+Die S5-Laborabnahme prüft `/p/x/export/docx` jetzt mit.
 
 ## Nachweis
 
@@ -114,8 +136,8 @@ SBOM sieht eingebündelte Kopien grundsätzlich nicht.
   `ep_etherpad-lite` 3.3.22 über `luecke.Abgleichen` gegen osv.dev, also derselbe Code wie
   der Job: 602 Abfragen, drei betroffen (@azure/msal-node 5.3.1, basic-ftp 5.3.1,
   image-size 1.2.1), alle übrigen nicht betroffen.
-- Bündel zweimal gebaut, gleicher SHA256 `40c7f271…f84f` (jetzt in
-  `release/etherpad.json`).
+- Bündel zweimal gebaut, jeweils gleicher SHA256: `40c7f271…f84f` mit Plugin 0.1.0,
+  `7290ca5e…6521` mit Plugin 0.2.0 (jetzt in `release/etherpad.json`).
 - `go test ./...` grün; neue Tests für Einsetzen der Overrides und Patchprüfung.
 
 ## Offene Punkte
@@ -124,8 +146,5 @@ SBOM sieht eingebündelte Kopien grundsätzlich nicht.
    neu prüfen; der Funktionstest oben ist der Maßstab.
 2. Etherpad hat einen eigenen Overrides-Block. Die Anhebungen könnten upstream
    vorgeschlagen werden; dann entfallen sie hier mit dem nächsten Pin.
-3. Vorschlag, nicht umgesetzt: DOCX-Export sperren (`/p/*/export/docx` → 404), damit der
-   eingebündelte Code von html-to-docx gar nicht erreichbar ist. Sichtbare Änderung für
-   Nutzer, braucht Entscheidung des Herausgebers.
-4. SPEC.md 26.2 nennt `tools/release etherpad-lockfile` noch nicht. Bisher nötig ist der
+3. SPEC.md 26.2 nennt `tools/release etherpad-lockfile` noch nicht. Bisher nötig ist der
    Schritt nur, wenn sich Overrides oder Pin ändern.
