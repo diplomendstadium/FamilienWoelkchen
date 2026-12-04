@@ -1,0 +1,77 @@
+# FamilienWölkchen – Postfix (SPEC.md 15). Erzeugt vom Installer; Änderungen
+# von Hand werden bei der nächsten Installation oder Reparatur überschrieben.
+compatibility_level = 3.10
+myhostname = {{.Host}}
+mydomain = {{.Domain}}
+myorigin = $myhostname
+mydestination =
+local_recipient_maps =
+local_transport = error:5.1.1 lokale Zustellung ist abgeschaltet
+alias_maps =
+alias_database =
+inet_interfaces = all
+inet_protocols = {{if .IPv6}}all{{else}}ipv4{{end}}
+mynetworks = 127.0.0.0/8{{if .IPv6}} [::1]/128{{end}}
+smtpd_banner = $myhostname ESMTP
+biff = no
+append_dot_mydomain = no
+readme_directory = no
+# Keine Normalisierung von Plus-Anteilen (SPEC.md 15.1).
+recipient_delimiter =
+# Protokolle nur über journald (flüchtig, SPEC.md 8.2); keine Logdatei.
+maillog_file =
+smtpd_client_port_logging = no
+delay_warning_time = 0h
+
+# Grenzen (SPEC.md 15.4, 15.5).
+message_size_limit = {{.MaxNachricht}}
+mailbox_size_limit = 0
+virtual_mailbox_limit = 0
+smtpd_recipient_limit = {{.MaxEmpfaenger}}
+maximal_queue_lifetime = 2d
+bounce_queue_lifetime = 2d
+minimal_backoff_time = 5m
+maximal_backoff_time = 1h
+queue_run_delay = 5m
+
+# Eingehend (Port 25): Mailinhalte nur nach STARTTLS (SPEC.md 15.5, E07).
+smtpd_tls_chain_files = {{.Schluessel}}, {{.Kette}}
+smtpd_tls_security_level = encrypt
+smtpd_tls_auth_only = yes
+smtpd_tls_protocols = >=TLSv1.2
+smtpd_tls_mandatory_protocols = >=TLSv1.2
+smtpd_tls_loglevel = 0
+smtpd_tls_received_header = no
+smtpd_tls_session_cache_database =
+smtpd_helo_required = yes
+disable_vrfy_command = yes
+strict_rfc821_envelopes = yes
+smtpd_forbid_unauth_pipelining = yes
+smtpd_forbid_bare_newline = normalize
+smtpd_client_restrictions =
+smtpd_helo_restrictions = reject_invalid_helo_hostname, reject_non_fqdn_helo_hostname
+smtpd_sender_restrictions = reject_non_fqdn_sender
+smtpd_relay_restrictions = reject_unauth_destination
+smtpd_recipient_restrictions = reject_non_fqdn_recipient, reject_unlisted_recipient
+smtpd_data_restrictions = reject_unauth_pipelining
+smtpd_sasl_type = dovecot
+smtpd_sasl_path = private/auth
+smtpd_sasl_auth_enable = no
+
+# Postfächer: Zustellung über LMTP an Dovecot (SPEC.md 15.5).
+virtual_mailbox_domains =
+virtual_mailbox_maps =
+virtual_alias_maps =
+virtual_transport = lmtp:unix:private/dovecot-lmtp
+
+# Ausgehend: immer verschlüsselt, nie Klartext; DANE und MTA-STS mit
+# Zertifikatsprüfung über die Richtlinie des Maildienstes (SPEC.md 15.5).
+smtp_tls_security_level = encrypt
+smtp_tls_policy_maps = proxy:socketmap:unix:{{.TLSSocket}}:{{.TLSMap}}
+smtp_dns_support_level = dnssec
+smtp_host_lookup = dns
+smtp_address_preference = ipv4
+smtp_tls_CAfile = /etc/ssl/certs/ca-certificates.crt
+smtp_tls_loglevel = 1
+smtp_tls_session_cache_database =
+proxy_read_maps = $smtp_tls_policy_maps

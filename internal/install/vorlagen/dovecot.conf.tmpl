@@ -1,0 +1,104 @@
+# FamilienWölkchen – Dovecot (SPEC.md 15.2, 15.5). Erzeugt vom Installer;
+# ersetzt Debians Vorgabe vollständig (keine conf.d-Dateien). Nur IMAP auf
+# 993 mit TLS ab Verbindungsbeginn, LMTP über Unix-Socket für Postfix, keine
+# Anmeldung ohne TLS, kein POP3, kein last_login, kein mail_log.
+dovecot_config_version = 2.4.1
+dovecot_storage_version = 2.4.1
+protocols = imap lmtp
+listen = *{{if .IPv6}}, ::{{end}}
+log_path = syslog
+syslog_facility = mail
+auth_verbose = no
+auth_debug = no
+mail_debug = no
+
+ssl = required
+ssl_server_cert_file = {{.Kette}}
+ssl_server_key_file = {{.Schluessel}}
+ssl_min_protocol = TLSv1.2
+auth_allow_cleartext = no
+auth_mechanisms = plain login
+auth_username_format = %{user | lower}
+auth_failure_delay = 2 secs
+
+# Postfächer gehören dem Konto {{.VmailKonto}}; nur dieses darf zugreifen.
+mail_uid = {{.VmailKonto}}
+mail_gid = {{.VmailKonto}}
+first_valid_uid = {{.VmailUID}}
+last_valid_uid = {{.VmailUID}}
+first_valid_gid = {{.VmailGID}}
+last_valid_gid = {{.VmailGID}}
+mail_driver = maildir
+mail_home = {{.PostfachDir}}/%{user | domain}/%{user | username}
+mail_path = ~/Maildir
+mail_privileged_group =
+
+# Kontingent je Postfach (SPEC.md 15.2); der Wert kommt aus der Postfachdatei
+# (userdb_quota_storage_size). Volles Kontingent lehnt LMTP schon bei RCPT ab.
+mail_plugins {
+  quota = yes
+}
+quota "Postfach" {
+  driver = count
+}
+lmtp_rcpt_check_quota = yes
+quota_exceeded_message = Das Postfach ist voll.
+
+# Nur Posteingang und die üblichen Sonderordner, kein Spamordner (SPEC.md 15.2).
+namespace inbox {
+  inbox = yes
+  separator = /
+  mailbox Drafts {
+    special_use = \Drafts
+    auto = subscribe
+  }
+  mailbox Sent {
+    special_use = \Sent
+    auto = subscribe
+  }
+  mailbox Trash {
+    special_use = \Trash
+    auto = subscribe
+  }
+}
+
+passdb passwd-file {
+  passwd_file_path = {{.PostfachDatei}}
+}
+userdb passwd-file {
+  passwd_file_path = {{.PostfachDatei}}
+}
+
+service imap-login {
+  inet_listener imap {
+    port = 0
+  }
+  inet_listener imaps {
+    port = 993
+    ssl = yes
+  }
+}
+protocol imap {
+  mail_plugins {
+    imap_quota = yes
+  }
+}
+protocol lmtp {
+  postmaster_address = postmaster@{{.Host}}
+}
+service lmtp {
+  unix_listener /var/spool/postfix/private/dovecot-lmtp {
+    user = postfix
+    group = postfix
+    mode = 0600
+  }
+}
+# ARGON2ID rechnet im auth-Prozess (S0 E-C3: +64 MiB je Anmeldung, seriell).
+service auth {
+  unix_listener /var/spool/postfix/private/auth {
+    user = postfix
+    group = postfix
+    mode = 0600
+  }
+  vsz_limit = 1G
+}

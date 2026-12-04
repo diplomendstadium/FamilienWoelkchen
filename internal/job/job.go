@@ -83,6 +83,9 @@ var Arten = map[string]Art{
 		Schritte: []string{"Systemzustand und Dienste", "Vorprüfung gegen die laufende Installation", "Zertifikate, Firewall und SSH", "Ergebnis zusammenstellen"}},
 	"wartung":       {Name: "Wartung und Updates", Komponente: "system", Abbrechbar: true, Exklusiv: true, Schritte: WartungSchritte},
 	"update-sofort": {Name: "Update jetzt installieren", Komponente: "system", Abbrechbar: true, Exklusiv: true, Schritte: WartungSchritte},
+	// update-netz: wie update-sofort, lässt aber eine Firewall-/SSH-Änderung
+	// mit Bestätigung aus einer zweiten SSH-Verbindung zu (nur root im Terminal).
+	"update-netz": {Name: "Update mit Firewall-/SSH-Änderung", Komponente: "system", Abbrechbar: false, Exklusiv: true, Schritte: WartungSchritte},
 	"lueckenabgleich": {Name: "Lückenabgleich", Komponente: "system", Abbrechbar: true,
 		Schritte: []string{"Bestandteile aus der SBOM lesen", "Abgleich mit osv.dev", "Ergebnis speichern"}},
 	"sicherung-klein": {Name: "Kleine Sicherung", Komponente: "system", Abbrechbar: true, Exklusiv: true,

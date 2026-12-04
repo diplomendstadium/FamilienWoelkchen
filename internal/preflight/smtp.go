@@ -195,6 +195,9 @@ func (p *runner) checkSMTP(ctx context.Context) {
 		eigene = append(eigene, p.facts.IPv6)
 	}
 	for _, a := range eigene {
+		if p.in.EigeneMail {
+			break // Postfix dieser Installation hält Port 25
+		}
 		l, err := net.Listen("tcp", netip.AddrPortFrom(a, 25).String())
 		if err != nil {
 			bindOK = false

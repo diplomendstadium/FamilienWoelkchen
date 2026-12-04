@@ -1,0 +1,22 @@
+# FamilienWölkchen – Zertifikatsadapter für Postfix und Dovecot (SPEC.md 15.5).
+# Übernimmt Caddys Zertifikat für mail.HAUPTDOMAIN nach
+# /etc/familienwoelkchen/mail-tls (nur root) und lädt beide Dienste neu, wenn
+# es sich geändert hat. Läuft als root, weil nur root Caddys Ablage und die
+# Zielablage lesen darf; nimmt keine Argumente an.
+[Unit]
+Description=FamilienWölkchen Zertifikat für den Mailserver übernehmen
+After=caddy.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/familienwoelkchen mail-zertifikat
+User=root
+UMask=0077
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+NoNewPrivileges=yes
+LockPersonality=yes
+RestrictRealtime=yes
+MemoryMax=64M
+TimeoutStartSec=120

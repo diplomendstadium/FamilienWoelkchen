@@ -1,0 +1,54 @@
+# FamilienWölkchen – Maildienst (SPEC.md 15). Erzeugt vom Installer.
+# Eigenes Konto fw-maild ohne Capabilities. P1: TLS-Richtlinie für Postfix'
+# ausgehende Zustellung (DANE über den lokalen unbound, MTA-STS über HTTPS
+# zur Empfängerdomain). Der Socket nimmt nur Postfix und root an (SO_PEERCRED).
+[Unit]
+Description=FamilienWölkchen Maildienst
+After=network-online.target unbound.service
+Wants=network-online.target
+Before=postfix.service
+
+[Service]
+Type=notify
+NotifyAccess=main
+ExecStart=/usr/local/sbin/familienwoelkchen mail-dienst
+User=fw-maild
+Group=fw-maild
+SupplementaryGroups=fw-broker
+UMask=0077
+RuntimeDirectory=familienwoelkchen-maild
+RuntimeDirectoryMode=0755
+Environment=GOMEMLIMIT=48MiB
+Restart=always
+RestartSec=2
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+DevicePolicy=closed
+MemoryHigh=48M
+MemoryMax=64M
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

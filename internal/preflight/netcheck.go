@@ -282,6 +282,10 @@ func eigeneWireGuard(proto string, port uint16, uid string) bool {
 // ownProcess meldet, ob ein Prozessname zu FamilienWölkchen gehört.
 var ownProcess = map[string]bool{"caddy": true, "unbound": true, "chronyd": true, "familienwoelkch": true}
 
+// eigenerMailProzess sind Postfix (master) und Dovecot einer bestehenden
+// Installation; auf einem frischen Host sind sie fremd.
+var eigenerMailProzess = map[string]bool{"master": true, "dovecot": true}
+
 func (p *runner) checkPorts() {
 	type want struct {
 		proto string
@@ -318,7 +322,7 @@ func (p *runner) checkPorts() {
 			if w.sshOK && proc == "sshd" {
 				continue
 			}
-			if ownProcess[proc] {
+			if ownProcess[proc] || p.in.EigeneMail && eigenerMailProzess[proc] {
 				continue
 			}
 			conflicts = append(conflicts, fmt.Sprintf("%s/%d (%s) belegt durch %s", w.proto, w.port, w.zweck, proc))

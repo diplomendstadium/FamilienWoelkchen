@@ -240,7 +240,7 @@ func wartungAusfuehren(ctx context.Context, l *laufzeit, j job.Job, sofort bool,
 		default:
 			l.js.Checkpoint(ctx, j.ID, "u1-installation", false)
 			up := &aktualisierung.Updater{DB: l.db, Verifier: releaseverify.New(), Dir: u1.KandidatenDir, Res: res,
-				BetriebErsetzen: l.ersetzen, SchrittBasis: job.WSCheckpoint}
+				BetriebErsetzen: l.ersetzen, SchrittBasis: job.WSCheckpoint, NetzBestaetigen: j.Art == "update-netz"}
 			a, err := up.Installieren(ctx, j.ID, termin.Version, fp)
 			l.js.Checkpoint(ctx, j.ID, "nach-u1", true)
 			if err != nil {

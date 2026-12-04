@@ -77,6 +77,10 @@ type Updater struct {
 	BetriebErsetzen func(quelle string) error
 	// SchrittBasis ist der Index des ersten Installationsschritts im Job.
 	SchrittBasis int
+	// NetzBestaetigen lässt eine Firewall-/SSH-Änderung zu; der Installer
+	// wartet dann auf die Bestätigung aus einer zweiten SSH-Verbindung
+	// (Jobart update-netz, nur root im Terminal).
+	NetzBestaetigen bool
 }
 
 // verwaltungsdienste werden für Checkpoint und Update angehalten.
@@ -158,8 +162,11 @@ func (u *Updater) Installieren(ctx context.Context, jobID int64, ziel version.Ve
 	if err := install.ExtractProgram(filepath.Join(dir, prog.Name), neuDir, ziel.String()); err != nil {
 		return u.zuruecknehmen(ctx, cp, alteVersion, a, fp)
 	}
-	code, err := kind(ctx, filepath.Join(neuDir, "bin", "familienwoelkchen"), fp.Herzschlag,
-		"install", "--aktualisieren", "--nicht-interaktiv", "--release-dir", dir)
+	args := []string{"install", "--aktualisieren", "--nicht-interaktiv", "--release-dir", dir}
+	if u.NetzBestaetigen {
+		args = append(args, "--netz-bestaetigen")
+	}
+	code, err := kind(ctx, filepath.Join(neuDir, "bin", "familienwoelkchen"), fp.Herzschlag, args...)
 	switch {
 	case err == nil && code == install.ExitOK:
 	case err == nil && code == install.ExitUpdateNetz:

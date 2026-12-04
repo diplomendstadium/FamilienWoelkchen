@@ -30,6 +30,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/componentframe"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/labor"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/manifest"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
@@ -86,6 +87,10 @@ type Options struct {
 	// sich die Firewall- oder SSH-Konfiguration, endet der Aufruf vor jeder
 	// Änderung mit ExitUpdateNetz.
 	Update bool
+	// NetzBestaetigen erlaubt einem Update, Firewall oder SSH zu ändern; der
+	// Schritt „Firewall und SSH“ verlangt dann wie bei der Installation die
+	// Bestätigung aus einer zweiten SSH-Verbindung (B-S8-6).
+	NetzBestaetigen bool
 	// NextcloudGB ist die Größe des Nextcloud-Volumes in GB; 0 = interaktiv
 	// fragen (ohne Terminal: Empfehlung).
 	NextcloudGB int
@@ -162,6 +167,7 @@ Es wurde nichts verändert.`)
 		Domain: in.opt.Domain, IPv4: in.opt.IPv4, IPv6: in.opt.IPv6, Etherpad: !in.opt.NoEtherpad,
 		SSHPort: in.opt.SSHPort, ReleaseDir: in.opt.ReleaseDir,
 		Installed: in.st != nil && in.st.Steps["zeit"] == "erledigt", Update: opt.Update,
+		EigeneMail: in.st != nil && in.st.Steps["mail"] == "erledigt",
 	}
 	if in.st != nil && !in.st.Inputs.Etherpad && !in.opt.NoEtherpad {
 		pin.NeueNamen = []string{"pad." + in.opt.Domain}
@@ -196,9 +202,9 @@ Es wurde nichts verändert.`)
 		// Vor jeder Änderung: Ein Update, das Firewall oder SSH ändert, braucht
 		// die Bestätigung aus einer zweiten SSH-Sitzung und läuft daher nicht
 		// unbeaufsichtigt (SPEC.md 9.4, 18.4).
-		if aendert, err := in.netzAenderung(ctx); err != nil || aendert {
+		if aendert, err := in.netzAenderung(ctx); err != nil || aendert && !opt.NetzBestaetigen {
 			fmt.Fprintln(in.out, "Dieses Update ändert Firewall oder SSH und wird deshalb nicht automatisch installiert.")
-			fmt.Fprintln(in.out, "Im Terminal „sudo familienwoelkchen install --release-dir "+opt.ReleaseDir+"“ ausführen und aus einer zweiten SSH-Verbindung bestätigen.")
+			fmt.Fprintln(in.out, "Im Terminal „sudo familienwoelkchen update --netz-bestaetigen“ ausführen und die Änderung aus einer zweiten SSH-Verbindung bestätigen.")
 			return ExitUpdateNetz
 		}
 	}
@@ -350,6 +356,7 @@ var installSteps = []progress.Step{
 	{Name: "Firewall und SSH", Max: 10 * time.Minute, WaitHint: "Hier wartet der Installer auf deine Bestätigung aus einer zweiten SSH-Verbindung."},
 	{Name: "VPN und DNS-Filter", Max: 2 * time.Minute},
 	{Name: "HTTPS-Zertifikate", Max: 7 * time.Minute, WaitHint: "Let's Encrypt stellt die Zertifikate nacheinander aus; Abwarten ist sinnvoll."},
+	{Name: "Mailserver", Max: 3 * time.Minute},
 	{Name: "Verwaltungszugänge", Max: 10 * time.Minute, WaitHint: "Hier wartet der Installer, bis du die Initialpasswörter notiert hast."},
 	{Name: "Autostart und Abschluss", Max: time.Minute},
 }
@@ -383,7 +390,7 @@ func (in *installer) install(ctx context.Context) int {
 		{"freigabe", in.stepRelease}, {"paketquellen", in.stepSources}, {"pakete", in.stepPackages},
 		{"rohlogs", in.stepLogs}, {"resolver", in.stepResolver}, {"zeit", in.stepTime},
 		{"dienstkonten", in.stepAccounts}, {"broker", in.stepBroker}, {"verwaltung", in.stepVerwaltung},
-		{"betrieb", in.stepBetrieb}, {"nextcloud", in.stepNextcloud}, {"etherpad", in.stepEtherpad}, {"netz", in.stepNetwork}, {"vpn", in.stepVPN}, {"https", in.stepHTTPS}, {"zugaenge", in.stepZugaenge}, {"abschluss", in.stepFinish},
+		{"betrieb", in.stepBetrieb}, {"nextcloud", in.stepNextcloud}, {"etherpad", in.stepEtherpad}, {"netz", in.stepNetwork}, {"vpn", in.stepVPN}, {"https", in.stepHTTPS}, {"mail", in.stepMail}, {"zugaenge", in.stepZugaenge}, {"abschluss", in.stepFinish},
 	}
 	for i, s := range steps {
 		in.disp.Begin(i, installSteps[i].Name)
@@ -705,7 +712,7 @@ func contains(s []string, v string) bool {
 
 // --- Schritt 3: Pakete ---------------------------------------------------
 
-var basePackages = append(append([]string{"nftables", "unbound", "dns-root-data", "chrony", "caddy"}, vpnPakete...), nextcloud.Pakete...)
+var basePackages = append(append(append([]string{"nftables", "unbound", "dns-root-data", "chrony", "caddy"}, vpnPakete...), nextcloud.Pakete...), mail.Pakete...)
 
 func installedPackages(ctx context.Context) map[string]bool {
 	out, _ := sysx.Output(ctx, sysx.Cmd{Prog: "dpkg-query", Args: []string{"-W", "-f", "${Package} ${db:Status-Abbrev}\n"}, Timeout: time.Minute})
@@ -755,6 +762,10 @@ func (in *installer) stepPackages(ctx context.Context) error {
 	pakete := append([]string{}, basePackages...)
 	if in.st.Inputs.Etherpad {
 		pakete = append(pakete, "nodejs")
+	}
+	// Postfix ohne eigene Grundkonfiguration installieren (main.cf schreibt stepMail).
+	if _, err := sysx.Output(ctx, sysx.Cmd{Prog: "debconf-set-selections", Stdin: strings.NewReader(mailDebconf), Timeout: time.Minute}); err != nil {
+		return err
 	}
 	in.disp.Activity("Pakete installieren: " + strings.Join(pakete, ", "))
 	args := append([]string{"-q", "-y", "--no-install-recommends", "-o", "Dpkg::Options::=--force-confold", "install"}, pakete...)
@@ -1282,7 +1293,7 @@ func (in *installer) summary() {
 		fmt.Fprintf(w, "  %-15s https://%s.%s/\n", verwaltung.DienstTitel[x], x, s.Inputs.Domain)
 	}
 	fmt.Fprintln(w, "Zugang verloren? Nur als root auf dem Server: sudo familienwoelkchen account-reset admin|mail|vpn|nextcloud-hausmeister")
-	fmt.Fprintf(w, "SSH: nur mit Schlüssel auf Port %d. Firewall: eingehend nur SSH, HTTPS und WireGuard (UDP 51820) offen.\n", s.Inputs.SSHPort)
+	fmt.Fprintf(w, "SSH: nur mit Schlüssel auf Port %d. Firewall: eingehend nur SSH, HTTPS, WireGuard (UDP 51820) und Mail (25, 465, 993) offen.\n", s.Inputs.SSHPort)
 	// Zwingend ist ausgehend nur IPv4; der Versand bevorzugt IPv4 (V-S8-1).
 	if !s.SMTPOutV4 || !s.SMTPInProven {
 		fmt.Fprintln(w, "Hinweis: Port 25 ist noch nicht in beide Richtungen nachgewiesen; Mailempfang und -versand bleiben bis dahin inaktiv.")

@@ -72,6 +72,8 @@ var Units = []struct{ Unit, Name string }{
 	{"valkey-server.service", "Nextcloud-Cache (Valkey)"}, {"familienwoelkchen-nextcloud-php.service", "Nextcloud (PHP-FPM)"},
 	{"familienwoelkchen-nextcloud-cron.timer", "Nextcloud-Hintergrundjobs"},
 	{"familienwoelkchen-vpn.service", "VPN-Tunnel (WireGuard-Adapter)"}, {"familienwoelkchen-dns.service", "DNS-Filter"},
+	{"postfix.service", "Mailserver (Postfix)"}, {"dovecot.service", "Postfächer (Dovecot)"},
+	{"familienwoelkchen-maild.service", "Maildienst"}, {"familienwoelkchen-mail-zertifikat.timer", "Mailzertifikat-Abgleich"},
 }
 
 type runner struct {
@@ -123,7 +125,7 @@ func Ausfuehren(ctx context.Context, fp Fortschritt, db *sql.DB) (Ergebnis, erro
 	r.ssh(ctx)
 	fp.Schritt(3)
 	r.betrieb(ctx, db)
-	r.offen()
+	r.mailPruefen(ctx)
 	return r.e, nil
 }
 
@@ -251,7 +253,8 @@ func (r *runner) rohlogs(ctx context.Context) {
 func (r *runner) vorpruefung(ctx context.Context) {
 	si := r.st.Inputs
 	in := preflight.Inputs{Domain: si.Domain, IPv4: si.IPv4, IPv6: map[bool]string{true: "ja", false: "nein"}[si.UseIPv6],
-		Etherpad: si.Etherpad, SSHPort: si.SSHPort, Installed: true, SSHKonten: preflight.Anmeldekonten()}
+		Etherpad: si.Etherpad, SSHPort: si.SSHPort, Installed: true, SSHKonten: preflight.Anmeldekonten(),
+		EigeneMail: r.st.Steps["mail"] == "erledigt"}
 	if r.st.Version != "" {
 		in.ReleaseDir = install.ReleasesDir + "/" + r.st.Version
 		if v, err := version.Parse(r.st.Version); err == nil {
@@ -363,7 +366,7 @@ func (r *runner) firewall(ctx context.Context) {
 	s := string(b)
 	var fehlt []string
 	for _, want := range []string{"hook input priority filter; policy drop;", "hook forward priority filter; policy drop;", "tcp dport 443 accept",
-		fmt.Sprintf("tcp dport %d accept", r.st.Inputs.SSHPort), fmt.Sprintf("udp dport %d accept", vpn.Port),
+		fmt.Sprintf("tcp dport %d accept", r.st.Inputs.SSHPort), fmt.Sprintf("udp dport %d accept", vpn.Port), "tcp dport 25 accept", "tcp dport 465 accept", "tcp dport 993 accept",
 		`iifname "` + vpn.Schnittstelle + `" jump vpn_ein`, `iifname "` + vpn.Schnittstelle + `" jump vpn_aus`,
 		"set " + vpn.NftSet4, "set " + vpn.NftSet6, "set " + vpn.NftTor4, "set " + vpn.NftTor6,
 		"ip saddr @" + vpn.NftTor4 + " jump tor_ein", "ip saddr @" + vpn.NftTor4 + " jump tor_aus", "chain tor_aus"} {
@@ -387,7 +390,7 @@ func (r *runner) firewall(ctx context.Context) {
 		if !r.st.Inputs.UseIPv6 {
 			ip6 = "IPv6 ist vollständig gesperrt"
 		}
-		p.Status, p.Text = OK, "Eingehend nur SSH, HTTPS und WireGuard; weitergeleitet wird nur Verkehr aktiver VPN-Geräte ins Internet; "+ip6+". Die Erreichbarkeit von außen kann der Server nicht selbst messen."
+		p.Status, p.Text = OK, "Eingehend nur SSH, HTTPS, WireGuard und die Mailports 25, 465 und 993; weitergeleitet wird nur Verkehr aktiver VPN-Geräte ins Internet; "+ip6+". Die Erreichbarkeit von außen kann der Server nicht selbst messen."
 	}
 	r.add(p)
 }
@@ -422,8 +425,3 @@ func (r *runner) ssh(ctx context.Context) {
 }
 
 // offen nennt ehrlich, was dieser Entwicklungsstand noch nicht prüfen kann.
-func (r *runner) offen() {
-	r.add(Pruefung{Bereich: "Mail", Titel: "Mail-DNS, IMAP, Submission und TLS", Status: NichtPruefbar,
-		Text:    "Der Mailserver ist in diesem Entwicklungsstand noch nicht enthalten; seine Prüfungen kommen mit ihm.",
-		Schritt: "Keine Handlung nötig."})
-}

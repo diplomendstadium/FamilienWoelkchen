@@ -1,0 +1,13 @@
+# FamilienWölkchen – stündlicher Abgleich des Mailzertifikats. Caddy erneuert
+# 30 Tage vor Ablauf; eine Stunde Verzug ist unkritisch.
+[Unit]
+Description=FamilienWölkchen Mailzertifikat abgleichen (stündlich)
+
+[Timer]
+OnBootSec=2min
+OnCalendar=hourly
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

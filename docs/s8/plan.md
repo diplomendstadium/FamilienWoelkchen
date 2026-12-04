@@ -92,6 +92,36 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
   sichert die Richtlinie. Auf dem Testserver nach Update auf v0.3 nachgewiesen: alle drei
   Oberflächen senden `same-origin`, ein POST mit eigener Origin passiert die Prüfung.
 
+- **B-S8-6 Update mit Firewalländerung nicht installierbar.** Ändert ein Update Firewall
+  oder SSH, hält der Updateweg zu Recht an und verlangt die Bestätigung im Terminal. Der
+  genannte Befehl `familienwoelkchen install --release-dir …` scheiterte aber an der
+  eigenen Vorprüfung („eine Wiederholung verwendet genau die installierte Freigabe“), und
+  `sudo familienwoelkchen update` lief in denselben Halt. Ein solches Update war damit
+  gar nicht installierbar. Aufgefallen beim Update auf den Mailserver, der die Mailports
+  öffnet. Behoben: `sudo familienwoelkchen update --netz-bestaetigen` startet die neue
+  Jobart `update-netz` (nur root); der Installer erhält dann `--netz-bestaetigen` und
+  wartet im Schritt „Firewall und SSH“ wie bei der Installation auf die Bestätigung aus
+  einer zweiten SSH-Verbindung, sonst nimmt er die Änderung zurück. Auf dem Testserver
+  nachgewiesen (v0.3 → v0.4 mit Bestätigung).
+
+## Stand der Pakete
+
+- **P1 Mail-Grundlage: umgesetzt und auf dem Testserver nachgewiesen** (Testbuild v0.4).
+  Postfix 3.10.13 und Dovecot 2.4.1 aus Debian mit vollständig eigener Konfiguration;
+  Ports 25, 465 und 993 offen, 143, 110, 995 und 587 nicht. Auf 25 nimmt Postfix
+  Inhalte nur nach STARTTLS an (ohne: `530 5.7.0 Must issue a STARTTLS command first`);
+  465 und 993 mit TLS ab Verbindungsbeginn, gültiges Let's-Encrypt-Zertifikat über den
+  Zertifikatsadapter. Ausgehend: Weil Postfix mit `dane` bei Zielen ohne TLSA auf `may`
+  zurückfällt (Klartext erlaubt), bestimmt der Maildienst die Stufe je Domain:
+  `dane-only` bei gesicherten MX- und TLSA-Einträgen, `secure` mit den MX-Mustern bei
+  MTA-STS `enforce`, sonst `encrypt`; DNS-Fehler ergeben eine vorübergehende Verzögerung,
+  nie eine schwächere Stufe. Echte Ziele: posteo.de, gmx.net, web.de, mailbox.org →
+  DANE; gmail.com, outlook.com → MTA-STS; t-online.de → nur verschlüsselt.
+  `smtp_address_preference = ipv4` (V-S8-1). Queue: Nachrichten bis 25 MiB, 20 Empfänger,
+  Lebensdauer 48 h. Selbsttest prüft Dienste, TLS auf allen drei Ports, geschlossene
+  Altports und die TLS-Richtlinie. Offen für P4: Queuebudget 512 MiB und die Sperre bis
+  zum Port-25-Nachweis (erst mit Domains und Postfächern aus P2 wirksam).
+
 ## Vorschläge (brauchen Zustimmung)
 
 - **V-S8-1 Port-25-Nachweis bei IPv6 (SPEC.md 9.2, 15.1, 15.5).**

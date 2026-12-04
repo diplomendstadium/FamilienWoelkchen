@@ -218,8 +218,8 @@ func ausfuehren(ctx context.Context, l *laufzeit, j job.Job) bool {
 	switch j.Art {
 	case "selbsttest":
 		abschluss(selbsttestAusfuehren(jctx, l, j))
-	case "wartung", "update-sofort":
-		z, c, e := wartungAusfuehren(jctx, l, j, j.Art == "update-sofort", beat)
+	case "wartung", "update-sofort", "update-netz":
+		z, c, e := wartungAusfuehren(jctx, l, j, j.Art != "wartung", beat)
 		abschluss(z, c, e)
 		return z == job.Succeeded && strings.Contains(e, `"neustart":true`)
 	case "lueckenabgleich":
@@ -316,14 +316,27 @@ func selbsttestCmd(stdout, stderr io.Writer) int {
 // updateCmd prüft sofort auf neue Freigaben, installiert die höchste gültige
 // ohne Wartezeit und danach die Debian-Updates (derselbe Ablauf wie der
 // tägliche Wartungslauf, SPEC.md 18.4), mit Fortschrittsanzeige.
-func updateCmd(stdout, stderr io.Writer) int {
+func updateCmd(args []string, stdout, stderr io.Writer) int {
+	art := "update-sofort"
+	switch {
+	case len(args) == 1 && args[0] == "--netz-bestaetigen":
+		art = "update-netz"
+	case len(args) != 0:
+		fmt.Fprintln(stderr, "Aufruf: sudo familienwoelkchen update [--netz-bestaetigen]")
+		return 2
+	}
 	if os.Geteuid() != 0 {
 		fmt.Fprintln(stderr, "Das Update im Terminal läuft nur als root (sudo).")
 		return 2
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	r, err := broker.Call(ctx, "job.starten", map[string]string{"art": "update-sofort"})
+	if art == "update-netz" {
+		fmt.Fprintln(stdout, "Dieses Update darf Firewall und SSH ändern. Sobald die Anzeige „warte auf Bestätigung“ meldet,")
+		fmt.Fprintln(stdout, "eine zweite SSH-Verbindung öffnen und dort „sudo familienwoelkchen install --ssh-bestaetigen“ ausführen.")
+		fmt.Fprintln(stdout, "Ohne Bestätigung innerhalb von 9 Minuten werden Firewall und SSH zurückgenommen und das Update zurückgesetzt.")
+	}
+	r, err := broker.Call(ctx, "job.starten", map[string]string{"art": art})
 	if err != nil || !r.OK {
 		fmt.Fprintln(stderr, "Das Update konnte nicht gestartet werden: Systembroker nicht erreichbar.")
 		return 1
@@ -475,11 +488,11 @@ func protokollCmd(stderr io.Writer) int {
 func diagnoseCmd(args []string, stdout, stderr io.Writer) int {
 	if len(args) != 1 {
 		fmt.Fprintln(stderr, "Aufruf: sudo familienwoelkchen diagnose DIENST")
-		fmt.Fprintln(stderr, "Dienste: caddy, unbound, chrony, ssh, nextcloud, mariadb, etherpad, tor, familienwoelkchen, system")
+		fmt.Fprintln(stderr, "Dienste: caddy, unbound, chrony, ssh, nextcloud, mariadb, etherpad, tor, mail, familienwoelkchen, system")
 		return 2
 	}
 	if _, ok := ereignis.DiagnoseDienste[args[0]]; !ok {
-		fmt.Fprintln(stderr, "Unbekannter Dienst. Möglich: caddy, unbound, chrony, ssh, nextcloud, mariadb, etherpad, tor, familienwoelkchen, system")
+		fmt.Fprintln(stderr, "Unbekannter Dienst. Möglich: caddy, unbound, chrony, ssh, nextcloud, mariadb, etherpad, tor, mail, familienwoelkchen, system")
 		return 2
 	}
 	if os.Geteuid() != 0 {

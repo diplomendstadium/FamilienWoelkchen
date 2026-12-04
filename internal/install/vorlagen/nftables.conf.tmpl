@@ -57,6 +57,9 @@ table inet familienwoelkchen {
 		tcp dport {{.SSHPort}} accept comment "SSH (nur Schlüssel)"
 		tcp dport 443 accept comment "HTTPS"
 		udp dport {{.WGPort}} accept comment "WireGuard"
+		tcp dport 25 accept comment "Mailempfang (SMTP, Inhalte nur nach STARTTLS)"
+		tcp dport 465 accept comment "Mailversand aus Mailprogrammen (Submission mit TLS)"
+		tcp dport 993 accept comment "Postfachabruf (IMAP mit TLS)"
 	}
 
 	# Pakete aus dem Tunnel an den Server selbst.
@@ -70,7 +73,7 @@ table inet familienwoelkchen {
 		ip6 daddr {{.Server6}} meta l4proto { tcp, udp } th dport 53 accept comment "DNS-Filter"
 		meta l4proto icmp icmp type { echo-request, destination-unreachable, time-exceeded, parameter-problem } limit rate 50/second accept
 		meta l4proto ipv6-icmp icmpv6 type { echo-request, destination-unreachable, packet-too-big, time-exceeded, parameter-problem } limit rate 50/second accept
-		tcp dport { {{.SSHPort}}, 443 } accept comment "Dienste des Servers über ihre normale Adresse"
+		tcp dport { {{.SSHPort}}, 443, 465, 993 } accept comment "Dienste des Servers über ihre normale Adresse"
 		drop
 	}
 

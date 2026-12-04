@@ -47,7 +47,7 @@ var katalogUpdates = map[string]Def{
 		Schwere: Warnung, Komponenten: []string{"system"}, Params: UpdateGrund, Art: "update",
 		Titel:      "FamilienWölkchen-Update zurückgestellt",
 		Erklaerung: "Ein fälliges Update wurde nicht begonnen. Die installierte Version läuft unverändert weiter; der nächste Wartungslauf versucht es erneut.",
-		Abhilfe:    "Den genannten Grund beheben. Ändert ein Update Firewall oder SSH, im Terminal „sudo familienwoelkchen update“ ausführen und die SSH-Bestätigung aus einer zweiten Verbindung geben.",
+		Abhilfe:    "Den genannten Grund beheben. Ändert ein Update Firewall oder SSH, im Terminal „sudo familienwoelkchen update --netz-bestaetigen“ ausführen und die SSH-Bestätigung aus einer zweiten Verbindung geben.",
 	},
 	"U1_UPDATE_FEHLGESCHLAGEN": {
 		Schwere: Problem, Komponenten: []string{"system"}, Params: UpdateGrund, Art: "update",

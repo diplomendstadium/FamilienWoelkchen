@@ -47,6 +47,10 @@ type Inputs struct {
 	// SSHKonten ersetzt die Konten der Schlüsselprüfung (root und SUDO_USER),
 	// etwa im Selbsttest, der ohne aufrufende Person läuft.
 	SSHKonten []string
+	// EigeneMail: Postfix und Dovecot dieser Installation laufen schon
+	// (Wiederholung oder Update nach dem Schritt „Mailserver“); ihre Ports
+	// gelten nicht als fremd belegt.
+	EigeneMail bool
 }
 
 // Facts sind die sicher ermittelten Werte für die Installation.

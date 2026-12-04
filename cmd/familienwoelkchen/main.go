@@ -82,7 +82,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	case "selbsttest":
 		return selbsttestCmd(stdout, stderr)
 	case "update":
-		return updateCmd(stdout, stderr)
+		return updateCmd(args[1:], stdout, stderr)
 	case "restore":
 		return restoreCmd(args[1:], stdout, stderr)
 	case "diagnose":
@@ -91,6 +91,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return vpnDienstCmd(stderr)
 	case "dns-filter":
 		return dnsFilterCmd(stderr)
+	case "mail-dienst":
+		return mailDienstCmd(stderr)
+	case "mail-zertifikat":
+		return mailZertifikatCmd(stdout, stderr)
 	default:
 		usage(stderr)
 		return 2
@@ -133,6 +137,7 @@ func installCmd(args []string, stdout, stderr io.Writer) int {
 	frist := fs.Int("ssh-bestaetigungsfrist", 9, "Minuten für die Bestätigung einer Firewall-/SSH-Änderung (2 bis 30)")
 	fs.StringVar(&o.FingerprintOK, "fingerprint-bestaetigt", "", "Fingerprint des Vertrauensankers nach eigenem Abgleich (nur mit --nicht-interaktiv)")
 	fs.BoolVar(&o.Update, "aktualisieren", false, "höhere geprüfte Freigabe aus --release-dir übernehmen (Updateweg; dieselben Prüfungen)")
+	fs.BoolVar(&o.NetzBestaetigen, "netz-bestaetigen", false, "mit --aktualisieren: Firewall-/SSH-Änderung zulassen und aus einer zweiten SSH-Sitzung bestätigen")
 	fs.IntVar(&o.NextcloudGB, "nextcloud-gb", 0, "Größe des Nextcloud-Volumes in GB (ohne Angabe: Rückfrage mit Empfehlung)")
 	fs.IntVar(&o.ZugangsdatenFD, "zugangsdaten-fd", 0, "Dateideskriptor für die einmalige Ausgabe der Initialpasswörter ohne Terminal (etwa 3 mit 3>datei)")
 	var laborFile string

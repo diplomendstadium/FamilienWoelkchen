@@ -75,6 +75,11 @@ func dienstVon(ident string) string {
 		return "etherpad"
 	case "tor":
 		return "tor"
+	case "dovecot":
+		return "mail"
+	}
+	if strings.HasPrefix(ident, "postfix/") || ident == "postfix" {
+		return "mail"
 	}
 	return "system"
 }
