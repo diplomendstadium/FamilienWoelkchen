@@ -39,8 +39,38 @@ Testbuild einmal auf dem Testserver installiert: der erste Lauf auf einem echten
 | P6 Betrieb | Sicherungs- und Wiederherstellungsadapter, Plattenstufen, Selbsttest, Updateadapter, Lückenabgleich | 16, 17, 19 |
 | P7 Abnahme auf dem Testserver | Hetzner-Testserver, Posteo als Gegenstelle, Thunderbird ESR, keine Spoof-/Relay-Wege, 90-Tage-Ablauf, gemischte Empfänger, Kontingent-/Queue-/TLS-Fehler | 22.2, 23 |
 
+## Befunde auf dem Testserver
+
+Erster Lauf auf einem echten vServer (Hetzner Cloud, Debian 13.8, 2 vCPU, 3,7 GiB nutzbar,
+38 GB): Testbuild v0.1 mit dem Stand von S7, nur Vorprüfung (keine Änderungen). Bestanden:
+System, Kernel, KVM, WireGuard, nftables, cgroups v2, Sandboxen, Ressourcen, Werkzeuge,
+Freigabeprüfung, SSH-Schlüssel, Ports, IPv4 und IPv6, DNSSEC-validierender Resolver,
+NTS-Zeit (Abweichung 0,000 s), CAA, Port 25 ausgehend über IPv4. Ein absichtlich noch
+fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`).
+
+- **B-S8-1 Port 25 ausgehend über IPv6 nicht nachweisbar.** SPEC.md 9.2 verlangt je
+  verwendeter IP-Familie die Begrüßung von mindestens zwei der Prüfziele Posteo, GMX und
+  mailbox.org. Nur mailbox.org hat Mailserver mit IPv6-Adresse; Posteo und GMX haben keine.
+  Mit IPv6 ist die Regel daher nie erfüllbar, und Mail bliebe nach 15.1 dauerhaft inaktiv.
+  Die Hilfe nennt zudem eine Anbietersperre als Ursache, obwohl die Ziele kein IPv6 haben.
+  Siehe V-S8-1.
+
+## Vorschläge (brauchen Zustimmung)
+
+- **V-S8-1 Port-25-Nachweis bei IPv6 (SPEC.md 9.2, 15.1, 15.5).**
+  **A** Ausgehender Versand bevorzugt IPv4 (Postfix `smtp_address_preference = ipv4`; IPv6
+  nur, wenn ein Ziel kein IPv4 hat). Zwingend ist dann der Nachweis über IPv4 mit zwei
+  Prüfzielen; das Ergebnis über IPv6 wird nur angezeigt und hält Mail nicht an. Eingehend
+  bleiben IPv4 und IPv6 aktiv. Bewährte Praxis, weil große Empfänger an IPv6-Absender
+  strengere Anforderungen stellen.
+  **B** Weitere Prüfziele mit IPv6 aufnehmen, damit zwei unabhängige Ziele je Familie
+  bestehen; dafür ist ein zusätzlicher Außenkontakt nach SPEC.md 8.3 festzulegen.
+  **C** Über IPv6 genügt ein Prüfziel, sofern höchstens eines der Ziele IPv6 hat.
+  **Empfehlung: A.** In jedem Fall unterscheidet die Hilfe „Ziel ohne IPv6“ von „Verbindung
+  gescheitert“.
+
 ## Offene Punkte
 
-1. Herausgeber: Server frisch mit Debian 13 aufsetzen, Reverse-DNS, Netcup-Zone und
-   DNS Phase 1, Host-Fingerprint und Port-25-Probe zurückmelden, temporären Schlüssel
-   hinterlegen ([server-und-dns.md](server-und-dns.md), Abschnitte 2 bis 6).
+1. Herausgeber: A- und AAAA-Eintrag für `admin.` ergänzen; danach installiert der Agent
+   den Testbuild mit dem Stand von S7.
+2. Herausgeber: Entscheidung zu V-S8-1.
