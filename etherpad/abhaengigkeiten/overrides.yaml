@@ -1,0 +1,26 @@
+# Eigene npm-Overrides für das Etherpad-Bündel (Begründung je Paket:
+# docs/s8/etherpad-npm-luecken.md).
+#
+# tools/release setzt diese Zeilen an den Anfang des Blocks `overrides:` in
+# Etherpads pnpm-workspace.yaml; Etherpads eigene Einträge für dieselben Pakete
+# entfallen. pnpm-lock.patch ist die dazu passende Änderung an pnpm-lock.yaml
+# und wird nach jeder Änderung hier oder am Pin mit
+# `tools/release etherpad-lockfile` erneuert. Format wie bei pnpm:
+# `  paket@bereich: 'version'` (zwei Leerzeichen, Version in einfachen
+# Anführungszeichen).
+#
+# Regel: anheben, wenn die behobene Version in der Hauptversion liegt, die der
+# Verwender verlangt (oder die Etherpad schon erzwingt); über eine Hauptversion
+# nur, wenn das Paket zur Laufzeit geladen wird und ein Funktionstest besteht.
+  body-parser@>=2.0.0 <2.4.0: '^2.4.0'
+  cross-spawn@>=7.0.0 <7.1.2: '^7.1.2'
+  engine.io@>=6.0.0 <6.6.13: '^6.6.13'
+  fast-uri@>=3.0.0 <3.1.9: '^3.1.9'
+  ip-address@<10.7.7: '^10.7.7'
+  nanoid@>=3.0.0 <3.3.20: '^3.3.20'
+  qs@>=6.7.0 <6.17.1: '^6.17.1'
+  seroval@>=1.0.0 <1.8.5: '^1.8.5'
+  socket.io-parser@>=4.0.0 <4.2.7: '^4.2.7'
+  tar@<8.1.2: '^8.1.2'
+  undici@>=7.0.0 <7.30.3: '^7.30.3'
+  ws@>=8.0.0 <8.23.1: '^8.23.1'

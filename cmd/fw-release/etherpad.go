@@ -120,52 +120,274 @@ func run2(dir string, env []string, name string, args ...string) error {
 	return nil
 }
 
-func baueEtherpad(repo string, pin etherpadPin, out string, stdout io.Writer) (string, etherpad.Info, error) {
-	var info etherpad.Info
+// etherpadHolen klont den festgelegten Tag nach work/etherpad, prüft Commit,
+// Node.js- und pnpm-Version und liefert den Commitzeitpunkt (für mtimes).
+func etherpadHolen(work string, pin etherpadPin, stdout io.Writer) (string, int64, error) {
 	nodeV, err := exec.Command("node", "--version").Output()
 	if err != nil {
-		return "", info, errors.New("node fehlt (Node.js " + pin.NodeMajor + " wird für den Bündelbau gebraucht)")
+		return "", 0, errors.New("node fehlt (Node.js " + pin.NodeMajor + " wird für den Bündelbau gebraucht)")
 	}
 	if !strings.HasPrefix(strings.TrimSpace(string(nodeV)), "v"+pin.NodeMajor+".") {
-		return "", info, fmt.Errorf("Node.js %s gefunden, %s erwartet", strings.TrimSpace(string(nodeV)), pin.NodeMajor)
+		return "", 0, fmt.Errorf("Node.js %s gefunden, %s erwartet", strings.TrimSpace(string(nodeV)), pin.NodeMajor)
+	}
+	src := filepath.Join(work, "etherpad")
+	fmt.Fprintf(stdout, "Etherpad %s aus %s holen …\n", pin.Tag, pin.Repository)
+	if err := run2(work, nil, "git", "-c", "advice.detachedHead=false", "clone", "-q", "--depth", "1", "--branch", pin.Tag, pin.Repository, src); err != nil {
+		return "", 0, err
+	}
+	head, err := git(src, "rev-parse", "HEAD^{commit}")
+	if err != nil {
+		return "", 0, err
+	}
+	if strings.TrimSpace(head) != pin.Commit {
+		return "", 0, fmt.Errorf("Tag %s zeigt auf %s, festgelegt ist %s", pin.Tag, strings.TrimSpace(head), pin.Commit)
+	}
+	ct, err := git(src, "show", "-s", "--format=%ct", "HEAD")
+	if err != nil {
+		return "", 0, err
+	}
+	sec, err := strconv.ParseInt(strings.TrimSpace(ct), 10, 64)
+	if err != nil {
+		return "", 0, err
+	}
+	var pkg struct {
+		PackageManager string `json:"packageManager"`
+	}
+	if err := decodeLoose(filepath.Join(src, "package.json"), &pkg); err != nil {
+		return "", 0, err
+	}
+	if pkg.PackageManager != "pnpm@"+pin.PNPM {
+		return "", 0, fmt.Errorf("Etherpad verlangt %s, festgelegt ist pnpm@%s", pkg.PackageManager, pin.PNPM)
+	}
+	return src, sec, nil
+}
+
+func pnpmEnv(work string) []string {
+	return []string{"CI=true", "npm_config_store_dir=" + filepath.Join(work, "store"), "npm_config_cache=" + filepath.Join(work, "npm-cache"),
+		"npm_config_update_notifier=false", "COREPACK_ENABLE_STRICT=0"}
+}
+
+// Eigene npm-Overrides (docs/s8/etherpad-npm-luecken.md): overrides.yaml hebt
+// verwundbare transitive Pakete an, pnpm-lock.patch ist die dazu passende
+// Änderung an Etherpads pnpm-lock.yaml. pnpm prüft bei --frozen-lockfile, dass
+// Overrides und Lockfile zusammenpassen.
+const (
+	abhVerzeichnis = "etherpad/abhaengigkeiten"
+	abhOverrides   = abhVerzeichnis + "/overrides.yaml"
+	abhPatch       = abhVerzeichnis + "/pnpm-lock.patch"
+)
+
+// overrideZeile ist ein Eintrag im Block overrides: von pnpm-workspace.yaml,
+// z. B. `  qs@>=6.7.0 <6.17.1: '^6.17.1'` oder `  '@babel/core@<7.29.6': '>=7.29.6'`.
+var overrideZeile = regexp.MustCompile(`^  ('?)((?:@[a-z0-9._-]+/)?[a-z0-9._-]+)(@[^:']+)?('?): '([^']+)'$`)
+
+// overridePaket liefert den Paketnamen eines Overrides-Eintrags.
+func overridePaket(zeile string) (string, bool) {
+	m := overrideZeile.FindStringSubmatch(zeile)
+	if m == nil || m[1] != m[4] {
+		return "", false
+	}
+	return m[2], true
+}
+
+// overridesEinsetzen setzt die eigenen Einträge an den Anfang des Blocks
+// overrides: in Etherpads pnpm-workspace.yaml. Einträge von Etherpad für ein
+// Paket, das wir selbst festlegen, entfallen, damit sich keine Bereiche
+// überschneiden.
+func overridesEinsetzen(workspace, eigene []byte) ([]byte, error) {
+	var neu []string
+	pakete := map[string]bool{}
+	for i, z := range strings.Split(strings.TrimRight(string(eigene), "\n"), "\n") {
+		t := strings.TrimSpace(z)
+		if t == "" || strings.HasPrefix(t, "#") {
+			continue
+		}
+		p, ok := overridePaket(z)
+		if !ok {
+			return nil, fmt.Errorf("%s Zeile %d: kein Override-Eintrag der Form `  paket@bereich: 'version'`", abhOverrides, i+1)
+		}
+		if pakete[p] {
+			return nil, fmt.Errorf("%s: %s mehrfach festgelegt", abhOverrides, p)
+		}
+		pakete[p] = true
+		neu = append(neu, z)
+	}
+	if len(neu) == 0 {
+		return nil, fmt.Errorf("%s enthält keine Overrides", abhOverrides)
+	}
+	zeilen := strings.Split(string(workspace), "\n")
+	start := -1
+	for i, z := range zeilen {
+		if z == "overrides:" {
+			if start >= 0 {
+				return nil, errors.New("pnpm-workspace.yaml: Block overrides: mehrfach")
+			}
+			start = i
+		}
+	}
+	if start < 0 {
+		return nil, errors.New("pnpm-workspace.yaml: kein Block overrides:")
+	}
+	out := append([]string{}, zeilen[:start+1]...)
+	out = append(out, "  # FamilienWoelkchen: "+abhOverrides)
+	out = append(out, neu...)
+	i := start + 1
+	for ; i < len(zeilen) && strings.HasPrefix(zeilen[i], "  "); i++ {
+		if strings.HasPrefix(strings.TrimSpace(zeilen[i]), "#") {
+			out = append(out, zeilen[i])
+			continue
+		}
+		p, ok := overridePaket(zeilen[i])
+		if !ok {
+			return nil, fmt.Errorf("pnpm-workspace.yaml: unbekannte Override-Zeile %q", zeilen[i])
+		}
+		if !pakete[p] {
+			out = append(out, zeilen[i])
+		}
+	}
+	out = append(out, zeilen[i:]...)
+	return []byte(strings.Join(out, "\n")), nil
+}
+
+// lockPatchPruefen stellt sicher, dass der Patch nur pnpm-lock.yaml ändert.
+func lockPatchPruefen(patch []byte) error {
+	n := 0
+	for _, z := range strings.Split(string(patch), "\n") {
+		if strings.HasPrefix(z, "diff ") || strings.HasPrefix(z, "--- ") || strings.HasPrefix(z, "+++ ") {
+			if z != "diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml" && z != "--- a/pnpm-lock.yaml" && z != "+++ b/pnpm-lock.yaml" {
+				return fmt.Errorf("%s ändert mehr als pnpm-lock.yaml (%q)", abhPatch, z)
+			}
+			if strings.HasPrefix(z, "diff ") {
+				n++
+			}
+		}
+	}
+	if n != 1 {
+		return fmt.Errorf("%s: genau eine Änderung an pnpm-lock.yaml erwartet", abhPatch)
+	}
+	return nil
+}
+
+// abhaengigkeitenAnwenden setzt die eigenen Overrides in den Etherpad-Baum ein
+// und wendet, falls mitPatch, den Lockfile-Patch an.
+func abhaengigkeitenAnwenden(src string, overrides, patch []byte, mitPatch bool) error {
+	wp := filepath.Join(src, "pnpm-workspace.yaml")
+	ws, err := os.ReadFile(wp)
+	if err != nil {
+		return err
+	}
+	ws, err = overridesEinsetzen(ws, overrides)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(wp, ws, 0o644); err != nil {
+		return err
+	}
+	if !mitPatch {
+		return nil
+	}
+	if err := lockPatchPruefen(patch); err != nil {
+		return err
+	}
+	pp := filepath.Join(filepath.Dir(src), "pnpm-lock.patch")
+	if err := os.WriteFile(pp, patch, 0o644); err != nil {
+		return err
+	}
+	if err := run2(src, nil, "git", "apply", "--whitespace=nowarn", pp); err != nil {
+		return fmt.Errorf("%s passt nicht zum Etherpad-Pin; mit tools/release etherpad-lockfile erneuern: %w", abhPatch, err)
+	}
+	return nil
+}
+
+// cmdEtherpadLockfile erneuert etherpad/abhaengigkeiten/pnpm-lock.patch aus
+// overrides.yaml im Arbeitsbaum (Netz zu GitHub und npm). Das Ergebnis ist zu
+// prüfen und zu committen; danach das Bündel mit --pin-aktualisieren neu bauen.
+func cmdEtherpadLockfile(args []string, stdout, stderr io.Writer) error {
+	fs := flag.NewFlagSet("etherpad-lockfile", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
+		fmt.Fprintln(stderr, "etherpad-lockfile erwartet keine Argumente")
+		return errUsage
+	}
+	repo, err := git(".", "rev-parse", "--show-toplevel")
+	if err != nil {
+		return err
+	}
+	repo = strings.TrimSpace(repo)
+	var pin etherpadPin
+	if err := decodeFile(filepath.Join(repo, "release", "etherpad.json"), &pin); err != nil {
+		return err
+	}
+	if err := pin.validate(); err != nil {
+		return err
+	}
+	overrides, err := os.ReadFile(filepath.Join(repo, abhOverrides))
+	if err != nil {
+		return err
+	}
+	work, err := os.MkdirTemp("", "fw-etherpad-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(work)
+	src, _, err := etherpadHolen(work, pin, stdout)
+	if err != nil {
+		return err
+	}
+	if err := abhaengigkeitenAnwenden(src, overrides, nil, false); err != nil {
+		return err
+	}
+	fmt.Fprintln(stdout, "pnpm-lock.yaml mit den eigenen Overrides auflösen …")
+	if err := run2(src, pnpmEnv(work), "npx", "-y", "pnpm@"+pin.PNPM, "install", "--recursive", "--lockfile-only"); err != nil {
+		return err
+	}
+	patch, err := gitBytes(src, "diff", "--no-color", "--no-ext-diff", "--", "pnpm-lock.yaml")
+	if err != nil {
+		return err
+	}
+	if err := lockPatchPruefen(patch); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(repo, abhPatch), patch, 0o644); err != nil {
+		return err
+	}
+	// Übersicht der geänderten Paketversionen für die Prüfung.
+	for _, z := range strings.Split(string(patch), "\n") {
+		if lockPaketZeile.MatchString(z) {
+			fmt.Fprintln(stdout, z)
+		}
+	}
+	fmt.Fprintf(stdout, "%s geschrieben; prüfen, committen und das Bündel mit --pin-aktualisieren neu bauen.\n", abhPatch)
+	return nil
+}
+
+// lockPaketZeile erkennt geänderte Paketschlüssel im Abschnitt packages: der Lockfile.
+var lockPaketZeile = regexp.MustCompile(`^[-+]  '?(@[a-z0-9._-]+/)?[a-z0-9._-]+@[0-9][^:(']*'?:$`)
+
+func baueEtherpad(repo string, pin etherpadPin, out string, stdout io.Writer) (string, etherpad.Info, error) {
+	var info etherpad.Info
+	overrides, err := gitBytes(repo, "show", "HEAD:"+abhOverrides)
+	if err != nil {
+		return "", info, err
+	}
+	patch, err := gitBytes(repo, "show", "HEAD:"+abhPatch)
+	if err != nil {
+		return "", info, err
 	}
 	work, err := os.MkdirTemp("", "fw-etherpad-")
 	if err != nil {
 		return "", info, err
 	}
 	defer os.RemoveAll(work)
-	src := filepath.Join(work, "etherpad")
-	fmt.Fprintf(stdout, "Etherpad %s aus %s holen …\n", pin.Tag, pin.Repository)
-	if err := run2(work, nil, "git", "-c", "advice.detachedHead=false", "clone", "-q", "--depth", "1", "--branch", pin.Tag, pin.Repository, src); err != nil {
-		return "", info, err
-	}
-	head, err := git(src, "rev-parse", "HEAD^{commit}")
+	src, sec, err := etherpadHolen(work, pin, stdout)
 	if err != nil {
 		return "", info, err
 	}
-	if strings.TrimSpace(head) != pin.Commit {
-		return "", info, fmt.Errorf("Tag %s zeigt auf %s, festgelegt ist %s", pin.Tag, strings.TrimSpace(head), pin.Commit)
-	}
-	ct, err := git(src, "show", "-s", "--format=%ct", "HEAD")
-	if err != nil {
+	if err := abhaengigkeitenAnwenden(src, overrides, patch, true); err != nil {
 		return "", info, err
 	}
-	sec, err := strconv.ParseInt(strings.TrimSpace(ct), 10, 64)
-	if err != nil {
-		return "", info, err
-	}
-	var pkg struct {
-		PackageManager string `json:"packageManager"`
-	}
-	if err := decodeLoose(filepath.Join(src, "package.json"), &pkg); err != nil {
-		return "", info, err
-	}
-	if pkg.PackageManager != "pnpm@"+pin.PNPM {
-		return "", info, fmt.Errorf("Etherpad verlangt %s, festgelegt ist pnpm@%s", pkg.PackageManager, pin.PNPM)
-	}
-	fmt.Fprintln(stdout, "Produktionsabhängigkeiten nach pnpm-lock.yaml installieren …")
-	env := []string{"CI=true", "npm_config_store_dir=" + filepath.Join(work, "store"), "npm_config_cache=" + filepath.Join(work, "npm-cache"),
-		"npm_config_update_notifier=false", "COREPACK_ENABLE_STRICT=0"}
+	fmt.Fprintln(stdout, "Produktionsabhängigkeiten nach pnpm-lock.yaml (mit eigenen Overrides) installieren …")
+	env := pnpmEnv(work)
 	if err := run2(src, env, "npx", "-y", "pnpm@"+pin.PNPM, "install", "--recursive", "--prod", "--frozen-lockfile"); err != nil {
 		return "", info, err
 	}

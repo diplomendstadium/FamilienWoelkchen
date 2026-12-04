@@ -32,6 +32,7 @@ type command struct {
 
 var commands = []command{
 	{"etherpad", cmdEtherpad, "reproduzierbares Etherpad-Bündel bauen und gegen release/etherpad.json prüfen"},
+	{"etherpad-lockfile", cmdEtherpadLockfile, "Lockfile-Patch zu etherpad/abhaengigkeiten/overrides.yaml erneuern"},
 	{"prepare", cmdPrepare, "Freigabedateien ohne Signatur erzeugen"},
 	{"verify", cmdVerify, "signierte Freigabe lokal vollständig prüfen"},
 	{"verify-published", cmdVerifyPublished, "veröffentlichte Dateien gegen die lokal geprüften Bytes prüfen"},
