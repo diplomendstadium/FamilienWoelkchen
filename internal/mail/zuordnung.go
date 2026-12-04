@@ -178,18 +178,34 @@ func (s *Store) AliasAutomatisch(ctx context.Context, domain, lokal, herkunft st
 	if _, err := s.AliasAdresse(ctx, lokal, domain); err == nil {
 		return nil
 	}
-	if s.NeueAliaseHeute(ctx, d.ID) >= MaxNeueAliaseJeTag {
+	if s.AliasGrenzeErreicht(ctx, d.ID) {
 		return ErrAliasTagesgrenze
 	}
 	_, err = s.AliasAnlegen(ctx, d.ID, lokal, herkunft)
-	if err == ErrAliasVorhanden {
+	switch err {
+	case ErrAliasVorhanden:
 		return nil
+	case ErrAliasGrenze:
+		return ErrAliasTagesgrenze
 	}
 	return err
 }
 
+// AliasGrenzeErreicht meldet, ob für die Domain kein neuer Alias mehr
+// entstehen darf: 20 neue heute oder 1.000 insgesamt (SPEC.md 15.4).
+func (s *Store) AliasGrenzeErreicht(ctx context.Context, domainID int64) bool {
+	if s.NeueAliaseHeute(ctx, domainID) >= MaxNeueAliaseJeTag {
+		return true
+	}
+	var n int
+	if err := s.DB.QueryRowContext(ctx, `SELECT count(*) FROM alias WHERE domain_id = ?`, domainID).Scan(&n); err != nil {
+		return true
+	}
+	return n >= MaxAliaseJeDomain
+}
+
 // ErrAliasTagesgrenze: 20 neue Aliase je Domain und Tag erreicht.
-var ErrAliasTagesgrenze = fachFehler{"Heute sind für diese Domain schon 20 neue Aliase entstanden; weitere erst morgen."}
+var ErrAliasTagesgrenze = fachFehler{"Für diese Domain entstehen gerade keine neuen Aliase (20 je Tag, 1.000 insgesamt)."}
 
 // Zaehlen erhöht einen Summenzähler (SPEC.md 15.6: dauerhaft nur Summen).
 func (s *Store) Zaehlen(ctx context.Context, name string) {
@@ -212,4 +228,39 @@ func (s *Store) Zaehler(ctx context.Context) map[string]int64 {
 		}
 	}
 	return out
+}
+
+// ZustellungenBuchen addiert Zustellungen aus der Protokollauswertung zu den
+// Summen bekannter Aliase (SPEC.md 15.4). Unbekannte Adressen (fremde
+// Absender, interne Adressen, Prüfadresse) werden ohne Spur verworfen.
+func (s *Store) ZustellungenBuchen(ctx context.Context, ein, aus map[string]int64) (int, error) {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	jetzt := s.jetzt()
+	n := 0
+	for _, x := range []struct {
+		m map[string]int64
+		q string
+	}{
+		{ein, `UPDATE alias SET received_count = received_count + ?, last_incoming = ? WHERE localpart = ? AND domain_id = (SELECT id FROM domain WHERE name = ?)`},
+		{aus, `UPDATE alias SET sent_count = sent_count + ?, last_outgoing = ? WHERE localpart = ? AND domain_id = (SELECT id FROM domain WHERE name = ?)`},
+	} {
+		for a, k := range x.m {
+			l, d, ok := strings.Cut(strings.ToLower(a), "@")
+			if !ok || k <= 0 || k > 1_000_000 {
+				continue
+			}
+			res, err := tx.ExecContext(ctx, x.q, k, jetzt, l, d)
+			if err != nil {
+				return 0, err
+			}
+			if r, _ := res.RowsAffected(); r > 0 {
+				n++
+			}
+		}
+	}
+	return n, tx.Commit()
 }

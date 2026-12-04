@@ -9,6 +9,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/lokalrpc"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
 	"io"
 	"net"
 	"os"
@@ -475,6 +477,13 @@ func protokollCmd(stderr io.Writer) int {
 		return 1
 	}
 	d := &protokoll.Dienst{Broker: brokerOp}
+	if _, err := os.Stat(mail.KonfigPfad); err == nil {
+		// Mailserver eingerichtet: Zustellsummen an den Maildienst (SPEC.md 15.4).
+		d.Zaehler = &protokoll.Zustellzaehler{}
+		go d.Zaehler.Weitergeben(ctx, protokoll.MeldeIntervall, func(c context.Context, s protokoll.Summen) error {
+			return lokalrpc.Aufruf(c, mail.Socket, "zustellungen", s, nil)
+		})
+	}
 	go d.BedieneDiagnose(ctx, ln)
 	if err := d.EmpfangeSyslog(ctx, uc); err != nil {
 		fmt.Fprintln(stderr, err)

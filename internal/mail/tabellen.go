@@ -5,6 +5,7 @@ import (
 	"crypto"
 	"strings"
 	"sync/atomic"
+	"time"
 )
 
 // Postfix-Tabellen des Maildienstes (SPEC.md 15.1, 15.2). Sie werden aus
@@ -61,6 +62,11 @@ type Sicht struct {
 	Aliase      map[string]AliasSicht // lokalteil@domain
 	Postfaecher map[string]PostfachSicht
 	DKIM        map[string]DKIMSicht
+	// Pruefadresse ist die gültige Adresse für den eingehenden
+	// Port-25-Nachweis (leer ohne), gültig bis PruefBis.
+	Pruefadresse string
+	PruefBis     int64
+	Jetzt        func() time.Time
 	// Port25 ist der Nachweis in beide Richtungen (P4); ohne ihn werden
 	// eingehende Mails an Aliase vorübergehend abgelehnt.
 	Port25 bool
@@ -70,7 +76,8 @@ type Sicht struct {
 func (s *Store) SichtLaden(ctx context.Context) (*Sicht, error) {
 	v := &Sicht{Intern: s.Intern(), Sammel: s.SammelLogin(), Domains: map[string]DomainSicht{},
 		Aliase: map[string]AliasSicht{}, Postfaecher: map[string]PostfachSicht{}, DKIM: map[string]DKIMSicht{},
-		Port25: s.Einstellung(ctx, EinstellungPort25, "") == "ja"}
+		Port25: s.Einstellung(ctx, EinstellungPort25, "") == "ja", Jetzt: s.Now}
+	v.Pruefadresse, v.PruefBis = s.pruefadresse(ctx)
 	ds, err := s.Domains(ctx)
 	if err != nil {
 		return nil, err
@@ -146,6 +153,10 @@ func (v *Sicht) Alias(k string) Antwort {
 	if !ok {
 		return NichtGefunden()
 	}
+	if v.PruefGueltig(lokal + "@" + domain) {
+		// Inhalt wird verworfen; gespeichert wird nur das Ergebnis.
+		return Gefunden(VerworfenAdresse)
+	}
 	d, ok := v.Domains[domain]
 	if !ok {
 		// mail.HAUPTDOMAIN ist keine Aliasdomain; das Sammelpostfach steht
@@ -190,6 +201,18 @@ const (
 	antwortIntern     = "550 5.1.1 Interne Adresse"
 )
 
+// PruefGueltig meldet, ob a die noch gültige Prüfadresse ist.
+func (v *Sicht) PruefGueltig(a string) bool {
+	if v.Pruefadresse == "" || a != v.Pruefadresse {
+		return false
+	}
+	jetzt := time.Now
+	if v.Jetzt != nil {
+		jetzt = v.Jetzt
+	}
+	return jetzt().Unix() < v.PruefBis
+}
+
 // Extern beantwortet check_recipient_access auf Port 25. „DUNNO“ beendet
 // die Suche nach Teilschlüsseln; die übrigen Prüfungen (reject_unlisted_
 // recipient) entscheiden dann.
@@ -199,7 +222,10 @@ func (v *Sicht) Extern(k string) Antwort {
 		return NichtGefunden()
 	}
 	if domain == v.Intern {
-		// P4: Prüfadresse für den eingehenden Nachweis.
+		// Von außen nur die gültige Prüfadresse (SPEC.md 15.1).
+		if v.PruefGueltig(lokal + "@" + domain) {
+			return Gefunden("DUNNO")
+		}
 		return Gefunden(antwortIntern)
 	}
 	d, ok := v.Domains[domain]

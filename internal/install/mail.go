@@ -102,6 +102,7 @@ func (in *installer) mailDaten() (map[string]any, error) {
 		"PostfachDir": mail.PostfachDir, "PostfachDatei": mail.PostfachDatei, "ZugangDatei": mail.ZugangDatei,
 		"Maps": "proxy:socketmap:unix:" + mail.MapSocket, "Verworfen": mail.VerworfenDomain,
 		"MilterEin": mail.MilterEinChroot, "MilterAus": mail.MilterAusChroot,
+		"LMTPMaild": mail.LMTPSocket, "MaildKonto": mail.Konto,
 	}, nil
 }
 
@@ -185,6 +186,8 @@ func (in *installer) stepMail(ctx context.Context) error {
 		{"/etc/systemd/system/familienwoelkchen-mail-zertifikat.service", "mail-zertifikat.service", false},
 		{"/etc/systemd/system/familienwoelkchen-mail-zertifikat.timer", "mail-zertifikat.timer", false},
 		{"/etc/systemd/system/familienwoelkchen-verwaltung@mail.service.d/familienwoelkchen-mail.conf", "verwaltung-mail.conf", false},
+		{"/etc/systemd/system/familienwoelkchen-protokoll.service.d/familienwoelkchen-mail.conf", "protokoll-mail.conf", false},
+		{"/etc/systemd/system/familienwoelkchen-broker.service.d/familienwoelkchen-mail.conf", "broker-mail.conf", false},
 	} {
 		b := file(f.vorlage)
 		if f.tmpl {
@@ -230,7 +233,18 @@ func (in *installer) stepMail(ctx context.Context) error {
 	}
 	if geaendert {
 		// Die Mailoberfläche erhält die Gruppe fw-maild erst mit einem Neustart.
-		sysx.Run(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"try-restart", "familienwoelkchen-verwaltung@mail.service"}, Timeout: 30 * time.Second})
+		sysx.Run(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"try-restart", "familienwoelkchen-verwaltung@mail.service", "familienwoelkchen-protokoll.service"}, Timeout: 30 * time.Second})
+		// Der Broker stellt Benachrichtigungen über den Maildienst zu und
+		// braucht dafür die Gruppe fw-maild.
+		if err := in.run(ctx, "systemctl", "try-restart", "familienwoelkchen-broker.service"); err != nil {
+			return err
+		}
+		if err := waitFor(ctx, 20*time.Second, func() bool {
+			_, err := os.Stat("/run/familienwoelkchen/broker.sock")
+			return err == nil
+		}, in.disp.Heartbeat); err != nil {
+			return err
+		}
 	}
 	return nil
 }

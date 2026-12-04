@@ -77,3 +77,32 @@ func SubmissionBeenden(procDir string) int {
 	}
 	return n
 }
+
+// Warteschlangenverzeichnisse unter /var/spool/postfix mit Mailinhalten.
+var warteschlangeDirs = []string{"maildrop", "incoming", "active", "deferred", "hold", "corrupt"}
+
+// MesseWarteschlange summiert die Dateigrößen der Postfix-Warteschlange
+// (läuft als postfix; SPEC.md 15.4: Budget 512 MiB).
+func MesseWarteschlange(spool string) (int64, error) {
+	var n int64
+	for _, d := range warteschlangeDirs {
+		err := filepath.WalkDir(filepath.Join(spool, d), func(_ string, e fs.DirEntry, err error) error {
+			if err != nil {
+				if errors.Is(err, fs.ErrNotExist) {
+					return nil
+				}
+				return err
+			}
+			if e.Type().IsRegular() {
+				if info, err := e.Info(); err == nil {
+					n += info.Size()
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			return n, err
+		}
+	}
+	return n, nil
+}

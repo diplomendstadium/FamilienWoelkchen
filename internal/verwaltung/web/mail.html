@@ -1,10 +1,29 @@
 {{define "inhalt"}}<h1>Mail</h1>
 {{with .Daten}}{{if .Fehler}}<p class="meldung warnung">{{.Fehler}}</p>{{else}}
 {{if .U.PlatteD4}}<p class="meldung warnung">Die Festplatte ist fast voll: Bis Platz frei ist, lassen sich keine Domains, Aliase oder Postfächer anlegen. Bestehende Postfächer empfangen weiter, solange ihr Kontingent reicht.</p>{{end}}
-{{if not .U.Port25}}<div class="karte hinweis-karte" role="region" aria-label="Port 25">
-<h2>Port 25 noch nicht nachgewiesen</h2>
-<p>Bis der Server nachweislich Mails auf Port 25 senden und empfangen kann, lehnt er eingehende Mails an deine Domains vorübergehend ab (Absender versuchen es später erneut) und versendet nichts nach außen. Abruf per IMAP funktioniert schon.</p>
-</div>{{end}}
+<div class="karte{{if not .U.Port25}} hinweis-karte{{end}}" role="region" aria-label="Port 25">
+{{if .U.Port25}}<h2>Port 25 nachgewiesen</h2>
+<p>Der Server kann Mails auf Port 25 senden und empfangen.</p>
+{{else}}<h2>Port 25 noch nicht nachgewiesen</h2>
+<p>Bis der Server nachweislich Mails auf Port 25 senden und empfangen kann, lehnt er eingehende Mails an deine Domains vorübergehend ab (Absender versuchen es später erneut) und versendet nichts nach außen. Abruf per IMAP und Benachrichtigungen ins Sammelpostfach funktionieren schon.</p>{{end}}
+{{with .P25}}<ul>
+<li><strong>Ausgehend:</strong> {{if .Aus}}<span class="zustand gut">nachgewiesen seit {{.AusSeit}}</span>{{else}}<span class="zustand warn">offen</span>{{end}}
+{{if .AusText}}<br><span class="leise klein">Letzte Prüfung {{.AusGeprueft}}: {{.AusText}}.</span>{{end}}
+{{if and .Aus .AusGescheitert}}<br><span class="zustand warn">Die letzte Prüfung ist gescheitert; der Nachweis bleibt bestehen. Ist Port 25 beim Anbieter wieder gesperrt worden?</span>{{end}}</li>
+<li><strong>Eingehend:</strong> {{if .Ein}}<span class="zustand gut">nachgewiesen seit {{.EinSeit}}</span>{{else}}<span class="zustand warn">offen</span>{{end}}</li>
+</ul>
+<form method="post" action="/port25" class="inline">
+<input type="hidden" name="csrf" value="{{$.CSRF}}">
+<button type="submit" name="aktion" value="pruefen">Ausgehend prüfen</button>
+<button type="submit" name="aktion" value="adresse">Eingehende Erreichbarkeit prüfen</button>
+</form>
+<p class="leise klein">Die ausgehende Prüfung baut nur Verbindungen zu den Mailservern von posteo.de, gmx.net und mailbox.org auf und versendet keine Mail. Über IPv4 müssen mindestens zwei antworten; IPv6 wird nur angezeigt.</p>
+{{if .Pruefadresse}}<div class="karte" role="status">
+<p>Schicke jetzt aus einem anderen Postfach (etwa bei deinem bisherigen Mailanbieter) eine beliebige Mail an:</p>
+<p><code class="umbruch">{{.Pruefadresse}}</code></p>
+<p class="leise klein">Gültig bis {{.PruefBis}} Uhr. Der Server nimmt nur diese Adresse an, verwirft den Inhalt sofort und merkt sich nur, dass die Mail ankam. Danach diese Seite neu laden.</p>
+</div>{{end}}{{end}}
+</div>
 <h2>Domains</h2>
 <table>
 <thead><tr><th scope="col">Domain</th><th scope="col">Status</th><th scope="col">Aliase</th><th scope="col">Angenommen / versendet</th></tr></thead>

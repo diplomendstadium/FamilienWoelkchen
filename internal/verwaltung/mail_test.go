@@ -169,6 +169,18 @@ func TestMailOberflaeche(t *testing.T) {
 		t.Errorf("entferntes Postfach: %d", w.Code)
 	}
 
+	// Port 25: Prüfadresse erscheint mit Gültigkeit; ausgehende Prüfung
+	// ohne erreichbare Ziele bleibt offen.
+	wantRedirect(t, c.post("/port25", "aktion", "adresse"), "/")
+	b = c.do("GET", "/", nil).Body.String()
+	if !regexp.MustCompile(`pruefung-[0-9a-f]{16}@mail\.familie\.test`).MatchString(b) || !strings.Contains(b, "Gültig bis") {
+		t.Errorf("Prüfadresse:\n%s", b)
+	}
+	wantRedirect(t, c.post("/port25", "aktion", "pruefen"), "/")
+	if b := c.do("GET", "/", nil).Body.String(); !strings.Contains(b, "Port 25 ausgehend ist nicht nachgewiesen") {
+		t.Errorf("ausgehende Prüfung:\n%s", b)
+	}
+
 	// Alias sperren und Sammelpostfach-Standardabsender.
 	wantRedirect(t, c.post("/domains/1", "aktion", "sperren", "alias", "1"), "/domains/1")
 	if b := c.do("GET", "/domains/1", nil).Body.String(); !strings.Contains(b, "gesperrt") || !strings.Contains(b, "Entsperren") {

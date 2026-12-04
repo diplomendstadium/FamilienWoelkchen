@@ -175,6 +175,36 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
   Umschlag- und From-Absender und gültiger DKIM-Signatur. `go-milter` meldet als
   Server Protokollversion 2; Postfix nimmt ChangeFrom trotzdem an (nachgewiesen).
   Selbsttest 0 Probleme.
+- **P4 Nachweise, Zähler, Grenzen: umgesetzt und auf dem Testserver nachgewiesen**
+  (Testbuilds v0.8 und v0.9), außer dem eingehenden Port-25-Nachweis, der eine Mail aus
+  einem fremden Postfach braucht (Aufgabe an den Herausgeber).
+  Port 25 ausgehend: Verbindungstests ohne Mailversand zu den MX von posteo.de, gmx.net
+  und mailbox.org im Maildienst, kurz nach dem Start, täglich und per Knopf; über IPv4
+  mindestens zwei Begrüßungen, IPv6 nur angezeigt. Eingehend: Knopf „Eingehende
+  Erreichbarkeit prüfen“ erzeugt eine zufällige, 30 Minuten gültige Prüfadresse unter
+  mail.HAUPTDOMAIN; nur sie nimmt mail.HAUPTDOMAIN von außen an, der Inhalt geht in den
+  Discard-Transport, der Empfangs-Milter hält nur das Ergebnis fest und nur für eine
+  öffentliche, fremde Gegenstelle (nicht vom Server selbst, nicht aus privaten Netzen);
+  die Adresse ist danach verbraucht. Ein einmal erbrachter Nachweis bleibt bestehen;
+  spätere gescheiterte Prüfungen erscheinen als Hinweis. Zählung: Die
+  Protokollauswertung verdichtet `status=sent` von `postfix/lmtp` (angenommen, Alias aus
+  `orig_to` bzw. `to`) und `postfix/lmtp`/`postfix/smtp` (versendet, einmal je
+  Nachricht über die Queue-ID aus `postfix/qmgr`) im RAM zu Summen je Adresse und
+  übergibt sie alle 30 Sekunden in Stücken unter 8 KiB an den Maildienst (Operation
+  `zustellungen`, nur `fw-protokoll`), der nur Summen bekannter Aliase speichert.
+  Benachrichtigungen: Der Broker stellt über den Maildienst (Operation
+  `benachrichtigung.zustellen`, nur root) per LMTP an einen eigenen Dovecot-Socket ins
+  Sammelpostfach zu, ohne Postfix und damit auch ohne Port-25-Nachweis; Absender
+  `benachrichtigung@mail.HAUPTDOMAIN`, `Auto-Submitted: auto-generated`. Grenzen: neue
+  Ereignisse `MAIL_ALIASGRENZE` (20 je Tag oder 1.000 insgesamt, beim RCPT bzw. MAIL
+  FROM), `MAIL_VERSANDGRENZE`, `MAIL_KONTINGENT` (stündlich, über 90 Prozent) und
+  `MAIL_WARTESCHLANGE` (alle 2 Minuten gemessen; ab 512 MiB lehnen beide Milter bei
+  MAIL FROM mit 452 ab). PTR-Hinweis stand schon in der DNS-Prüfung (P2).
+  Nachweis auf dem Server: ausgehend 3 von 3 Prüfzielen über IPv4; Prüfadresse von
+  Postfix angenommen und verworfen, lokale Mail an sie ohne Nachweis, andere interne
+  Adressen weiter 550; Benachrichtigung mit zwei offenen Ereignissen im
+  Sammelpostfach; Zählung aus echten Postfix-Zeilen (eigene Mail: 1 angenommen,
+  1 versendet).
 
 ## Vorschläge (brauchen Zustimmung)
 

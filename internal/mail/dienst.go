@@ -54,10 +54,16 @@ type Dienst struct {
 	Frei func() (int64, error)
 	// PlatteKritisch meldet D4: keine neuen Aliase, Postfächer oder Domains.
 	PlatteKritisch func() bool
-	Logf           func(format string, args ...any)
+	// Gruss ist der Verbindungstest des Port-25-Nachweises.
+	Gruss SMTPGruss
+	// LMTP ist Dovecots Socket für Benachrichtigungen (Tests ersetzen ihn).
+	LMTP string
+	Logf func(format string, args ...any)
 
 	schreiben sync.Mutex
 	sicht     atomic.Pointer[Sicht]
+	voll      atomic.Bool // Warteschlangenbudget erschöpft
+	meld      melder
 }
 
 func (d *Dienst) standard() {
@@ -69,6 +75,9 @@ func (d *Dienst) standard() {
 	}
 	if d.PostfachPfad == "" {
 		d.PostfachPfad = PostfachDatei
+	}
+	if d.Gruss == nil {
+		d.Gruss = SMTPBegruessung
 	}
 	if d.PlatteKritisch == nil {
 		d.PlatteKritisch = func() bool { return false }
@@ -128,6 +137,16 @@ func (d *Dienst) Tabellen() map[string]Tabelle { return Tabellen(&d.sicht) }
 // Aliase laden die Sicht sofort neu, damit Postfix sie kennt.
 func (d *Dienst) Milter() *MilterUmgebung {
 	return &MilterUmgebung{S: d.S, Sicht: d.sicht.Load, DNS: d.DNS, Host: Hostname(d.K.Domain), Logf: d.Logf,
+		EigeneIPs: []string{d.K.IPv4, d.K.IPv6},
+		Melden:    d.melden,
+		Voll:      d.voll.Load,
+		Eingang: func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			if err := d.EingehendBelegt(ctx); err != nil {
+				d.Logf("Port-25-Nachweis nicht gespeichert: %v", err)
+			}
+		},
 		Neu: func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
@@ -147,6 +166,13 @@ func (d *Dienst) Laufen(ctx context.Context) {
 	// Abgelaufene Zuordnungen und alte Versandzähler stündlich entfernen.
 	bereinigen := time.NewTicker(time.Hour)
 	defer bereinigen.Stop()
+	schlange := time.NewTicker(WarteschlangeTakt)
+	defer schlange.Stop()
+	kontingent := time.NewTicker(KontingentTakt)
+	defer kontingent.Stop()
+	// Port 25 ausgehend: kurz nach dem Start, dann täglich (SPEC.md 15.1).
+	port25 := time.NewTimer(2 * time.Minute)
+	defer port25.Stop()
 	for {
 		select {
 		case <-ctx.Done():
@@ -158,6 +184,15 @@ func (d *Dienst) Laufen(ctx context.Context) {
 		case <-dnsT.C:
 			d.AllePruefen(ctx)
 			dnsT.Reset(DNSTakt)
+		case <-port25.C:
+			if _, err := d.AusgehendPruefen(ctx); err != nil {
+				d.Logf("Port-25-Prüfung: %v", err)
+			}
+			port25.Reset(Port25Takt)
+		case <-schlange.C:
+			d.WarteschlangePruefen(ctx)
+		case <-kontingent.C:
+			d.KontingentePruefen(ctx)
 		case <-bereinigen.C:
 			if err := d.S.Bereinigen(ctx); err != nil {
 				d.Logf("Bereinigen: %v", err)
@@ -335,6 +370,7 @@ type Uebersicht struct {
 	Host        string            `json:"host"`
 	Haupt       string            `json:"haupt"`
 	Port25      bool              `json:"port25"`
+	Port25Info  Port25Status      `json:"port25_info"`
 	Domains     []DomainAnsicht   `json:"domains"`
 	Postfaecher []PostfachAnsicht `json:"postfaecher"`
 	Kontingente int64             `json:"kontingente"`
@@ -716,6 +752,50 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			}
 			return nil, nil
 		}),
+		"port25.pruefen": aendernd(func(ctx context.Context, raw json.RawMessage) (any, error) {
+			if err := strictjson.Decode(raw, 16, &struct{}{}); err != nil {
+				return nil, err
+			}
+			if _, err := d.AusgehendPruefen(ctx); err != nil {
+				return nil, err
+			}
+			return d.S.Port25(ctx), nil
+		}),
+		"port25.pruefadresse": aendernd(func(ctx context.Context, raw json.RawMessage) (any, error) {
+			if err := strictjson.Decode(raw, 16, &struct{}{}); err != nil {
+				return nil, err
+			}
+			if _, _, err := d.NeuePruefadresse(ctx); err != nil {
+				return nil, err
+			}
+			return d.S.Port25(ctx), nil
+		}),
+		// Benachrichtigung des Brokers ins Sammelpostfach (nur root).
+		"benachrichtigung.zustellen": {Erlaubt: []string{"root"}, Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
+			var a struct {
+				Betreff string `json:"betreff"`
+				Text    string `json:"text"`
+			}
+			if err := strictjson.Decode(raw, lokalrpc.MaxAnfrage, &a); err != nil {
+				return nil, eingabe("Benachrichtigung ungültig")
+			}
+			if err := d.Benachrichtigen(ctx, a.Betreff, a.Text); err != nil {
+				return nil, lokalrpc.NeuerFehler("MAIL_BENACHRICHTIGUNG", "Zustellung ins Sammelpostfach gescheitert")
+			}
+			return nil, nil
+		}},
+		// Zustellsummen aus der Protokollauswertung (nur fw-protokoll).
+		"zustellungen": {Erlaubt: []string{"fw-protokoll"}, Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
+			var a struct {
+				Ein map[string]int64 `json:"ein"`
+				Aus map[string]int64 `json:"aus"`
+			}
+			if err := strictjson.Decode(raw, lokalrpc.MaxAnfrage, &a); err != nil {
+				return nil, eingabe("Zustellsummen ungültig")
+			}
+			n, err := d.S.ZustellungenBuchen(ctx, a.Ein, a.Aus)
+			return map[string]int{"gebucht": n}, err
+		}},
 		"standardabsender": aendernd(func(ctx context.Context, raw json.RawMessage) (any, error) {
 			var a struct {
 				AliasID int64 `json:"alias_id"`
@@ -736,7 +816,8 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 
 func (d *Dienst) uebersicht(ctx context.Context) (Uebersicht, error) {
 	u := Uebersicht{Host: Hostname(d.K.Domain), Haupt: d.K.Domain, PlatteD4: d.PlatteKritisch()}
-	u.Port25 = d.S.Einstellung(ctx, EinstellungPort25, "") == "ja"
+	u.Port25Info = d.S.Port25(ctx)
+	u.Port25 = u.Port25Info.Nachgewiesen
 	ds, err := d.S.Domains(ctx)
 	if err != nil {
 		return u, err

@@ -57,6 +57,9 @@ func zenErgebnis(ctx context.Context, q DNSAbfrage, ip net.IP) string {
 	if ip == nil || ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || !ip.IsGlobalUnicast() {
 		return "ok"
 	}
+	if q == nil {
+		return "fehler"
+	}
 	name, err := dns.ReverseAddr(ip.String())
 	if err != nil {
 		return "fehler"
@@ -96,6 +99,19 @@ func zenErgebnis(ctx context.Context, q DNSAbfrage, ip net.IP) string {
 		return "treffer"
 	}
 	return "ok"
+}
+
+// fremd meldet eine öffentliche Adresse, die nicht dem Server gehört.
+func (u *MilterUmgebung) fremd(ip net.IP) bool {
+	if ip == nil || ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || !ip.IsGlobalUnicast() {
+		return false
+	}
+	for _, e := range u.EigeneIPs {
+		if x := net.ParseIP(e); x != nil && x.Equal(ip) {
+			return false
+		}
+	}
+	return true
 }
 
 // orgDomain ist die organisatorische Domain (RFC 7489 3.2).
@@ -143,6 +159,7 @@ type MilterEin struct {
 	sender  string
 	neu     []string // Catchall-Adressen, die mit dieser Mail entstehen
 	sammel  []string // Empfänger, die im Sammelpostfach landen
+	pruef   bool     // Mail an die gültige Prüfadresse
 	koepfe  []kopf
 	pw      *io.PipeWriter
 	fluss   *crlfFluss
@@ -183,6 +200,9 @@ func (m *MilterEin) MailFrom(from string, _ *milter.Modifier) (milter.Response, 
 	if m.v == nil {
 		return einFehler, nil
 	}
+	if m.u.Voll != nil && m.u.Voll() {
+		return warteschlangeVoll, nil
+	}
 	if m.zen == "" {
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 		m.zen = zenErgebnis(ctx, m.u.DNS, m.ip)
@@ -199,6 +219,10 @@ func (m *MilterEin) MailFrom(from string, _ *milter.Modifier) (milter.Response, 
 func (m *MilterEin) RcptTo(rcpt string, _ *milter.Modifier) (milter.Response, error) {
 	a, ok := reineAdresse(rcpt)
 	if !ok {
+		return milter.RespContinue, nil
+	}
+	if m.v.PruefGueltig(a) {
+		m.pruef = true
 		return milter.RespContinue, nil
 	}
 	l, d, _ := strings.Cut(a, "@")
@@ -231,8 +255,9 @@ func (m *MilterEin) RcptTo(rcpt string, _ *milter.Modifier) (milter.Response, er
 			bereits++
 		}
 	}
-	if m.u.S.NeueAliaseHeute(ctx, dom.ID)+bereits >= MaxNeueAliaseJeTag {
+	if m.u.S.NeueAliaseHeute(ctx, dom.ID)+bereits >= MaxNeueAliaseJeTag || m.u.S.AliasGrenzeErreicht(ctx, dom.ID) {
 		m.zaehlen("catchall.tagesgrenze")
+		m.u.melden("MAIL_ALIASGRENZE")
 		return einAliasGrenz, nil
 	}
 	for _, x := range m.neu {
@@ -411,10 +436,18 @@ func (m *MilterEin) Body(mod *milter.Modifier) (milter.Response, error) {
 				continue // gleichzeitig entstanden
 			}
 			if err == ErrAliasTagesgrenze {
+				m.u.melden("MAIL_ALIASGRENZE")
 				return einAliasGrenz, nil
 			}
 			m.u.logf("Catchall-Alias nicht angelegt: %v", err)
 			return einFehler, nil
+		}
+	}
+	if m.pruef && m.u.fremd(m.ip) {
+		// Der Nachweis gilt nur für eine Mail aus dem Internet.
+		m.zaehlen("port25.eingehend")
+		if m.u.Eingang != nil {
+			m.u.Eingang()
 		}
 	}
 	if len(m.neu) > 0 && m.u.Neu != nil {

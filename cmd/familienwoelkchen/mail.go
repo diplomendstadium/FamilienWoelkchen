@@ -179,11 +179,11 @@ func mailZertifikatCmd(stdout, stderr io.Writer) int {
 //	submission-beenden   (postfix)  laufende Submission-Prozesse beenden
 func mailPostfachCmd(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(stderr, "Aufruf: mail-postfach belegung|loeschen|submission-beenden")
+		fmt.Fprintln(stderr, "Aufruf: mail-postfach belegung|loeschen|submission-beenden|warteschlange")
 		return 2
 	}
 	soll := mail.PostfachKonto
-	if args[0] == "submission-beenden" {
+	if args[0] == "submission-beenden" || args[0] == "warteschlange" {
 		soll = "postfix"
 	}
 	if u, err := user.Current(); err != nil || u.Username != soll {
@@ -217,6 +217,13 @@ func mailPostfachCmd(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, err)
 			return 1
 		}
+	case args[0] == "warteschlange" && len(args) == 1:
+		n, err := mail.MesseWarteschlange("/var/spool/postfix")
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		json.NewEncoder(stdout).Encode(map[string]int64{"bytes": n})
 	case args[0] == "submission-beenden" && len(args) == 1:
 		fmt.Fprintln(stdout, mail.SubmissionBeenden("/proc"))
 	default:

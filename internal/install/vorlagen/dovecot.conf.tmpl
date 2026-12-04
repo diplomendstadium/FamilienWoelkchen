@@ -94,6 +94,13 @@ service lmtp {
     group = postfix
     mode = 0600
   }
+  # Benachrichtigungen des Maildienstes ins Sammelpostfach (SPEC.md 16.4),
+  # lokal und ohne Postfix.
+  unix_listener {{.LMTPMaild}} {
+    user = {{.MaildKonto}}
+    group = {{.MaildKonto}}
+    mode = 0600
+  }
 }
 # ARGON2ID rechnet im auth-Prozess (S0 E-C3: +64 MiB je Anmeldung, seriell).
 service auth {

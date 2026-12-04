@@ -49,9 +49,10 @@ const (
 
 // Zeile ist eine empfangene Rohzeile (nur im RAM).
 type Zeile struct {
-	Dienst string
-	Text   []byte // Zeitstempel, Kennung und Nachricht ohne Priorität
-	Nachr  []byte // nur die Nachricht
+	Dienst  string
+	Kennung string // Syslog-Kennung, z. B. postfix/lmtp
+	Text    []byte // Zeitstempel, Kennung und Nachricht ohne Priorität
+	Nachr   []byte // nur die Nachricht
 }
 
 // dienstVon ordnet eine Syslog-Kennung einem Diagnosedienst zu.
@@ -109,7 +110,7 @@ func Parse(d []byte) (Zeile, bool) {
 	if j := bytes.Index(msg, []byte(": ")); j >= 0 && j < 16 {
 		msg = msg[j+2:]
 	}
-	return Zeile{Dienst: dienstVon(ident), Text: text, Nachr: msg}, true
+	return Zeile{Dienst: dienstVon(ident), Kennung: ident, Text: text, Nachr: msg}, true
 }
 
 // Regel reduziert ein Muster auf einen freigegebenen Ereigniscode.
@@ -179,6 +180,8 @@ type Dienst struct {
 	Now    func() time.Time
 	// UID prüft die Identität eines Diagnoseclients (im Test ersetzbar).
 	UID func(c *net.UnixConn) (uint32, error)
+	// Zaehler verdichtet Postfix-Zustellzeilen (nil: ohne Mailserver).
+	Zaehler *Zustellzaehler
 
 	mu        sync.Mutex
 	sitzung   *sitzung
@@ -225,6 +228,9 @@ func (d *Dienst) Empfangen(dg []byte) {
 	}
 	if code := Bewerte(z); code != "" {
 		d.melde(code)
+	}
+	if d.Zaehler != nil && z.Dienst == "mail" {
+		d.Zaehler.Zeile(z.Kennung, z.Nachr, now)
 	}
 	if s != nil && s.dienst == z.Dienst {
 		line := append([]byte(Bereinigen(z.Text)), '\n')

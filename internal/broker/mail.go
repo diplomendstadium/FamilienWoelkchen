@@ -85,6 +85,24 @@ func init() {
 			}
 			return b, nil
 		}}
+	// Größe der Postfix-Warteschlange (lesend als postfix, ohne Netz).
+	operations["mail.warteschlange"] = operation{allowed: nurMaild,
+		run: func(ctx context.Context, raw json.RawMessage) (any, error) {
+			if err := noArgs(raw); err != nil {
+				return nil, err
+			}
+			out, err := AlsKonto(ctx, "postfix", nil, "warteschlange")
+			if err != nil {
+				return nil, err
+			}
+			var b struct {
+				Bytes int64 `json:"bytes"`
+			}
+			if err := strictjson.Decode(out, 256, &b); err != nil {
+				return nil, err
+			}
+			return b, nil
+		}}
 	operations["mail.postfach.loeschen"] = operation{allowed: nurMaild,
 		run: func(ctx context.Context, raw json.RawMessage) (any, error) {
 			var a struct {

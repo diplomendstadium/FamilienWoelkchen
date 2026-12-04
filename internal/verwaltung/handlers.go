@@ -74,6 +74,7 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /qr.js", s.skript("qr.js"))
 	m.HandleFunc("GET /vpn.js", s.skript("vpn.js"))
 	m.HandleFunc("POST /domains", s.mailDomainNeu)
+	m.HandleFunc("POST /port25", s.mailPort25)
 	m.HandleFunc("GET /domains/{id}", s.mailDomain)
 	m.HandleFunc("POST /domains/{id}", s.mailDomainAktion)
 	m.HandleFunc("POST /postfaecher/neu", s.mailPostfachNeu)

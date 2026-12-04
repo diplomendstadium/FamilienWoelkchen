@@ -11,6 +11,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
 	"io"
 	"os"
 	"os/signal"
@@ -198,6 +199,14 @@ func brokerCmd(stderr io.Writer) int {
 	if err != nil {
 		fmt.Fprintln(stderr, "Broker-Socket nicht anlegbar:", err)
 		return 1
+	}
+	// Mit eingerichtetem Mailserver gehen Benachrichtigungen ins
+	// Sammelpostfach (SPEC.md 16.4).
+	if b, err := os.ReadFile(mail.KonfigPfad); err == nil {
+		var k mail.Konfig
+		if json.Unmarshal(b, &k) == nil && k.Domain != "" {
+			broker.Zustellweg = broker.MailZustellweg{Domain: k.Domain}
+		}
 	}
 	if err := s.Serve(ctx); err != nil {
 		fmt.Fprintln(stderr, "Broker beendet:", err)

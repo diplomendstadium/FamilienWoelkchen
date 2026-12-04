@@ -104,6 +104,7 @@ func (s *Server) mailStart(w http.ResponseWriter, r *http.Request, ss *Sitzung) 
 		Postfaecher []mailPostfachZeile
 		Zugesagt    string
 		Frei        string
+		P25         port25Zeile
 	}{}
 	if err := s.lokal(r.Context(), mail.Socket, "uebersicht", nil, &u); err != nil {
 		d.Fehler = fachText(err, mailNichtErreichbar)
@@ -120,7 +121,53 @@ func (s *Server) mailStart(w http.ResponseWriter, r *http.Request, ss *Sitzung) 
 		d.Postfaecher = append(d.Postfaecher, postfachZeile(p))
 	}
 	d.Zugesagt, d.Frei = mbText(u.Kontingente), mbText(u.Frei)
+	d.P25 = port25Anzeige(u.Port25Info, s.cfg.Now())
 	s.render(w, http.StatusOK, "mail", "Mail", ss, "", d)
+}
+
+// port25Zeile bereitet den Nachweisstand auf (SPEC.md 15.1).
+type port25Zeile struct {
+	Aus, Ein               bool
+	AusSeit, EinSeit       string
+	AusGeprueft, AusText   string
+	AusGescheitert         bool
+	Pruefadresse, PruefBis string
+}
+
+func port25Anzeige(p mail.Port25Status, now time.Time) port25Zeile {
+	z := port25Zeile{Aus: p.AusSeit > 0, Ein: p.EinSeit > 0, AusSeit: tagText(p.AusSeit), EinSeit: tagText(p.EinSeit),
+		AusGeprueft: alterText(now, p.AusGeprueft), AusText: p.AusText, AusGescheitert: p.AusGeprueft > 0 && !p.AusZuletzt,
+		Pruefadresse: p.Pruefadresse}
+	if p.PruefBis > 0 {
+		z.PruefBis = time.Unix(p.PruefBis, 0).In(berlin).Format("15:04")
+	}
+	return z
+}
+
+// mailPort25 startet die ausgehende Prüfung oder erzeugt die Prüfadresse.
+func (s *Server) mailPort25(w http.ResponseWriter, r *http.Request) {
+	ss, f, ok := s.mailPost(w, r, "aktion")
+	if !ok {
+		return
+	}
+	var p mail.Port25Status
+	switch f["aktion"] {
+	case "pruefen":
+		if err := s.lokalLang(r.Context(), "port25.pruefen", nil, &p); err != nil {
+			ss.Hinweis = "Prüfung nicht möglich: " + fachText(err, mailNichtErreichbar)
+		} else if p.AusZuletzt {
+			ss.Hinweis = "Port 25 ausgehend ist nachgewiesen."
+		} else {
+			ss.Hinweis = "Port 25 ausgehend ist nicht nachgewiesen. Oft sperrt der Anbieter Port 25 für neue Server; dann hilft eine Freigabe beim Anbieter."
+		}
+	case "adresse":
+		if err := s.lokal(r.Context(), mail.Socket, "port25.pruefadresse", nil, &p); err != nil {
+			ss.Hinweis = "Keine Prüfadresse: " + fachText(err, mailNichtErreichbar)
+		}
+	default:
+		ss.Hinweis = "Unbekannte Aktion."
+	}
+	redirect(w, r, "/")
 }
 
 func (s *Server) mailDomainNeu(w http.ResponseWriter, r *http.Request) {

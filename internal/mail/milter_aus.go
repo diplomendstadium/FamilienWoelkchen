@@ -35,6 +35,14 @@ type MilterUmgebung struct {
 	SPF func(ctx context.Context, ip net.IP, helo, sender string) spf.Result
 	// Host ist mail.HAUPTDOMAIN (authserv-id der Authentication-Results).
 	Host string
+	// EigeneIPs zählen nicht als fremde Gegenstelle; Eingang meldet den
+	// eingehenden Port-25-Nachweis.
+	EigeneIPs []string
+	Eingang   func()
+	// Melden gibt einen Ereigniscode an den Broker (gedrosselt).
+	Melden func(code string)
+	// Voll meldet das erschöpfte Warteschlangenbudget.
+	Voll func() bool
 	Logf func(format string, args ...any)
 }
 
@@ -43,6 +51,12 @@ func (u *MilterUmgebung) logf(f string, a ...any) {
 		u.Logf(f, a...)
 	} else {
 		log.Printf(f, a...)
+	}
+}
+
+func (u *MilterUmgebung) melden(code string) {
+	if u.Melden != nil {
+		u.Melden(code)
 	}
 }
 
@@ -60,6 +74,7 @@ var (
 	ausPort25         = antwort(451, "4.7.1 Versand nach aussen erst nach dem Port-25-Nachweis")
 	ausVoruebergehend = antwort(451, "4.3.0 Voruebergehender Fehler; spaeter erneut versuchen")
 	ausZuGross        = antwort(552, "5.3.4 Nachricht zu gross")
+	warteschlangeVoll = antwort(452, "4.3.1 Mailwarteschlange voll; spaeter erneut versuchen")
 )
 
 // signierteKoepfe sind die Kopfzeilen, die die DKIM-Signatur abdeckt, wenn
@@ -147,6 +162,9 @@ func (m *MilterAus) MailFrom(from string, mod *milter.Modifier) (milter.Response
 	if m.v == nil {
 		return ausVoruebergehend, nil
 	}
+	if m.u.Voll != nil && m.u.Voll() {
+		return warteschlangeVoll, nil
+	}
 	m.login = strings.ToLower(makro(mod, "auth_authen"))
 	p, ok := m.v.Postfaecher[m.login]
 	if m.login == "" || !ok {
@@ -165,11 +183,13 @@ func (m *MilterAus) MailFrom(from string, mod *milter.Modifier) (milter.Response
 	defer cancel()
 	if neu {
 		_, d, _ := strings.Cut(a, "@")
-		if ds, err := m.u.S.DomainName(ctx, d); err != nil || m.u.S.NeueAliaseHeute(ctx, ds.ID) >= MaxNeueAliaseJeTag {
+		if ds, err := m.u.S.DomainName(ctx, d); err != nil || m.u.S.AliasGrenzeErreicht(ctx, ds.ID) {
+			m.u.melden("MAIL_ALIASGRENZE")
 			return ausAliasGrenze, nil
 		}
 	}
 	if m.u.S.VersandHeute(ctx, p.ID) >= p.Grenze {
+		m.u.melden("MAIL_VERSANDGRENZE")
 		return ausGrenze, nil
 	}
 	m.absender, m.ziel, m.neuAlias = a, a, neu
@@ -360,6 +380,7 @@ func (m *MilterAus) Body(mod *milter.Modifier) (milter.Response, error) {
 		l, d, _ := strings.Cut(m.absender, "@")
 		if err := m.u.S.AliasAutomatisch(ctx, d, l, "versand"); err != nil {
 			if err == ErrAliasTagesgrenze {
+				m.u.melden("MAIL_ALIASGRENZE")
 				return ausAliasGrenze, nil
 			}
 			return ausVoruebergehend, nil
