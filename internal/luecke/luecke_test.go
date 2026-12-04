@@ -108,3 +108,25 @@ func TestSpeichernMeldetNeueKennungen(t *testing.T) {
 	}
 	_ = os.Remove
 }
+
+// Ein npm-Paket in mehreren Versionen (Etherpad-Bündel) wird je Version
+// gespeichert (S7-Laborbefund: zuvor scheiterte das Speichern am Schlüssel).
+func TestSpeichernMehrereVersionen(t *testing.T) {
+	db, err := betriebdb.Open(filepath.Join(t.TempDir(), "b.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := context.Background()
+	e := []Ergebnis{
+		{Abfrage: Abfrage{"npm", "entities", "2.2.0"}, Zustand: NichtBetroffen},
+		{Abfrage: Abfrage{"npm", "entities", "4.5.0"}, Zustand: NichtBetroffen},
+	}
+	if _, err := Speichern(ctx, db, e, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	l, _, _ := Lesen(ctx, db)
+	if len(l) != 2 || l[0].Version != "2.2.0" || l[1].Version != "4.5.0" {
+		t.Fatal(l)
+	}
+}

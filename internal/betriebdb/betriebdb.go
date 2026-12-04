@@ -143,6 +143,21 @@ var Migrations = []string{
 		expires_at INTEGER NOT NULL
 	);
 	CREATE INDEX backup_state ON backup (state, expires_at);`,
+
+	// S7: Ein npm-Paket kommt im Etherpad-Bündel in mehreren Versionen vor;
+	// der Schlüssel umfasst deshalb die Version. Der Inhalt entsteht bei jedem
+	// Lückenabgleich vollständig neu und muss nicht übernommen werden.
+	`DROP TABLE vuln_result;
+	CREATE TABLE vuln_result (
+		ecosystem TEXT NOT NULL CHECK (length(ecosystem) <= 16),
+		component TEXT NOT NULL CHECK (length(component) <= 256),
+		version TEXT NOT NULL CHECK (length(version) <= 128),
+		state TEXT NOT NULL CHECK (state IN ('betroffen','nicht_betroffen','fehler','nicht_geprueft')),
+		ids TEXT NOT NULL DEFAULT '' CHECK (length(ids) <= 4096),
+		severity TEXT NOT NULL DEFAULT '' CHECK (length(severity) <= 32),
+		checked_at INTEGER NOT NULL,
+		PRIMARY KEY (ecosystem, component, version)
+	);`,
 }
 
 // Open öffnet den Betriebsspeicher und bringt das Schema auf den neuesten Stand.

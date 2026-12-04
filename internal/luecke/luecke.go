@@ -280,7 +280,7 @@ func Speichern(ctx context.Context, db *sql.DB, es []Ergebnis, now time.Time) (n
 
 // Lesen liefert den gespeicherten Stand.
 func Lesen(ctx context.Context, db *sql.DB) ([]Ergebnis, time.Time, error) {
-	rows, err := db.QueryContext(ctx, `SELECT ecosystem, component, version, state, ids, severity, checked_at FROM vuln_result ORDER BY state, component`)
+	rows, err := db.QueryContext(ctx, `SELECT ecosystem, component, version, state, ids, severity, checked_at FROM vuln_result ORDER BY state, component, version`)
 	if err != nil {
 		return nil, time.Time{}, err
 	}
