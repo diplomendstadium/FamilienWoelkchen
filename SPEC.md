@@ -2889,10 +2889,11 @@ Debian 13 amd64, beim Referenzanbieter Hetzner auf dem kleinsten passenden amd64
 der konkrete Typ steht im Testbericht. Reduzierte Referenz: dieselbe Plattform mit
 2 GB RAM und der gemessenen 2-GB-Auswahl. Je ein Durchlauf mit IPv4/IPv6 und nur
 mit IPv4. Entwicklung und Messungen bis einschließlich S7 laufen auf lokalen VMs
-mit denselben Eckwerten (Abschnitt 22.3); die Abnahme bei Hetzner und beim zweiten
-Anbieter erfolgt in S8 und S9.
-Mindestens ein Installations- und Funktionsdurchlauf auf einem zweiten Anbieter
-oder einer generischen KVM-VM weist die Anbieterunabhängigkeit nach. Versionen, tatsächlich nutzbarer RAM/Platte und Netzwerkbedingungen
+mit denselben Eckwerten (Abschnitt 22.3); die Abnahme auf einem Testserver beim
+Referenzanbieter Hetzner erfolgt in S8 und S9.
+Mindestens ein Installations- und Funktionsdurchlauf auf einer lokalen generischen
+KVM-VM weist die Anbieterunabhängigkeit nach; einen zweiten Cloud-Anbieter gibt es im
+Test nicht. Versionen, tatsächlich nutzbarer RAM/Platte und Netzwerkbedingungen
 im Testbericht festhalten. Drei Konten und ungefähr 20 GB synthetische Dateien,
 alle Standardlisten sowie alle aktivierten Dienste einschließlich Tor und Mail.
 
@@ -3045,7 +3046,7 @@ fragt er auch innerhalb einer Stufe gezielt beim Herausgeber nach.
 | S5 – Etherpad | Öffentlicher Editor und Startseite, Erklärungstext, Fristplugin mit 24-Stunden-Frist für unbearbeitete Pads, Sperren/Löschen durch den Admin, Abwahl mit Löschung, Zähler, Limits | Gleichzeitige Bearbeitung; Monats-/Sommerzeit-/Ablauftests; abgelaufene und gesperrte offene Pads gesperrt; vollständige Revisionenbereinigung und Backupintegration |
 | S6 – WireGuard und DNS | Geräte, Schlüssel, Ablauf/Widerruf, voller Dual-Stack-Tunnel, Blocklisten/DoH/Cache, Statistik und Anleitungen | Kein offener Resolver; Spoofing/Peerzugriff gesperrt; Listenfehler behalten Altstand; DNS-Fallback und Statistikformeln; Datenhaltung/Restart/Ablauf geprüft |
 | S7 – Tor-Modus | Isolierter per-Peer-Torpfad mit geschlossenem Fehlerverhalten | Paketbeobachtung beweist keine direkten Nutzdaten-/DNS-/IPv6-Wege bei allen Ausfall- und Umschalttests; normale Peers bleiben funktionsfähig |
-| S8 – Mailserver | Verifizierte Domains, abschaltbares Catchall, manuelle und beim Versand angelegte Aliase, Sammelpostfach und Alias-Postfächer mit IMAP und Submission, Absenderregeln und Absenderkorrektur, Kontingente und Versandgrenzen, Basisprüfung gegen Spam, Port-25-Nachweis mit Prüfadresse, Sperren, Summen, TLS und Queuegrenzen, Testadressen-Blöcke, Autoconfig für Thunderbird und Anleitung für Mailprogramme; erste Cloud-VMs | Kontrollierte Gegenstellen und echter externer Mailanbieter; keine Spoof-/Open-Relay-Wege; Absenderkorrektur und 90-Tage-Ablauf, gemischte Empfänger, Kontingent-/Queue-/TLS-Fehler, Spamprüfung, richtige Zählung und Backup-/Restoreadapter |
+| S8 – Mailserver | Verifizierte Domains, abschaltbares Catchall, manuelle und beim Versand angelegte Aliase, Sammelpostfach und Alias-Postfächer mit IMAP und Submission, Absenderregeln und Absenderkorrektur, Kontingente und Versandgrenzen, Basisprüfung gegen Spam, Port-25-Nachweis mit Prüfadresse, Sperren, Summen, TLS und Queuegrenzen, Testadressen-Blöcke, Autoconfig für Thunderbird und Anleitung für Mailprogramme; erster Testserver bei Hetzner | Kontrollierte Gegenstellen und echter externer Mailanbieter; keine Spoof-/Open-Relay-Wege; Absenderkorrektur und 90-Tage-Ablauf, gemischte Empfänger, Kontingent-/Queue-/TLS-Fehler, Spamprüfung, richtige Zählung und Backup-/Restoreadapter |
 | S9 – Gesamtprodukt v0.1 | Vollständiger Backup-/Restoreweg, Installer mit zwingender Vorprüfung, sämtliche U1- und U2-Updatewege, Last-/Ausfallabnahme und kopierbarer Veröffentlichungsablauf | Frischer Restore, signierter Gesamtupdatepfad mit Testbuilds, 24-Stunden-Referenzlast auf der Standardreferenz (ungefähr 2 vCPU/4 GB/40 GB) und Nachweis der 2-GB-Auswahl; alle Muss-Tests, Dokumentation und geprüfte Signier-/GitHub-Befehle für v0.1 vollständig; echt signierte v0.1 vor Veröffentlichung aus lokalen Dateien auf frischer VM abgenommen |
 
 Lesezuordnung je Stufe (zusätzlich immer Abschnitt 0 und die jeweils betroffenen
@@ -3068,10 +3069,12 @@ Tests aus Abschnitt 23):
 
 Bis einschließlich S7 entwickelt und prüft der Entwickleragent auf lokalen VMs mit
 den Eckwerten der Referenz (Abschnitt 20.2), lokaler Test-DNS-Zone, lokalen
-Mailgegenstellen und Testbuilds (Abschnitt 5.7). Ab S8 kommen echte Cloud-VMs bei
-Hetzner und einem zweiten Anbieter oder einer generischen KVM-VM, eine Testdomain,
-die Port-25-Freigabe und ein externes Testpostfach als Gegenstelle (Referenz
-Posteo) hinzu.
+Mailgegenstellen und Testbuilds (Abschnitt 5.7). Ab S8 kommen ein echter Testserver
+bei Hetzner mit Port-25-Freigabe, eine Testdomain und ein externes Testpostfach als
+Gegenstelle (Referenz Posteo) hinzu. Die Anbieterunabhängigkeit weist eine lokale
+generische KVM-VM nach (Abschnitt 20.2). Konkrete Testdomain, Testpostfach und
+Zugangsschlüssel stehen nur in einer lokalen, nicht versionierten Datei und nicht im
+Repository.
 
 Diese Ressourcen legt der Herausgeber vollständig selbst an und bedient sie selbst.
 Der Entwickleragent erhält keine API-Tokens, Passwörter oder Kontozugänge dafür. Er

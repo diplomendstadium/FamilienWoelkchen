@@ -17,3 +17,6 @@ Thumbs.db
 /dist/
 /.testkeys/
 /.cache/
+
+# Lokale Testumgebung (Testdomain, Testpostfach, Zugänge): nie veröffentlichen
+/.testumgebung/

@@ -34,9 +34,11 @@ Besonders wichtig und nie zu umgehen:
 
 ## Testumgebung
 
-Bis einschließlich S7 entwickelst und prüfst du auf lokalen VMs. Ab S8 kommen echte
-Cloud-VMs, eine Testdomain, die Port-25-Freigabe und ein externes Testpostfach als
-Gegenstelle (Referenz Posteo) hinzu.
+Bis einschließlich S7 entwickelst und prüfst du auf lokalen VMs. Ab S8 kommen ein
+echter Testserver bei Hetzner mit Port-25-Freigabe, eine Testdomain und ein externes
+Testpostfach als Gegenstelle (Referenz Posteo) hinzu; die Anbieterunabhängigkeit weist
+eine lokale generische KVM-VM nach. Testdomain, Testpostfach und Zugangsschlüssel
+gehören nicht ins Repository.
 Diese Ressourcen legt der Herausgeber vollständig selbst an und bedient sie selbst;
 du erhältst dafür keine API-Tokens, Passwörter oder Kontozugänge. Du lieferst
 rechtzeitig die Liste der nötigen Ressourcen und Schritt-für-Schritt-Anleitungen mit

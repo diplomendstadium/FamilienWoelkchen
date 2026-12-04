@@ -15,12 +15,19 @@ gekennzeichnet; am Ende steht der Stufenbericht.
   nachgewiesenem Tor-Pfad freigegeben. Gelingt der Nachweis nicht, bleibt es gesperrt;
   die Konfiguration wird trotzdem ausgeliefert, weil ein vom Server erzeugter Schlüssel
   sonst verloren wäre.
+- **Testumgebung (4. Dezember 2026):** ein Hetzner-Testserver mit Port-25-Freigabe,
+  Testdomain bei Netcup (weitere Maildomain als Subdomain), Posteo-Testpostfach, auf das
+  nur der Herausgeber zugreift. Kein zweiter Cloud-Server; die Anbieterunabhängigkeit
+  weist eine lokale generische KVM-VM nach (SPEC.md 20.2, 22.3). Der Agent arbeitet mit
+  einem temporären, ablaufenden SSH-Schlüssel direkt auf dem Testserver. Konkrete Werte
+  stehen nur lokal in `.testumgebung/` (nicht versioniert).
 
 ## Teilpakete
 
 Reihenfolge nach Abhängigkeit. P1 bis P6 entstehen im lokalen Labor mit lokalen
-Mailgegenstellen; P7 braucht die Cloud-Ressourcen aus
-[server-und-dns.md](server-und-dns.md).
+Mailgegenstellen; P7 läuft auf dem Testserver nach
+[server-und-dns.md](server-und-dns.md). Vorab wird der bisherige Stand (S1 bis S7) als
+Testbuild einmal auf dem Testserver installiert: der erste Lauf auf einem echten vServer.
 
 | Paket | Inhalt | SPEC.md |
 |---|---|---|
@@ -30,13 +37,10 @@ Mailgegenstellen; P7 braucht die Cloud-Ressourcen aus
 | P4 Nachweise, Zähler, Grenzen | Port-25-Nachweis mit Prüfadresse, Zählung aus den Zustellzeilen, Alias-, Versand- und Kontingentgrenzen, Benachrichtigungen lokal zustellen, PTR-Hinweis | 9.2, 15.1, 15.4, 16.4 |
 | P5 Testadressen-Blöcke | Anlage, druckbare Liste, Ablauf und Löschung | 15.7 |
 | P6 Betrieb | Sicherungs- und Wiederherstellungsadapter, Plattenstufen, Selbsttest, Updateadapter, Lückenabgleich | 16, 17, 19 |
-| P7 Cloud-Abnahme | Hetzner- und Netcup-VM, Posteo als Gegenstelle, Thunderbird ESR, keine Spoof-/Relay-Wege, 90-Tage-Ablauf, gemischte Empfänger, Kontingent-/Queue-/TLS-Fehler | 22.2, 23 |
+| P7 Abnahme auf dem Testserver | Hetzner-Testserver, Posteo als Gegenstelle, Thunderbird ESR, keine Spoof-/Relay-Wege, 90-Tage-Ablauf, gemischte Empfänger, Kontingent-/Queue-/TLS-Fehler | 22.2, 23 |
 
-## Offene Fragen an den Herausgeber
+## Offene Punkte
 
-1. **Domains:** Welche Netcup-Domains sind `TESTDOMAIN` und `ZWEITDOMAIN`? Beide ohne
-   genutzte Postfächer.
-2. **Zweiter Anbieter:** Netcup-VPS als R2 (empfohlen) oder ein anderer?
-3. **Zugang:** Option A (du führst die Befehle aus) oder B (mein SSH-Schlüssel auf den
-   Test-VMs), siehe [server-und-dns.md](server-und-dns.md), Abschnitt 10.
-4. **Hetzner Port 25:** Hat dein Konto die Freigabe bereits?
+1. Herausgeber: Server frisch mit Debian 13 aufsetzen, Reverse-DNS, Netcup-Zone und
+   DNS Phase 1, Host-Fingerprint und Port-25-Probe zurückmelden, temporären Schlüssel
+   hinterlegen ([server-und-dns.md](server-und-dns.md), Abschnitte 2 bis 6).
