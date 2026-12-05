@@ -459,17 +459,17 @@ def mail_runde(z, nr):
     pf = json.load(open("/root/pf.json"))["daten"]
     an = pf["login"]
     m = EmailMessage()
-    m["From"] = "lasttest@example.org"
+    m["From"] = "lasttest@absender.example"
     m["To"] = an
     m["Subject"] = f"Lasttest eingehend {nr}"
-    m["Message-ID"] = f"<last.{time.time_ns()}@example.org>"
+    m["Message-ID"] = f"<last.{time.time_ns()}@absender.example>"
     m.set_content("Synthetische Mail der Referenzlast.\n" + "x" * 2000 + "\n")
     t0 = jetzt()
-    s = smtplib.SMTP(z["ipv4"], 25, local_hostname="lasttest.example.org", timeout=90)
+    s = smtplib.SMTP(z["ipv4"], 25, local_hostname="mx.absender.example", timeout=90)
     s.starttls(context=ssl._create_unverified_context())
-    s.ehlo("lasttest.example.org")
+    s.ehlo("mx.absender.example")
     try:
-        s.sendmail("lasttest@example.org", [an], m.as_bytes())
+        s.sendmail("lasttest@absender.example", [an], m.as_bytes())
         protokoll("mail.csv", "ein", "angenommen", f"{jetzt() - t0:.3f}")
     except smtplib.SMTPException as e:
         protokoll("mail.csv", "ein", "abgelehnt", str(e)[:120])
