@@ -1,6 +1,6 @@
 # S8 – Mailserver: Arbeitsplan
 
-Stand: 4. Dezember 2026. Status: **begonnen.** Grundlage: SPEC.md 22.2 (S8), gelesen
+Stand: 5. Dezember 2026. Status: **umgesetzt; Ergebnis im [Stufenbericht](stufenbericht.md).** Grundlage: SPEC.md 22.2 (S8), gelesen
 nach 22.1: Abschnitte 0, 6, 7, 8, 9.2, 15, 16.4, 17, 19. Teilstände werden als solche
 gekennzeichnet; am Ende steht der Stufenbericht.
 

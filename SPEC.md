@@ -1,6 +1,6 @@
 # FamilienWölkchen – Produktspezifikation
 
-Geplante erste Softwareversion: **v0.1**. Stand: 4. Dezember 2026.
+Geplante erste Softwareversion: **v0.1**. Stand: 5. Dezember 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 Implementierungsstatus: S0 und S1 abgeschlossen ([docs/s0/stufenbericht.md](docs/s0/stufenbericht.md),
@@ -51,10 +51,18 @@ Filters, geschlossener Moduswechsel mit Kernelnachweis, Wahl und Abwahl im Admin
 (3.3.1, 14); Paketbeobachtung bei Ausfall, Manipulation, Umschaltung, Neustart und
 Wiederherstellung. Die Vorschläge aus S7 sind übernommen; die Moduswahl beim Anlegen
 (V-S7-4) ist umgesetzt und mit Unit-Tests geprüft.
-S8 (Mailserver) ist begonnen: Arbeitsplan in [docs/s8/plan.md](docs/s8/plan.md),
-Ressourcen und Anleitung für Testserver und DNS in
-[docs/s8/server-und-dns.md](docs/s8/server-und-dns.md).
-Noch nichts auf einem vServer geprüft; es gibt keine Freigabe.
+S8 (Mailserver) ist umgesetzt und auf dem Hetzner-Testserver mit Testbuilds geprüft;
+Stufenbericht in [docs/s8/stufenbericht.md](docs/s8/stufenbericht.md): Domains mit
+TXT-Nachweis, Aliase und Catchall, Sammel- und Alias-Postfächer, Absenderregeln und
+Absenderkorrektur, DKIM, Kontingente und Versandgrenzen, Port-25-Nachweis,
+Testadressen-Blöcke, Autoconfig, Reputationsprüfung (15, 16.3); die Entscheidungen
+V-S8-1 und V-S8-2 sind eingearbeitet. S9 (Gesamtprodukt v0.1) ist umgesetzt:
+Vollbackup als verschlüsselter Stream mit Schreibsperren und gestreamte
+Wiederherstellung (17.2, 17.5), geprüfte Freigabebefehle für v0.1 mit Abnahme auf
+frischer VM ([docs/s9/release-v0.1.md](docs/s9/release-v0.1.md), 26); Referenzlast und
+Nachweis der 2-GB-Auswahl (20.2) auf dem Testserver, Stand im Stufenbericht
+[docs/s9/stufenbericht.md](docs/s9/stufenbericht.md). Es gibt noch keine Freigabe;
+v0.1 erscheint, wenn der Herausgeber sie signiert und abgenommen hat.
 
 ## 0. Kernregeln
 
