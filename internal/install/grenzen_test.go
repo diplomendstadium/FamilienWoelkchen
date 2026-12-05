@@ -27,17 +27,29 @@ func TestDienstGrenzenVorlagen(t *testing.T) {
 
 // S0 E-C9 A: die 2-GB-Auswahl hat vier PHP-Worker und 64 MiB Opcache; das
 // Standardprofil bleibt bei der Vorlage. Die Ersetzung muss die Vorlage treffen.
-func TestPHPProfil(t *testing.T) {
-	klein := "reduziert-2gb"
-	fpm := string(phpProfil("nextcloud-php-fpm.conf", file("nextcloud-php-fpm.conf"), klein))
-	if !strings.Contains(fpm, "pm.max_children = 4") {
-		t.Error("2 GB: nicht vier Worker")
+func TestProfilVorlagen(t *testing.T) {
+	// Jede Ersetzung muss in der Vorlage vorkommen, sonst bliebe die 2-GB-Auswahl
+	// still beim Standardwert (SPEC.md 20.1).
+	for vorlage, ersetzungen := range profilErsetzungen {
+		roh := string(file(vorlage))
+		klein := string(profilVorlage(vorlage, file(vorlage), "reduziert-2gb"))
+		for _, e := range ersetzungen {
+			if !strings.Contains(roh, e[0]) || strings.Contains(klein, e[0]) || !strings.Contains(klein, e[1]) {
+				t.Errorf("%s: %q → %q nicht angewendet", vorlage, e[0], e[1])
+			}
+		}
+		if s := string(profilVorlage(vorlage, file(vorlage), "standard-4gb")); s != roh {
+			t.Errorf("%s: Standardprofil verändert", vorlage)
+		}
 	}
-	unit := string(phpProfil("nextcloud-php.service", file("nextcloud-php.service"), klein))
-	if !strings.Contains(unit, "-d opcache.memory_consumption=64") {
-		t.Error("2 GB: Opcache nicht 64 MiB")
-	}
-	if s := string(phpProfil("nextcloud-php-fpm.conf", file("nextcloud-php-fpm.conf"), "standard-4gb")); !strings.Contains(s, "pm.max_children = 5") {
-		t.Error("4 GB: Vorlage verändert")
+	for _, w := range []struct{ vorlage, standard, klein string }{
+		{"nextcloud-php-fpm.conf", "pm.max_children = 6", "pm.max_children = 4"},
+		{"nextcloud-php.service", "opcache.memory_consumption=96", "opcache.memory_consumption=64"},
+		{"mariadb.cnf", "innodb_buffer_pool_size = 128M", "innodb_buffer_pool_size = 64M"},
+	} {
+		if !strings.Contains(string(file(w.vorlage)), w.standard) ||
+			!strings.Contains(string(profilVorlage(w.vorlage, file(w.vorlage), "reduziert-2gb")), w.klein) {
+			t.Errorf("%s: SPEC-Werte %q/%q fehlen", w.vorlage, w.standard, w.klein)
+		}
 	}
 }

@@ -60,6 +60,11 @@ Herausgeber aus ([release-v0.1.md](release-v0.1.md)).
   (400 MB: 74 MiB) und waren nicht betroffen.
 - **B-S9-5** MariaDB, Valkey, unbound und Dovecot liefen ohne Speichergrenze; Caddy,
   Dovecot und Postfix starteten nach einem Absturz nicht neu.
+- **B-S9-6** Das Standardprofil lief seit S4 mit den Werten der 2-GB-Auswahl für
+  MariaDB (Pufferpool 64 statt 128 MiB) und fünf statt sechs PHP-Workern; die
+  2-GB-Auswahl hatte damit nur fünf statt vier Worker unterschieden. Jetzt gelten die
+  Werte aus SPEC.md 20.1 für beide Profile; ein Test prüft jede Ersetzung gegen die
+  Vorlage. Die Referenzlast misst ab dem Softwareupdate (Stunde 5) diese Werte.
 
 ## Abdeckung des Testkatalogs (SPEC.md 23)
 

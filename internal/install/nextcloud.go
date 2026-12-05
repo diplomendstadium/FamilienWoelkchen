@@ -221,7 +221,7 @@ func (in *installer) ncDienste(ctx context.Context) error {
 	if err := in.run(ctx, "systemctl", verb, "valkey-server.service"); err != nil {
 		return err
 	}
-	ch, err = put(ncMariaDBConf, file("mariadb.cnf"), 0o644)
+	ch, err = put(ncMariaDBConf, profilVorlage("mariadb.cnf", file("mariadb.cnf"), in.st.Inputs.Profil), 0o644)
 	if err != nil {
 		return err
 	}
@@ -375,7 +375,7 @@ func (in *installer) ncDateien() error {
 		if err := os.MkdirAll(filepath.Dir(d.pfad), 0o755); err != nil {
 			return err
 		}
-		ch, err := put(d.pfad, phpProfil(d.vorlage, file(d.vorlage), in.st.Inputs.Profil), 0o644)
+		ch, err := put(d.pfad, profilVorlage(d.vorlage, file(d.vorlage), in.st.Inputs.Profil), 0o644)
 		if err != nil {
 			return err
 		}
@@ -390,18 +390,23 @@ func (in *installer) ncDateien() error {
 	return nil
 }
 
-// phpProfil setzt die gemessene 2-GB-Auswahl für PHP-FPM (S0 E-C9 A: vier
-// Worker, Opcache 64 MiB); das Standardprofil behält die Vorlage.
-func phpProfil(vorlage string, b []byte, profil string) []byte {
+// profilErsetzungen sind die Werte der gemessenen 2-GB-Auswahl (SPEC.md 20.1,
+// S0 E-C9 A) je Vorlage; die Vorlagen enthalten das Standardprofil.
+var profilErsetzungen = map[string][][2]string{
+	"nextcloud-php-fpm.conf": {{"pm.max_children = 6", "pm.max_children = 4"}},
+	"nextcloud-php.service":  {{"-d opcache.memory_consumption=96", "-d opcache.memory_consumption=64"}},
+	"mariadb.cnf":            {{"innodb_buffer_pool_size = 128M", "innodb_buffer_pool_size = 64M"}},
+}
+
+// profilVorlage setzt für die 2-GB-Auswahl die kleineren Werte ein; das
+// Standardprofil behält die Vorlage.
+func profilVorlage(vorlage string, b []byte, profil string) []byte {
 	if profil != string(preflight.ProfilKlein) {
 		return b
 	}
 	s := string(b)
-	switch vorlage {
-	case "nextcloud-php-fpm.conf":
-		s = strings.Replace(s, "pm.max_children = 5", "pm.max_children = 4", 1)
-	case "nextcloud-php.service":
-		s = strings.Replace(s, "-d opcache.memory_consumption=96", "-d opcache.memory_consumption=64", 1)
+	for _, e := range profilErsetzungen[vorlage] {
+		s = strings.Replace(s, e[0], e[1], 1)
 	}
 	return []byte(s)
 }
