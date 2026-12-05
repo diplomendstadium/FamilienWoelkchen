@@ -1,6 +1,6 @@
 # FamilienWölkchen ☁️
 
-Stand: 3. Dezember 2026. Lizenz: eigener Code [MIT](LICENSE); das ausgelieferte Programm
+Stand: 5. Dezember 2026. Lizenz: eigener Code [MIT](LICENSE); das ausgelieferte Programm
 steht als Ganzes unter GPL-3.0, weil es den Listenparser AdGuard urlfilter (GPL-3.0)
 enthält (Einzelheiten in [DEPENDENCIES.md](DEPENDENCIES.md)).
 
@@ -65,54 +65,98 @@ Spam wird schon beim Empfang abgewiesen; was diese Prüfung besteht, landet im
 Posteingang, einen Spamordner gibt es nicht. Ein vollständiger Schutz vor
 Werbung, Tauschbörsen oder Spam ist ebenfalls nicht möglich.
 
-**Stand der Entwicklung:** Es gibt noch keine fertige Software. Fertig sind die
-Grundbausteine für sichere Updates (die Prüfung, dass eine neue Version wirklich vom
-Herausgeber stammt) und der sichere Grundaufbau des Servers: Die Installation prüft
-zuerst alle Voraussetzungen, ohne etwas zu verändern, und bricht mit einer
-verständlichen Erklärung ab, wenn etwas fehlt. Danach richtet sie Firewall,
-verschlüsselte Webadressen, sichere Zeit und eine eigene Namensauflösung ein, schreibt
-keine Protokolle mit Besucherdaten und schützt sich davor, dass du dich beim
-Einrichten aus deinem Server aussperrst. Neu sind die drei Verwaltungsbereiche
-(Admin, Mail, VPN) mit je eigenem Passwort und zweitem Faktor per Authenticator-App,
-Schutz gegen das Durchprobieren von Passwörtern, ein Notfallbefehl für verlorene
-Zugänge und eine schlichte dunkle Startseite. Gerade entsteht der laufende Betrieb:
-Der Adminbereich zeigt Prozessor-, Speicher- und Plattenauslastung, schützt den Server
-davor, dass die Festplatte vollläuft, prüft sich auf Knopfdruck selbst, installiert
-geprüfte Updates nach einer Wartezeit, sucht täglich nach bekannten Sicherheitslücken
-in seinen Bestandteilen und erstellt verschlüsselte Sicherungen, die nur du mit deinem
-eigenen Schlüssel öffnen kannst. Neu ist die Dateiablage mit Notizen (Nextcloud): Sie
-bekommt einen fest reservierten Speicherbereich, verlangt von jedem Konto einen
-zweiten Faktor, erlaubt öffentliche Links nur mit Passwort und höchstens 14 Tagen
-Gültigkeit und spricht nicht mit fremden Diensten. Neu sind die gemeinsamen
-Textseiten (Etherpad) mit automatischer Löschfrist, die der Betreiber bei Missbrauch
-sperren oder löschen kann. Neu ist das VPN: Geräte werden in der VPN-Verwaltung mit
-QR-Code eingerichtet (der private Schlüssel entsteht im Browser), können ablaufen
-oder sofort gesperrt werden, und alle Anfragen nach Webadressen laufen über einen
-eigenen Filter mit Sperrlisten und verschlüsselter Weiterleitung. Das alles ist
-bisher nur in einer Testumgebung auf dem Entwicklungsrechner geprüft. Auch der
-Tor-Modus für einzelne Geräte ist fertig und dort geprüft. E-Mail folgt in den
-nächsten Schritten. Der
-vollständige Plan steht in [SPEC.md](SPEC.md). Die erste Version wird v0.1 heißen.
+**Stand der Entwicklung:** Alle geplanten Bestandteile sind fertig: Dateiablage und
+Notizen, gemeinsame Textseiten, VPN mit Filter und Tor-Modus, E-Mail, die drei
+Verwaltungsbereiche, Selbsttest, automatische Updates, Schutz vor voller Festplatte
+und verschlüsselte Sicherungen bis zum Vollbackup mit allen Dateien und Mails. Alles
+ist in Testumgebungen und auf einem echten gemieteten Server geprüft. Die erste
+Version heißt v0.1; sie erscheint, sobald der Herausgeber sie signiert und auf
+einem frischen Server abgenommen hat. Der vollständige Plan steht in
+[SPEC.md](SPEC.md).
 
 ## Teil 2: Für Betreiber – Installation und Nutzung
 
-Es gibt noch keine installierbare Freigabe. Sobald v0.1 erscheint, steht hier die
-vollständige Schritt-für-Schritt-Anleitung zu Installation, erster Anmeldung,
-täglichem Betrieb, Sicherung und Wiederherstellung.
+Diese Anleitung gilt ab v0.1. Du brauchst:
 
-Geplante Voraussetzungen (Einzelheiten in [SPEC.md](SPEC.md), Abschnitte 2 und 9):
-
-- ein frisch installierter Server mit Debian 13 (amd64), der nur für
+- einen frisch installierten Server mit Debian 13 (amd64), der nur für
   FamilienWölkchen genutzt wird, als vollwertige virtuelle Maschine mit etwa
   zwei CPU-Kernen, 4 GB Arbeitsspeicher und 40 GB Speicherplatz (mindestens etwa
-  25 GB; dann bleibt für Nextcloud nur wenig Platz) sowie öffentlicher IPv4; mit 2 GB Arbeitsspeicher läuft eine kleinere, gemessene Auswahl der
-  Bestandteile;
-- eine eigene Domain, deren benötigte Namen auf diesen Server zeigen;
+  25 GB; dann bleibt für Nextcloud nur wenig Platz) sowie öffentlicher IPv4; mit 2 GB
+  Arbeitsspeicher läuft eine kleinere, gemessene Auswahl der Bestandteile;
+- eine eigene Domain; die Namen `DEINE-DOMAIN`, `www`, `cloud`, `pad`, `mail`, `vpn`
+  und `admin` (jeweils `.DEINE-DOMAIN`) zeigen mit einem A-Eintrag auf die IPv4 des
+  Servers, bei IPv6 zusätzlich mit AAAA-Einträgen, dazu `v6check.DEINE-DOMAIN` nur mit
+  AAAA; ohne Etherpad entfällt `pad`;
 - Port 25 für E-Mail, eingehend und ausgehend (bei manchen Anbietern muss er erst
   freigeschaltet werden); fehlt er, läuft die Installation trotzdem, Mailempfang
   und -versand bleiben aber ausgeschaltet, bis er funktioniert; außerdem sind die
   Ports 465 (Mailversand) und 993 (Mailabruf) geöffnet;
-- SSH-Zugang mit Schlüssel.
+- SSH-Zugang mit Schlüssel als root oder mit sudo.
+
+**1. Startskript herunterladen und prüfen.** Auf dem Server, als root:
+
+```bash
+mkdir -p /root/familienwoelkchen && cd /root/familienwoelkchen
+```
+
+```bash
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v0.1/familienwoelkchen-install.sh
+```
+
+```bash
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v0.1/familienwoelkchen-install.sh.sig
+```
+
+Der öffentliche Schlüssel des Herausgebers lautet:
+
+```text
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMb7+L4wy/SIivE/Xe8/YkKE6HBsi6XeRP2xCWZ1Eiap
+```
+
+Schreibe ihn in eine Datei und lass dir den Fingerprint anzeigen:
+
+```bash
+echo 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMb7+L4wy/SIivE/Xe8/YkKE6HBsi6XeRP2xCWZ1Eiap' > herausgeber.pub && ssh-keygen -l -E sha256 -f herausgeber.pub
+```
+
+Vergleiche den angezeigten Wert über einen zweiten, unabhängigen Weg (etwa die
+Projektseite auf einem anderen Gerät oder eine Nachricht des Herausgebers) mit
+`SHA256:mzHq6epzcWtE9VQ/PkTDnvyLFMMGCJrnWschteKKcRk`. Stimmt er nicht, brich ab.
+Dann die Signatur des Startskripts prüfen:
+
+```bash
+echo 'familienwoelkchen-release namespaces="familienwoelkchen-bootstrap" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMb7+L4wy/SIivE/Xe8/YkKE6HBsi6XeRP2xCWZ1Eiap' > allowed_signers.bootstrap
+```
+
+```bash
+ssh-keygen -Y verify -f allowed_signers.bootstrap -I familienwoelkchen-release -n familienwoelkchen-bootstrap -s familienwoelkchen-install.sh.sig < familienwoelkchen-install.sh
+```
+
+Nur wenn die Ausgabe mit `Good "familienwoelkchen-bootstrap" signature` beginnt,
+geht es weiter. Das Startskript lädt die übrigen Dateien der Freigabe, prüft jede
+gegen die eingebetteten Prüfsummen und startet erst dann den Installer, der das
+signierte Manifest noch einmal vollständig prüft.
+
+**2. Vorprüfung (ändert nichts).**
+
+```bash
+sh familienwoelkchen-install.sh --vorpruefung --domain DEINE-DOMAIN
+```
+
+Sie nennt jede fehlende Voraussetzung mit genauer Abhilfe.
+
+**3. Installation.**
+
+```bash
+sh familienwoelkchen-install.sh --domain DEINE-DOMAIN
+```
+
+Der Installer fragt nach IPv6, der Größe des Nextcloud-Speichers (mit Empfehlung)
+und zeigt den Fingerprint noch einmal zur Bestätigung. Abwählen lassen sich
+Etherpad (`--ohne-etherpad`), der Tor-Modus (`--ohne-tor`) und die DNS-Filterlisten
+(`--ohne-dnsfilter`); `--help` nennt alle Optionen. Am Ende zeigt er die
+Startpasswörter für admin, mail und vpn **einmalig**; schreibe sie sofort in deinen
+Passwortmanager.
 
 Die Installation prüft diese Voraussetzungen zuerst und bricht mit einer
 verständlichen Erklärung ab, wenn etwas Zwingendes fehlt; bei Port 25 warnt sie nur.

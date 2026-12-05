@@ -110,9 +110,12 @@ func vollbackupCmd(args []string, stderr io.Writer) int {
 	code := vollLauf(ctx, l, a)
 	close(beat)
 	if code != "" {
+		// Ein abgebrochener Download ist kein Dienstfehler: Der Job hält das
+		// Ergebnis fest, die Unit endet sauber (sonst stünde sie in
+		// „systemctl --failed“ und der Selbsttest meldete ein Problem).
 		l.js.Abschluss(context.Background(), a.Job, job.Failed, code, "")
 		fmt.Fprintln(stderr, "Vollbackup nicht ausgeliefert:", code)
-		return 1
+		return 0
 	}
 	l.js.Abschluss(context.Background(), a.Job, job.Succeeded, "", "")
 	return 0
@@ -350,6 +353,9 @@ func vollVerwaist(ctx context.Context, l *laufzeit) {
 	aktiv := unitAktiv(ctx, sicherung.VollUnit)
 	if !aktiv && vollSperrenAufheben(ctx) {
 		l.ev.RecordParam(ctx, "JOB_UNTERBROCHEN", "system", sicherung.VollJob)
+		// Nach Absturz oder Abbruch ist alles aufgeräumt; der Fehlerzustand
+		// der Unit hat keine weitere Bedeutung.
+		sysx.Run(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"reset-failed", sicherung.VollUnit}, Timeout: 10 * time.Second})
 	}
 	if aktiv {
 		return

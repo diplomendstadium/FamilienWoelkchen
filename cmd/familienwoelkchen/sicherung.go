@@ -272,7 +272,7 @@ func restoreCmd(args []string, stdout, stderr io.Writer) int {
 			return 2
 		}
 		if key, err = schluesselVorspann(ein); err != nil {
-			fmt.Fprintf(stderr, "%v. Es wurde nichts verändert.\n", err)
+			fmt.Fprintln(stderr, "Vor dem Archiv fehlt der private Sicherungsschlüssel (Zeile AGE-SECRET-KEY-1…, etwa „cat schluessel.txt ARCHIV.age | …“). Es wurde nichts verändert.")
 			return 1
 		}
 		quelle = ein
@@ -350,11 +350,10 @@ func restoreCmd(args []string, stdout, stderr io.Writer) int {
 	}}
 	in, err := leser.Lesen(ctx, quelle, id)
 	if err != nil {
-		code := sicherung.Code(err)
-		if !strings.HasPrefix(code, "SICHERUNG_") {
-			code = "SICHERUNG_FORMAT"
+		fmt.Fprintf(stderr, "Archiv abgelehnt: %v. Es wurde nichts verändert.\n", err)
+		if errors.Is(err, sicherung.ErrFormat) || errors.Is(err, sicherung.ErrInhalt) {
+			fmt.Fprintln(stderr, "Ist der Download vollständig? Ein abgebrochenes oder abgeschnittenes Archiv lässt sich nicht lesen.")
 		}
-		fmt.Fprintf(stderr, "Archiv abgelehnt (%s): %v. Es wurde nichts verändert.\n", code, err)
 		return 1
 	}
 	verwerfen := func() {
@@ -412,7 +411,7 @@ func restoreCmd(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stdout, "VPN: Die wiederhergestellten Geräte bleiben gesperrt. Unter vpn. die Geräteliste prüfen (Unbekanntes widerrufen oder löschen) und sie dann freigeben.")
 		}
 		if k.Name == "mail" {
-			fmt.Fprintln(stdout, "Mail: Der Bestand ist im Prüfzustand und nimmt nichts an, bis du ihn unter mail. freigibst.")
+			fmt.Fprintln(stdout, "Mail: Der Bestand ist im Prüfzustand und nimmt nichts an, bis du ihn unter mail. freigibst. Der Port-25-Nachweis gehört zur Server-IP; erbringe ihn dort neu.")
 		}
 	}
 	if netzUebernommen {

@@ -46,7 +46,7 @@ const (
 const (
 	AntwortPostfachVoll  = "452 4.2.2 Das Postfach ist voll"
 	AntwortZuGross       = "552 5.3.4 Die Nachricht ist groesser als das ganze Postfach"
-	antwortNichtPruefbar = "451 4.3.0 Das Kontingent ist gerade nicht pruefbar; bitte spaeter erneut versuchen"
+	antwortNichtPruefbar = "451 4.3.0 Das Postfach ist gerade nicht erreichbar; bitte spaeter erneut versuchen"
 )
 
 // Kontingentziel nennt den Anmeldenamen des Postfachs, in dem eine Mail an k
