@@ -43,6 +43,27 @@ quota "Postfach" {
 }
 lmtp_rcpt_check_quota = yes
 quota_exceeded_message = Das Postfach ist voll.
+# Die letzte Mail darf das Kontingent um so viel überschreiten (Standard von
+# Dovecot 2.4). Ohne diese Reserve würde jede Mail ohne SIZE-Angabe, die nicht
+# mehr ganz passt, erst bei der Zustellung abgelehnt und zum Rückläufer.
+quota_storage_grace = 10M
+
+# Kontingentprüfung beim RCPT (SPEC.md 15.2): Der Maildienst löst die Adresse
+# auf das Postfach auf und fragt hier mit Anmeldename und SIZE; Postfix lehnt
+# ein volles Postfach dann schon während SMTP vorübergehend ab.
+quota_status_success = DUNNO
+quota_status_nouser = DUNNO
+quota_status_overquota = "{{.AntwortVoll}}"
+quota_status_toolarge = "{{.AntwortZuGross}}"
+service quota-status {
+  executable = quota-status -p postfix
+  unix_listener {{.QuotaStatus}} {
+    user = {{.MaildKonto}}
+    group = {{.MaildKonto}}
+    mode = 0600
+  }
+  client_limit = 1
+}
 
 # Nur Posteingang und die üblichen Sonderordner, kein Spamordner (SPEC.md 15.2).
 namespace inbox {

@@ -138,6 +138,24 @@ func mailDienstCmd(stderr io.Writer) int {
 			}
 		}()
 	}
+	// Kontingentprüfung beim RCPT (Policy-Protokoll, SPEC.md 15.2).
+	os.Remove(mail.KontingentSock)
+	kl, err := net.ListenUnix("unix", &net.UnixAddr{Name: mail.KontingentSock, Net: "unix"})
+	if err == nil {
+		err = os.Chmod(mail.KontingentSock, 0o666)
+	}
+	if err != nil {
+		fmt.Fprintln(stderr, "Kontingentprüfung:", err)
+		return 1
+	}
+	kp := d.Kontingent(mail.DovecotKontingent(mail.QuotaStatusSocket))
+	kp.Erlaubt = nurPostfix
+	go func() {
+		if err := kp.Bedienen(ctx, kl); err != nil && ctx.Err() == nil {
+			log.Printf("Kontingentprüfung: %v", err)
+			stop()
+		}
+	}()
 	ui, err := lokalrpc.Lauschen(mail.Socket, mail.SocketGrp, d.Ops())
 	if err != nil {
 		fmt.Fprintln(stderr, "Socket:", err)

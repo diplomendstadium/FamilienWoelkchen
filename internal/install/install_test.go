@@ -289,3 +289,32 @@ func TestBrokerSchreibpfadeVorStart(t *testing.T) {
 		t.Fatalf("ReadWritePaths %v, vor dem Start angelegt %v", unit, angelegt)
 	}
 }
+
+func TestMailVorlagenKontingent(t *testing.T) {
+	d := mailDatenMit(&State{Inputs: StoredInputs{Domain: "familie.test", IPv4: "198.51.100.10"}}, 990, 990)
+	main, err := render("postfix-main.cf.tmpl", d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	master, err := render("postfix-master.cf.tmpl", d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dc, err := render("dovecot.conf.tmpl", d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range []struct{ name, text, want string }{
+		{"main.cf", string(main), "reject_unlisted_recipient, $fw_kontingent\n"},
+		{"main.cf", string(main), "fw_kontingent = check_policy_service unix:fw-milter/kontingent.sock\n"},
+		{"master.cf", string(master), "-o smtpd_recipient_restrictions=reject_non_fqdn_recipient,$fw_kontingent\n"},
+		{"dovecot.conf", string(dc), "unix_listener fw-quota-status {\n    user = fw-maild"},
+		{"dovecot.conf", string(dc), "quota_status_overquota = \"452 4.2.2 Das Postfach ist voll\""},
+		{"dovecot.conf", string(dc), "quota_status_nouser = DUNNO"},
+		{"dovecot.conf", string(dc), "quota_status_toolarge = \"552 5.3.4 "},
+	} {
+		if !strings.Contains(x.text, x.want) {
+			t.Errorf("%s ohne %q", x.name, x.want)
+		}
+	}
+}

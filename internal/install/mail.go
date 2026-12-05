@@ -91,9 +91,14 @@ func (in *installer) mailDaten() (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	host := mail.Hostname(in.st.Inputs.Domain)
+	return mailDatenMit(in.st, uid, gid), nil
+}
+
+// mailDatenMit sind die Werte mit den Kennungen von fw-vmail.
+func mailDatenMit(st *State, uid, gid int) map[string]any {
+	host := mail.Hostname(st.Inputs.Domain)
 	return map[string]any{
-		"Host": host, "Domain": in.st.Inputs.Domain, "IPv6": in.st.Inputs.UseIPv6,
+		"Host": host, "Domain": st.Inputs.Domain, "IPv6": st.Inputs.UseIPv6,
 		"HostRegex":    regexp.QuoteMeta(host),
 		"MaxNachricht": mail.MaxNachricht, "MaxEmpfaenger": mail.MaxEmpfaenger,
 		"Schluessel": mail.ZertSchluessel, "Kette": mail.ZertKette,
@@ -103,7 +108,9 @@ func (in *installer) mailDaten() (map[string]any, error) {
 		"Maps": "proxy:socketmap:unix:" + mail.MapSocket, "Verworfen": mail.VerworfenDomain,
 		"MilterEin": mail.MilterEinChroot, "MilterAus": mail.MilterAusChroot,
 		"LMTPMaild": mail.LMTPSocket, "MaildKonto": mail.Konto,
-	}, nil
+		"Kontingent": mail.KontingentPostfix, "QuotaStatus": mail.QuotaStatusName,
+		"AntwortVoll": mail.AntwortPostfachVoll, "AntwortZuGross": mail.AntwortZuGross,
+	}
 }
 
 // stepMail richtet Postfix, Dovecot, Maildienst und Zertifikatsadapter ein.
