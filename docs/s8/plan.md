@@ -382,7 +382,10 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
   90-Tage-Ablauf der Absenderzuordnung: Unit-Test mit verschobener Uhr
   (`TestZuordnungNeunzigTage`: gültig bis 90 × 24 h, keine Verlängerung durch erneute
   Zustellung, Bereinigung).
-  Offen: Barracuda-Austragung der Server-IP; Queuebudget 512 MiB nur im Unit-Test
+  Barracuda hat die Server-IP nach dem Antrag ausgetragen; der tägliche Lauf um 05:00
+  Uhr hat das selbst erkannt und das Ereignis `REPUTATION_GELISTET` als behoben
+  geschlossen (P6b im Betrieb bestätigt).
+  Offen (bewusst): Queuebudget 512 MiB nur im Unit-Test
   (nicht auf dem Server gefüllt); ausgehender TLS-Fehler bei einem Ziel ohne STARTTLS
   nicht live geprüft (kein solches Ziel verfügbar; Stufe `encrypt` stellt dann zurück).
 
@@ -420,7 +423,8 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
 1. Anmeldung an Admin-, Mail- und VPN-Oberfläche im Browser durch den Herausgeber
    bestätigen (B-S8-5).
 2. DNSSEC der Testdomain nach Aktivierung beim Registrar nachprüfen.
-3. Barracuda-Austragung der Testserver-IP nachprüfen; danach P7 abschließen.
+3. P7 ist bis auf die bewusst offenen Punkte oben abgeschlossen; Abnahme durch den
+   Herausgeber: Warteschlangenzeile in der Mailübersicht ansehen.
 4. Entschieden (Herausgeber folgt der Empfehlung): Ab D3 lehnen die Milter neue Mail
    und Versand ab; IMAP bleibt bis D4 nutzbar. Verschieben ist in Maildir ein
    Umbenennen ohne Zuwachs, Löschen (in vielen Programmen „in den Papierkorb
