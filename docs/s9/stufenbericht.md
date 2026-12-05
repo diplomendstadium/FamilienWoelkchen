@@ -82,7 +82,7 @@ Herausgeber aus ([release-v0.1.md](release-v0.1.md)).
 | T17, T18, T19, T24, T37, T38 | S8 auf dem Testserver; Warteschlangenbudget und Klartext-Gegenstelle nur in Unit-Tests (S8-Bericht) |
 | T20 | kleine Sicherung S3; Vollbackup S9 (Testserver); Stream mit repräsentativer Datenmenge in der Referenzlast |
 | T21 | S3-Labor, Wiederherstellung auf dem Testserver S9, Angriffe in Unit-Tests |
-| T22 | S1 bis S3; Browserprüfung der Oberflächen durch den Herausgeber |
+| T22 | S1 bis S3; Browserprüfung der Oberflächen durch den Herausgeber (S9, ohne Befund) |
 | T25 | frische Installation nach README durch den Herausgeber (Abnahme v0.1) |
 | T26 | RAM je Abwahl S0/S6/S7; Referenzlast und 2-GB-Auswahl S9 |
 | T27, T28, T30 | S0/S3, Releaseweg S9; Signatur, Draft und Veröffentlichung durch den Herausgeber |
@@ -99,11 +99,16 @@ Herausgeber aus ([release-v0.1.md](release-v0.1.md)).
   40 GB etwa 11 bis 14 GB) statt 20 GB; T20 und T26 verweisen darauf.
 - **V-S9-3 A:** Der Agent setzt den VPN-Verwaltungszugang des Testservers zurück und
   misst angemeldete Seiten unter Last.
+- **V-S9-5 A:** Die 24-Stunden-Dauerprüfung bleibt; der Nachweis der 2-GB-Auswahl
+  ist ein verdichteter Lauf (mindestens fünf Stunden, Spitzenlastfälle etwa alle
+  24 Minuten statt stündlich). SPEC.md 20.2 hält das fest.
 - **V-S9-4:** Kein Lauf nur mit IPv4. SPEC.md 20.2 hält fest, dass Betrieb nur mit
   IPv4 theoretisch möglich, unter Referenzlast aber nicht getestet ist.
 
 ## Abnahme durch den Herausgeber
 
-Signieren und Abnahme nach [release-v0.1.md](release-v0.1.md); Browserprüfung der
-drei Verwaltungsbereiche, von Nextcloud und Etherpad; Vollbackup im Browser
-herunterladen und lokal prüfen.
+- **Browserprüfung (5. Dezember 2026, erledigt):** Die drei Verwaltungsbereiche,
+  Nextcloud und Etherpad auf dem Testserver sind ohne Befund.
+- **Offen:** Signieren und Abnahme auf frischer VM nach
+  [release-v0.1.md](release-v0.1.md), dabei Vollbackup im Browser herunterladen und
+  lokal prüfen.

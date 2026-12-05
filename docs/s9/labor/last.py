@@ -11,9 +11,13 @@ Aufruf:
   last.py vpn-zugang        VPN-Verwaltung zurücksetzen und mit eigenem TOTP einrichten
                             (nur Testserver, V-S9-3); Zugang in vpn-zugang.json
   last.py lauf              Dauerlast mit Messung und Spitzenlastfällen
+  last.py neuer-lauf DAUER_H TAKT UPDATEVERZ
+                            Messwerte des bisherigen Laufs nach lauf-START/ verschieben und
+                            einen neuen Lauf vorbereiten; TAKT verkürzt die Abstände der
+                            Spitzenlastfälle und Mailrunden (1 = stündlich, 0.4 = alle 24 min)
   last.py dns NS            (intern) DNS-Last im Netznamensraum NS
   last.py durchsatz NS URL  (intern) Download über das Gerät im Namensraum NS
-  last.py auswerten         Zusammenfassung der Messwerte
+  last.py auswerten [VERZ]  Zusammenfassung der Messwerte (Standard: laufender Lauf)
 """
 import base64, csv, hashlib, http.client, imaplib, json, os, random, re, smtplib, socket, ssl, statistics
 import subprocess, sys, threading, time, urllib.parse
@@ -46,7 +50,7 @@ def lade():
 
 def speichere(z):
     tmp = ZUSTAND + ".neu"
-    with open(tmp, "w") as f:
+    with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
         json.dump(z, f, indent=1)
     os.replace(tmp, ZUSTAND)
 
@@ -764,10 +768,11 @@ def spitzen(z, start):
         (7.0, "vollbackup", vollbackup),
         (9.0, "neustart", neustart),
     ]
+    takt = float(z.get("takt_h", 1.0))
     for stunde, name, f in plan:
         if name in z["spitzen"]:
             continue
-        while not STOP.is_set() and jetzt() < start + stunde * 3600:
+        while not STOP.is_set() and jetzt() < start + stunde * takt * 3600:
             STOP.wait(30)
         if STOP.is_set():
             return
@@ -957,7 +962,7 @@ def lauf():
         z["start"] = int(jetzt())
         speichere(z)
     start = z["start"]
-    ende = start + int(z.get("dauer_h", 24)) * 3600
+    ende = start + int(float(z.get("dauer_h", 24)) * 3600)
     if jetzt() >= ende:
         notiz("lauf beendet")
         return
@@ -987,7 +992,7 @@ def lauf():
         z["mailnr"] = mailnr[0]
         mail_runde(z, mailnr[0])
 
-    teile.append(threading.Thread(target=schleife, args=("mail", 4 * 3600, mail), daemon=True))
+    teile.append(threading.Thread(target=schleife, args=("mail", int(4 * 3600 * float(z.get("takt_h", 1.0))), mail), daemon=True))
     dnsp = {}
     for art, rate in (("normal", 25), ("tor", 2)):
         ns = "last" + art[0]
@@ -1013,8 +1018,27 @@ def p95(werte):
     return w[int(len(w) * 0.95)] if w else float("nan")
 
 
-def auswerten():
+def neuer_lauf(dauer_h, takt, updateverz):
+    """Archiviert die Messwerte des bisherigen Laufs und setzt Start und Spitzen zurück."""
     z = lade()
+    if z.get("start"):
+        ziel = os.path.join(D, f"lauf-{z['start']}")
+        os.makedirs(ziel, exist_ok=True)
+        for f in os.listdir(D):
+            if f.endswith(".csv") or f == "update.log":
+                os.replace(os.path.join(D, f), os.path.join(ziel, f))
+        print("bisheriger Lauf archiviert in", ziel)
+    if not os.path.isfile(os.path.join(updateverz, "familienwoelkchen-install.sh")):
+        raise SystemExit("kein Freigabeverzeichnis: " + updateverz)
+    z.update({"start": None, "spitzen": {}, "mailnr": 0, "dauer_h": float(dauer_h), "takt_h": float(takt)})
+    z["update"]["dir"] = os.path.abspath(updateverz)
+    speichere(z)
+    print(f"neuer Lauf vorbereitet: {dauer_h} h, Takt {takt}, Update aus {z['update']['dir']}")
+
+
+def auswerten(verz=None):
+    z = lade()
+    D = verz or globals()["D"]
     zeilen = lambda f: list(csv.reader(open(os.path.join(D, f)))) if os.path.exists(os.path.join(D, f)) else []
     sysz = [r for r in zeilen("system.csv") if len(r) == 9]
     if sysz:
@@ -1085,8 +1109,10 @@ if __name__ == "__main__":
         dns_last(a[1], float(a[2]))
     elif a[:1] == ["durchsatz"]:
         durchsatz(a[1], a[2])
+    elif a[:1] == ["neuer-lauf"]:
+        neuer_lauf(a[1], a[2], a[3])
     elif a[:1] == ["auswerten"]:
-        auswerten()
+        auswerten(a[1] if len(a) > 1 else None)
     else:
         print(__doc__)
         sys.exit(2)

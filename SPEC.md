@@ -2949,6 +2949,11 @@ ohne TOTP-Eingabezeit; Lastdrosselung ausdrücklich kennzeichnen. VPN- und Tor-
 Durchsatz messen und veröffentlichen, keine vom Tor-Netz unabhängige feste
 Geschwindigkeit garantieren. Dauerprüfung mindestens 24 Stunden mit allen
 Bereinigungs-/Statistikjobs; Zeitfristen zusätzlich mit kontrollierter Uhr testen.
+Die 24-Stunden-Dauerprüfung gilt für die Standardreferenz. Der Nachweis der
+2-GB-Auswahl ist ein verdichteter Lauf von mindestens fünf Stunden mit derselben
+Dauerlast und allen Spitzenlastfällen in kürzeren Abständen, einschließlich
+Softwareupdate und Neustart; nächtliche Jobs deckt dort der Wartungsjob als
+Spitzenlastfall ab.
 
 Wenn diese Ziele nicht erfüllt sind, nennt der Bericht Engpass, Messwerte und
 mögliche Abhilfe. Mehr RAM/Platte darf als notwendige Empfehlung erscheinen;
