@@ -84,56 +84,18 @@ Herausgeber aus ([release-v0.1.md](release-v0.1.md)).
 
 ## Bewusst offen
 
-- Das Referenzprofil nennt etwa 20 GB synthetische Dateien. Auf 40 GB Platte lässt
-  der Plattenplan ein Nextcloud-Volume von etwa 15 GB zu; die Referenzlast arbeitet
-  mit 11 GB (siehe V-S9-2).
-- Die Verwaltungsseiten werden unter Last ohne Anmeldung gemessen (Anmeldeseite); für
-  angemeldete Seiten fehlt dem Agenten ein zweiter Faktor (siehe V-S9-3).
+- Betrieb nur mit IPv4 ist unter Referenzlast nicht getestet (V-S9-4).
 
-## Vorschläge an den Herausgeber
+## Entscheidungen des Herausgebers (5. Dezember 2026)
 
-**V-S9-1 Zeitpunkt der Signierung.** SPEC.md 22.2 verlangt für S9 die 24-Stunden-
-Referenzlast und den Nachweis der 2-GB-Auswahl vor der Freigabe. Der 24-Stunden-Lauf
-endet am 6. Dezember vormittags, der 2-GB-Lauf frühestens am Abend.
-- **A:** v0.1 erst signieren, wenn beide Läufe bestanden sind (SPEC-konform).
-- **B:** v0.1 nach dem 24-Stunden-Lauf signieren; den 2-GB-Nachweis nachreichen und
-  die 2-GB-Auswahl bis dahin in README und Freigabenotizen nicht als unterstützt
-  nennen (Änderung von SPEC.md 22.2: Nachweis wandert zu v0.2).
-- **C:** sofort signieren, Lastnachweise nachreichen (widerspricht SPEC.md 22.2).
-
-Empfehlung: **A**; B, falls die Zeit drängt.
-
-**V-S9-2 Datenmenge der Referenz.** SPEC.md 20.2 nennt etwa 20 GB synthetische
-Dateien auf einem 40-GB-Server. Der Plattenplan (4 GiB Reserve, Programme,
-Updates, Etherpad, Mail) lässt dort ein Nextcloud-Volume von etwa 15 GB zu.
-- **A:** SPEC.md 20.2 auf „Nextcloud-Volume weitgehend gefüllt (auf 40 GB etwa
-  11 bis 14 GB)“ ändern; der laufende Test erfüllt das.
-- **B:** Referenzlast zusätzlich auf einem Server mit 80 GB wiederholen (ein
-  weiterer Testserver des Herausgebers).
-- **C:** den Plattenplan verkleinern (weniger Reserve), um 20 GB zu ermöglichen.
-
-Empfehlung: **A**.
-
-**V-S9-3 Antwortzeit angemeldeter Verwaltungsseiten.** Der Agent hat keinen zweiten
-Faktor der Verwaltungszugänge des Testservers und misst deshalb die Anmeldeseiten.
-- **A:** Der Agent setzt auf dem Testserver mit `account-reset vpn` den
-  VPN-Verwaltungszugang zurück, richtet ihn mit eigenem TOTP neu ein und misst
-  angemeldete Seiten unter Last; dein bisheriger Zugang dort ist danach ungültig
-  (der Server wird ohnehin zurückgesetzt).
-- **B:** Du misst während der Last im Browser (Entwicklerwerkzeuge, Netzwerk).
-- **C:** Die Messung der Anmeldeseiten genügt.
-
-Empfehlung: **A**.
-
-**V-S9-4 Durchlauf nur mit IPv4.** SPEC.md 20.2 verlangt je einen Durchlauf mit
-IPv4/IPv6 und nur mit IPv4. Ein Server ohne IPv6 darf keine AAAA-Einträge haben
-(Vorprüfung).
-- **A:** Den 2-GB-Lauf als IPv4-only-Lauf fahren: du entfernst vorher die
-  AAAA-Einträge der Testdomain, der Agent stellt mit `--ipv6 nein` um.
-- **B:** Einen eigenen IPv4-only-Lauf auf einer lokalen KVM-VM (Labornetz).
-- **C:** Die vorhandenen IPv4-only-Nachweise aus S1 (Installation, T29) genügen.
-
-Empfehlung: **A** (spart einen Lauf).
+- **V-S9-1 A:** v0.1 wird erst signiert, wenn die 24-Stunden-Referenzlast und der
+  2-GB-Lauf bestanden sind.
+- **V-S9-2 A:** SPEC.md 20.2 verlangt ein weitgehend gefülltes Nextcloud-Volume (auf
+  40 GB etwa 11 bis 14 GB) statt 20 GB; T20 und T26 verweisen darauf.
+- **V-S9-3 A:** Der Agent setzt den VPN-Verwaltungszugang des Testservers zurück und
+  misst angemeldete Seiten unter Last.
+- **V-S9-4:** Kein Lauf nur mit IPv4. SPEC.md 20.2 hält fest, dass Betrieb nur mit
+  IPv4 theoretisch möglich, unter Referenzlast aber nicht getestet ist.
 
 ## Abnahme durch den Herausgeber
 
