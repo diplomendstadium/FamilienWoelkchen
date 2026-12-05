@@ -150,6 +150,13 @@ func (in *installer) stepNextcloud(ctx context.Context) error {
 			return err
 		}
 	}
+	if in.phpGeaendert {
+		// Neue Workerzahl oder Opcache-Größe gilt erst nach einem Neustart.
+		if err := in.run(ctx, "systemctl", "restart", nextcloud.PHPUnit); err != nil {
+			return err
+		}
+		in.phpGeaendert = false
+	}
 	ab, err := occ.Pruefen(ctx, in.st.Inputs.Domain)
 	if err != nil {
 		return err
@@ -368,16 +375,35 @@ func (in *installer) ncDateien() error {
 		if err := os.MkdirAll(filepath.Dir(d.pfad), 0o755); err != nil {
 			return err
 		}
-		ch, err := put(d.pfad, file(d.vorlage), 0o644)
+		ch, err := put(d.pfad, phpProfil(d.vorlage, file(d.vorlage), in.st.Inputs.Profil), 0o644)
 		if err != nil {
 			return err
 		}
 		geaendert = geaendert || ch
+		if ch && (d.pfad == ncFPMConf || d.vorlage == "nextcloud-php.service") {
+			in.phpGeaendert = true
+		}
 	}
 	if geaendert {
 		return in.run(context.Background(), "systemctl", "daemon-reload")
 	}
 	return nil
+}
+
+// phpProfil setzt die gemessene 2-GB-Auswahl für PHP-FPM (S0 E-C9 A: vier
+// Worker, Opcache 64 MiB); das Standardprofil behält die Vorlage.
+func phpProfil(vorlage string, b []byte, profil string) []byte {
+	if profil != string(preflight.ProfilKlein) {
+		return b
+	}
+	s := string(b)
+	switch vorlage {
+	case "nextcloud-php-fpm.conf":
+		s = strings.Replace(s, "pm.max_children = 5", "pm.max_children = 4", 1)
+	case "nextcloud-php.service":
+		s = strings.Replace(s, "-d opcache.memory_consumption=96", "-d opcache.memory_consumption=64", 1)
+	}
+	return []byte(s)
 }
 
 // ncAppsPfade trägt das schreibgeschützte Verzeichnis der Notizen-App ein.

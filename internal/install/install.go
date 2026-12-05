@@ -107,6 +107,9 @@ type installer struct {
 	frame componentframe.Frame
 	// ncWahl ist die in diesem Aufruf gewählte Größe des Nextcloud-Volumes.
 	ncWahl uint64
+	// phpGeaendert: PHP-FPM-Konfiguration oder Unit wurden neu geschrieben;
+	// der laufende Dienst wird neu gestartet.
+	phpGeaendert bool
 }
 
 // Run führt Vorprüfung und Installation aus und liefert den Exitcode.
