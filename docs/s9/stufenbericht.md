@@ -13,7 +13,7 @@ Herausgeber aus ([release-v0.1.md](release-v0.1.md)).
 | Wiederherstellung | `familienwoelkchen restore --archiv DATEI\|- [--pruefen\|--ja]`, auch aus einer Pipe; große Teile werden neben den bestehenden Daten bereitgestellt, Platz mit Reserve geprüft, ausgetauscht erst nach vollständiger Prüfung und Bestätigung | 17.5 |
 | Freigabe | `tools/release prepare/verify/verify-published` im echten Releaseweg (ohne Signatur) geprüft; kopierbare Befehle, Herausgeber-Checkliste und Abnahmeliste in [release-v0.1.md](release-v0.1.md) | 26 |
 | Robustheit | Speichergrenzen und Neustart nach Absturz auch für MariaDB, Valkey, unbound, Dovecot, Postfix und Caddy; WebDAV-Uploads ohne Content-Type laufen gestreamt | 20.1, T03 |
-| Referenzlast | Labortreiber [labor/last.py](labor/last.py) als Dienst auf dem Testserver: drei Nextcloud-Konten (Sync kleiner Dateien, stündlich 300 MB hoch/runter), drei Etherpad-Editoren, zwei VPN-Geräte (normal und Tor) mit DNS-Last, Mail ein/aus mit IMAP-Abruf, Verwaltungsaufrufe; Spitzenlastfälle Angriff, Listenaktualisierung, Dateiscan, Wartungsjob, Softwareupdate, Absturztest, Vollbackup, Neustart | 20.2, T26 |
+| Referenzlast | Labortreiber [labor/last.py](labor/last.py) als Dienst auf dem Testserver: drei Nextcloud-Konten (Sync kleiner Dateien, stündlich 300 MB hoch/runter), drei Etherpad-Editoren, zwei VPN-Geräte (normal und Tor) mit DNS-Last, Mail ein/aus mit IMAP-Abruf, Verwaltungsaufrufe (ohne Anmeldung und angemeldet in der VPN-Verwaltung); Spitzenlastfälle Angriff, Listenaktualisierung, Dateiscan, Wartungsjob, Softwareupdate, Absturztest, Vollbackup, Neustart | 20.2, T26 |
 
 ## Testnachweise
 

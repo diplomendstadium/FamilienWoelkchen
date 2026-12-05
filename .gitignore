@@ -20,3 +20,4 @@ Thumbs.db
 
 # Lokale Testumgebung (Testdomain, Testpostfach, Zugänge): nie veröffentlichen
 /.testumgebung/
+__pycache__/

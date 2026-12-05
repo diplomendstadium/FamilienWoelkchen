@@ -8,6 +8,8 @@ Adressen stammen aus der Installation; im Repository stehen keine Testwerte.
 Aufruf:
   last.py einrichten        Konten, Geräte und Zustand anlegen (einmalig)
   last.py fuellen GB        Nextcloud mit synthetischen Dateien füllen
+  last.py vpn-zugang        VPN-Verwaltung zurücksetzen und mit eigenem TOTP einrichten
+                            (nur Testserver, V-S9-3); Zugang in vpn-zugang.json
   last.py lauf              Dauerlast mit Messung und Spitzenlastfällen
   last.py dns NS            (intern) DNS-Last im Netznamensraum NS
   last.py durchsatz NS URL  (intern) Download über das Gerät im Namensraum NS
@@ -320,6 +322,109 @@ def verwaltung(z):
         protokoll("verwaltung.csv", name, st, f"{dt:.3f}")
     st, _, dt = anfrage(Ziel(z), "", "GET", "/")
     protokoll("verwaltung.csv", "start", st, f"{dt:.3f}")
+
+
+# Angemeldete Verwaltung (V-S9-3): eigener Zugang der VPN-Verwaltung.
+
+VPNZUGANG = D + "/vpn-zugang.json"
+
+
+def totp(seed, t=None):
+    k = base64.b32decode(seed + "=" * (-len(seed) % 8))
+    h = __import__("hmac").new(k, int((t or jetzt()) // 30).to_bytes(8, "big"), "sha1").digest()
+    o = h[-1] & 15
+    return "%06d" % ((int.from_bytes(h[o:o + 4], "big") & 0x7FFFFFFF) % 1000000)
+
+
+class Browser:
+    """Sitzung mit Cookies, CSRF-Feld und Origin wie ein Browser."""
+
+    def __init__(self, z, name):
+        self.z, self.name, self.kekse = z, name, {}
+
+    def req(self, methode, pfad, form=None):
+        c, host = Ziel(self.z).verbindung(self.name, 30)
+        k = {"Host": host}
+        if self.kekse:
+            k["Cookie"] = "; ".join(f"{a}={b}" for a, b in self.kekse.items())
+        body = None
+        if form is not None:
+            body = urllib.parse.urlencode(form)
+            k["Content-Type"] = "application/x-www-form-urlencoded"
+            k["Origin"] = "https://" + host
+        t0 = jetzt()
+        c.request(methode, pfad, body=body, headers=k)
+        r = c.getresponse()
+        d = r.read().decode("utf-8", "replace")
+        dt = jetzt() - t0
+        for a, v in r.getheaders():
+            if a.lower() == "set-cookie":
+                n, _, rest = v.partition("=")
+                w = rest.split(";", 1)[0]
+                if "Max-Age=0" in v or w == "":
+                    self.kekse.pop(n, None)
+                else:
+                    self.kekse[n] = w
+        c.close()
+        return r.status, r.getheader("Location", ""), d, dt
+
+    def post(self, pfad, formseite=None, **felder):
+        m = re.search(r'name="csrf" value="([^"]+)"', self.req("GET", formseite or pfad)[2])
+        f = {"csrf": m.group(1) if m else ""}
+        f.update(felder)
+        return self.req("POST", pfad, f)
+
+
+def vpn_zugang():
+    z = lade()
+    r = subprocess.run(["script", "-qec", "familienwoelkchen account-reset vpn", "/dev/null"], input="vpn\n\n",
+                       capture_output=True, text=True, timeout=120)
+    m = re.search(r"Passwort: (\S+)", r.stdout)
+    if not m:
+        raise SystemExit("account-reset ohne Passwort: " + r.stdout[-300:])
+    b = Browser(z, "vpn")
+    st, ort, _, _ = b.post("/anmelden", benutzer="hausmeister", passwort=m.group(1).strip())
+    if ort != "/einrichtung/passwort":
+        raise SystemExit(f"Anmeldung mit Startpasswort: {st} {ort}")
+    neu = base64.b32encode(os.urandom(20)).decode().lower()
+    st, ort, _, _ = b.post("/einrichtung/passwort", neu=neu, neu2=neu)
+    if ort != "/einrichtung/faktor":
+        raise SystemExit(f"Erstwechsel: {st} {ort}")
+    seed = re.search(r'<p class="geheim">([A-Z2-7 ]+)</p>', b.req("GET", "/einrichtung/faktor")[2]).group(1).replace(" ", "")
+    st, ort, _, _ = b.post("/einrichtung/faktor", code=totp(seed))
+    if ort != "/einrichtung/codes":
+        raise SystemExit(f"TOTP-Einrichtung: {st} {ort}")
+    b.req("GET", "/einrichtung/codes")
+    with open(os.open(VPNZUGANG, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+        json.dump({"passwort": neu, "seed": seed}, f)
+    print("VPN-Verwaltung eingerichtet; Zugang in", VPNZUGANG)
+
+
+SITZUNG = {}
+
+
+def verwaltung_angemeldet(z):
+    """Angemeldete Seiten der VPN-Verwaltung; meldet sich bei Bedarf neu an."""
+    if not os.path.exists(VPNZUGANG):
+        return
+    zg = json.load(open(VPNZUGANG))
+    b = SITZUNG.get("vpn")
+    if b is None:
+        b = Browser(z, "vpn")
+        st, ort, _, _ = b.post("/anmelden", benutzer="hausmeister", passwort=zg["passwort"])
+        if ort != "/anmelden/faktor":
+            raise RuntimeError(f"Anmeldung {st} {ort}")
+        time.sleep(31 - jetzt() % 30)  # ein noch nicht benutzter TOTP-Schritt
+        st, ort, _, _ = b.post("/anmelden/faktor", code=totp(zg["seed"]))
+        if ort != "/":
+            raise RuntimeError(f"Faktor {st} {ort}")
+        SITZUNG["vpn"] = b
+        protokoll("ereignisse.csv", "vpn-verwaltung angemeldet")
+    for pfad in ("/", "/dns", "/anleitungen", "/konto", f"/geraete/{z['vpn']['normal']['id']}"):
+        st, ort, _, dt = b.req("GET", pfad)
+        if st != 200:
+            SITZUNG.pop("vpn", None)
+        protokoll("verwaltung.csv", "vpn-angemeldet" + pfad, st, f"{dt:.3f}")
 
 
 # WebSocket (RFC 6455) mit Socket.IO 4 für Etherpad.
@@ -865,6 +970,7 @@ def lauf():
             protokoll("fehler.csv", "netns-" + art, type(e).__name__, str(e)[:200])
     teile = [threading.Thread(target=schleife, args=("messung", 60, messen), daemon=True),
              threading.Thread(target=schleife, args=("verwaltung", 10, verwaltung, z), daemon=True),
+             threading.Thread(target=schleife, args=("verwaltung-angemeldet", 10, verwaltung_angemeldet, z), daemon=True),
              threading.Thread(target=schleife, args=("vpn", 3600, vpn_messung, z, [0]), daemon=True),
              threading.Thread(target=spitzen, args=(z, start), daemon=True)]
     for i, u in enumerate(z["nextcloud"]):
@@ -929,8 +1035,11 @@ def auswerten():
     print("Spitzen je Dienst (memory.peak, MiB):", ", ".join(f"{k.replace('familienwoelkchen-', 'fw-')} {v}"
                                                              for k, v in sorted(spitze.items(), key=lambda x: -x[1])))
     vw = zeilen("verwaltung.csv")
-    print(f"Verwaltung: {len(vw)} Aufrufe, p95 {p95([float(r[3]) for r in vw]):.3f} s, "
-          f"Status {sorted(set(r[2] for r in vw))}")
+    for art, w in (("ohne Anmeldung", [r for r in vw if not r[1].startswith("vpn-angemeldet")]),
+                   ("angemeldet (VPN)", [r for r in vw if r[1].startswith("vpn-angemeldet")])):
+        if w:
+            print(f"Verwaltung {art}: {len(w)} Aufrufe, p95 {p95([float(r[3]) for r in w]):.3f} s, "
+                  f"max {max(float(r[3]) for r in w):.3f} s, Status {sorted(set(r[2] for r in w))}")
     nc = zeilen("nextcloud.csv")
     for art in ("put-klein", "propfind", "put-gross", "get-gross", "delete-gross"):
         w = [r for r in nc if r[2] == art]
@@ -968,6 +1077,8 @@ if __name__ == "__main__":
         einrichten()
     elif a[:1] == ["fuellen"]:
         fuellen(a[1])
+    elif a[:1] == ["vpn-zugang"]:
+        vpn_zugang()
     elif a[:1] == ["lauf"]:
         lauf()
     elif a[:1] == ["dns"]:
