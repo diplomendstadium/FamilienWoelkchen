@@ -843,10 +843,12 @@ def angriff(z):
 def vollbackup(z):
     """Direkter Backupstream mit Nextcloud und Mail; die Bytes werden nur gezählt."""
     t0 = jetzt()
-    with open("/dev/null", "wb") as nul:
+    # Das Skript kommt über stdin: fw-admin darf /root/last nicht lesen.
+    with open("/dev/null", "wb") as nul, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "voll.py"), "rb") as skript:
         r = subprocess.run(["setpriv", "--reuid=fw-admin", "--regid=fw-admin", "--init-groups", "python3", "-I",
-                            os.path.join(D, "voll.py"), json.dumps({"nextcloud": True, "mail": True})],
-                           stdout=nul, stderr=subprocess.PIPE, text=True, timeout=6 * 3600, cwd="/")
+                            "-", json.dumps({"nextcloud": True, "mail": True})],
+                           stdin=skript, stdout=nul, stderr=subprocess.PIPE, timeout=6 * 3600, cwd="/")
+    r.stderr = r.stderr.decode("utf-8", "replace")
     protokoll("spitzen.csv", "vollbackup", r.returncode, f"{jetzt() - t0:.0f} s",
               r.stderr.strip()[-300:].replace("\n", " | "))
 
