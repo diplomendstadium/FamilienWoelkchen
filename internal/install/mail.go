@@ -195,6 +195,8 @@ func (in *installer) stepMail(ctx context.Context) error {
 		{"/etc/systemd/system/familienwoelkchen-verwaltung@mail.service.d/familienwoelkchen-mail.conf", "verwaltung-mail.conf", false},
 		{"/etc/systemd/system/familienwoelkchen-protokoll.service.d/familienwoelkchen-mail.conf", "protokoll-mail.conf", false},
 		{"/etc/systemd/system/familienwoelkchen-broker.service.d/familienwoelkchen-mail.conf", "broker-mail.conf", false},
+		{"/etc/systemd/system/dovecot.service.d/familienwoelkchen-grenzen.conf", "grenzen-dovecot.conf", false},
+		{"/etc/systemd/system/postfix.service.d/familienwoelkchen-grenzen.conf", "grenzen-postfix.conf", false},
 	} {
 		b := file(f.vorlage)
 		if f.tmpl {

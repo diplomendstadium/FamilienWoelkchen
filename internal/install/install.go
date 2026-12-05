@@ -878,6 +878,26 @@ func (in *installer) disableDiskSwap(ctx context.Context) error {
 	return in.run(ctx, "systemctl", "mask", "swap.target")
 }
 
+// dienstGrenzen legt für Debians Dienste die Speichergrenze und den Neustart
+// nach einem Absturz als Drop-in an (SPEC.md 20.1, T03); die Vorlage heißt
+// grenzen-NAME.conf. Grenzen wirken nach daemon-reload auch für einen
+// laufenden Dienst.
+func (in *installer) dienstGrenzen(ctx context.Context, units ...string) error {
+	var geaendert bool
+	for _, u := range units {
+		name := strings.TrimSuffix(strings.TrimSuffix(u, ".service"), "-server")
+		ch, err := put("/etc/systemd/system/"+u+".d/familienwoelkchen-grenzen.conf", file("grenzen-"+name+".conf"), 0o644)
+		if err != nil {
+			return err
+		}
+		geaendert = geaendert || ch
+	}
+	if geaendert {
+		return in.run(ctx, "systemctl", "daemon-reload")
+	}
+	return nil
+}
+
 // --- Schritt 5: Resolver -------------------------------------------------
 
 func (in *installer) stepResolver(ctx context.Context) error {
@@ -900,6 +920,9 @@ func (in *installer) stepResolver(ctx context.Context) error {
 	}
 	if err := in.run(ctx, "unbound-checkconf"); err != nil {
 		return fmt.Errorf("unbound-Konfiguration ungültig: %w", err)
+	}
+	if err := in.dienstGrenzen(ctx, "unbound.service"); err != nil {
+		return err
 	}
 	if err := in.run(ctx, "systemctl", "enable", "unbound.service"); err != nil {
 		return err

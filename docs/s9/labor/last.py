@@ -600,9 +600,14 @@ def cg(unit, datei):
 
 
 def einheiten():
-    return sorted(u for u in os.listdir("/sys/fs/cgroup/system.slice")
-                  if u.endswith(".service") and ("familienwoelkchen" in u or u.split("@")[0].split(".")[0] in (
-                      "mariadb", "caddy", "postfix", "dovecot", "unbound", "chrony", "valkey-server", "tor")))
+    """Pfade der gemessenen Dienste unter system.slice (auch in Unter-Slices wie verwaltung@)."""
+    basis = "/sys/fs/cgroup/system.slice"
+    pfade = [u for u in os.listdir(basis) if u.endswith(".service")]
+    for sl in os.listdir(basis):
+        if sl.endswith(".slice") and "familienwoelkchen" in sl:
+            pfade += [f"{sl}/{u}" for u in os.listdir(os.path.join(basis, sl)) if u.endswith(".service")]
+    return sorted(p for p in pfade if "familienwoelkchen" in p or p.split("@")[0].split(".")[0] in (
+        "mariadb", "caddy", "postfix", "dovecot", "unbound", "chrony", "valkey-server", "tor"))
 
 
 def messen():
@@ -629,7 +634,7 @@ def messen():
     for u in einheiten():
         c = cg(u, "memory.current").strip()
         if c:
-            zeile += [u.replace(".service", ""), int(c) >> 20, (int(cg(u, "memory.peak").strip() or 0)) >> 20]
+            zeile += [u.rsplit("/", 1)[-1].replace(".service", ""), int(c) >> 20, (int(cg(u, "memory.peak").strip() or 0)) >> 20]
     protokoll("dienste.csv", *zeile)
 
 
@@ -649,7 +654,9 @@ def spitzen(z, start):
         (3.0, "nextcloud-scan", lambda z: protokoll("spitzen.csv", "files-scan", zeit(lambda: occ("files:scan", "--all")))),
         (4.0, "wartung", lambda z: protokoll("spitzen.csv", "wartung", json.dumps(
             rpc("/run/familienwoelkchen/broker.sock", "job.starten", {"art": "wartung"}))[:200])),
-        (6.0, "vollbackup", vollbackup),
+        (5.0, "update", update),
+        (6.0, "absturz", absturz),
+        (7.0, "vollbackup", vollbackup),
         (9.0, "neustart", neustart),
     ]
     for stunde, name, f in plan:
@@ -732,6 +739,103 @@ def vollbackup(z):
                            stdout=nul, stderr=subprocess.PIPE, text=True, timeout=6 * 3600, cwd="/")
     protokoll("spitzen.csv", "vollbackup", r.returncode, f"{jetzt() - t0:.0f} s",
               r.stderr.strip()[-300:].replace("\n", " | "))
+
+
+def erreichbar(z):
+    """Welche Fachkomponenten antworten gerade (von außen gesehen)?"""
+    w = {}
+    for name, host, pfad in (("nextcloud", "cloud", "/status.php"), ("etherpad", "pad", "/"), ("verwaltung", "admin", "/anmelden")):
+        try:
+            w[name] = anfrage(Ziel(z), host, "GET", pfad, timeout=10)[0] == 200
+        except Exception:
+            w[name] = False
+    for name, port, tls, gruss in (("imap", 993, True, b"* OK"), ("smtp", 25, False, b"220")):
+        try:
+            s = socket.create_connection((z["ipv4"], port), timeout=10)
+            if tls:
+                s = ssl._create_unverified_context().wrap_socket(s)
+            s.settimeout(10)
+            w[name] = s.recv(256).startswith(gruss)
+            s.close()
+        except Exception:
+            w[name] = False
+    return w
+
+
+def aktiv(u):
+    return sh("systemctl", "is-active", u, pruefen=False).strip() == "active"
+
+
+ABSTURZ = ["caddy", "familienwoelkchen-nextcloud-php", "mariadb", "valkey-server", "familienwoelkchen-etherpad",
+           "dovecot", "postfix", "familienwoelkchen-maild", "familienwoelkchen-dns", "unbound", "familienwoelkchen-tor",
+           "familienwoelkchen-vpn", "familienwoelkchen-verwaltung@admin", "familienwoelkchen-broker",
+           "familienwoelkchen-monitor", "familienwoelkchen-protokoll"]
+
+
+def absturz(z):
+    """T03: je Dienst SIGKILL, dann je drei Diensten eine erzwungene Speichergrenze."""
+    vorher = erreichbar(z)
+    protokoll("absturz.csv", "vorher", json.dumps(vorher))
+    for u in ABSTURZ:
+        unit = u + ".service"
+        sh("systemctl", "kill", "-s", "KILL", unit, pruefen=False)
+        t0 = jetzt()
+        time.sleep(2)
+        waehrend = erreichbar(z)
+        while not aktiv(unit) and jetzt() - t0 < 90:
+            time.sleep(1)
+        zurueck = f"{jetzt() - t0:.0f}" if aktiv(unit) else "nicht-neu-gestartet"
+        if not aktiv(unit):
+            sh("systemctl", "start", unit, pruefen=False)
+        time.sleep(15)
+        nachher = erreichbar(z)
+        protokoll("absturz.csv", "kill", u, zurueck, ",".join(k for k, v in waehrend.items() if not v and vorher.get(k)),
+                  ",".join(k for k, v in nachher.items() if not v and vorher.get(k)))
+    for u in ("familienwoelkchen-etherpad", "familienwoelkchen-dns", "familienwoelkchen-nextcloud-php"):
+        unit = u + ".service"
+        alt_max = sh("systemctl", "show", "-p", "MemoryMax", "--value", unit).strip()
+        alt_high = sh("systemctl", "show", "-p", "MemoryHigh", "--value", unit).strip()
+        ev = lambda: int(([l.split()[1] for l in cg(unit, "memory.events").splitlines() if l.startswith("oom_kill ")] or ["0"])[0])
+        cur = int(cg(unit, "memory.current").strip() or 0)
+        oom0 = ev()
+        grenze = max(8 << 20, cur // 3)
+        sh("systemctl", "set-property", "--runtime", unit, f"MemoryHigh={grenze}", f"MemoryMax={grenze}", pruefen=False)
+        time.sleep(20)
+        waehrend = erreichbar(z)
+        oom = ev() - oom0
+        sh("systemctl", "set-property", "--runtime", unit, f"MemoryMax={alt_max}", f"MemoryHigh={alt_high}", pruefen=False)
+        for f in ("50-MemoryMax.conf", "50-MemoryHigh.conf"):
+            try:
+                os.remove(f"/run/systemd/system.control/{unit}.d/{f}")
+            except OSError:
+                pass
+        sh("systemctl", "daemon-reload", pruefen=False)
+        t0 = jetzt()
+        while not aktiv(unit) and jetzt() - t0 < 90:
+            time.sleep(1)
+        if not aktiv(unit):
+            sh("systemctl", "start", unit, pruefen=False)
+        time.sleep(15)
+        nachher = erreichbar(z)
+        protokoll("absturz.csv", "grenze", u, f"{grenze >> 20}MiB", f"oom_kill+{oom}",
+                  sh("systemctl", "show", "-p", "MemoryMax", "--value", unit).strip(),
+                  ",".join(k for k, v in waehrend.items() if not v and vorher.get(k)),
+                  ",".join(k for k, v in nachher.items() if not v and vorher.get(k)))
+
+
+def update(z):
+    """Softwareupdate aus lokalen Dateien (manueller U1-Weg) unter Last; Ziel steht in zustand.json."""
+    u = z.get("update")
+    if not u:
+        protokoll("spitzen.csv", "update", "kein Ziel eingetragen")
+        return
+    t0 = jetzt()
+    with open(os.path.join(D, "update.log"), "w") as log, \
+            open(os.open(os.path.join(D, "update-zugang.txt"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as zg:
+        r = subprocess.run(["sh", "familienwoelkchen-install.sh", "--nicht-interaktiv", "--fingerprint-bestaetigt", u["fp"],
+                            "--domain", z["domain"], "--ipv6", "ja", "--aktualisieren", "--zugangsdaten-fd", "3"],
+                           cwd=u["dir"], stdout=log, stderr=subprocess.STDOUT, preexec_fn=lambda: os.dup2(zg.fileno(), 3), close_fds=False, timeout=3 * 3600)
+    protokoll("spitzen.csv", "update", r.returncode, f"{jetzt() - t0:.0f} s")
 
 
 def neustart(z):
@@ -847,6 +951,8 @@ def auswerten():
         print("VPN", time.strftime("%H:%M", time.localtime(int(r[0]))), r[1], r[3])
     for r in zeilen("mail.csv"):
         print("Mail", time.strftime("%H:%M", time.localtime(int(r[0]))), *r[1:])
+    for r in zeilen("absturz.csv"):
+        print("T03", *r[1:])
     for r in zeilen("spitzen.csv"):
         print("Spitze", time.strftime("%H:%M", time.localtime(int(r[0]))), *r[1:])
     f = zeilen("fehler.csv")

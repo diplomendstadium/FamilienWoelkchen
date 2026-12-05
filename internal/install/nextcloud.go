@@ -193,6 +193,9 @@ func (in *installer) ncKonten(ctx context.Context) error {
 // ncDienste konfiguriert Valkey (nur Socket, ohne Persistenz) und MariaDB
 // (nur Socket) und legt Datenbank und Socket-Anmeldung an.
 func (in *installer) ncDienste(ctx context.Context) error {
+	if err := in.dienstGrenzen(ctx, "valkey-server.service", "mariadb.service"); err != nil {
+		return err
+	}
 	ch, err := put(ncValkeyConf, file("valkey.conf"), 0o640)
 	if err != nil {
 		return err

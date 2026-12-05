@@ -102,6 +102,14 @@ https://{{.Cloud}} {
 	request_body @fw_formular {
 		max_size 16MB
 	}
+	# Uploads ohne Content-Type (etwa curl -T, einfache WebDAV-Clients) hält
+	# PHP sonst vollständig im Speicher (Lastbefund S9: Worker über
+	# MemoryHigh, 500 ab memory_limit); als Binärdaten laufen sie gestreamt.
+	@fw_ohne_typ {
+		method PUT
+		not header Content-Type *
+	}
+	request_header @fw_ohne_typ Content-Type application/octet-stream
 	redir /.well-known/carddav /remote.php/dav 301
 	redir /.well-known/caldav /remote.php/dav 301
 	redir /.well-known/webfinger /index.php/.well-known/webfinger 301
