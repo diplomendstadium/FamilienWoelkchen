@@ -88,7 +88,9 @@ func TestKontingentEntscheiden(t *testing.T) {
 }
 
 func TestLesePolicy(t *testing.T) {
-	lies := func(s string) (map[string]string, error) { return LesePolicy(bufio.NewReaderSize(strings.NewReader(s), policyMaxZeile)) }
+	lies := func(s string) (map[string]string, error) {
+		return LesePolicy(bufio.NewReaderSize(strings.NewReader(s), policyMaxZeile))
+	}
 	if a, err := lies("request=smtpd_access_policy\nrecipient=a=b@example.org\n\n"); err != nil || a["recipient"] != "a=b@example.org" {
 		t.Errorf("gültig: %v %v", a, err)
 	}
