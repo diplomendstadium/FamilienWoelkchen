@@ -237,12 +237,12 @@ func mailPostfachCmd(args []string, stdout, stderr io.Writer) int {
 			return 1
 		}
 	case args[0] == "warteschlange" && len(args) == 1:
-		n, err := mail.MesseWarteschlange("/var/spool/postfix")
+		n, m, err := mail.MesseWarteschlange("/var/spool/postfix")
 		if err != nil {
 			fmt.Fprintln(stderr, err)
 			return 1
 		}
-		json.NewEncoder(stdout).Encode(map[string]int64{"bytes": n})
+		json.NewEncoder(stdout).Encode(map[string]int64{"bytes": n, "mails": m})
 	case args[0] == "submission-beenden" && len(args) == 1:
 		fmt.Fprintln(stdout, mail.SubmissionBeenden("/proc"))
 	default:

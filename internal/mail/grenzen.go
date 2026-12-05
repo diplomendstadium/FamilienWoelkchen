@@ -56,19 +56,27 @@ func (d *Dienst) ereignis(code string) {
 }
 
 // WarteschlangePruefen misst die Warteschlange und setzt die Sperre.
+// Warteschlange ist die letzte Messung der Postfix-Warteschlange (SPEC.md
+// 18: Status je Komponente).
+type Warteschlange struct {
+	Bytes    int64 `json:"bytes"`
+	Mails    int64 `json:"mails"`
+	Gemessen int64 `json:"gemessen,omitempty"`
+}
+
 func (d *Dienst) WarteschlangePruefen(ctx context.Context) {
 	if d.Broker == nil {
 		return
 	}
-	var b struct {
-		Bytes int64 `json:"bytes"`
-	}
+	var b Warteschlange
 	if err := d.Broker(ctx, "mail.warteschlange", struct{}{}, &b); err != nil {
 		// Ohne Messung bleibt der letzte Zustand; Postfix' eigene Grenzen
 		// (queue_minfree) greifen weiter.
 		d.Logf("Warteschlange nicht gemessen: %v", err)
 		return
 	}
+	b.Gemessen = d.S.jetzt()
+	d.schlange.Store(&b)
 	voll := b.Bytes >= QueueBudget
 	if voll && !d.voll.Load() {
 		d.Logf("Warteschlange voll (%d MiB): neue Mails werden vorübergehend abgelehnt", b.Bytes>>20)

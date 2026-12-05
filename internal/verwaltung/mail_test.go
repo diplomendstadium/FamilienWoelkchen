@@ -280,3 +280,22 @@ func TestMailTestblock(t *testing.T) {
 		t.Errorf("Block noch da: %d", w.Code)
 	}
 }
+
+func TestSchlangeText(t *testing.T) {
+	for _, x := range []struct {
+		w      *mail.Warteschlange
+		teil   string
+		klasse string
+	}{
+		{nil, "noch nicht gemessen", "leise"},
+		{&mail.Warteschlange{}, "leer", "gut"},
+		{&mail.Warteschlange{Mails: 1, Bytes: 2048}, "1 Mail wartet (2.0 KiB) auf Zustellung; der Server versucht es bis zu 48 Stunden", "warn"},
+		{&mail.Warteschlange{Mails: 1200, Bytes: 5 << 20}, "1.200 Mails warten", "warn"},
+		{&mail.Warteschlange{Mails: 9, Bytes: mail.QueueBudget}, "voll (9 Mails", "schlecht"},
+	} {
+		text, klasse := schlangeText(x.w)
+		if !strings.Contains(text, x.teil) || klasse != x.klasse {
+			t.Errorf("%+v: %q %q", x.w, text, klasse)
+		}
+	}
+}

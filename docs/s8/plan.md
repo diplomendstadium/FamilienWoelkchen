@@ -340,7 +340,7 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
   `REPUTATION_PRUEFUNG_FEHLER`, wenn keine Liste antwortet. Übersicht und Selbsttest
   zeigen den Stand, bei Einträgen je Liste den Link zur Austragung. README-Abschnitt
   „Reputation“.
-- **P7 Abnahme: begonnen** (Stand 4. Dezember 2026, Testbuilds v0.13 bis v0.16).
+- **P7 Abnahme: weitgehend abgeschlossen** (Stand 5. Dezember 2026, Testbuilds v0.13 bis v0.19).
   Nachgewiesen durch den Herausgeber: Hauptdomain aktiv (MX, SPF, DKIM, DMARC), Port 25
   ein- und ausgehend; Thunderbird richtet ein Alias-Postfach allein aus Adresse und
   Passwort ein (Autoconfig der Hauptdomain); Mail von Posteo angenommen, Antwort aus
@@ -351,9 +351,40 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
   an (DNS-Prüfung erklärt das jetzt); Thunderbird übernimmt beim Sammelpostfach die
   Anmeldeadresse als Absender (Meldung und Anleitung ergänzt); Server-IP bei Barracuda
   gelistet (Austragung beantragt; P6b meldet das jetzt selbst).
-  Offen: Druckbild der Zugangsliste, weitere Domain mit autoconfig-Namen (T38),
-  keine Spoof-/Relay-Wege von außen, gemischte Empfänger, Kontingent-, Queue- und
-  TLS-Fehler, 90-Tage-Ablauf der Zuordnung (nur im Test mit verschobener Zeit).
+  Vom Herausgeber bestätigt (5. Dezember): Zugangsliste als kopierbarer Text,
+  Testadressen-Blöcke, weitere Domain mit `autoconfig`-Namen (T38).
+  Serverseitige Proben (Client ist die öffentliche Server-IP, nicht `mynetworks`,
+  IPv4 und IPv6): kein Relay, auch nicht über `%`, `!`, Quellrouting, Anführungszeichen
+  oder Adressliteral (554); ohne STARTTLS 530; interne Adressen 550; fremde Domain mit
+  `p=reject` gefälscht 550 (DMARC). Submission: ohne Anmeldung 530, falsches Passwort
+  535, fremder oder neuer Envelope-Absender 553, From abweichend vom Envelope 550.
+  TLS 1.0/1.1 auf 25, 465 und 993 abgelehnt, 1.2/1.3 angenommen; 143, 587, 110 zu.
+  Ausgehende TLS-Richtlinie: posteo.de `dane-only`, gmail.com `secure` (MTA-STS),
+  t-online.de verschlüsselt; Domain mit kaputtem DNSSEC bleibt mit vorübergehendem
+  Fehler in der Warteschlange, nicht existierende Domain ergibt sofort einen Rückläufer
+  an den eigenen Absender. Gemischte Empfänger (gültiger Alias, zwei gesperrte
+  Testadressen, Relay-Ziel, interne Adresse): einzeln beantwortet, genau eine Zustellung
+  ins Sammelpostfach, gesperrte still verworfen, kein Rückläufer. IMAP-APPEND auf ein
+  volles Postfach: `NO [OVERQUOTA] Das Postfach ist voll`.
+  **Befund Kontingent (behoben in v0.18):** Postfix nahm Mails an ein volles Postfach
+  mit 250 an; erst LMTP lehnte ab, der Server erzeugte Rückläufer (bei gefälschten
+  Absendern Backscatter, sonst still verworfen). Jetzt fragt Postfix (Port 25 und
+  Submission) per `check_policy_service` den Maildienst; der löst die Adresse auf das
+  Zielpostfach auf und fragt Dovecots `quota-status` mit Anmeldename und SIZE. Auf dem
+  Server nachgewiesen: volles Postfach 452 4.2.2 beim RCPT, andere Empfänger derselben
+  Sitzung unberührt, angekündigte Mail über Kontingent plus Reserve ebenfalls 452.
+  Grenze: `quota_storage_grace = 10M` (Dovecot-Standard, jetzt ausdrücklich) lässt die
+  letzte Mail das Kontingent um bis zu 10 MB überschreiten; ohne SIZE-Angabe lehnt erst
+  LMTP eine größere Mail ab.
+  **Befund Warteschlange (behoben in v0.19):** SPEC.md 18 verlangt die Queue im Status,
+  angezeigt wurde sie nirgends. Die Mailübersicht nennt jetzt Zahl und Größe der
+  wartenden Mails (Messung alle 2 Minuten).
+  90-Tage-Ablauf der Absenderzuordnung: Unit-Test mit verschobener Uhr
+  (`TestZuordnungNeunzigTage`: gültig bis 90 × 24 h, keine Verlängerung durch erneute
+  Zustellung, Bereinigung).
+  Offen: Barracuda-Austragung der Server-IP; Queuebudget 512 MiB nur im Unit-Test
+  (nicht auf dem Server gefüllt); ausgehender TLS-Fehler bei einem Ziel ohne STARTTLS
+  nicht live geprüft (kein solches Ziel verfügbar; Stufe `encrypt` stellt dann zurück).
 
 ## Vorschläge (brauchen Zustimmung)
 
@@ -389,7 +420,7 @@ fehlender Name führte zum erwarteten Abbruch mit genauer Hilfe (`PF_DNS_FEHLT`)
 1. Anmeldung an Admin-, Mail- und VPN-Oberfläche im Browser durch den Herausgeber
    bestätigen (B-S8-5).
 2. DNSSEC der Testdomain nach Aktivierung beim Registrar nachprüfen.
-3. P7 abschließen (siehe Stand oben); Barracuda-Austragung der Testserver-IP nachprüfen.
+3. Barracuda-Austragung der Testserver-IP nachprüfen; danach P7 abschließen.
 4. Entschieden (Herausgeber folgt der Empfehlung): Ab D3 lehnen die Milter neue Mail
    und Versand ab; IMAP bleibt bis D4 nutzbar. Verschieben ist in Maildir ein
    Umbenennen ohne Zuwachs, Löschen (in vielen Programmen „in den Papierkorb

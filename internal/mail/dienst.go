@@ -65,6 +65,7 @@ type Dienst struct {
 	schreiben sync.Mutex
 	sicht     atomic.Pointer[Sicht]
 	voll      atomic.Bool // Warteschlangenbudget erschöpft
+	schlange  atomic.Pointer[Warteschlange]
 	meld      melder
 	// loeschen ordnet Löschläufe der Testadressen-Blöcke nacheinander;
 	// hintergrund zählt nebenläufige Läufe.
@@ -417,8 +418,10 @@ type Uebersicht struct {
 	Postfaecher []PostfachAnsicht  `json:"postfaecher"`
 	Bloecke     []TestblockAnsicht `json:"bloecke"`
 	Kontingente int64              `json:"kontingente"`
-	Frei        int64              `json:"frei"`
-	PlatteD4    bool               `json:"platte_d4"`
+	// Warteschlange fehlt, solange noch nicht gemessen wurde.
+	Warteschlange *Warteschlange `json:"warteschlange,omitempty"`
+	Frei          int64          `json:"frei"`
+	PlatteD4      bool           `json:"platte_d4"`
 }
 
 // Fehler für die Oberfläche.
@@ -894,6 +897,7 @@ func (d *Dienst) uebersicht(ctx context.Context) (Uebersicht, error) {
 	u.Port25Info = d.S.Port25(ctx)
 	u.Pruefung = d.S.Pruefung(ctx)
 	u.Port25 = u.Port25Info.Nachgewiesen
+	u.Warteschlange = d.schlange.Load()
 	ds, err := d.S.Domains(ctx)
 	if err != nil {
 		return u, err

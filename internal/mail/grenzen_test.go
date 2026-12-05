@@ -24,7 +24,7 @@ func TestGrenzen(t *testing.T) {
 		case "ereignis.melden":
 			gemeldet = append(gemeldet, args.(map[string]string)["code"])
 		case "mail.warteschlange":
-			return json.Unmarshal([]byte(`{"bytes":`+itoa(schlange)+`}`), aus)
+			return json.Unmarshal([]byte(`{"bytes":`+itoa(schlange)+`,"mails":3}`), aus)
 		case "mail.belegung":
 			// Sammelpostfach (1 GB) zu 95 % belegt.
 			return json.Unmarshal([]byte(`{"1":{"bytes":950000000,"mails":3}}`), aus)
@@ -66,6 +66,9 @@ func TestGrenzen(t *testing.T) {
 	d.WarteschlangePruefen(ctx)
 	if d.voll.Load() {
 		t.Error("Sperre nicht aufgehoben")
+	}
+	if u, err := d.uebersicht(ctx); err != nil || u.Warteschlange == nil || u.Warteschlange.Mails != 3 || u.Warteschlange.Bytes != QueueBudget-1 || u.Warteschlange.Gemessen == 0 {
+		t.Errorf("Übersicht: %+v %v", u.Warteschlange, err)
 	}
 
 	// Plattenstufe D3: ebenfalls 452, mit eigenem Text.

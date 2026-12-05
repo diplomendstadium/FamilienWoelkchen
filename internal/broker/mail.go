@@ -97,6 +97,7 @@ func init() {
 			}
 			var b struct {
 				Bytes int64 `json:"bytes"`
+				Mails int64 `json:"mails"`
 			}
 			if err := strictjson.Decode(out, 256, &b); err != nil {
 				return nil, err

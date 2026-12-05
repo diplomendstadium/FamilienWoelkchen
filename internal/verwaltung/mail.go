@@ -106,6 +106,8 @@ func (s *Server) mailStart(w http.ResponseWriter, r *http.Request, ss *Sitzung) 
 		Zugesagt    string
 		Frei        string
 		P25         port25Zeile
+		// Schlange beschreibt die Postfix-Warteschlange (SPEC.md 18).
+		Schlange, SchlangeKlasse string
 		// PruefungSicherung ist das Datum der wiederhergestellten Sicherung.
 		PruefungSicherung string
 	}{}
@@ -128,10 +130,28 @@ func (s *Server) mailStart(w http.ResponseWriter, r *http.Request, ss *Sitzung) 
 	}
 	d.Zugesagt, d.Frei = mbText(u.Kontingente), mbText(u.Frei)
 	d.P25 = port25Anzeige(u.Port25Info, s.cfg.Now())
+	d.Schlange, d.SchlangeKlasse = schlangeText(u.Warteschlange)
 	if u.Pruefung != nil {
 		d.PruefungSicherung = tagText(u.Pruefung.Sicherung)
 	}
 	s.render(w, http.StatusOK, "mail", "Mail", ss, "", d)
+}
+
+// schlangeText beschreibt die letzte Messung der Warteschlange.
+func schlangeText(w *mail.Warteschlange) (string, string) {
+	switch {
+	case w == nil:
+		return "noch nicht gemessen", "leise"
+	case w.Mails == 0:
+		return "leer", "gut"
+	case w.Bytes >= mail.QueueBudget:
+		return fmt.Sprintf("voll (%s Mails, %s): Neue Mails werden vorübergehend abgelehnt, bis Platz frei ist", zahlText(w.Mails), groesseText(w.Bytes)), "schlecht"
+	}
+	n := "1 Mail wartet"
+	if w.Mails != 1 {
+		n = zahlText(w.Mails) + " Mails warten"
+	}
+	return fmt.Sprintf("%s (%s) auf Zustellung; der Server versucht es bis zu 48 Stunden lang erneut, danach bekommt der Absender einen Rückläufer", n, groesseText(w.Bytes)), "warn"
 }
 
 // port25Zeile bereitet den Nachweisstand auf (SPEC.md 15.1).
