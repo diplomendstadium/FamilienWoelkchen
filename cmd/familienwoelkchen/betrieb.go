@@ -134,6 +134,9 @@ func jobsCmd(stderr io.Writer) int {
 		return 1
 	}
 	for _, j := range verwaist {
+		if job.Arten[j.Art].EigenerDienst {
+			continue // vollVerwaist prüft den eigenen Dienst
+		}
 		if j.Zustand == job.RollingBack || j.Checkpoint == "u1-installation" || j.Checkpoint == "u2-installation" {
 			// Mitten in einer Installation unterbrochen: kein Erfolg behaupten.
 			l.ev.RecordParam(ctx, "U1_UPDATE_FEHLGESCHLAGEN", "system", "offen")
@@ -141,6 +144,7 @@ func jobsCmd(stderr io.Writer) int {
 		l.js.Abschluss(ctx, j.ID, job.Failed, "JOB_UNTERBROCHEN", "")
 		l.ev.RecordParam(ctx, "JOB_UNTERBROCHEN", "system", j.Art)
 	}
+	vollVerwaist(ctx, l)
 	zeitplan(ctx, l, time.Now())
 	sicherungZeitplan(ctx, l, time.Now())
 	neustart := false

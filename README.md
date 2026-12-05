@@ -218,7 +218,7 @@ den persönlichen Einstellungen von Nextcloud wird empfohlen.
 Der Adminbereich zeigt unter „Nextcloud“, ob alle Schutzregeln eingehalten sind; der
 tägliche Selbsttest prüft sie und meldet jede Abweichung. Kleine Sicherungen enthalten
 Nextcloud, solange alles zusammen unter 256 MiB bleibt; unter „Sicherung“ kannst du
-Nextcloud abwählen. Für Nextcloud mit allen Dateien kommt das Vollbackup.
+Nextcloud abwählen. Nextcloud mit allen Dateien sichert das Vollbackup.
 
 ### Etherpad (gemeinsame Textseiten)
 
@@ -339,12 +339,40 @@ privaten Teil zeigt der Server nur ein einziges Mal; bewahre ihn getrennt vom Se
 auf, etwa im Passwortmanager und auf Papier. Der Server kennt danach nur den
 öffentlichen Teil und kann deine Sicherungen selbst nicht mehr lesen. Eine kleine
 Sicherung liegt 48 Stunden zum Herunterladen bereit und wird dann gelöscht. Die
-Zugänge admin, mail und vpn sind nie Teil einer Sicherung. Wiederherstellen kannst du
-auf dem Server mit:
+Zugänge admin, mail und vpn sind nie Teil einer Sicherung.
+
+Das **Vollbackup** enthält alles, auch Nextcloud mit allen Dateien und alle
+Postfächer. Der Server streamt es direkt verschlüsselt an deinen Browser, ohne
+Kopie auf dem Server. Solange der Download läuft, ist Nextcloud im Wartungsmodus
+und die Postfächer sind nicht erreichbar; einliefernde Mailserver versuchen es
+später erneut. Bricht der Download ab, ist alles sofort wieder frei, und das
+Vollbackup zählt nicht. Das Datum des letzten vollständig heruntergeladenen
+Vollbackups steht unter „Sicherung“; nach 30 Tagen (einstellbar) erinnert der
+Server daran.
+
+**Wiederherstellung.** Auf dem Server; der Befehl fragt verdeckt nach dem privaten
+Schlüssel, prüft das ganze Archiv und ersetzt erst nach deiner Bestätigung etwas:
 
 ```bash
 sudo familienwoelkchen restore --archiv DATEI.age
 ```
+
+Ein großes Vollbackup musst du nicht erst auf den Server kopieren. Von deinem
+Rechner aus geht es in zwei Schritten: erst prüfen (ändert nichts), dann
+wiederherstellen. `schluessel.txt` enthält den privaten Schlüssel
+(`AGE-SECRET-KEY-1…`), die Datei bleibt auf deinem Rechner:
+
+```bash
+cat schluessel.txt familienwoelkchen-vollbackup-DATUM.age | ssh root@SERVER familienwoelkchen restore --archiv - --pruefen
+```
+
+```bash
+cat schluessel.txt familienwoelkchen-vollbackup-DATUM.age | ssh root@SERVER familienwoelkchen restore --archiv - --ja
+```
+
+Der Server braucht dafür freien Platz in der Größe der Nextcloud-Dateien und der
+Postfächer aus der Sicherung; er prüft das vorher. Mail bleibt danach im
+Prüfzustand, bis du sie in der Mailverwaltung freigibst.
 
 Nach einer Wiederherstellung bleiben die VPN-Geräte aus der Sicherung gesperrt, bis
 du sie in der VPN-Verwaltung freigibst; prüfe vorher die Geräteliste. Nennt die

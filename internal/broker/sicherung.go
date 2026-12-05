@@ -66,6 +66,10 @@ func init() {
 					j.Ergebnis = ""
 					out["job"] = j
 				}
+				if j, err := js.Letzter(ctx, sicherung.VollJob); err == nil {
+					j.Ergebnis = ""
+					out["voll_job"] = j
+				}
 				return out, nil
 			},
 		},

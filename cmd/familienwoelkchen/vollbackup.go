@@ -1,0 +1,372 @@
+package main
+
+// Vollbackup als Stream (SPEC.md 17.2): eigener Root-Dienst
+// familienwoelkchen-vollbackup.service, gestartet vom Broker. Er wartet auf
+// die Verwaltung, sperrt erst dann die Schreibzugriffe der ausgewählten
+// Komponenten, bestimmt die genaue Größe und streamt das verschlüsselte
+// Archiv über einen Unix-Socket zur Verwaltung, die es an den Browser
+// weiterreicht. Keine Kopie auf Platte, konstante Puffer.
+//
+// Sperren: Nextcloud im Wartungsmodus und Dovecot gestoppt bis zum letzten
+// Byte; Etherpad nur kurz für seine Kopie. Eine Markierung auf Platte sorgt
+// dafür, dass Sperren nach Absturz, Abbruch oder Neustart aufgehoben werden
+// (ExecStopPost und Jobausführer).
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"os"
+	"os/signal"
+	"os/user"
+	"strconv"
+	"sync/atomic"
+	"syscall"
+	"time"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/dnsfilter"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/ereignis"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/u1"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/vpn"
+)
+
+// basisManifest füllt Versionen und Domain der Installation.
+func basisManifest(ctx context.Context, l *laufzeit) sicherung.Manifest {
+	m := sicherung.Manifest{}
+	if st, err := install.LoadState(); err == nil && st != nil {
+		m.Programmversion, m.Domain = st.Version, st.Inputs.Domain
+	}
+	if s, ok, _ := u1.LeseStand(ctx, l.db); ok {
+		m.HoechsteFreigabe = s.Hoechste.String()
+	}
+	return m
+}
+
+func vollbackupCmd(args []string, stderr io.Writer) int {
+	if os.Geteuid() != 0 {
+		fmt.Fprintln(stderr, "nur als root")
+		return 2
+	}
+	if len(args) == 1 && args[0] == "--aufraeumen" {
+		vollSperrenAufheben(context.Background())
+		return 0
+	}
+	if len(args) != 0 {
+		fmt.Fprintln(stderr, "Aufruf: familienwoelkchen vollbackup [--aufraeumen] (nur über den Dienst)")
+		return 2
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	b, err := os.ReadFile(sicherung.VollAuftrag)
+	os.Remove(sicherung.VollAuftrag)
+	var a sicherung.VollAuftragDaten
+	if err != nil || json.Unmarshal(b, &a) != nil || a.Job <= 0 {
+		fmt.Fprintln(stderr, "kein Auftrag")
+		return 1
+	}
+	db, err := betriebdb.Open(betriebdb.Path)
+	if err != nil {
+		fmt.Fprintln(stderr, "Betriebsspeicher:", err)
+		return 1
+	}
+	defer db.Close()
+	l := &laufzeit{db: db, js: &job.Store{DB: db}, ev: ereignis.New(db, nil)}
+	if j, err := l.js.Holen(ctx, a.Job); err != nil || j.Art != sicherung.VollJob || j.Zustand != job.Queued {
+		fmt.Fprintln(stderr, "Auftrag passt nicht zum Job")
+		return 1
+	}
+	if time.Now().Unix()-a.Erstellt > sicherung.VollAuftragFrist {
+		l.js.Abschluss(context.Background(), a.Job, job.Failed, "SICHERUNG_VOLL_ZEIT", "")
+		return 1
+	}
+	l.js.Setze(ctx, a.Job, job.Preflight)
+	l.js.Setze(ctx, a.Job, job.Running)
+	// Herzschlag, solange der Dienst lebt.
+	beat := make(chan struct{})
+	go func() {
+		t := time.NewTicker(2 * time.Second)
+		defer t.Stop()
+		for {
+			select {
+			case <-beat:
+				return
+			case <-t.C:
+				l.js.Herzschlag(context.Background(), a.Job)
+			}
+		}
+	}()
+	code := vollLauf(ctx, l, a)
+	close(beat)
+	if code != "" {
+		l.js.Abschluss(context.Background(), a.Job, job.Failed, code, "")
+		fmt.Fprintln(stderr, "Vollbackup nicht ausgeliefert:", code)
+		return 1
+	}
+	l.js.Abschluss(context.Background(), a.Job, job.Succeeded, "", "")
+	return 0
+}
+
+// vollLauf führt das Vollbackup aus und liefert einen sicheren Fehlercode.
+func vollLauf(ctx context.Context, l *laufzeit, a sicherung.VollAuftragDaten) string {
+	empf, err := sicherung.ParseEmpfaenger(betriebdb.Einstellung(ctx, l.db, keyEmpfaenger, ""))
+	if err != nil {
+		return "SICHERUNG_KEIN_EMPFAENGER"
+	}
+	adm, err := user.Lookup("fw-admin")
+	if err != nil {
+		return "SICHERUNG_KONTO"
+	}
+	admUID, _ := strconv.Atoi(adm.Uid)
+	os.Remove(sicherung.VollSocket)
+	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: sicherung.VollSocket, Net: "unix"})
+	if err != nil {
+		return "SICHERUNG_VOLL_SOCKET"
+	}
+	defer ln.Close()
+	if os.Chown(sicherung.VollSocket, admUID, -1) != nil || os.Chmod(sicherung.VollSocket, 0o600) != nil {
+		return "SICHERUNG_VOLL_SOCKET"
+	}
+	c, err := vollVerbindung(ln, a, admUID)
+	if err != nil {
+		return "SICHERUNG_VOLL_KEIN_BROWSER"
+	}
+	defer c.Close()
+	// Beim Stoppen des Dienstes sofort abbrechen; die Sperren hebt freigeben
+	// (oder ExecStopPost) auf.
+	go func() {
+		<-ctx.Done()
+		c.Close()
+	}()
+	ln.Close()
+	os.Remove(sicherung.VollSocket)
+	r := bufio.NewReader(c)
+	melde := func(f string) string {
+		c.SetWriteDeadline(time.Now().Add(10 * time.Second))
+		sicherung.SchreibeKopf(c, sicherung.VollKopf{Fehler: f})
+		return f
+	}
+
+	// Konsistenzpunkt: erst sperren, dann alle Komponenten sichern.
+	l.js.Fortschritt(ctx, a.Job, 1, 0)
+	nc := a.Nextcloud && nextcloud.Installiert()
+	ml := a.Mail && mail.Installiert()
+	sp, _ := json.Marshal(sicherung.VollSperreDaten{Nextcloud: nc, Mail: ml, Seit: time.Now().Unix()})
+	if err := os.WriteFile(sicherung.VollSperre, sp, 0o600); err != nil {
+		return melde("SICHERUNG_VOLL_SPERRE")
+	}
+	var freigaben []func()
+	gesperrt := true
+	freigeben := func() {
+		if !gesperrt {
+			return
+		}
+		gesperrt = false
+		for i := len(freigaben) - 1; i >= 0; i-- {
+			freigaben[i]()
+		}
+		os.Remove(sicherung.VollSperre)
+	}
+	defer freigeben()
+	m := basisManifest(ctx, l)
+	jetzt := time.Now().UTC().Format(time.RFC3339)
+	m.Erstellt, m.Konsistenz = jetzt, jetzt
+	m.Fristen = map[string]string{"archiv": "Heruntergeladenes Archiv: liegt außerhalb der automatischen Löschung des Servers"}
+	m.Ausschluesse = append([]string{}, sicherung.Ausschluesse...)
+	klein := map[string][]sicherung.Datei{}
+	gross := map[string][]sicherung.Quelle{}
+	strom := func(sa sicherung.StromAdapter) error {
+		k, g, f, err := sa.StromSichern(ctx)
+		freigaben = append(freigaben, f)
+		if err != nil {
+			return err
+		}
+		m.Komponenten = append(m.Komponenten, sicherung.Komponente{Name: sa.Name(), Schema: sa.Schema()})
+		klein[sa.Name()], gross[sa.Name()] = k, g
+		return nil
+	}
+	if nc {
+		if err := strom(nextcloud.Adapter{}); err != nil {
+			return melde("SICHERUNG_VOLL_NEXTCLOUD")
+		}
+		m.Ausschluesse = append(m.Ausschluesse, sicherung.AusschlussNextcloudTeile)
+	} else if nextcloud.Installiert() {
+		m.Ausschluesse = append(m.Ausschluesse, sicherung.AusschlussNextcloudAbgewaehlt)
+	}
+	if ml {
+		if err := strom(mailAdapter()); err != nil {
+			return melde("SICHERUNG_VOLL_MAIL")
+		}
+	} else if mail.Installiert() {
+		m.Ausschluesse = append(m.Ausschluesse, sicherung.AusschlussMailAbgewaehlt)
+	}
+	kleine := []sicherung.Adapter{sicherung.Betrieb{DB: l.db}}
+	if etherpad.Installiert() {
+		kleine = append(kleine, etherpad.Adapter{})
+	}
+	if vpn.Installiert() {
+		kleine = append(kleine, vpn.Adapter{})
+	}
+	if dnsfilter.Installiert() {
+		kleine = append(kleine, dnsfilter.Adapter{})
+	}
+	for _, ad := range kleine {
+		ds, err := ad.Sichern(ctx)
+		if err != nil {
+			return melde("SICHERUNG_VOLL_" + map[bool]string{true: "BETRIEB", false: "KOMPONENTE"}[ad.Name() == "betrieb"])
+		}
+		m.Komponenten = append(m.Komponenten, sicherung.Komponente{Name: ad.Name(), Schema: ad.Schema()})
+		klein[ad.Name()] = ds
+	}
+
+	l.js.Fortschritt(ctx, a.Job, 2, 0)
+	s, err := sicherung.VorbereitenStrom(empf, m, klein, gross)
+	if err != nil {
+		return melde("SICHERUNG_VOLL_GROESSE")
+	}
+	c.SetWriteDeadline(time.Now().Add(30 * time.Second))
+	if sicherung.SchreibeKopf(c, sicherung.VollKopf{Laenge: s.Laenge}) != nil {
+		return "SICHERUNG_VOLL_ABGEBROCHEN"
+	}
+	l.js.Fortschritt(ctx, a.Job, 3, 0)
+	// Ohne Fortschritt des Browsers (volle Puffer) bricht der Stream nach
+	// zehn Minuten ab, damit die Sperren nicht unbegrenzt bestehen.
+	fw := &fortschrittSchreiber{w: c, gesamt: s.Laenge}
+	stopp := make(chan struct{})
+	go func() {
+		t := time.NewTicker(2 * time.Second)
+		defer t.Stop()
+		var zuletzt int64 = -1
+		for {
+			select {
+			case <-stopp:
+				return
+			case <-t.C:
+				if n := fw.n.Load(); n != zuletzt {
+					zuletzt = n
+					c.SetWriteDeadline(time.Now().Add(10 * time.Minute))
+					l.js.Fortschritt(context.Background(), a.Job, 3, int(n*1000/s.Laenge))
+				}
+			}
+		}
+	}()
+	c.SetWriteDeadline(time.Now().Add(10 * time.Minute))
+	err = s.Schreiben(fw)
+	close(stopp)
+	freigeben()
+	if err != nil {
+		if errors.Is(err, os.ErrDeadlineExceeded) || errors.Is(err, syscall.EPIPE) || errors.Is(err, syscall.ECONNRESET) {
+			return "SICHERUNG_VOLL_ABGEBROCHEN"
+		}
+		return "SICHERUNG_VOLL_FEHLER"
+	}
+	// Erst die Meldung der Verwaltung zählt: alle Bytes beim Browser.
+	c.SetReadDeadline(time.Now().Add(15 * time.Minute))
+	n, err := sicherung.LeseFertig(r)
+	if err != nil || n != s.Laenge {
+		return "SICHERUNG_VOLL_ABGEBROCHEN"
+	}
+	now := time.Now()
+	betriebdb.SetzeEinstellung(context.Background(), l.db, keyLetztesVoll, strconv.FormatInt(now.Unix(), 10), now)
+	l.ev.ResolveParam(context.Background(), "BACKUP_ERINNERUNG", "system", "")
+	return ""
+}
+
+// vollVerbindung wartet auf die Verwaltung (Peer fw-admin, passendes Token).
+func vollVerbindung(ln *net.UnixListener, a sicherung.VollAuftragDaten, uid int) (*net.UnixConn, error) {
+	frist := time.Unix(a.Erstellt, 0).Add(sicherung.VollAuftragFrist * time.Second)
+	for versuch := 0; versuch < 5; versuch++ {
+		ln.SetDeadline(frist)
+		c, err := ln.AcceptUnix()
+		if err != nil {
+			return nil, err
+		}
+		if p, err := mail.PeerUID(c); err != nil || p != uid {
+			c.Close()
+			continue
+		}
+		c.SetReadDeadline(time.Now().Add(10 * time.Second))
+		t, err := sicherung.LeseToken(bufio.NewReaderSize(c, 16))
+		if err != nil || !a.TokenPasst(t) {
+			c.Close()
+			continue
+		}
+		c.SetReadDeadline(time.Time{})
+		return c, nil
+	}
+	return nil, errors.New("keine gültige Verbindung")
+}
+
+type fortschrittSchreiber struct {
+	w      io.Writer
+	gesamt int64
+	n      atomic.Int64
+}
+
+func (f *fortschrittSchreiber) Write(b []byte) (int, error) {
+	n, err := f.w.Write(b)
+	f.n.Add(int64(n))
+	return n, err
+}
+
+// vollSperrenAufheben hebt die Sperren eines abgebrochenen Vollbackups auf
+// (ExecStopPost des Dienstes, Jobausführer nach einem Neustart).
+func vollSperrenAufheben(ctx context.Context) bool {
+	sp, ok := sicherung.LeseSperre()
+	if !ok {
+		if _, err := os.Stat(sicherung.VollSperre); err != nil {
+			return false
+		}
+		// Unlesbar: vorsichtshalber alles aufheben.
+		sp = sicherung.VollSperreDaten{Nextcloud: true, Mail: true}
+	}
+	if sp.Nextcloud && nextcloud.Installiert() {
+		nextcloud.Adapter{}.Occ.Ausfuehren(ctx, "maintenance:mode", "--off")
+	}
+	if sp.Mail && mail.Installiert() {
+		sysx.Run(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"start", "dovecot.service"}, Timeout: 2 * time.Minute})
+	}
+	if etherpad.Installiert() {
+		sysx.Run(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"start", etherpad.Unit}, Timeout: 2 * time.Minute})
+	}
+	os.Remove(sicherung.VollSperre)
+	return true
+}
+
+// vollVerwaist beendet Vollbackup-Jobs, deren Dienst nicht mehr läuft, und
+// hebt liegengebliebene Sperren auf (Jobausführer, auch nach dem Booten).
+func vollVerwaist(ctx context.Context, l *laufzeit) {
+	aktiv := unitAktiv(ctx, sicherung.VollUnit)
+	if !aktiv && vollSperrenAufheben(ctx) {
+		l.ev.RecordParam(ctx, "JOB_UNTERBROCHEN", "system", sicherung.VollJob)
+	}
+	if aktiv {
+		return
+	}
+	j, err := l.js.Letzter(ctx, sicherung.VollJob)
+	if err != nil || job.IsFinal(j.Zustand) {
+		return
+	}
+	// Ein wartender Auftrag bekommt Zeit, bis der Dienst gestartet ist.
+	if j.Zustand == job.Queued && time.Now().Unix()-j.Erstellt < 2*sicherung.VollAuftragFrist {
+		return
+	}
+	l.js.Abschluss(ctx, j.ID, job.Failed, "JOB_UNTERBROCHEN", "")
+}
+
+func unitAktiv(ctx context.Context, u string) bool {
+	b, _ := sysx.Output(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"show", "--property=ActiveState", "--value", u}, Timeout: 10 * time.Second})
+	z := string(b)
+	return z == "active\n" || z == "activating\n" || z == "deactivating\n" || z == "reloading\n"
+}

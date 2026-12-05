@@ -12,9 +12,11 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"os/user"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -29,7 +31,6 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/platte"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
-	"github.com/diplomendstadium/FamilienWoelkchen/internal/u1"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/version"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/vpn"
 )
@@ -135,13 +136,7 @@ func sicherungAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (string, s
 	}
 	defer res.Freigeben(context.Background(), id)
 	l.js.Fortschritt(ctx, j.ID, 1, 333)
-	m := sicherung.Manifest{}
-	if st, err := install.LoadState(); err == nil && st != nil {
-		m.Programmversion, m.Domain = st.Version, st.Inputs.Domain
-	}
-	if s, ok, _ := u1.LeseStand(ctx, l.db); ok {
-		m.HoechsteFreigabe = s.Hoechste.String()
-	}
+	m := basisManifest(ctx, l)
 	m.Fristen = map[string]string{"archiv": "Lokales Archiv: Zugriff und Löschung 48 Stunden nach Erstellung"}
 	adapter, aus := adapterListe(l)
 	m.Ausschluesse = aus
@@ -190,35 +185,120 @@ func sicherungZeitplan(ctx context.Context, l *laufzeit, now time.Time) {
 
 // --- Wiederherstellung (root, Terminal) --------------------------------------
 
+// restoreHilfe beschreibt den Befehl.
+const restoreHilfe = `Aufruf:
+  sudo familienwoelkchen restore --archiv DATEI.age [--pruefen]
+      fragt verdeckt nach dem privaten Schlüssel (Terminal)
+  cat schluessel.txt DATEI.age | ssh root@SERVER familienwoelkchen restore --archiv - [--pruefen | --ja]
+      liest Schlüssel und Archiv aus der Eingabe (großes Vollbackup ohne Kopie auf dem Server)
+--pruefen prüft nur und ändert nichts. Ohne Terminal bestätigt --ja die Wiederherstellung nach erfolgreicher Prüfung.`
+
+// restoreOptionen sind die Argumente von restore.
+type restoreOptionen struct {
+	archiv      string
+	pruefen, ja bool
+}
+
+func restoreArgs(args []string) (restoreOptionen, bool) {
+	var o restoreOptionen
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--archiv":
+			if i+1 >= len(args) || o.archiv != "" {
+				return o, false
+			}
+			i++
+			o.archiv = args[i]
+		case "--pruefen":
+			o.pruefen = true
+		case "--ja":
+			o.ja = true
+		default:
+			return o, false
+		}
+	}
+	return o, o.archiv != "" && !(o.pruefen && o.ja)
+}
+
+// schluesselVorspann liest einen age-Schlüssel vom Anfang der Eingabe
+// (Kommentarzeilen wie in age-keygen-Dateien sind erlaubt); danach folgt das
+// Archiv im selben Strom.
+func schluesselVorspann(r *bufio.Reader) (string, error) {
+	gelesen := 0
+	for gelesen < 4096 {
+		z, err := r.ReadString('\n')
+		gelesen += len(z)
+		s := strings.TrimSpace(z)
+		switch {
+		case strings.HasPrefix(s, "AGE-SECRET-KEY-1"):
+			return s, nil
+		case s == "" || strings.HasPrefix(s, "#"):
+		default:
+			return "", errors.New("vor dem Archiv steht kein privater age-Schlüssel")
+		}
+		if err != nil {
+			return "", err
+		}
+	}
+	return "", errors.New("Schlüssel nicht gefunden")
+}
+
+func istTerminal(f *os.File) bool {
+	_, err := unix.IoctlGetTermios(int(f.Fd()), unix.TCGETS)
+	return err == nil
+}
+
 func restoreCmd(args []string, stdout, stderr io.Writer) int {
-	if len(args) != 2 || args[0] != "--archiv" {
-		fmt.Fprintln(stderr, "Aufruf: sudo familienwoelkchen restore --archiv DATEI.age")
+	o, ok := restoreArgs(args)
+	if !ok {
+		fmt.Fprintln(stderr, restoreHilfe)
 		return 2
 	}
 	if os.Geteuid() != 0 {
 		fmt.Fprintln(stderr, "Die Wiederherstellung ist nur für root (sudo).")
 		return 2
 	}
-	if _, err := unix.IoctlGetTermios(int(os.Stdin.Fd()), unix.TCGETS); err != nil {
-		fmt.Fprintln(stderr, "Die Wiederherstellung braucht ein Terminal: Der private Sicherungsschlüssel wird verdeckt eingegeben und nirgends gespeichert.")
-		return 2
-	}
-	f, err := os.Open(args[1])
-	if err != nil {
-		fmt.Fprintln(stderr, "Archiv nicht lesbar.")
+	st, err := install.LoadState()
+	if err != nil || st == nil || st.Phase != install.PhaseComplete {
+		fmt.Fprintln(stderr, "Zuerst FamilienWölkchen vollständig installieren (README), dann wiederherstellen.")
 		return 1
 	}
-	defer f.Close()
-	if st, err := f.Stat(); err != nil || !st.Mode().IsRegular() || st.Size() > sicherung.MaxKleinesArchiv {
-		fmt.Fprintln(stderr, "Kein reguläres Archiv bis 256 MiB. Große Vollbackups stellt der eingeschränkte Einrichtungsmodus wieder her (folgt).")
-		return 1
-	}
-	fmt.Fprint(stdout, "Privater Sicherungsschlüssel (AGE-SECRET-KEY-1…, Eingabe unsichtbar): ")
-	key, err := verdecktLesen(os.Stdin)
-	fmt.Fprintln(stdout)
-	if err != nil {
-		fmt.Fprintln(stderr, "Eingabe abgebrochen.")
-		return 1
+	ein := bufio.NewReaderSize(os.Stdin, 64<<10)
+	var quelle io.Reader
+	var key string
+	if o.archiv == "-" {
+		if istTerminal(os.Stdin) {
+			fmt.Fprintln(stderr, "Mit --archiv - kommen Schlüssel und Archiv aus der Eingabe, nicht aus dem Terminal.\n"+restoreHilfe)
+			return 2
+		}
+		if key, err = schluesselVorspann(ein); err != nil {
+			fmt.Fprintf(stderr, "%v. Es wurde nichts verändert.\n", err)
+			return 1
+		}
+		quelle = ein
+	} else {
+		f, err := os.Open(o.archiv)
+		if err != nil {
+			fmt.Fprintln(stderr, "Archiv nicht lesbar.")
+			return 1
+		}
+		defer f.Close()
+		if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() {
+			fmt.Fprintln(stderr, "Das Archiv muss eine reguläre Datei sein.")
+			return 1
+		}
+		quelle = bufio.NewReaderSize(f, 64<<10)
+		if istTerminal(os.Stdin) {
+			fmt.Fprint(stdout, "Privater Sicherungsschlüssel (AGE-SECRET-KEY-1…, Eingabe unsichtbar): ")
+			key, err = verdecktLesen(os.Stdin)
+			fmt.Fprintln(stdout)
+		} else {
+			key, err = schluesselVorspann(ein)
+		}
+		if err != nil {
+			fmt.Fprintln(stderr, "Eingabe abgebrochen.")
+			return 1
+		}
 	}
 	id, err := sicherung.ParseSchluessel(key)
 	key = ""
@@ -226,15 +306,18 @@ func restoreCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "Das ist kein privater age-Schlüssel.")
 		return 1
 	}
-	in, err := sicherung.Lesen(f, id)
-	if err != nil {
-		fmt.Fprintf(stderr, "Archiv abgelehnt (%s). Es wurde nichts verändert.\n", sicherung.Code(err))
-		return 1
-	}
-	st, err := install.LoadState()
-	if err != nil || st == nil || st.Phase != install.PhaseComplete {
-		fmt.Fprintln(stderr, "Zuerst FamilienWölkchen vollständig installieren (README), dann wiederherstellen.")
-		return 1
+	// Bestätigung: im Terminal per Eingabe, sonst nur mit --ja.
+	var tty *os.File
+	if !o.pruefen && !o.ja {
+		if istTerminal(os.Stdin) {
+			tty = os.Stdin
+		} else if t, err := os.Open("/dev/tty"); err == nil && istTerminal(t) {
+			tty = t
+			defer t.Close()
+		} else {
+			fmt.Fprintln(stderr, "Ohne Terminal zuerst mit --pruefen prüfen und dann mit --ja wiederherstellen.")
+			return 2
+		}
 	}
 	db, err := betriebdb.Open(betriebdb.Path)
 	if err != nil {
@@ -255,12 +338,38 @@ func restoreCmd(args []string, stdout, stderr io.Writer) int {
 		}
 		return version.Compare(va, vb)
 	}
-	if err := sicherung.PruefeWiederherstellung(in, ad, st.Version, vergl); err != nil {
-		fmt.Fprintf(stderr, "Wiederherstellung nicht möglich: %v. Es wurde nichts verändert.\n", err)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if o.pruefen {
+		fmt.Fprintln(stdout, "Prüfe das Archiv vollständig, ohne etwas zu ändern …")
+	} else {
+		fmt.Fprintln(stdout, "Prüfe das Archiv und stelle es neben dem Bestand bereit; noch wird nichts ersetzt …")
+	}
+	leser := sicherung.Leser{Adapter: ad, NurPruefen: o.pruefen, Manifest: func(m sicherung.Manifest) error {
+		return sicherung.PruefeManifest(m, ad, st.Version, vergl)
+	}}
+	in, err := leser.Lesen(ctx, quelle, id)
+	if err != nil {
+		code := sicherung.Code(err)
+		if !strings.HasPrefix(code, "SICHERUNG_") {
+			code = "SICHERUNG_FORMAT"
+		}
+		fmt.Fprintf(stderr, "Archiv abgelehnt (%s): %v. Es wurde nichts verändert.\n", code, err)
 		return 1
 	}
+	verwerfen := func() {
+		for _, a := range ad {
+			if sa, ok := a.(sicherung.StromAdapter); ok {
+				sa.Verwerfen()
+			}
+		}
+	}
 	m := in.Manifest
-	fmt.Fprintf(stdout, "Sicherung vom %s (Programmversion %s, Domain %s)\n", m.Erstellt, m.Programmversion, m.Domain)
+	art := "kleine Sicherung"
+	if m.Art == "voll" {
+		art = "Vollbackup"
+	}
+	fmt.Fprintf(stdout, "Sicherung vom %s (%s, Programmversion %s, Domain %s)\n", m.Erstellt, art, m.Programmversion, m.Domain)
 	for _, k := range m.Komponenten {
 		fmt.Fprintf(stdout, "  Komponente: %s\n", ad[k.Name].Titel())
 	}
@@ -268,31 +377,59 @@ func restoreCmd(args []string, stdout, stderr io.Writer) int {
 	for _, a := range m.Ausschluesse {
 		fmt.Fprintf(stdout, "  – %s\n", a)
 	}
-	fmt.Fprintln(stdout, "Die Zugänge admin, mail und vpn dieser Installation bleiben unverändert. Eine Sicherung kann ältere Einstellungen zurückbringen.")
-	fmt.Fprint(stdout, "Zum Wiederherstellen „wiederherstellen“ eintippen: ")
-	line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
-	if strings.TrimSpace(line) != "wiederherstellen" {
-		fmt.Fprintln(stdout, "Abgebrochen; es wurde nichts verändert.")
-		return 1
+	if o.pruefen {
+		fmt.Fprintln(stdout, "Prüfung bestanden. Es wurde nichts verändert.")
+		return 0
 	}
-	ctx := context.Background()
+	fmt.Fprintln(stdout, "Die Zugänge admin, mail und vpn dieser Installation bleiben unverändert. Eine Sicherung kann ältere Einstellungen zurückbringen.")
+	if tty != nil {
+		fmt.Fprint(stdout, "Zum Wiederherstellen „wiederherstellen“ eintippen: ")
+		line, _ := bufio.NewReader(tty).ReadString('\n')
+		if strings.TrimSpace(line) != "wiederherstellen" {
+			verwerfen()
+			fmt.Fprintln(stdout, "Abgebrochen; es wurde nichts verändert.")
+			return 1
+		}
+	}
 	for _, k := range m.Komponenten {
-		if err := ad[k.Name].Wiederherstellen(ctx, in.Dateien[k.Name]); err != nil {
+		var err error
+		if sa, ok := ad[k.Name].(sicherung.StromAdapter); ok && hatGrosse(k, sa) {
+			err = sa.WiederherstellenBereit(ctx, in.Dateien[k.Name])
+		} else {
+			err = ad[k.Name].Wiederherstellen(ctx, in.Dateien[k.Name])
+		}
+		if err != nil {
+			verwerfen()
 			fmt.Fprintf(stderr, "Komponente %s: Wiederherstellung fehlgeschlagen.\n", k.Name)
 			return 1
 		}
 	}
+	verwerfen()
 	l.ev.RecordParam(ctx, "SICHERUNG_WIEDERHERGESTELLT", "system", "")
 	fmt.Fprintln(stdout, "Wiederhergestellt. Bitte die Einstellungen im Adminbereich prüfen.")
 	for _, k := range m.Komponenten {
 		if k.Name == "vpn" {
 			fmt.Fprintln(stdout, "VPN: Die wiederhergestellten Geräte bleiben gesperrt. Unter vpn. die Geräteliste prüfen (Unbekanntes widerrufen oder löschen) und sie dann freigeben.")
 		}
+		if k.Name == "mail" {
+			fmt.Fprintln(stdout, "Mail: Der Bestand ist im Prüfzustand und nimmt nichts an, bis du ihn unter mail. freigibst.")
+		}
 	}
 	if netzUebernommen {
 		fmt.Fprintln(stdout, "VPN: Die Sicherung nutzt ein anderes Gerätenetz. Damit die Geräte ihre Adressen behalten, jetzt „sudo familienwoelkchen install“ ausführen; erst danach lassen sich die Geräte freigeben.")
 	}
 	return 0
+}
+
+// hatGrosse meldet, ob die Komponente große Dateien im Archiv hat (diese
+// sind dann bereitgestellt).
+func hatGrosse(k sicherung.Komponente, sa sicherung.StromAdapter) bool {
+	for _, d := range k.Dateien {
+		if sa.Gross(d.Name) {
+			return true
+		}
+	}
+	return false
 }
 
 // verdecktLesen liest eine Zeile ohne Echo.

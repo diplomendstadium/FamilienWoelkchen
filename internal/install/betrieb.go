@@ -27,6 +27,7 @@ func (in *installer) stepBetrieb(ctx context.Context) error {
 		{"/etc/systemd/system/familienwoelkchen-monitor.service", "monitor.service"},
 		{"/etc/systemd/system/familienwoelkchen-jobs.service", "jobs.service"},
 		{"/etc/systemd/system/familienwoelkchen-jobs.timer", "jobs.timer"},
+		{"/etc/systemd/system/familienwoelkchen-vollbackup.service", "vollbackup.service"},
 		{"/etc/systemd/system/familienwoelkchen-protokoll.socket", "protokoll.socket"},
 		{"/etc/systemd/system/familienwoelkchen-protokoll.service", "protokoll.service"},
 	} {

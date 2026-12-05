@@ -15,6 +15,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -75,6 +76,10 @@ type Art struct {
 	// Exklusiv: nur ein laufender Job dieser Klasse gleichzeitig (Updates,
 	// Sicherung und Wiederherstellung schließen einander aus).
 	Exklusiv bool
+	// EigenerDienst: Ein eigener Dienst führt die Art aus (Vollbackup als
+	// Stream); der Jobausführer übernimmt sie nicht und beendet sie nur,
+	// wenn der Dienst nicht mehr läuft.
+	EigenerDienst bool
 }
 
 // Arten ist die vollständige Liste der Jobarten dieser Stufe.
@@ -92,6 +97,8 @@ var Arten = map[string]Art{
 		Schritte: []string{"Sperrlisten abfragen", "Ergebnis speichern"}},
 	"sicherung-klein": {Name: "Kleine Sicherung", Komponente: "system", Abbrechbar: true, Exklusiv: true,
 		Schritte: []string{"Größe prüfen und Platz reservieren", "Komponenten sichern", "Verschlüsseln und bereitstellen"}},
+	"sicherung-voll": {Name: "Vollbackup", Komponente: "system", Exklusiv: true, EigenerDienst: true,
+		Schritte: []string{"Auf den Browser warten", "Schreibzugriffe sperren und Stand sichern", "Größe bestimmen", "Verschlüsselt übertragen"}},
 	"etherpad-abwahl": {Name: "Etherpad abwählen", Komponente: "etherpad", Exklusiv: true,
 		Schritte: []string{"Alle Pads aus dem Livebestand löschen", "Dienst und Datenvolume entfernen", "Konfiguration ohne pad. schreiben"}},
 }
@@ -258,13 +265,25 @@ func (s *Store) Letzter(ctx context.Context, art string) (Job, error) {
 }
 
 // Naechster übernimmt den ältesten wartenden Job (queued → preflight).
+// eigeneDienste ist die SQL-Liste der Arten mit eigenem Dienst (feste
+// Namen aus Arten, keine Eingaben).
+func eigeneDienste() string {
+	l := []string{"''"}
+	for k, a := range Arten {
+		if a.EigenerDienst {
+			l = append(l, "'"+k+"'")
+		}
+	}
+	return strings.Join(l, ",")
+}
+
 func (s *Store) Naechster(ctx context.Context) (Job, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return Job{}, err
 	}
 	defer tx.Rollback()
-	j, err := scan(tx.QueryRowContext(ctx, `SELECT `+cols+` FROM job WHERE state = 'queued' ORDER BY id LIMIT 1`))
+	j, err := scan(tx.QueryRowContext(ctx, `SELECT `+cols+` FROM job WHERE state = 'queued' AND kind NOT IN (`+eigeneDienste()+`) ORDER BY id LIMIT 1`))
 	if errors.Is(err, sql.ErrNoRows) {
 		return j, ErrNichtDa
 	}

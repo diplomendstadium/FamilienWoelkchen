@@ -1,7 +1,6 @@
 package mail
 
 import (
-	"archive/tar"
 	"bytes"
 	"context"
 	"database/sql"
@@ -12,7 +11,6 @@ import (
 	"io/fs"
 	"os"
 	"os/user"
-	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -159,51 +157,11 @@ func postfachUmfang(dir string) (int64, error) {
 	return n, err
 }
 
-// postfachTar packt die Postfächer (ID/…); nur Verzeichnisse und reguläre
-// Dateien, keine Links.
+// postfachTar packt die Postfächer (ID/…) in den Speicher (kleine
+// Sicherung); nur Verzeichnisse und reguläre Dateien, keine Links.
 func postfachTar(dir string, grenze int64) ([]byte, error) {
 	var buf bytes.Buffer
-	tw := tar.NewWriter(&buf)
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, _ := filepath.Rel(dir, p)
-		if rel == "." {
-			return nil
-		}
-		rel = filepath.ToSlash(rel)
-		i, err := d.Info()
-		if err != nil {
-			return err
-		}
-		switch {
-		case d.IsDir():
-			return tw.WriteHeader(&tar.Header{Typeflag: tar.TypeDir, Name: rel + "/", Mode: 0o700, ModTime: i.ModTime()})
-		case d.Type().IsRegular():
-			if int64(buf.Len())+i.Size() > grenze {
-				return sicherung.ErrZuGross
-			}
-			if err := tw.WriteHeader(&tar.Header{Typeflag: tar.TypeReg, Name: rel, Mode: 0o600, Size: i.Size(), ModTime: i.ModTime()}); err != nil {
-				return err
-			}
-			f, err := os.Open(p)
-			if err != nil {
-				return err
-			}
-			defer f.Close()
-			n, err := io.Copy(tw, io.LimitReader(f, i.Size()))
-			if err == nil && n != i.Size() {
-				err = errors.New("Postfachdatei während der Sicherung verändert")
-			}
-			return err
-		}
-		return nil // Sockets, Links: nicht sichern
-	})
-	if err != nil {
-		return nil, err
-	}
-	if err := tw.Close(); err != nil {
+	if err := sicherung.BaumTar(&buf, dir, nil, false, grenze); err != nil {
 		return nil, err
 	}
 	return buf.Bytes(), nil
@@ -234,9 +192,27 @@ func ausfuehren(ctx context.Context, db *sql.DB, as ...anweisung) error {
 	return nil
 }
 
+// kopie erzeugt Datenbankkopie und Stand (Dovecot ist gestoppt).
+func (a SicherungAdapter) kopie(ctx context.Context, grenze int64) (b, sj []byte, err error) {
+	dbp, _ := a.pfade()
+	jetzt := a.jetzt().Unix()
+	b, err = sicherung.SQLiteKopie(ctx, dbp, grenze, func(ctx context.Context, db *sql.DB) error {
+		return bereinigeKopie(ctx, db, jetzt)
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	haupt, err := hauptAus(ctx, b)
+	if err != nil {
+		return nil, nil, err
+	}
+	sj, _ = json.Marshal(MailStand{Erstellt: jetzt, Haupt: haupt})
+	return b, sj, nil
+}
+
 // Sichern erzeugt einen konsistenten Stand bei gestopptem Dovecot.
 func (a SicherungAdapter) Sichern(ctx context.Context) ([]sicherung.Datei, error) {
-	dbp, pf := a.pfade()
+	_, pf := a.pfade()
 	if a.Datenbank == "" && !Installiert() {
 		return nil, errors.New("Der Mailserver ist nicht eingerichtet")
 	}
@@ -253,10 +229,7 @@ func (a SicherungAdapter) Sichern(ctx context.Context) ([]sicherung.Datei, error
 		}
 		defer dienst(context.Background(), "start", "dovecot.service")
 	}
-	jetzt := a.jetzt().Unix()
-	b, err := sicherung.SQLiteKopie(ctx, dbp, a.grenze(), func(ctx context.Context, db *sql.DB) error {
-		return bereinigeKopie(ctx, db, jetzt)
-	})
+	b, sj, err := a.kopie(ctx, a.grenze())
 	if err != nil {
 		return nil, err
 	}
@@ -264,12 +237,36 @@ func (a SicherungAdapter) Sichern(ctx context.Context) ([]sicherung.Datei, error
 	if err != nil {
 		return nil, err
 	}
-	haupt, err := hauptAus(ctx, b)
-	if err != nil {
-		return nil, err
-	}
-	sj, _ := json.Marshal(MailStand{Erstellt: jetzt, Haupt: haupt})
 	return []sicherung.Datei{{Name: sMailDB, Daten: b}, {Name: sPostfaecher, Daten: t}, {Name: sMailStand, Daten: sj}}, nil
+}
+
+// Gross: Die Postfächer sind im Vollbackup ein Strom.
+func (SicherungAdapter) Gross(d string) bool { return d == sPostfaecher }
+
+// StromSichern hält Dovecot bis zum Ende des Vollbackups gestoppt (SPEC.md
+// 17.2): keine IMAP-Zugriffe und keine Zustellung; Postfix lehnt neue Mails
+// für lokale Postfächer vorübergehend ab (Kontingentprüfung nicht
+// erreichbar, 451), einliefernde Server versuchen es später erneut.
+func (a SicherungAdapter) StromSichern(ctx context.Context) ([]sicherung.Datei, []sicherung.Quelle, func(), error) {
+	frei := func() {}
+	_, pf := a.pfade()
+	if a.Datenbank == "" && !Installiert() {
+		return nil, nil, frei, errors.New("Der Mailserver ist nicht eingerichtet")
+	}
+	if !a.OhneDienst {
+		frei = func() { dienst(context.Background(), "start", "dovecot.service") }
+		if err := dienst(ctx, "stop", "dovecot.service"); err != nil {
+			return nil, nil, frei, err
+		}
+	}
+	b, sj, err := a.kopie(ctx, sicherung.MaxDatei)
+	if err != nil {
+		return nil, nil, frei, err
+	}
+	return []sicherung.Datei{{Name: sMailDB, Daten: b}, {Name: sMailStand, Daten: sj}},
+		[]sicherung.Quelle{{Name: sPostfaecher, Schreiben: func(w io.Writer, trocken bool) error {
+			return sicherung.BaumTar(w, pf, nil, trocken, 0)
+		}}}, frei, nil
 }
 
 // mitKopie öffnet eine Datenbankkopie in einem temporären Verzeichnis.
@@ -302,83 +299,57 @@ func hauptAus(ctx context.Context, b []byte) (string, error) {
 	return h, nil
 }
 
-// tarEintrag ist ein geprüfter Eintrag des Postfacharchivs.
-type tarEintrag struct {
-	id    int64
-	name  string // relativ, mit Schrägstrichen
-	dir   bool
-	daten []byte
-}
-
-// postfachEintraege prüft das Archiv vollständig: nur ID/…, keine absoluten
-// Pfade, kein .., nur Verzeichnisse und reguläre Dateien, Größen begrenzt.
-func postfachEintraege(b []byte, grenze int64, jeder func(tarEintrag) error) error {
-	tr := tar.NewReader(bytes.NewReader(b))
-	var summe int64
-	for n := 0; ; n++ {
-		h, err := tr.Next()
-		if err == io.EOF {
-			return nil
-		}
-		if err != nil || n >= maxPostfachEintraege {
-			return fmt.Errorf("%w: Postfacharchiv", sicherung.ErrFormat)
-		}
-		name := strings.TrimSuffix(h.Name, "/")
-		if name == "" || strings.HasPrefix(name, "/") || path.Clean(name) != name || strings.Contains("/"+name+"/", "/../") ||
-			strings.ContainsAny(name, "\\\x00") {
-			return fmt.Errorf("%w (%q)", sicherung.ErrPfad, h.Name)
-		}
-		erster, _, _ := strings.Cut(name, "/")
+// postfachLesen prüft das Postfacharchiv beim Lesen: nur ID/…, sichere
+// relative Pfade, nur Verzeichnisse und reguläre Dateien.
+func postfachLesen(r io.Reader, jeder func(id int64, e sicherung.BaumEintrag) error) error {
+	return sicherung.BaumLesen(r, func(e sicherung.BaumEintrag) error {
+		erster, _, _ := strings.Cut(e.Name, "/")
 		id, ok := GueltigeID(erster)
 		if !ok {
-			return fmt.Errorf("%w (%q)", sicherung.ErrPfad, h.Name)
+			return fmt.Errorf("%w (%q)", sicherung.ErrPfad, e.Name)
 		}
-		e := tarEintrag{id: id, name: name}
-		switch h.Typeflag {
-		case tar.TypeDir:
-			e.dir = true
-		case tar.TypeReg:
-			summe += h.Size
-			if h.Size < 0 || summe > grenze {
-				return sicherung.ErrZuGross
-			}
-			if e.daten, err = io.ReadAll(io.LimitReader(tr, h.Size+1)); err != nil || int64(len(e.daten)) != h.Size {
-				return fmt.Errorf("%w: Postfacharchiv", sicherung.ErrFormat)
-			}
-		default:
-			return fmt.Errorf("%w: unzulässiger Eintragstyp (%q)", sicherung.ErrPfad, h.Name)
-		}
-		if err := jeder(e); err != nil {
-			return err
-		}
-	}
+		return jeder(id, e)
+	})
 }
 
-func (a SicherungAdapter) lese(dateien map[string][]byte) ([]byte, []byte, MailStand, error) {
+// teilen trennt das Postfacharchiv einer kleinen Sicherung ab.
+func teilen(dateien map[string][]byte) ([]byte, map[string][]byte, error) {
+	t, ok := dateien[sPostfaecher]
+	if !ok {
+		return nil, nil, sicherung.ErrInhalt
+	}
+	klein := map[string][]byte{}
+	for k, v := range dateien {
+		if k != sPostfaecher {
+			klein[k] = v
+		}
+	}
+	return t, klein, nil
+}
+
+func (a SicherungAdapter) leseKlein(dateien map[string][]byte) ([]byte, MailStand, error) {
 	b, ok1 := dateien[sMailDB]
-	t, ok2 := dateien[sPostfaecher]
-	sj, ok3 := dateien[sMailStand]
+	sj, ok2 := dateien[sMailStand]
 	var st MailStand
-	if !ok1 || !ok2 || !ok3 || len(dateien) != 3 {
-		return nil, nil, st, sicherung.ErrInhalt
+	if !ok1 || !ok2 || len(dateien) != 2 {
+		return nil, st, sicherung.ErrInhalt
 	}
 	if json.Unmarshal(sj, &st) != nil || st.Erstellt <= 0 || st.Haupt == "" {
-		return nil, nil, st, sicherung.ErrFormat
+		return nil, st, sicherung.ErrFormat
 	}
 	if a.Haupt != "" && st.Haupt != a.Haupt {
-		return nil, nil, st, fmt.Errorf("%w: Die Mailsicherung gehört zur Hauptdomain %s, diese Installation hat %s", sicherung.ErrInhalt,
+		return nil, st, fmt.Errorf("%w: Die Mailsicherung gehört zur Hauptdomain %s, diese Installation hat %s", sicherung.ErrInhalt,
 			DomainAnzeige(st.Haupt), DomainAnzeige(a.Haupt))
 	}
-	return b, t, st, nil
+	return b, st, nil
 }
 
-// Pruefen prüft Stand, Datenbankschema und Postfacharchiv, ohne etwas zu
-// ändern.
-func (a SicherungAdapter) Pruefen(k sicherung.Komponente, dateien map[string][]byte) error {
+// PruefenKlein prüft Stand und Datenbankschema.
+func (a SicherungAdapter) PruefenKlein(k sicherung.Komponente, klein map[string][]byte) error {
 	if k.Schema != a.Schema() {
 		return sicherung.ErrVersion
 	}
-	b, t, st, err := a.lese(dateien)
+	b, st, err := a.leseKlein(klein)
 	if err != nil {
 		return err
 	}
@@ -388,7 +359,20 @@ func (a SicherungAdapter) Pruefen(k sicherung.Komponente, dateien map[string][]b
 	if h, err := hauptAus(context.Background(), b); err != nil || h != st.Haupt {
 		return fmt.Errorf("%w: Hauptdomain passt nicht zum Stand", sicherung.ErrInhalt)
 	}
-	return postfachEintraege(t, sicherung.MaxEntpackt, func(tarEintrag) error { return nil })
+	return nil
+}
+
+// Pruefen prüft Stand, Datenbankschema und Postfacharchiv, ohne etwas zu
+// ändern.
+func (a SicherungAdapter) Pruefen(k sicherung.Komponente, dateien map[string][]byte) error {
+	t, klein, err := teilen(dateien)
+	if err != nil {
+		return err
+	}
+	if err := a.PruefenKlein(k, klein); err != nil {
+		return err
+	}
+	return postfachLesen(bytes.NewReader(t), func(int64, sicherung.BaumEintrag) error { return nil })
 }
 
 // vorbereiten wendet den Prüfzustand und die Fristen auf die Kopie an:
@@ -437,13 +421,104 @@ func kontoIDs(name string) (int, int, error) {
 	return uid, gid, nil
 }
 
-// Wiederherstellen ersetzt Mailbestand und Postfächer bei gestopptem
-// Maildienst und Dovecot. Postfix nimmt währenddessen nichts an (die
-// Tabellen des Maildienstes antworten nicht); danach gilt der Prüfzustand.
-func (a SicherungAdapter) Wiederherstellen(ctx context.Context, dateien map[string][]byte) error {
-	b, t, st, err := a.lese(dateien)
+// bereitPfad nimmt die Postfächer einer Wiederherstellung neben dem Bestand
+// auf (gleiches Dateisystem: Austausch per Umbenennen).
+func (a SicherungAdapter) bereitPfad() string {
+	_, pf := a.pfade()
+	return pf + ".wiederherstellung"
+}
+
+// BereitDir ist das Dateisystem der Postfächer.
+func (a SicherungAdapter) BereitDir(string) string {
+	_, pf := a.pfade()
+	return filepath.Dir(pf)
+}
+
+func (a SicherungAdapter) postfachKonto() (int, int, error) {
+	if a.OhneDienst {
+		return -1, -1, nil
+	}
+	return kontoIDs(PostfachKonto)
+}
+
+// Bereitstellen prüft das Postfacharchiv und entpackt es (ohne nurPruefen)
+// neben die Postfächer, mit Eigentümer des Postfachkontos.
+func (a SicherungAdapter) Bereitstellen(ctx context.Context, d string, r io.Reader, nurPruefen bool) error {
+	if d != sPostfaecher {
+		return sicherung.ErrInhalt
+	}
+	if nurPruefen {
+		return postfachLesen(r, func(int64, sicherung.BaumEintrag) error { return nil })
+	}
+	uid, gid, err := a.postfachKonto()
 	if err != nil {
 		return err
+	}
+	ziel := a.bereitPfad()
+	if err := os.RemoveAll(ziel); err != nil {
+		return err
+	}
+	if err := os.Mkdir(ziel, 0o700); err != nil {
+		return err
+	}
+	if uid >= 0 {
+		if err := os.Lchown(ziel, uid, gid); err != nil {
+			return err
+		}
+	}
+	err = postfachLesen(r, func(_ int64, e sicherung.BaumEintrag) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		p := filepath.Join(ziel, filepath.FromSlash(e.Name))
+		if e.Dir {
+			return sicherung.VerzeichnisAnlegen(ziel, p, 0o700, uid, gid)
+		}
+		if err := sicherung.VerzeichnisAnlegen(ziel, filepath.Dir(p), 0o700, uid, gid); err != nil {
+			return err
+		}
+		return sicherung.DateiAnlegen(p, e, 0o600, uid, gid)
+	})
+	if err != nil {
+		os.RemoveAll(ziel)
+		return fmt.Errorf("Postfacharchiv: %w", err)
+	}
+	return nil
+}
+
+// Verwerfen entfernt bereitgestellte Postfächer.
+func (a SicherungAdapter) Verwerfen() { os.RemoveAll(a.bereitPfad()) }
+
+// Wiederherstellen stellt eine kleine Sicherung wieder her: Postfächer neben
+// dem Bestand bereitstellen, dann wie beim Vollbackup austauschen.
+func (a SicherungAdapter) Wiederherstellen(ctx context.Context, dateien map[string][]byte) error {
+	t, klein, err := teilen(dateien)
+	if err != nil {
+		return err
+	}
+	if _, _, err := a.leseKlein(klein); err != nil {
+		return err
+	}
+	if err := a.Bereitstellen(ctx, sPostfaecher, bytes.NewReader(t), false); err != nil {
+		return err
+	}
+	defer a.Verwerfen()
+	return a.WiederherstellenBereit(ctx, klein)
+}
+
+// WiederherstellenBereit ersetzt Mailbestand und Postfächer bei gestopptem
+// Maildienst und Dovecot. Postfix nimmt währenddessen nichts an (die
+// Tabellen des Maildienstes antworten nicht); danach gilt der Prüfzustand.
+// Postfächer abgelaufener Testadressen und entfernte Postfächer werden nicht
+// übernommen.
+func (a SicherungAdapter) WiederherstellenBereit(ctx context.Context, klein map[string][]byte) error {
+	b, st, err := a.leseKlein(klein)
+	if err != nil {
+		return err
+	}
+	neu := a.bereitPfad()
+	if s, err := os.Lstat(neu); err != nil || !s.IsDir() {
+		return errors.New("Postfächer sind nicht bereitgestellt")
 	}
 	dbp, pf := a.pfade()
 	var ids map[int64]bool
@@ -458,52 +533,23 @@ func (a SicherungAdapter) Wiederherstellen(ctx context.Context, dateien map[stri
 	if err != nil {
 		return err
 	}
-	muid, mgid, vuid, vgid := os.Getuid(), os.Getgid(), os.Getuid(), os.Getgid()
+	eintraege, err := os.ReadDir(neu)
+	if err != nil {
+		return err
+	}
+	for _, e := range eintraege {
+		if id, ok := GueltigeID(e.Name()); !ok || !ids[id] {
+			// abgelaufene Testadresse oder entferntes Postfach
+			if err := os.RemoveAll(filepath.Join(neu, e.Name())); err != nil {
+				return err
+			}
+		}
+	}
+	muid, mgid := os.Getuid(), os.Getgid()
 	if !a.OhneDienst {
 		if muid, mgid, err = kontoIDs(Konto); err != nil {
 			return err
 		}
-		if vuid, vgid, err = kontoIDs(PostfachKonto); err != nil {
-			return err
-		}
-	}
-	// Neue Postfächer neben den alten aufbauen; erst nach vollständigem
-	// Auspacken austauschen.
-	neu := pf + ".wiederherstellung"
-	os.RemoveAll(neu)
-	if err := os.Mkdir(neu, 0o700); err != nil {
-		return err
-	}
-	defer os.RemoveAll(neu)
-	err = postfachEintraege(t, sicherung.MaxEntpackt, func(e tarEintrag) error {
-		if !ids[e.id] {
-			return nil // abgelaufene Testadresse oder entferntes Postfach
-		}
-		ziel := filepath.Join(neu, filepath.FromSlash(e.name))
-		if e.dir {
-			if err := os.MkdirAll(ziel, 0o700); err != nil {
-				return err
-			}
-		} else {
-			if err := os.MkdirAll(filepath.Dir(ziel), 0o700); err != nil {
-				return err
-			}
-			if err := os.WriteFile(ziel, e.daten, 0o600); err != nil {
-				return err
-			}
-		}
-		return os.Lchown(ziel, vuid, vgid)
-	})
-	if err != nil {
-		return err
-	}
-	filepath.WalkDir(neu, func(p string, d fs.DirEntry, err error) error {
-		if err == nil {
-			os.Lchown(p, vuid, vgid)
-		}
-		return nil
-	})
-	if !a.OhneDienst {
 		if err := dienst(ctx, "stop", "familienwoelkchen-maild.service", "dovecot.service"); err != nil {
 			return err
 		}

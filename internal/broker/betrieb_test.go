@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/platte"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
 )
 
 func betriebUmgebung(t *testing.T) *time.Time {
@@ -230,5 +232,51 @@ func TestSicherungAuswahl(t *testing.T) {
 	ctx := context.Background()
 	if m, n := betriebdb.Einstellung(ctx, st.DB(), "sicherung.mail", ""), betriebdb.Einstellung(ctx, st.DB(), "sicherung.nextcloud", ""); m != "an" || n != "aus" {
 		t.Errorf("gespeichert: mail=%q nextcloud=%q", m, n)
+	}
+}
+
+func TestVollbackupStarten(t *testing.T) {
+	betriebUmgebung(t)
+	vollAuftragPfad = filepath.Join(t.TempDir(), "auftrag.json")
+	gestartet := 0
+	StarteVoll = func(context.Context) error { gestartet++; return nil }
+	if r := call(t, "root", "sicherung.voll.starten", map[string]bool{"nextcloud": true, "mail": true}); r.OK {
+		t.Error("root darf kein Vollbackup an den Browser starten")
+	}
+	// Ohne Empfänger: sichere Fehlermeldung, kein Dienst.
+	r := call(t, "fw-admin", "sicherung.voll.starten", map[string]bool{"nextcloud": true, "mail": false})
+	if b, _ := json.Marshal(r.Daten); !r.OK || !strings.Contains(string(b), "SICHERUNG_KEIN_EMPFAENGER") || gestartet != 0 {
+		t.Fatalf("ohne Empfänger: %+v", r)
+	}
+	_, e, _ := sicherung.NeuerSchluessel()
+	call(t, "fw-admin", "sicherung.empfaenger", map[string]string{"empfaenger": e})
+	r = call(t, "fw-admin", "sicherung.voll.starten", map[string]bool{"nextcloud": true, "mail": false})
+	var d struct {
+		Token string `json:"token"`
+		Job   int64  `json:"job"`
+	}
+	b, _ := json.Marshal(r.Daten)
+	json.Unmarshal(b, &d)
+	if !r.OK || len(d.Token) != 64 || d.Job <= 0 || gestartet != 1 {
+		t.Fatalf("Start: %+v", r)
+	}
+	ab, _ := os.ReadFile(vollAuftragPfad)
+	var a sicherung.VollAuftragDaten
+	if json.Unmarshal(ab, &a) != nil || !a.TokenPasst(d.Token) || a.TokenPasst(strings.Repeat("0", 64)) || !a.Nextcloud || a.Mail ||
+		strings.Contains(string(ab), d.Token) {
+		t.Fatalf("Auftrag: %s", ab)
+	}
+	// Ein zweites Vollbackup und ein Update warten nicht still, sie sind belegt.
+	r = call(t, "fw-admin", "sicherung.voll.starten", map[string]bool{"nextcloud": true, "mail": true})
+	if b, _ := json.Marshal(r.Daten); !strings.Contains(string(b), "SICHERUNG_VOLL_BELEGT") || gestartet != 1 {
+		t.Fatalf("zweites Vollbackup: %+v", r)
+	}
+	if r := call(t, "fw-admin", "job.starten", map[string]string{"art": "update-sofort"}); !r.OK || !strings.Contains(fmt.Sprint(r.Daten), "bereits_laufend:true") {
+		t.Fatalf("Update während des Vollbackups: %+v", r)
+	}
+	// Der Jobausführer übernimmt den Auftrag nicht.
+	js, _ := jobs()
+	if j, err := js.Naechster(context.Background()); err == nil && j.Art == sicherung.VollJob {
+		t.Fatal("Jobausführer übernimmt das Vollbackup")
 	}
 }

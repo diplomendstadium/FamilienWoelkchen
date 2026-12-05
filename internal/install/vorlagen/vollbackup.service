@@ -1,0 +1,28 @@
+# FamilienWölkchen – Vollbackup als Stream (SPEC.md 17.2). Vom Broker für
+# genau einen Auftrag gestartet; streamt das verschlüsselte Archiv über
+# einen Unix-Socket an die Verwaltung (fw-admin), ohne Kopie auf Platte.
+# Läuft als root, weil es Nextcloud in den Wartungsmodus setzt, Dovecot
+# stoppt und alle Daten lesen muss. ExecStopPost hebt die Sperren auch nach
+# Absturz oder Abbruch auf.
+[Unit]
+Description=FamilienWölkchen Vollbackup
+After=familienwoelkchen-broker.service
+
+[Service]
+Type=exec
+ExecStart=/usr/local/sbin/familienwoelkchen vollbackup
+ExecStopPost=/usr/local/sbin/familienwoelkchen vollbackup --aufraeumen
+User=root
+UMask=0077
+RuntimeDirectory=familienwoelkchen-voll
+RuntimeDirectoryMode=0711
+Environment=GOMEMLIMIT=384MiB
+ProtectHome=read-only
+PrivateTmp=yes
+KeyringMode=private
+LockPersonality=yes
+RestrictRealtime=yes
+MemoryHigh=448M
+MemoryMax=512M
+TasksMax=64
+TimeoutStopSec=120

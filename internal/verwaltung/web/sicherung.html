@@ -48,7 +48,16 @@
 <h2>Vollbackup</h2>
 <p>Letztes vollständig heruntergeladenes Vollbackup: <strong>{{.LetztesVoll}}</strong>.</p>
 {{if .Faellig}}<p class="meldung warnung">Ein Vollbackup ist fällig. Weil Papierkorb und Dateiversionen in Nextcloud abgeschaltet sind, sind gelöschte Dateien ohne Sicherung sofort verloren.</p>{{end}}
-<p class="leise">Das Vollbackup wird direkt verschlüsselt an deinen Browser gestreamt und enthält Nextcloud mit allen Dateien; es folgt mit der Gesamtfreigabe (Stufe S9).</p>
+<p>Das Vollbackup wird direkt verschlüsselt an deinen Browser gestreamt, ohne Kopie auf dem Server und ohne Größengrenze. Es enthält alle eingerichteten Dienste{{if .NextcloudVorhanden}}, Nextcloud mit allen Dateien{{end}}{{if .MailVorhanden}}, alle Postfächer mit allen Mails{{end}}. Lesen kann es nur, wer den privaten Sicherungsschlüssel zum hinterlegten Empfänger hat.</p>
+<p><strong>Unterbrechung während des Downloads:</strong>{{if .NextcloudVorhanden}} Nextcloud ist im Wartungsmodus (keine Anmeldung, kein Hoch- oder Herunterladen).{{end}}{{if .MailVorhanden}} Postfächer sind nicht erreichbar; neue Mails werden vorübergehend abgelehnt und von den einliefernden Servern später erneut zugestellt.{{end}} Etherpad pausiert einige Sekunden; offene Pads verbinden sich danach neu. Je nach Datenmenge und Leitung kann der Download lange dauern; danach ist alles wieder frei, auch wenn er abbricht.</p>
+{{if .VollText}}<p><span class="zustand {{.VollKlasse}}">{{.VollText}}</span></p>{{end}}
+{{if not .VollLaeuft}}<form method="post" action="/sicherung/voll"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+{{if or .NextcloudVorhanden .MailVorhanden}}<fieldset><legend>Enthalten</legend>
+{{if .NextcloudVorhanden}}<label><input type="checkbox" name="nextcloud" value="an" checked> Nextcloud mit allen Dateien</label>{{end}}
+{{if .MailVorhanden}}<label><input type="checkbox" name="mail" value="an" checked> Mail mit allen Postfächern</label>{{end}}
+</fieldset>{{end}}
+<button type="submit"{{if not .EmpfaengerGesetzt}} disabled{{end}}>Vollbackup herunterladen</button></form>
+<p class="leise">Verlangt eine frische Bestätigung. Das Vollbackup zählt erst, wenn der Download vollständig angekommen ist; ob die Datei danach sicher auf einem externen Datenträger liegt, kann der Server nicht prüfen. Heruntergeladene Archive liegen außerhalb der automatischen Löschung.</p>{{end}}
 <form method="post" action="/sicherung/erinnerung"><input type="hidden" name="csrf" value="{{$.CSRF}}">
 <label for="tage">Erinnern, wenn das letzte Vollbackup älter ist als</label>
 <select id="tage" name="tage">{{range .TageAuswahl}}<option value="{{.}}"{{if eq . $.Daten.Tage}} selected{{end}}>{{.}} Tage</option>{{end}}</select>
@@ -57,6 +66,6 @@
 
 <div class="karte">
 <h2>Wiederherstellen</h2>
-<p>Auf dem Server als root: <code>sudo familienwoelkchen restore --archiv DATEI.age</code>. Der Befehl fragt verdeckt nach dem privaten Schlüssel, prüft das Archiv vollständig und ändert erst nach deiner Bestätigung etwas. Die Zugänge admin, mail und vpn der Installation bleiben dabei unverändert; eine Sicherung ist kein Weg zurück zu verlorenen Zugängen.</p>
+<p>Auf dem Server als root: <code>sudo familienwoelkchen restore --archiv DATEI.age</code>. Der Befehl fragt verdeckt nach dem privaten Schlüssel, prüft das Archiv vollständig und ändert erst nach deiner Bestätigung etwas. Ein großes Vollbackup lässt sich auch ohne Kopie auf dem Server direkt einspielen, siehe README („Wiederherstellung“). Die Zugänge admin, mail und vpn der Installation bleiben dabei unverändert; eine Sicherung ist kein Weg zurück zu verlorenen Zugängen.</p>
 </div>
 {{end}}{{end}}{{end}}

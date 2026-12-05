@@ -1,7 +1,6 @@
 package nextcloud
 
 import (
-	"archive/tar"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -10,7 +9,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -98,8 +96,40 @@ func (a Adapter) grenze() int64 {
 	return sicherung.MaxKleinesArchiv
 }
 
-// Sichern erzeugt einen konsistenten Stand: Wartungsmodus (keine
-// Schreibvorgänge), Datenbankdump in einer Transaktion, Dateien, Instanzwerte.
+// stand erzeugt im Wartungsmodus Datenbankdump (in einer Transaktion),
+// Instanzwerte und Versionen.
+func (a Adapter) stand(ctx context.Context, grenze int64) (dump, gj, vj []byte, err error) {
+	r, err := sysx.Run(ctx, sysx.Cmd{Prog: "mariadb-dump", Args: []string{"--protocol=socket", "--single-transaction",
+		"--default-character-set=utf8mb4", "--skip-dump-date", "--routines", "--events", Datenbank},
+		Timeout: 30 * time.Minute, MaxOutput: int(grenze) + 1})
+	if err != nil || r.ExitCode != 0 {
+		return nil, nil, nil, errors.New("Datenbankdump fehlgeschlagen")
+	}
+	// sysx kürzt zu lange Ausgaben; ein voller Puffer heißt deshalb „zu groß“,
+	// nie „vollständig“.
+	if int64(len(r.Stdout)) > grenze {
+		return nil, nil, nil, sicherung.ErrZuGross
+	}
+	if !dumpVollstaendig(r.Stdout) {
+		return nil, nil, nil, errors.New("Datenbankdump unvollständig")
+	}
+	geheim := map[string]string{}
+	for _, k := range geheimnisSchluessel {
+		out, err := a.Occ.Ausfuehren(ctx, "config:system:get", k)
+		v := strings.TrimSpace(string(out))
+		if err != nil || !geheimnisWertRe.MatchString(v) {
+			return nil, nil, nil, fmt.Errorf("Instanzwert %s nicht lesbar", k)
+		}
+		geheim[k] = v
+	}
+	gj, _ = json.Marshal(geheim)
+	vj, _ = json.Marshal(map[string]string{"nextcloud": Version(), "notes": AppVersion("notes")})
+	return r.Stdout, gj, vj, nil
+}
+
+// Sichern erzeugt einen konsistenten Stand für eine kleine Sicherung:
+// Wartungsmodus (keine Schreibvorgänge), Datenbankdump, Dateien,
+// Instanzwerte.
 func (a Adapter) Sichern(ctx context.Context) ([]sicherung.Datei, error) {
 	if !Installiert() {
 		return nil, errors.New("Nextcloud ist nicht eingerichtet")
@@ -115,89 +145,45 @@ func (a Adapter) Sichern(ctx context.Context) ([]sicherung.Datei, error) {
 		return nil, err
 	}
 	defer a.Occ.Ausfuehren(context.Background(), "maintenance:mode", "--off")
-	dump, err := sysx.Run(ctx, sysx.Cmd{Prog: "mariadb-dump", Args: []string{"--protocol=socket", "--single-transaction",
-		"--default-character-set=utf8mb4", "--skip-dump-date", "--routines", "--events", Datenbank},
-		Timeout: 30 * time.Minute, MaxOutput: int(a.grenze()) + 1})
-	if err != nil || dump.ExitCode != 0 {
-		return nil, errors.New("Datenbankdump fehlgeschlagen")
-	}
-	// sysx kürzt zu lange Ausgaben; ein voller Puffer heißt deshalb „zu groß“,
-	// nie „vollständig“.
-	if int64(len(dump.Stdout)) > a.grenze() || int64(len(dump.Stdout))+n > a.grenze() {
-		return nil, sicherung.ErrZuGross
-	}
-	if !dumpVollstaendig(dump.Stdout) {
-		return nil, errors.New("Datenbankdump unvollständig")
-	}
-	geheim := map[string]string{}
-	for _, k := range geheimnisSchluessel {
-		out, err := a.Occ.Ausfuehren(ctx, "config:system:get", k)
-		v := strings.TrimSpace(string(out))
-		if err != nil || !geheimnisWertRe.MatchString(v) {
-			return nil, fmt.Errorf("Instanzwert %s nicht lesbar", k)
-		}
-		geheim[k] = v
-	}
-	var tb bytes.Buffer
-	if err := tarSchreiben(&tb, DataDir, a.grenze()-int64(len(dump.Stdout))); err != nil {
+	dump, gj, vj, err := a.stand(ctx, a.grenze())
+	if err != nil {
 		return nil, err
 	}
-	gj, _ := json.Marshal(geheim)
-	vj, _ := json.Marshal(map[string]string{"nextcloud": Version(), "notes": AppVersion("notes")})
+	if int64(len(dump))+n > a.grenze() {
+		return nil, sicherung.ErrZuGross
+	}
+	var tb bytes.Buffer
+	if err := sicherung.BaumTar(&tb, DataDir, ausgelassen, false, a.grenze()-int64(len(dump))); err != nil {
+		return nil, err
+	}
 	return []sicherung.Datei{
-		{Name: sDatenbank, Daten: dump.Stdout}, {Name: sGeheimnisse, Daten: gj},
+		{Name: sDatenbank, Daten: dump}, {Name: sGeheimnisse, Daten: gj},
 		{Name: sDateien, Daten: tb.Bytes()}, {Name: sVersion, Daten: vj},
 	}, nil
 }
 
-// tarSchreiben sichert reguläre Dateien und Verzeichnisse (keine Links).
-func tarSchreiben(w io.Writer, dir string, max int64) error {
-	tw := tar.NewWriter(w)
-	var summe int64
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, _ := filepath.Rel(dir, p)
-		if rel == "." {
-			return nil
-		}
-		rel = filepath.ToSlash(rel)
-		if ausgelassen(rel) {
-			if d.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		info, err := d.Info()
-		if err != nil {
-			return err
-		}
-		switch {
-		case d.IsDir():
-			return tw.WriteHeader(&tar.Header{Name: rel + "/", Typeflag: tar.TypeDir, Mode: 0o750, ModTime: info.ModTime()})
-		case d.Type().IsRegular():
-			summe += info.Size()
-			if summe > max {
-				return sicherung.ErrZuGross
-			}
-			if err := tw.WriteHeader(&tar.Header{Name: rel, Typeflag: tar.TypeReg, Mode: 0o640, Size: info.Size(), ModTime: info.ModTime()}); err != nil {
-				return err
-			}
-			f, err := os.Open(p)
-			if err != nil {
-				return err
-			}
-			defer f.Close()
-			_, err = io.CopyN(tw, f, info.Size())
-			return err
-		}
-		return nil // Links und Sonderdateien werden nicht gesichert
-	})
-	if err != nil {
-		return err
+// Gross: Die Dateien sind im Vollbackup ein Strom.
+func (Adapter) Gross(d string) bool { return d == sDateien }
+
+// StromSichern hält Nextcloud bis zum Ende des Vollbackups im Wartungsmodus
+// (SPEC.md 17.2: ohne Snapshot bleiben Änderungen bis zum Ende gesperrt).
+func (a Adapter) StromSichern(ctx context.Context) ([]sicherung.Datei, []sicherung.Quelle, func(), error) {
+	frei := func() {}
+	if !Installiert() {
+		return nil, nil, frei, errors.New("Nextcloud ist nicht eingerichtet")
 	}
-	return tw.Close()
+	if _, err := a.Occ.Ausfuehren(ctx, "maintenance:mode", "--on"); err != nil {
+		return nil, nil, frei, err
+	}
+	frei = func() { a.Occ.Ausfuehren(context.Background(), "maintenance:mode", "--off") }
+	dump, gj, vj, err := a.stand(ctx, sicherung.MaxDatei)
+	if err != nil {
+		return nil, nil, frei, err
+	}
+	return []sicherung.Datei{{Name: sDatenbank, Daten: dump}, {Name: sGeheimnisse, Daten: gj}, {Name: sVersion, Daten: vj}},
+		[]sicherung.Quelle{{Name: sDateien, Schreiben: func(w io.Writer, trocken bool) error {
+			return sicherung.BaumTar(w, DataDir, ausgelassen, trocken, 0)
+		}}}, frei, nil
 }
 
 // inhalt ist der geprüfte Inhalt einer Nextcloud-Sicherung.
@@ -208,12 +194,13 @@ type inhalt struct {
 
 var versionRe = regexp.MustCompile(`^(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})$`)
 
-func (a Adapter) lese(dateien map[string][]byte) (inhalt, error) {
+// leseKlein prüft die kleinen Dateien (alles außer dem Dateiarchiv).
+func (a Adapter) leseKlein(dateien map[string][]byte) (inhalt, error) {
 	var in inhalt
-	if len(dateien) != 4 {
+	if len(dateien) != 3 {
 		return in, sicherung.ErrInhalt
 	}
-	for _, n := range []string{sDatenbank, sGeheimnisse, sDateien, sVersion} {
+	for _, n := range []string{sDatenbank, sGeheimnisse, sVersion} {
 		if _, ok := dateien[n]; !ok {
 			return in, fmt.Errorf("%w (Nextcloud: %s fehlt)", sicherung.ErrInhalt, n)
 		}
@@ -232,40 +219,45 @@ func (a Adapter) lese(dateien map[string][]byte) (inhalt, error) {
 	if !dumpVollstaendig(dateien[sDatenbank]) {
 		return in, fmt.Errorf("%w (Nextcloud: Datenbankdump unvollständig)", sicherung.ErrFormat)
 	}
-	if err := tarPruefen(dateien[sDateien]); err != nil {
-		return in, err
-	}
 	return in, nil
 }
 
-// tarPruefen prüft das innere Archiv vollständig (SPEC.md 17.5): nur
-// reguläre Dateien und Verzeichnisse, relative Pfade ohne „..“, begrenzte
-// Größe und Anzahl.
-func tarPruefen(b []byte) error {
-	tr := tar.NewReader(bytes.NewReader(b))
-	var summe int64
-	for n := 0; ; n++ {
-		h, err := tr.Next()
-		if err == io.EOF {
-			return nil
-		}
-		if err != nil || n > 200000 {
-			return fmt.Errorf("%w (Nextcloud: Dateiarchiv beschädigt)", sicherung.ErrFormat)
-		}
-		if !sichererPfad(h.Name) {
-			return fmt.Errorf("%w (Nextcloud: unzulässiger Pfad)", sicherung.ErrInhalt)
-		}
-		switch h.Typeflag {
-		case tar.TypeDir:
-		case tar.TypeReg:
-			summe += h.Size
-			if h.Size < 0 || summe > sicherung.MaxEntpackt {
-				return fmt.Errorf("%w (Nextcloud: Dateiarchiv zu groß)", sicherung.ErrInhalt)
-			}
-		default:
-			return fmt.Errorf("%w (Nextcloud: Links oder Sonderdateien)", sicherung.ErrInhalt)
+// teilen trennt das Dateiarchiv einer kleinen Sicherung von den übrigen
+// Dateien.
+func teilen(dateien map[string][]byte) ([]byte, map[string][]byte, error) {
+	b, ok := dateien[sDateien]
+	if !ok {
+		return nil, nil, fmt.Errorf("%w (Nextcloud: %s fehlt)", sicherung.ErrInhalt, sDateien)
+	}
+	klein := map[string][]byte{}
+	for k, v := range dateien {
+		if k != sDateien {
+			klein[k] = v
 		}
 	}
+	return b, klein, nil
+}
+
+func (a Adapter) lese(dateien map[string][]byte) (inhalt, error) {
+	b, klein, err := teilen(dateien)
+	if err != nil {
+		return inhalt{}, err
+	}
+	in, err := a.leseKlein(klein)
+	if err != nil {
+		return in, err
+	}
+	return in, tarPruefen(b)
+}
+
+// tarPruefen prüft das innere Archiv vollständig (SPEC.md 17.5).
+func tarPruefen(b []byte) error { return tarPruefenStrom(bytes.NewReader(b)) }
+
+func tarPruefenStrom(r io.Reader) error {
+	if err := sicherung.BaumLesen(r, func(sicherung.BaumEintrag) error { return nil }); err != nil {
+		return fmt.Errorf("Nextcloud-Dateiarchiv: %w", err)
+	}
+	return nil
 }
 
 // dumpVollstaendig verlangt Anfang und Abschlusskennzeichen von mariadb-dump.
@@ -280,13 +272,7 @@ func dumpVollstaendig(b []byte) bool {
 	return anfang && bytes.HasPrefix(letzte, []byte("-- Dump completed"))
 }
 
-func sichererPfad(n string) bool {
-	if n == "" || strings.HasPrefix(n, "/") || strings.ContainsRune(n, 0) || strings.Contains(n, "\\") {
-		return false
-	}
-	c := path.Clean(strings.TrimSuffix(n, "/"))
-	return c != "." && c != ".." && !strings.HasPrefix(c, "../") && !strings.Contains("/"+c+"/", "/../")
-}
+func sichererPfad(n string) bool { return sicherung.SichererPfad(n) }
 
 // Pruefen prüft die Dateien vollständig, ohne etwas zu ändern. Eine Sicherung
 // einer neueren Nextcloud-Version als der installierten wird abgelehnt; eine
@@ -296,6 +282,22 @@ func (a Adapter) Pruefen(k sicherung.Komponente, dateien map[string][]byte) erro
 		return sicherung.ErrVersion
 	}
 	in, err := a.lese(dateien)
+	if err != nil {
+		return err
+	}
+	inst := Version()
+	if inst == "" {
+		return fmt.Errorf("%w: Nextcloud ist auf diesem Server nicht eingerichtet", sicherung.ErrVersion)
+	}
+	return versionPassend(in.version["nextcloud"], inst)
+}
+
+// PruefenKlein prüft die kleinen Dateien eines Vollbackups.
+func (a Adapter) PruefenKlein(k sicherung.Komponente, klein map[string][]byte) error {
+	if k.Schema != a.Schema() {
+		return sicherung.ErrVersion
+	}
+	in, err := a.leseKlein(klein)
 	if err != nil {
 		return err
 	}
@@ -326,17 +328,96 @@ func atoi(s string) int {
 	return n
 }
 
-// Wiederherstellen ersetzt Datenbank, Dateien und Instanzwerte, stellt die
-// Härtung wieder her und entfernt regelwidrige Freigaben, bevor Nextcloud
+// bereitPfad nimmt die Dateien einer Wiederherstellung neben dem
+// Datenverzeichnis auf (gleiches Dateisystem: Austausch per Umbenennen).
+func bereitPfad() string { return DataDir + ".wiederherstellung" }
+
+// BereitDir ist das Dateisystem des Datenverzeichnisses.
+func (Adapter) BereitDir(string) string { return Mount }
+
+// Bereitstellen prüft das Dateiarchiv und entpackt es (ohne nurPruefen)
+// neben das Datenverzeichnis, mit Eigentümer fw-nextcloud.
+func (a Adapter) Bereitstellen(ctx context.Context, d string, r io.Reader, nurPruefen bool) error {
+	if d != sDateien {
+		return sicherung.ErrInhalt
+	}
+	if nurPruefen {
+		return tarPruefenStrom(r)
+	}
+	uid, gid, err := KontoUIDGID()
+	if err != nil {
+		return err
+	}
+	ziel := bereitPfad()
+	if err := os.RemoveAll(ziel); err != nil {
+		return err
+	}
+	if err := os.Mkdir(ziel, 0o750); err != nil {
+		return err
+	}
+	if err := os.Chown(ziel, uid, gid); err != nil {
+		return err
+	}
+	err = sicherung.BaumLesen(r, func(e sicherung.BaumEintrag) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		p := filepath.Join(ziel, filepath.FromSlash(e.Name))
+		if e.Dir {
+			return sicherung.VerzeichnisAnlegen(ziel, p, 0o750, uid, gid)
+		}
+		if err := sicherung.VerzeichnisAnlegen(ziel, filepath.Dir(p), 0o750, uid, gid); err != nil {
+			return err
+		}
+		return sicherung.DateiAnlegen(p, e, 0o640, uid, gid)
+	})
+	if err == nil {
+		oc := filepath.Join(ziel, ".ocdata")
+		if err = os.WriteFile(oc, nil, 0o640); err == nil {
+			err = os.Lchown(oc, uid, gid)
+		}
+	}
+	if err != nil {
+		os.RemoveAll(ziel)
+		return fmt.Errorf("Nextcloud-Dateiarchiv: %w", err)
+	}
+	return nil
+}
+
+// Verwerfen entfernt bereitgestellte Dateien.
+func (Adapter) Verwerfen() { os.RemoveAll(bereitPfad()) }
+
+// Wiederherstellen stellt eine kleine Sicherung wieder her: Dateien neben
+// dem Bestand bereitstellen, dann wie beim Vollbackup austauschen.
+func (a Adapter) Wiederherstellen(ctx context.Context, dateien map[string][]byte) error {
+	b, klein, err := teilen(dateien)
+	if err != nil {
+		return err
+	}
+	if _, err := a.leseKlein(klein); err != nil {
+		return err
+	}
+	if err := a.Bereitstellen(ctx, sDateien, bytes.NewReader(b), false); err != nil {
+		return err
+	}
+	defer a.Verwerfen()
+	return a.WiederherstellenBereit(ctx, klein)
+}
+
+// WiederherstellenBereit ersetzt Datenbank, Dateien und Instanzwerte, stellt
+// die Härtung wieder her und entfernt regelwidrige Freigaben, bevor Nextcloud
 // wieder erreichbar ist (SPEC.md 10.4, 17.5). Zwei-Faktor-Daten kommen mit
 // der Datenbank; die Erzwingung bleibt an.
-func (a Adapter) Wiederherstellen(ctx context.Context, dateien map[string][]byte) error {
-	in, err := a.lese(dateien)
+func (a Adapter) WiederherstellenBereit(ctx context.Context, klein map[string][]byte) error {
+	in, err := a.leseKlein(klein)
 	if err != nil {
 		return err
 	}
 	if err := versionPassend(in.version["nextcloud"], Version()); err != nil {
 		return err
+	}
+	if st, err := os.Lstat(bereitPfad()); err != nil || !st.IsDir() {
+		return errors.New("Nextcloud-Dateien sind nicht bereitgestellt")
 	}
 	domain, err := a.domain(ctx)
 	if err != nil {
@@ -353,13 +434,22 @@ func (a Adapter) Wiederherstellen(ctx context.Context, dateien map[string][]byte
 		return fmt.Errorf("Datenbank nicht zurücksetzbar: %w", err)
 	}
 	if _, err := sysx.Output(ctx, sysx.Cmd{Prog: "mariadb", Args: []string{"--protocol=socket", Datenbank},
-		Stdin: bytes.NewReader(dateien[sDatenbank]), Timeout: 30 * time.Minute}); err != nil {
+		Stdin: bytes.NewReader(klein[sDatenbank]), Timeout: 30 * time.Minute}); err != nil {
 		return fmt.Errorf("Datenbankdump nicht einspielbar: %w", err)
 	}
-	// Dateien ersetzen.
-	if err := a.dateienErsetzen(dateien[sDateien]); err != nil {
+	// Dateien austauschen.
+	alt := DataDir + ".alt"
+	if err := os.RemoveAll(alt); err != nil {
 		return err
 	}
+	if err := os.Rename(DataDir, alt); err != nil {
+		return err
+	}
+	if err := os.Rename(bereitPfad(), DataDir); err != nil {
+		os.Rename(alt, DataDir)
+		return err
+	}
+	os.RemoveAll(alt)
 	for _, k := range geheimnisSchluessel {
 		if _, err := a.Occ.Ausfuehren(ctx, "config:system:set", k, "--value="+in.geheim[k]); err != nil {
 			return err
@@ -433,87 +523,4 @@ func (a Adapter) rollenHerstellen(ctx context.Context) error {
 	return nil
 }
 
-// dateienErsetzen leert das Datenverzeichnis und entpackt das geprüfte
-// innere Archiv mit Eigentümer fw-nextcloud.
-func (a Adapter) dateienErsetzen(b []byte) error {
-	uid, gid, err := KontoUIDGID()
-	if err != nil {
-		return err
-	}
-	eintraege, err := os.ReadDir(DataDir)
-	if err != nil {
-		return err
-	}
-	for _, e := range eintraege {
-		if err := os.RemoveAll(filepath.Join(DataDir, e.Name())); err != nil {
-			return err
-		}
-	}
-	tr := tar.NewReader(bytes.NewReader(b))
-	for {
-		h, err := tr.Next()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			return err
-		}
-		if !sichererPfad(h.Name) {
-			return sicherung.ErrInhalt
-		}
-		ziel := filepath.Join(DataDir, filepath.FromSlash(path.Clean(strings.TrimSuffix(h.Name, "/"))))
-		if !strings.HasPrefix(ziel, DataDir+string(os.PathSeparator)) {
-			return sicherung.ErrInhalt
-		}
-		switch h.Typeflag {
-		case tar.TypeDir:
-			if err := mkdirBesitz(ziel, uid, gid); err != nil {
-				return err
-			}
-		case tar.TypeReg:
-			if err := mkdirBesitz(filepath.Dir(ziel), uid, gid); err != nil {
-				return err
-			}
-			f, err := os.OpenFile(ziel, os.O_CREATE|os.O_EXCL|os.O_WRONLY|syscallNoFollow, 0o640)
-			if err != nil {
-				return err
-			}
-			_, err = io.CopyN(f, tr, h.Size)
-			if cerr := f.Close(); err == nil {
-				err = cerr
-			}
-			if err != nil {
-				return err
-			}
-			if err := os.Chown(ziel, uid, gid); err != nil {
-				return err
-			}
-			os.Chtimes(ziel, h.ModTime, h.ModTime)
-		default:
-			return sicherung.ErrInhalt
-		}
-	}
-	oc := filepath.Join(DataDir, ".ocdata")
-	if err := os.WriteFile(oc, nil, 0o640); err != nil {
-		return err
-	}
-	return os.Chown(oc, uid, gid)
-}
-
 const syscallNoFollow = syscall.O_NOFOLLOW
-
-func mkdirBesitz(d string, uid, gid int) error {
-	if st, err := os.Lstat(d); err == nil {
-		if !st.IsDir() {
-			return sicherung.ErrInhalt
-		}
-		return nil
-	}
-	if err := mkdirBesitz(filepath.Dir(d), uid, gid); err != nil {
-		return err
-	}
-	if err := os.Mkdir(d, 0o750); err != nil && !errors.Is(err, fs.ErrExist) {
-		return err
-	}
-	return os.Chown(d, uid, gid)
-}

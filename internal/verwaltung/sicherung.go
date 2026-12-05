@@ -5,10 +5,12 @@ package verwaltung
 // Erinnerung an das Vollbackup.
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -51,6 +53,10 @@ type sicherungDaten struct {
 	NextcloudAn        bool
 	MailVorhanden      bool
 	MailAn             bool
+	// Vollbackup (SPEC.md 17.2).
+	VollLaeuft bool
+	VollText   string
+	VollKlasse string
 }
 
 func groesseText(b int64) string {
@@ -85,6 +91,7 @@ func (s *Server) sicherungDaten(ctx context.Context) (sicherungDaten, int) {
 		Faellig           bool               `json:"erinnerung_faellig"`
 		Archive           []sicherung.Archiv `json:"archive"`
 		Job               *job.Job           `json:"job"`
+		VollJob           *job.Job           `json:"voll_job"`
 		Nextcloud         bool               `json:"nextcloud"`
 		NextcloudInst     bool               `json:"nextcloud_installiert"`
 		Weitere           []string           `json:"weitere"`
@@ -143,6 +150,14 @@ func (s *Server) sicherungDaten(ctx context.Context) (sicherungDaten, int) {
 			}
 		}
 	}
+	if j := roh.VollJob; j != nil {
+		switch {
+		case !job.IsFinal(j.Zustand):
+			d.VollLaeuft, d.VollText, d.VollKlasse = true, "Ein Vollbackup wird gerade übertragen ("+strconv.Itoa(j.Fortschritt/10)+" %).", "warn"
+		case j.Zustand == job.Failed:
+			d.VollText, d.VollKlasse = "Das letzte Vollbackup wurde nicht vollständig ausgeliefert ("+j.Fehlercode+"). Es zählt nicht als Sicherung.", "schlecht"
+		}
+	}
 	return d, refresh
 }
 
@@ -152,6 +167,9 @@ func (s *Server) sicherungSeite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d, refresh := s.sicherungDaten(r.Context())
+	if d.VollLaeuft && refresh == 0 {
+		refresh = 10
+	}
 	s.renderRefresh(w, http.StatusOK, "sicherung", "Sicherung", ss, "", d, refresh)
 }
 
@@ -287,4 +305,102 @@ func (s *Server) sicherungHerunterladen(w http.ResponseWriter, r *http.Request) 
 	h.Set("Content-Length", strconv.FormatInt(st.Size(), 10))
 	http.NewResponseController(w).SetWriteDeadline(time.Now().Add(30 * time.Minute))
 	io.Copy(w, file)
+}
+
+// vollVerbinden ist im Test ersetzbar.
+var vollVerbinden = func(ctx context.Context) (net.Conn, error) {
+	var d net.Dialer
+	return d.DialContext(ctx, "unix", sicherung.VollSocket)
+}
+
+// vollWartezeit begrenzt das Warten auf Dienst und Vorbereitung.
+var vollWartezeit = struct{ Start, Kopf time.Duration }{30 * time.Second, 15 * time.Minute}
+
+// sicherungVoll streamt ein Vollbackup direkt verschlüsselt an den Browser
+// (SPEC.md 17.2): frische Bestätigung, kein Geheimnis in der URL, keine
+// Kopie auf dem Server. Erst wenn alle Bytes ausgeliefert sind, meldet die
+// Verwaltung den Erfolg an den Dienst.
+func (s *Server) sicherungVoll(w http.ResponseWriter, r *http.Request) {
+	_, f, ok := s.adminSensibel(w, r, "nextcloud", "mail")
+	if !ok {
+		return
+	}
+	for _, k := range []string{"nextcloud", "mail"} {
+		if f[k] != "" && f[k] != "an" {
+			s.fehler(w, r, http.StatusBadRequest, "Ungültige Auswahl.")
+			return
+		}
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	resp, err := s.cfg.Broker(ctx, "sicherung.voll.starten", map[string]bool{"nextcloud": f["nextcloud"] == "an", "mail": f["mail"] == "an"})
+	cancel()
+	if err != nil || !resp.OK {
+		s.fehler(w, r, http.StatusServiceUnavailable, "Das Vollbackup konnte nicht gestartet werden (Systembroker nicht erreichbar).")
+		return
+	}
+	b, _ := json.Marshal(resp.Daten)
+	var start struct {
+		Token  string `json:"token"`
+		Fehler string `json:"fehler"`
+	}
+	json.Unmarshal(b, &start)
+	switch {
+	case start.Fehler == "SICHERUNG_KEIN_EMPFAENGER":
+		s.fehler(w, r, http.StatusConflict, "Zuerst einen Empfängerschlüssel hinterlegen; ohne ihn kann der Server nichts verschlüsseln.")
+		return
+	case start.Fehler == "SICHERUNG_VOLL_BELEGT":
+		s.fehler(w, r, http.StatusConflict, "Gerade läuft schon ein Vollbackup, ein Update oder eine kleine Sicherung. Bitte danach erneut starten.")
+		return
+	case len(start.Token) != 64:
+		s.fehler(w, r, http.StatusServiceUnavailable, "Das Vollbackup konnte nicht gestartet werden.")
+		return
+	}
+	// Der Dienst startet gerade; kurz auf seinen Socket warten.
+	var c net.Conn
+	frist := time.Now().Add(vollWartezeit.Start)
+	for {
+		if c, err = vollVerbinden(r.Context()); err == nil || time.Now().After(frist) || r.Context().Err() != nil {
+			break
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	if err != nil {
+		s.fehler(w, r, http.StatusServiceUnavailable, "Der Sicherungsdienst ist nicht erreichbar; es wurde nichts gesperrt.")
+		return
+	}
+	defer c.Close()
+	c.SetDeadline(time.Now().Add(10 * time.Second))
+	if sicherung.SchreibeToken(c, start.Token) != nil {
+		s.fehler(w, r, http.StatusServiceUnavailable, "Der Sicherungsdienst ist nicht erreichbar.")
+		return
+	}
+	// Sperren, Dumps und Größenbestimmung brauchen bei großen Beständen
+	// einige Zeit.
+	c.SetDeadline(time.Now().Add(vollWartezeit.Kopf))
+	br := bufio.NewReaderSize(c, 64<<10)
+	k, err := sicherung.LeseKopf(br)
+	if err != nil || k.Fehler != "" {
+		code := k.Fehler
+		if code == "" {
+			code = "SICHERUNG_VOLL_ABGEBROCHEN"
+		}
+		s.fehler(w, r, http.StatusInternalServerError, "Das Vollbackup konnte nicht erstellt werden ("+code+"). Sperren sind aufgehoben; es wurde nichts verändert.")
+		return
+	}
+	c.SetDeadline(time.Time{})
+	name := "familienwoelkchen-vollbackup-" + s.cfg.Now().In(berlin).Format("2006-01-02-1504") + ".age"
+	h := w.Header()
+	h.Set("Content-Type", "application/octet-stream")
+	h.Set("Content-Disposition", `attachment; filename="`+name+`"`)
+	h.Set("Content-Length", strconv.FormatInt(k.Laenge, 10))
+	h.Set("Cache-Control", "no-store")
+	rc := http.NewResponseController(w)
+	rc.SetWriteDeadline(time.Time{})
+	w.WriteHeader(http.StatusOK)
+	n, _ := io.CopyN(w, br, k.Laenge)
+	if rc.Flush() != nil {
+		n = 0
+	}
+	c.SetWriteDeadline(time.Now().Add(10 * time.Second))
+	sicherung.SchreibeFertig(c, n)
 }

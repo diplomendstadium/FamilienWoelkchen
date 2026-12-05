@@ -86,6 +86,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return updateCmd(args[1:], stdout, stderr)
 	case "restore":
 		return restoreCmd(args[1:], stdout, stderr)
+	case "vollbackup":
+		return vollbackupCmd(args[1:], stderr)
 	case "diagnose":
 		return diagnoseCmd(args[1:], stdout, stderr)
 	case "vpn-dienst":

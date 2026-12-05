@@ -112,6 +112,44 @@ func TestMailSicherung(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(zpf, "99")); !errors.Is(err, os.ErrNotExist) {
 		t.Error("alte Postfächer nicht ersetzt")
 	}
+	// Derselbe Bestand als Vollbackup-Strom.
+	priv, e, _ := sicherung.NeuerSchluessel()
+	empf, _ := sicherung.ParseEmpfaenger(e)
+	id, _ := sicherung.ParseSchluessel(priv)
+	klein, gross, frei, err := ad.StromSichern(ctx)
+	frei()
+	if err != nil || len(klein) != 2 || len(gross) != 1 {
+		t.Fatal(err, len(klein), len(gross))
+	}
+	st, err := sicherung.VorbereitenStrom(empf, sicherung.Manifest{Programmversion: "v0.2", Komponenten: []sicherung.Komponente{k}},
+		map[string][]sicherung.Datei{"mail": klein}, map[string][]sicherung.Quelle{"mail": gross})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var voll bytes.Buffer
+	if err := st.Schreiben(&voll); err != nil || int64(voll.Len()) != st.Laenge {
+		t.Fatal(err, voll.Len(), st.Laenge)
+	}
+	ziel2 := t.TempDir()
+	zad2 := SicherungAdapter{Datenbank: filepath.Join(ziel2, "mail.db"), Postfaecher: filepath.Join(ziel2, "pf"), OhneDienst: true,
+		Haupt: "example.org", Now: func() time.Time { return spaeter }}
+	in, err := sicherung.Leser{Adapter: map[string]sicherung.Adapter{"mail": zad2}}.Lesen(ctx, bytes.NewReader(voll.Bytes()), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(ziel2, "pf")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("Bestand vor der Bestätigung verändert")
+	}
+	if err := zad2.WiederherstellenBereit(ctx, in.Dateien["mail"]); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(filepath.Join(ziel2, "pf", itoa(p.ID), "Maildir", "cur", "1714820000.M1P2.host,S=12:2,S")); err != nil || string(b) != "Mail an Anna" {
+		t.Errorf("Strom: %q %v", b, err)
+	}
+	if _, err := os.Stat(filepath.Join(ziel2, "pf", itoa(pk.ID))); !errors.Is(err, os.ErrNotExist) {
+		t.Error("Strom: abgelaufenes Testpostfach übernommen")
+	}
+
 	z, err := OeffneStore(zdb, "example.org")
 	if err != nil {
 		t.Fatal(err)

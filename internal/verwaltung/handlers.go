@@ -63,6 +63,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /sicherung/erinnerung", s.sicherungErinnerung)
 	m.HandleFunc("POST /sicherung/auswahl", s.sicherungAuswahl)
 	m.HandleFunc("POST /sicherung/herunterladen", s.sicherungHerunterladen)
+	m.HandleFunc("POST /sicherung/voll", s.sicherungVoll)
 	m.HandleFunc("GET /geraete/neu", s.vpnNeuForm)
 	m.HandleFunc("POST /geraete/neu", s.vpnNeu)
 	m.HandleFunc("GET /geraete/{id}", s.vpnGeraet)
