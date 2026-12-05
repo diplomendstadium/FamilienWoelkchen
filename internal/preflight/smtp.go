@@ -194,10 +194,14 @@ func (p *runner) checkSMTP(ctx context.Context) {
 	if p.in.IPv6 == "ja" {
 		eigene = append(eigene, p.facts.IPv6)
 	}
+	if p.in.EigeneMail {
+		// Postfix dieser Installation hält Port 25; den Nachweis in beide
+		// Richtungen führt der Maildienst (Selbsttest „Mail – Port 25“).
+		p.facts.SMTP.InBindable = true
+		p.ok(bMail, "Port 25 eingehend", "vom Maildienst dieser Installation geöffnet; den Nachweis zeigt die Mailprüfung")
+		return
+	}
 	for _, a := range eigene {
-		if p.in.EigeneMail {
-			break // Postfix dieser Installation hält Port 25
-		}
 		l, err := net.Listen("tcp", netip.AddrPortFrom(a, 25).String())
 		if err != nil {
 			bindOK = false

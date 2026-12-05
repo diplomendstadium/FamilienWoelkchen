@@ -1,0 +1,16 @@
+# Referenzlast (SPEC.md 20.2) – nur Testserver. Überlebt den geplanten Neustart.
+[Unit]
+Description=FamilienWölkchen Referenzlast (Labor)
+After=network-online.target familienwoelkchen-broker.service
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 -I /root/last/last.py lauf
+Restart=on-failure
+RestartSec=30
+MemoryMax=384M
+CPUWeight=50
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

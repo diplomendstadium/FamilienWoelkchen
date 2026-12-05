@@ -50,7 +50,6 @@ type State struct {
 	HSTS           bool              `json:"hsts"`
 	SMTPOutV4      bool              `json:"port25_ausgehend_ipv4"`
 	SMTPOutV6      bool              `json:"port25_ausgehend_ipv6"`
-	SMTPInProven   bool              `json:"port25_eingehend_nachgewiesen"`
 	PTROK          bool              `json:"reverse_dns_ok"`
 	// VPNULA ist das zufällige ULA-/48 der Tunnelnetze (ab S6); es bleibt
 	// über Wiederholungen und Reparaturen gleich.

@@ -30,6 +30,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/componentframe"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/labor"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/lokalrpc"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/manifest"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
@@ -1306,13 +1307,22 @@ func (in *installer) summary() {
 	fmt.Fprintln(w, "Zugang verloren? Nur als root auf dem Server: sudo familienwoelkchen account-reset admin|mail|vpn|nextcloud-hausmeister")
 	fmt.Fprintf(w, "SSH: nur mit Schlüssel auf Port %d. Firewall: eingehend nur SSH, HTTPS, WireGuard (UDP 51820) und Mail (25, 465, 993) offen.\n", s.Inputs.SSHPort)
 	// Zwingend ist ausgehend nur IPv4; der Versand bevorzugt IPv4 (V-S8-1).
-	if !s.SMTPOutV4 || !s.SMTPInProven {
+	if !port25Nachgewiesen() {
 		fmt.Fprintln(w, "Hinweis: Port 25 ist noch nicht in beide Richtungen nachgewiesen; Mailempfang und -versand bleiben bis dahin inaktiv.")
 	}
 	if !s.PTROK {
 		fmt.Fprintln(w, "Hinweis: Reverse-DNS fehlt oder passt nicht (siehe Vorprüfung).")
 	}
 	fmt.Fprintln(w, "Zustand prüfen: familienwoelkchen status   Selbsttest: sudo familienwoelkchen selbsttest")
+}
+
+// port25Nachgewiesen fragt den Maildienst nach dem Nachweis in beide
+// Richtungen; die Vorprüfung allein kann eingehend nichts nachweisen.
+var port25Nachgewiesen = func() bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	var u mail.Uebersicht
+	return lokalrpc.Aufruf(ctx, mail.Socket, "uebersicht", nil, &u) == nil && u.Port25Info.Nachgewiesen
 }
 
 // checkHSTS ruft die Startseite von name auf addr auf und verlangt 200 und
