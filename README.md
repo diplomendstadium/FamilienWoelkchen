@@ -70,8 +70,8 @@ Notizen, gemeinsame Textseiten, VPN mit Filter und Tor-Modus, E-Mail, die drei
 Verwaltungsbereiche, Selbsttest, automatische Updates, Schutz vor voller Festplatte
 und verschlüsselte Sicherungen bis zum Vollbackup mit allen Dateien und Mails. Alles
 ist in Testumgebungen und auf einem echten gemieteten Server geprüft. Die erste
-Version heißt v1.0; sie erscheint, sobald der Herausgeber sie signiert und auf
-einem frischen Server abgenommen hat. Der vollständige Plan steht in
+Version heißt v1.0; jede Version ist vom Herausgeber signiert und wird direkt nach
+der Veröffentlichung auf einem frischen Server abgenommen. Der vollständige Plan steht in
 [SPEC.md](SPEC.md).
 
 ## Teil 2: Für Betreiber – Installation und Nutzung

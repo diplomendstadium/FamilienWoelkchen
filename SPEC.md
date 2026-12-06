@@ -58,11 +58,11 @@ Absenderkorrektur, DKIM, Kontingente und Versandgrenzen, Port-25-Nachweis,
 Testadressen-Blöcke, Autoconfig, Reputationsprüfung (15, 16.3); die Entscheidungen
 V-S8-1 und V-S8-2 sind eingearbeitet. S9 (Gesamtprodukt v1.0) ist umgesetzt:
 Vollbackup als verschlüsselter Stream mit Schreibsperren und gestreamte
-Wiederherstellung (17.2, 17.5), geprüfte Freigabebefehle für v1.0 mit Abnahme auf
+Wiederherstellung (17.2, 17.5), geprüfte Freigabebefehle für v1.0 mit anschließender Abnahme auf
 frischer VM ([docs/s9/release-v1.0.md](docs/s9/release-v1.0.md), 26); 24-Stunden-
 Referenzlast und Nachweis der 2-GB-Auswahl (20.2) auf dem Testserver bestanden,
-Messwerte im Stufenbericht [docs/s9/stufenbericht.md](docs/s9/stufenbericht.md). Es gibt noch keine Freigabe;
-v1.0 erscheint, wenn der Herausgeber sie signiert und abgenommen hat.
+Messwerte im Stufenbericht [docs/s9/stufenbericht.md](docs/s9/stufenbericht.md). v1.0 erscheint,
+sobald der Herausgeber sie signiert hat; die Abnahme folgt direkt danach (26.3).
 
 ## 0. Kernregeln
 
@@ -711,8 +711,8 @@ Produktivinstanz lehnt Testbuild-Freigaben ab. Eine Testinstanz wechselt nie per
 Update auf den Release-Schlüssel; für die Abnahme einer echten Freigabe wird frisch
 installiert.
 
-Die echt signierte v1.0 wird vor der Veröffentlichung aus den lokal geprüften
-Dateien auf einer frischen VM installiert und abgenommen (Abschnitt 26.3). Der
+Die echt signierte v1.0 wird unmittelbar nach der Veröffentlichung auf einer
+frischen VM nach README installiert und abgenommen (Abschnitt 26.3). Der
 Updatepfad zwischen Versionen wird bis dahin mit Testbuilds nachgewiesen; der echt
 signierte Updatepfad zwischen zwei Produktversionen erstmals mit dem Update von
 v1.0 auf v1.1.
@@ -2626,7 +2626,7 @@ Quelle gilt nicht als Authentizitätsnachweis, wenn der Upstream eine Signatur a
 
 Jedes U1-Update benötigt die gültige Herausgeber-SSHSIG-Freigabe nach Abschnitt 5.6.
 Quelle der Freigaben ist das festgelegte GitHub-Repository. Für Erstinstallation,
-Reparatur, Restore und die Abnahme vor Veröffentlichung kann eine Freigabe auch aus
+Reparatur und Restore kann eine Freigabe auch aus
 lokal bereitgestellten Dateien installiert werden; es gelten dieselben Prüfungen und
 derselbe Versionshöchststand. Automatischer und
 manueller Updateweg, Neuinstallation, Reparatur und Restore verwenden denselben
@@ -3083,7 +3083,7 @@ fragt er auch innerhalb einer Stufe gezielt beim Herausgeber nach.
 | S6 – WireGuard und DNS | Geräte, Schlüssel, Ablauf/Widerruf, voller Dual-Stack-Tunnel, Blocklisten/DoH/Cache, Statistik und Anleitungen | Kein offener Resolver; Spoofing/Peerzugriff gesperrt; Listenfehler behalten Altstand; DNS-Fallback und Statistikformeln; Datenhaltung/Restart/Ablauf geprüft |
 | S7 – Tor-Modus | Isolierter per-Peer-Torpfad mit geschlossenem Fehlerverhalten | Paketbeobachtung beweist keine direkten Nutzdaten-/DNS-/IPv6-Wege bei allen Ausfall- und Umschalttests; normale Peers bleiben funktionsfähig |
 | S8 – Mailserver | Verifizierte Domains, abschaltbares Catchall, manuelle und beim Versand angelegte Aliase, Sammelpostfach und Alias-Postfächer mit IMAP und Submission, Absenderregeln und Absenderkorrektur, Kontingente und Versandgrenzen, Basisprüfung gegen Spam, Port-25-Nachweis mit Prüfadresse, Sperren, Summen, TLS und Queuegrenzen, Testadressen-Blöcke, Autoconfig für Thunderbird und Anleitung für Mailprogramme; erster Testserver bei Hetzner | Kontrollierte Gegenstellen und echter externer Mailanbieter; keine Spoof-/Open-Relay-Wege; Absenderkorrektur und 90-Tage-Ablauf, gemischte Empfänger, Kontingent-/Queue-/TLS-Fehler, Spamprüfung, richtige Zählung und Backup-/Restoreadapter |
-| S9 – Gesamtprodukt v1.0 | Vollständiger Backup-/Restoreweg, Installer mit zwingender Vorprüfung, sämtliche U1- und U2-Updatewege, Last-/Ausfallabnahme und kopierbarer Veröffentlichungsablauf | Frischer Restore, signierter Gesamtupdatepfad mit Testbuilds, 24-Stunden-Referenzlast auf der Standardreferenz (ungefähr 2 vCPU/4 GB/40 GB) und Nachweis der 2-GB-Auswahl; alle Muss-Tests, Dokumentation und geprüfte Signier-/GitHub-Befehle für v1.0 vollständig; echt signierte v1.0 vor Veröffentlichung aus lokalen Dateien auf frischer VM abgenommen |
+| S9 – Gesamtprodukt v1.0 | Vollständiger Backup-/Restoreweg, Installer mit zwingender Vorprüfung, sämtliche U1- und U2-Updatewege, Last-/Ausfallabnahme und kopierbarer Veröffentlichungsablauf | Frischer Restore, signierter Gesamtupdatepfad mit Testbuilds, 24-Stunden-Referenzlast auf der Standardreferenz (ungefähr 2 vCPU/4 GB/40 GB) und Nachweis der 2-GB-Auswahl; alle Muss-Tests, Dokumentation und geprüfte Signier-/GitHub-Befehle für v1.0 vollständig; echt signierte v1.0 unmittelbar nach Veröffentlichung auf frischer VM nach README abgenommen |
 
 Lesezuordnung je Stufe (zusätzlich immer Abschnitt 0 und die jeweils betroffenen
 Tests aus Abschnitt 23):
@@ -3292,8 +3292,9 @@ zum Signieren und Veröffentlichen nötigen Schritte enthalten, mindestens:
 - erforderliche lokale Pfade, Authentifizierungsvoraussetzungen und Abschlussprüfung.
 
 Der Agent erzeugt keine Schlüssel im Namen des Herausgebers, fordert niemals dessen
-Private-Key oder Passphrase an und behauptet keine Signierung oder Veröffentlichung,
-die der Herausgeber nicht selbst durchgeführt hat.
+Private-Key oder Passphrase an und behauptet keine Signierung, die der Herausgeber
+nicht selbst durchgeführt hat. Er veröffentlicht nur Dateien, deren Signaturen er
+geprüft hat und deren Tag der Herausgeber selbst signiert und gepusht hat.
 
 Herausgeber-Checkliste, die der Agent mit jeder Befehlsvorlage wiederholt:
 
@@ -3302,8 +3303,8 @@ Herausgeber-Checkliste, die der Agent mit jeder Befehlsvorlage wiederholt:
   Lesbarkeit wird gelegentlich geprüft.
 - Signiert wird nur auf dem eigenen Signierrechner; der private Schlüssel gelangt nie
   auf Server, Repository, CI oder in eine Weboberfläche.
-- Vor dem Veröffentlichen ist die echt signierte Freigabe auf einer frischen VM aus
-  den lokalen Dateien abgenommen (Abschnitt 26.3).
+- Unmittelbar nach dem Veröffentlichen wird die echt signierte Freigabe auf einer
+  frischen VM nach README abgenommen (Abschnitt 26.3).
 
 `tools/release` ist ein zu implementierendes lokales Entwicklerwerkzeug. Es ist
 kein Programm auf dem Produktiv-vServer. Es muss mindestens die Unterbefehle
@@ -3400,10 +3401,6 @@ tools/release verify \
   --bootstrap-allowed-signers "$FW_RELEASE_DIR/allowed_signers.bootstrap" \
   --artifact-dir "$FW_RELEASE_DIR"
 
-# Abnahme: Die Dateien aus "$FW_RELEASE_DIR" auf eine frische VM kopieren, das
-# Startskript nach README prüfen und die Installation aus lokalen Dateien
-# abnehmen (Abschnitt 26.3). Erst nach bestandener Abnahme weiter.
-
 git -c gpg.format=ssh -c user.signingkey="$FW_SIGNING_KEY" \
   tag -s "$FW_VERSION" "$FW_SOURCE_COMMIT" \
   -m "FamilienWölkchen ${FW_VERSION}"
@@ -3447,7 +3444,18 @@ gh release edit "$FW_VERSION" \
   --repo diplomendstadium/FamilienWoelkchen \
   --draft=false \
   --latest
+
+# Abnahme unmittelbar danach: frische VM, Startskript von GitHub nach README
+# prüfen und installieren (Abschnitt 26.3).
 ```
+
+Aufgabenteilung: Alles ohne privaten Schlüssel führt der Agent aus – Build, Tests,
+Etherpad-Bündel, `prepare`, nach dem Signieren `verify`, Draft und Upload,
+`verify-published`, Veröffentlichung und Abnahme. Dafür nutzt er den auf dem
+Signierrechner angemeldeten GitHub-Zugang des Herausgebers (`gh auth login`). Der
+Herausgeber führt nur die beiden `ssh-keygen -Y sign`, den signierten Tag mit
+`git tag -v` und den Push des Tags aus; der Agent legt ihm diese Befehle mit
+konkreten Pfaden und Commit-ID kopierfertig vor, wenn alles andere erledigt ist.
 
 Ein neuer Etherpad-Stand wird vorab mit `tools/release etherpad --output DATEI
 --pin-aktualisieren` gebaut; der geänderte Pin `release/etherpad.json` wird
@@ -3472,14 +3480,18 @@ Update-Vertrauensanker aus den Release-Assets übernommen.
 
 ### 26.3 Abschlussprüfung und Wiederholung
 
-Vor dem Tag und dem Upload nimmt der Herausgeber die echt signierte Freigabe ab: Er
-kopiert die lokal geprüften Dateien auf eine frische VM, prüft das Startskript nach
-README und installiert aus den lokalen Dateien. Der Agent liefert dafür die konkreten
-Befehle und die Prüfliste. Scheitert die Abnahme, wird die Freigabe nicht
-veröffentlicht: Die signierten Dateien werden gelöscht, die Abnahme-VM wird
-verworfen, und dieselbe Version darf mit korrigiertem Stand neu vorbereitet und
-signiert werden, solange sie nie veröffentlicht wurde. Nach der Veröffentlichung
-gilt die Unveränderlichkeit aus Abschnitt 5.5.
+Unmittelbar nach der Veröffentlichung wird die echt signierte Freigabe auf einer
+frischen VM abgenommen, genau auf dem Weg der Betreiber: Startskript und Signatur
+von GitHub laden, nach README prüfen, installieren, Prüfliste abarbeiten. Die
+Abnahme führt der Agent aus, wenn ihm der Herausgeber eine solche VM bereitstellt,
+sonst liefert er dafür die Befehle (Entscheidung V-S9-7 vom 6. Dezember 2026; davor
+lag die Abnahme vor dem Tag). Vor der Veröffentlichung sind alle Dateien lokal
+(`verify`) und auf GitHub (`verify-published`) gegen die signierten Bytes geprüft.
+Scheitert die Abnahme, bleibt die veröffentlichte Freigabe unverändert
+(Unveränderlichkeit aus Abschnitt 5.5); der Fehler wird gemeldet und mit der nächsten
+Version behoben. Scheitert ein Schritt vor der Veröffentlichung, darf dieselbe
+Version mit korrigiertem Stand neu vorbereitet und signiert werden, solange sie nie
+veröffentlicht wurde.
 
 Vor Veröffentlichung lädt `verify-published` die Draft-Dateien über den
 berechtigten GitHub-Zugang als Daten zurück, prüft Identität/Version/Commit,

@@ -1,9 +1,9 @@
 # Stufenbericht S9 – Gesamtprodukt v1.0
 
 Stand: 6. Dezember 2026. Status: **bestanden; 24-Stunden-Referenzlast und
-verdichteter 2-GB-Lauf auf dem Hetzner-Testserver ohne offenen Befund.** Keine
-Freigabe: Signieren, Abnahme auf frischer VM und Veröffentlichung führt der
-Herausgeber aus ([release-v1.0.md](release-v1.0.md)).
+verdichteter 2-GB-Lauf auf dem Hetzner-Testserver ohne offenen Befund.** Noch keine
+Freigabe: Der Herausgeber signiert und pusht den Tag, danach veröffentlicht der Agent
+und nimmt auf frischer VM ab ([release-v1.0.md](release-v1.0.md)).
 
 ## Erreichter Umfang
 
@@ -204,7 +204,7 @@ vollem Speicher (Selbsttest 55 OK, 3 Hinweise, 0 Probleme).
 | T20 | kleine Sicherung S3; Vollbackup S9 (Testserver); Stream mit repräsentativer Datenmenge in der Referenzlast |
 | T21 | S3-Labor, Wiederherstellung auf dem Testserver S9, Angriffe in Unit-Tests |
 | T22 | S1 bis S3; Browserprüfung der Oberflächen durch den Herausgeber (S9, ohne Befund) |
-| T25 | frische Installation nach README durch den Herausgeber (Abnahme v1.0) |
+| T25 | frische Installation nach README direkt nach der Veröffentlichung (Abnahme v1.0, V-S9-7) |
 | T26 | RAM je Abwahl S0/S6/S7; Referenzlast und 2-GB-Auswahl S9 |
 | T27, T28, T30 | S0/S3, Releaseweg S9; Signatur, Draft und Veröffentlichung durch den Herausgeber |
 
@@ -214,6 +214,11 @@ vollem Speicher (Selbsttest 55 OK, 3 Hinweise, 0 Probleme).
 
 ## Entscheidungen des Herausgebers (5. und 6. Dezember 2026)
 
+- **V-S9-7 (6. Dezember):** Freigabe wie in PostEulen mit möglichst wenigen
+  Befehlen des Herausgebers: Er signiert nur `release.json`, das Startskript und den
+  Tag und pusht den Tag; alles andere einschließlich GitHub-Release erledigt der
+  Agent. Die Abnahme auf frischer VM folgt unmittelbar nach der Veröffentlichung
+  statt davor (SPEC.md 26.1 bis 26.3); scheitert sie, folgt die Korrektur als v1.1.
 - **V-S9-6 (6. Dezember):** Die erste Freigabe heißt v1.0 statt v0.1. Kein Code
   hängt an der Versionsnummer; SPEC.md 5.5, README, Release-Notes und die
   Freigabebefehle sind angepasst. Die Testbuilds der Entwicklung (v0.Y) und ihre
@@ -231,10 +236,10 @@ vollem Speicher (Selbsttest 55 OK, 3 Hinweise, 0 Probleme).
 - **V-S9-4:** Kein Lauf nur mit IPv4. SPEC.md 20.2 hält fest, dass Betrieb nur mit
   IPv4 theoretisch möglich, unter Referenzlast aber nicht getestet ist.
 
-## Abnahme durch den Herausgeber
+## Abnahme und Freigabe
 
 - **Browserprüfung (5. Dezember 2026, erledigt):** Die drei Verwaltungsbereiche,
   Nextcloud und Etherpad auf dem Testserver sind ohne Befund.
-- **Offen:** Signieren und Abnahme auf frischer VM nach
-  [release-v1.0.md](release-v1.0.md), dabei Vollbackup im Browser herunterladen und
-  lokal prüfen.
+- **Offen:** Signieren der beiden Dateien und des Tags, Push des Tags
+  ([release-v1.0.md](release-v1.0.md), Teil B); danach Veröffentlichung und Abnahme
+  auf dem frisch aufgesetzten Testserver durch den Agenten (Teil C und D).
