@@ -22,7 +22,7 @@ const (
 	MaxGesamtBytes   = 256 << 20 // alle entpackten Quellen eines Laufs
 	AbrufTimeout     = 90 * time.Second
 	MaxWeiterleitung = 3
-	ParalleleAbrufe  = 2
+	ParalleleAbrufe  = 1
 )
 
 // Abruffehler mit stabilen Codes für Anzeige und Ereignisse.

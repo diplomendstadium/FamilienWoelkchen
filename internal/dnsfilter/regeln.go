@@ -49,6 +49,12 @@ func GueltigerName(n string) bool {
 		!strings.HasSuffix(n, ".localhost") && !strings.HasSuffix(n, ".local") && !strings.HasSuffix(n, ".arpa")
 }
 
+// gueltigerNameBytes prüft wie GueltigerName, ohne den Namen zu kopieren.
+func gueltigerNameBytes(n []byte) bool {
+	return len(n) <= 253 && namensMuster.Match(n) && !lokaleNamen[string(n)] &&
+		!bytes.HasSuffix(n, []byte(".localhost")) && !bytes.HasSuffix(n, []byte(".local")) && !bytes.HasSuffix(n, []byte(".arpa"))
+}
+
 // Sperradressen sind die Ziele, mit denen Hosts-Listen sperren; andere
 // Adressen wären Umleitungen und werden nicht übernommen.
 func sperradresse(a netip.Addr) bool { return a.IsUnspecified() || a.IsLoopback() }

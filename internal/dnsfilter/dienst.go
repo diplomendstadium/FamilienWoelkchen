@@ -224,7 +224,9 @@ func (d *Dienst) Neuaufbau(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	var saetze []*Regelsatz
+	// Listen einzeln lesen und kompakt sammeln (B-S9-7); das gültige
+	// Filterset bleibt bis zur Umschaltung aktiv.
+	var a aufbau
 	var fehler []string
 	for _, q := range qs {
 		if !q.Aktiv {
@@ -234,22 +236,14 @@ func (d *Dienst) Neuaufbau(ctx context.Context) error {
 		if errors.Is(err, os.ErrNotExist) {
 			continue
 		}
-		if err != nil {
+		if err != nil || a.text(b) != nil {
 			fehler = append(fehler, q.ID)
-			continue
 		}
-		r, err := LiesText(b)
-		if err != nil {
-			fehler = append(fehler, q.ID)
-			continue
-		}
-		saetze = append(saetze, r)
 	}
-	if f := d.Freigaben(ctx); len(f) > 0 {
-		saetze = append(saetze, &Regelsatz{Ausnahme: f})
+	for _, n := range d.Freigaben(ctx) {
+		a.aus.addString(n)
 	}
-	t := Kombinieren(saetze)
-	saetze = nil
+	t := a.tabelle()
 	d.tab.Store(t)
 	d.tabZeit.Store(d.Now().Unix())
 	d.speicherFreigeben()
@@ -613,7 +607,8 @@ func ereignisParam(id string) string {
 	return "eigene"
 }
 
-// Aktualisieren lädt alle gewählten Listen (höchstens zwei gleichzeitig),
+// Aktualisieren lädt alle gewählten Listen nacheinander (SPEC erlaubt zwei
+// gleichzeitig; einzeln bleibt die Spitze kleiner, B-S9-7),
 // übernimmt nur plausible Fassungen und schaltet danach um.
 func (d *Dienst) Aktualisieren(ctx context.Context) {
 	if !d.aktMu.TryLock() {

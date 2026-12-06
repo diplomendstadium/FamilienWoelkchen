@@ -758,8 +758,7 @@ def spitzen(z, start):
     """Führt jeden Fall einmal zu seiner Stunde aus; der Zustand überlebt den Neustart."""
     plan = [
         (1.0, "angriff", angriff),
-        (2.0, "listen", lambda z: protokoll("spitzen.csv", "listen", json.dumps(
-            rpc("/run/familienwoelkchen-dns/dns.sock", "listen.aktualisieren", {}, 900))[:200])),
+        (2.0, "listen", listen_spitze),
         (3.0, "nextcloud-scan", lambda z: protokoll("spitzen.csv", "files-scan", zeit(lambda: occ("files:scan", "--all")))),
         (4.0, "wartung", lambda z: protokoll("spitzen.csv", "wartung", json.dumps(
             rpc("/run/familienwoelkchen/broker.sock", "job.starten", {"art": "wartung"}))[:200])),
@@ -784,6 +783,23 @@ def spitzen(z, start):
         except Exception as e:
             protokoll("fehler.csv", "spitze-" + name, type(e).__name__, str(e)[:200])
         notiz("spitze " + name + " ende")
+
+
+def listen_spitze(z):
+    """Listenaktualisierung; danach erzwingt eine kurze Testfreigabe einen
+    Neuaufbau bei aktiver alter Tabelle (wie nachts bei geänderten Listen, B-S9-7)."""
+    sock = "/run/familienwoelkchen-dns/dns.sock"
+    protokoll("spitzen.csv", "listen", json.dumps(rpc(sock, "listen.aktualisieren", {}, 900))[:200])
+    while rpc(sock, "status", {}, 60).get("daten", {}).get("aktualisierung_laeuft"):
+        STOP.wait(10)
+    vorher = rpc(sock, "status", {}, 60).get("daten", {}).get("freigaben") or []
+    t0 = jetzt()
+    rpc(sock, "freigaben.setzen", {"namen": vorher + ["lasttest-neuaufbau.example"]}, 60)
+    STOP.wait(120)
+    rpc(sock, "freigaben.setzen", {"namen": vorher}, 60)
+    STOP.wait(120)
+    protokoll("spitzen.csv", "neuaufbau", f"{jetzt() - t0:.0f} s", json.dumps(
+        {k: v for k, v in rpc(sock, "status", {}, 60).get("daten", {}).items() if k in ("regeln", "filterset_seit")}))
 
 
 def zeit(f):

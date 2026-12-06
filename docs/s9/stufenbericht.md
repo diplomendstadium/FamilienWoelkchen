@@ -65,6 +65,18 @@ Herausgeber aus ([release-v0.1.md](release-v0.1.md)).
   2-GB-Auswahl hatte damit nur fünf statt vier Worker unterschieden. Jetzt gelten die
   Werte aus SPEC.md 20.1 für beide Profile; ein Test prüft jede Ersetzung gegen die
   Vorlage. Die Referenzlast misst ab dem Softwareupdate (Stunde 5) diese Werte.
+- **B-S9-7** In der Referenzlast blieb der DNS-Filter nachts acht Minuten ohne
+  Antworten (02:12 bis 02:20 UTC), als drei geänderte Listen einen Neuaufbau
+  auslösten: Der Aufbau hielt die 1,35 Mio. Regeln mehrfach als Strings (Spitze etwa
+  220 MiB für eine Tabelle von 29 MiB) und lief in GOMEMLIMIT 180 MiB und MemoryHigh
+  200 MiB fest. Auch jeder Dienststart lag mit 201 MiB an der Grenze. Jetzt sammelt
+  der Aufbau die Namen kompakt aus den gespeicherten Listen, sortiert über eine
+  Indexpermutation, verdichtet an Ort und Stelle und lädt Listen nacheinander; mit
+  den echten Listen bleibt der Aufbau samt alter Tabelle unter 100 MiB lebendem
+  Speicher (unverändert etwa 2 s), die Suche kopiert keine Namen mehr. Tests
+  vergleichen mit der einfachen Mengenfassung und begrenzen die Allokationen (alt
+  9,2-fach, neu 2,2-fach der Tabelle). Der 2-GB-Lauf erzwingt einen Neuaufbau unter
+  Last.
 
 ## Abdeckung des Testkatalogs (SPEC.md 23)
 
