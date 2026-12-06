@@ -1,7 +1,7 @@
 # Stufenbericht S9 – Gesamtprodukt v0.1
 
-Stand: 5. Dezember 2026. Status: **umgesetzt; die 24-Stunden-Referenzlast läuft auf
-dem Hetzner-Testserver, der Nachweis der 2-GB-Auswahl folgt danach.** Keine
+Stand: 6. Dezember 2026. Status: **bestanden; 24-Stunden-Referenzlast und
+verdichteter 2-GB-Lauf auf dem Hetzner-Testserver ohne offenen Befund.** Keine
 Freigabe: Signieren, Abnahme auf frischer VM und Veröffentlichung führt der
 Herausgeber aus ([release-v0.1.md](release-v0.1.md)).
 
@@ -39,7 +39,114 @@ Herausgeber aus ([release-v0.1.md](release-v0.1.md)).
   Release-Schlüssel erzeugt alle Dateien; zwei Läufe mit identischer Nutzlast (nur
   `published_at` unterscheidet sich); ein fremder Schlüssel bricht ab; das
   Etherpad-Bündel entspricht dem Pin.
-- **Referenzlast:** läuft, Ergebnisse folgen in diesem Bericht.
+- **Referenzlast:** 24-Stunden-Dauerprüfung und 2-GB-Lauf bestanden, siehe unten.
+
+## Referenzlast (SPEC.md 20.2, T26)
+
+**Umgebung:** Hetzner Cloud, geteilte Intel-vCPU (Typ CX22: 2 vCPU, 4 GB RAM, 40 GB),
+Standort Falkenstein, Debian 13 (Kernel 6.12), IPv4 und IPv6. Nutzbar: 3,9 GiB RAM;
+Nextcloud-Volume 15 GB, davon während des Laufs rund 13 GB belegt (V-S9-2), Wurzel
+38 GB mit mindestens 15 GB frei. Der Lasttreiber läuft auf dem Server selbst und
+spricht die Dienste über die öffentlichen Namen an; die Antwortzeiten enthalten also
+TLS und Caddy, aber keine Internetstrecke. Die VPN-Geräte sind WireGuard-Peers in
+eigenen Netz-Namensräumen auf demselben Server.
+
+**Dauerlast:** drei Nextcloud-Konten (Sync kleiner Dateien, stündlich 300 MB hoch,
+runter und gelöscht), drei Etherpad-Editoren gleichzeitig im selben Pad, ein
+normales und ein Tor-VPN-Gerät mit zusammen etwa 26 DNS-Anfragen je Sekunde,
+Mailrunden ein und aus mit IMAP-Abruf alle vier Stunden, Verwaltungsaufrufe ohne
+Anmeldung und angemeldet in der VPN-Verwaltung.
+
+### 24-Stunden-Dauerprüfung (Standardprofil, Testbuild v0.23/v0.24)
+
+5. Dezember 09:08 bis 6. Dezember 09:08 UTC, alle nächtlichen Jobs eingeschlossen.
+
+| Messgröße | Ergebnis | Ziel |
+|---|---|---|
+| Host-OOM | keine (sieben Boots); cgroup-OOM nur im erzwungenen Grenzfall des Absturztests | keine |
+| MemAvailable | min 2337, median 2623 MiB | ≥ 256 MiB |
+| Freier Plattenplatz | Wurzel min 15 GB, Nextcloud-Volume min 2,2 GB | ≥ 4 GiB |
+| Verwaltung ohne Anmeldung | 34.554 Aufrufe, p95 26 ms | p95 < 2 s |
+| VPN-Verwaltung angemeldet | 39.930 Aufrufe, p95 31 ms | p95 < 2 s |
+| Nextcloud Sync klein | 21.694 Uploads, p95 0,53 s | – |
+| Nextcloud 300 MB | 73 × hoch (p95 14 s), runter (p95 2,7 s), gelöscht | – |
+| Etherpad | 37.314 bestätigte Änderungen, p95 0,64 s | – |
+| DNS normal / Tor | 2.115.574 / 171.135 Antworten, 24,6 / 2,0 je s | ≥ 20 je s |
+| Mail | alle Runden zugestellt und abgerufen; Queue max 1 | – |
+| Datenbanken | eigene 1 → 8 MiB, MariaDB 230 → 427 MiB (Nextcloud-Dateicache) | keine unkontrollierte Zunahme |
+| Speicherspitzen (memory.peak) | Nextcloud-PHP 513, Vollbackup 448, Etherpad 362, MariaDB 285, DNS 220 MiB | Grenzen 20.1 |
+| VPN-Durchsatz normal | 57 bis 88 MB/s (stündlich 100 MB) | messen |
+| Tor-Durchsatz | 0,7 bis 6,4 MB/s (je Lauf einmal 100 MB) | messen, keine Zusage |
+| Selbsttest am Ende | 55 OK, 3 Hinweise, 0 Probleme | – |
+
+**Spitzenlastfälle (UTC):**
+
+- 10:08 Angriff: 60 Anmeldeversuche, 5 × 401, danach 429 gesperrt; 40
+  Padanlagen, 5 erlaubt, 35 gedrosselt. Andere Dienste unbeeinträchtigt.
+- 11:08 Listenaktualisierung, 12:08 Dateiscan (4,1 s), 13:08 Wartungsjob.
+- 14:10 Softwareupdate auf v0.24 unter Last in 154 s.
+- 15:08 Absturztest (T03): 16 Dienste nacheinander mit SIGKILL beendet, jeder
+  in 2 bis 7 s wieder erreichbar (Caddy, Nextcloud-PHP, MariaDB, Valkey, Etherpad,
+  Dovecot, Postfix, Maildienst, DNS, unbound, Tor, VPN, Verwaltung, Broker,
+  Monitor, Protokoll). Danach Speichergrenze zur Laufzeit unter den Bedarf gesenkt:
+  Etherpad (76 MiB) und Nextcloud-PHP (24 MiB) gedrosselt, DNS (32 MiB) per
+  cgroup-OOM beendet und neu gestartet; kein globales OOM, die anderen Dienste
+  liefen weiter.
+- 18:08 Neustart unter Last, alle Dienste wieder erreichbar.
+- 19:09 Vollbackup: 13.294.775.432 Bytes in 79 s vollständig geliefert, Nextcloud
+  währenddessen im Wartungsmodus (503), Dovecot gestoppt.
+- 02:12 nächtliche Listenaktualisierung: DNS acht Minuten ohne Antwort (B-S9-7,
+  behoben; einziger Befund des Laufs).
+
+**Fehler außerhalb der Ziele:** keine. Verbindungsfehler und 502/503 traten nur in
+den Fenstern von Update, Absturztest, Neustart und Vollbackup auf (40 kurze
+Etherpad-Trennungen, zwei IMAP-Abrufe während des Neustarts und des Vollbackups,
+zwei Verwaltungsaufrufe beim Absturz von Caddy); 303 nach Dienstneustarts sind
+erwartete Neuanmeldungen. Die Messzeile „Vollbackup 16:08“ scheiterte am Testclient
+(Leserecht unter /root) und wurde um 19:09 wiederholt.
+
+### 2-GB-Auswahl, verdichteter Lauf (V-S9-5 A, Testbuild v0.25/v0.26)
+
+Dieselbe VM mit `mem=2G` (nutzbar 1,93 GiB). Das Update auf v0.25 erkannte den
+Speicher und setzte das Profil `reduziert-2gb` mit den Werten aus SPEC.md 20.1:
+MariaDB-Pufferpool 64 MiB, vier PHP-Worker, OPcache 64 MiB, Etherpad-Heap 256 MiB.
+6. Dezember 09:13 bis 14:13 UTC, dieselbe Dauerlast, Spitzenlastfälle alle 24
+Minuten.
+
+| Messgröße | Ergebnis | Ziel |
+|---|---|---|
+| Host-OOM, cgroup-OOM-Kills | keine (drei Boots), auch nicht im Grenzfall | keine |
+| MemAvailable | min 677, median 979 MiB | ≥ 256 MiB |
+| Freier Plattenplatz | Wurzel min 15 GB, Nextcloud-Volume min 2,2 GB | ≥ 4 GiB |
+| Verwaltung ohne Anmeldung | 7.200 Aufrufe, p95 27 ms | p95 < 2 s |
+| VPN-Verwaltung angemeldet | 8.980 Aufrufe, p95 36 ms | p95 < 2 s |
+| Nextcloud Sync klein | 4.520 Uploads, p95 0,60 s | – |
+| Nextcloud 300 MB | 17 × hoch (p95 13 s), runter (p95 4,6 s), gelöscht | – |
+| Etherpad | 7.698 bestätigte Änderungen, p95 0,90 s | – |
+| DNS normal / Tor | 439.197 / 35.554 Antworten, 24,5 / 2,0 je s | ≥ 20 je s |
+| Speicherspitzen (memory.peak) | Nextcloud-PHP 512, Vollbackup 448, Etherpad 373, DNS 201, MariaDB 164 MiB | Grenzen 20.1 |
+| VPN-Durchsatz normal / Tor | 61 bis 79 MB/s / 4,9 MB/s | messen |
+| Selbsttest am Ende | 54 OK, 4 Hinweise, 0 Probleme | – |
+
+**Spitzenlastfälle (UTC):** 09:37 Angriff (wie im 24-Stunden-Lauf gesperrt und
+gedrosselt); 10:01 Listenaktualisierung mit erzwungenem Neuaufbau (1.350.912
+Regeln, DNS ohne Ausfall, B-S9-7); 10:25 Dateiscan (4,2 s); 10:49 Wartungsjob;
+11:13 Softwareupdate auf v0.26 unter Last in 137 s; 11:37 Absturztest mit
+denselben 16 Diensten, jeder in 2 bis 8 s zurück, Grenzfall für Etherpad, DNS und
+Nextcloud-PHP nur gedrosselt; 12:01 Vollbackup mit 13.345.723.160 Bytes in 79 s;
+12:49 Neustart unter Last.
+
+**Fehler außerhalb der Ziele:** keine. Verbindungsfehler nur in den Fenstern von
+Update, Absturztest, Vollbackup und Neustart. Die Mailrunde um 12:25 lehnte
+Submission mit 451 „Versandgrenze“ ab: Das Testpostfach hat aus S8 eine Grenze von
+fünf Mails je Tag, die an diesem Tag erreicht war; die Ablehnung ist das
+vorgesehene Verhalten (SPEC.md 15.3).
+
+**Ergebnis:** Die 2-GB-Auswahl trägt die Referenzlast mit allen Diensten
+einschließlich Tor und Mail. Gegenüber dem Standardprofil steigen nur die
+Etherpad-Latenz (p95 0,90 statt 0,64 s) und die Downloadzeit großer Dateien; die
+Speicherreserve bleibt über 650 MiB. Nach dem Lauf lief der Server wieder mit
+vollem Speicher (Selbsttest 55 OK, 3 Hinweise, 0 Probleme).
 
 ## Befunde (behoben)
 
@@ -75,8 +182,10 @@ Herausgeber aus ([release-v0.1.md](release-v0.1.md)).
   den echten Listen bleibt der Aufbau samt alter Tabelle unter 100 MiB lebendem
   Speicher (unverändert etwa 2 s), die Suche kopiert keine Namen mehr. Tests
   vergleichen mit der einfachen Mengenfassung und begrenzen die Allokationen (alt
-  9,2-fach, neu 2,2-fach der Tabelle). Der 2-GB-Lauf erzwingt einen Neuaufbau unter
-  Last.
+  9,2-fach, neu 2,2-fach der Tabelle). Nachweis im 2-GB-Lauf: erzwungener Neuaufbau
+  mit 1.350.912 Regeln unter Last, DNS beantwortete im Fenster jede Anfrage (p95
+  höchstens 3 ms); der Dienst stand seit dem Start insgesamt 33 ms unter
+  Speicherdruck (vorher 70.174 Drosselereignisse in einer Nacht).
 
 ## Abdeckung des Testkatalogs (SPEC.md 23)
 

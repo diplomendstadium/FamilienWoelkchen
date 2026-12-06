@@ -59,9 +59,9 @@ Testadressen-Blöcke, Autoconfig, Reputationsprüfung (15, 16.3); die Entscheidu
 V-S8-1 und V-S8-2 sind eingearbeitet. S9 (Gesamtprodukt v0.1) ist umgesetzt:
 Vollbackup als verschlüsselter Stream mit Schreibsperren und gestreamte
 Wiederherstellung (17.2, 17.5), geprüfte Freigabebefehle für v0.1 mit Abnahme auf
-frischer VM ([docs/s9/release-v0.1.md](docs/s9/release-v0.1.md), 26); Referenzlast und
-Nachweis der 2-GB-Auswahl (20.2) auf dem Testserver, Stand im Stufenbericht
-[docs/s9/stufenbericht.md](docs/s9/stufenbericht.md). Es gibt noch keine Freigabe;
+frischer VM ([docs/s9/release-v0.1.md](docs/s9/release-v0.1.md), 26); 24-Stunden-
+Referenzlast und Nachweis der 2-GB-Auswahl (20.2) auf dem Testserver bestanden,
+Messwerte im Stufenbericht [docs/s9/stufenbericht.md](docs/s9/stufenbericht.md). Es gibt noch keine Freigabe;
 v0.1 erscheint, wenn der Herausgeber sie signiert und abgenommen hat.
 
 ## 0. Kernregeln
