@@ -1,6 +1,6 @@
 # Arbeitsauftrag für einen KI-Entwicklungsagenten: FamilienWölkchen
 
-Geplante erste Softwareversion: **v0.1**. Stand: 30. November 2026.
+Geplante erste Softwareversion: **v1.0**. Stand: 30. November 2026.
 Zielrepository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 
 ## Auftrag
@@ -53,7 +53,7 @@ einschließlich Testbuild-Trennung, den Nachweis der kritischen Schnittstellen u
 gemessenen Ressourcenbudgets für das Standardprofil (4 GB) und die 2-GB-Auswahl.
 Halte danach an und lege den Stufenbericht vor. Die Stufen S1 bis S9 folgen jeweils
 nach Zustimmung bis zur vollständigen Abnahme. Entwicklungsstufen sind keine eigenen
-Produktversionen; die erste veröffentlichte Version heißt v0.1.
+Produktversionen; die erste veröffentlichte Version heißt v1.0.
 
 Nach jedem releasefähigen Stand bereitest du dem Herausgeber die konkreten
 kopierbaren Befehle nach SPEC.md Abschnitt 26 vor.

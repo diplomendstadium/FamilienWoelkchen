@@ -1,9 +1,9 @@
-# Stufenbericht S9 – Gesamtprodukt v0.1
+# Stufenbericht S9 – Gesamtprodukt v1.0
 
 Stand: 6. Dezember 2026. Status: **bestanden; 24-Stunden-Referenzlast und
 verdichteter 2-GB-Lauf auf dem Hetzner-Testserver ohne offenen Befund.** Keine
 Freigabe: Signieren, Abnahme auf frischer VM und Veröffentlichung führt der
-Herausgeber aus ([release-v0.1.md](release-v0.1.md)).
+Herausgeber aus ([release-v1.0.md](release-v1.0.md)).
 
 ## Erreichter Umfang
 
@@ -11,7 +11,7 @@ Herausgeber aus ([release-v0.1.md](release-v0.1.md)).
 |---|---|---|
 | Vollbackup | Verschlüsselter Stream (Format `familienwoelkchen-sicherung/2`) direkt in den Browser, Länge vorab berechnet, eigener Root-Dienst mit Einmaltoken; Nextcloud im Wartungsmodus und Dovecot gestoppt nur während des Streams (Mail-Annahme dann 451); Sperren über Absturz und Neustart sicher aufgehoben; „letztes Vollbackup“ erst nach vollständig ausgelieferten Bytes | 17.2, 17.3 |
 | Wiederherstellung | `familienwoelkchen restore --archiv DATEI\|- [--pruefen\|--ja]`, auch aus einer Pipe; große Teile werden neben den bestehenden Daten bereitgestellt, Platz mit Reserve geprüft, ausgetauscht erst nach vollständiger Prüfung und Bestätigung | 17.5 |
-| Freigabe | `tools/release prepare/verify/verify-published` im echten Releaseweg (ohne Signatur) geprüft; kopierbare Befehle, Herausgeber-Checkliste und Abnahmeliste in [release-v0.1.md](release-v0.1.md) | 26 |
+| Freigabe | `tools/release prepare/verify/verify-published` im echten Releaseweg (ohne Signatur) geprüft; kopierbare Befehle, Herausgeber-Checkliste und Abnahmeliste in [release-v1.0.md](release-v1.0.md) | 26 |
 | Robustheit | Speichergrenzen und Neustart nach Absturz auch für MariaDB, Valkey, unbound, Dovecot, Postfix und Caddy; WebDAV-Uploads ohne Content-Type laufen gestreamt | 20.1, T03 |
 | Referenzlast | Labortreiber [labor/last.py](labor/last.py) als Dienst auf dem Testserver: drei Nextcloud-Konten (Sync kleiner Dateien, stündlich 300 MB hoch/runter), drei Etherpad-Editoren, zwei VPN-Geräte (normal und Tor) mit DNS-Last, Mail ein/aus mit IMAP-Abruf, Verwaltungsaufrufe (ohne Anmeldung und angemeldet in der VPN-Verwaltung); Spitzenlastfälle Angriff, Listenaktualisierung, Dateiscan, Wartungsjob, Softwareupdate, Absturztest, Vollbackup, Neustart | 20.2, T26 |
 
@@ -204,7 +204,7 @@ vollem Speicher (Selbsttest 55 OK, 3 Hinweise, 0 Probleme).
 | T20 | kleine Sicherung S3; Vollbackup S9 (Testserver); Stream mit repräsentativer Datenmenge in der Referenzlast |
 | T21 | S3-Labor, Wiederherstellung auf dem Testserver S9, Angriffe in Unit-Tests |
 | T22 | S1 bis S3; Browserprüfung der Oberflächen durch den Herausgeber (S9, ohne Befund) |
-| T25 | frische Installation nach README durch den Herausgeber (Abnahme v0.1) |
+| T25 | frische Installation nach README durch den Herausgeber (Abnahme v1.0) |
 | T26 | RAM je Abwahl S0/S6/S7; Referenzlast und 2-GB-Auswahl S9 |
 | T27, T28, T30 | S0/S3, Releaseweg S9; Signatur, Draft und Veröffentlichung durch den Herausgeber |
 
@@ -212,9 +212,14 @@ vollem Speicher (Selbsttest 55 OK, 3 Hinweise, 0 Probleme).
 
 - Betrieb nur mit IPv4 ist unter Referenzlast nicht getestet (V-S9-4).
 
-## Entscheidungen des Herausgebers (5. Dezember 2026)
+## Entscheidungen des Herausgebers (5. und 6. Dezember 2026)
 
-- **V-S9-1 A:** v0.1 wird erst signiert, wenn die 24-Stunden-Referenzlast und der
+- **V-S9-6 (6. Dezember):** Die erste Freigabe heißt v1.0 statt v0.1. Kein Code
+  hängt an der Versionsnummer; SPEC.md 5.5, README, Release-Notes und die
+  Freigabebefehle sind angepasst. Die Testbuilds der Entwicklung (v0.Y) und ihre
+  Messwerte gelten unverändert für denselben Code.
+
+- **V-S9-1 A:** v1.0 wird erst signiert, wenn die 24-Stunden-Referenzlast und der
   2-GB-Lauf bestanden sind.
 - **V-S9-2 A:** SPEC.md 20.2 verlangt ein weitgehend gefülltes Nextcloud-Volume (auf
   40 GB etwa 11 bis 14 GB) statt 20 GB; T20 und T26 verweisen darauf.
@@ -231,5 +236,5 @@ vollem Speicher (Selbsttest 55 OK, 3 Hinweise, 0 Probleme).
 - **Browserprüfung (5. Dezember 2026, erledigt):** Die drei Verwaltungsbereiche,
   Nextcloud und Etherpad auf dem Testserver sind ohne Befund.
 - **Offen:** Signieren und Abnahme auf frischer VM nach
-  [release-v0.1.md](release-v0.1.md), dabei Vollbackup im Browser herunterladen und
+  [release-v1.0.md](release-v1.0.md), dabei Vollbackup im Browser herunterladen und
   lokal prüfen.

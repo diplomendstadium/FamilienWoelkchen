@@ -70,13 +70,13 @@ Notizen, gemeinsame Textseiten, VPN mit Filter und Tor-Modus, E-Mail, die drei
 Verwaltungsbereiche, Selbsttest, automatische Updates, Schutz vor voller Festplatte
 und verschlüsselte Sicherungen bis zum Vollbackup mit allen Dateien und Mails. Alles
 ist in Testumgebungen und auf einem echten gemieteten Server geprüft. Die erste
-Version heißt v0.1; sie erscheint, sobald der Herausgeber sie signiert und auf
+Version heißt v1.0; sie erscheint, sobald der Herausgeber sie signiert und auf
 einem frischen Server abgenommen hat. Der vollständige Plan steht in
 [SPEC.md](SPEC.md).
 
 ## Teil 2: Für Betreiber – Installation und Nutzung
 
-Diese Anleitung gilt ab v0.1. Du brauchst:
+Diese Anleitung gilt ab v1.0. Du brauchst:
 
 - einen frisch installierten Server mit Debian 13 (amd64), der nur für
   FamilienWölkchen genutzt wird, als vollwertige virtuelle Maschine mit etwa
@@ -100,11 +100,11 @@ mkdir -p /root/familienwoelkchen && cd /root/familienwoelkchen
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v0.1/familienwoelkchen-install.sh
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.0/familienwoelkchen-install.sh
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v0.1/familienwoelkchen-install.sh.sig
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.0/familienwoelkchen-install.sh.sig
 ```
 
 Der öffentliche Schlüssel des Herausgebers lautet:
@@ -441,7 +441,7 @@ langsamer, manche Seiten sperren Tor, und er ersetzt nicht den Tor Browser. Im
 Adminbereich kannst du den Tor-Modus auf der Übersicht für alle Geräte abwählen
 (Tor wird dann gestoppt) und wieder wählen.
 
-**Mailprogramm einrichten (geplant für v0.1, mit dem Mailserver).** Thunderbird
+**Mailprogramm einrichten.** Thunderbird
 richtet ein Postfach normalerweise selbst ein: „Konto hinzufügen“, Name, Adresse und
 Passwort eingeben, fertig. Bei weiteren Domains (nicht der Hauptdomain) klappt das
 nur, wenn du den in der Mailverwaltung genannten DNS-Eintrag `autoconfig.DEINE-
@@ -485,4 +485,4 @@ SHA256:mzHq6epzcWtE9VQ/PkTDnvyLFMMGCJrnWschteKKcRk
 Vergleiche ihn vor einer Installation über einen unabhängigen Weg, nicht nur mit
 dieser Datei: Wer das Repository manipuliert, könnte auch diese Zeile ändern. Vor
 der ersten Installation prüfst du das signierte Startskript selbst mit OpenSSH;
-die genauen Befehle stehen hier, sobald v0.1 erscheint.
+die Befehle stehen in Teil 2, Schritt 1.

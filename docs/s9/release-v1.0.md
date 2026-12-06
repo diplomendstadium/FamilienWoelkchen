@@ -1,8 +1,8 @@
-# Freigabe v0.1 – Befehle und Abnahme für den Herausgeber
+# Freigabe v1.0 – Befehle und Abnahme für den Herausgeber
 
-Stand: 5. Dezember 2026. Grundlage: SPEC.md Abschnitt 26. Signieren, Taggen und
+Stand: 6. Dezember 2026. Grundlage: SPEC.md Abschnitt 26. Signieren, Taggen und
 Veröffentlichen führt allein der Herausgeber aus; der Entwickleragent hat dafür
-keinen privaten Schlüssel angefordert, erzeugt oder verwendet. **v0.1 ist bis
+keinen privaten Schlüssel angefordert, erzeugt oder verwendet. **v1.0 ist bis
 dahin nicht signiert und nicht veröffentlicht.**
 
 Die geprüfte Commit-ID steht nicht in dieser Datei, weil sie in dem Commit liegt,
@@ -33,8 +33,8 @@ Stufenbericht S9. Die Befehle unten prüfen, dass genau dieser Commit ausgecheck
   den lokalen Dateien abgenommen (Teil B unten).
 
 Voraussetzungen auf dem Signierrechner: Go-Toolchain aus `go.mod`, Node.js 26 und
-Netz zu GitHub und npm (Etherpad-Bündel), OpenSSH ≥ 8.9, `gh` mit Schreibzugang zu
-`diplomendstadium/FamilienWoelkchen`, sauberer Klon auf dem Freigabecommit.
+Netz zu GitHub und npm (Etherpad-Bündel), OpenSSH ≥ 8.9, `gh` (GitHub CLI, etwa `apt install gh`) mit
+Schreibzugang zu `diplomendstadium/FamilienWoelkchen` (`gh auth login`), sauberer Klon auf dem Freigabecommit.
 
 ## Teil A – vorbereiten, signieren, lokal prüfen
 
@@ -51,7 +51,7 @@ Drei Werte trägst du selbst ein:
 set -euo pipefail
 cd /home/nutzer/ClaudeCodeProjekte/familienwölkchen
 
-FW_VERSION='v0.1'
+FW_VERSION='v1.0'
 FW_SIGNING_KEY='/ABSOLUTER/PFAD/ZUM/SSH-SIGNIERSCHLUESSEL'
 FW_SIGNING_PUBLIC_KEY="${FW_SIGNING_KEY}.pub"
 FW_RELEASE_DIR="dist/${FW_VERSION}"
@@ -125,7 +125,7 @@ ssh root@VM 'mkdir -p /root/familienwoelkchen'
 ```
 
 ```bash
-scp dist/v0.1/release.json dist/v0.1/release.json.sig dist/v0.1/familienwoelkchen-install.sh dist/v0.1/familienwoelkchen-install.sh.sig dist/v0.1/familienwoelkchen-v0.1-linux-amd64.tar.gz dist/v0.1/familienwoelkchen-v0.1-etherpad-linux-amd64.tar.gz dist/v0.1/familienwoelkchen-v0.1-source.tar.gz dist/v0.1/sbom.json dist/v0.1/DEPENDENCIES.md dist/v0.1/LICENSE dist/v0.1/README.md dist/v0.1/PROMPT.md dist/v0.1/SPEC.md dist/v0.1/RELEASE_NOTES.md root@VM:/root/familienwoelkchen/
+scp dist/v1.0/release.json dist/v1.0/release.json.sig dist/v1.0/familienwoelkchen-install.sh dist/v1.0/familienwoelkchen-install.sh.sig dist/v1.0/familienwoelkchen-v1.0-linux-amd64.tar.gz dist/v1.0/familienwoelkchen-v1.0-etherpad-linux-amd64.tar.gz dist/v1.0/familienwoelkchen-v1.0-source.tar.gz dist/v1.0/sbom.json dist/v1.0/DEPENDENCIES.md dist/v1.0/LICENSE dist/v1.0/README.md dist/v1.0/PROMPT.md dist/v1.0/SPEC.md dist/v1.0/RELEASE_NOTES.md root@VM:/root/familienwoelkchen/
 ```
 
 Auf der VM als root genau nach README Teil 2, Schritt 1 bis 3: öffentlichen Schlüssel
@@ -145,7 +145,7 @@ Das Startskript nimmt die Dateien neben sich und lädt nichts von GitHub.
 
 Prüfliste:
 
-1. `familienwoelkchen version` zeigt `v0.1`, Build-Art `release` und den
+1. `familienwoelkchen version` zeigt `v1.0`, Build-Art `release` und den
    Vertrauensanker `SHA256:mzHq6epzcWtE9VQ/PkTDnvyLFMMGCJrnWschteKKcRk`, keinen
    Testbuild-Hinweis.
 2. `sudo familienwoelkchen selbsttest` endet mit `0 Probleme`.
@@ -159,8 +159,8 @@ Prüfliste:
 8. Sicherung: Sicherungsschlüssel eintragen, Vollbackup herunterladen und auf dem
    eigenen Rechner nach README prüfen (`familienwoelkchen restore --archiv - --pruefen`).
 
-Scheitert ein Punkt, wird v0.1 so nicht veröffentlicht: die signierten Dateien
-löschen (`rm -r dist/v0.1 dist/v0.1.etherpad.tar.gz`), die VM verwerfen, den Fehler
+Scheitert ein Punkt, wird v1.0 so nicht veröffentlicht: die signierten Dateien
+löschen (`rm -r dist/v1.0 dist/v1.0.etherpad.tar.gz`), die VM verwerfen, den Fehler
 melden. Dieselbe Version darf mit korrigiertem Stand neu vorbereitet und signiert
 werden, solange sie nie veröffentlicht wurde.
 
@@ -218,8 +218,8 @@ gh release edit "$FW_VERSION" \
 GitHub genau auf dem Freigabecommit steht oder davor liegt; liegt `main` schon
 weiter, bricht der Push ab (nicht mit `--force` übergehen, sondern melden).
 
-Bricht der Upload ab: den Draft mit `gh release view v0.1 --repo
+Bricht der Upload ab: den Draft mit `gh release view v1.0 --repo
 diplomendstadium/FamilienWoelkchen --json assets` ansehen und nur nachweislich
-fehlende Dateien einzeln mit `gh release upload v0.1 DATEI --repo
+fehlende Dateien einzeln mit `gh release upload v1.0 DATEI --repo
 diplomendstadium/FamilienWoelkchen` ergänzen, nie mit `--clobber`. Danach
 `verify-published` wiederholen.

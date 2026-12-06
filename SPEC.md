@@ -1,6 +1,6 @@
 # FamilienWölkchen – Produktspezifikation
 
-Geplante erste Softwareversion: **v0.1**. Stand: 5. Dezember 2026.
+Geplante erste Softwareversion: **v1.0**. Stand: 6. Dezember 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 Implementierungsstatus: S0 und S1 abgeschlossen ([docs/s0/stufenbericht.md](docs/s0/stufenbericht.md),
@@ -56,13 +56,13 @@ Stufenbericht in [docs/s8/stufenbericht.md](docs/s8/stufenbericht.md): Domains m
 TXT-Nachweis, Aliase und Catchall, Sammel- und Alias-Postfächer, Absenderregeln und
 Absenderkorrektur, DKIM, Kontingente und Versandgrenzen, Port-25-Nachweis,
 Testadressen-Blöcke, Autoconfig, Reputationsprüfung (15, 16.3); die Entscheidungen
-V-S8-1 und V-S8-2 sind eingearbeitet. S9 (Gesamtprodukt v0.1) ist umgesetzt:
+V-S8-1 und V-S8-2 sind eingearbeitet. S9 (Gesamtprodukt v1.0) ist umgesetzt:
 Vollbackup als verschlüsselter Stream mit Schreibsperren und gestreamte
-Wiederherstellung (17.2, 17.5), geprüfte Freigabebefehle für v0.1 mit Abnahme auf
-frischer VM ([docs/s9/release-v0.1.md](docs/s9/release-v0.1.md), 26); 24-Stunden-
+Wiederherstellung (17.2, 17.5), geprüfte Freigabebefehle für v1.0 mit Abnahme auf
+frischer VM ([docs/s9/release-v1.0.md](docs/s9/release-v1.0.md), 26); 24-Stunden-
 Referenzlast und Nachweis der 2-GB-Auswahl (20.2) auf dem Testserver bestanden,
 Messwerte im Stufenbericht [docs/s9/stufenbericht.md](docs/s9/stufenbericht.md). Es gibt noch keine Freigabe;
-v0.1 erscheint, wenn der Herausgeber sie signiert und abgenommen hat.
+v1.0 erscheint, wenn der Herausgeber sie signiert und abgenommen hat.
 
 ## 0. Kernregeln
 
@@ -163,7 +163,7 @@ Wartungszeitpunkte verwenden Europe/Berlin einschließlich Sommerzeit.
 | E11 | Etherpad öffentlich ohne Login; Zugriff über erratbare Padnamen ist zulässig |
 | E12 | Neue Pads erhalten den einfachen Erklärungstext aus Abschnitt 11 |
 | E13 | Installation und Updates von FamilienWölkchen selbst benötigen eine gültige OpenSSH-Signatur des fest hinterlegten Herausgeberschlüssels und vollständige Artefaktprüfung; Debian-Pakete und externe Komponenten werden ohne Herausgebersignatur über ihre eigenen authentischen Bezugswege schnellstmöglich aktualisiert (Abschnitt 18) |
-| E14 | Erste Softwarefreigabe v0.1; Versionsschema ausschließlich vX.Y mit zwei beliebig großen Ganzzahlen; Freigaben haben keine Gültigkeitsfrist für Updates oder Neuinstallationen |
+| E14 | Erste Softwarefreigabe v1.0; Versionsschema ausschließlich vX.Y mit zwei beliebig großen Ganzzahlen; Freigaben haben keine Gültigkeitsfrist für Updates oder Neuinstallationen |
 | E15 | Jede fehlende zwingende Installationsvoraussetzung führt sofort zum Abbruch mit konkreter Hilfe; korrektes Domain-DNS ist obligatorisch; Port 25 wird ein- und ausgehend geprüft, ein Problem führt zu einer deutlichen Warnung und bis zur Behebung inaktivem Mailempfang und -versand statt zum Abbruch (Abschnitt 9.2) |
 | E16 | Einziger akzeptierter Release-Schlüssel ist `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMb7+L4wy/SIivE/Xe8/YkKE6HBsi6XeRP2xCWZ1Eiap` mit Fingerprint `SHA256:mzHq6epzcWtE9VQ/PkTDnvyLFMMGCJrnWschteKKcRk` (Abschnitt 5.6) |
 | E17 | Die Hauptdomain der Instanz erscheint automatisch als Maildomain; ihre Aliase und Postfächer sind wie bei jeder anderen Maildomain steuerbar (Abschnitt 15.1) |
@@ -372,7 +372,7 @@ Komponente gelten unverändert, solange sie gewählt ist.
 | A27 | Zweiteiliges deutsches README (einfache Projektbeschreibung, ausführliche Betreiberanleitung), vollständige Optionen, Versionen/Lizenzen; SPEC.md, PROMPT.md und README.md nach jeder Änderung ausschließlich in aktueller Fassung ohne nachgezeichneten Verlauf | Alle Stufen, T25 |
 | A28 | Gemessene Eignung des vollständigen Profils auf der Standardreferenz (ungefähr 4 GB RAM) und benannte, gemessene Komponentenauswahl für 2 GB RAM; keine stillen Funktionseinsparungen | S0/S9, T26 |
 | A29 | Lokal verankerte Herausgeber-SSHSIG-Prüfung mit vollständiger Bindung aller FamilienWölkchen-Artefakte und des Komponentenrahmens; kein Signatur-Bypass; Fremdupdates nur aus im Rahmen erlaubten Quellen mit deren eigener Signaturprüfung | S0/S3/S9, T27 |
-| A30 | Erste Softwarefreigabe v0.1; vX.Y numerisch ohne feste Ganzzahlobergrenze, unveränderliche Releases | S0/S9, T28 |
+| A30 | Erste Softwarefreigabe v1.0; vX.Y numerisch ohne feste Ganzzahlobergrenze, unveränderliche Releases | S0/S9, T28 |
 | A31 | Hauptdomain und sämtliche benötigten Subdomains vor Installation zwingend prüfen und bei Fehler mit konkreter Hilfe abbrechen; Port 25 ein- und ausgehend prüfen und bei Fehler deutlich warnen, Mailempfang und -versand bis zum Nachweis inaktiv | S1/S8/S9, T29 |
 | A32 | KI-Agent bereitet für jede freigabefähige Version passende Build-, SSH-Signier-, Prüf- und GitHub-Veröffentlichungsbefehle vor | S0/S9, T30 |
 | A33 | Installation, Wiederherstellung und Updates zeigen im Terminal Animation, Fortschrittsbalken, verstrichene Zeit und gekennzeichnete ungefähre oder als unbekannt ausgewiesene Restzeit; ein Hängen ist erkennbar | S1/S3/S9, T31 |
@@ -519,12 +519,13 @@ CI bereitet überprüfbare Artefakte vor; der Herausgeber signiert lokal.
 
 ### 5.5 Softwareversionen
 
-Die erste veröffentlichte FamilienWölkchen-Version heißt **v0.1**. Alle öffentlichen
+Die erste veröffentlichte FamilienWölkchen-Version heißt **v1.0**. Alle öffentlichen
 Produktversionen haben ausschließlich das Format **vX.Y**. X ist die Hauptversion,
 Y die Aktualisierungsnummer. v2.0 bezeichnet die Grundfreigabe der Hauptversion 2,
 v2.39 deren 39. Aktualisierung. Aktualisierungen innerhalb derselben Hauptversion
 zählen Y hoch; eine neue Hauptversion wird bewusst gewählt und beginnt regulär
-mit Y=0. Die erste Freigabe bleibt ausdrücklich v0.1.
+mit Y=0. Die erste Freigabe heißt ausdrücklich v1.0 (Entscheidung des Herausgebers
+vom 6. Dezember 2026); Testbuilds der Entwicklung trugen Versionen v0.Y.
 
 Zulässige Syntax: `^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`.
 Keine dritte Komponente, kein Plus-/Minuszeichen, keine führenden Nullen außer
@@ -710,11 +711,11 @@ Produktivinstanz lehnt Testbuild-Freigaben ab. Eine Testinstanz wechselt nie per
 Update auf den Release-Schlüssel; für die Abnahme einer echten Freigabe wird frisch
 installiert.
 
-Die echt signierte v0.1 wird vor der Veröffentlichung aus den lokal geprüften
+Die echt signierte v1.0 wird vor der Veröffentlichung aus den lokal geprüften
 Dateien auf einer frischen VM installiert und abgenommen (Abschnitt 26.3). Der
 Updatepfad zwischen Versionen wird bis dahin mit Testbuilds nachgewiesen; der echt
 signierte Updatepfad zwischen zwei Produktversionen erstmals mit dem Update von
-v0.1 auf v0.2.
+v1.0 auf v1.1.
 
 ### 5.8 Startskript und Prüfung vor der ersten Ausführung
 
@@ -3018,7 +3019,7 @@ Geheimnisse oder doppelte Anwendung einer nicht idempotenten Operation.
 
 ## 22. Entwicklungsstufen und Abnahmekriterien
 
-Die Stufen S0 bis S9 führen zur vollständigen ersten Softwarefreigabe v0.1.
+Die Stufen S0 bis S9 führen zur vollständigen ersten Softwarefreigabe v1.0.
 Jede Stufe liefert ihren implementierten Umfang, eine konsistente SPEC.md,
 betroffene Dokumentation und reproduzierbare Testnachweise. Teilstände sind als
 solche gekennzeichnet. S0 enthält isolierte Machbarkeitsprüfungen. Öffentliche
@@ -3082,7 +3083,7 @@ fragt er auch innerhalb einer Stufe gezielt beim Herausgeber nach.
 | S6 – WireGuard und DNS | Geräte, Schlüssel, Ablauf/Widerruf, voller Dual-Stack-Tunnel, Blocklisten/DoH/Cache, Statistik und Anleitungen | Kein offener Resolver; Spoofing/Peerzugriff gesperrt; Listenfehler behalten Altstand; DNS-Fallback und Statistikformeln; Datenhaltung/Restart/Ablauf geprüft |
 | S7 – Tor-Modus | Isolierter per-Peer-Torpfad mit geschlossenem Fehlerverhalten | Paketbeobachtung beweist keine direkten Nutzdaten-/DNS-/IPv6-Wege bei allen Ausfall- und Umschalttests; normale Peers bleiben funktionsfähig |
 | S8 – Mailserver | Verifizierte Domains, abschaltbares Catchall, manuelle und beim Versand angelegte Aliase, Sammelpostfach und Alias-Postfächer mit IMAP und Submission, Absenderregeln und Absenderkorrektur, Kontingente und Versandgrenzen, Basisprüfung gegen Spam, Port-25-Nachweis mit Prüfadresse, Sperren, Summen, TLS und Queuegrenzen, Testadressen-Blöcke, Autoconfig für Thunderbird und Anleitung für Mailprogramme; erster Testserver bei Hetzner | Kontrollierte Gegenstellen und echter externer Mailanbieter; keine Spoof-/Open-Relay-Wege; Absenderkorrektur und 90-Tage-Ablauf, gemischte Empfänger, Kontingent-/Queue-/TLS-Fehler, Spamprüfung, richtige Zählung und Backup-/Restoreadapter |
-| S9 – Gesamtprodukt v0.1 | Vollständiger Backup-/Restoreweg, Installer mit zwingender Vorprüfung, sämtliche U1- und U2-Updatewege, Last-/Ausfallabnahme und kopierbarer Veröffentlichungsablauf | Frischer Restore, signierter Gesamtupdatepfad mit Testbuilds, 24-Stunden-Referenzlast auf der Standardreferenz (ungefähr 2 vCPU/4 GB/40 GB) und Nachweis der 2-GB-Auswahl; alle Muss-Tests, Dokumentation und geprüfte Signier-/GitHub-Befehle für v0.1 vollständig; echt signierte v0.1 vor Veröffentlichung aus lokalen Dateien auf frischer VM abgenommen |
+| S9 – Gesamtprodukt v1.0 | Vollständiger Backup-/Restoreweg, Installer mit zwingender Vorprüfung, sämtliche U1- und U2-Updatewege, Last-/Ausfallabnahme und kopierbarer Veröffentlichungsablauf | Frischer Restore, signierter Gesamtupdatepfad mit Testbuilds, 24-Stunden-Referenzlast auf der Standardreferenz (ungefähr 2 vCPU/4 GB/40 GB) und Nachweis der 2-GB-Auswahl; alle Muss-Tests, Dokumentation und geprüfte Signier-/GitHub-Befehle für v1.0 vollständig; echt signierte v1.0 vor Veröffentlichung aus lokalen Dateien auf frischer VM abgenommen |
 
 Lesezuordnung je Stufe (zusätzlich immer Abschnitt 0 und die jeweils betroffenen
 Tests aus Abschnitt 23):
@@ -3151,7 +3152,7 @@ der Herausgeber die vorbereiteten Befehle selbst aus und meldet die Ausgabe zur�
 | T25 | Frische README-Installation ohne Insiderwissen; alle Optionen und Abhängigkeiten nachvollziehbar; ausführbare Dokumentationsbeispiele enthalten keine echten Secrets; erster README-Teil ohne Fachbegriffe verständlich; SPEC.md, PROMPT.md und README.md entsprechen dem Release und enthalten nach Abschnitt 24.1 keine überholten oder als Verlauf nachgezeichneten Aussagen |
 | T26 | Vollprofil mit drei Konten und weitgehend gefülltem Nextcloud-Volume (Abschnitt 20.2), sieben Listen, Mail/VPN/Tor und definierter Parallel-/Spitzenlast auf der Standardreferenz; Messbericht enthält Istwerte und begründete Unterstützung oder tatsächliche Blockade; zusätzlich RAM-Messung je Abwahl von Etherpad, DNS-Filterlisten und Tor-Modus und Nachweis der 2-GB-Auswahl; Ab- und Wiederanwahl jeder wählbaren Komponente ohne unbestätigten Datenverlust: Etherpad-Abwahl löscht Pads erst nach Bestätigung, Wiederanwahl beginnt leer; Tor-Peers bleiben bei abgewähltem Tor gesperrt |
 | T27 | Gültige Herausgeber-SSHSIG akzeptieren; fehlende/fremde/manipulierte Signatur, falschen Namespace/Prinzipal, ausgetauschtes Artefakt, Schlüsselersatz vom Download, Rückstufung und Replay einer älteren Version ablehnen; alte gültige Freigabe ohne Ablaufprüfung akzeptieren und Altershinweis anzeigen; Signatur eines anderen Ed25519-Schlüssels mit Kommentar `diplomendstadium` ablehnen; signiertes Update, das einen zusätzlichen oder anderen Release-Schlüssel einführen will, ablehnen; Build-/Testabbruch bei abweichender Schlüsselkonstante; Manipulation am GitHub-Repository (geänderte Dateien, neue Quelle, fremder Upstream-Schlüssel im Repository statt im signierten Rahmen) führt zu keiner Installation; vor Ablehnung keine dauerhaften Änderungen; Releasebuild mit Testbuild-Schalter oder Testschlüssel bricht ab, Produktivinstanz lehnt Testbuild-Freigaben ab; eine Signatur im Namespace familienwoelkchen-bootstrap wird von der Instanz nie als Freigabesignatur akzeptiert; das Startskript lässt sich mit den README-Befehlen auf frischem Debian 13 prüfen und verweigert den Start bei abweichender Nutzlast |
-| T28 | v0.1 als erste Freigabe; numerische Reihenfolge v0.9/v0.10, v2.39/v2.100 und v2.999/v10.0 sowie Komponenten weit oberhalb 64 Bit korrekt; führende Nullen, dritte Komponente, Suffixe und gleiche Version mit anderem Manifest zurückweisen |
+| T28 | v1.0 als erste Freigabe; numerische Reihenfolge v0.9/v0.10, v2.39/v2.100 und v2.999/v10.0 sowie Komponenten weit oberhalb 64 Bit korrekt; führende Nullen, dritte Komponente, Suffixe und gleiche Version mit anderem Manifest zurückweisen |
 | T29 | Für jede zwingende Vorprüfung einen Fehler injizieren: insbesondere Haupt-/Subdomain, falsches AAAA, fehlende Zertifikatsausstellung, nicht synchronisierte Uhr und ausgefallener lokaler Resolver; sofortiger Abbruch mit Exitcode, präziser Hilfe und ohne produktive Pakete/Konten/Firewalländerungen; bereinigte Wiederholung besteht; Port 25 eingehend oder ausgehend gesperrt erzeugt nur Warnung, Installation läuft weiter, Mailempfang und -versand bleiben bis zum Nachweis inaktiv und werden danach aktiv, IMAP und lokale Benachrichtigungen funktionieren währenddessen; Container-vServer und fehlendes WireGuard-Modul führen zum Abbruch; Server ohne IPv6 mit verbliebenem AAAA-Eintrag bricht ab, ohne AAAA besteht; fehlender oder falscher PTR erzeugt nur Warnung und dauerhaften Panelhinweis, der nach Korrektur verschwindet |
 | T30 | Vorbereitete Befehle erzeugen in isolierter Prüfumgebung exakt die versionierten Artefakte einschließlich Startskript, Quellarchiv und SBOM, verifizierbare SSHSIG-Dateien für Manifest und Startskript und passenden signierten Tag; GitHub-Draft enthält die gebundenen Dateien unverändert; private Schlüssel werden nicht hochgeladen; der Veröffentlichungsablauf stoppt bei fehlender Prüfung und Instanzen lehnen ungültige Freigaben ab |
 | T31 | Erstinstallation, Restore sowie manuelles und automatisches U1-/U2-Update im Terminal verfolgen: Animation bewegt sich auch bei langen Schritten ohne Teilfortschritt, Balken und Prozentwert laufen nie rückwärts, verstrichene Zeit stimmt, Restzeit ist gekennzeichnet oder als unbekannt ausgewiesen; künstlich angehaltener Job lässt die Animation stehen und erzeugt den Hinweis ohne Rückmeldung, verlangsamter Schritt den Hinweis „dauert länger als erwartet“; schmales Terminal, ASCII-Fallback und nichtinteraktiver Aufruf mit strukturierten Ereignissen; keine Geheimnisse in der Ausgabe, Fehlerhilfe bleibt lesbar |
@@ -3193,7 +3194,7 @@ Jede freigabefähige Softwareversion erhält die passenden vorbereiteten lokalen
 Build-, Signier-, Verifikations- und GitHub-Veröffentlichungsbefehle. Der
 Entwickleragent nennt die konkrete vX.Y, Commit-ID, Dateinamen und lokalen
 Signierschlüsselpfade; private Schlüsseldaten werden nicht angefordert oder
-veröffentlicht. Die erste fertige Softwarefreigabe heißt v0.1.
+veröffentlicht. Die erste fertige Softwarefreigabe heißt v1.0.
 
 Die Hardwareunterstützung, einzelne Sicherheitsnachweise und rechtliche
 Betreiberpflichten sind getrennte Fragen. Kein automatisches Sicherheits- oder
@@ -3278,7 +3279,7 @@ ersetzt keine Prüfung der tatsächlich gepinnten Version.
 ### 26.1 Werkzeugvertrag und Verantwortung
 
 Der Entwickleragent bereitet nach jedem releasefähigen Stand die konkreten
-passenden Befehle für den Herausgeber vor. Für die erste Software ist dies v0.1;
+passenden Befehle für den Herausgeber vor. Für die erste Software ist dies v1.0;
 weitere Freigaben folgen Abschnitt 5.5. Er prüft zuvor Code, Version, vollständige
 Tests, Quellcommit, reproduzierbare Artefakte, Komponentenrahmen und Dokumentation.
 Die Befehle müssen zu den tatsächlich gelieferten Werkzeugen passen und alle
@@ -3344,7 +3345,7 @@ eingerichtetem GitHub-Schreibzugang. Sie erzeugt keine neuen Signierschlüssel.
 ```bash
 set -euo pipefail
 
-FW_VERSION='v0.1'
+FW_VERSION='v1.0'
 FW_SIGNING_KEY='/ABSOLUTER/PFAD/ZUM/SSH-SIGNIERSCHLUESSEL'
 FW_SIGNING_PUBLIC_KEY="${FW_SIGNING_KEY}.pub"
 FW_RELEASE_DIR="dist/${FW_VERSION}"
