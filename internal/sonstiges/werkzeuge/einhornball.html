@@ -1,0 +1,2374 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!--
+  Sicherheit: Diese Regel verbietet dem Browser, irgendetwas nachzuladen oder Verbindungen
+  aufzubauen. Erlaubt sind nur der hier eingebettete Code und eingebettete Bilder (data:).
+  'unsafe-inline' ist nötig, weil Code und Stil in dieser einen Datei stehen. Eingaben von
+  Menschen (Namen) werden nie als HTML eingesetzt, sondern nur als Text.
+-->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light">
+<title>EinhornBall.DE</title>
+<!-- Eingebettetes Icon, damit der Browser nicht automatisch /favicon.ico beim Server anfragt -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M30 28 L46 2 L42 30 Z' fill='%23FFCA3A' stroke='%232E2557' stroke-width='3' stroke-linejoin='round'/%3E%3Ccircle cx='32' cy='40' r='20' fill='%23FFFFFF' stroke='%232E2557' stroke-width='4'/%3E%3Cpath d='M13 33 A20 20 0 0 1 25 21' stroke='%23FF595E' stroke-width='7' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='39' cy='38' r='3.5' fill='%232E2557'/%3E%3C/svg%3E">
+<style>
+/* ---------- Grundwerte ---------- */
+:root {
+  --bg: #F1ECFF;        /* Startseite: zartes Flieder */
+  --ink: #2E2557;       /* Text und Konturen: tiefes Indigo */
+  --ink-soft: #5E5682;
+  --line: #DDD5F3;
+  --paper: #FFFFFF;
+  --floor: #E6CB9C;     /* Hallenboden im Spiel */
+  --red: #FF595E;
+  --orange: #FF924C;
+  --yellow: #FFCA3A;
+  --green: #8AC926;
+  --blue: #1982C4;
+  --violet: #9B5DE5;
+  --font: ui-rounded, "SF Pro Rounded", Nunito, Quicksand, "Varela Round", "Arial Rounded MT Bold", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { min-height: 100%; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 16px; line-height: 1.5; }
+body.in-game { background: var(--floor); overflow: hidden; overscroll-behavior: none; }
+/* Startbildschirm und Auswertung: Regenbogen-Verlauf rund um den weißen Kasten */
+body.rainbow {
+  background: #E9DDF9 linear-gradient(135deg, #FFACAF 0%, #FFC9A6 20%, #FFE59D 40%, #C5E493 60%, #8CC1E2 80%, #CDAEF2 100%) no-repeat;
+}
+button, input { font: inherit; color: inherit; }
+h1, h2, h3 { line-height: 1.2; }
+a { color: var(--blue); font-weight: 700; }
+
+/* ---------- Seitenrahmen ---------- */
+.page { max-width: 820px; margin: 0 auto; padding: 24px 16px 32px; display: flex; flex-direction: column; gap: 22px; }
+
+/* ---------- Logo ---------- */
+.brand { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.mascot { width: 136px; height: 136px; }
+.logo { margin: 2px 0 0; font-size: clamp(2.3rem, 9vw, 4.2rem); font-weight: 900; letter-spacing: -0.01em; line-height: 1.05;
+        -webkit-text-stroke: 2px var(--ink); text-shadow: 0 0.07em 0 var(--ink); }
+.logo span:nth-child(6n+1) { color: var(--red); }
+.logo span:nth-child(6n+2) { color: var(--orange); }
+.logo span:nth-child(6n+3) { color: var(--yellow); }
+.logo span:nth-child(6n+4) { color: var(--green); }
+.logo span:nth-child(6n+5) { color: var(--blue); }
+.logo span:nth-child(6n+6) { color: var(--violet); }
+.tagline { margin: 12px 0 0; color: var(--ink); font-weight: 600; }
+
+/* ---------- Kästen, Tabellen ---------- */
+.panel { background: var(--paper); border: 2px solid var(--ink); border-radius: 18px; box-shadow: 0 4px 0 var(--ink); padding: 20px; }
+.panel h2 { margin: 0; font-size: 1.35rem; }
+.panel h3 { margin: 22px 0 8px; font-size: 1.1rem; }
+.panel-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 10px; }
+.muted { color: var(--ink-soft); font-size: .92rem; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: .85rem; font-weight: 700; color: var(--ink-soft); padding: 6px 8px; border-bottom: 2px solid var(--line); white-space: nowrap; }
+td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; white-space: nowrap; }
+tbody tr:last-child td { border-bottom: 0; }
+th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.dot { display: inline-block; width: 15px; height: 15px; border-radius: 50%; border: 2px solid var(--ink); vertical-align: -2px; margin-right: 8px; flex: none; }
+.pill { display: inline-block; padding: 0 10px; border-radius: 999px; border: 2px solid var(--ink); font-size: .85rem; font-weight: 700; }
+.pill.einhorn { background: #F4E9FF; }
+.pill.schwarz { background: #000; border-color: #000; color: #fff; }
+.is-bot { color: var(--ink-soft); }
+kbd { display: inline-flex; align-items: baseline; justify-content: center; gap: 4px; min-width: 2.4em; margin-right: 4px; padding: 0 6px;
+      border: 2px solid var(--ink); border-bottom-width: 4px; border-radius: 7px; background: #fff; font: 800 .95rem var(--font); }
+kbd small { font-size: .68rem; color: var(--ink-soft); }
+.empty { margin: 0; padding: 18px; border: 2px dashed var(--line); border-radius: 12px; text-align: center; color: var(--ink-soft); }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 18px; }
+
+/* ---------- Knöpfe ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 18px;
+       border: 2px solid var(--ink); border-radius: 12px; background: #fff; box-shadow: 0 3px 0 var(--ink);
+       font-weight: 800; cursor: pointer; touch-action: manipulation; }
+.btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn:focus-visible, .keyslot:focus-visible, input:focus-visible, .choice label:focus-within { outline: 3px solid var(--blue); outline-offset: 3px; }
+.btn-go { background: var(--green); }
+.btn-add { background: var(--yellow); }
+.btn-danger { background: var(--red); }
+.btn-quiet { box-shadow: none; }
+.btn-big { font-size: 1.15rem; padding: 10px 26px; }
+.btn-remove { min-height: 34px; padding: 2px 10px; font-size: .85rem; font-weight: 700; box-shadow: 0 2px 0 var(--ink); }
+.rm-icon, .team-inline { display: none; }
+.who { display: flex; align-items: flex-start; }
+.who .dot { margin-top: 4px; }
+.footer-nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.footer-nav .btn { min-height: 40px; padding: 6px 16px; font-weight: 700; }
+.footer-nav a.btn { color: var(--ink); text-decoration: none; }
+.tint-blue { background: #D9EEFF; }
+.tint-violet { background: #ECDFFF; }
+.tint-orange { background: #FFE6D2; }
+.tint-red { background: #FFDCDD; }
+.version { margin: -10px 0 0; text-align: center; color: var(--ink); font-size: .85rem; }
+
+/* ---------- Dialoge ---------- */
+dialog { width: 100%; max-width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; padding: 22px;
+         border: 2px solid var(--ink); border-radius: 18px; box-shadow: 0 5px 0 var(--ink); background: #fff; color: var(--ink); }
+dialog::backdrop { background: rgba(46, 37, 87, .45); }
+dialog h2 { margin: 0 0 10px; font-size: 1.35rem; }
+dialog h3 { margin: 18px 0 4px; font-size: 1.05rem; }
+dialog p, dialog li { max-width: 62ch; }
+dialog ul, dialog ol { padding-left: 1.3em; margin: 4px 0; }
+.callout { margin: 18px 0 4px; padding: 2px 16px 12px; border: 2px solid var(--ink); border-radius: 12px; background: #FFF3C4; }
+.callout h3 { margin-top: 12px; }
+.callout p { margin: 8px 0; }
+.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+.field-label { display: block; margin: 14px 0 6px; font-weight: 700; }
+input[type=text] { width: 100%; padding: 10px 12px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; }
+.choice { margin: 14px 0 0; padding: 0; border: 0; }
+.choice legend { margin-bottom: 6px; padding: 0; font-weight: 700; }
+.choice-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.choice label { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border: 2px solid var(--ink); border-radius: 999px; cursor: pointer; }
+.choice input { accent-color: var(--violet); width: 18px; height: 18px; margin: 0; }
+.choice label.disabled { opacity: .45; cursor: not-allowed; }
+.keyslots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.keyslot { display: flex; flex-direction: column; align-items: center; padding: 8px 4px; border: 2px solid var(--ink); border-bottom-width: 5px;
+           border-radius: 12px; background: #fff; cursor: pointer; }
+.keyslot small { color: var(--ink-soft); font-weight: 700; }
+.keyslot span { min-height: 1.4em; font-size: 1.5rem; font-weight: 900; line-height: 1.4; }
+.keyslot.active { background: var(--yellow); }
+.hint { min-height: 3em; margin: 8px 0 0; color: var(--ink-soft); font-size: .92rem; }
+.hint.bad, .error { color: #B4232A; font-weight: 700; }
+.error { margin: 12px 0 0; }
+.error:empty { display: none; }
+.slider { display: block; margin: 16px 0; }
+.slider-head { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; font-weight: 700; }
+.slider output { color: var(--ink-soft); font-weight: 600; }
+input[type=range] { width: 100%; margin: 8px 0 0; accent-color: var(--violet); }
+
+/* ---------- Tastentest ---------- */
+.test-list { display: grid; gap: 10px; margin-top: 14px; }
+.test-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border: 2px solid var(--line); border-radius: 12px; }
+.test-row.done { border-color: var(--green); }
+.test-name { min-width: 8em; font-weight: 800; }
+.test-key { min-width: 3.6em; padding: 2px 8px; border: 2px solid var(--ink); border-bottom-width: 4px; border-radius: 9px; background: #fff; text-align: center; font-weight: 800; }
+.test-key small { color: var(--ink-soft); font-size: .72rem; }
+.test-key.seen { background: #E6F6CF; }
+.test-key.seen::after { content: " \2713"; }
+.test-key.held { background: var(--yellow); border-bottom-width: 2px; transform: translateY(2px); }
+
+/* ---------- Spielbildschirm ---------- */
+#screen-game { display: flex; flex-direction: column; gap: 6px; height: 100vh; height: 100dvh; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); }
+.hud { display: grid; grid-template-columns: 1fr auto 1fr auto; align-items: center; gap: 10px; width: 100%; max-width: 1100px; margin: 0 auto; }
+.hud-team { display: flex; align-items: center; gap: 10px; line-height: 1.2; }
+.hud-team.schwarz { justify-content: flex-end; text-align: right; }
+.hud-score { min-width: 2em; padding: 0 8px; border: 2px solid var(--ink); border-radius: 10px; box-shadow: 0 3px 0 var(--ink);
+             background: #fff; font-size: 1.5rem; font-weight: 900; text-align: center; }
+.hud-score.schwarz { background: #000; border-color: #000; box-shadow: 0 3px 0 #000; color: #fff; }
+.hud-small { font-size: .9rem; white-space: nowrap; }
+.hud-mid { text-align: center; line-height: 1.15; }
+.hud-time { font-size: 1.6rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+.hud-time.ot { font-size: 1.15rem; color: #B4232A; }
+.btn-icon { width: 44px; padding: 0; }
+.portrait-hint { display: none; margin: 0; text-align: center; font-size: .85rem; }
+.stage { position: relative; flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; }
+canvas { display: block; touch-action: none; }
+.arena { position: relative; }
+/* Treffermeldungen im freien Streifen über dem Spielfeld; Höhe und Schriftgröße setzt das Skript */
+.feed { position: absolute; top: 0; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 2px;
+        padding-top: 2px; overflow: hidden; pointer-events: none; }
+.feed-item { display: flex; align-items: center; gap: .3em; max-width: calc(100% - 12px); padding: 0 .8em;
+             border: 1.5px solid var(--ink); border-radius: 999px; background: rgba(255, 255, 255, .94);
+             font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; animation: feed-in .2s ease-out; }
+.feed-item .dot { width: .8em; height: .8em; margin: 0 .2em 0 0; border-width: 1.5px; vertical-align: 0; }
+.feed-item strong { font-weight: 900; }
+.feed-item .is-bot { font-weight: 700; }
+.feed-note { color: var(--ink-soft); }
+@keyframes feed-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .feed-item { animation: none; } }
+.overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.overlay.dim { background: rgba(230, 203, 156, .6); }
+.ov-card { max-width: 460px; padding: 18px 26px; border: 2px solid var(--ink); border-radius: 18px; box-shadow: 0 4px 0 var(--ink); background: #fff; text-align: center; }
+.ov-title { margin: 0; font-size: 1.5rem; font-weight: 900; }
+.ov-title.count { font-size: 3.6rem; line-height: 1; }
+.ov-text { margin: 8px 0 0; }
+.ov-card .actions { margin-top: 14px; }
+.touchpad { display: flex; justify-content: space-between; align-items: center; gap: 16px; width: 100%; max-width: 900px; margin: 0 auto;
+            user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.tp-turn { display: flex; gap: 14px; }
+.tp-btn { width: 76px; height: 76px; border: 3px solid var(--ink); border-radius: 50%; box-shadow: 0 4px 0 var(--ink); background: #fff;
+          font: 900 1.4rem var(--font); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
+.tp-a { width: 96px; height: 96px; background: var(--yellow); font-size: 2rem; }
+.tp-btn.down { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); background: var(--green); }
+
+@media (orientation: portrait) and (max-width: 760px) {
+  .portrait-hint { display: block; }
+}
+@media (max-height: 520px) {
+  #screen-game { gap: 4px; padding-top: 4px; }
+  .hud-score, .hud-time { font-size: 1.15rem; }
+  .hud-small { font-size: .8rem; }
+  .tp-btn { width: 58px; height: 58px; font-size: 1.1rem; }
+  .tp-a { width: 70px; height: 70px; font-size: 1.5rem; }
+}
+@media (max-width: 560px) {
+  .hud { gap: 6px; }
+  .hud-name { display: none; }
+  .col-stat { display: none; }   /* Bilanz auf schmalen Bildschirmen ausblenden */
+  .panel { padding: 16px 14px; }
+  #playerTable th, #playerTable td { padding: 6px 4px; }
+  #playerTable .col-team { display: none; }   /* Team steht dann klein unter dem Namen */
+  #playerTable td:first-child, #playerTable td.keys { white-space: normal; }
+  #playerTable kbd { margin: 2px 2px 2px 0; }
+  .team-inline { display: block; color: var(--ink-soft); font-size: .8rem; }
+  .rm-text { display: none; }
+  .rm-icon { display: inline; }
+}
+
+/* ---------- Auswertung ---------- */
+.res-title { margin: 0; text-align: center; font-size: 1.6rem; }
+.res-score { margin: 6px 0 0; text-align: center; font-size: 2.2rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+.res-best { margin: 4px 0 0; text-align: center; }
+</style>
+</head>
+<body class="rainbow">
+
+<!-- =================== Startbildschirm =================== -->
+<main id="screen-start" class="page">
+  <header class="brand">
+    <svg class="mascot" viewBox="8 0 128 124" role="img" aria-label="Einhorn-Maskottchen mit Ball">
+      <defs>
+        <radialGradient id="ballShade" cx="38%" cy="34%" r="70%">
+          <stop offset="0" stop-color="#F4F4F4"/>
+          <stop offset=".55" stop-color="#B9B9B9"/>
+          <stop offset="1" stop-color="#7E7E7E"/>
+        </radialGradient>
+      </defs>
+      <!-- Mähne in Regenbogenfarben -->
+      <g stroke="#2E2557" stroke-width="3">
+        <circle cx="42" cy="102" r="9" fill="#9B5DE5"/>
+        <circle cx="33" cy="91" r="10" fill="#1982C4"/>
+        <circle cx="27" cy="78" r="11" fill="#8AC926"/>
+        <circle cx="26" cy="64" r="11" fill="#FFCA3A"/>
+        <circle cx="32" cy="51" r="11" fill="#FF924C"/>
+        <circle cx="43" cy="41" r="11" fill="#FF595E"/>
+      </g>
+      <!-- Ohr und Horn (werden vom Kopf teilweise verdeckt) -->
+      <path d="M44 46 L47 18 L63 39 Z" fill="#FFF8FC" stroke="#2E2557" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M48 40 L49 27 L57 37 Z" fill="#FF9EC4"/>
+      <path d="M62 44 L81 4 L77 46 Z" fill="#FFCA3A" stroke="#2E2557" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M67 32 L78 28 M71 21 L79 18" stroke="#2E2557" stroke-width="2.5" stroke-linecap="round"/>
+      <!-- Kopf und Schnauze: erst die Kontur, dann die Füllung darüber -->
+      <g fill="#2E2557">
+        <ellipse cx="60" cy="68" rx="36.5" ry="32.5"/>
+        <ellipse cx="88" cy="80" rx="20.5" ry="17.5"/>
+      </g>
+      <ellipse cx="60" cy="68" rx="34" ry="30" fill="#FFF8FC"/>
+      <ellipse cx="88" cy="80" rx="18" ry="15" fill="#FFE3EF"/>
+      <!-- Stirnlocke -->
+      <circle cx="52" cy="41" r="7.5" fill="#9B5DE5" stroke="#2E2557" stroke-width="3"/>
+      <!-- Gesicht -->
+      <ellipse cx="72" cy="63" rx="4.6" ry="5.8" fill="#2E2557"/>
+      <circle cx="73.8" cy="60.8" r="1.8" fill="#FFFFFF"/>
+      <ellipse cx="61" cy="80" rx="6" ry="3.8" fill="#FF8FB8" opacity=".75"/>
+      <ellipse cx="98" cy="76" rx="2" ry="2.8" fill="#2E2557" opacity=".55"/>
+      <path d="M85 88 Q92 93 99 87" fill="none" stroke="#2E2557" stroke-width="2.5" stroke-linecap="round"/>
+      <!-- Ball -->
+      <circle cx="114" cy="104" r="15" fill="url(#ballShade)" stroke="#2E2557" stroke-width="3"/>
+    </svg>
+    <h1 class="logo" aria-label="EinhornBall.DE"><span>E</span><span>i</span><span>n</span><span>h</span><span>o</span><span>r</span><span>n</span><span>B</span><span>a</span><span>l</span><span>l</span><span>.</span><span>D</span><span>E</span></h1>
+    <p class="tagline">Völkerball für bis zu zehn Leute an einer Tastatur – oder mit Controllern.</p>
+  </header>
+
+  <section class="panel" aria-labelledby="playersTitle">
+    <div class="panel-head">
+      <h2 id="playersTitle">Spieler</h2>
+      <span id="teamCounts" class="muted"></span>
+    </div>
+    <div class="table-wrap" id="playerTableWrap">
+      <table id="playerTable">
+        <thead>
+          <tr><th>Name</th><th class="col-team">Team</th><th>Tasten</th><th class="num col-stat">Siege</th><th class="num col-stat">Treffer</th><th><span hidden>Aktion</span></th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p id="emptyHint" class="empty">Noch keine Spieler. Füge welche hinzu – oder starte direkt und schau zehn Bots zu.</p>
+    <p id="touchHint" class="muted" hidden>Im Touchmodus spielt eine Person gegen neun Bots. Weitere Spieler sind dann nicht möglich.</p>
+    <div class="actions">
+      <button id="btnAdd" class="btn btn-add">Spieler hinzufügen</button>
+      <button id="btnStart" class="btn btn-go btn-big">Spiel starten</button>
+    </div>
+  </section>
+
+  <nav class="footer-nav" aria-label="Weitere Funktionen">
+    <button id="btnHelp" class="btn tint-blue">Hilfe</button>
+    <button id="btnSettings" class="btn tint-violet">Einstellungen</button>
+    <button id="btnImprint" class="btn tint-orange">Impressum</button>
+    <a id="btnDonate" class="btn btn-go" href="https://ko-fi.com/posteulen" target="_blank" rel="noopener noreferrer" aria-label="Spenden (öffnet in neuem Tab)">Spenden</a>
+    <button id="btnReset" class="btn tint-red">Zurücksetzen</button>
+  </nav>
+  <p class="version">v1.1</p>
+</main>
+
+<!-- =================== Tastentest =================== -->
+<main id="screen-test" class="page" hidden>
+  <section class="panel" aria-labelledby="testTitle">
+    <h2 id="testTitle">Tastentest</h2>
+    <p>Jede Person drückt einmal ihre drei Tasten bzw. Controller-Knöpfe. Danach haltet alle gleichzeitig eure Tasten gedrückt: Leuchten alle auf? Wenn nicht, schafft die Tastatur nicht so viele Tasten auf einmal.</p>
+    <p class="muted">Controller erkennt der Browser erst, wenn darauf ein Knopf gedrückt wurde. Leuchtet beim Drücken die Zeile einer anderen Person auf, haben die Controller nach dem Umstecken neue Nummern bekommen – dann die Spieler mit Controller neu anlegen.</p>
+    <p class="muted">Gerade gedrückt: <strong id="heldCount">0</strong> Tasten</p>
+    <div id="testList" class="test-list"></div>
+    <div class="actions">
+      <button id="btnTestBack" class="btn btn-quiet">Zurück</button>
+      <button id="btnTestGo" class="btn btn-go btn-big" disabled>Los geht's</button>
+    </div>
+  </section>
+</main>
+
+<!-- =================== Spiel =================== -->
+<main id="screen-game" hidden>
+  <div class="hud">
+    <div class="hud-team">
+      <span id="hudWinsE" class="hud-score">0</span>
+      <span><strong class="hud-name">Einhorn</strong><br><span id="hudFieldE" class="hud-small">4 im Feld</span></span>
+    </div>
+    <div class="hud-mid">
+      <span id="hudRound" class="hud-small">Runde 1 von 3</span><br>
+      <span id="hudTime" class="hud-time">3:00</span>
+    </div>
+    <div class="hud-team schwarz">
+      <span><strong class="hud-name">Schwarz</strong><br><span id="hudFieldS" class="hud-small">4 im Feld</span></span>
+      <span id="hudWinsS" class="hud-score schwarz">0</span>
+    </div>
+    <button id="btnPause" class="btn btn-icon" aria-label="Pause" title="Pause (Leertaste)">❚❚</button>
+  </div>
+  <p class="portrait-hint">Tipp: Im Querformat wird das Spielfeld größer.</p>
+  <div id="stage" class="stage">
+    <div class="arena">
+      <canvas id="canvas" aria-label="Spielfeld"></canvas>
+      <div id="feed" class="feed" aria-live="polite"></div>
+    </div>
+    <div id="overlay" class="overlay" hidden>
+      <div class="ov-card" role="status">
+        <p id="ovTitle" class="ov-title"></p>
+        <p id="ovText" class="ov-text"></p>
+        <div class="actions">
+          <button id="ovResume" class="btn btn-go">Weiter</button>
+          <button id="ovAbort" class="btn btn-quiet">Match abbrechen</button>
+          <button id="ovNext" class="btn btn-go">Nächste Runde</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="touchPad" class="touchpad" hidden>
+    <div class="tp-turn">
+      <button class="tp-btn" data-k="l" aria-label="Links drehen">L</button>
+      <button class="tp-btn" data-k="r" aria-label="Rechts drehen">R</button>
+    </div>
+    <button class="tp-btn tp-a" data-k="a" aria-label="Aktion: halten zum Laufen, zweimal tippen zum Werfen">A</button>
+  </div>
+</main>
+
+<!-- =================== Auswertung =================== -->
+<main id="screen-result" class="page" hidden>
+  <section class="panel" aria-labelledby="resTitle">
+    <h2 id="resTitle" class="res-title"></h2>
+    <p id="resScore" class="res-score"></p>
+    <p id="resBest" class="res-best muted"></p>
+    <h3>Runden</h3>
+    <div class="table-wrap">
+      <table id="resRounds">
+        <thead><tr><th>Runde</th><th>Sieger</th><th>Entscheidung</th><th class="num">Dauer</th><th class="num">Treffer Einhorn</th><th class="num">Treffer Schwarz</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <h3>Spieler</h3>
+    <div class="table-wrap">
+      <table id="resPlayers">
+        <thead><tr><th>Name</th><th>Team</th><th class="num">Treffer</th><th class="num">Kassiert</th><th class="num">Würfe</th><th class="num">Quote</th><th class="num">Strecke</th><th class="num">Als Schütze</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="actions">
+      <button id="btnHome" class="btn">Zum Startbildschirm</button>
+      <button id="btnAgain" class="btn btn-go btn-big">Nochmal spielen</button>
+    </div>
+  </section>
+</main>
+
+<!-- =================== Dialoge =================== -->
+<dialog id="dlgPlayer" aria-labelledby="dlgPlayerTitle">
+  <h2 id="dlgPlayerTitle">Spieler hinzufügen</h2>
+  <label class="field-label" for="inName">Name</label>
+  <input id="inName" type="text" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="höchstens 12 Zeichen">
+  <fieldset class="choice">
+    <legend>Team</legend>
+    <div class="choice-row">
+      <label><input type="radio" name="team" value="einhorn"> Einhorn</label>
+      <label><input type="radio" name="team" value="schwarz"> Schwarz</label>
+    </div>
+  </fieldset>
+  <fieldset id="modeChoice" class="choice">
+    <legend>Steuerung</legend>
+    <div class="choice-row">
+      <label><input type="radio" name="mode" value="keys" checked> Tastatur oder Controller</label>
+      <label><input type="radio" name="mode" value="touch"> Touch (allein gegen 9 Bots)</label>
+    </div>
+  </fieldset>
+  <div id="keyArea">
+    <p class="field-label">Tasten oder Controller-Knöpfe</p>
+    <div class="keyslots">
+      <button type="button" class="keyslot" data-k="l"><small>Links</small><span>–</span></button>
+      <button type="button" class="keyslot" data-k="r"><small>Rechts</small><span>–</span></button>
+      <button type="button" class="keyslot" data-k="a"><small>Aktion</small><span>–</span></button>
+    </div>
+    <p id="keyMsg" class="hint" aria-live="polite"></p>
+    <p id="padInfo" class="muted"></p>
+  </div>
+  <p id="playerError" class="error" role="alert"></p>
+  <div class="dialog-actions">
+    <button type="button" class="btn btn-quiet" data-close>Abbrechen</button>
+    <button type="button" id="btnPlayerSave" class="btn btn-go">Speichern</button>
+  </div>
+</dialog>
+
+<dialog id="dlgSettings" aria-labelledby="dlgSettingsTitle">
+  <h2 id="dlgSettingsTitle">Einstellungen</h2>
+  <label class="slider">
+    <span class="slider-head">Laufgeschwindigkeit <output id="outWalk"></output></span>
+    <input id="inWalk" type="range" min="1" max="5" step="0.5">
+  </label>
+  <label class="slider">
+    <span class="slider-head">Ballgeschwindigkeit <output id="outBall"></output></span>
+    <input id="inBall" type="range" min="1" max="3" step="0.1">
+  </label>
+  <label class="slider">
+    <span class="slider-head">Drehgeschwindigkeit <output id="outTurn"></output></span>
+    <input id="inTurn" type="range" min="60" max="360" step="10">
+  </label>
+  <fieldset class="choice">
+    <legend>Stärke der Bots</legend>
+    <div class="choice-row">
+      <label><input type="radio" name="bot" value="leicht"> leicht</label>
+      <label><input type="radio" name="bot" value="mittel"> mittel</label>
+      <label><input type="radio" name="bot" value="schwer"> schwer</label>
+    </div>
+  </fieldset>
+  <div class="dialog-actions">
+    <button type="button" id="btnSettingsDefault" class="btn btn-quiet">Standardwerte</button>
+    <button type="button" class="btn btn-go" data-close>Fertig</button>
+  </div>
+</dialog>
+
+<dialog id="dlgHelp" aria-labelledby="dlgHelpTitle">
+  <h2 id="dlgHelpTitle">Hilfe</h2>
+  <p>EinhornBall.DE ist Völkerball für bis zu zehn Leute an einem Gerät – mit einer Tastatur, mit USB-Controllern oder mit beidem. Freie Plätze übernehmen Bots, sodass immer fünf gegen fünf spielen.</p>
+  <h3>So geht's</h3>
+  <ol>
+    <li>Legt Spieler an: Name, Team und drei Tasten – auf der Tastatur oder am Controller.</li>
+    <li>Beim Tastentest drückt jede Person einmal ihre Tasten bzw. Knöpfe.</li>
+    <li>Ein Match hat drei Runden zu je drei Minuten.</li>
+  </ol>
+  <section class="callout" aria-labelledby="helpKeysTitle">
+    <h3 id="helpKeysTitle">Wichtig: Jede Tastatur hat eine Grenze</h3>
+    <p>Eine Tastatur erkennt nur eine begrenzte Zahl gleichzeitig gedrückter Tasten. Bei vielen Tastaturen, besonders in Laptops, sind es nur wenige – je nach Kombination kommt manchmal schon die dritte Taste nicht mehr an. Bei zehn Leuten können aber bis zu 20 Tasten gleichzeitig gedrückt sein, denn wer läuft und dabei dreht, hält zwei.</p>
+    <p>Was über die Grenze geht, erreicht den Browser gar nicht: Eine Figur dreht oder läuft dann nicht, oder ein Wurf geht verloren. Das Spiel kann das weder erkennen noch beheben.</p>
+    <p>Das hilft:</p>
+    <ul>
+      <li>Beim Tastentest halten alle gleichzeitig ihre Tasten gedrückt. Leuchtet eine nicht auf, ist die Grenze erreicht.</li>
+      <li>Schließt USB-Controller an. Für sie gilt die Grenze der Tastatur nicht, und zwei Leute können sich einen Controller teilen.</li>
+      <li>Schließt weitere USB-Tastaturen an. Jede hat ihre eigene Grenze. Der Browser kann die Tastaturen aber nicht unterscheiden, deshalb gibt es jede Taste trotzdem nur einmal.</li>
+      <li>Nehmt eine Tastatur mit „N-Key-Rollover“, wie sie viele Gaming-Tastaturen haben. Sie erkennt alle Tasten gleichzeitig.</li>
+      <li>Spielt mit weniger Leuten. Freie Plätze übernehmen Bots.</li>
+    </ul>
+  </section>
+  <h3>Steuerung</h3>
+  <ul>
+    <li><strong>L</strong> oder <strong>R</strong> halten: drehen.</li>
+    <li><strong>A</strong> halten: laufen. Schützen laufen in zufälliger Richtung am Rand entlang und kehren an Hindernissen um.</li>
+    <li><strong>A</strong> zweimal schnell drücken: werfen – sobald der Balken in deiner Figur grün ist.</li>
+    <li><strong>Leertaste</strong> oder der Pausenknopf: Pause.</li>
+    <li>Ist ein Mensch an einem Treffer beteiligt, steht fünf Sekunden lang oben über dem Spielfeld, wer wen getroffen hat.</li>
+  </ul>
+  <h3>Controller</h3>
+  <ul>
+    <li>Controller anschließen und einen Knopf darauf drücken – erst dann erkennt ihn der Browser.</li>
+    <li>Beim Anlegen eines Spielers drückst du nacheinander drei Eingaben für Links, Rechts und Aktion: Knöpfe, Steuerkreuz oder Stick. Tastatur und Controller lassen sich auch mischen.</li>
+    <li>Die Nummer der Controller (🎮1, 🎮2 …) vergibt der Browser. Nach dem Umstecken kann sie sich ändern; der Tastentest zeigt das.</li>
+    <li><strong>Start</strong> (bei den meisten Controllern, wenn niemand ihn belegt hat): Pause und weiter, nach einer Runde: nächste Runde.</li>
+  </ul>
+  <h3>Regeln</h3>
+  <ul>
+    <li>Wer im Feld getroffen wird, wird Schütze am Rand des gegnerischen Felds.</li>
+    <li>Trifft ein Schütze, darf er zurück ins Feld – solange sein Team noch einen anderen Schützen hat. Danach blinkt er zwei Sekunden lang und kann so lange nicht getroffen werden.</li>
+    <li>Treffer auf eigene Leute oder auf gegnerische Schützen zählen nicht. Stoßen zwei Bälle zusammen, sind beide weg. Ein Ball fliegt neun Meter weit, so lang wie eine Feldseite.</li>
+    <li>Zu Beginn jeder Runde wird in jedem Team ein Startschütze ausgelost, und jeder Balken ist schon zufällig bis zu 80 % gefüllt.</li>
+    <li>Der Balken lädt im Feld in 10 Sekunden, am Rand in 5. Jede Minute geht es doppelt so schnell.</li>
+    <li>Ein Team ohne Feldspieler verliert die Runde. Nach drei Minuten gewinnt das Team mit mehr Feldspielern, bei Gleichstand entscheidet der nächste Treffer.</li>
+  </ul>
+  <h3>Diese Datei</h3>
+  <p>Das ganze Spiel steckt in einer einzigen HTML-Datei. Du kannst sie speichern und auch ohne Internet im Browser öffnen. Spieler, Einstellungen und Bilanz bleiben nur in diesem Browser; das Spiel sendet nichts.</p>
+  <div class="dialog-actions"><button type="button" class="btn btn-go" data-close>Alles klar</button></div>
+</dialog>
+
+<dialog id="dlgImprint" aria-labelledby="dlgImprintTitle">
+  <h2 id="dlgImprintTitle">Impressum</h2>
+  <p>EinhornBall.DE ist ein privates Hobbyprojekt ohne kommerzielle Absichten.</p>
+  <h3>Kontakt</h3>
+  <p>Auf Mastodon: <a href="https://23.social/@iak" target="_blank" rel="noopener noreferrer">@iak@23.social</a></p>
+  <h3>Haftung</h3>
+  <p>Die Nutzung erfolgt auf eigene Gefahr. Eine Haftung für Schäden ist ausgeschlossen, soweit gesetzlich zulässig.</p>
+  <h3>Datenschutz</h3>
+  <p>Das Spiel lädt nichts nach und überträgt keine Daten. Spieler, Einstellungen und Bilanz liegen nur im Speicher dieses Browsers. „Zurücksetzen“ löscht sie.</p>
+  <div class="dialog-actions"><button type="button" class="btn btn-go" data-close>Schließen</button></div>
+</dialog>
+
+<dialog id="dlgReset" aria-labelledby="dlgResetTitle">
+  <h2 id="dlgResetTitle">Alles zurücksetzen?</h2>
+  <p>Alle Spieler, Einstellungen und Bilanzen dieses Spiels werden aus diesem Browser gelöscht. Das lässt sich nicht rückgängig machen.</p>
+  <div class="dialog-actions">
+    <button type="button" class="btn btn-quiet" data-close>Abbrechen</button>
+    <button type="button" id="btnResetConfirm" class="btn btn-danger">Alles löschen</button>
+  </div>
+</dialog>
+
+<script>
+'use strict';
+/* ==========================================================================
+   EinhornBall.DE – v1.1
+   Inhalt dieses Skripts:
+     1. Konstanten und Spielfeld        7. Spiel: Eingabe (Tastatur, Touch, Pause)
+     2. Speicher im Browser             8. Controller (Gamepad-API)
+     3. Hilfsfunktionen                 9. Spiel: Simulation (Bewegung, Bälle, Treffer)
+     4. Startbildschirm                10. Bots
+     5. Dialoge                        11. Zeichnen und Treffermeldungen
+     6. Tastentest und Spielaufbau     12. Rundenende und Auswertung
+                                       13. Start
+   Sicherheit: kein Netzwerk, kein eval, kein innerHTML. Namen werden nur als Text gesetzt.
+   Maßeinheit im Spiel ist der Meter. x zeigt nach rechts, y nach unten.
+   ========================================================================== */
+
+/* ===== 1. Konstanten und Spielfeld ===== */
+
+const HALF = 9;                      // Kantenlänge einer Spielhälfte (= Schusslänge eines Balls)
+const FIELD_W = 2 * HALF;            // beide Hälften nebeneinander
+const FIG_R = 0.4;                   // Radius einer Spielfigur
+const BALL_R = 0.4;                  // Bälle sind so groß wie Spielfiguren
+const TRACK_GAP = 0.5;               // Abstand der Schützenbahn von der Feldlinie (Figurmitte)
+const ROUND_TIME = 180;              // reguläre Spielzeit einer Runde in Sekunden
+const ROUNDS = 3;                    // Runden pro Match
+const TEAM_SIZE = 5;                 // Figuren pro Team
+const LOAD = { field: 10, shooter: 5 };          // Ladezeit in der ersten Minute (Sekunden)
+const LOAD_MIN = { field: 0.5, shooter: 0.25 };  // Untergrenze in der Verlängerung
+const DOUBLE_TAP_MS = 400;           // zwei Drücke auf A in dieser Zeit = Wurf
+const PROTECT_TIME = 2;              // Orientierungszeit nach einem Rollenwechsel: so lange nicht treffbar (Sekunden)
+const START_CHARGE_MAX = 0.8;        // Ladebalken starten jede Runde zufällig zwischen 0 und 80 %
+const STEP = 1 / 60;                 // feste Schrittweite der Simulation (Sekunden)
+const TAU = Math.PI * 2;
+
+const TEAMS = ['einhorn', 'schwarz'];
+const TEAM_NAME = { einhorn: 'Einhorn', schwarz: 'Schwarz' };
+const COLORS = {
+  einhorn: ['#FF595E', '#FFCA3A', '#8AC926', '#1982C4', '#9B5DE5'],
+  schwarz: ['#000000', '#3A3A3A', '#666666', '#939393', '#C4C4C4'],
+};
+const OUTLINE = { einhorn: '#2E2557', schwarz: '#000000' };
+const KEYS = ['l', 'r', 'a'];
+const KEY_NAMES = { l: 'Links', r: 'Rechts', a: 'Aktion' };
+const KEY_SHORT = { l: 'L', r: 'R', a: 'A' };
+
+const DEFAULT_SETTINGS = { walkSpeed: 2.5, ballFactor: 1.5, turnSpeed: 150, botLevel: 'mittel' };
+// Bots: Reaktionszeit, Zielfehler (Bogenmaß), Vorhalten beim Zielen, Chance zum Ausweichen
+const BOT_LEVELS = {
+  leicht: { reaction: 0.8,  aimError: 0.28, lead: 0,   dodge: 0.45 },
+  mittel: { reaction: 0.45, aimError: 0.17, lead: 0.5, dodge: 0.8 },
+  schwer: { reaction: 0.25, aimError: 0.08, lead: 1,   dodge: 0.95 },
+};
+
+// Startpositionen der vier Feldspieler (für Einhorn; für Schwarz gespiegelt)
+const START_POS = [{ x: 2.8, y: 2.2 }, { x: 2.8, y: 6.8 }, { x: 6.2, y: 3.2 }, { x: 6.2, y: 5.8 }];
+
+// Treffermeldungen erscheinen in einem freien Streifen Hallenboden über dem Spielfeld
+const FEED_BAND = 0.8;               // zusätzliche Höhe dieses Streifens (Meter)
+const FEED_TIME = 5;                 // so lange bleibt eine Meldung sichtbar (Sekunden)
+const FEED_FADE = 0.5;               // davon die letzten … Sekunden zum Ausblenden
+
+// Sichtbarer Ausschnitt des Spielfelds (inklusive Schützenbahnen, Namen und Meldungsstreifen)
+const VIEW = { x0: -1.4, y0: -1.3 - FEED_BAND, x1: FIELD_W + 1.4, y1: HALF + 1.75 };
+
+// Schützenbahnen: Die Schützen eines Teams laufen U-förmig um das GEGNERISCHE Feld.
+// Die Enden halten Abstand zur Mittellinie, damit sich die Bahnen beider Teams nicht überlappen.
+function buildTrack(points) {
+  const segs = [];
+  let total = 0;
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = points[i], b = points[i + 1];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    segs.push({ a, b, len, start: total });
+    total += len;
+  }
+  return { points, segs, total };
+}
+const TRACKS = {
+  einhorn: buildTrack([
+    { x: HALF + FIG_R, y: -TRACK_GAP }, { x: FIELD_W + TRACK_GAP, y: -TRACK_GAP },
+    { x: FIELD_W + TRACK_GAP, y: HALF + TRACK_GAP }, { x: HALF + FIG_R, y: HALF + TRACK_GAP },
+  ]),
+  schwarz: buildTrack([
+    { x: HALF - FIG_R, y: -TRACK_GAP }, { x: -TRACK_GAP, y: -TRACK_GAP },
+    { x: -TRACK_GAP, y: HALF + TRACK_GAP }, { x: HALF - FIG_R, y: HALF + TRACK_GAP },
+  ]),
+};
+
+// Erlaubte Tasten (Positivliste). Ausgeschlossen sind u. a. Leertaste, Esc, Tab, Enter,
+// Rücktaste, Umschalt, Strg, Alt, Windows/Cmd, F-Tasten und Tottasten wie ^ und ´.
+const ALLOWED_EXTRA = ['NumpadAdd', 'NumpadSubtract', 'NumpadMultiply', 'NumpadDivide', 'NumpadDecimal',
+  'Minus', 'BracketLeft', 'BracketRight', 'Backslash', 'Semicolon', 'Quote', 'Comma', 'Period', 'Slash', 'IntlBackslash'];
+// Controller-Eingaben bekommen einen eigenen Code und laufen dann durch dieselbe Logik wie Tasten:
+//   Pad0:B3   Knopf 3 am ersten Controller
+//   Pad0:A1+  Achse 1 in Plusrichtung (Stick nach rechts bzw. unten), Pad0:A1- in Minusrichtung
+//   Pad0:H9L  Steuerkreuz, das der Controller als „Hat“-Achse meldet (U, R, D, L = oben, rechts, unten, links)
+const PAD_CODE = /^Pad[0-9]{1,2}:(B[0-9]{1,2}|A[0-9]{1,2}[+-]|H[0-9]{1,2}[URDL])$/;
+function isAllowedCode(code) {
+  return /^(Key[A-Z]|Digit[0-9]|Numpad[0-9]|Arrow(Up|Down|Left|Right))$/.test(code) || ALLOWED_EXTRA.includes(code);
+}
+function isPadCode(code) {
+  return PAD_CODE.test(code);
+}
+
+/* ===== 2. Speicher im Browser ===== */
+
+const STORAGE_KEY = 'einhornball-v1';
+let data = defaultData();
+
+function defaultData() {
+  return { players: [], settings: Object.assign({}, DEFAULT_SETTINGS), testNeeded: true };
+}
+
+function save() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+  catch (e) { /* Speichern nicht möglich (z. B. lokale Datei) – das Spiel läuft trotzdem */ }
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) data = sanitize(JSON.parse(raw));
+  } catch (e) {
+    data = defaultData();
+  }
+}
+
+// Gespeicherte Daten werden nie blind übernommen, sondern Feld für Feld geprüft.
+function sanitize(d) {
+  const out = defaultData();
+  if (!d || typeof d !== 'object') return out;
+  const s = d.settings || {};
+  out.settings.walkSpeed = numIn(s.walkSpeed, 1, 5, DEFAULT_SETTINGS.walkSpeed);
+  out.settings.ballFactor = numIn(s.ballFactor, 1, 3, DEFAULT_SETTINGS.ballFactor);
+  out.settings.turnSpeed = numIn(s.turnSpeed, 60, 360, DEFAULT_SETTINGS.turnSpeed);
+  out.settings.botLevel = BOT_LEVELS.hasOwnProperty(s.botLevel) ? s.botLevel : DEFAULT_SETTINGS.botLevel;
+  out.testNeeded = d.testNeeded !== false;
+  const usedCodes = new Set();
+  for (const p of Array.isArray(d.players) ? d.players.slice(0, 10) : []) {
+    if (!p || typeof p !== 'object') continue;
+    const name = cleanName(p.name);
+    if (!name || !TEAMS.includes(p.team)) continue;
+    if (out.players.some(q => q.name.toLowerCase() === name.toLowerCase())) continue;
+    if (out.players.filter(q => q.team === p.team).length >= TEAM_SIZE) continue;
+    const st = p.stats || {};
+    const player = {
+      name, team: p.team, touch: false, keys: null,
+      stats: { matches: Math.floor(numIn(st.matches, 0, 1e9, 0)), wins: Math.floor(numIn(st.wins, 0, 1e9, 0)), hits: Math.floor(numIn(st.hits, 0, 1e9, 0)) },
+    };
+    if (p.touch === true) {
+      // Touch ist nur für eine einzige Person möglich
+      if (out.players.length === 0) { player.touch = true; out.players.push(player); break; }
+      continue;
+    }
+    const keys = {};
+    let ok = !!p.keys;
+    for (const k of KEYS) {
+      const key = ok ? p.keys[k] : null;
+      if (!key || typeof key.code !== 'string' || usedCodes.has(key.code)) { ok = false; break; }
+      if (!isAllowedCode(key.code) && !isPadCode(key.code)) { ok = false; break; }
+      const label = typeof key.label === 'string' ? Array.from(key.label).slice(0, 16).join('') : '';
+      keys[k] = { code: key.code, label: label || key.code };
+      usedCodes.add(key.code);
+    }
+    if (!ok) continue;
+    player.keys = keys;
+    out.players.push(player);
+  }
+  return out;
+}
+
+/* ===== 3. Hilfsfunktionen ===== */
+
+const $ = sel => document.querySelector(sel);
+const $$ = sel => Array.from(document.querySelectorAll(sel));
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const opponent = team => (team === 'einhorn' ? 'schwarz' : 'einhorn');
+
+function numIn(v, lo, hi, fallback) {
+  return typeof v === 'number' && isFinite(v) ? clamp(v, lo, hi) : fallback;
+}
+
+// Namen: Steuer- und Richtungszeichen entfernen, Leerraum glätten, höchstens 12 Zeichen
+function cleanName(v) {
+  if (typeof v !== 'string') return '';
+  const s = v.replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028-\u202E\u2066-\u2069\uFEFF]/g, '')
+    .replace(/\s+/g, ' ').trim();
+  return Array.from(s).slice(0, 12).join('').trim();
+}
+
+// Element erzeugen; Text wird ausschließlich über textContent gesetzt
+function el(tag, className, text) {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function setText(node, text) {
+  if (node.textContent !== text) node.textContent = text;
+}
+
+function fmtNum(n, digits) {
+  return n.toLocaleString('de-DE', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
+// Zeitangabe m:ss
+function fmtTime(sec) {
+  sec = Math.max(0, Math.round(sec));
+  return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+}
+
+function wrapAngle(a) {
+  a %= TAU;
+  if (a > Math.PI) a -= TAU;
+  if (a <= -Math.PI) a += TAU;
+  return a;
+}
+
+function humansPerTeam() {
+  const c = { einhorn: 0, schwarz: 0 };
+  for (const p of data.players) c[p.team]++;
+  return c;
+}
+
+// Farbe eines menschlichen Spielers = Farbe seines Platzes im Team
+function playerColor(p) {
+  return COLORS[p.team][data.players.filter(q => q.team === p.team).indexOf(p)];
+}
+
+let screen = 'start';
+function showScreen(name) {
+  screen = name;
+  for (const s of ['start', 'test', 'game', 'result']) $('#screen-' + s).hidden = s !== name;
+  document.body.classList.toggle('in-game', name === 'game');
+  document.body.classList.toggle('rainbow', name === 'start' || name === 'result');
+  window.scrollTo(0, 0);
+}
+
+function blurActive() {
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+}
+
+/* ===== 4. Startbildschirm ===== */
+
+function renderStart() {
+  const tbody = $('#playerTable tbody');
+  tbody.replaceChildren();
+  for (const p of data.players) {
+    const tr = el('tr');
+
+    const tdName = el('td');
+    const who = el('div', 'who');
+    const dot = el('span', 'dot');
+    dot.style.background = playerColor(p);
+    const nameText = el('div', '', p.name);
+    nameText.append(el('span', 'team-inline', TEAM_NAME[p.team]));
+    who.append(dot, nameText);
+    tdName.append(who);
+
+    const tdTeam = el('td', 'col-team');
+    tdTeam.append(el('span', 'pill ' + p.team, TEAM_NAME[p.team]));
+
+    const tdKeys = el('td', 'keys');
+    if (p.touch) tdKeys.textContent = 'Touch';
+    else for (const k of KEYS) {
+      const kbd = el('kbd');
+      kbd.append(el('small', '', KEY_SHORT[k]), document.createTextNode(p.keys[k].label));
+      tdKeys.append(kbd);
+    }
+
+    const tdWins = el('td', 'num col-stat', p.stats.wins + ' von ' + p.stats.matches);
+    const tdHits = el('td', 'num col-stat', String(p.stats.hits));
+
+    const tdDel = el('td', 'num');
+    const del = el('button', 'btn btn-remove');
+    del.append(el('span', 'rm-text', 'Entfernen'), el('span', 'rm-icon', '✕'));
+    del.title = 'Entfernen';
+    del.setAttribute('aria-label', p.name + ' entfernen');
+    del.addEventListener('click', () => removePlayer(p));
+    tdDel.append(del);
+
+    tr.append(tdName, tdTeam, tdKeys, tdWins, tdHits, tdDel);
+    tbody.append(tr);
+  }
+  const count = data.players.length;
+  const c = humansPerTeam();
+  const touch = data.players.some(p => p.touch);
+  $('#playerTableWrap').hidden = count === 0;
+  $('#emptyHint').hidden = count > 0;
+  $('#touchHint').hidden = !touch;
+  $('#teamCounts').textContent = 'Einhorn: ' + c.einhorn + ' von 5, Schwarz: ' + c.schwarz + ' von 5';
+  $('#btnAdd').disabled = touch || count >= 2 * TEAM_SIZE;
+}
+
+function removePlayer(p) {
+  data.players = data.players.filter(q => q !== p);
+  data.testNeeded = true;
+  save();
+  renderStart();
+}
+
+// Controller-Nummern vergibt der Browser; nach dem Neuladen oder Umstecken können sie sich ändern.
+// Wer Controller nutzt, macht deshalb einmal pro Besuch den Tastentest.
+let padTestDone = false;
+
+function usesPads() {
+  return data.players.some(p => p.keys && KEYS.some(k => isPadCode(p.keys[k].code)));
+}
+
+function startClicked() {
+  const needsTest = data.players.some(p => !p.touch) && (data.testNeeded || (usesPads() && !padTestDone));
+  if (needsTest) showKeyTest();
+  else startMatch();
+}
+
+/* ===== 5. Dialoge ===== */
+
+// --- Spieler hinzufügen ---
+const capture = { active: false, slot: 'l', keys: { l: null, r: null, a: null } };
+
+function openPlayerDialog() {
+  const counts = humansPerTeam();
+  $('#inName').value = '';
+  $('#playerError').textContent = '';
+  for (const radio of $$('input[name=team]')) {
+    const full = counts[radio.value] >= TEAM_SIZE;
+    radio.disabled = full;
+    radio.checked = false;
+    radio.closest('label').classList.toggle('disabled', full);
+  }
+  const pick = counts.einhorn <= counts.schwarz ? 'einhorn' : 'schwarz';
+  const pickRadio = $('input[name=team][value=' + pick + ']');
+  if (!pickRadio.disabled) pickRadio.checked = true;
+  $('#modeChoice').hidden = data.players.length > 0;
+  $('input[name=mode][value=keys]').checked = true;
+  capture.active = false;
+  capture.slot = 'l';
+  capture.keys = { l: null, r: null, a: null };
+  updateKeyArea();
+  updatePadInfo();
+  setKeyMsg('Klicke auf „Links“ und drücke dann nacheinander deine drei Tasten. Am Controller reicht es, nacheinander drei Knöpfe zu drücken.');
+  $('#dlgPlayer').showModal();
+  $('#inName').focus();
+}
+
+function touchChosen() {
+  return data.players.length === 0 && $('input[name=mode]:checked').value === 'touch';
+}
+
+function updateKeyArea() {
+  $('#keyArea').hidden = touchChosen();
+  for (const slot of $$('.keyslot')) {
+    const k = slot.dataset.k;
+    setText(slot.querySelector('span'), capture.keys[k] ? capture.keys[k].label : '–');
+    slot.classList.toggle('active', capture.active && capture.slot === k);
+  }
+}
+
+function setKeyMsg(text, bad) {
+  const msg = $('#keyMsg');
+  msg.textContent = text;
+  msg.classList.toggle('bad', !!bad);
+}
+
+function askFor(k) {
+  return capture.active
+    ? 'Drücke jetzt die Taste oder den Controller-Knopf für ' + KEY_NAMES[k] + '.'
+    : 'Drücke jetzt den Controller-Knopf für ' + KEY_NAMES[k] + '.';
+}
+
+function startCapture(k) {
+  capture.active = true;
+  capture.slot = k;
+  updateKeyArea();
+  setKeyMsg(askFor(k));
+}
+
+function stopCapture(text) {
+  capture.active = false;
+  updateKeyArea();
+  if (text) setKeyMsg(text);
+}
+
+// Liefert einen Hinweistext, wenn die Taste nicht verwendet werden darf
+function keyProblem(e) {
+  if (e.key === 'Dead' || !isAllowedCode(e.code)) {
+    return 'Diese Taste geht nicht. Erlaubt sind Buchstaben, Ziffern, Ziffernblock, Pfeiltasten und die meisten Satzzeichen.';
+  }
+  // Mit Umschalt stünde sonst z. B. „!“ statt „1“ in der Beschriftung
+  if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return 'Bitte die Taste allein drücken, ohne Umschalt, Strg, Alt oder Cmd.';
+  return '';
+}
+
+// Liefert einen Hinweistext, wenn die Taste bzw. der Knopf schon vergeben ist
+function codeProblem(code, slot) {
+  for (const p of data.players) {
+    if (!p.keys) continue;
+    for (const k of KEYS) if (p.keys[k].code === code) return '„' + p.keys[k].label + '“ gehört schon ' + p.name + '.';
+  }
+  for (const k of KEYS) {
+    if (k !== slot && capture.keys[k] && capture.keys[k].code === code) {
+      return '„' + capture.keys[k].label + '“ hast du schon für ' + KEY_NAMES[k] + ' gewählt.';
+    }
+  }
+  return '';
+}
+
+// Beschriftung einer Taste, so wie sie auf der Tastatur steht
+function keyLabel(e) {
+  const arrows = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
+  if (arrows[e.code]) return arrows[e.code];
+  if (e.code.startsWith('Numpad')) return 'Num ' + (e.key.length === 1 ? e.key : e.code.slice(6));
+  if (e.key.length === 1) {
+    const upper = e.key.toUpperCase();
+    return upper.length === 1 ? upper : e.key;   // „ß“ würde sonst zu „SS“
+  }
+  return e.code;
+}
+
+// Eine Taste oder ein Controller-Knopf für das gerade gewählte Feld
+function assignCapture(code, label) {
+  const problem = codeProblem(code, capture.slot);
+  if (problem) { setKeyMsg(problem, true); return; }
+  capture.keys[capture.slot] = { code, label };
+  const next = KEYS.find(k => !capture.keys[k]);
+  if (next) {
+    capture.slot = next;
+    updateKeyArea();
+    setKeyMsg(askFor(next));
+  } else {
+    stopCapture('Alle drei Eingaben sind festgelegt. Zum Ändern auf ein Feld klicken.');
+  }
+}
+
+// Tastenwahl: fängt Tastendrücke ab, solange ein Feld aktiv ist
+function onCaptureKey(e) {
+  if (!capture.active) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (e.repeat) return;
+  if (e.code === 'Escape') { stopCapture('Tastenwahl abgebrochen.'); return; }
+  const problem = keyProblem(e);
+  if (problem) { setKeyMsg(problem, true); return; }
+  assignCapture(e.code, keyLabel(e));
+}
+
+// Controller-Knopf, während der Spieler-Dialog offen ist. Anders als Tasten werden Knöpfe auch
+// ohne Klick auf ein Feld angenommen (für das nächste freie Feld), denn sie stören das Eintippen
+// des Namens nicht. Liefert true, wenn der Dialog den Knopf verarbeitet hat.
+function capturePad(code) {
+  if (!$('#dlgPlayer').open) return false;
+  if (touchChosen()) return true;
+  if (!capture.active) {
+    const next = KEYS.find(k => !capture.keys[k]);
+    if (!next) return true;   // alles belegt: zum Ändern erst auf ein Feld klicken
+    capture.slot = next;
+  }
+  assignCapture(code, padLabel(code));
+  return true;
+}
+
+function savePlayer() {
+  const error = text => { $('#playerError').textContent = text; };
+  const name = cleanName($('#inName').value);
+  if (!name) return error('Bitte gib einen Namen ein.');
+  if (data.players.some(p => p.name.toLowerCase() === name.toLowerCase())) return error('Diesen Namen gibt es schon.');
+  if (/^bot\s*\d+$/i.test(name)) return error('Namen wie „Bot 1“ sind für die Bots reserviert.');
+  const teamRadio = $('input[name=team]:checked');
+  if (!teamRadio || !TEAMS.includes(teamRadio.value)) return error('Bitte wähle ein Team.');
+  const team = teamRadio.value;
+  if (humansPerTeam()[team] >= TEAM_SIZE) return error('Team ' + TEAM_NAME[team] + ' ist schon voll.');
+  const touch = touchChosen();
+  if (!touch && !KEYS.every(k => capture.keys[k])) return error('Bitte lege alle drei Tasten fest.');
+  data.players.push({
+    name, team, touch,
+    keys: touch ? null : { l: capture.keys.l, r: capture.keys.r, a: capture.keys.a },
+    stats: { matches: 0, wins: 0, hits: 0 },
+  });
+  data.testNeeded = true;
+  save();
+  renderStart();
+  $('#dlgPlayer').close();
+}
+
+// --- Einstellungen ---
+function openSettings() {
+  showSettingsValues();
+  $('#dlgSettings').showModal();
+}
+
+// Regler und Texte auf die aktuellen Werte setzen
+function showSettingsValues() {
+  const s = data.settings;
+  $('#inWalk').value = s.walkSpeed;
+  $('#inBall').value = s.ballFactor;
+  $('#inTurn').value = s.turnSpeed;
+  for (const radio of $$('input[name=bot]')) radio.checked = radio.value === s.botLevel;
+  updateSettingsText();
+}
+
+function readSettings() {
+  const s = data.settings;
+  s.walkSpeed = numIn(Number($('#inWalk').value), 1, 5, DEFAULT_SETTINGS.walkSpeed);
+  s.ballFactor = numIn(Number($('#inBall').value), 1, 3, DEFAULT_SETTINGS.ballFactor);
+  s.turnSpeed = numIn(Number($('#inTurn').value), 60, 360, DEFAULT_SETTINGS.turnSpeed);
+  const bot = $('input[name=bot]:checked');
+  s.botLevel = bot && BOT_LEVELS.hasOwnProperty(bot.value) ? bot.value : DEFAULT_SETTINGS.botLevel;
+  save();
+  updateSettingsText();
+}
+
+function updateSettingsText() {
+  const s = data.settings;
+  $('#outWalk').textContent = fmtNum(s.walkSpeed, 1) + ' m/s';
+  $('#outBall').textContent = fmtNum(s.ballFactor, 1) + '-mal so schnell wie die Figuren (' + fmtNum(s.walkSpeed * s.ballFactor, 1) + ' m/s)';
+  $('#outTurn').textContent = s.turnSpeed + ' Grad pro Sekunde';
+}
+
+/* ===== 6. Tastentest und Spielaufbau ===== */
+
+let test = null;   // { rows, map } solange der Tastentest läuft
+
+function showKeyTest() {
+  const list = $('#testList');
+  list.replaceChildren();
+  const rows = [];
+  const map = new Map();
+  for (const p of data.players) {
+    if (p.touch) continue;
+    const row = { el: el('div', 'test-row'), seen: {}, held: {}, keyEls: {} };
+    const dot = el('span', 'dot');
+    dot.style.background = playerColor(p);
+    row.el.append(dot, el('span', 'test-name', p.name));
+    for (const k of KEYS) {
+      const box = el('span', 'test-key');
+      box.append(el('small', '', KEY_SHORT[k] + ' '), document.createTextNode(p.keys[k].label));
+      row.keyEls[k] = box;
+      row.el.append(box);
+      map.set(p.keys[k].code, { row, k });
+    }
+    rows.push(row);
+    list.append(row.el);
+  }
+  test = { rows, map };
+  updateTest();
+  showScreen('test');
+}
+
+function testKey(e, down) {
+  if (!test || !test.map.has(e.code)) return;
+  e.preventDefault();
+  if (down && e.repeat) return;
+  testInput(e.code, down);
+}
+
+// Taste oder Controller-Knopf im Tastentest gedrückt bzw. losgelassen
+function testInput(code, down) {
+  const hit = test && test.map.get(code);
+  if (!hit) return;
+  hit.row.held[hit.k] = down;
+  if (down) hit.row.seen[hit.k] = true;
+  updateTest();
+}
+
+function updateTest() {
+  let held = 0;
+  let allSeen = true;
+  for (const row of test.rows) {
+    let rowDone = true;
+    for (const k of KEYS) {
+      row.keyEls[k].classList.toggle('held', !!row.held[k]);
+      row.keyEls[k].classList.toggle('seen', !!row.seen[k]);
+      if (row.held[k]) held++;
+      if (!row.seen[k]) rowDone = false;
+    }
+    row.el.classList.toggle('done', rowDone);
+    if (!rowDone) allSeen = false;
+  }
+  $('#heldCount').textContent = String(held);
+  $('#btnTestGo').disabled = !allSeen;
+}
+
+function clearTestHeld() {
+  if (!test) return;
+  for (const row of test.rows) row.held = {};
+  updateTest();
+}
+
+let match = null;  // das laufende Match
+
+function makeFigure(team, slot, player, botNumber) {
+  return {
+    team, slot, player,                       // player: Eintrag aus data.players oder null (Bot)
+    isBot: !player,
+    name: player ? player.name : 'Bot ' + botNumber,
+    color: COLORS[team][slot],
+    role: 'field',                            // 'field' = Feldspieler, 'shooter' = Schütze
+    x: 0, y: 0, angle: 0, vx: 0, vy: 0,
+    s: 0, dir: 1,                             // Position und Laufrichtung auf der Schützenbahn
+    charge: 0,                                // Ladebalken 0 … 1
+    protectedUntil: 0,
+    input: { l: false, r: false, a: false },  // gerade gehaltene Tasten (bei Bots: simuliert)
+    wantShot: false, lastTap: -1e9,
+    bot: null,
+    stats: { hits: 0, taken: 0, shots: 0, dist: 0, shooterTime: 0 },
+  };
+}
+
+function startMatch() {
+  test = null;
+  const figures = [];
+  for (const team of TEAMS) {
+    const humans = data.players.filter(p => p.team === team);
+    for (let slot = 0; slot < TEAM_SIZE; slot++) {
+      figures.push(makeFigure(team, slot, humans[slot] || null, slot - humans.length + 1));
+    }
+  }
+  const keyMap = new Map();
+  for (const f of figures) {
+    if (f.player && f.player.keys) for (const k of KEYS) keyMap.set(f.player.keys[k].code, { fig: f, k });
+  }
+  match = {
+    figures, keyMap, balls: [],
+    touchFig: figures.find(f => f.player && f.player.touch) || null,
+    round: 1, wins: { einhorn: 0, schwarz: 0 }, rounds: [],
+    time: 0, overtime: false, phase: 'countdown', countdown: 3, paused: false,
+    roundHits: { einhorn: 0, schwarz: 0 },
+  };
+  showScreen('game');
+  $('#touchPad').hidden = !match.touchFig;
+  blurActive();
+  resizeCanvas();
+  startRound();
+  startLoop();
+}
+
+// Jede Runde beginnt mit zurückgesetzten Positionen, Rollen, Bällen und Ladezeiten.
+function startRound() {
+  const m = match;
+  m.time = 0;
+  m.overtime = false;
+  m.balls = [];
+  m.roundHits = { einhorn: 0, schwarz: 0 };
+  clearFeed();
+  for (const team of TEAMS) {
+    // Startschütze: wird für jede Runde und jedes Team neu ausgelost
+    const starter = Math.floor(Math.random() * TEAM_SIZE);
+    let n = 0;
+    for (const f of m.figures.filter(q => q.team === team)) {
+      f.charge = Math.random() * START_CHARGE_MAX;   // Ladebalken zufällig vorgefüllt
+      f.protectedUntil = 0;
+      f.wantShot = false;
+      f.lastTap = -1e9;
+      f.vx = f.vy = 0;
+      if (f.slot === starter) {
+        setShooter(f, TRACKS[team].total / 2);
+      } else {
+        const p = START_POS[n++];
+        f.role = 'field';
+        f.x = team === 'einhorn' ? p.x : FIELD_W - p.x;
+        f.y = p.y;
+        f.angle = team === 'einhorn' ? 0 : Math.PI;
+      }
+      if (f.isBot) { f.input = { l: false, r: false, a: false }; resetBot(f); }
+    }
+  }
+  m.phase = 'countdown';
+  m.countdown = 3;
+}
+
+/* ===== 7. Spiel: Eingabe (Tastatur, Touch, Pause) ===== */
+// Controller-Knöpfe kommen über Abschnitt 8 ebenfalls bei pressKey an.
+
+function onKeyDown(e) {
+  if (screen === 'test') { testKey(e, true); return; }
+  if (screen !== 'game' || !match) return;
+  if (e.code === 'Space' || e.code === 'Escape') {
+    e.preventDefault();
+    if (!e.repeat) { if (e.code === 'Space') togglePause(); else pauseGame(); }
+    return;
+  }
+  const bind = match.keyMap.get(e.code);
+  if (!bind) return;
+  e.preventDefault();
+  // Die automatische Wiederholung zählt nicht als Druck. Sie zeigt aber, dass die Taste noch
+  // gehalten wird – etwa nach einer Pause, in der alle Eingaben gelöscht wurden.
+  if (e.repeat) bind.fig.input[bind.k] = true;
+  else pressKey(bind.fig, bind.k);
+}
+
+function onKeyUp(e) {
+  if (screen === 'test') { testKey(e, false); return; }
+  if (screen !== 'game' || !match) return;
+  if (e.code === 'Space') { e.preventDefault(); return; }
+  const bind = match.keyMap.get(e.code);
+  if (!bind) return;
+  e.preventDefault();
+  bind.fig.input[bind.k] = false;
+}
+
+// Ein echter Tastendruck (Tastatur, Controller oder Touch) eines Menschen
+function pressKey(f, k) {
+  if (f.input[k]) return;
+  f.input[k] = true;
+  if (k !== 'a') return;
+  // Schützen wählen bei jedem Losgehen eine zufällige Richtung
+  if (f.role === 'shooter') f.dir = Math.random() < 0.5 ? -1 : 1;
+  // Zwei Drücke kurz hintereinander = Wurf (falls der Balken voll ist)
+  const now = performance.now();
+  if (now - f.lastTap <= DOUBLE_TAP_MS) {
+    f.lastTap = -1e9;
+    if (match.phase === 'play' && !match.paused) f.wantShot = true;
+  } else {
+    f.lastTap = now;
+  }
+}
+
+function releaseAllInputs() {
+  if (match) for (const f of match.figures) if (!f.isBot) f.input = { l: false, r: false, a: false };
+  for (const btn of $$('.tp-btn')) { btn.pointers.clear(); btn.classList.remove('down'); }
+}
+
+function setupTouchPad() {
+  for (const btn of $$('.tp-btn')) {
+    const k = btn.dataset.k;
+    btn.pointers = new Set();   // mehrere Finger gleichzeitig möglich
+    btn.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      try { btn.setPointerCapture(e.pointerId); } catch (err) { /* nicht überall verfügbar */ }
+      btn.pointers.add(e.pointerId);
+      btn.classList.add('down');
+      if (match && match.touchFig && btn.pointers.size === 1) pressKey(match.touchFig, k);
+    });
+    const up = e => {
+      if (!btn.pointers.delete(e.pointerId) || btn.pointers.size > 0) return;
+      btn.classList.remove('down');
+      if (match && match.touchFig) match.touchFig.input[k] = false;
+    };
+    btn.addEventListener('pointerup', up);
+    btn.addEventListener('pointercancel', up);
+    btn.addEventListener('lostpointercapture', up);
+    btn.addEventListener('contextmenu', e => e.preventDefault());
+  }
+}
+
+function pauseGame(text) {
+  const m = match;
+  if (!m || m.paused || (m.phase !== 'play' && m.phase !== 'countdown')) return;
+  m.paused = true;
+  releaseAllInputs();
+  showOverlay('pause', 'Pause', text || 'Weiter mit der Leertaste' + (pads.info.size ? ', Start am Controller' : '') + ' oder dem Knopf.');
+}
+
+function resumeGame() {
+  const m = match;
+  if (!m || !m.paused) return;
+  m.paused = false;
+  m.phase = 'countdown';   // nach jeder Pause ein kurzer Countdown
+  m.countdown = 3;
+  blurActive();
+}
+
+function togglePause() {
+  if (match && match.paused) resumeGame();
+  else pauseGame();
+}
+
+function onFocusLost() {
+  if (screen === 'game' && match) { releaseAllInputs(); pauseGame(); }
+  if (screen === 'test') clearTestHeld();
+}
+
+function abortMatch() {
+  stopLoop();
+  match = null;
+  releaseAllInputs();
+  clearFeed();
+  $('#overlay').hidden = true;
+  renderStart();
+  showScreen('start');
+}
+
+function showOverlay(kind, title, text) {
+  $('#overlay').hidden = false;
+  $('#overlay').classList.toggle('dim', kind !== 'countdown');
+  $('#ovTitle').classList.toggle('count', kind === 'countdown');
+  setText($('#ovTitle'), title);
+  setText($('#ovText'), text);
+  $('#ovResume').hidden = kind !== 'pause';
+  $('#ovAbort').hidden = kind !== 'pause';
+  $('#ovNext').hidden = kind !== 'roundEnd';
+  $('#overlay').querySelector('.actions').hidden = kind === 'countdown';
+}
+
+function hideOverlay() {
+  $('#overlay').hidden = true;
+  blurActive();
+}
+
+/* ===== 8. Controller (Gamepad-API) ===== */
+// Der Browser meldet Controller nicht über Ereignisse pro Knopf, deshalb werden sie in jedem
+// Bild abgefragt. Aus den Änderungen werden „Drücken“ und „Loslassen“, genau wie bei Tasten.
+// Einen Controller zeigt der Browser erst, nachdem auf ihm ein Knopf gedrückt wurde.
+
+// Namen der Knöpfe bei Controllern mit Standardbelegung (gleiche Position, andere Aufschrift)
+const PAD_NAMES = {
+  xbox:     ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'L3', 'R3', '↑', '↓', '←', '→', 'Home'],
+  ps:       ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Share', 'Options', 'L3', 'R3', '↑', '↓', '←', '→', 'PS'],
+  nintendo: ['B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', '−', '+', 'L3', 'R3', '↑', '↓', '←', '→', 'Home'],
+};
+const PAD_START = 9;          // Start-Knopf bei Standardbelegung
+const PAD_ON = 0.5;           // Stick gilt ab halbem Ausschlag als gedrückt …
+const PAD_OFF = 0.35;         // … und erst darunter wieder als losgelassen (kein Flattern)
+
+const pads = {
+  held: new Set(),            // gerade gedrückte Controller-Codes
+  info: new Map(),            // Controller-Nummer → { id, standard, names, rest, hat }
+  raf: 0,
+};
+
+function padNames(id) {
+  if (/054c|sony|playstation|dualshock|dualsense/i.test(id)) return PAD_NAMES.ps;
+  if (/057e|nintendo/i.test(id)) return PAD_NAMES.nintendo;
+  return PAD_NAMES.xbox;
+}
+
+function getPads() {
+  try { return navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(gp => gp && gp.connected) : []; }
+  catch (e) { return []; }   // z. B. von einer Sicherheitsregel gesperrt
+}
+
+function padInfo(gp) {
+  let info = pads.info.get(gp.index);
+  if (!info || info.id !== gp.id) {
+    const standard = gp.mapping === 'standard';
+    info = {
+      id: gp.id, standard, names: padNames(gp.id), hat: [],
+      // Ohne Standardbelegung melden manche Controller Schultertasten als Achse, die in Ruhe
+      // bei -1 oder 1 steht. Solche Achsen zählen nur in die Gegenrichtung.
+      rest: gp.axes.map(v => (!standard && Math.abs(v) > 0.9 && Math.abs(v) <= 1.05 ? Math.sign(v) : 0)),
+    };
+    pads.info.set(gp.index, info);
+  }
+  return info;
+}
+
+// Steuerkreuz als „Hat“-Achse: -1 = oben, dann im Uhrzeigersinn in Schritten von 2/7 bis 1 = oben links.
+// Werte außerhalb davon bedeuten „nicht gedrückt“.
+function hatDirections(v) {
+  if (Math.abs(v) > 1.05) return '';
+  return ['U', 'UR', 'R', 'DR', 'D', 'DL', 'L', 'UL'][Math.round((v + 1) * 3.5)] || '';
+}
+
+// Liest alle Controller und liefert die Menge der gerade gedrückten Codes
+function readPads(list) {
+  const now = new Set();
+  const press = (code, amount) => { if (amount > (pads.held.has(code) ? PAD_OFF : PAD_ON)) now.add(code); };
+  for (const gp of list) {
+    const info = padInfo(gp);
+    const pre = 'Pad' + gp.index + ':';
+    gp.buttons.forEach((b, i) => { if (b.pressed) now.add(pre + 'B' + i); });
+    gp.axes.forEach((v, i) => {
+      if (!info.standard && Math.abs(v) > 1.05) info.hat[i] = true;
+      if (info.hat[i]) {
+        for (const d of hatDirections(v)) now.add(pre + 'H' + i + d);
+      } else if (info.rest[i]) {
+        const r = info.rest[i];
+        press(pre + 'A' + i + (r < 0 ? '+' : '-'), (v - r) * -r / 2);
+      } else {
+        press(pre + 'A' + i + '+', v);
+        press(pre + 'A' + i + '-', -v);
+      }
+    });
+  }
+  return now;
+}
+
+// Beschriftung eines Controller-Codes, z. B. „🎮1 A“ oder „🎮2 L-Stick ←“
+function padLabel(code) {
+  const m = /^Pad(\d+):([BAH])(\d+)(.*)$/.exec(code);
+  if (!m) return code;
+  const n = Number(m[1]), i = Number(m[3]), extra = m[4];
+  const info = pads.info.get(n);
+  const standard = !!(info && info.standard);
+  let name;
+  if (m[2] === 'B') {
+    name = standard && info.names[i] ? info.names[i] : 'Knopf ' + (i + 1);
+  } else if (m[2] === 'H') {
+    name = { U: '↑', R: '→', D: '↓', L: '←' }[extra];
+  } else if (info && info.rest[i]) {
+    name = 'Achse ' + (i + 1);   // Schultertaste, die als Achse gemeldet wird: nur eine Richtung
+  } else {
+    const arrow = i % 2 === 0 ? (extra === '-' ? '←' : '→') : (extra === '-' ? '↑' : '↓');
+    name = standard && i < 4 ? (i < 2 ? 'L-Stick ' : 'R-Stick ') + arrow : 'Achse ' + (i + 1) + ' ' + arrow;
+  }
+  return '🎮' + (n + 1) + ' ' + name;
+}
+
+function isPadStart(code) {
+  const m = /^Pad(\d+):B(\d+)$/.exec(code);
+  const info = m && pads.info.get(Number(m[1]));
+  return !!(info && info.standard && Number(m[2]) === PAD_START);
+}
+
+// Vergleicht mit dem letzten Bild und meldet neu gedrückte, gehaltene und losgelassene Eingaben.
+// Liefert die Zahl der verbundenen Controller.
+function pollPads() {
+  const list = getPads();
+  const now = readPads(list);
+  const before = pads.held;
+  pads.held = now;
+  for (const code of now) {
+    if (before.has(code)) padHeld(code);
+    else padDown(code);
+  }
+  for (const code of before) if (!now.has(code)) padUp(code);
+  return list.length;
+}
+
+// Gehaltene Knöpfe bleiben gehalten – auch nach einer Pause, in der alle Eingaben gelöscht wurden.
+// Als neuer Druck (für den Doppeldruck) zählen sie aber nicht.
+function padHeld(code) {
+  const bind = screen === 'game' && match && match.keyMap.get(code);
+  if (bind) bind.fig.input[bind.k] = true;
+}
+
+function padDown(code) {
+  if (capturePad(code)) return;
+  if (screen === 'test') { testInput(code, true); return; }
+  if (screen !== 'game' || !match) return;
+  const bind = match.keyMap.get(code);
+  if (bind) pressKey(bind.fig, bind.k);
+  else if (isPadStart(code)) {
+    // Start (wenn nicht belegt): Pause und weiter, nach einer Runde: nächste Runde
+    if (match.phase === 'roundEnd') nextRound();
+    else togglePause();
+  }
+}
+
+function padUp(code) {
+  if (screen === 'test') { testInput(code, false); return; }
+  const bind = screen === 'game' && match && match.keyMap.get(code);
+  if (bind) bind.fig.input[bind.k] = false;
+}
+
+// Eigene Abfrageschleife: läuft nur, solange mindestens ein Controller verbunden ist
+function padLoop() {
+  pads.raf = pollPads() > 0 ? requestAnimationFrame(padLoop) : 0;
+}
+
+function startPadLoop() {
+  if (!pads.raf) pads.raf = requestAnimationFrame(padLoop);
+}
+
+function onPadConnected() {
+  startPadLoop();
+  updatePadInfo();
+}
+
+function onPadDisconnected(e) {
+  if (e.gamepad) pads.info.delete(e.gamepad.index);
+  updatePadInfo();
+  if (screen === 'game') pauseGame('Ein Controller wurde getrennt. Schließt ihn wieder an und drückt einen Knopf darauf – dann geht es mit der Leertaste oder dem Knopf weiter.');
+}
+
+// Hinweis im Spieler-Dialog, welche Controller der Browser gerade kennt
+function updatePadInfo() {
+  const list = getPads().map(gp => '🎮' + (gp.index + 1));
+  setText($('#padInfo'), list.length
+    ? 'Erkannte Controller: ' + list.join(', ')
+    : 'Noch kein Controller erkannt. Schließe einen an und drücke einen Knopf darauf.');
+}
+
+/* ===== 9. Spiel: Simulation ===== */
+
+let rafId = 0, lastFrame = 0, acc = 0;
+
+function startLoop() {
+  cancelAnimationFrame(rafId);
+  lastFrame = performance.now();
+  acc = 0;
+  rafId = requestAnimationFrame(frame);
+}
+
+function stopLoop() {
+  cancelAnimationFrame(rafId);
+  rafId = 0;
+}
+
+function frame(t) {
+  rafId = requestAnimationFrame(frame);
+  if (!match) return;
+  const dt = Math.min(0.1, Math.max(0, (t - lastFrame) / 1000));
+  acc += dt;
+  lastFrame = t;
+  while (acc >= STEP) { update(STEP); acc -= STEP; }
+  if (!match.paused) updateFeed(dt);
+  render();
+  updateHud();
+}
+
+function update(dt) {
+  const m = match;
+  if (!m || m.paused || m.phase === 'roundEnd' || m.phase === 'over') return;
+  if (m.phase === 'countdown') {
+    m.countdown -= dt;
+    if (m.countdown <= 0) m.phase = 'play';
+    return;
+  }
+  m.time += dt;
+  for (const f of m.figures) if (f.isBot) botThink(f, dt);
+  for (const f of m.figures) moveFigure(f, dt);
+  for (const f of m.figures) chargeAndShoot(f, dt);
+  moveBalls(dt);
+  if (m.phase === 'play') checkTime();
+}
+
+// --- Geometrie ---
+function pointOnTrack(track, s) {
+  s = clamp(s, 0, track.total);
+  for (const seg of track.segs) {
+    if (s <= seg.start + seg.len) {
+      const t = (s - seg.start) / seg.len;
+      return { x: seg.a.x + (seg.b.x - seg.a.x) * t, y: seg.a.y + (seg.b.y - seg.a.y) * t };
+    }
+  }
+  const last = track.points[track.points.length - 1];
+  return { x: last.x, y: last.y };
+}
+
+function halfBounds(team) {
+  const x0 = team === 'einhorn' ? 0 : HALF;
+  return { x0: x0 + FIG_R, x1: x0 + HALF - FIG_R, y0: FIG_R, y1: HALF - FIG_R };
+}
+
+function insideHalf(team, x, y) {
+  const b = halfBounds(team);
+  return x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
+}
+
+function fieldCenter(team) {
+  return { x: team === 'einhorn' ? HALF / 2 : HALF * 1.5, y: HALF / 2 };
+}
+
+// Überlappt eine Figur an (x, y) eine andere Figur? (extra = zusätzlicher Mindestabstand)
+function overlapsAny(x, y, self, extra) {
+  const min = 2 * FIG_R + (extra || 0) - 0.001;
+  for (const o of match.figures) {
+    if (o !== self && Math.hypot(x - o.x, y - o.y) < min) return true;
+  }
+  return false;
+}
+
+function countRole(team, role) {
+  let n = 0;
+  for (const f of match.figures) if (f.team === team && f.role === role) n++;
+  return n;
+}
+
+// --- Rollenwechsel ---
+function setShooter(f, s) {
+  const p = pointOnTrack(TRACKS[f.team], s);
+  const c = fieldCenter(opponent(f.team));
+  f.role = 'shooter';
+  f.s = s;
+  f.x = p.x;
+  f.y = p.y;
+  f.dir = Math.random() < 0.5 ? -1 : 1;
+  f.angle = Math.atan2(c.y - p.y, c.x - p.x);
+}
+
+// Neuer Schütze: freier Platz möglichst nah an der Mitte der hinteren Linie
+function placeShooter(f) {
+  const track = TRACKS[f.team];
+  for (let i = 0; i < 240; i++) {
+    const s = track.total / 2 + Math.ceil(i / 2) * 0.25 * (i % 2 ? 1 : -1);
+    if (s < 0 || s > track.total) continue;
+    const p = pointOnTrack(track, s);
+    if (!overlapsAny(p.x, p.y, f, 0.05)) { setShooter(f, s); return; }
+  }
+  setShooter(f, track.total / 2);
+}
+
+// Zurück ins Feld: freier Platz möglichst nah an der Mitte der eigenen Hälfte.
+// Liefert false, falls kein Platz frei ist (dann bleibt die Figur Schütze).
+function placeFieldPlayer(f) {
+  const c = fieldCenter(f.team);
+  const opp = fieldCenter(opponent(f.team));
+  for (let ring = 0; ring < 12; ring++) {
+    const steps = ring === 0 ? 1 : ring * 8;
+    for (let i = 0; i < steps; i++) {
+      const a = (i / steps) * TAU;
+      const x = c.x + Math.cos(a) * ring * 0.45;
+      const y = c.y + Math.sin(a) * ring * 0.45;
+      if (insideHalf(f.team, x, y) && !overlapsAny(x, y, f, 0.05)) {
+        f.role = 'field';
+        f.x = x;
+        f.y = y;
+        f.angle = Math.atan2(opp.y - y, opp.x - x);
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+// --- Bewegung ---
+function moveFigure(f, dt) {
+  const s = data.settings;
+  const turn = s.turnSpeed * Math.PI / 180 * dt;
+  if (f.input.l) f.angle -= turn;
+  if (f.input.r) f.angle += turn;
+  f.angle = wrapAngle(f.angle);
+  if (f.role === 'shooter') f.stats.shooterTime += dt;
+
+  const ox = f.x, oy = f.y;
+  if (f.input.a) {
+    const step = s.walkSpeed * dt;
+    if (f.role === 'field') moveFieldPlayer(f, step);
+    else moveShooter(f, step);
+  }
+  const moved = Math.hypot(f.x - ox, f.y - oy);
+  f.stats.dist += moved;
+  f.vx = (f.x - ox) / dt;
+  f.vy = (f.y - oy) / dt;
+}
+
+// Feldspieler laufen in Blickrichtung und gleiten an Rand und anderen Figuren entlang
+function moveFieldPlayer(f, step) {
+  const b = halfBounds(f.team);
+  let x = clamp(f.x + Math.cos(f.angle) * step, b.x0, b.x1);
+  let y = clamp(f.y + Math.sin(f.angle) * step, b.y0, b.y1);
+  for (let i = 0; i < 3; i++) {
+    for (const o of match.figures) {
+      if (o === f) continue;
+      const dx = x - o.x, dy = y - o.y, dist = Math.hypot(dx, dy);
+      if (dist < 2 * FIG_R && dist > 1e-6) {
+        x = o.x + dx / dist * (2 * FIG_R + 0.0005);
+        y = o.y + dy / dist * (2 * FIG_R + 0.0005);
+      }
+    }
+    x = clamp(x, b.x0, b.x1);
+    y = clamp(y, b.y0, b.y1);
+  }
+  if (overlapsAny(x, y, f)) return;   // eingeklemmt: stehen bleiben
+  f.x = x;
+  f.y = y;
+}
+
+// Schützen laufen auf ihrer Bahn und kehren am Ende oder an anderen Figuren um
+function moveShooter(f, step) {
+  const track = TRACKS[f.team];
+  let s = f.s + f.dir * step;
+  if (s <= 0 || s >= track.total) {
+    s = clamp(s, 0, track.total);
+    f.dir = -f.dir;
+  }
+  const p = pointOnTrack(track, s);
+  if (overlapsAny(p.x, p.y, f)) { f.dir = -f.dir; return; }
+  f.s = s;
+  f.x = p.x;
+  f.y = p.y;
+}
+
+// --- Laden und Werfen ---
+function loadTime(role) {
+  const halvings = Math.floor(match.time / 60);   // nach jeder Minute doppelt so schnell
+  return Math.max(LOAD_MIN[role], LOAD[role] / Math.pow(2, halvings));
+}
+
+function chargeAndShoot(f, dt) {
+  f.charge = Math.min(1, f.charge + dt / loadTime(f.role));
+  if (!f.wantShot) return;
+  f.wantShot = false;
+  if (f.charge >= 1) shoot(f);   // bei nicht vollem Balken passiert nichts
+}
+
+function shoot(f) {
+  const s = data.settings;
+  const speed = s.walkSpeed * s.ballFactor;
+  const ahead = FIG_R + BALL_R + 0.05;   // Ball startet direkt vor der Spitze
+  const cos = Math.cos(f.angle), sin = Math.sin(f.angle);
+  f.charge = 0;
+  f.stats.shots++;
+  match.balls.push({
+    x: f.x + cos * ahead, y: f.y + sin * ahead,
+    vx: cos * speed, vy: sin * speed, travelled: 0,
+    owner: f, team: f.team,
+    role: f.role,          // maßgeblich ist die Rolle beim Abwurf
+    dead: false,
+  });
+}
+
+// --- Bälle und Treffer ---
+function moveBalls(dt) {
+  const m = match;
+  for (const b of m.balls) {
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    b.travelled += Math.hypot(b.vx, b.vy) * dt;
+    if (b.travelled >= HALF) b.dead = true;   // Schusslänge erreicht
+  }
+  // Zwei fliegende Bälle, die sich berühren, verschwinden beide
+  for (let i = 0; i < m.balls.length; i++) {
+    for (let j = i + 1; j < m.balls.length; j++) {
+      const a = m.balls[i], b = m.balls[j];
+      if (!a.dead && !b.dead && Math.hypot(a.x - b.x, a.y - b.y) < 2 * BALL_R) a.dead = b.dead = true;
+    }
+  }
+  // Ball trifft Figur: Der Ball verschwindet immer, zählt aber nur gegen gegnerische Feldspieler
+  let validHit = false;
+  for (const b of m.balls) {
+    if (b.dead) continue;
+    for (const f of m.figures) {
+      if (Math.hypot(b.x - f.x, b.y - f.y) < BALL_R + FIG_R) {
+        b.dead = true;
+        if (resolveHit(b, f)) validHit = true;
+        break;
+      }
+    }
+    if (m.phase !== 'play') break;   // Runde ist durch diesen Treffer beendet
+  }
+  m.balls = m.balls.filter(b => !b.dead);
+  // Verlängerung: Ein gültiger Treffer entscheidet. Treffen beide Teams im selben Moment,
+  // zählt die Zahl der Feldspieler; bei Gleichstand geht es weiter.
+  if (m.phase === 'play' && m.overtime && validHit) {
+    const e = countRole('einhorn', 'field'), s = countRole('schwarz', 'field');
+    if (e !== s) endRound(e > s ? 'einhorn' : 'schwarz', 'overtime');
+  }
+}
+
+// Liefert true bei einem gültigen Treffer
+function resolveHit(b, f) {
+  const m = match;
+  if (f.team === b.team || f.role === 'shooter' || m.time < f.protectedUntil) return false;
+  const thrower = b.owner;
+  thrower.stats.hits++;
+  f.stats.taken++;
+  m.roundHits[b.team]++;
+  // Der Getroffene wird Schütze
+  placeShooter(f);
+  f.charge = 0;
+  f.protectedUntil = m.time + PROTECT_TIME;
+  if (f.isBot) resetBot(f);
+  // Ein treffender Schütze darf zurück ins Feld, solange sein Team noch einen Schützen behält
+  let back = false;
+  if (b.role === 'shooter' && thrower.role === 'shooter' && countRole(thrower.team, 'shooter') >= 2) {
+    back = placeFieldPlayer(thrower);
+    if (back) {
+      thrower.charge = 0;
+      thrower.protectedUntil = m.time + PROTECT_TIME;
+      if (thrower.isBot) resetBot(thrower);
+    }
+  }
+  if (!thrower.isBot || !f.isBot) addFeed(thrower, f, back);
+  if (countRole(f.team, 'field') === 0) endRound(b.team, 'all');
+  return true;
+}
+
+function checkTime() {
+  const m = match;
+  if (m.overtime || m.time < ROUND_TIME) return;
+  const e = countRole('einhorn', 'field'), s = countRole('schwarz', 'field');
+  if (e !== s) endRound(e > s ? 'einhorn' : 'schwarz', 'time');
+  else m.overtime = true;
+}
+
+/* ===== 10. Bots ===== */
+// Bots „drücken“ dieselben Tasten wie Menschen (drehen, laufen, werfen) und
+// entscheiden nur in Abständen ihrer Reaktionszeit neu.
+
+function resetBot(f) {
+  f.bot = { timer: Math.random() * 0.5, aim: f.angle, walk: false, walkUntil: 0, shoot: false, target: null, dodging: false };
+}
+
+function botThink(f, dt) {
+  const b = f.bot;
+  const lvl = BOT_LEVELS[data.settings.botLevel];
+  b.timer -= dt;
+  if (b.timer <= 0) {
+    b.timer = lvl.reaction * (0.75 + Math.random() * 0.5);
+    if (f.role === 'field') botDecideField(f, lvl);
+    else botDecideShooter(f, lvl);
+  }
+  // Drehen in Richtung des Wunschwinkels
+  const turnStep = data.settings.turnSpeed * Math.PI / 180 * STEP;
+  const deadband = Math.max(0.03, turnStep * 0.6);
+  const diff = wrapAngle(b.aim - f.angle);
+  f.input.l = diff < -deadband;
+  f.input.r = diff > deadband;
+  // Laufen
+  let walk = b.walk;
+  if (f.role === 'field') {
+    if (b.target && Math.hypot(b.target.x - f.x, b.target.y - f.y) < 0.3) walk = b.walk = false;
+    // Beim Ausweichen schon loslaufen, wenn die Richtung ungefähr stimmt
+    walk = walk && Math.abs(diff) < (b.dodging ? 1.2 : 0.6);
+  } else if (match.time > b.walkUntil) {
+    walk = b.walk = false;
+  }
+  if (walk && !f.input.a && f.role === 'shooter') f.dir = Math.random() < 0.5 ? -1 : 1;
+  f.input.a = walk;
+  // Werfen, sobald geladen und ausgerichtet
+  if (b.shoot && f.charge >= 1 && Math.abs(diff) < Math.max(0.05, turnStep)) {
+    f.wantShot = true;
+    b.shoot = false;
+    b.timer = Math.min(b.timer, lvl.reaction);
+  }
+}
+
+function botDecideField(f, lvl) {
+  const b = f.bot;
+  const escape = findThreat(f);
+  b.dodging = false;
+  if (escape !== null && Math.random() < lvl.dodge) {
+    b.aim = escape; b.walk = true; b.target = null; b.shoot = false; b.dodging = true;
+    return;
+  }
+  if (f.charge > 0.75) {
+    const t = findTarget(f);
+    if (t) { b.aim = aimAt(f, t, lvl); b.walk = false; b.target = null; b.shoot = true; return; }
+  }
+  b.shoot = false;
+  if (!b.target || Math.random() < 0.15) b.target = pickSpot(f);
+  if (Math.hypot(b.target.x - f.x, b.target.y - f.y) < 0.5) {
+    const c = fieldCenter(opponent(f.team));
+    b.aim = Math.atan2(c.y - f.y, c.x - f.x);
+    b.walk = false;
+  } else {
+    b.aim = Math.atan2(b.target.y - f.y, b.target.x - f.x);
+    b.walk = true;
+  }
+}
+
+function botDecideShooter(f, lvl) {
+  const b = f.bot;
+  b.target = null;
+  if (f.charge > 0.7) {
+    const t = findTarget(f);
+    if (t) { b.aim = aimAt(f, t, lvl); b.shoot = true; b.walk = false; return; }
+  }
+  b.shoot = false;
+  const c = fieldCenter(opponent(f.team));
+  b.aim = Math.atan2(c.y - f.y, c.x - f.x);
+  // Ab und zu ein Stück laufen – die Richtung ist zufällig, wie bei Menschen
+  if (!b.walk && Math.random() < (f.charge > 0.7 ? 0.6 : 0.25)) {
+    b.walk = true;
+    b.walkUntil = match.time + 0.5 + Math.random() * 1.5;
+  }
+}
+
+// Zufälliger Zielpunkt in der eigenen Hälfte, mit Abstand zu den gegnerischen Schützen am Rand;
+// geladen eher nah an der Mittellinie
+function pickSpot(f) {
+  const share = f.charge > 0.5 ? 0.5 + Math.random() * 0.4 : 0.3 + Math.random() * 0.45;
+  const x = f.team === 'einhorn' ? share * HALF : FIELD_W - share * HALF;
+  const y = 2 + Math.random() * (HALF - 4);
+  return { x, y };
+}
+
+// Nächster gegnerischer Feldspieler in Reichweite, ohne eigene Leute in der Wurfbahn
+function findTarget(f) {
+  let best = null, bestDist = Infinity;
+  for (const o of match.figures) {
+    if (o.team === f.team || o.role !== 'field' || o.protectedUntil > match.time) continue;
+    const d = Math.hypot(o.x - f.x, o.y - f.y);
+    if (d > HALF + 0.6 || d >= bestDist) continue;
+    if (friendInLine(f, Math.atan2(o.y - f.y, o.x - f.x), d)) continue;
+    best = o;
+    bestDist = d;
+  }
+  return best;
+}
+
+function friendInLine(f, angle, dist) {
+  const ux = Math.cos(angle), uy = Math.sin(angle);
+  for (const o of match.figures) {
+    if (o === f || o.team !== f.team) continue;
+    const rx = o.x - f.x, ry = o.y - f.y;
+    const along = rx * ux + ry * uy;
+    if (along > 0 && along < dist && Math.abs(rx * uy - ry * ux) < 2 * FIG_R + 0.05) return true;
+  }
+  return false;
+}
+
+// Zielen mit Vorhalten und etwas Ungenauigkeit
+function aimAt(f, t, lvl) {
+  const speed = data.settings.walkSpeed * data.settings.ballFactor;
+  const flight = Math.hypot(t.x - f.x, t.y - f.y) / speed * lvl.lead;
+  const px = t.x + t.vx * flight, py = t.y + t.vy * flight;
+  return Math.atan2(py - f.y, px - f.x) + (Math.random() * 2 - 1) * lvl.aimError;
+}
+
+// Fliegt ein gegnerischer Ball auf den Bot zu? Dann Fluchtwinkel quer zur Flugbahn, sonst null.
+function findThreat(f) {
+  const s = data.settings;
+  const turnRate = s.turnSpeed * Math.PI / 180;
+  const need = 2 * FIG_R + 0.3;            // so weit muss der Bot aus der Flugbahn
+  let best = null, bestTime = Infinity;
+  for (const b of match.balls) {
+    if (b.team === f.team) continue;
+    const speed = Math.hypot(b.vx, b.vy);
+    const ux = b.vx / speed, uy = b.vy / speed;
+    const rx = f.x - b.x, ry = f.y - b.y;
+    const along = rx * ux + ry * uy;
+    if (along < 0 || along > HALF - b.travelled + 2 * FIG_R) continue;
+    const px = rx - ux * along, py = ry - uy * along;
+    const perp = Math.hypot(px, py);
+    if (perp > need || along / speed >= bestTime) continue;
+    bestTime = along / speed;
+    // Zwei Fluchtrichtungen quer zur Flugbahn; gewählt wird die schneller erreichbare
+    const nx = perp > 0.05 ? px / perp : -uy, ny = perp > 0.05 ? py / perp : ux;
+    let pick = null;
+    for (const sign of [1, -1]) {
+      const ex = nx * sign, ey = ny * sign;
+      if (!insideHalf(f.team, f.x + ex * 1.2, f.y + ey * 1.2)) continue;
+      const angle = Math.atan2(ey, ex);
+      const way = sign === 1 ? need - perp : need + perp;
+      const time = Math.abs(wrapAngle(angle - f.angle)) / turnRate + way / s.walkSpeed;
+      if (!pick || time < pick.time) pick = { angle, time };
+    }
+    best = pick ? pick.angle : Math.atan2(ny, nx);
+  }
+  return best;
+}
+
+/* ===== 11. Zeichnen und Treffermeldungen ===== */
+
+const canvas = $('#canvas');
+const ctx = canvas.getContext('2d');
+const view = { scale: 1, dpr: 1, feedMax: 3 };
+const CANVAS_FONT = 'ui-rounded, "SF Pro Rounded", Nunito, Quicksand, "Varela Round", "Arial Rounded MT Bold", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+
+function resizeCanvas() {
+  if (screen !== 'game') return;
+  const stage = $('#stage');
+  const vw = VIEW.x1 - VIEW.x0, vh = VIEW.y1 - VIEW.y0;
+  const scale = Math.max(1, Math.min(stage.clientWidth / vw, stage.clientHeight / vh));
+  const cssW = Math.floor(vw * scale), cssH = Math.floor(vh * scale);
+  view.dpr = window.devicePixelRatio || 1;
+  canvas.style.width = cssW + 'px';
+  canvas.style.height = cssH + 'px';
+  canvas.width = Math.round(cssW * view.dpr);
+  canvas.height = Math.round(cssH * view.dpr);
+  view.scale = scale * view.dpr;
+  // Meldungsstreifen: reicht bis knapp über die obere Schützenbahn. Die Schrift wird so gewählt,
+  // dass möglichst drei Meldungen hineinpassen; auf kleinen Bildschirmen passen weniger.
+  // Eine Meldung braucht 1,25 Zeilenhöhe + 3 px Rand, dazu 2 px Abstand (siehe .feed im Stil).
+  const band = Math.floor((-TRACK_GAP - FIG_R - 0.05 - VIEW.y0) * scale);
+  const font = clamp(Math.floor((band / 3 - 5) / 1.25), 12, 18);
+  const feedEl = $('#feed');
+  feedEl.style.height = band + 'px';
+  feedEl.style.fontSize = font + 'px';
+  view.feedMax = clamp(Math.floor(band / (font * 1.25 + 5)), 1, 3);
+  trimFeed();
+}
+
+// Zeichnen in Metern bzw. in Bildschirmpunkten
+function worldSpace() { ctx.setTransform(view.scale, 0, 0, view.scale, -VIEW.x0 * view.scale, -VIEW.y0 * view.scale); }
+function screenSpace() { ctx.setTransform(1, 0, 0, 1, 0, 0); }
+function toScreen(x, y) { return { x: (x - VIEW.x0) * view.scale, y: (y - VIEW.y0) * view.scale }; }
+
+function render() {
+  screenSpace();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawHall();
+  drawTracks();
+  for (const f of match.figures) drawFigure(f);
+  for (const b of match.balls) drawBall(b);
+  drawNames();
+}
+
+// Hallenboden: blasse Linien anderer Sportarten, darüber das Spielfeld in Weiß
+function drawHall() {
+  worldSpace();
+  // Die Zeichen-Einstellungen bleiben von Bild zu Bild erhalten: Ohne Zurücksetzen hätten die
+  // Feldlinien ab dem zweiten Bild runde Ecken (aus drawTracks und drawNames).
+  ctx.lineJoin = 'miter';
+  ctx.lineCap = 'butt';
+  ctx.lineWidth = 0.07;
+  ctx.globalAlpha = 0.5;
+  ctx.strokeStyle = '#E4572E';
+  ctx.beginPath(); ctx.arc(HALF, HALF / 2, 1.8, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = '#3A86FF';
+  ctx.strokeRect(-1.15, -1.15, FIELD_W + 2.3, HALF + 2.3);
+  ctx.strokeStyle = '#2A9D8F';
+  ctx.beginPath(); ctx.arc(-1.15, HALF / 2, 3, -Math.PI / 2, Math.PI / 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(FIELD_W + 1.15, HALF / 2, 3, Math.PI / 2, Math.PI * 1.5); ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 0.12;
+  ctx.strokeRect(0, 0, FIELD_W, HALF);
+  ctx.beginPath(); ctx.moveTo(HALF, 0); ctx.lineTo(HALF, HALF); ctx.stroke();
+  // Teamnamen blass in den Hälften
+  screenSpace();
+  ctx.font = '800 ' + Math.round(1.4 * view.scale) + 'px ' + CANVAS_FONT;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(46, 37, 87, 0.08)';
+  for (const team of TEAMS) {
+    const c = toScreen(fieldCenter(team).x, fieldCenter(team).y);
+    ctx.fillText(TEAM_NAME[team], c.x, c.y);
+  }
+}
+
+// Schützenbahnen als halbtransparente Bänder
+function drawTracks() {
+  worldSpace();
+  ctx.lineWidth = 2 * FIG_R + 0.1;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  for (const team of TEAMS) {
+    const pts = TRACKS[team].points;
+    ctx.strokeStyle = team === 'einhorn' ? 'rgba(155, 93, 229, 0.18)' : 'rgba(0, 0, 0, 0.10)';
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.stroke();
+  }
+}
+
+// Ladebalken: rot über orange zu gelb, voll = grün
+function chargeColor(c) {
+  return c >= 1 ? '#22B04B' : 'hsl(' + Math.round(c * 55) + ', 95%, 52%)';
+}
+
+function drawFigure(f) {
+  worldSpace();
+  ctx.save();
+  ctx.translate(f.x, f.y);
+  ctx.rotate(f.angle);
+  if (match.time < f.protectedUntil && Math.floor(match.time * 8) % 2 === 0) ctx.globalAlpha = 0.35;
+  const outline = OUTLINE[f.team];
+  // Spitze zeigt die Blickrichtung
+  ctx.beginPath();
+  ctx.moveTo(FIG_R + 0.27, 0);
+  ctx.lineTo(FIG_R - 0.08, -0.19);
+  ctx.lineTo(FIG_R - 0.08, 0.19);
+  ctx.closePath();
+  ctx.fillStyle = outline;
+  ctx.fill();
+  // Körper
+  ctx.beginPath();
+  ctx.arc(0, 0, FIG_R, 0, TAU);
+  ctx.fillStyle = f.color;
+  ctx.fill();
+  ctx.lineWidth = 0.06;
+  ctx.strokeStyle = outline;
+  ctx.stroke();
+  // Ladebalken quer zur Spitze
+  const len = FIG_R * 1.64, th = 0.16;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(-th / 2, -len / 2, th, len);
+  ctx.fillStyle = chargeColor(f.charge);
+  ctx.fillRect(-th / 2, -len / 2, th, len * f.charge);
+  ctx.lineWidth = 0.035;
+  ctx.strokeStyle = '#2E2557';
+  ctx.strokeRect(-th / 2, -len / 2, th, len);
+  ctx.restore();
+}
+
+function drawBall(b) {
+  worldSpace();
+  // Schatten: Der Ball fliegt
+  ctx.fillStyle = 'rgba(46, 37, 87, 0.18)';
+  ctx.beginPath();
+  ctx.ellipse(b.x + 0.12, b.y + 0.2, BALL_R * 0.95, BALL_R * 0.75, 0, 0, TAU);
+  ctx.fill();
+  const g = ctx.createRadialGradient(b.x - 0.13, b.y - 0.15, 0.04, b.x, b.y, BALL_R);
+  g.addColorStop(0, '#F4F4F4');
+  g.addColorStop(0.55, '#B7B7B7');
+  g.addColorStop(1, '#7C7C7C');
+  ctx.beginPath();
+  ctx.arc(b.x, b.y, BALL_R, 0, TAU);
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.lineWidth = 0.035;
+  ctx.strokeStyle = '#4A4A4A';
+  ctx.stroke();
+}
+
+function drawNames() {
+  screenSpace();
+  const px = Math.round(Math.max(10 * view.dpr, 0.3 * view.scale));
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = Math.max(2, px * 0.28);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+  for (const f of match.figures) {
+    const p = toScreen(f.x, f.y + FIG_R + 0.1);
+    ctx.font = (f.isBot ? '600 ' : '800 ') + px + 'px ' + CANVAS_FONT;
+    ctx.strokeText(f.name, p.x, p.y);
+    ctx.fillStyle = f.isBot ? '#5E5682' : '#2E2557';
+    ctx.fillText(f.name, p.x, p.y);
+  }
+}
+
+function updateHud() {
+  const m = match;
+  setText($('#hudRound'), 'Runde ' + m.round + ' von ' + ROUNDS);
+  setText($('#hudTime'), m.overtime ? 'Verlängerung' : fmtTime(Math.ceil(ROUND_TIME - m.time)));
+  $('#hudTime').classList.toggle('ot', m.overtime);
+  setText($('#hudWinsE'), String(m.wins.einhorn));
+  setText($('#hudWinsS'), String(m.wins.schwarz));
+  setText($('#hudFieldE'), countRole('einhorn', 'field') + ' im Feld');
+  setText($('#hudFieldS'), countRole('schwarz', 'field') + ' im Feld');
+  // Countdown anzeigen bzw. ausblenden
+  if (m.paused) return;
+  if (m.phase === 'countdown') showOverlay('countdown', String(Math.max(1, Math.ceil(m.countdown))), 'Runde ' + m.round + ' von ' + ROUNDS);
+  else if (m.phase === 'play' && !$('#overlay').hidden) hideOverlay();
+}
+
+// --- Treffermeldungen ---
+// Ist ein Mensch an einem gültigen Treffer beteiligt (als Werfer oder als Getroffener), erscheint
+// oben eine Meldung „Anna trifft Bot 2“. Sie bleibt FEED_TIME Sekunden und blendet sich dann aus;
+// während einer Pause steht die Uhr still.
+let feed = [];   // { el, left } – left = verbleibende Sekunden
+
+function feedName(f) {
+  const dot = el('span', 'dot');
+  dot.style.background = f.color;
+  const span = el('span');
+  span.append(dot, el('strong', f.isBot ? 'is-bot' : '', f.name));
+  return span;
+}
+
+function addFeed(thrower, target, backInField) {
+  const item = el('div', 'feed-item');
+  item.append(feedName(thrower), document.createTextNode(' trifft '), feedName(target));
+  if (backInField) item.append(el('span', 'feed-note', '· ' + thrower.name + ' ist wieder im Feld'));
+  $('#feed').append(item);
+  feed.push({ el: item, left: FEED_TIME });
+  trimFeed();
+}
+
+// Passt nicht alles in den Streifen, verschwinden die ältesten Meldungen etwas früher
+function trimFeed() {
+  while (feed.length > view.feedMax) feed.shift().el.remove();
+}
+
+function updateFeed(dt) {
+  for (const item of feed) {
+    item.left -= dt;
+    item.el.style.opacity = String(clamp(item.left / FEED_FADE, 0, 1));
+  }
+  while (feed.length && feed[0].left <= 0) feed.shift().el.remove();
+}
+
+function clearFeed() {
+  feed = [];
+  $('#feed').replaceChildren();
+}
+
+/* ===== 12. Rundenende und Auswertung ===== */
+
+const REASON = { all: 'Alle abgeworfen', time: 'Nach Ablauf der Zeit', overtime: 'Verlängerung' };
+
+function endRound(winner, reason) {
+  const m = match;
+  const loser = opponent(winner);
+  const field = { einhorn: countRole('einhorn', 'field'), schwarz: countRole('schwarz', 'field') };
+  m.phase = 'roundEnd';
+  m.wins[winner]++;
+  m.balls = [];
+  m.rounds.push({ winner, reason, duration: m.time, hits: Object.assign({}, m.roundHits) });
+  releaseAllInputs();
+  let text;
+  if (reason === 'all') text = 'Team ' + TEAM_NAME[loser] + ' hat keine Feldspieler mehr.';
+  else if (reason === 'time') text = 'Nach drei Minuten hat Team ' + TEAM_NAME[winner] + ' mehr Feldspieler (' + field[winner] + ' zu ' + field[loser] + ').';
+  else text = 'Entschieden in der Verlängerung.';
+  text += ' Stand: Einhorn ' + m.wins.einhorn + ' : ' + m.wins.schwarz + ' Schwarz.';
+  $('#ovNext').textContent = m.round < ROUNDS ? 'Runde ' + (m.round + 1) + ' starten' : 'Zur Auswertung';
+  showOverlay('roundEnd', 'Runde ' + m.round + ': Team ' + TEAM_NAME[winner] + ' gewinnt', text);
+  $('#ovNext').focus();
+}
+
+function nextRound() {
+  const m = match;
+  if (!m || m.phase !== 'roundEnd') return;
+  hideOverlay();
+  if (m.round < ROUNDS) {
+    m.round++;
+    startRound();
+  } else {
+    finishMatch();
+  }
+}
+
+function finishMatch() {
+  const m = match;
+  m.phase = 'over';
+  stopLoop();
+  clearFeed();
+  const winner = m.wins.einhorn > m.wins.schwarz ? 'einhorn' : 'schwarz';
+  // Bilanz der menschlichen Spieler speichern
+  for (const f of m.figures) {
+    if (!f.player) continue;
+    f.player.stats.matches++;
+    if (f.team === winner) f.player.stats.wins++;
+    f.player.stats.hits += f.stats.hits;
+  }
+  save();
+  showResult(m, winner);
+  match = null;
+}
+
+function showResult(m, winner) {
+  $('#resTitle').textContent = 'Team ' + TEAM_NAME[winner] + ' gewinnt das Match!';
+  $('#resScore').textContent = 'Einhorn ' + m.wins.einhorn + ' : ' + m.wins.schwarz + ' Schwarz';
+
+  const top = Math.max.apply(null, m.figures.map(f => f.stats.hits));
+  const best = m.figures.filter(f => f.stats.hits === top).map(f => f.name);
+  $('#resBest').textContent = top > 0 ? 'Meiste Treffer: ' + best.join(', ') + ' (' + top + ')' : '';
+
+  const rounds = $('#resRounds tbody');
+  rounds.replaceChildren();
+  m.rounds.forEach((r, i) => {
+    const tr = el('tr');
+    const tdWin = el('td');
+    tdWin.append(el('span', 'pill ' + r.winner, TEAM_NAME[r.winner]));
+    tr.append(el('td', '', String(i + 1)), tdWin, el('td', '', REASON[r.reason]),
+      el('td', 'num', fmtTime(r.duration)), el('td', 'num', String(r.hits.einhorn)), el('td', 'num', String(r.hits.schwarz)));
+    rounds.append(tr);
+  });
+
+  const players = $('#resPlayers tbody');
+  players.replaceChildren();
+  for (const f of m.figures) {
+    const st = f.stats;
+    const tr = el('tr');
+    const tdName = el('td', f.isBot ? 'is-bot' : '');
+    const dot = el('span', 'dot');
+    dot.style.background = f.color;
+    tdName.append(dot, document.createTextNode(f.name));
+    const tdTeam = el('td');
+    tdTeam.append(el('span', 'pill ' + f.team, TEAM_NAME[f.team]));
+    tr.append(tdName, tdTeam,
+      el('td', 'num', String(st.hits)),
+      el('td', 'num', String(st.taken)),
+      el('td', 'num', String(st.shots)),
+      el('td', 'num', st.shots ? Math.round(st.hits / st.shots * 100) + ' %' : '–'),
+      el('td', 'num', Math.round(st.dist) + ' m'),
+      el('td', 'num', fmtTime(st.shooterTime)));
+    players.append(tr);
+  }
+  showScreen('result');
+}
+
+/* ===== 13. Start ===== */
+
+// Textdialog öffnen und oben beginnen lassen (der Browser fokussiert sonst den
+// Schließen-Knopf ganz unten und scrollt dorthin)
+function openTextDialog(dlg) {
+  dlg.showModal();
+  dlg.scrollTop = 0;
+}
+
+function setup() {
+  load();
+  renderStart();
+
+  // Startbildschirm
+  $('#btnAdd').addEventListener('click', openPlayerDialog);
+  $('#btnStart').addEventListener('click', startClicked);
+  $('#btnHelp').addEventListener('click', () => openTextDialog($('#dlgHelp')));
+  $('#btnSettings').addEventListener('click', openSettings);
+  $('#btnImprint').addEventListener('click', () => openTextDialog($('#dlgImprint')));
+  $('#btnReset').addEventListener('click', () => $('#dlgReset').showModal());
+  $('#btnResetConfirm').addEventListener('click', () => {
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* nichts zu löschen */ }
+    data = defaultData();
+    renderStart();
+    $('#dlgReset').close();
+  });
+  for (const btn of $$('[data-close]')) btn.addEventListener('click', () => btn.closest('dialog').close());
+
+  // Spieler-Dialog
+  $('#btnPlayerSave').addEventListener('click', savePlayer);
+  for (const slot of $$('.keyslot')) slot.addEventListener('click', () => startCapture(slot.dataset.k));
+  for (const radio of $$('input[name=mode]')) radio.addEventListener('change', updateKeyArea);
+  $('#inName').addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const missing = KEYS.find(k => !capture.keys[k]);
+    if (!touchChosen() && missing) startCapture(missing);
+    else savePlayer();
+  });
+  $('#dlgPlayer').addEventListener('cancel', e => {
+    if (capture.active) { e.preventDefault(); stopCapture('Tastenwahl abgebrochen.'); }
+  });
+  $('#dlgPlayer').addEventListener('close', () => { capture.active = false; });
+  window.addEventListener('keydown', onCaptureKey, true);
+  window.addEventListener('keyup', e => { if (capture.active) { e.preventDefault(); e.stopPropagation(); } }, true);
+
+  // Einstellungen
+  for (const id of ['#inWalk', '#inBall', '#inTurn']) $(id).addEventListener('input', readSettings);
+  for (const radio of $$('input[name=bot]')) radio.addEventListener('change', readSettings);
+  $('#btnSettingsDefault').addEventListener('click', () => {
+    data.settings = Object.assign({}, DEFAULT_SETTINGS);
+    save();
+    showSettingsValues();
+  });
+
+  // Tastentest
+  $('#btnTestBack').addEventListener('click', () => { test = null; showScreen('start'); });
+  $('#btnTestGo').addEventListener('click', () => {
+    data.testNeeded = false;
+    padTestDone = true;
+    save();
+    startMatch();
+  });
+
+  // Spiel
+  $('#btnPause').addEventListener('click', () => { togglePause(); $('#btnPause').blur(); });
+  $('#ovResume').addEventListener('click', resumeGame);
+  $('#ovAbort').addEventListener('click', abortMatch);
+  $('#ovNext').addEventListener('click', nextRound);
+  setupTouchPad();
+
+  // Auswertung
+  $('#btnAgain').addEventListener('click', startClicked);
+  $('#btnHome').addEventListener('click', () => { renderStart(); showScreen('start'); });
+
+  // Controller
+  window.addEventListener('gamepadconnected', onPadConnected);
+  window.addEventListener('gamepaddisconnected', onPadDisconnected);
+  startPadLoop();   // falls der Browser schon Controller kennt
+
+  // Tastatur, Fokus, Größe
+  document.addEventListener('keydown', onKeyDown);
+  document.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', onFocusLost);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) onFocusLost(); });
+  window.addEventListener('resize', resizeCanvas);
+}
+
+setup();
+</script>
+</body>
+</html>

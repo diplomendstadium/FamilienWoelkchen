@@ -16,6 +16,8 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/konto"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/labor"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/releasekey"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/sonstiges"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/verwaltung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/zugang"
@@ -142,59 +144,123 @@ func runsCurrent(ctx context.Context, unit string) bool {
 
 // --- Startseite (SPEC.md 10.1) --------------------------------------------
 
+// QuelltextURL ist das öffentliche Repository (Link „Quelltext/GitHub“).
+const QuelltextURL = "https://github.com/" + releasekey.Repository
+
+// WerkzeugeDir enthält die Werkzeuge der Seite „Sonstiges“ unverändert;
+// Caddy liefert sie unter sonstiges.Pfad mit eigener CSP aus.
+var WerkzeugeDir = filepath.Join(StartseiteDir, "werkzeuge")
+
 var startTpl = template.Must(template.New("start").Parse(`<!doctype html>
 <html lang="de">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>FamilienWölkchen</title>
+<title>{{if .Unterseite}}{{.Titel}} – {{end}}FamilienWölkchen</title>
 <link rel="stylesheet" href="/stil.css">
 </head>
-<body>
-<header class="kopf"><span class="marke">FamilienWölkchen</span></header>
+<body class="start">
+<header class="kopf"><a class="marke" href="/">FamilienWölkchen</a>
+<nav aria-label="Projekt"><a href="{{.Quelltext}}" rel="noopener noreferrer">Quelltext/GitHub</a></nav></header>
 <main>
-<h1>Willkommen</h1>
-<p>Dies ist eine private Cloud für den eigenen und familiären Gebrauch. Wenn du keine Einladung hast, bitten wir dich, die Seite wieder zu verlassen.</p>
+<h1>{{.Titel}}</h1>
+<p>{{.Text}}</p>
 <ul class="links">
-{{range .}}<li><a href="https://{{.Host}}/"><strong>{{.Name}}</strong><span>{{.Text}}</span></a></li>
+{{range .Links}}<li{{if .Hinweis}} class="mit-hinweis"{{end}}><a href="{{.Ziel}}"><strong>{{.Name}}</strong><span>{{.Text}}</span>{{if .Hinweis}}<em class="hinweis">{{.Hinweis}}</em>{{end}}</a></li>
 {{end}}</ul>
+{{if .Unterseite}}<p class="zurueck"><a href="/">Zurück zur Startseite</a></p>{{end}}
 </main>
 </body>
 </html>
 `))
 
-type startLink struct{ Host, Name, Text string }
+type startLink struct{ Ziel, Name, Text, Hinweis string }
+
+type startSeite struct {
+	Titel, Text, Quelltext string
+	Unterseite             bool
+	Links                  []startLink
+}
+
+const startHinweis = "Dies ist eine private Cloud für den eigenen und familiären Gebrauch. Wenn du keine Einladung hast, bitten wir dich, die Seite wieder zu verlassen."
 
 // startLinks sind die aktivierten Komponenten mit eigener Oberfläche
-// (SPEC.md 3.3.1: nur gewählte Komponenten erscheinen).
+// (SPEC.md 3.3.1: nur gewählte Komponenten erscheinen), danach „Sonstiges“.
 func startLinks(domain string, pad bool) []startLink {
-	l := []startLink{{"cloud." + domain, "Nextcloud", "Dateien und Notizen der Familie"}}
+	l := []startLink{{"https://cloud." + domain + "/", "Nextcloud", "Dateien und Notizen der Familie", ""}}
 	if pad {
-		l = append(l, startLink{"pad." + domain, "Etherpad", "Gemeinsam Texte schreiben, öffentlich und ohne Anmeldung"})
+		l = append(l, startLink{"https://pad." + domain + "/", "Etherpad", "Gemeinsam Texte schreiben, öffentlich und ohne Anmeldung", ""})
 	}
 	return append(l, []startLink{
-		{"admin." + domain, "Adminbereich", "Zustand des Servers, Ereignisse und Wartung"},
-		{"mail." + domain, "Mailverwaltung", "Maildomains, Aliase und Postfächer"},
-		{"vpn." + domain, "VPN-Verwaltung", "Geräte, DNS-Filter und Tor-Modus"},
+		{"https://admin." + domain + "/", "Adminbereich", "Zustand des Servers, Ereignisse und Wartung", ""},
+		{"https://mail." + domain + "/", "Mailverwaltung", "Maildomains, Aliase und Postfächer", ""},
+		{"https://vpn." + domain + "/", "VPN-Verwaltung", "Geräte, DNS-Filter und Tor-Modus", ""},
+		{"/sonstiges/", "Sonstiges", "Spiele und kleine Werkzeuge", ""},
 	}...)
 }
 
-func writeStartseite(domain string, pad bool) (bool, error) {
+// VPNHinweis steht bei Werkzeugen, die ihren Proxy nur aus dem VPN erreichen.
+const VPNHinweis = "Funktioniert nur, wenn du über das eigene VPN verbunden bist (nicht im Tor-Modus)."
+
+// sonstigesLinks ist die Liste der Seite „Sonstiges“.
+func sonstigesLinks() []startLink {
+	var l []startLink
+	for _, w := range sonstiges.Liste {
+		h := ""
+		if w.NurVPN {
+			h = VPNHinweis
+		}
+		l = append(l, startLink{sonstiges.Pfad + w.Datei, w.Name, w.Text, h})
+	}
+	return l
+}
+
+func renderStart(s startSeite) ([]byte, error) {
 	var b bytes.Buffer
-	if err := startTpl.Execute(&b, startLinks(domain, pad)); err != nil {
-		return false, err
-	}
-	if err := os.MkdirAll(StartseiteDir, 0o755); err != nil {
-		return false, err
-	}
-	os.Chmod(StartseiteDir, 0o755)
-	ch1, err := sysx.WriteFileAtomic(filepath.Join(StartseiteDir, "index.html"), b.Bytes(), 0o644, 0, 0)
+	s.Quelltext = QuelltextURL
+	err := startTpl.Execute(&b, s)
+	return b.Bytes(), err
+}
+
+func writeStartseite(domain string, pad bool) (bool, error) {
+	start, err := renderStart(startSeite{Titel: "Willkommen", Text: startHinweis, Links: startLinks(domain, pad)})
 	if err != nil {
 		return false, err
 	}
-	ch2, err := sysx.WriteFileAtomic(filepath.Join(StartseiteDir, "stil.css"), verwaltung.Stil(), 0o644, 0, 0)
-	return ch1 || ch2, err
+	sonst, err := renderStart(startSeite{Titel: "Sonstiges", Unterseite: true,
+		Text:  "Spiele und kleine Werkzeuge, die ganz im Browser laufen. Was du dort eingibst, bleibt auf deinem Gerät.",
+		Links: sonstigesLinks()})
+	if err != nil {
+		return false, err
+	}
+	for _, d := range []string{StartseiteDir, filepath.Join(StartseiteDir, "sonstiges"), WerkzeugeDir} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			return false, err
+		}
+		os.Chmod(d, 0o755)
+	}
+	dateien := map[string][]byte{
+		filepath.Join(StartseiteDir, "index.html"):              start,
+		filepath.Join(StartseiteDir, "stil.css"):                verwaltung.Stil(),
+		filepath.Join(StartseiteDir, "sonstiges", "index.html"): sonst,
+	}
+	ws, err := sonstiges.Dateien()
+	if err != nil {
+		return false, err
+	}
+	for n, b := range ws {
+		dateien[filepath.Join(WerkzeugeDir, n)] = b
+	}
+	geaendert := false
+	for p, b := range dateien {
+		ch, err := sysx.WriteFileAtomic(p, b, 0o644, 0, 0)
+		if err != nil {
+			return false, err
+		}
+		geaendert = geaendert || ch
+	}
+	return geaendert, nil
 }
 
 // --- Schritt: Verwaltungszugänge (SPEC.md 7.1, 9.4) ------------------------

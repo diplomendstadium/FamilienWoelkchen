@@ -142,6 +142,17 @@ func TestTemplates(t *testing.T) {
 			t.Errorf("Caddyfile ohne %q", want)
 		}
 	}
+	// Werkzeuge (SPEC.md 10.1): eigene CSP nur unter /werkzeuge/, der
+	// Podcast-Proxy nur aus dem Tunnelnetz, PHP sonst nie ausgeführt.
+	for _, want := range []string{"handle /werkzeuge/proxy.php {", "@fw_nicht_vpn not remote_ip 10.218.0.0/24",
+		"php_fastcgi unix/" + PodcastSocket, "handle /werkzeuge/* {", "'unsafe-eval'", "@fw_php path *.php"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("Caddyfile ohne %q", want)
+		}
+	}
+	if strings.Count(s, "'unsafe-inline'") != 2 || strings.Count(s, "'unsafe-eval'") != 1 {
+		t.Error("lockere CSP außerhalb der Werkzeuge")
+	}
 	if strings.Contains(s, "Strict-Transport-Security") {
 		t.Error("HSTS vor der Erstprüfung")
 	}
@@ -316,5 +327,37 @@ func TestMailVorlagenKontingent(t *testing.T) {
 		if !strings.Contains(x.text, x.want) {
 			t.Errorf("%s ohne %q", x.name, x.want)
 		}
+	}
+}
+
+// Startseite mit „Sonstiges“ und Quelltext-Link (SPEC.md 10.1).
+func TestStartseite(t *testing.T) {
+	b, err := renderStart(startSeite{Titel: "Willkommen", Text: startHinweis, Links: startLinks("familie.test", false)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(b)
+	for _, want := range []string{`href="https://github.com/diplomendstadium/FamilienWoelkchen"`, ">Quelltext/GitHub<",
+		`href="/sonstiges/"`, "<strong>Sonstiges</strong>", "<strong>VPN-Verwaltung</strong>"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("Startseite ohne %q", want)
+		}
+	}
+	if strings.Contains(s, "Etherpad") || strings.Index(s, "VPN-Verwaltung") > strings.Index(s, "Sonstiges</strong>") {
+		t.Error("Reihenfolge oder abgewähltes Etherpad falsch")
+	}
+	b, err = renderStart(startSeite{Titel: "Sonstiges", Unterseite: true, Links: sonstigesLinks()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s = string(b)
+	for _, want := range []string{"AudioTeppich", "EinhornBall", "1x1-Trainer", "Erdkundig", "Zählerstände",
+		`href="/werkzeuge/AudioTeppich.html"`, VPNHinweis, "Zurück zur Startseite"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("Sonstiges ohne %q", want)
+		}
+	}
+	if strings.Count(s, VPNHinweis) != 1 {
+		t.Error("VPN-Hinweis nur bei AudioTeppich")
 	}
 }

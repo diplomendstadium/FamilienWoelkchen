@@ -1,0 +1,49 @@
+# FamilienWölkchen: PHP-FPM nur für den Podcast-Proxy der Werkzeuge
+# (SPEC.md 10.1) unter fw-podcast. Caddy leitet nur Anfragen aus dem VPN weiter.
+[Unit]
+Description=FamilienWölkchen Podcast-Proxy (PHP-FPM)
+After=network.target
+
+[Service]
+Type=notify
+User=fw-podcast
+Group=fw-podcast
+SupplementaryGroups=fw-podcast-web
+UMask=0077
+RuntimeDirectory=familienwoelkchen-podcast
+RuntimeDirectoryMode=0755
+ExecStart=/usr/sbin/php-fpm8.4 --nodaemonize --fpm-config /etc/familienwoelkchen/podcast/php-fpm.conf -d opcache.enable=0 -d opcache.jit=disable
+ExecReload=/bin/kill -USR2 $MAINPID
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+MemoryHigh=96M
+MemoryMax=128M
+TasksMax=16
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

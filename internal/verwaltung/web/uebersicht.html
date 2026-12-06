@@ -1,5 +1,6 @@
 {{define "inhalt"}}<h1>{{.DienstTitel}}</h1>
 {{if eq .Dienst "admin"}}
+<aside class="spende" aria-label="Spendenbitte"><p><strong>Auch Server-Hausmeister brauchen Kaffee.</strong> Wenn dir dein Wölkchen gefällt, halte es mit einer kleinen Spende auf <a href="https://ko-fi.com/posteulen" rel="noopener noreferrer" target="_blank">ko-fi.com/posteulen</a> frei und in Bewegung. Davon wird FamilienWölkchen weiterentwickelt und bleibt für alle kostenlos.</p></aside>
 {{with .Daten.Betrieb}}
 {{if .DiagnoseAktiv}}<p class="meldung warnung" role="status"><strong>Live-Diagnose läuft</strong> seit {{.DiagnoseSeit}} Uhr für „{{.DiagnoseDienst}}“: Jemand mit Root-Rechten liest die Rohausgabe dieses Dienstes im Terminal mit. Gespeichert wird nichts; der Abgriff endet spätestens nach 60 Minuten.</p>{{end}}
 <div class="anzeigen">

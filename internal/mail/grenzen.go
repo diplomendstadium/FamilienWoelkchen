@@ -87,7 +87,8 @@ func (d *Dienst) WarteschlangePruefen(ctx context.Context) {
 	}
 }
 
-// KontingentePruefen meldet Postfächer über 90 Prozent Belegung.
+// KontingentePruefen meldet Postfächer über 90 Prozent Belegung an den
+// Betreiber und verschickt fällige Warnmails an die Postfächer selbst.
 func (d *Dienst) KontingentePruefen(ctx context.Context) {
 	ps, err := d.S.Postfaecher(ctx)
 	if err != nil || len(ps) == 0 {
@@ -101,7 +102,8 @@ func (d *Dienst) KontingentePruefen(ctx context.Context) {
 	for _, a := range as {
 		if a.BelegungBekannt && a.Kontingent > 0 && a.Belegt*100 >= a.Kontingent*kontingentWarnung {
 			d.melden("MAIL_KONTINGENT")
-			return
+			break
 		}
 	}
+	d.PostfachWarnungen(ctx, ps, as)
 }

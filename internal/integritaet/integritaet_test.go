@@ -1,0 +1,175 @@
+package integritaet
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func schreibe(t *testing.T, wurzel, pfad, inhalt string, mode os.FileMode) {
+	t.Helper()
+	p := filepath.Join(wurzel, pfad)
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(inhalt), mode); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(p, mode); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// testWurzel baut ein kleines System: ein Paket mit /usr/bin/passwd (SUID),
+// root als einziges UID-0-Konto, ein SSH-Schlüssel, ein offener Port 443.
+func testWurzel(t *testing.T) string {
+	w := t.TempDir()
+	schreibe(t, w, "/var/lib/dpkg/info/passwd.list", "/.\n/usr\n/usr/bin\n/usr/bin/passwd\n/etc/cron.d/paket\n", 0o644)
+	schreibe(t, w, "/usr/bin/passwd", "programm", os.ModeSetuid|0o755)
+	schreibe(t, w, "/etc/passwd", "root:x:0:0:root:/root:/bin/bash\nfw-admin:x:990:990::/nonexistent:/usr/sbin/nologin\n", 0o644)
+	schreibe(t, w, "/root/.ssh/authorized_keys", "ssh-ed25519 AAAA betreiber\n", 0o600)
+	schreibe(t, w, "/etc/systemd/system/familienwoelkchen-broker.service", "[Service]\n", 0o644)
+	schreibe(t, w, "/etc/cron.d/paket", "# aus dem Paket\n", 0o644)
+	schreibe(t, w, "/proc/net/tcp", "  sl  local_address rem_address   st\n   0: 00000000:01BB 00000000:0000 0A\n   1: 0100007F:0CEA 00000000:0000 0A\n", 0o644)
+	schreibe(t, w, "/proc/net/tcp6", "  sl  local_address\n", 0o644)
+	schreibe(t, w, "/proc/sys/kernel/tainted", "0\n", 0o644)
+	return w
+}
+
+func pruefer(w string, dpkg string) *Pruefer {
+	return &Pruefer{Wurzel: w, Dpkg: func(context.Context) ([]byte, error) { return []byte(dpkg), nil }}
+}
+
+func arten(e Ergebnis) string {
+	var s []string
+	for _, b := range e.Befunde {
+		s = append(s, b.Art+"/"+b.Bereich+":"+b.Pfad)
+	}
+	return strings.Join(s, " ")
+}
+
+func TestSauberesSystemUndAusgangslage(t *testing.T) {
+	w := testWurzel(t)
+	ctx := context.Background()
+	jetzt := time.Unix(1_800_000_000, 0)
+	e, err := pruefer(w, "").Pruefen(ctx, jetzt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !e.Neu || len(e.Befunde) != 0 {
+		t.Fatalf("erste Prüfung: neu=%v, %s", e.Neu, arten(e))
+	}
+	e, _ = pruefer(w, "").Pruefen(ctx, jetzt.Add(time.Hour))
+	if e.Neu || len(e.Befunde) != 0 {
+		t.Fatalf("zweite Prüfung: %s", arten(e))
+	}
+	if b, err := LeseBasis(filepath.Join(w, BasisDatei)); err != nil || len(b.Ports) != 1 || b.Ports[0] != "tcp/443" {
+		t.Fatalf("Ausgangslage %+v %v (Loopback-Port darf nicht zählen)", b.Ports, err)
+	}
+}
+
+func TestBefunde(t *testing.T) {
+	w := testWurzel(t)
+	ctx := context.Background()
+	jetzt := time.Unix(1_800_000_000, 0)
+	if _, err := pruefer(w, "").Pruefen(ctx, jetzt); err != nil {
+		t.Fatal(err)
+	}
+	// Angreifer: Hintertür-SUID, zweites Root-Konto, fremder Schlüssel,
+	// neuer Dienst, Preload, neuer Port, veränderte Programmdatei.
+	schreibe(t, w, "/var/tmp/.x/sh", "hintertuer", os.ModeSetuid|0o755)
+	schreibe(t, w, "/etc/passwd", "root:x:0:0:root:/root:/bin/bash\nfw-admin:x:990:990::/nonexistent:/usr/sbin/nologin\ntoor:x:0:0::/root:/bin/bash\n", 0o644)
+	schreibe(t, w, "/root/.ssh/authorized_keys", "ssh-ed25519 AAAA betreiber\nssh-ed25519 BBBB fremd\n", 0o600)
+	schreibe(t, w, "/etc/systemd/system/update-helper.service", "[Service]\nExecStart=/tmp/x\n", 0o644)
+	schreibe(t, w, "/etc/ld.so.preload", "/lib/x.so\n", 0o644)
+	schreibe(t, w, "/proc/net/tcp", "  sl  local_address rem_address   st\n   0: 00000000:01BB 00000000:0000 0A\n   1: 00000000:115C 00000000:0000 0A\n", 0o644)
+	schreibe(t, w, "/proc/sys/kernel/tainted", "4096\n", 0o644)
+	dpkg := "??5??????   /usr/bin/passwd\n??5?????? c /etc/cron.d/paket\nmissing     /usr/share/doc/x\n"
+	e, err := pruefer(w, dpkg).Pruefen(ctx, jetzt.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := arten(e)
+	for _, want := range []string{"SUID/:/var/tmp/.x/sh", "UID0/:toor", "AENDERUNG/ssh:/root/.ssh/authorized_keys",
+		"AENDERUNG/autostart:/etc/systemd/system/update-helper.service", "PRELOAD/:/etc/ld.so.preload",
+		"AENDERUNG/ports:tcp/4444", "AENDERUNG/konten:toor", "PAKETDATEI/:/usr/bin/passwd", "KERNEL/:"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("Befund %q fehlt in %s", want, s)
+		}
+	}
+	for _, nicht := range []string{"SUID/:/usr/bin/passwd", "PAKETDATEI/:/etc/cron.d/paket", "/usr/share/doc/x"} {
+		if strings.Contains(s, nicht) {
+			t.Errorf("Fehlalarm %q in %s", nicht, s)
+		}
+	}
+	// Änderungen werden genau einmal gemeldet; feste Regeln bleiben.
+	e, _ = pruefer(w, "").Pruefen(ctx, jetzt.Add(2*time.Hour))
+	if s := arten(e); strings.Contains(s, "AENDERUNG") || !strings.Contains(s, "UID0/:toor") {
+		t.Errorf("dritte Prüfung: %s", s)
+	}
+	if a := e.Arten(); len(a[UID0]) != 1 {
+		t.Errorf("Arten %v", a)
+	}
+}
+
+func TestPaketupdateKeineAenderung(t *testing.T) {
+	w := testWurzel(t)
+	ctx := context.Background()
+	jetzt := time.Unix(1_800_000_000, 0)
+	pruefer(w, "").Pruefen(ctx, jetzt)
+	// Ein Debian-Update ändert eine Paketdatei; dpkg kennt den neuen Inhalt.
+	schreibe(t, w, "/etc/cron.d/paket", "# neue Paketfassung\n", 0o644)
+	e, _ := pruefer(w, "").Pruefen(ctx, jetzt.Add(time.Hour))
+	if len(e.Befunde) != 0 {
+		t.Errorf("Paketupdate gemeldet: %s", arten(e))
+	}
+	// Von Hand veränderte Konfigurationsdatei eines Pakets wird gemeldet.
+	schreibe(t, w, "/etc/cron.d/paket", "* * * * * root /tmp/x\n", 0o644)
+	e, _ = pruefer(w, "??5?????? c /etc/cron.d/paket\n").Pruefen(ctx, jetzt.Add(2*time.Hour))
+	if s := arten(e); s != "AENDERUNG/autostart:/etc/cron.d/paket" {
+		t.Errorf("veränderte Paketkonfiguration: %s", s)
+	}
+}
+
+func TestNeueBasisUebernimmtInstallation(t *testing.T) {
+	w := testWurzel(t)
+	ctx := context.Background()
+	jetzt := time.Unix(1_800_000_000, 0)
+	pruefer(w, "").Pruefen(ctx, jetzt)
+	// Ein FamilienWölkchen-Update schreibt eine neue Unit und legt danach
+	// die Ausgangslage neu an: keine Meldung.
+	schreibe(t, w, "/etc/systemd/system/familienwoelkchen-podcast.service", "[Service]\n", 0o644)
+	if err := pruefer(w, "").NeueBasis(jetzt); err != nil {
+		t.Fatal(err)
+	}
+	if e, _ := pruefer(w, "").Pruefen(ctx, jetzt.Add(time.Hour)); len(e.Befunde) != 0 {
+		t.Errorf("nach neuer Ausgangslage: %s", arten(e))
+	}
+}
+
+func TestFreigabeUndProzesse(t *testing.T) {
+	w := testWurzel(t)
+	p := pruefer(w, "")
+	p.Freigabe = func(context.Context) ([]string, error) { return []string{"bin/familienwoelkchen"}, nil }
+	os.MkdirAll(filepath.Join(w, "/proc/4711"), 0o755)
+	os.Symlink("/dev/shm/.miner (deleted)", filepath.Join(w, "/proc/4711/exe"))
+	os.MkdirAll(filepath.Join(w, "/proc/1"), 0o755)
+	os.Symlink("/usr/lib/systemd/systemd", filepath.Join(w, "/proc/1/exe"))
+	schreibe(t, w, "/usr/sbin/qemu-ga", "agent", 0o755)
+	e, err := p.Pruefen(context.Background(), time.Unix(1_800_000_000, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := arten(e)
+	for _, want := range []string{"FREIGABE/:bin/familienwoelkchen", "PROZESS/:/dev/shm/.miner", "GASTAGENT/:/usr/sbin/qemu-ga"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("Befund %q fehlt in %s", want, s)
+		}
+	}
+	if strings.Contains(s, "systemd") {
+		t.Errorf("Fehlalarm: %s", s)
+	}
+}

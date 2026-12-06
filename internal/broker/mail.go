@@ -9,6 +9,7 @@ package broker
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"strconv"
@@ -116,6 +117,24 @@ func init() {
 				return nil, errors.New("Postfach-ID ungültig")
 			}
 			_, err := AlsKonto(ctx, mail.PostfachKonto, []string{mail.PostfachDir}, "loeschen", strconv.FormatInt(a.ID, 10))
+			return nil, err
+		}}
+	// Warnmail an ein volles Postfach am Kontingent vorbei ablegen
+	// (SPEC.md 15.2): nur die eigene, geprüfte Systemmail, als fw-vmail.
+	operations["mail.warnung.ablegen"] = operation{allowed: nurMaild,
+		run: func(ctx context.Context, raw json.RawMessage) (any, error) {
+			var a struct {
+				ID        int64  `json:"id"`
+				Nachricht string `json:"nachricht"`
+			}
+			if err := strictjson.Decode(raw, 64<<10, &a); err != nil {
+				return nil, err
+			}
+			n, err := base64.StdEncoding.DecodeString(a.Nachricht)
+			if a.ID <= 0 || err != nil || !mail.GueltigeWarnmail(n) {
+				return nil, errors.New("Warnmail ungültig")
+			}
+			_, err = AlsKonto(ctx, mail.PostfachKonto, []string{mail.PostfachDir}, "ablegen", strconv.FormatInt(a.ID, 10), a.Nachricht)
 			return nil, err
 		}}
 	operations["mail.sitzungen.beenden"] = operation{allowed: nurMaild,

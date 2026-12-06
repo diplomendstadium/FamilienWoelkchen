@@ -1,0 +1,2441 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#E8EDF3">
+<title>Einmaleins-Trainer</title>
+<!-- Eingebettetes Symbol: verhindert eine zusätzliche Netzwerkanfrage nach /favicon.ico -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232446A6'/%3E%3Cpath d='M10.5 10.5l11 11M21.5 10.5l-11 11' stroke='white' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root {
+  --page: #E8EDF3;        /* Tischfläche */
+  --paper: #FFFFFF;       /* Heftseite */
+  --grid: #C3D3E7;        /* Karolinien */
+  --line: #CFD8E3;
+  --ink: #1C2A4A;         /* Schrift */
+  --ink-soft: #4A5878;
+  --blue: #2446A6;        /* Königsblau, Hauptaktion */
+  --blue-dark: #17327F;
+  --blue-wash: #EEF2FB;
+  --green: #1C7443;       /* richtig */
+  --green-bg: #E4F2E9;
+  --red: #B42318;         /* falsch */
+  --red-bg: #FBEAE8;
+  --marker: #FFE36A;      /* Textmarker: Fokus und Warnung */
+  --marker-ink: #3D3100;
+  --font: ui-rounded, "SF Pro Rounded", "Segoe UI Variable Text", "Segoe UI", Roboto, "Noto Sans", Ubuntu, Cantarell, system-ui, -apple-system, sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 1.125rem;
+  line-height: 1.5;
+}
+[hidden] { display: none !important; }
+.sr-only {
+  position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+h1, h2, h3 { line-height: 1.2; margin: 0; }
+h1 { font-size: clamp(1.6rem, 6vw, 2.25rem); font-weight: 750; }
+h2 { font-size: 1.2rem; font-weight: 700; }
+h3 { font-size: 1.05rem; font-weight: 700; }
+p { margin: 0; }
+[tabindex="-1"]:focus { outline: none; }
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 7px var(--marker);
+}
+
+.wrap {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 40px max(12px, env(safe-area-inset-left));
+}
+
+/* ---------- Kopf ---------- */
+.masthead { display: flex; align-items: center; gap: .65rem; padding: .25rem 0 1rem; }
+.logo {
+  display: inline-grid; grid-template-columns: repeat(3, 22px); grid-template-rows: 22px;
+  padding: 5px; background-color: var(--paper);
+  background-image: linear-gradient(to right, var(--grid) 1px, transparent 1px), linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
+  background-size: 22px 22px; background-position: 5px 5px; border-radius: 4px;
+  box-shadow: 0 1px 0 #c3ccd8;
+}
+.logo span { display: grid; place-items: center; font-weight: 700; font-size: 17px; line-height: 1; }
+.masthead-name { font-weight: 700; font-size: 1.1rem; }
+.site-link { color: inherit; text-decoration: none; border-radius: 4px; }
+.no-calt { font-variant-ligatures: no-contextual; font-feature-settings: "calt" 0; }
+.site-link:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.app-version { font-weight: 500; font-size: .9rem; color: var(--ink-soft); margin-left: .2rem; }
+.ext-link { color: var(--blue); font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; overflow-wrap: anywhere; border-radius: 4px; }
+
+/* ---------- Bedienelemente ---------- */
+.btn {
+  appearance: none; -webkit-appearance: none;
+  font: inherit; font-weight: 650; line-height: 1.2;
+  min-height: 3rem; padding: .6rem 1.1rem;
+  border-radius: 12px; border: 2px solid var(--blue);
+  background: var(--paper); color: var(--blue);
+  display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+  text-align: center; text-decoration: none; cursor: pointer; touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn:hover { background: var(--blue-wash); }
+.btn:active { transform: translateY(1px); }
+.btn.primary { background: var(--blue); color: #fff; }
+.btn.primary:hover { background: var(--blue-dark); border-color: var(--blue-dark); }
+.btn.big { min-height: 3.75rem; font-size: 1.375rem; min-width: min(100%, 15rem); padding: .7rem 1.6rem; }
+.btn.small { min-height: 2.75rem; padding: .4rem .85rem; font-size: 1rem; }
+.btn.warn { border-color: var(--red); color: var(--red); }
+.btn.warn:hover { background: var(--red-bg); }
+.btn.warn.primary { background: var(--red); color: #fff; }
+.btn:disabled { opacity: .45; cursor: default; transform: none; }
+
+.text-input {
+  font: inherit; font-size: 1.25rem; color: var(--ink);
+  min-height: 3rem; min-width: 0; padding: .5rem .75rem;
+  border: 2px solid #8496AE; border-radius: 10px; background: var(--paper);
+}
+.text-input[aria-invalid="true"] { border-color: var(--red); }
+
+/* ---------- Hinweisleiste ohne dauerhafte Speicherung ---------- */
+.banner {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .9rem;
+  margin: 0 0 1rem; padding: .75rem 1rem;
+  background: var(--marker); color: var(--marker-ink);
+  border: 2px solid #8A6D00; border-radius: 12px;
+}
+.banner p { flex: 1 1 16rem; font-size: 1rem; }
+.banner strong { display: block; font-size: 1.05rem; }
+.banner .btn { border-color: var(--marker-ink); color: var(--marker-ink); background: #FFF6C4; }
+.banner-reason { display: block; font-size: .875rem; margin-top: .15rem; }
+.mark, .fb-icon { font-variant-emoji: text; }
+
+/* ---------- Startseite ---------- */
+.lead { color: var(--ink-soft); margin-top: .35rem; }
+.profile-list {
+  list-style: none; padding: 0; margin: 1.25rem 0 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: .6rem;
+}
+.profile-btn {
+  width: 100%; min-height: 4.25rem; flex-direction: column; align-items: flex-start; justify-content: center;
+  text-align: left; gap: .1rem;
+  border-color: #B4C2D4; color: var(--ink); font-size: 1.3rem; font-weight: 700;
+}
+.profile-btn .p-name { overflow-wrap: anywhere; }
+.profile-btn .p-sub { font-size: .85rem; font-weight: 500; color: var(--ink-soft); }
+.empty-note { margin-top: 1rem; color: var(--ink-soft); }
+.panel {
+  margin-top: 1.5rem; padding: 1rem;
+  background: var(--paper); border: 1px solid #D3DCE7; border-radius: 14px;
+}
+.field-label { display: block; font-weight: 700; margin-bottom: .4rem; }
+.field-row { display: flex; flex-wrap: wrap; gap: .5rem; }
+.field-row .text-input { flex: 1 1 11rem; }
+.field-help { font-size: .9rem; color: var(--ink-soft); margin-top: .35rem; }
+.form-error { color: var(--red); font-weight: 650; margin-top: .4rem; }
+.form-error:empty { display: none; }
+.form-error::before { content: "⚠ "; }
+.tools {
+  display: flex; flex-wrap: wrap; gap: .5rem;
+  margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--line);
+}
+.loading { margin-top: 1rem; color: var(--ink-soft); }
+
+/* ---------- Training ---------- */
+.train-top {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem .75rem;
+  padding-bottom: .6rem;
+}
+/* Dezenter Fortschrittsbalken: wie viel der Runde schon geschafft ist */
+.round-progress { height: 6px; border-radius: 3px; background: #D5DEEA; overflow: hidden; }
+.round-progress-fill { height: 100%; width: 0; border-radius: 3px; background: var(--blue); }
+@media (prefers-reduced-motion: no-preference) {
+  .round-progress-fill { transition: width .35s ease-out; }
+}
+@media (forced-colors: active) {
+  .round-progress { border: 1px solid CanvasText; }
+  .round-progress-fill { background: Highlight; }
+}
+.player { font-weight: 750; font-size: 1.25rem; overflow-wrap: anywhere; min-width: 0; }
+.top-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.task-area { position: relative; }
+.task-meta {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .35rem .6rem;
+  margin-top: .9rem; color: var(--ink-soft); font-size: 1.05rem;
+}
+.task-no { font-weight: 700; color: var(--ink); }
+.op-badge {
+  display: inline-block; padding: .05rem .6rem; border-radius: 999px;
+  border: 2px solid #9AAAC0; font-size: .95rem; font-weight: 650; color: var(--ink);
+}
+.op-badge.op-div { background: var(--marker); border-color: #8A6D00; color: var(--marker-ink); }
+.op-badge.op-ext { background: #F7D978; border-color: #A87B00; color: #3D2E00; }
+
+/* Das Karoheft: jedes Zeichen sitzt in einem eigenen Kästchen */
+.sheet-wrap { display: flex; justify-content: center; margin-top: .6rem; }
+.sheet {
+  --cell: 56px; --pad: 28px; --cols: 11; --rows: 1;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--cell));
+  grid-template-rows: repeat(var(--rows), var(--cell));
+  padding: var(--pad);
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(to right, var(--grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
+  background-size: var(--cell) var(--cell);
+  background-position: var(--pad) var(--pad);
+  border-radius: 6px;
+  box-shadow: 0 1px 0 #C3CCD8, 0 10px 24px -18px rgba(28, 42, 74, .55);
+}
+.ch {
+  display: flex; align-items: center; justify-content: center;
+  font-size: calc(var(--cell) * .72); font-weight: 600; line-height: 1;
+  font-variant-numeric: tabular-nums; user-select: none; -webkit-user-select: none;
+}
+.ch.sym { font-size: calc(var(--cell) * .66); color: var(--blue); }
+.answer {
+  width: 100%; height: 100%; min-width: 0; margin: 0; padding: 0;
+  border: 3px solid var(--blue); border-radius: 6px; background: var(--paper);
+  font: inherit; font-size: calc(var(--cell) * .66); font-weight: 650; line-height: 1;
+  color: var(--ink); text-align: center; font-variant-numeric: tabular-nums; caret-color: var(--blue);
+}
+.answer:focus-visible, .answer:focus { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 7px var(--marker); }
+.answer[readonly] { border-style: dashed; border-color: var(--ink-soft); }
+.answer.is-ok { border-style: solid; border-color: var(--green); color: var(--green); }
+.answer.is-bad {
+  border-style: solid; border-color: var(--red); color: var(--red);
+  text-decoration: line-through; text-decoration-thickness: 3px;
+}
+.mark {
+  display: flex; align-items: center; justify-content: center;
+  font-size: calc(var(--cell) * .8); font-weight: 800; line-height: 1;
+}
+.mark.ok { color: var(--green); }
+.mark.bad { color: var(--red); }
+
+.msg { max-width: 34rem; min-height: 5.5rem; margin: .8rem auto 0; }
+.fb {
+  display: flex; gap: .75rem; align-items: flex-start;
+  padding: .7rem 1rem; border-radius: 12px; border: 2px solid;
+}
+.fb.ok { background: var(--green-bg); border-color: var(--green); }
+.fb.bad { background: var(--red-bg); border-color: var(--red); }
+.fb.hint { background: #FFF7D1; border-color: #8A6D00; }
+.fb-icon {
+  flex: none; width: 2.3rem; height: 2.3rem; border-radius: 50%;
+  display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 1.35rem; line-height: 1;
+}
+.fb.ok .fb-icon { background: var(--green); }
+.fb.bad .fb-icon { background: var(--red); }
+.fb.hint .fb-icon { background: #8A6D00; }
+.fb-title { font-weight: 750; font-size: 1.2rem; }
+.fb-calc { font-size: 1.45rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.actions { display: flex; justify-content: center; margin-top: .6rem; }
+
+
+.fb-news { display: flex; align-items: center; gap: .45rem; margin-top: .45rem; font-weight: 650; }
+.fb-news .badge { flex: none; width: 1.8em; height: 1.8em; margin-left: 0; }
+
+/* ---------- Abzeichen hinter dem Namen ---------- */
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.badge { display: inline-block; width: 1.15em; height: 1.15em; margin-left: .3em; vertical-align: -.2em; }
+.badge svg { display: block; width: 100%; height: 100%; }
+.btn.primary .badge { padding: .1em; background: #fff; border-radius: 50%; width: 1.35em; height: 1.35em; }
+.name-tail { white-space: nowrap; }
+.stars { display: inline-flex; align-items: center; gap: .1em; margin-left: .25em; vertical-align: -.2em; }
+.stars .badge { margin-left: 0; }
+.star-n { font-size: .8em; font-weight: 750; color: #6B4A00; font-variant-numeric: tabular-nums; }
+.btn.primary .stars .badge { background: transparent; padding: 0; width: 1.15em; height: 1.15em; }
+.btn.primary .star-n { color: #FFE38A; }
+
+/* Ab der goldenen Krone: goldener Hintergrund in der Spielerauswahl */
+.profile-btn.is-gold { background: #F7D978; border-color: #A87B00; }
+.profile-btn.is-gold:hover { background: #F2CD55; }
+.profile-btn.is-gold .p-sub { color: #4A3A10; }
+
+/* Ganzes großes Einmaleins geschafft: Name glitzert (langsamer Farblauf, kein Flackern) */
+.profile-btn.is-complete { position: relative; overflow: hidden; }
+.profile-btn.is-complete .nm {
+  background-image: linear-gradient(90deg, #B3123E, #A84300, #1E6F38, #1A4FB0, #6B2BA8, #B3123E);
+  background-size: 300% 100%;
+  -webkit-background-clip: text; background-clip: text;
+  color: transparent; -webkit-text-fill-color: transparent;
+}
+.profile-btn.is-complete::before, .profile-btn.is-complete::after {
+  content: "✦"; position: absolute; color: #fff; text-shadow: 0 0 6px #fff, 0 0 2px #A87B00;
+  font-size: 1.1rem; line-height: 1; pointer-events: none; opacity: .9;
+}
+.profile-btn.is-complete::before { top: .35rem; right: .7rem; }
+.profile-btn.is-complete::after { bottom: .4rem; right: 2.2rem; font-size: .8rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .profile-btn.is-complete .nm { animation: rainbow 4s linear infinite; }
+  .profile-btn.is-complete::before { animation: twinkle 2.4s ease-in-out infinite; }
+  .profile-btn.is-complete::after { animation: twinkle 2.4s ease-in-out 1.2s infinite; }
+  @keyframes rainbow { from { background-position: 0% 50%; } to { background-position: 150% 50%; } }
+  @keyframes twinkle { 0%, 100% { opacity: .15; transform: scale(.6) rotate(0deg); } 50% { opacity: 1; transform: scale(1.15) rotate(45deg); } }
+}
+@media (forced-colors: active) {
+  .profile-btn.is-complete .nm { background: none; color: CanvasText; -webkit-text-fill-color: CanvasText; }
+}
+
+/* ---------- Bestenlisten ---------- */
+.scores { margin-top: 1.75rem; }
+.score-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr));
+  gap: .75rem; margin-top: .6rem;
+}
+.score-card { padding: .8rem .9rem .85rem; background: var(--paper); border: 1px solid #D3DCE7; border-radius: 14px; }
+.score-card h3 { font-size: 1.05rem; }
+.score-what { font-size: .85rem; color: var(--ink-soft); margin-top: .1rem; }
+.score-list { list-style: none; padding: 0; margin: .45rem 0 0; }
+.score-list li {
+  display: grid; grid-template-columns: 1.9rem minmax(0, 1fr) auto; align-items: center; gap: .55rem;
+  padding: .35rem 0; border-top: 1px solid #E3E9F0;
+}
+.score-list li:first-child { border-top: none; }
+.rank {
+  width: 1.9rem; height: 1.9rem; display: grid; place-items: center;
+  border: 1.5px solid var(--grid); border-radius: 3px; background: var(--paper);
+  font-weight: 700; font-size: .95rem; font-variant-numeric: tabular-nums;
+}
+.rank.first { border: 2px solid var(--blue); color: var(--blue); }
+.who { min-width: 0; font-weight: 650; overflow-wrap: break-word; }
+.val { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.val small { margin-left: .2rem; font-size: .8rem; font-weight: 500; color: var(--ink-soft); }
+.score-note { margin-top: .5rem; font-size: .85rem; color: var(--ink-soft); }
+.flame { position: relative; display: inline-block; width: 2.6rem; height: 3.25rem; vertical-align: middle; }
+.flame svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+.flame-n {
+  position: absolute; left: 0; right: 0; top: 68%; transform: translateY(-50%);
+  text-align: center; font-size: .95rem; font-weight: 800; line-height: 1; color: var(--ink);
+  font-variant-numeric: tabular-nums; letter-spacing: -.02em;
+}
+.flame-n.long { font-size: .72rem; }
+.flame-2 .flame-n, .flame-3 .flame-n { color: #2B1D00; }
+.help .flame { width: 1.5rem; height: 1.9rem; vertical-align: -.55rem; }
+.help .flame-n { font-size: .6rem; }
+@media (forced-colors: active) {
+  .flame svg path { fill: Canvas; stroke: CanvasText; }
+  .flame-n { color: CanvasText; }
+}
+.dlg-body .badge-help { list-style: none; padding-left: 0; }
+.badge-help li { display: grid; grid-template-columns: 1.6em minmax(0, 1fr); align-items: center; column-gap: .55em; }
+.badge-help .badge { width: 1.5em; height: 1.5em; margin: 0; }
+.badge-help .spark { display: grid; place-items: center; color: #B8860B; font-size: 1.2em; line-height: 1; }
+
+.msg:empty::before {
+  content: "Ergebnis ins Kästchen tippen, dann „Prüfen“.";
+  display: block; padding-top: 1.4rem; text-align: center; color: var(--ink-soft); font-size: 1rem;
+}
+
+/* ---------- Dialoge ---------- */
+dialog {
+  width: min(36rem, calc(100vw - 24px)); max-width: none; max-height: calc(100vh - 24px);
+  padding: 0; border: none; border-radius: 16px;
+  background: var(--paper); color: var(--ink);
+  box-shadow: 0 20px 60px -20px rgba(28, 42, 74, .6);
+}
+@supports (height: 100dvh) { dialog { max-height: calc(100dvh - 24px); } }
+dialog::backdrop { background: rgba(28, 42, 74, .5); }
+.dlg-body { padding: 1.25rem; }
+.dlg-body > * + * { margin-top: .75rem; }
+.dlg-body h3 { margin-top: 1.25rem; }
+.dlg-body ul { padding-left: 1.2rem; margin-bottom: 0; }
+.dlg-body li + li { margin-top: .35rem; }
+.dlg-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.dlg-foot { display: flex; justify-content: flex-end; padding-top: .5rem; border-top: 1px solid var(--line); margin-top: 1.25rem; }
+.note { font-size: .95rem; color: var(--ink-soft); }
+.import-msg:empty { display: none; }
+.import-msg { padding: .6rem .8rem; border-radius: 10px; border: 2px solid; font-size: 1rem; }
+.import-msg.bad { background: var(--red-bg); border-color: var(--red); }
+.import-msg.ok { background: var(--green-bg); border-color: var(--green); }
+.import-msg ul { margin: .35rem 0 0; }
+.confirm-box { padding: .8rem; border-radius: 12px; border: 2px solid var(--red); background: var(--red-bg); }
+.confirm-box > * + * { margin-top: .6rem; }
+
+/* ---------- Smartphone quer: wenig Höhe, Abstände knapper ---------- */
+@media (orientation: landscape) and (max-height: 560px) {
+  .wrap.training { padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: 16px; }
+  .train-top { padding-bottom: .4rem; }
+  .task-meta { margin-top: .4rem; }
+  .sheet-wrap { margin-top: .4rem; }
+  .msg { min-height: 4.5rem; margin-top: .5rem; }
+  .msg:empty::before { padding-top: 1rem; }
+  .actions { margin-top: .4rem; }
+  .btn.big { min-height: 3.25rem; }
+  .banner { padding: .4rem .75rem; margin-bottom: .5rem; }
+  .banner p { font-size: .9rem; }
+  .banner-reason { display: none; }
+}
+@media (max-width: 360px) {
+  body { font-size: 1.0625rem; }
+  .btn.big { font-size: 1.25rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mark:not(:empty) { animation: pop .25s ease-out; }
+  @keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+}
+@media (forced-colors: active) {
+  .fb, .op-badge, .banner, .sheet { border: 2px solid CanvasText; }
+}
+</style>
+</head>
+<body>
+<!-- Abzeichen als eingebettete Symbole (keine externen Bilder) -->
+<svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="ico-thumb" viewBox="0 0 24 24">
+    <rect x="1.8" y="10" width="4.6" height="11.2" rx="1.3" fill="#2446A6"/>
+    <path fill="#2446A6" d="M8 10.2 11.4 3.7C11.9 2.7 13.4 2.7 13.9 3.7 14.3 4.5 14.2 5.4 14 6.2L13.4 9.1H19.4C20.9 9.1 22 10.4 21.7 11.8L20.3 18.8C20 20.1 18.9 21.2 17.5 21.2H8Z"/>
+    <path d="M15.2 12.7H20.8M15 15.6H20.3M14.9 18.4H19.8" stroke="#fff" stroke-width="1.1" stroke-linecap="round" opacity=".85"/>
+  </symbol>
+  <symbol id="ico-thumb-bw" viewBox="0 0 24 24">
+    <g fill="#FFFFFF" stroke="#1C2A4A" stroke-width="1.3" stroke-linejoin="round">
+      <rect x="2.2" y="10.4" width="3.9" height="10.4" rx="1.1"/>
+      <path d="M8.2 10.2 11.5 3.9C12 2.9 13.4 2.9 13.9 3.9 14.3 4.7 14.2 5.5 14 6.3L13.4 9.3H19.3C20.8 9.3 21.8 10.5 21.5 11.9L20.2 18.6C19.9 19.9 18.9 20.8 17.6 20.8H8.2Z"/>
+    </g>
+    <path d="M15.3 12.7H20.6M15.1 15.6H20.1M15 18.4H19.6" stroke="#1C2A4A" stroke-width="1" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="ico-crown-silver" viewBox="0 0 24 24">
+    <g fill="#CDD5E0" stroke="#55627A" stroke-width="1.2" stroke-linejoin="round">
+      <path d="M3.2 8.6 7.7 12.4 12 5.6 16.3 12.4 20.8 8.6 19.2 17.4H4.8Z"/>
+      <rect x="4.6" y="18.2" width="14.8" height="2.9" rx=".9"/>
+      <circle cx="3.2" cy="7.3" r="1.5"/><circle cx="12" cy="4.3" r="1.5"/><circle cx="20.8" cy="7.3" r="1.5"/>
+    </g>
+    <path d="M6.6 15.6H17.4" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="ico-crown-gold" viewBox="0 0 24 24">
+    <g fill="#F5C842" stroke="#8A6100" stroke-width="1.2" stroke-linejoin="round">
+      <path d="M3.2 8.6 7.7 12.4 12 5.6 16.3 12.4 20.8 8.6 19.2 17.4H4.8Z"/>
+      <rect x="4.6" y="18.2" width="14.8" height="2.9" rx=".9"/>
+      <circle cx="3.2" cy="7.3" r="1.5"/><circle cx="12" cy="4.3" r="1.5"/><circle cx="20.8" cy="7.3" r="1.5"/>
+    </g>
+    <path d="M6.6 15.6H17.4" stroke="#FFF3C4" stroke-width="1.1" stroke-linecap="round"/>
+    <circle cx="8.4" cy="19.65" r="1" fill="#B42318"/><circle cx="12" cy="19.65" r="1" fill="#2446A6"/><circle cx="15.6" cy="19.65" r="1" fill="#1C7443"/>
+  </symbol>
+  <symbol id="ico-star" viewBox="0 0 24 24">
+    <path d="M12 2.4 14.53 9.12 21.7 9.45 16.09 13.93 18 20.85 12 16.9 6 20.85 7.91 13.93 2.3 9.45 9.47 9.12Z" fill="#F5C842" stroke="#8A6100" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M12 6.2 13.3 10.4" stroke="#FFF3C4" stroke-width="1.1" stroke-linecap="round"/>
+  </symbol>
+</svg>
+<div class="wrap" id="wrap">
+
+  <header class="masthead" id="masthead">
+    <span class="logo" aria-hidden="true"><span>1</span><span>×</span><span>1</span></span>
+    <span class="masthead-name"><a class="site-link no-calt" href="https://www.1x1spiel.de">www.1x1spiel.de</a> <span class="app-version">v1.2</span></span>
+  </header>
+
+  <div class="banner" id="storageBanner" role="status" hidden>
+    <p>
+      <strong>⚠ Fortschritt wird gerade nicht dauerhaft gespeichert.</strong>
+      Üben geht trotzdem. Lade vor dem Schließen eine Sicherung herunter, sonst ist der Fortschritt weg.
+      <span class="banner-reason" id="bannerReason"></span>
+    </p>
+    <button type="button" class="btn small" id="bannerExport">Sicherung herunterladen</button>
+  </div>
+
+  <main>
+    <!-- =============== Start: Spieler wählen =============== -->
+    <section id="screenStart" aria-labelledby="startTitle">
+      <h1 id="startTitle" tabindex="-1">Wer rechnet heute?</h1>
+      <p class="lead">Tippe auf deinen Namen oder lege einen neuen Spieler an.</p>
+      <p class="loading" id="loadingNote">Gespeicherte Spieler werden geladen …</p>
+      <ul class="profile-list" id="profileList" aria-label="Vorhandene Spieler"></ul>
+      <p class="empty-note" id="noProfiles" hidden>Noch keine Spieler gespeichert.</p>
+
+      <form class="panel" id="newProfileForm" novalidate autocomplete="off">
+        <label class="field-label" for="newName">Neuer Spieler</label>
+        <div class="field-row">
+          <input class="text-input" id="newName" name="newName" type="text"
+                 autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go"
+                 aria-describedby="newNameHelp newNameError">
+          <button type="submit" class="btn primary">Anlegen und starten</button>
+        </div>
+        <p class="field-help" id="newNameHelp">Name mit 1 bis 30 Zeichen. Jeden Namen gibt es nur einmal.</p>
+        <p class="form-error" id="newNameError" aria-live="polite"></p>
+      </form>
+
+      <section class="scores" id="scores" aria-labelledby="scoresTitle" hidden>
+        <h2 id="scoresTitle">Bestenlisten</h2>
+        <div class="score-grid">
+          <section class="score-card" aria-labelledby="scoreTasksTitle">
+            <h3 id="scoreTasksTitle">Gerechnete Aufgaben</h3>
+            <p class="score-what">Alle beantworteten Aufgaben, auch Wiederholungen</p>
+            <ol class="score-list" id="scoreTasks"></ol>
+          </section>
+          <section class="score-card" aria-labelledby="scoreDaysTitle">
+            <h3 id="scoreDaysTitle">Übungstage</h3>
+            <p class="score-what">Tage mit mindestens 10 gerechneten Aufgaben</p>
+            <ol class="score-list" id="scoreDays"></ol>
+          </section>
+          <section class="score-card" aria-labelledby="scoreStreakTitle">
+            <h3 id="scoreStreakTitle">Tage in Folge</h3>
+            <p class="score-what">Übungstage (ab 10 Aufgaben) ohne Lücke bis heute</p>
+            <ol class="score-list" id="scoreStreak"></ol>
+            <p class="score-note">Heute noch keine 10 Aufgaben? Dann zählt die Serie bis gestern. Sie reißt erst nach einem ganzen Tag ohne Übungstag.</p>
+          </section>
+        </div>
+      </section>
+
+      <div class="tools">
+        <button type="button" class="btn js-open-data">Daten sichern oder laden</button>
+        <button type="button" class="btn js-open-help">Hilfe</button>
+        <button type="button" class="btn js-open-imprint">Impressum</button>
+        <a class="btn" href="https://ko-fi.com/posteulen" target="_blank" rel="noopener noreferrer">Spenden</a>
+      </div>
+    </section>
+
+    <!-- =============== Training =============== -->
+    <section id="screenTrain" aria-labelledby="trainName" hidden>
+      <div class="train-top">
+        <p class="player"><span class="sr-only">Spieler: </span><span id="trainName" tabindex="-1"></span></p>
+        <div class="top-actions">
+          <button type="button" class="btn small" id="btnEnd">Runde beenden</button>
+        </div>
+      </div>
+      <div class="round-progress" id="roundProgress" role="progressbar" aria-label="Fortschritt in dieser Runde"
+           aria-valuemin="0" aria-valuemax="10" aria-valuenow="0">
+        <div class="round-progress-fill" id="roundProgressFill"></div>
+      </div>
+
+      <div class="train-body">
+        <div class="task-area" id="taskArea">
+          <div class="task-inner" id="taskInner">
+            <p class="task-meta">
+              <span class="task-no" id="taskNo">Aufgabe 1</span>
+              <span class="op-badge" id="opBadge">Malaufgabe</span>
+            </p>
+            <form id="answerForm" novalidate autocomplete="off">
+              <label class="sr-only" for="answer" id="answerLabel">Ergebnis</label>
+              <div class="sheet-wrap" id="sheetWrap">
+                <div class="sheet" id="sheet">
+                  <input class="answer" id="answer" name="answer" type="text"
+                         inputmode="numeric" pattern="[0-9]*" maxlength="6"
+                         autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                         enterkeyhint="done" aria-describedby="msg">
+                  <span class="mark" id="mark" aria-hidden="true"></span>
+                </div>
+              </div>
+              <div class="msg" id="msg" role="status" aria-live="polite"></div>
+              <div class="actions">
+                <button type="submit" class="btn primary big" id="btnCheck">Prüfen</button>
+                <button type="button" class="btn primary big" id="btnNext" hidden>Weiter</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- =============== Dialog: Datensicherung =============== -->
+<dialog id="dlgData" aria-labelledby="dlgDataTitle">
+  <div class="dlg-body">
+    <h2 id="dlgDataTitle">Daten sichern oder laden</h2>
+    <p>Eine Sicherung enthält alle Spieler und ihre Lernwerte als JSON-Datei. Damit kannst du den Fortschritt aufbewahren oder auf ein anderes Gerät bringen.</p>
+    <div class="dlg-actions">
+      <button type="button" class="btn primary" id="btnExport">Sicherung herunterladen</button>
+    </div>
+    <p class="import-msg" id="exportMsg" role="status" aria-live="polite"></p>
+
+    <h3>Sicherung laden</h3>
+    <p>Eine geladene Sicherung <strong>ersetzt</strong> alle Spieler und Lernwerte, die jetzt in diesem Browser gespeichert sind. Vor dem Ersetzen fragt die App noch einmal nach.</p>
+    <div class="dlg-actions">
+      <button type="button" class="btn" id="btnChooseFile">Sicherungsdatei auswählen …</button>
+      <input type="file" id="importFile" accept=".json,application/json" class="sr-only" tabindex="-1" aria-hidden="true">
+    </div>
+    <div class="import-msg" id="importMsg" role="status" aria-live="polite"></div>
+    <div class="confirm-box" id="importConfirm" hidden>
+      <p id="importSummary"></p>
+      <div class="dlg-actions">
+        <button type="button" class="btn warn primary" id="btnImportConfirm">Jetzige Daten ersetzen</button>
+        <button type="button" class="btn" id="btnImportCancel">Abbrechen</button>
+      </div>
+    </div>
+    <div class="dlg-foot">
+      <button type="button" class="btn" id="btnDataClose">Schließen</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- =============== Dialog: Hilfe =============== -->
+<dialog id="dlgHelp" aria-labelledby="dlgHelpTitle">
+  <div class="dlg-body help">
+    <h2 id="dlgHelpTitle" tabindex="-1" autofocus>Hilfe</h2>
+    <h3>So geht’s</h3>
+    <ul>
+      <li>Tippe auf deinen Namen. Ergebnis ins Kästchen, „Prüfen“ drücken (oder die Eingabetaste) und mit „Weiter“ zur nächsten Aufgabe.</li>
+      <li>Eine Runde hat 10 bis 20 Aufgaben. Der Balken oben zeigt, wie viel noch fehlt. Mit „Runde beenden“ kannst du jederzeit aufhören.</li>
+      <li>Es kommen immer zwei Mal- und eine Geteiltaufgabe. Neue Aufgaben und solche, die zuletzt falsch waren, kommen öfter dran – so übst du genau das, was du noch brauchst.</li>
+      <li>Mit der goldenen Krone geht es mit dem großen Einmaleins weiter, Reihe für Reihe bis 20 × 20.</li>
+    </ul>
+    <h3>Zeichen hinter dem Namen</h3>
+    <ul class="badge-help">
+      <li><span class="badge" aria-hidden="true"><svg><use href="#ico-thumb-bw"></use></svg></span> 25 der 100 Malaufgaben gerechnet</li>
+      <li><span class="badge" aria-hidden="true"><svg><use href="#ico-thumb"></use></svg></span> 50 Malaufgaben gerechnet – der Daumen wird blau</li>
+      <li><span class="badge" aria-hidden="true"><svg><use href="#ico-crown-silver"></use></svg></span> 90 Malaufgaben gerechnet</li>
+      <li><span class="badge" aria-hidden="true"><svg><use href="#ico-crown-gold"></use></svg></span> jede Malaufgabe mindestens einmal richtig</li>
+      <li><span class="badge" aria-hidden="true"><svg><use href="#ico-star"></use></svg></span> so viele Reihen des großen Einmaleins sind geschafft</li>
+      <li><span class="badge spark" aria-hidden="true">✦</span> Alles bis 20 × 20 geschafft? Dann glitzert dein Name.</li>
+    </ul>
+    <h3>Bestenlisten</h3>
+    <ul>
+      <li>Gerechnete Aufgaben: alle Antworten, auch die falschen.</li>
+      <li>Übungstage: Tage mit mindestens 10 Aufgaben.</li>
+      <li>Tage in Folge: Übungstage ohne Lücke bis heute. Ab 2 Tagen gibt es eine Flamme <span data-flame="3"></span>, ab 6 wird sie gelb <span data-flame="7"></span>, ab 11 rot-gelb <span data-flame="12"></span>. Heute noch keine 10 Aufgaben? Dann zählt die Serie bis gestern.</li>
+    </ul>
+    <h3>Deine Daten</h3>
+    <ul>
+      <li>Kein Konto, kein Tracking, keine Werbung, keine Cookies. Es wird nichts von fremden Servern nachgeladen.</li>
+      <li>Die Seite kommt von einem Webserver, der nichts speichert. Deine Spielstände werden nie verschickt – sie bleiben in diesem Browser auf diesem Gerät.</li>
+      <li>Darum hat ein anderer Browser oder ein anderes Gerät eigene Spielstände. Mit „Daten sichern oder laden“ nimmst du sie mit.</li>
+      <li>Im privaten Fenster und beim Löschen der Browserdaten gehen die Spielstände verloren (Safari räumt sie manchmal schon nach etwa einer Woche ohne Besuch auf). Also ab und zu sichern.</li>
+      <li>Spieler haben kein Passwort: Alle an diesem Gerät können jeden Spieler auswählen.</li>
+    </ul>
+    <div class="dlg-foot">
+      <button type="button" class="btn" id="btnHelpClose">Schließen</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- =============== Dialog: Impressum =============== -->
+<dialog id="dlgImprint" aria-labelledby="dlgImprintTitle">
+  <div class="dlg-body">
+    <h2 id="dlgImprintTitle" tabindex="-1" autofocus>Impressum</h2>
+    <p class="no-calt">www.1x1spiel.de ist ein privates Experiment – mit Freude gebaut, aber ohne Gewähr. Für Inhalte, Funktion, verlorene Spielstände oder sonstige Folgen der Nutzung wird keinerlei Haftung übernommen.</p>
+    <p>Die App schickt keine Spielstände an einen Server; sie bleiben in deinem Browser.</p>
+    <p>Urheber und Kontakt: <a class="ext-link" id="imprintLink" href="https://23.social/@iak" target="_blank" rel="me noopener noreferrer">@iak@23.social</a> auf Mastodon.</p>
+    <p>Fragen, Ideen oder einen Fehler gefunden? Schreib gern dort.</p>
+    <p class="note">Der Link öffnet das Profil in einem neuen Tab. Erst dann verbindet sich dein Browser mit 23.social.</p>
+    <div class="dlg-foot">
+      <button type="button" class="btn" id="btnImprintClose">Schließen</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ==================================================================
+   * Zentrale Parameter
+   * ================================================================== */
+  const CONFIG = Object.freeze({
+    // Aufgabenpool: Faktoren von MIN_FACTOR bis MAX_FACTOR
+    MIN_FACTOR: 1,
+    MAX_FACTOR: 10,
+
+    // Reihenfolge in jeder Runde (ab Aufgabe 1): Mal, Mal, Geteilt, Mal, Mal, Geteilt …
+    //   Aufgabennummern, die durch DIVISION_EVERY teilbar sind, sind Geteiltaufgaben (3, 6, 9 …).
+    DIVISION_EVERY: 3,
+
+    // Großes Einmaleins (ab goldener Krone): Zahlenraum wächst Reihe für Reihe von 11 bis 20.
+    //   Wechsel: 1×1-Mal, 1×1-Geteilt, große Aufgabe. Die großen Aufgaben kommen ihrerseits
+    //   als Mal, Mal, Geteilt (jede DIVISION_EVERY-te große Aufgabe ist eine Geteiltaufgabe).
+    //   Sie wechseln ab zwischen der neuesten freigeschalteten Reihe (1., 3., 5. … große Aufgabe)
+    //   und den früheren Reihen (2., 4., 6. …), damit frühere Reihen nicht vergessen werden.
+    //   Solange nur die Reihe 11 frei ist, kommen alle großen Aufgaben aus ihr; sind alle Reihen
+    //   geschafft, aus allen Reihen 11–20 gemischt.
+    //   Ein goldener Stern, sobald alle Mal- und Geteiltaufgaben der neuen Reihe einmal richtig waren.
+    EXT_FIRST_FACTOR: 11,
+    EXT_LAST_FACTOR: 20,
+
+    // Gewichtete Zufallsauswahl (siehe Abschnitt „Gewichtete Zufallsauswahl“):
+    //   Gewicht WEIGHT_PRIORITY für noch nie beantwortete oder zuletzt falsch beantwortete
+    //   Aufgaben, sonst WEIGHT_NORMAL. Keine weiteren Kriterien.
+    WEIGHT_NORMAL: 1,
+    WEIGHT_PRIORITY: 5,
+
+    // Fehlerwert f je Malaufgabe wird weiterhin gespeichert (f ← 0,8 · f + 0,2 · e),
+    // beeinflusst die Auswahl aber nicht mehr.
+    ERROR_MEMORY: 0.8,
+    ERROR_NEW_SHARE: 0.2,
+
+    // Übungstag für die Bestenlisten „Übungstage“ und „Tage in Folge“:
+    // ein Kalendertag mit mindestens MIN_TASKS_PER_DAY beantworteten Aufgaben.
+    MIN_TASKS_PER_DAY: 10,
+
+    // Flamme bei „Tage in Folge“: ab FLAME_FROM schwarz-weiß, über FLAME_YELLOW_ABOVE gelb,
+    // über FLAME_RED_ABOVE gelb-rot.
+    FLAME_FROM: 2,
+    FLAME_YELLOW_ABOVE: 5,
+    FLAME_RED_ABOVE: 10,
+
+    // Runden: feste, zufällige Länge zwischen ROUND_MIN_TASKS und ROUND_MAX_TASKS Aufgaben;
+    // „Runde beenden“ beendet jederzeit vorzeitig. Danach geht es direkt zur Übersicht.
+    ROUND_MIN_TASKS: 10,
+    ROUND_MAX_TASKS: 20,
+
+    // Bedienung
+    NEXT_BUTTON_GUARD_MS: 450,     // „Weiter“ wirkt erst so lange nach dem Feedback (gegen Doppelklick)
+    ANSWER_MAX_DIGITS: 6,
+    NAME_MAX_LENGTH: 30,
+
+    // Abzeichen hinter dem Namen (nur Malaufgaben zählen; das höchste ersetzt die niedrigeren)
+    //   Daumen schwarz-weiß: mindestens BADGE_QUARTER_SHARE der Malaufgaben je einmal beantwortet (25 von 100)
+    //   Daumen blau:         mindestens BADGE_HALF_SHARE der Malaufgaben je einmal beantwortet (50 von 100)
+    //   Silberne Krone:      mindestens BADGE_SILVER_SHARE der Malaufgaben je einmal beantwortet (90 von 100)
+    //   Goldene Krone:       alle Malaufgaben je mindestens einmal richtig beantwortet
+    BADGE_QUARTER_SHARE: 0.25,
+    BADGE_HALF_SHARE: 0.5,
+    BADGE_SILVER_SHARE: 0.9,
+
+    // Speicherung
+    DB_NAME: 'einmaleins-trainer',
+    DB_VERSION: 4,                 // IndexedDB-Version (Struktur der Speicherbereiche)
+    SCHEMA_VERSION: 4,             // Version des Datenmodells, auch in Sicherungsdateien
+    OLDEST_IMPORT_SCHEMA: 1,       // ältere Sicherungen werden beim Laden umgewandelt
+    DB_OPEN_TIMEOUT_MS: 6000,
+    EXPORT_FORMAT: 'einmaleins-trainer-sicherung',
+    IMPORT_MAX_BYTES: 5 * 1024 * 1024,
+    MAX_TIME_MS: 1e9,              // Plausibilitätsgrenze für gespeicherte Antwortzeiten
+
+    // Darstellung der Rechenzeichen
+    SYMBOL_MUL: '×',
+    SYMBOL_DIV: '÷',
+    MAX_CELL_PX: 76,
+    MIN_CELL_ONE_ROW_PX: 40
+  });
+
+  const NBSP = ' ';
+
+  /* ==================================================================
+   * Aufgabenpool
+   * Kleines Einmaleins (POOLS):
+   *   Mal:     a × b                 für a, b = 1 … 10  → 100 Aufgaben, ID "mul-a-b"
+   *   Geteilt: (a × b) ÷ a = b       für a, b = 1 … 10  → 100 Aufgaben, ID "div-(a·b)-a"
+   * Großes Einmaleins (RINGS): Reihe N (11 … 20) enthält alle Aufgaben mit
+   *   größtem Faktor N, also a × b mit max(a, b) = N: 2N − 1 Mal- und ebenso viele
+   *   Geteiltaufgaben (Reihe 11: 21 + 21, Reihe 20: 39 + 39).
+   * Keine Division durch null, keine Reste, keine Brüche.
+   * ================================================================== */
+  function makeTask(op, x, y, result, a, b) {
+    const sym = op === 'mul' ? CONFIG.SYMBOL_MUL : CONFIG.SYMBOL_DIV;
+    const ring = Math.max(a, b);
+    return Object.freeze({
+      id: op + '-' + x + '-' + y,
+      op: op,
+      x: x,
+      y: y,
+      result: result,
+      ring: ring,                                   // größter Faktor
+      ext: ring > CONFIG.MAX_FACTOR,                // jenseits des kleinen Einmaleins
+      text: x + NBSP + sym + NBSP + y,
+      full: x + NBSP + sym + NBSP + y + NBSP + '=' + NBSP + result,
+      spoken: x + (op === 'mul' ? ' mal ' : ' geteilt durch ') + y
+    });
+  }
+
+  function mulTask(a, b) { return makeTask('mul', a, b, a * b, a, b); }
+  function divTask(a, b) { return makeTask('div', a * b, a, b, a, b); }
+
+  function buildPools() {
+    const mul = [];
+    const div = [];
+    for (let a = CONFIG.MIN_FACTOR; a <= CONFIG.MAX_FACTOR; a++) {
+      for (let b = CONFIG.MIN_FACTOR; b <= CONFIG.MAX_FACTOR; b++) {
+        mul.push(mulTask(a, b));
+        div.push(divTask(a, b));
+      }
+    }
+    return Object.freeze({ mul: Object.freeze(mul), div: Object.freeze(div) });
+  }
+
+  function buildRings() {
+    const rings = {};
+    for (let n = CONFIG.EXT_FIRST_FACTOR; n <= CONFIG.EXT_LAST_FACTOR; n++) {
+      const mul = [];
+      const div = [];
+      for (let a = CONFIG.MIN_FACTOR; a <= n; a++) {
+        for (let b = CONFIG.MIN_FACTOR; b <= n; b++) {
+          if (Math.max(a, b) !== n) continue;
+          mul.push(mulTask(a, b));
+          div.push(divTask(a, b));
+        }
+      }
+      rings[n] = Object.freeze({ mul: Object.freeze(mul), div: Object.freeze(div) });
+    }
+    return Object.freeze(rings);
+  }
+
+  const POOLS = buildPools();
+  const RINGS = buildRings();
+  const TASK_BY_ID = new Map();
+  POOLS.mul.concat(POOLS.div).forEach(function (t) { TASK_BY_ID.set(t.id, t); });
+  Object.keys(RINGS).forEach(function (n) {
+    RINGS[n].mul.concat(RINGS[n].div).forEach(function (t) { TASK_BY_ID.set(t.id, t); });
+  });
+
+  /** Große Aufgaben einer Rechenart aus den Reihen from … to. */
+  function ringTasks(op, from, to) {
+    let list = [];
+    for (let n = from; n <= to; n++) list = list.concat(RINGS[n][op]);
+    return list;
+  }
+
+  /** Rechenart anhand der Aufgabennummer innerhalb der Runde (beginnt bei 1): Mal, Mal, Geteilt … */
+  function operationForTaskNumber(n) {
+    if (!Number.isInteger(n) || n < 1) throw new RangeError('Aufgabennummer muss eine ganze Zahl ab 1 sein.');
+    return n % CONFIG.DIVISION_EVERY === 0 ? 'div' : 'mul';
+  }
+
+  /**
+   * Welche Art von Aufgabe kommt als Nummer n der Runde? Der Modus wird vor jeder Aufgabe
+   * neu bestimmt, ein Wechsel gilt also sofort, auch mitten in einer Runde.
+   *   'basic' – kleines Einmaleins: Mal, Mal, Geteilt im Wechsel (Geteilt bei 3, 6, 9 …)
+   *   'gold'  – goldene Krone: 1×1-Mal, 1×1-Geteilt, große Aufgabe im Wechsel;
+   *             die großen Aufgaben kommen ihrerseits als Mal, Mal, Geteilt und
+   *             abwechselnd aus der neuesten Reihe (newRow) und den früheren Reihen.
+   * Die großen Aufgaben werden über alle Runden hinweg fortlaufend gezählt
+   * (bigBefore = Zahl der bisher beantworteten großen Aufgaben, siehe progressFromStats).
+   * Sonst würden die kurzen Runden (10–20 Aufgaben) jedes Mal von vorn beginnen und die
+   * früheren Reihen fast nur Malaufgaben bekommen. Ohne bigBefore wird innerhalb der
+   * Runde gezählt (k = n / 3).
+   * @returns { op: 'mul' | 'div', ext: boolean, newRow?: boolean, bigNo?: number }
+   */
+  function slotForTask(n, mode, bigBefore) {
+    if (mode === 'gold') {
+      const r = n % 3;
+      if (r === 1) return { op: 'mul', ext: false };
+      if (r === 2) return { op: 'div', ext: false };
+      const k = (Number.isInteger(bigBefore) && bigBefore >= 0) ? bigBefore + 1 : n / 3;   // k-te große Aufgabe
+      return { op: operationForTaskNumber(k), ext: true, newRow: k % 2 === 1, bigNo: k };
+    }
+    return { op: operationForTaskNumber(n), ext: false };
+  }
+
+  /* ==================================================================
+   * Gewichtete Zufallsauswahl
+   *
+   *   Gewicht 5 – Aufgabe wurde noch nie beantwortet oder die letzte Antwort war falsch
+   *   Gewicht 1 – sonst (letzte Antwort richtig)
+   *
+   *   Die Wahrscheinlichkeit einer Aufgabe ist proportional zu ihrem Gewicht; eine
+   *   Aufgabe mit Gewicht 5 kommt also fünfmal so wahrscheinlich wie eine mit Gewicht 1.
+   *   Weitere Kriterien gibt es nicht. Die unmittelbar vorher gestellte Aufgabe ist
+   *   ausgeschlossen (keine direkte Wiederholung).
+   * ================================================================== */
+  function needsPractice(stat) {
+    return !(stat && stat.answered > 0) || stat.lastCorrect === false;
+  }
+
+  function taskWeight(task, stat) {
+    return needsPractice(stat) ? CONFIG.WEIGHT_PRIORITY : CONFIG.WEIGHT_NORMAL;
+  }
+
+  /** Fehlerwert (nur gespeichert, ohne Einfluss auf die Auswahl): f ← 0,8 · f + 0,2 · e. */
+  function nextErrorValue(f, isCorrect) {
+    const e = isCorrect ? 0 : 1;
+    return CONFIG.ERROR_MEMORY * (f || 0) + CONFIG.ERROR_NEW_SHARE * e;
+  }
+
+  /**
+   * Wählt eine Aufgabe aus dem Pool.
+   * @param pool            Aufgaben einer Rechenart
+   * @param statsByTaskId   Map taskId → Statistik des Spielers
+   * @param excludeTaskId   zuletzt gestellte Aufgabe (keine direkte Wiederholung)
+   * @param rng             Zufallsfunktion [0, 1), austauschbar für Tests
+   */
+  function pickTask(pool, statsByTaskId, excludeTaskId, rng) {
+    const random = rng || Math.random;
+    const candidates = pool.filter(function (t) { return t.id !== excludeTaskId; });
+    if (candidates.length === 0) throw new Error('Keine Aufgabe verfügbar.');
+    const weights = candidates.map(function (t) { return taskWeight(t, statsByTaskId.get(t.id)); });
+    const total = weights.reduce(function (sum, w) { return sum + w; }, 0);
+    let r = random() * total;
+    for (let i = 0; i < candidates.length; i++) {
+      r -= weights[i];
+      if (r < 0) return { task: candidates[i], mode: 'weighted' };
+    }
+    return { task: candidates[candidates.length - 1], mode: 'weighted' };
+  }
+
+  /** Neue Aufgabenstatistik nach einer Bewertung (ohne Seiteneffekte). */
+  function applyAnswer(prev, profileId, task, isCorrect, timeMs, atIso) {
+    const base = prev || {
+      answered: 0, correct: 0, wrong: 0, lastTimeMs: null, lastAnsweredAt: null,
+      errorValue: task.op === 'mul' ? 0 : null
+    };
+    return {
+      profileId: profileId,
+      taskId: task.id,
+      answered: base.answered + 1,
+      correct: base.correct + (isCorrect ? 1 : 0),
+      wrong: base.wrong + (isCorrect ? 0 : 1),
+      lastTimeMs: Math.max(0, Math.round(timeMs)),
+      lastAnsweredAt: atIso,
+      lastCorrect: !!isCorrect,
+      errorValue: task.op === 'mul' ? nextErrorValue(base.errorValue || 0, isCorrect) : null
+    };
+  }
+
+  /**
+   * Für Daten aus Versionen vor v0.5, die nicht speichern, ob die letzte Antwort richtig war:
+   * nie falsch → richtig; nie richtig → falsch; sonst bei Malaufgaben aus dem Fehlerwert
+   * (nach einer falschen Antwort ist er mindestens 0,2), bei Geteiltaufgaben → richtig.
+   */
+  function estimateLastCorrect(s, op) {
+    if (!s || !(s.answered > 0)) return null;
+    if (s.wrong === 0) return true;
+    if (s.correct === 0) return false;
+    if (op === 'mul' && typeof s.errorValue === 'number') return s.errorValue < CONFIG.ERROR_NEW_SHARE;
+    return true;
+  }
+
+  /* ==================================================================
+   * Übungstage und Tagesserie
+   * Je Spieler und Kalendertag (Ortszeit des Geräts, Text "JJJJ-MM-TT") wird gezählt,
+   * wie viele Aufgaben beantwortet wurden. Als Übungstag zählt ein Tag erst ab
+   * MIN_TASKS_PER_DAY (10) Antworten. Tage aus Versionen vor v0.5 haben keine
+   * Anzahl gespeichert (count = null) und zählen voll.
+   * Tagesserie (wie bei Duolingo): Anzahl lückenloser Übungstage bis heute.
+   * Ist heute (noch) kein Übungstag, zählt die Serie bis gestern weiter; sie
+   * reißt erst, wenn ein ganzer Kalendertag ohne Übungstag vergangen ist.
+   * ================================================================== */
+  function pad2(n) { return String(n).padStart(2, '0'); }
+
+  function localDay(date) {
+    return date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate());
+  }
+
+  function isDayString(s) {
+    if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+    const p = s.split('-').map(Number);
+    return localDay(new Date(p[0], p[1] - 1, p[2])) === s;
+  }
+
+  /** Übungstage: Tage mit mindestens MIN_TASKS_PER_DAY Antworten oder unbekannter Anzahl (ältere Version). */
+  function qualifyingDays(dayCounts) {
+    const set = new Set();
+    dayCounts.forEach(function (count, day) {
+      if (count === null || count === undefined || count >= CONFIG.MIN_TASKS_PER_DAY) set.add(day);
+    });
+    return set;
+  }
+
+  function currentStreak(days, now) {
+    const set = days instanceof Set ? days : new Set(days);
+    const ref = now || new Date();
+    const d = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
+    if (!set.has(localDay(d))) {
+      d.setDate(d.getDate() - 1);
+      if (!set.has(localDay(d))) return 0;
+    }
+    let n = 0;
+    while (set.has(localDay(d))) { n += 1; d.setDate(d.getDate() - 1); }
+    return n;
+  }
+
+  /* ==================================================================
+   * Abzeichen (aus den Aufgabenstatistiken abgeleitet, nie rückläufig,
+   * weil Antworten nur hinzukommen)
+   * ================================================================== */
+  const BADGES = Object.freeze({
+    thumbsBw: Object.freeze({ level: 1, icon: 'ico-thumb-bw', label: 'Schwarz-weißer Daumen hoch: 25 von 100 Malaufgaben gerechnet',
+      news: 'Daumen hoch! Du hast schon 25 der 100 Malaufgaben gerechnet. Bei 50 wird dein Daumen blau.' }),
+    thumbs: Object.freeze({ level: 2, icon: 'ico-thumb', label: 'Blauer Daumen hoch: die Hälfte aller Malaufgaben gerechnet',
+      news: 'Dein Daumen ist jetzt blau! Du hast schon die Hälfte aller Malaufgaben gerechnet.' }),
+    silver: Object.freeze({ level: 3, icon: 'ico-crown-silver', label: 'Silberne Krone: 90 von 100 Malaufgaben gerechnet',
+      news: 'Silberne Krone! Du hast schon 90 der 100 Malaufgaben gerechnet.' }),
+    gold: Object.freeze({ level: 4, icon: 'ico-crown-gold', label: 'Goldene Krone: alle Malaufgaben mindestens einmal richtig',
+      news: 'Goldene Krone! Du hast jede Malaufgabe mindestens einmal richtig gerechnet. Jetzt kommt das große Einmaleins bis 11 × 11 dazu.' })
+  });
+
+  /** @returns 'gold' | 'silver' | 'thumbs' | 'thumbsBw' | null */
+  function badgeForStats(statsByTaskId) {
+    let answered = 0;
+    let correct = 0;
+    POOLS.mul.forEach(function (t) {
+      const s = statsByTaskId.get(t.id);
+      if (s && s.answered > 0) answered += 1;
+      if (s && s.correct > 0) correct += 1;
+    });
+    const total = POOLS.mul.length;
+    if (correct === total) return 'gold';
+    if (answered >= Math.ceil(total * CONFIG.BADGE_SILVER_SHARE)) return 'silver';
+    if (answered >= Math.ceil(total * CONFIG.BADGE_HALF_SHARE)) return 'thumbs';
+    if (answered >= Math.ceil(total * CONFIG.BADGE_QUARTER_SHARE)) return 'thumbsBw';
+    return null;
+  }
+
+  function badgeLevel(key) { return key ? BADGES[key].level : 0; }
+
+  /** Sind alle Mal- und Geteiltaufgaben dieser Liste mindestens einmal richtig beantwortet? */
+  function allCorrect(tasks, statsByTaskId) {
+    return tasks.every(function (t) { const s = statsByTaskId.get(t.id); return !!(s && s.correct > 0); });
+  }
+
+  /**
+   * Gesamter Fortschritt eines Spielers, vollständig aus den Aufgabenstatistiken
+   * abgeleitet (dadurch funktionieren alte Spielstände und Sicherungen unverändert):
+   *   badge       – 'thumbsBw' | 'thumbs' | 'silver' | 'gold' | null
+   *   stars       – goldene Sterne = Anzahl lückenlos geschaffter Reihen ab 11 (0 … 10)
+   *   maxFactor   – aktueller Zahlenraum: 10 ohne goldene Krone, sonst 11 + stars (höchstens 20)
+   *   complete    – alle Reihen bis 20 geschafft (Name glitzert)
+   *   total       – alle beantworteten Aufgaben
+   *   bigAnswered – davon große Aufgaben (Zähler für den Wechsel der großen Aufgaben)
+   *   mode        – 'basic' | 'gold' (siehe slotForTask)
+   */
+  function progressFromStats(statsByTaskId) {
+    const badge = badgeForStats(statsByTaskId);
+    let total = 0;
+    let bigAnswered = 0;
+    statsByTaskId.forEach(function (s, taskId) {
+      total += s.answered;
+      const t = TASK_BY_ID.get(taskId);
+      if (t && t.ext) bigAnswered += s.answered;
+    });
+    let stars = 0;
+    if (badge === 'gold') {
+      for (let n = CONFIG.EXT_FIRST_FACTOR; n <= CONFIG.EXT_LAST_FACTOR; n++) {
+        if (!allCorrect(RINGS[n].mul, statsByTaskId) || !allCorrect(RINGS[n].div, statsByTaskId)) break;
+        stars += 1;
+      }
+    }
+    const maxStars = CONFIG.EXT_LAST_FACTOR - CONFIG.EXT_FIRST_FACTOR + 1;
+    const complete = stars === maxStars;
+    return {
+      badge: badge,
+      stars: stars,
+      maxFactor: badge === 'gold' ? Math.min(CONFIG.EXT_FIRST_FACTOR + stars, CONFIG.EXT_LAST_FACTOR) : CONFIG.MAX_FACTOR,
+      complete: complete,
+      total: total,
+      bigAnswered: bigAnswered,
+      mode: badge === 'gold' ? 'gold' : 'basic'
+    };
+  }
+
+  /* ==================================================================
+   * Bestenlisten
+   * Rangfolge absteigend; gleiche Werte teilen sich den Platz (1, 1, 3),
+   * bei Gleichstand alphabetisch nach Namen.
+   * ================================================================== */
+  function rankEntries(entries) {
+    const sorted = entries.slice().sort(function (a, b) {
+      return (b.value - a.value) || a.name.localeCompare(b.name, 'de', { sensitivity: 'base' });
+    });
+    sorted.forEach(function (e, i) {
+      e.rank = i > 0 && e.value === sorted[i - 1].value ? sorted[i - 1].rank : i + 1;
+    });
+    return sorted;
+  }
+
+  /* ==================================================================
+   * Eingaben prüfen
+   * ================================================================== */
+  function parseAnswer(raw) {
+    const s = String(raw == null ? '' : raw).trim();
+    if (s === '') return { ok: false, reason: 'empty' };
+    if (!/^[0-9]+$/.test(s)) return { ok: false, reason: 'invalid' };
+    if (s.length > CONFIG.ANSWER_MAX_DIGITS) return { ok: false, reason: 'long' };
+    return { ok: true, value: parseInt(s, 10) };
+  }
+
+  const CONTROL_CHARS = /[\u0000-\u001F\u007F-\u009F\u2028\u2029]/;
+
+  function validateName(raw) {
+    const name = String(raw == null ? '' : raw).trim().normalize('NFC');
+    const length = Array.from(name).length;
+    if (length === 0) return { ok: false, message: 'Bitte gib einen Namen ein.' };
+    if (length > CONFIG.NAME_MAX_LENGTH) {
+      return { ok: false, message: 'Der Name darf höchstens ' + CONFIG.NAME_MAX_LENGTH + ' Zeichen lang sein (jetzt: ' + length + ').' };
+    }
+    if (CONTROL_CHARS.test(name)) return { ok: false, message: 'Der Name enthält unerlaubte Steuerzeichen.' };
+    return { ok: true, name: name, key: nameKey(name) };
+  }
+
+  /** Vergleichsschlüssel: ohne Unterscheidung von Groß- und Kleinschreibung. */
+  function nameKey(name) {
+    return String(name).trim().normalize('NFC').toLowerCase();
+  }
+
+  function newId() {
+    const c = globalThis.crypto;
+    if (c && typeof c.randomUUID === 'function') {
+      try { return c.randomUUID(); } catch (e) { /* z. B. unsicherer Kontext: Ersatz unten */ }
+    }
+    const bytes = new Uint8Array(16);
+    if (c && typeof c.getRandomValues === 'function') c.getRandomValues(bytes);
+    else for (let i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const h = Array.from(bytes, function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+  }
+
+  /* ==================================================================
+   * Import prüfen (reine Funktion; verändert keine Daten)
+   * Erwartetes Format (Schema 4, ab v0.5):
+   * {
+   *   "format": "einmaleins-trainer-sicherung", "schemaVersion": 4, "exportedAt": "…",
+   *   "profiles":     [{ "id", "name", "createdAt", "lastUsedAt" }],
+   *   "taskStats":    [{ "profileId", "taskId", "answered", "correct", "wrong",
+   *                      "lastTimeMs", "lastAnsweredAt", "lastCorrect", "errorValue" }],
+   *   "activityDays": [{ "profileId", "day": "JJJJ-MM-TT", "count" }]
+   * }
+   * Ältere Sicherungen werden ebenfalls angenommen und umgewandelt:
+   *   Schema 2 und 3 – ohne "lastCorrect" (wird geschätzt) und ohne "count" (Tag zählt voll),
+   *   Schema 1       – zusätzlich ohne "activityDays"; die Übungstage werden aus
+   *                    "lastAnsweredAt" abgeleitet (Untergrenze der echten Tage).
+   * ================================================================== */
+  const PROFILE_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+
+  function isPlainObject(v) {
+    return v !== null && typeof v === 'object' && !Array.isArray(v);
+  }
+  function isIsoDate(v) {
+    return typeof v === 'string' && v.length <= 64 && /^\d{4}-\d{2}-\d{2}T/.test(v) && !Number.isNaN(Date.parse(v));
+  }
+  function isCount(v) {
+    return Number.isSafeInteger(v) && v >= 0;
+  }
+
+  function validateImport(data) {
+    const errors = [];
+    const MAX_ERRORS = 12;
+    function err(msg) { if (errors.length < MAX_ERRORS + 1) errors.push(msg); }
+
+    if (!isPlainObject(data)) return { ok: false, errors: ['Die Datei enthält kein Sicherungsobjekt.'] };
+    if (data.format !== CONFIG.EXPORT_FORMAT) {
+      return { ok: false, errors: ['Das ist keine Sicherung des Einmaleins-Trainers (Kennung „format“ fehlt oder ist falsch).'] };
+    }
+    if (!Number.isInteger(data.schemaVersion) || data.schemaVersion < CONFIG.OLDEST_IMPORT_SCHEMA) {
+      return { ok: false, errors: ['Die Schema-Version fehlt oder ist ungültig.'] };
+    }
+    if (data.schemaVersion > CONFIG.SCHEMA_VERSION) {
+      return { ok: false, errors: ['Die Sicherung stammt von einer neueren App-Version (Schema ' + data.schemaVersion + '). Diese App liest Schema ' + CONFIG.OLDEST_IMPORT_SCHEMA + ' bis ' + CONFIG.SCHEMA_VERSION + '.'] };
+    }
+    if (!Array.isArray(data.profiles)) err('„profiles“ fehlt oder ist keine Liste.');
+    if (!Array.isArray(data.taskStats)) err('„taskStats“ fehlt oder ist keine Liste.');
+    if (data.schemaVersion >= 2 && !Array.isArray(data.activityDays)) err('„activityDays“ fehlt oder ist keine Liste.');
+    if (errors.length) return { ok: false, errors: errors };
+
+    const profiles = [];
+    const ids = new Set();
+    const keys = new Set();
+    data.profiles.forEach(function (p, i) {
+      const where = 'Spieler ' + (i + 1);
+      if (!isPlainObject(p)) { err(where + ': kein gültiger Eintrag.'); return; }
+      if (typeof p.id !== 'string' || !PROFILE_ID_PATTERN.test(p.id)) { err(where + ': ungültige ID.'); return; }
+      if (ids.has(p.id)) { err(where + ': ID kommt doppelt vor.'); return; }
+      ids.add(p.id);
+      const v = validateName(p.name);
+      if (!v.ok) { err(where + ': ' + v.message); return; }
+      if (p.name !== v.name) { err(where + ': Name hat Leerzeichen am Anfang oder Ende.'); return; }
+      if (keys.has(v.key)) { err(where + ': Name „' + v.name + '“ kommt doppelt vor.'); return; }
+      keys.add(v.key);
+      if (!isIsoDate(p.createdAt)) { err(where + ': ungültiges Datum „createdAt“.'); return; }
+      if (p.lastUsedAt !== null && p.lastUsedAt !== undefined && !isIsoDate(p.lastUsedAt)) { err(where + ': ungültiges Datum „lastUsedAt“.'); return; }
+      profiles.push({ id: p.id, name: v.name, nameKey: v.key, createdAt: p.createdAt, lastUsedAt: p.lastUsedAt || p.createdAt });
+    });
+
+    const stats = [];
+    const pairs = new Set();
+    data.taskStats.forEach(function (s, i) {
+      const where = 'Lernwert ' + (i + 1);
+      if (!isPlainObject(s)) { err(where + ': kein gültiger Eintrag.'); return; }
+      if (typeof s.profileId !== 'string' || !ids.has(s.profileId)) { err(where + ': gehört zu keinem Spieler der Sicherung.'); return; }
+      const task = typeof s.taskId === 'string' ? TASK_BY_ID.get(s.taskId) : undefined;
+      if (!task) { err(where + ': unbekannte Aufgabe „' + String(s.taskId).slice(0, 20) + '“.'); return; }
+      const pair = s.profileId + '\u0000' + s.taskId;
+      if (pairs.has(pair)) { err(where + ': Aufgabe kommt für denselben Spieler doppelt vor.'); return; }
+      pairs.add(pair);
+      if (!isCount(s.answered) || !isCount(s.correct) || !isCount(s.wrong)) { err(where + ': Anzahlen müssen ganze Zahlen ab 0 sein.'); return; }
+      if (s.answered !== s.correct + s.wrong) { err(where + ': „answered“ ist nicht „correct“ + „wrong“.'); return; }
+      if (s.answered === 0) {
+        if (s.lastTimeMs !== null && s.lastTimeMs !== undefined) { err(where + ': Zeit ohne beantwortete Aufgabe.'); return; }
+        if (s.lastAnsweredAt !== null && s.lastAnsweredAt !== undefined) { err(where + ': Zeitpunkt ohne beantwortete Aufgabe.'); return; }
+      } else {
+        if (typeof s.lastTimeMs !== 'number' || !Number.isFinite(s.lastTimeMs) || s.lastTimeMs < 0 || s.lastTimeMs > CONFIG.MAX_TIME_MS) { err(where + ': ungültige Antwortzeit.'); return; }
+        if (!isIsoDate(s.lastAnsweredAt)) { err(where + ': ungültiger Zeitpunkt der letzten Bewertung.'); return; }
+      }
+      let lastCorrect;
+      if (data.schemaVersion >= 4) {
+        if (s.answered === 0) {
+          if (s.lastCorrect !== null && s.lastCorrect !== undefined) { err(where + ': „lastCorrect“ ohne beantwortete Aufgabe.'); return; }
+          lastCorrect = null;
+        } else {
+          if (typeof s.lastCorrect !== 'boolean') { err(where + ': „lastCorrect“ muss true oder false sein.'); return; }
+          if (s.lastCorrect && s.correct === 0) { err(where + ': letzte Antwort richtig, aber keine richtige Antwort gezählt.'); return; }
+          if (!s.lastCorrect && s.wrong === 0) { err(where + ': letzte Antwort falsch, aber keine falsche Antwort gezählt.'); return; }
+          lastCorrect = s.lastCorrect;
+        }
+      }
+      let errorValue = null;
+      if (task.op === 'mul') {
+        if (typeof s.errorValue !== 'number' || !Number.isFinite(s.errorValue) || s.errorValue < 0 || s.errorValue > 1) { err(where + ': Fehlerwert muss zwischen 0 und 1 liegen.'); return; }
+        if (s.wrong === 0 && s.errorValue > 1e-9) { err(where + ': Fehlerwert ohne falsche Antwort.'); return; }
+        errorValue = s.errorValue;
+      } else if (s.errorValue !== null && s.errorValue !== undefined) {
+        err(where + ': Geteiltaufgaben haben keinen Fehlerwert.'); return;
+      }
+      stats.push({
+        profileId: s.profileId, taskId: s.taskId,
+        answered: s.answered, correct: s.correct, wrong: s.wrong,
+        lastTimeMs: s.answered === 0 ? null : s.lastTimeMs,
+        lastAnsweredAt: s.answered === 0 ? null : s.lastAnsweredAt,
+        lastCorrect: lastCorrect !== undefined ? lastCorrect : estimateLastCorrect(s, task.op),
+        errorValue: errorValue
+      });
+    });
+
+    const activity = [];
+    const dayPairs = new Set();
+    if (data.schemaVersion >= 2) {
+      data.activityDays.forEach(function (a, i) {
+        const where = 'Übungstag ' + (i + 1);
+        if (!isPlainObject(a)) { err(where + ': kein gültiger Eintrag.'); return; }
+        if (typeof a.profileId !== 'string' || !ids.has(a.profileId)) { err(where + ': gehört zu keinem Spieler der Sicherung.'); return; }
+        if (!isDayString(a.day)) { err(where + ': ungültiges Datum (erwartet JJJJ-MM-TT).'); return; }
+        const pair = a.profileId + '\u0000' + a.day;
+        if (dayPairs.has(pair)) { err(where + ': Tag kommt für denselben Spieler doppelt vor.'); return; }
+        dayPairs.add(pair);
+        let count = null;                                   // Schema 2/3: Anzahl unbekannt → Tag zählt voll
+        if (data.schemaVersion >= 4) {
+          if (a.count !== null && !(Number.isSafeInteger(a.count) && a.count >= 1)) { err(where + ': „count“ muss eine ganze Zahl ab 1 oder null sein.'); return; }
+          count = a.count;
+        }
+        activity.push({ profileId: a.profileId, day: a.day, count: count });
+      });
+    } else {
+      // Schema 1: Übungstage aus dem Zeitpunkt der letzten Bewertung ableiten
+      stats.forEach(function (s) {
+        if (!s.lastAnsweredAt) return;
+        const day = localDay(new Date(s.lastAnsweredAt));
+        const pair = s.profileId + '\u0000' + day;
+        if (dayPairs.has(pair)) return;
+        dayPairs.add(pair);
+        activity.push({ profileId: s.profileId, day: day, count: null });
+      });
+    }
+
+    if (errors.length) {
+      if (errors.length > MAX_ERRORS) { errors.length = MAX_ERRORS; errors.push('… und weitere Fehler.'); }
+      return { ok: false, errors: errors };
+    }
+    return {
+      ok: true,
+      schemaVersion: data.schemaVersion,
+      data: { profiles: profiles, stats: stats, activity: activity },
+      exportedAt: isIsoDate(data.exportedAt) ? data.exportedAt : null
+    };
+  }
+
+  /* ==================================================================
+   * Speicherung
+   * IndexedDB „einmaleins-trainer“, Version 4:
+   *   meta          (keyPath "key")                       – Schema-Version
+   *   profiles      (keyPath "id", Index "nameKey" unique) – Spielerprofile
+   *   taskStats     (keyPath ["profileId","taskId"], Index "profileId") – Aufgabenstatistiken
+   *                 (seit Version 4 mit "lastCorrect": war die letzte Antwort richtig?)
+   *   activityDays  (keyPath ["profileId","day"], Index "profileId")    – Antworten je Tag
+   *                 (seit Version 2; seit Version 4 mit "count", ältere Tage: count fehlt = zählt voll)
+   * Alle Daten liegen zusätzlich im Arbeitsspeicher. Ist IndexedDB nicht
+   * verfügbar oder schlägt ein Schreibvorgang fehl, läuft die App nur im
+   * Arbeitsspeicher weiter und zeigt das deutlich an.
+   * ================================================================== */
+  const Store = (function () {
+    let db = null;
+    let persistent = false;
+    let reason = '';
+    const profiles = new Map();
+    const stats = new Map();
+    const activity = new Map();   // profileId → Map "JJJJ-MM-TT" → Anzahl Antworten (null = unbekannt, ältere Version)
+    const listeners = [];
+    let version = 0;              // steigt bei jeder Datenänderung (für zwischengespeicherte Auswertungen)
+
+    function statKey(profileId, taskId) { return profileId + '\u0000' + taskId; }
+
+    function setDay(profileId, day, count) {
+      if (!activity.has(profileId)) activity.set(profileId, new Map());
+      activity.get(profileId).set(day, count === undefined ? null : count);
+    }
+
+    /** Anzahl nach einer weiteren Antwort; unbekannte Anzahl (ältere Version) bleibt unbekannt. */
+    function nextDayCount(record) {
+      if (!record) return 1;
+      return record.count === null || record.count === undefined ? null : record.count + 1;
+    }
+
+    /** Daten aus älteren Versionen vervollständigen (beim Laden). */
+    function normalizeStat(st) {
+      if (st.lastCorrect === undefined) {
+        const task = TASK_BY_ID.get(st.taskId);
+        st.lastCorrect = estimateLastCorrect(st, task ? task.op : String(st.taskId).slice(0, 3));
+      }
+      return st;
+    }
+
+    function setPersistent(value, why) {
+      persistent = value;
+      reason = why || '';
+      if (!value && db) { try { db.close(); } catch (e) { /* ignorieren */ } db = null; }
+      listeners.forEach(function (fn) { fn(); });
+    }
+
+    function describe(e) {
+      const name = e && e.name;
+      if (name === 'QuotaExceededError') return 'Der Speicher des Browsers ist voll.';
+      if (name === 'VersionError') return 'Im Browser liegen Daten einer neueren App-Version.';
+      if (name === 'SecurityError') return 'Der Browser erlaubt hier keine Speicherung (zum Beispiel bei einer lokal geöffneten Datei, im privaten Modus oder durch Einstellungen).';
+      if (name === 'InvalidStateError') return 'Speichern ist in diesem Browser-Modus nicht möglich.';
+      if (name === 'TimeoutError') return 'Der Browser-Speicher antwortet nicht.';
+      if (name === 'UnavailableError') return 'Dieser Browser bietet hier keinen Speicher (IndexedDB) an.';
+      return 'Speichern ist fehlgeschlagen' + (name ? ' (' + name + ')' : '') + '.';
+    }
+
+    function req(r) {
+      return new Promise(function (resolve, reject) {
+        r.onsuccess = function () { resolve(r.result); };
+        r.onerror = function () { reject(r.error); };
+      });
+    }
+
+    function done(tx) {
+      return new Promise(function (resolve, reject) {
+        let firstError = null;
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function (ev) { if (!firstError) firstError = (ev && ev.target && ev.target.error) || tx.error; };
+        tx.onabort = function () { reject(firstError || tx.error || namedError('AbortError', 'Transaktion abgebrochen')); };
+      });
+    }
+
+    function namedError(name, message) {
+      const e = new Error(message);
+      e.name = name;
+      return e;
+    }
+
+    function upgrade(database, oldVersion, tx) {
+      if (oldVersion < 1) {
+        database.createObjectStore('meta', { keyPath: 'key' });
+        const p = database.createObjectStore('profiles', { keyPath: 'id' });
+        p.createIndex('nameKey', 'nameKey', { unique: true });
+        const s = database.createObjectStore('taskStats', { keyPath: ['profileId', 'taskId'] });
+        s.createIndex('profileId', 'profileId', { unique: false });
+      }
+      if (oldVersion < 2) {
+        const a = database.createObjectStore('activityDays', { keyPath: ['profileId', 'day'] });
+        a.createIndex('profileId', 'profileId', { unique: false });
+        if (oldVersion >= 1) {
+          // Migration 1 → 2: Übungstage aus dem Zeitpunkt der letzten Bewertung je Aufgabe ableiten.
+          // Das ergibt eine Untergrenze; frühere Tage waren in Version 1 nicht gespeichert.
+          tx.objectStore('taskStats').openCursor().onsuccess = function (ev) {
+            const cursor = ev.target.result;
+            if (!cursor) return;
+            const s = cursor.value;
+            const d = s && s.lastAnsweredAt ? new Date(s.lastAnsweredAt) : null;
+            if (d && !Number.isNaN(d.getTime())) a.put({ profileId: s.profileId, day: localDay(d), count: null });
+            cursor.continue();
+          };
+        }
+      }
+      // Version 3: keine neuen Speicherbereiche. Die Versionsnummer stieg, weil auch
+      // Aufgaben des großen Einmaleins (bis 20 × 20) gespeichert werden.
+      if (oldVersion >= 1 && oldVersion < 4) {
+        // Migration → 4: „lastCorrect“ war bisher nicht gespeichert und wird geschätzt
+        // (estimateLastCorrect). Übungstage ohne „count“ bleiben unverändert und zählen voll.
+        tx.objectStore('taskStats').openCursor().onsuccess = function (ev) {
+          const cursor = ev.target.result;
+          if (!cursor) return;
+          if (cursor.value && cursor.value.lastCorrect === undefined) cursor.update(normalizeStat(cursor.value));
+          cursor.continue();
+        };
+      }
+      // Künftige Versionen: if (oldVersion < 5) { … Migration … }
+    }
+
+    function openDb() {
+      return new Promise(function (resolve, reject) {
+        let settled = false;
+        const timer = setTimeout(function () {
+          if (settled) return;
+          settled = true;
+          reject(namedError('TimeoutError', 'Zeitüberschreitung'));
+        }, CONFIG.DB_OPEN_TIMEOUT_MS);
+        let request;
+        try {
+          request = indexedDB.open(CONFIG.DB_NAME, CONFIG.DB_VERSION);
+        } catch (e) {
+          settled = true; clearTimeout(timer); reject(e); return;
+        }
+        request.onupgradeneeded = function (ev) { upgrade(request.result, ev.oldVersion, request.transaction); };
+        request.onsuccess = function () {
+          const database = request.result;
+          if (settled) { database.close(); return; }
+          settled = true; clearTimeout(timer); resolve(database);
+        };
+        request.onerror = function () {
+          if (settled) return;
+          settled = true; clearTimeout(timer);
+          reject(request.error || namedError('UnknownError', 'IndexedDB-Fehler'));
+        };
+      });
+    }
+
+    async function loadAll() {
+      const tx = db.transaction(['profiles', 'taskStats', 'activityDays'], 'readonly');
+      const results = await Promise.all([
+        req(tx.objectStore('profiles').getAll()),
+        req(tx.objectStore('taskStats').getAll()),
+        req(tx.objectStore('activityDays').getAll())
+      ]);
+      profiles.clear();
+      stats.clear();
+      activity.clear();
+      results[0].forEach(function (p) { profiles.set(p.id, p); });
+      results[1].forEach(function (s) { stats.set(statKey(s.profileId, s.taskId), normalizeStat(s)); });
+      results[2].forEach(function (a) { setDay(a.profileId, a.day, a.count); });
+      version += 1;
+    }
+
+    async function init() {
+      let idb;
+      try { idb = globalThis.indexedDB; } catch (e) { idb = undefined; }
+      if (!idb) { setPersistent(false, describe(namedError('UnavailableError', ''))); return; }
+      try {
+        db = await openDb();
+        db.onversionchange = function () {
+          setPersistent(false, 'Die App wurde in einem anderen Fenster mit einer neueren Version geöffnet. Bitte lade diese Seite neu.');
+        };
+        db.onclose = function () { db = null; setPersistent(false, 'Der Browser hat den Speicher geschlossen.'); };
+        // Schreibprobe + Schema-Version festhalten
+        const tx = db.transaction('meta', 'readwrite');
+        tx.objectStore('meta').put({ key: 'schema', schemaVersion: CONFIG.SCHEMA_VERSION, checkedAt: new Date().toISOString() });
+        await done(tx);
+        await loadAll();
+        setPersistent(true, '');
+      } catch (e) {
+        setPersistent(false, describe(e));
+      }
+    }
+
+    async function refresh() {
+      if (!persistent || !db) return;
+      try { await loadAll(); } catch (e) { setPersistent(false, describe(e)); }
+    }
+
+    function getProfiles() {
+      return Array.from(profiles.values()).sort(function (a, b) {
+        return String(b.lastUsedAt).localeCompare(String(a.lastUsedAt)) || a.name.localeCompare(b.name, 'de');
+      });
+    }
+
+    async function createProfile(rawName) {
+      const v = validateName(rawName);
+      if (!v.ok) throw namedError('UserError', v.message);
+      const duplicate = 'Den Namen „' + v.name + '“ gibt es schon. Wähle ihn oben aus oder nimm einen anderen Namen.';
+      for (const p of profiles.values()) {
+        if (p.nameKey === v.key) throw namedError('UserError', duplicate);
+      }
+      const now = new Date().toISOString();
+      const profile = { id: newId(), name: v.name, nameKey: v.key, createdAt: now, lastUsedAt: now };
+      if (persistent && db) {
+        try {
+          const tx = db.transaction('profiles', 'readwrite');
+          tx.objectStore('profiles').add(profile);
+          await done(tx);
+        } catch (e) {
+          if (e && e.name === 'ConstraintError') {
+            await refresh();
+            throw namedError('UserError', duplicate);
+          }
+          setPersistent(false, describe(e));
+        }
+      }
+      profiles.set(profile.id, profile);
+      return profile;
+    }
+
+    async function touchProfile(id) {
+      const p = profiles.get(id);
+      if (!p) return;
+      const updated = Object.assign({}, p, { lastUsedAt: new Date().toISOString() });
+      profiles.set(id, updated);
+      if (persistent && db) {
+        try {
+          const tx = db.transaction('profiles', 'readwrite');
+          tx.objectStore('profiles').put(updated);
+          await done(tx);
+        } catch (e) { setPersistent(false, describe(e)); }
+      }
+    }
+
+    function statsMapFor(profileId) {
+      const map = new Map();
+      stats.forEach(function (s) { if (s.profileId === profileId) map.set(s.taskId, s); });
+      return map;
+    }
+
+    /** Speichert eine abgeschlossene Bewertung sofort (lesen–ändern–schreiben in einer Transaktion). */
+    async function recordAnswer(profileId, task, isCorrect, timeMs) {
+      const key = statKey(profileId, task.id);
+      const now = new Date();
+      const at = now.toISOString();
+      const day = localDay(now);
+      stats.set(key, applyAnswer(stats.get(key), profileId, task, isCorrect, timeMs, at));
+      const days = activity.get(profileId);
+      setDay(profileId, day, nextDayCount(days && days.has(day) ? { count: days.get(day) } : null));
+      version += 1;
+      if (persistent && db) {
+        try {
+          const tx = db.transaction(['taskStats', 'activityDays'], 'readwrite');
+          const store = tx.objectStore('taskStats');
+          const dayStore = tx.objectStore('activityDays');
+          let saved = null;
+          let savedDay = null;
+          let putError = null;
+          const fail = function (e) {
+            putError = e;
+            try { tx.abort(); } catch (ignored) { /* bereits beendet */ }
+          };
+          const r = store.get([profileId, task.id]);
+          r.onsuccess = function () {
+            try {
+              saved = applyAnswer(r.result, profileId, task, isCorrect, timeMs, at);
+              store.put(saved);
+            } catch (e) { fail(e); }
+          };
+          const rd = dayStore.get([profileId, day]);
+          rd.onsuccess = function () {
+            try {
+              savedDay = { profileId: profileId, day: day, count: nextDayCount(rd.result) };
+              dayStore.put(savedDay);
+            } catch (e) { fail(e); }
+          };
+          try {
+            await done(tx);
+          } catch (e) {
+            throw putError || e;
+          }
+          if (saved) stats.set(key, saved);
+          if (savedDay) setDay(profileId, day, savedDay.count);
+          version += 1;
+        } catch (e) {
+          setPersistent(false, describe(e));
+        }
+      }
+      return stats.get(key);
+    }
+
+    function exportData() {
+      const ps = Array.from(profiles.values()).sort(function (a, b) { return String(a.createdAt).localeCompare(String(b.createdAt)); });
+      const order = new Map(ps.map(function (p, i) { return [p.id, i]; }));
+      const ss = Array.from(stats.values()).sort(function (a, b) {
+        return (order.get(a.profileId) - order.get(b.profileId)) || a.taskId.localeCompare(b.taskId, 'en', { numeric: true });
+      });
+      return {
+        format: CONFIG.EXPORT_FORMAT,
+        schemaVersion: CONFIG.SCHEMA_VERSION,
+        app: 'Einmaleins-Trainer',
+        exportedAt: new Date().toISOString(),
+        profiles: ps.map(function (p) { return { id: p.id, name: p.name, createdAt: p.createdAt, lastUsedAt: p.lastUsedAt }; }),
+        taskStats: ss.map(function (s) {
+          return {
+            profileId: s.profileId, taskId: s.taskId,
+            answered: s.answered, correct: s.correct, wrong: s.wrong,
+            lastTimeMs: s.lastTimeMs, lastAnsweredAt: s.lastAnsweredAt,
+            lastCorrect: s.lastCorrect === undefined ? null : s.lastCorrect,
+            errorValue: s.errorValue === undefined ? null : s.errorValue
+          };
+        }),
+        activityDays: ps.reduce(function (list, p) {
+          const days = activity.get(p.id) || new Map();
+          Array.from(days.keys()).sort().forEach(function (day) {
+            list.push({ profileId: p.id, day: day, count: days.get(day) });
+          });
+          return list;
+        }, [])
+      };
+    }
+
+    /** Ersetzt alle Daten in einer einzigen Transaktion. Schlägt sie fehl, bleibt alles unverändert. */
+    async function replaceAll(clean) {
+      if (persistent && db) {
+        const tx = db.transaction(['profiles', 'taskStats', 'activityDays'], 'readwrite');
+        const ps = tx.objectStore('profiles');
+        const ss = tx.objectStore('taskStats');
+        const as = tx.objectStore('activityDays');
+        ps.clear();
+        ss.clear();
+        as.clear();
+        clean.profiles.forEach(function (p) { ps.add(p); });
+        clean.stats.forEach(function (s) { ss.add(s); });
+        clean.activity.forEach(function (a) { as.add(a); });
+        await done(tx);
+      }
+      profiles.clear();
+      stats.clear();
+      activity.clear();
+      clean.profiles.forEach(function (p) { profiles.set(p.id, Object.assign({}, p)); });
+      clean.stats.forEach(function (s) { stats.set(statKey(s.profileId, s.taskId), Object.assign({}, s)); });
+      clean.activity.forEach(function (a) { setDay(a.profileId, a.day, a.count); });
+      version += 1;
+    }
+
+    return {
+      init: init,
+      refresh: refresh,
+      getProfiles: getProfiles,
+      getProfile: function (id) { return profiles.get(id) || null; },
+      createProfile: createProfile,
+      touchProfile: touchProfile,
+      statsMapFor: statsMapFor,
+      dayCountsFor: function (id) { return new Map(activity.get(id) || []); },
+      recordAnswer: recordAnswer,
+      exportData: exportData,
+      replaceAll: replaceAll,
+      counts: function () { return { profiles: profiles.size, stats: stats.size }; },
+      isPersistent: function () { return persistent; },
+      version: function () { return version; },
+      reason: function () { return reason; },
+      onChange: function (fn) { listeners.push(fn); }
+    };
+  })();
+
+  /* ==================================================================
+   * Oberfläche
+   * ================================================================== */
+  const $ = function (id) { return document.getElementById(id); };
+  const els = {
+    wrap: $('wrap'), masthead: $('masthead'),
+    banner: $('storageBanner'), bannerReason: $('bannerReason'), bannerExport: $('bannerExport'),
+    screenStart: $('screenStart'), screenTrain: $('screenTrain'),
+    startTitle: $('startTitle'), loadingNote: $('loadingNote'), profileList: $('profileList'), noProfiles: $('noProfiles'),
+    newProfileForm: $('newProfileForm'), newName: $('newName'), newNameError: $('newNameError'),
+    trainName: $('trainName'), btnEnd: $('btnEnd'),
+    roundProgress: $('roundProgress'), roundProgressFill: $('roundProgressFill'),
+    taskArea: $('taskArea'), taskInner: $('taskInner'), taskNo: $('taskNo'), opBadge: $('opBadge'),
+    answerForm: $('answerForm'), answerLabel: $('answerLabel'), sheetWrap: $('sheetWrap'), sheet: $('sheet'),
+    answer: $('answer'), mark: $('mark'), msg: $('msg'), btnCheck: $('btnCheck'), btnNext: $('btnNext'),
+    scores: $('scores'), scoreTasks: $('scoreTasks'), scoreDays: $('scoreDays'), scoreStreak: $('scoreStreak'),
+    dlgData: $('dlgData'), btnExport: $('btnExport'), exportMsg: $('exportMsg'),
+    btnChooseFile: $('btnChooseFile'), importFile: $('importFile'), importMsg: $('importMsg'),
+    importConfirm: $('importConfirm'), importSummary: $('importSummary'),
+    btnImportConfirm: $('btnImportConfirm'), btnImportCancel: $('btnImportCancel'), btnDataClose: $('btnDataClose'),
+    dlgHelp: $('dlgHelp'), btnHelpClose: $('btnHelpClose'),
+    dlgImprint: $('dlgImprint'), btnImprintClose: $('btnImprintClose')
+  };
+
+  const fmtDate = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const fmtInt = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 });
+
+  const state = {
+    screen: 'start',
+    profile: null,
+    session: null,   // { number, length, answered, lastTaskId }
+    current: null,   // { task, source, phase: 'answering' | 'feedback', shownAt, feedbackAt, given, isCorrect, news }
+    pendingImport: null
+  };
+
+  /** Feste Rundenlänge: zufällig zwischen ROUND_MIN_TASKS und ROUND_MAX_TASKS (beide eingeschlossen). */
+  function randomRoundLength(rng) {
+    const random = rng || Math.random;
+    const span = CONFIG.ROUND_MAX_TASKS - CONFIG.ROUND_MIN_TASKS + 1;
+    return CONFIG.ROUND_MIN_TASKS + Math.min(span - 1, Math.floor(random() * span));
+  }
+
+  /* ---------- Bildschirme ---------- */
+  function showScreen(name, focusTarget) {
+    state.screen = name;
+    els.screenStart.hidden = name !== 'start';
+    els.screenTrain.hidden = name !== 'train';
+    els.masthead.hidden = name === 'train';
+    els.wrap.classList.toggle('training', name === 'train');
+    if (focusTarget) focusTarget.focus({ preventScroll: false });
+    window.scrollTo(0, 0);
+  }
+
+  function updateBanner() {
+    const off = !Store.isPersistent();
+    els.banner.hidden = !off;
+    els.bannerReason.textContent = off && Store.reason() ? 'Grund: ' + Store.reason() : '';
+  }
+
+  /* ---------- Start ---------- */
+  async function showStart() {
+    abortSession();
+    state.profile = null;
+    await Store.refresh();
+    renderProfileList();
+    showScreen('start', els.startTitle);
+  }
+
+  /* ---------- Fortschritt (zwischengespeichert, bis sich Daten ändern) ---------- */
+  const progressCache = new Map();
+  function progressFor(profileId) {
+    const v = Store.version();
+    const hit = progressCache.get(profileId);
+    if (hit && hit.v === v) return hit.p;
+    const p = progressFromStats(Store.statsMapFor(profileId));
+    progressCache.set(profileId, { v: v, p: p });
+    return p;
+  }
+
+  function starsLabel(stars) {
+    const upTo = CONFIG.MAX_FACTOR + stars;
+    return stars + (stars === 1 ? ' goldener Stern' : ' goldene Sterne') + ': großes Einmaleins bis ' + upTo + ' × ' + upTo + ' geschafft';
+  }
+
+  /** Neuigkeiten, die nach einer Antwort unter der Rückmeldung erscheinen. */
+  function progressNews(before, after) {
+    const news = [];
+    if (badgeLevel(after.badge) > badgeLevel(before.badge)) {
+      news.push({ icon: BADGES[after.badge].icon, text: 'Neu: ' + BADGES[after.badge].news });
+    }
+    if (after.stars > before.stars) {
+      const done = CONFIG.MAX_FACTOR + after.stars;
+      news.push({
+        icon: 'ico-star',
+        text: after.complete
+          ? 'Neu: Goldener Stern! Du hast das ganze große Einmaleins bis 20 × 20 geschafft. Dein Name glitzert jetzt in der Spielerauswahl.'
+          : 'Neu: Goldener Stern! Alle Aufgaben mit der ' + done + ' sind geschafft. Jetzt geht es bis ' + after.maxFactor + ' × ' + after.maxFactor + '.'
+      });
+    }
+    return news;
+  }
+
+  function iconElement(iconId) {
+    const span = document.createElement('span');
+    span.className = 'badge';
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', '#' + iconId);
+    svg.append(use);
+    span.append(svg);
+    return span;
+  }
+
+  function badgeElement(key) {
+    const info = BADGES[key];
+    const span = iconElement(info.icon);
+    span.classList.add('badge-' + key);
+    span.setAttribute('role', 'img');
+    span.setAttribute('aria-label', info.label);
+    span.title = info.label;
+    return span;
+  }
+
+  /** Goldene Sterne als ein Stern mit Zahl. */
+  function starsElement(stars) {
+    const span = document.createElement('span');
+    span.className = 'stars';
+    span.setAttribute('role', 'img');
+    span.setAttribute('aria-label', starsLabel(stars));
+    span.title = starsLabel(stars);
+    const icon = iconElement('ico-star');
+    const n = document.createElement('span');
+    n.className = 'star-n';
+    n.setAttribute('aria-hidden', 'true');
+    n.textContent = String(stars);
+    span.append(icon, n);
+    return span;
+  }
+
+  /**
+   * Füllt ein Element mit „Name“ und den Zeichen dahinter: höchstens ein Abzeichen
+   * (schwarz-weißer oder blauer Daumen, silberne oder goldene Krone), dazu ab der goldenen Krone die Sterne.
+   */
+  function fillName(el, profile) {
+    el.textContent = '';
+    const p = progressFor(profile.id);
+    el.dataset.badge = p.badge || '';
+    el.dataset.stars = String(p.stars);
+    const name = profile.name;
+    const head = document.createElement('span');
+    head.className = 'nm';
+    if (!p.badge) { head.textContent = name; el.append(head); return; }
+    // Letztes Wortstück und Zeichen bleiben zusammen in einer Zeile.
+    const cut = Math.max(name.lastIndexOf(' '), name.lastIndexOf('-')) + 1;
+    const tail = document.createElement('span');
+    tail.className = 'name-tail';
+    const last = document.createElement('span');
+    last.className = 'nm';
+    last.textContent = name.slice(cut);
+    tail.append(last, badgeElement(p.badge));
+    if (p.stars > 0) tail.append(starsElement(p.stars));
+    if (cut > 0) { head.textContent = name.slice(0, cut); el.append(head); }
+    el.append(tail);
+  }
+
+  function renderProfileList() {
+    const list = Store.getProfiles();
+    els.loadingNote.hidden = true;
+    els.profileList.textContent = '';
+    els.noProfiles.hidden = list.length > 0;
+    list.forEach(function (p) {
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn profile-btn';
+      btn.dataset.id = p.id;
+      const n = document.createElement('span');
+      n.className = 'p-name';
+      fillName(n, p);
+      const sub = document.createElement('span');
+      sub.className = 'p-sub';
+      const d = new Date(p.lastUsedAt);
+      sub.textContent = Number.isNaN(d.getTime()) ? '' : 'zuletzt am ' + fmtDate.format(d);
+      btn.append(n, sub);
+      const prog = progressFor(p.id);
+      // Ab der goldenen Krone: goldener Hintergrund; alles bis 20 × 20 geschafft: Name glitzert
+      if (prog.badge === 'gold') btn.classList.add('is-gold');
+      if (prog.complete) btn.classList.add('is-complete');
+      const extras = [];
+      if (prog.badge) extras.push(BADGES[prog.badge].label);
+      if (prog.stars) extras.push(starsLabel(prog.stars));
+      btn.setAttribute('aria-label', p.name + (extras.length ? ' (' + extras.join('; ') + ')' : '') + ' – Runde starten');
+      li.append(btn);
+      els.profileList.append(li);
+    });
+    renderScores(list);
+  }
+
+  /* ---------- Flamme für „Tage in Folge“ ----------
+   * ab FLAME_FROM Tagen schwarz-weiß, ab mehr als FLAME_YELLOW_ABOVE gelb,
+   * ab mehr als FLAME_RED_ABOVE gelb-rot. Die Zahl steht in der Flamme. */
+  function flameLevel(days) {
+    if (days > CONFIG.FLAME_RED_ABOVE) return 3;
+    if (days > CONFIG.FLAME_YELLOW_ABOVE) return 2;
+    if (days >= CONFIG.FLAME_FROM) return 1;
+    return 0;
+  }
+
+  const FLAME_OUTER = 'M16 1.5C17.5 7 23 10.5 26 16.5C28.6 21.6 28.4 27.6 25.4 32.2C22.9 36 19.6 38.5 16 38.5C12.4 38.5 9.1 36 6.6 32.2C3.6 27.6 3.4 21.6 6 16.5C7.3 13.9 9.2 12 10.6 9.6C11.2 12.4 12.4 14.4 14.2 15.4C13.6 10.6 14.2 5.8 16 1.5Z';
+  const FLAME_INNER = 'M16 12.5C17.8 18.2 24.2 21.2 24.8 27C25.4 32.6 21.2 36.3 16 36.3C10.8 36.3 6.6 32.6 7.2 27C7.8 21.2 14.2 18.2 16 12.5Z';
+  const FLAME_STYLE = {
+    1: { outer: '#FFFFFF', stroke: '#1C2A4A', inner: null },
+    2: { outer: '#FFD43B', stroke: '#8A6100', inner: '#FFEC99' },
+    3: { outer: '#E03131', stroke: '#8F1D1D', inner: '#FFD43B' }
+  };
+
+  function flameElement(days) {
+    const level = flameLevel(days);
+    const st = FLAME_STYLE[level] || FLAME_STYLE[1];
+    const NS = 'http://www.w3.org/2000/svg';
+    const wrap = document.createElement('span');
+    wrap.className = 'flame flame-' + level;
+    wrap.dataset.level = String(level);
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 32 40');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    const outer = document.createElementNS(NS, 'path');
+    outer.setAttribute('d', FLAME_OUTER);
+    outer.setAttribute('fill', st.outer);
+    outer.setAttribute('stroke', st.stroke);
+    outer.setAttribute('stroke-width', '2');
+    outer.setAttribute('stroke-linejoin', 'round');
+    svg.append(outer);
+    if (st.inner) {
+      const inner = document.createElementNS(NS, 'path');
+      inner.setAttribute('d', FLAME_INNER);
+      inner.setAttribute('fill', st.inner);
+      svg.append(inner);
+    }
+    const n = document.createElement('span');
+    n.className = 'flame-n' + (String(days).length > 2 ? ' long' : '');
+    n.textContent = fmtInt.format(days);
+    wrap.append(svg, n);
+    return wrap;
+  }
+
+  /* ---------- Bestenlisten ---------- */
+  function scoreValues(profile, now) {
+    const days = qualifyingDays(Store.dayCountsFor(profile.id));
+    let tasks = 0;
+    Store.statsMapFor(profile.id).forEach(function (s) { tasks += s.answered; });
+    return { tasks: tasks, days: days.size, streak: currentStreak(days, now) };
+  }
+
+  function renderScores(profiles) {
+    els.scores.hidden = profiles.length === 0;
+    if (!profiles.length) return;
+    const now = new Date();
+    const values = profiles.map(function (p) { return { profile: p, v: scoreValues(p, now) }; });
+    const lists = [
+      [els.scoreTasks, 'tasks', ['Aufgabe', 'Aufgaben']],
+      [els.scoreDays, 'days', ['Tag', 'Tage']],
+      [els.scoreStreak, 'streak', ['Tag', 'Tage']]
+    ];
+    lists.forEach(function (cfg) {
+      const ol = cfg[0];
+      const field = cfg[1];
+      const unit = cfg[2];
+      const ranked = rankEntries(values.map(function (x) { return { name: x.profile.name, profile: x.profile, value: x.v[field] }; }));
+      ol.textContent = '';
+      ranked.forEach(function (e) {
+        const li = document.createElement('li');
+        li.dataset.profileId = e.profile.id;
+        li.dataset.value = String(e.value);
+        li.dataset.rank = String(e.rank);
+        const rank = document.createElement('span');
+        rank.className = 'rank' + (e.rank === 1 && e.value > 0 ? ' first' : '');
+        rank.textContent = String(e.rank);
+        const rankSr = document.createElement('span');
+        rankSr.className = 'sr-only';
+        rankSr.textContent = 'Platz ' + e.rank + ': ';
+        const who = document.createElement('span');
+        who.className = 'who';
+        fillName(who, e.profile);
+        const val = document.createElement('span');
+        val.className = 'val';
+        if (field === 'streak' && flameLevel(e.value) > 0) val.append(flameElement(e.value));
+        else val.append(document.createTextNode(fmtInt.format(e.value)));
+        const u = document.createElement('span');
+        u.className = 'sr-only';                 // Einheit steht sichtbar in der Kartenüberschrift
+        u.textContent = ' ' + (e.value === 1 ? unit[0] : unit[1]);
+        val.append(u);
+        rank.setAttribute('aria-hidden', 'true');
+        li.append(rankSr, rank, who, val);
+        ol.append(li);
+      });
+    });
+  }
+
+  let creatingProfile = false;
+  async function onCreateProfile(ev) {
+    ev.preventDefault();
+    if (creatingProfile) return;            // Doppelklick: nur einmal anlegen
+    const v = validateName(els.newName.value);
+    if (!v.ok) { showNameError(v.message); return; }
+    creatingProfile = true;
+    try {
+      const profile = await Store.createProfile(els.newName.value);
+      els.newName.value = '';
+      showNameError('');
+      startSession(profile);
+    } catch (e) {
+      if (e && e.name === 'UserError') { showNameError(e.message); renderProfileList(); }
+      else { showNameError('Der Spieler konnte nicht angelegt werden.'); }
+    } finally {
+      creatingProfile = false;
+    }
+  }
+
+  function showNameError(message) {
+    els.newNameError.textContent = message;
+    if (message) { els.newName.setAttribute('aria-invalid', 'true'); els.newName.focus(); }
+    else els.newName.removeAttribute('aria-invalid');
+  }
+
+  /* ---------- Sitzung ---------- */
+  function startSession(profile) {
+    abortSession();
+    state.profile = profile;
+    state.session = {
+      number: 0, lastTaskId: null,
+      length: randomRoundLength(Math.random),   // feste Länge dieser Runde (10–20)
+      answered: 0                                // gültig beantwortete Aufgaben in dieser Runde
+    };
+    Store.touchProfile(profile.id);
+    fillName(els.trainName, profile);
+    showScreen('train');
+    nextTask();
+  }
+
+  /** Beendet eine laufende Sitzung; eine unbeantwortete Aufgabe wird nicht bewertet. */
+  function abortSession() {
+    state.current = null;
+  }
+
+  function taskChars(task) {
+    const sym = task.op === 'mul' ? CONFIG.SYMBOL_MUL : CONFIG.SYMBOL_DIV;
+    return Array.from(String(task.x)).concat([sym], Array.from(String(task.y)));
+  }
+
+  /**
+   * Wählt die nächste Aufgabe:
+   * 1. Modus aus dem aktuellen Fortschritt (kleines Einmaleins oder Gold).
+   * 2. Rechenart und Bereich über slotForTask (große Aufgaben fortlaufend über alle Runden gezählt).
+   * 3. Pool: kleines Einmaleins (100 Mal- bzw. 100 Geteiltaufgaben) oder beim großen
+   *    Einmaleins abwechselnd die neueste Reihe (maxFactor) und die früheren Reihen
+   *    (11 bis maxFactor − 1); nur Reihe 11 frei → immer Reihe 11; alle Reihen geschafft
+   *    → alle Reihen 11–20 gemischt.
+   * 4. Innerhalb des Pools die gewichtete Zufallsauswahl (pickTask).
+   */
+  function chooseTask(s, stats, progress, rng) {
+    const slot = slotForTask(s.number, progress.mode, progress.bigAnswered);
+    let pool;
+    let source;
+    if (slot.ext) {
+      const n = progress.maxFactor;
+      if (progress.complete) {
+        pool = ringTasks(slot.op, CONFIG.EXT_FIRST_FACTOR, CONFIG.EXT_LAST_FACTOR); source = 'all-rings';
+      } else if (slot.newRow || n === CONFIG.EXT_FIRST_FACTOR) {
+        pool = RINGS[n][slot.op]; source = 'new-row';
+      } else {
+        pool = ringTasks(slot.op, CONFIG.EXT_FIRST_FACTOR, n - 1); source = 'earlier-rows';
+      }
+    } else {
+      pool = POOLS[slot.op]; source = 'basic';
+    }
+    const picked = pickTask(pool, stats, s.lastTaskId, rng);
+    return { task: picked.task, slot: slot, source: source };
+  }
+
+  function nextTask() {
+    const s = state.session;
+    s.number += 1;
+    const stats = Store.statsMapFor(state.profile.id);
+    const chosen = chooseTask(s, stats, progressFor(state.profile.id), Math.random);
+    const task = chosen.task;
+    s.lastTaskId = task.id;
+    state.current = { task: task, source: chosen.source, phase: 'answering', shownAt: performance.now(), feedbackAt: 0, given: null, isCorrect: null };
+    renderTask();
+    renderProgress();
+    els.answer.focus({ preventScroll: true });
+  }
+
+  /** Dezenter Fortschrittsbalken: Anteil der in dieser Runde erledigten Aufgaben. */
+  function renderProgress() {
+    const s = state.session;
+    if (!s) return;
+    const done = Math.min(s.answered, s.length);
+    const left = s.length - done;
+    els.roundProgressFill.style.width = (100 * done / s.length) + '%';
+    els.roundProgress.setAttribute('aria-valuemax', String(s.length));
+    els.roundProgress.setAttribute('aria-valuenow', String(done));
+    els.roundProgress.setAttribute('aria-valuetext', left === 0
+      ? 'Alle ' + s.length + ' Aufgaben dieser Runde erledigt'
+      : 'Noch ' + left + (left === 1 ? ' Aufgabe' : ' Aufgaben') + ' von ' + s.length);
+  }
+
+  function renderTask() {
+    const cur = state.current;
+    const t = cur.task;
+    els.taskNo.textContent = 'Aufgabe ' + state.session.number + ' von ' + state.session.length;
+    els.opBadge.textContent = (t.ext ? 'Große ' : '') + (t.op === 'mul' ? 'Malaufgabe' : 'Geteiltaufgabe');
+    els.opBadge.className = 'op-badge op-' + t.op + (t.ext ? ' op-ext' : '');
+    els.answerLabel.textContent = 'Aufgabe ' + state.session.number + ': ' + t.spoken + '. Dein Ergebnis';
+
+    els.sheet.querySelectorAll('.ch').forEach(function (n) { n.remove(); });
+    const chars = taskChars(t).concat(['=']);
+    chars.forEach(function (c, i) {
+      const span = document.createElement('span');
+      span.className = 'ch' + (/[0-9]/.test(c) ? '' : ' sym');
+      span.textContent = c;
+      span.setAttribute('aria-hidden', 'true');
+      span.dataset.index = String(i);
+      els.sheet.insertBefore(span, els.answer);
+    });
+
+    els.answer.value = '';
+    els.answer.readOnly = false;
+    els.answer.classList.remove('is-ok', 'is-bad');
+    els.answer.removeAttribute('aria-invalid');
+    els.mark.textContent = '';
+    els.mark.className = 'mark';
+    els.msg.textContent = '';
+    els.btnCheck.hidden = false;
+    els.btnNext.hidden = true;
+    layoutSheet();
+  }
+
+  /**
+   * Karoheft-Layout: jedes Zeichen ein Kästchen.
+   * Breit:  „56 ÷ 7 = [   ] ✓“ in einer Zeile (11 Kästchen).
+   * Schmal: Aufgabe in Zeile 1, „= [   ] ✓“ in Zeile 2 (6 Kästchen).
+   */
+  let lastLayoutKey = '';
+  function layoutSheet() {
+    const cur = state.current;
+    if (!cur || state.screen !== 'train') return;
+    const width = els.sheetWrap.clientWidth;
+    if (!width) return;
+    const heightCap = Math.max(34, Math.floor(window.innerHeight * 0.15));
+    const oneCols = 11;
+    const twoCols = 6;
+    let mode, cols, cell;
+    const cellOne = Math.min(CONFIG.MAX_CELL_PX, heightCap, Math.floor(width / (oneCols + 1)));
+    if (cellOne >= CONFIG.MIN_CELL_ONE_ROW_PX) {
+      mode = 'one'; cols = oneCols; cell = cellOne;
+    } else {
+      mode = 'two'; cols = twoCols;
+      cell = Math.max(30, Math.min(CONFIG.MAX_CELL_PX, heightCap, Math.floor(width / (twoCols + 1))));
+    }
+    const pad = Math.floor(cell / 2);
+    const st = els.sheet.style;
+    st.setProperty('--cell', cell + 'px');
+    st.setProperty('--pad', pad + 'px');
+    st.setProperty('--cols', String(cols));
+    st.setProperty('--rows', mode === 'one' ? '1' : '2');
+    els.sheet.dataset.mode = mode;
+
+    const digits = taskChars(cur.task).length;          // Zeichen ohne „=“
+    const spans = els.sheet.querySelectorAll('.ch');
+    spans.forEach(function (span) {
+      const i = Number(span.dataset.index);
+      if (mode === 'one' || i < digits) {
+        span.style.gridRow = '1';
+        span.style.gridColumn = String(i + 1);
+      } else {                                          // „=“ im schmalen Layout
+        span.style.gridRow = '2';
+        span.style.gridColumn = '1';
+      }
+    });
+    if (mode === 'one') {
+      els.answer.style.gridRow = '1';
+      els.answer.style.gridColumn = (digits + 2) + ' / span 3';
+      els.mark.style.gridRow = '1';
+      els.mark.style.gridColumn = String(digits + 5);
+    } else {
+      els.answer.style.gridRow = '2';
+      els.answer.style.gridColumn = '2 / span 3';
+      els.mark.style.gridRow = '2';
+      els.mark.style.gridColumn = '5';
+    }
+    lastLayoutKey = width + 'x' + window.innerHeight;
+  }
+
+  function onAnswerSubmit(ev) {
+    ev.preventDefault();
+    const cur = state.current;
+    if (!cur || cur.phase !== 'answering') return;
+    const parsed = parseAnswer(els.answer.value);
+    if (!parsed.ok) {
+      showHint(parsed.reason);
+      els.answer.focus();
+      return;
+    }
+    // Ab hier ist die Aufgabe abgeschlossen; weitere Abgaben werden ignoriert.
+    const timeMs = performance.now() - cur.shownAt;     // wird nur gespeichert, spielt keine Rolle
+    cur.phase = 'feedback';
+    cur.given = parsed.value;
+    cur.isCorrect = parsed.value === cur.task.result;
+
+    state.session.answered += 1;
+    renderProgress();
+
+    // Die Statistik im Arbeitsspeicher wird sofort aktualisiert (vor dem ersten await),
+    // daher lässt sich ein neu erreichter Fortschritt direkt danach ablesen.
+    const before = progressFor(state.profile.id);
+    Store.recordAnswer(state.profile.id, cur.task, cur.isCorrect, timeMs);
+    const after = progressFor(state.profile.id);
+    cur.news = progressNews(before, after);
+    if (cur.news.length) fillName(els.trainName, state.profile);
+
+    renderFeedback(cur);
+    cur.feedbackAt = performance.now();
+    els.btnCheck.hidden = true;
+    // Letzte Aufgabe der Runde: „Fertig“ führt zurück zur Übersicht.
+    els.btnNext.textContent = state.session.answered >= state.session.length ? 'Fertig' : 'Weiter';
+    els.btnNext.hidden = false;
+    els.btnNext.focus({ preventScroll: true });
+    els.btnNext.scrollIntoView({ block: 'nearest' });
+  }
+
+  const PRAISE = ['Richtig!', 'Super, richtig!', 'Genau!', 'Stimmt!'];
+
+  function renderFeedback(cur) {
+    els.answer.readOnly = true;
+    els.answer.value = String(cur.given);
+    els.answer.removeAttribute('aria-invalid');
+    els.answer.classList.add(cur.isCorrect ? 'is-ok' : 'is-bad');
+    els.mark.textContent = cur.isCorrect ? '✓' : '✗';
+    els.mark.className = 'mark ' + (cur.isCorrect ? 'ok' : 'bad');
+
+    const box = document.createElement('div');
+    box.className = 'fb ' + (cur.isCorrect ? 'ok' : 'bad');
+    const icon = document.createElement('span');
+    icon.className = 'fb-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = cur.isCorrect ? '✓' : '✗';
+    const body = document.createElement('div');
+    const title = document.createElement('p');
+    title.className = 'fb-title';
+    if (cur.isCorrect) {
+      title.textContent = PRAISE[Math.floor(Math.random() * PRAISE.length)];
+      const calc = document.createElement('p');
+      calc.className = 'fb-calc';
+      calc.textContent = cur.task.full;
+      body.append(title, calc);
+    } else {
+      title.textContent = 'Das stimmt noch nicht.';
+      const given = document.createElement('p');
+      given.textContent = 'Du hast ' + cur.given + ' geschrieben. Richtig ist:';
+      const calc = document.createElement('p');
+      calc.className = 'fb-calc';
+      calc.textContent = cur.task.full;
+      body.append(title, given, calc);
+    }
+    (cur.news || []).forEach(function (item) {
+      const news = document.createElement('p');
+      news.className = 'fb-news';
+      if (item.icon) {
+        const icon2 = iconElement(item.icon);
+        icon2.setAttribute('aria-hidden', 'true');
+        news.append(icon2);
+      }
+      news.append(document.createTextNode(item.text));
+      body.append(news);
+    });
+    box.append(icon, body);
+    els.msg.textContent = '';
+    els.msg.append(box);
+  }
+
+  function showHint(reason) {
+    const box = document.createElement('div');
+    box.className = 'fb hint';
+    const icon = document.createElement('span');
+    icon.className = 'fb-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = '!';
+    const body = document.createElement('div');
+    const title = document.createElement('p');
+    title.className = 'fb-title';
+    const text = document.createElement('p');
+    if (reason === 'empty') {
+      title.textContent = 'Erst das Ergebnis eintippen.';
+      text.textContent = 'Danach „Prüfen“ drücken.';
+    } else if (reason === 'long') {
+      title.textContent = 'Diese Zahl ist zu lang.';
+      text.textContent = 'Das Ergebnis hat höchstens drei Ziffern.';
+    } else {
+      title.textContent = 'Bitte nur Ziffern eintippen.';
+      text.textContent = 'Zum Beispiel 42 – ohne Komma, Minus oder Buchstaben.';
+    }
+    body.append(title, text);
+    box.append(icon, body);
+    els.msg.textContent = '';
+    els.msg.append(box);
+    els.answer.setAttribute('aria-invalid', 'true');
+  }
+
+  function onNext() {
+    const cur = state.current;
+    if (!cur || cur.phase !== 'feedback') return;
+    if (performance.now() - cur.feedbackAt < CONFIG.NEXT_BUTTON_GUARD_MS) return;
+    if (state.session.answered >= state.session.length) { endSession(); return; }
+    nextTask();
+  }
+
+  /** Runde beenden (vorzeitig oder nach der letzten Aufgabe): direkt zurück zur Übersicht. */
+  function endSession() {
+    if (state.screen !== 'train') return;
+    abortSession();     // eine unbeantwortete Aufgabe wird nicht bewertet
+    state.session = null;
+    showStart();
+  }
+
+  /* ---------- Datensicherung ---------- */
+  function backupFileName() {
+    const d = new Date();
+    const pad = function (n) { return String(n).padStart(2, '0'); };
+    return 'einmaleins-sicherung-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.json';
+  }
+
+  function exportBackup(messageEl) {
+    try {
+      const data = Store.exportData();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = backupFileName();
+      a.rel = 'noopener';
+      a.style.display = 'none';
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+      if (messageEl) {
+        messageEl.className = 'import-msg ok';
+        messageEl.textContent = 'Sicherung erstellt: ' + data.profiles.length + ' Spieler, ' + data.taskStats.length + ' Lernwerte. Die Datei „' + a.download + '“ liegt in deinen Downloads.';
+      }
+    } catch (e) {
+      if (messageEl) {
+        messageEl.className = 'import-msg bad';
+        messageEl.textContent = 'Die Sicherung konnte nicht erstellt werden.';
+      }
+    }
+  }
+
+  function openDataDialog() {
+    resetImportUi();
+    els.exportMsg.textContent = '';
+    els.exportMsg.className = 'import-msg';
+    if (!els.dlgData.open) els.dlgData.showModal();
+  }
+
+  function resetImportUi() {
+    state.pendingImport = null;
+    els.importConfirm.hidden = true;
+    els.importMsg.textContent = '';
+    els.importMsg.className = 'import-msg';
+    els.importFile.value = '';
+  }
+
+  function showImportErrors(errors) {
+    els.importMsg.className = 'import-msg bad';
+    els.importMsg.textContent = '';
+    const p = document.createElement('p');
+    p.textContent = 'Diese Datei kann nicht geladen werden. Deine jetzigen Daten bleiben unverändert.';
+    const ul = document.createElement('ul');
+    errors.forEach(function (e) { const li = document.createElement('li'); li.textContent = e; ul.append(li); });
+    els.importMsg.append(p, ul);
+  }
+
+  async function onImportFile() {
+    const file = els.importFile.files && els.importFile.files[0];
+    state.pendingImport = null;
+    els.importConfirm.hidden = true;
+    if (!file) return;
+    try {
+      if (file.size > CONFIG.IMPORT_MAX_BYTES) { showImportErrors(['Die Datei ist zu groß für eine Sicherung.']); return; }
+      const text = await file.text();
+      let parsed;
+      try { parsed = JSON.parse(text); } catch (e) { showImportErrors(['Die Datei ist keine gültige JSON-Datei.']); return; }
+      const result = validateImport(parsed);
+      if (!result.ok) { showImportErrors(result.errors); return; }
+      state.pendingImport = result.data;
+      const names = result.data.profiles.map(function (p) { return p.name; });
+      const shown = names.slice(0, 6).join(', ') + (names.length > 6 ? ' …' : '');
+      const now = Store.counts();
+      const date = result.exportedAt ? ' vom ' + fmtDate.format(new Date(result.exportedAt)) : '';
+      els.importMsg.className = 'import-msg ok';
+      els.importMsg.textContent = 'Die Datei ist eine gültige Sicherung.';
+      els.importSummary.textContent =
+        'Die Sicherung' + date + ' enthält ' + result.data.profiles.length + ' Spieler' +
+        (names.length ? ' (' + shown + ')' : '') + ' und ' + result.data.stats.length + ' Lernwerte. ' +
+        'Beim Laden werden die jetzigen Daten in diesem Browser ersetzt: ' + now.profiles + ' Spieler und ' + now.stats + ' Lernwerte. Das lässt sich nicht rückgängig machen.' +
+        (result.schemaVersion < 2 ? ' Hinweis: Die Sicherung stammt von der ersten App-Version. Übungstage werden aus dem Tag der jeweils letzten Antwort abgeleitet, frühere Übungstage fehlen darin.' : '');
+      els.importConfirm.hidden = false;
+      els.btnImportCancel.focus();
+    } catch (e) {
+      showImportErrors(['Die Datei konnte nicht gelesen werden.']);
+    }
+  }
+
+  async function onImportConfirm() {
+    const data = state.pendingImport;
+    if (!data) return;
+    els.btnImportConfirm.disabled = true;
+    try {
+      await Store.replaceAll(data);
+      state.pendingImport = null;
+      els.importConfirm.hidden = true;
+      els.importMsg.className = 'import-msg ok';
+      els.importMsg.textContent = 'Sicherung geladen: ' + data.profiles.length + ' Spieler und ' + data.stats.length + ' Lernwerte.' +
+        (Store.isPersistent() ? '' : ' Achtung: Sie liegen nur im Arbeitsspeicher, weil der Browser gerade nicht dauerhaft speichern kann.');
+      state.session = null;
+      await showStart();
+      els.btnDataClose.focus();
+    } catch (e) {
+      showImportErrors(['Beim Speichern ist ein Fehler aufgetreten. Deine jetzigen Daten bleiben unverändert.']);
+      els.importConfirm.hidden = true;
+      state.pendingImport = null;
+    } finally {
+      els.btnImportConfirm.disabled = false;
+    }
+  }
+
+  /* ---------- Ereignisse ---------- */
+  function wire() {
+    // Wiederholte Tastaturereignisse (gedrückt gehaltene Eingabetaste) nie auswerten.
+    document.addEventListener('keydown', function (ev) {
+      if (!ev.repeat) return;
+      const onButton = ev.target && ev.target.tagName === 'BUTTON';
+      if (ev.key === 'Enter' || (ev.key === ' ' && onButton)) { ev.preventDefault(); ev.stopPropagation(); }
+    }, true);
+
+    els.newProfileForm.addEventListener('submit', onCreateProfile);
+    els.newName.addEventListener('input', function () { if (els.newNameError.textContent) showNameError(''); });
+    els.profileList.addEventListener('click', function (ev) {
+      const btn = ev.target.closest('button[data-id]');
+      if (!btn) return;
+      const profile = Store.getProfile(btn.dataset.id);
+      if (profile) startSession(profile);
+    });
+
+    els.answerForm.addEventListener('submit', onAnswerSubmit);
+    els.answer.addEventListener('input', function () {
+      if (state.current && state.current.phase === 'answering' && els.answer.hasAttribute('aria-invalid')) {
+        els.answer.removeAttribute('aria-invalid');
+        els.msg.textContent = '';
+      }
+    });
+    els.btnNext.addEventListener('click', onNext);
+    els.btnEnd.addEventListener('click', endSession);
+
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(function () {
+        if (lastLayoutKey !== els.sheetWrap.clientWidth + 'x' + window.innerHeight) layoutSheet();
+      }).observe(els.sheetWrap);
+    }
+    window.addEventListener('resize', layoutSheet);
+    window.addEventListener('orientationchange', layoutSheet);
+
+    document.querySelectorAll('.js-open-data').forEach(function (b) { b.addEventListener('click', openDataDialog); });
+    document.querySelectorAll('.js-open-help').forEach(function (b) {
+      b.addEventListener('click', function () { if (!els.dlgHelp.open) els.dlgHelp.showModal(); });
+    });
+    els.btnHelpClose.addEventListener('click', function () { els.dlgHelp.close(); });
+    document.querySelectorAll('.js-open-imprint').forEach(function (b) {
+      b.addEventListener('click', function () { if (!els.dlgImprint.open) els.dlgImprint.showModal(); });
+    });
+    els.btnImprintClose.addEventListener('click', function () { els.dlgImprint.close(); });
+    els.btnDataClose.addEventListener('click', function () { els.dlgData.close(); });
+    els.dlgData.addEventListener('close', resetImportUi);
+    els.btnExport.addEventListener('click', function () { exportBackup(els.exportMsg); });
+    els.bannerExport.addEventListener('click', function () { exportBackup(null); });
+    els.btnChooseFile.addEventListener('click', function () { els.importFile.click(); });
+    els.importFile.addEventListener('change', onImportFile);
+    els.btnImportConfirm.addEventListener('click', onImportConfirm);
+    els.btnImportCancel.addEventListener('click', function () {
+      resetImportUi();
+      els.importMsg.className = 'import-msg';
+      els.importMsg.textContent = 'Laden abgebrochen. Es wurde nichts verändert.';
+      els.btnChooseFile.focus();
+    });
+
+    Store.onChange(updateBanner);
+  }
+
+  async function boot() {
+    document.querySelectorAll('[data-flame]').forEach(function (el) {
+      const f = flameElement(Number(el.dataset.flame));
+      f.setAttribute('aria-hidden', 'true');
+      el.replaceWith(f);
+    });
+    wire();
+    await Store.init();
+    updateBanner();
+    renderProfileList();
+    showScreen('start', null);
+  }
+
+  // Schnittstelle für automatisierte Tests (keine Funktion für Nutzer).
+  window.__einmaleins = Object.freeze({
+    CONFIG: CONFIG, POOLS: POOLS, operationForTaskNumber: operationForTaskNumber,
+    taskWeight: taskWeight, nextErrorValue: nextErrorValue, pickTask: pickTask, applyAnswer: applyAnswer,
+    parseAnswer: parseAnswer, validateName: validateName, validateImport: validateImport,
+    localDay: localDay, isDayString: isDayString, currentStreak: currentStreak,
+    badgeForStats: badgeForStats, rankEntries: rankEntries,
+    RINGS: RINGS, TASK_BY_ID: TASK_BY_ID, slotForTask: slotForTask,
+    progressFromStats: progressFromStats, chooseTask: chooseTask, estimateLastCorrect: estimateLastCorrect,
+    needsPractice: needsPractice, qualifyingDays: qualifyingDays, flameLevel: flameLevel, randomRoundLength: randomRoundLength,
+    store: Store, state: function () { return state; }
+  });
+
+  boot();
+})();
+</script>
+</body>
+</html>

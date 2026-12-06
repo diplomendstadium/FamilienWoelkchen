@@ -29,7 +29,7 @@ type ArtInfo struct {
 
 // Arten sind die Hinweisarten. Die Liste wächst mit den Komponenten.
 var Arten = map[string]ArtInfo{
-	"sicherheit": {"Sicherheitsereignisse (Notfallzurücksetzung, Live-Diagnose, gefundene Sicherheitslücken)", false},
+	"sicherheit": {"Sicherheitsereignisse (Notfallzurücksetzung, Live-Diagnose, Sicherheitslücken, Integritätsprüfung, unerwartete Neustarts)", false},
 	"platte":     {"Festplattenschutz ab Stufe D1", true},
 	"dienste":    {"Ausgefallene Dienste", true},
 	"zertifikat": {"Zertifikatsablauf und Fehler bei der Ausstellung", true},

@@ -73,7 +73,7 @@ var Units = []struct{ Unit, Name string }{
 	{"familienwoelkchen-nextcloud-cron.timer", "Nextcloud-Hintergrundjobs"},
 	{"familienwoelkchen-vpn.service", "VPN-Tunnel (WireGuard-Adapter)"}, {"familienwoelkchen-dns.service", "DNS-Filter"},
 	{"postfix.service", "Mailserver (Postfix)"}, {"dovecot.service", "Postfächer (Dovecot)"},
-	{"familienwoelkchen-maild.service", "Maildienst"}, {"familienwoelkchen-mail-zertifikat.timer", "Mailzertifikat-Abgleich"},
+	{"familienwoelkchen-maild.service", "Maildienst"}, {install.PodcastUnit, "Podcast-Abruf der Werkzeuge"}, {"familienwoelkchen-mail-zertifikat.timer", "Mailzertifikat-Abgleich"},
 }
 
 type runner struct {
@@ -123,6 +123,7 @@ func Ausfuehren(ctx context.Context, fp Fortschritt, db *sql.DB) (Ergebnis, erro
 	r.zertifikate(ctx)
 	r.firewall(ctx)
 	r.ssh(ctx)
+	r.hoster(ctx)
 	fp.Schritt(3)
 	r.betrieb(ctx, db)
 	r.mailPruefen(ctx)
@@ -420,6 +421,26 @@ func (r *runner) ssh(ctx context.Context) {
 		p.Schritt = "„sudo familienwoelkchen install“ erneut ausführen; es stellt die Schlüsselpflicht wieder her."
 	} else {
 		p.Status, p.Text = OK, "Passwort- und Tastaturanmeldung sind aus, nur Schlüssel werden angenommen."
+	}
+	r.add(p)
+}
+
+// hoster prüft den Schutz vor Eingriffen über die Virtualisierung (SPEC.md 9.4).
+func (r *runner) hoster(ctx context.Context) {
+	p := Pruefung{Bereich: "System", Titel: "Kein Zugriff des Hosters über Gastagent oder cloud-init"}
+	agent, cloud := install.HosterSchutzZustand(ctx)
+	var offen []string
+	if !agent {
+		offen = append(offen, "der QEMU-Gastagent ist installiert oder läuft")
+	}
+	if !cloud {
+		offen = append(offen, "cloud-init ist nicht abgeschaltet")
+	}
+	if len(offen) > 0 {
+		p.Status, p.Text = Problem, "Der Hoster könnte über die Virtualisierung eingreifen: "+strings.Join(offen, " und ")+"."
+		p.Schritt = "„sudo familienwoelkchen install“ erneut ausführen; es entfernt den Gastagenten und schaltet cloud-init ab."
+	} else {
+		p.Status, p.Text = OK, "Der QEMU-Gastagent fehlt und cloud-init ist abgeschaltet."
 	}
 	r.add(p)
 }

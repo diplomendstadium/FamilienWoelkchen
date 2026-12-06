@@ -82,6 +82,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return protokollCmd(stderr)
 	case "selbsttest":
 		return selbsttestCmd(stdout, stderr)
+	case "integritaet":
+		return integritaetCmd(stdout, stderr)
 	case "update":
 		return updateCmd(args[1:], stdout, stderr)
 	case "restore":
@@ -114,6 +116,7 @@ func usage(w io.Writer) {
   familienwoelkchen install --ssh-bestaetigen
   familienwoelkchen status
   sudo familienwoelkchen selbsttest
+  sudo familienwoelkchen integritaet
   sudo familienwoelkchen update
   sudo familienwoelkchen restore --archiv DATEI.age
   sudo familienwoelkchen diagnose caddy|unbound|chrony|ssh|nextcloud|mariadb|etherpad|tor|familienwoelkchen|system

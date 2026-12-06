@@ -34,14 +34,18 @@
 	}
 }
 
-(statisch) {
-	import gemeinsam
+(statisch_kopf) {
 	header {
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
 		Referrer-Policy "no-referrer"
 		Content-Security-Policy "default-src 'none'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 	}
+}
+
+(statisch) {
+	import gemeinsam
+	import statisch_kopf
 }
 
 # Autoconfig für Thunderbird (SPEC.md 15.2): eine statische Datei, gleich für
@@ -59,15 +63,43 @@
 	}
 }
 
-# Startseite (SPEC.md 10.1): statische Übersicht ohne Statusdaten.
+# Startseite (SPEC.md 10.1): statische Übersicht ohne Statusdaten, dazu die
+# Seite „Sonstiges“ und die unveränderten Werkzeuge des Herausgebers.
 {{.Startseite}} {
-	import statisch
+	import gemeinsam
 	handle /.well-known/autoconfig/mail/{{.AutoconfigDatei}} {
+		import statisch_kopf
 		root * {{.AutoconfigDir}}
 		rewrite * /{{.AutoconfigDatei}}
 		file_server
 	}
+	# Podcast-Proxy von AudioTeppich: nur für Geräte im eigenen VPN
+	# (Quelladresse aus dem Tunnelnetz), sonst 403 mit Erklärung. Eigener
+	# PHP-FPM-Pool unter fw-podcast; er speichert nichts.
+	handle {{.WerkzeugePfad}}{{.ProxyDatei}} {
+		import statisch_kopf
+		@fw_nicht_vpn not remote_ip {{.VPNNetze}}
+		respond @fw_nicht_vpn "Der Podcast-Abruf funktioniert nur, wenn du über das eigene VPN verbunden bist (nicht im Tor-Modus)." 403
+		root * {{.StartseiteDir}}
+		php_fastcgi unix/{{.ProxySocket}}
+	}
+	# Werkzeuge sind einzelne HTML-Dateien mit eingebettetem Skript; sie
+	# brauchen Inline-Skripte, eval (MP3-Kodierer) und Worker aus blob:.
+	# AudioTeppich lädt Feeds und Audio der gewählten Podcasts direkt.
+	handle {{.WerkzeugePfad}}* {
+		header {
+			X-Content-Type-Options "nosniff"
+			X-Frame-Options "DENY"
+			Referrer-Policy "no-referrer"
+			Content-Security-Policy "default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; font-src 'self' data:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+		}
+		@fw_php path *.php
+		respond @fw_php 404
+		root * {{.StartseiteDir}}
+		file_server
+	}
 	handle {
+		import statisch_kopf
 		root * {{.StartseiteDir}}
 		file_server
 	}

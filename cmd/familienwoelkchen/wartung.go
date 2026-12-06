@@ -125,6 +125,7 @@ func zeitplan(ctx context.Context, l *laufzeit, now time.Time) {
 		}
 	}
 	reputationPlanen(ctx, l, now, tag, minute)
+	integritaetPlanen(ctx, l, now, tag, minute)
 	// Täglicher Selbsttest nach Wartung und Lückenabgleich; er prüft unter
 	// anderem die Nextcloud-Härtung (SPEC.md 10.4, 16.2).
 	if minute >= selbsttestMinute && betriebdb.Einstellung(ctx, l.db, keySelbsttestTag, "") != tag {

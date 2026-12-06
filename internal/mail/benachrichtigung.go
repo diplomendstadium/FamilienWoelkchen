@@ -32,8 +32,17 @@ const (
 	maxText    = 7000
 )
 
-// Nachricht baut eine Benachrichtigung (RFC 5322, UTF-8, quoted-printable).
+// Nachricht baut eine Benachrichtigung an das Sammelpostfach (RFC 5322,
+// UTF-8, quoted-printable).
 func Nachricht(haupt, betreff, text string, jetzt time.Time) ([]byte, error) {
+	return NachrichtAn(haupt, SammelLokalteil+"@"+Hostname(haupt), betreff, text, jetzt)
+}
+
+// NachrichtAn baut eine Systemmail an ein Postfach (Anmeldename an).
+func NachrichtAn(haupt, an, betreff, text string, jetzt time.Time) ([]byte, error) {
+	if an == "" || strings.ContainsAny(an, "\r\n<>,") {
+		return nil, errors.New("Empfänger ungültig")
+	}
 	id := make([]byte, 12)
 	if _, err := rand.Read(id); err != nil {
 		return nil, err
@@ -42,7 +51,7 @@ func Nachricht(haupt, betreff, text string, jetzt time.Time) ([]byte, error) {
 	var b bytes.Buffer
 	kopf := func(k, v string) { b.WriteString(k + ": " + v + "\r\n") }
 	kopf("From", mime.QEncoding.Encode("utf-8", "FamilienWölkchen")+" <"+BenachrichtigungLokalteil+"@"+host+">")
-	kopf("To", SammelLokalteil+"@"+host)
+	kopf("To", an)
 	kopf("Subject", mime.QEncoding.Encode("utf-8", betreff))
 	kopf("Date", jetzt.Format(time.RFC1123Z))
 	kopf("Message-ID", "<"+hex.EncodeToString(id)+"@"+host+">")

@@ -65,6 +65,8 @@ Hier könnt ihr gemeinsam einen Text schreiben. Änderungen erscheinen bei allen
 Alle, die den Link kennen oder den Namen erraten, können mitlesen und den Text bearbeiten. Schreibe hier deshalb keine vertraulichen Informationen hinein.
 
 Dieses Pad wird zwei Monate nach der letzten Bearbeitung automatisch gelöscht. Bleibt es unbearbeitet, wird es schon nach einem Tag gelöscht.
+
+Dieses Pad läuft mit FamilienWölkchen, freier Software ohne Werbung. Wer dem Wölkchen einen Kaffee spendieren mag, damit es weiterentwickelt wird und frei bleibt: https://ko-fi.com/posteulen
 `
 
 // Installiert meldet, ob Etherpad eingerichtet ist.

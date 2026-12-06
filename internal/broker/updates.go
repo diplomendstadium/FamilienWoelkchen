@@ -20,7 +20,7 @@ import (
 
 // adminJobs sind die Jobarten, die der Adminbereich starten darf; den
 // Wartungslauf legt nur der Zeitplan (oder root) an.
-var adminJobs = map[string]bool{"selbsttest": true, "update-sofort": true, "lueckenabgleich": true, "reputation": true}
+var adminJobs = map[string]bool{"selbsttest": true, "update-sofort": true, "lueckenabgleich": true, "reputation": true, "integritaet": true}
 
 var uhrzeitRe = regexp.MustCompile(`^([01][0-9]|2[0-3]):(00|30)$`)
 

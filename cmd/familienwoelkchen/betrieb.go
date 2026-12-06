@@ -161,7 +161,9 @@ func jobsCmd(stderr io.Writer) int {
 	}
 	if neustart {
 		// Einmal kontrolliert neu starten (SPEC.md 18.4), mit einer Minute
-		// Vorlauf, damit Anzeigen den Abschluss noch zeigen.
+		// Vorlauf, damit Anzeigen den Abschluss noch zeigen. Der Start danach
+		// gilt nicht als unerwartet (SPEC.md 16.5).
+		neustartVormerken(context.Background(), l)
 		sysx.Run(context.Background(), sysx.Cmd{Prog: "systemd-run", Args: []string{"--on-active=60", "--unit=familienwoelkchen-neustart",
 			"--description=FamilienWölkchen: Neustart nach Updates", "systemctl", "reboot"}, Timeout: 30 * time.Second})
 	}
@@ -232,6 +234,8 @@ func ausfuehren(ctx context.Context, l *laufzeit, j job.Job) bool {
 		abschluss(lueckenabgleichAusfuehren(jctx, l, j))
 	case "reputation":
 		abschluss(reputationAusfuehren(jctx, l, j))
+	case "integritaet":
+		abschluss(integritaetAusfuehren(jctx, l, j))
 	case "sicherung-klein":
 		abschluss(sicherungAusfuehren(jctx, l, j))
 	case "etherpad-abwahl":

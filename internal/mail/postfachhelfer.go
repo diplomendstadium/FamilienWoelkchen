@@ -1,6 +1,8 @@
 package mail
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"io/fs"
 	"os"
@@ -8,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 )
 
 // Hilfsarbeiten an den Postfächern. Sie laufen als kurzer Prozess unter dem
@@ -106,4 +109,41 @@ func MesseWarteschlange(spool string) (n, mails int64, err error) {
 		}
 	}
 	return n, mails, nil
+}
+
+// MaildirAblegen legt eine Nachricht im Maildir ab (tmp/, dann atomar nach
+// new/), wie es ein Zustellprogramm tut; Dovecot übernimmt sie beim nächsten
+// Zugriff und zählt sie zum Kontingent. Nur für die Warnmail an ein volles
+// Postfach (SPEC.md 15.2).
+func MaildirAblegen(maildir string, nachricht []byte) error {
+	for _, d := range []string{"tmp", "new"} {
+		if fi, err := os.Stat(filepath.Join(maildir, d)); err != nil || !fi.IsDir() {
+			return errors.New("Maildir unvollständig")
+		}
+	}
+	z := make([]byte, 8)
+	if _, err := rand.Read(z); err != nil {
+		return err
+	}
+	name := strconv.FormatInt(time.Now().Unix(), 10) + ".fw" + hex.EncodeToString(z) + ".familienwoelkchen"
+	tmp := filepath.Join(maildir, "tmp", name)
+	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := f.Write(nachricht); err != nil {
+		f.Close()
+		os.Remove(tmp)
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		f.Close()
+		os.Remove(tmp)
+		return err
+	}
+	if err := f.Close(); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	return os.Rename(tmp, filepath.Join(maildir, "new", name))
 }

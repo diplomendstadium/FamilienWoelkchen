@@ -29,6 +29,7 @@ import (
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/componentframe"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/integritaet"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/labor"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lokalrpc"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
@@ -38,11 +39,13 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/progress"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/releasekey"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/releaseverify"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/sonstiges"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sshsig"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/tor"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/version"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/verwaltung"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/vpn"
 )
 
 // Exitcodes des Installers.
@@ -110,6 +113,8 @@ type installer struct {
 	// phpGeaendert: PHP-FPM-Konfiguration oder Unit wurden neu geschrieben;
 	// der laufende Dienst wird neu gestartet.
 	phpGeaendert bool
+	// caddyNeustart: Caddy braucht neue Gruppen (Socketzugang) und startet neu.
+	caddyNeustart bool
 }
 
 // Run führt Vorprüfung und Installation aus und liefert den Exitcode.
@@ -736,6 +741,9 @@ func (in *installer) stepPackages(ctx context.Context) error {
 	if err := in.run(ctx, "systemctl", append([]string{"mask"}, strings.Fields(tor.DebianUnits)...)...); err != nil {
 		return err
 	}
+	if err := in.hosterSchutz(ctx); err != nil {
+		return err
+	}
 	before := installedPackages(ctx)
 	missing := false
 	for _, p := range basePackages {
@@ -1078,6 +1086,7 @@ var Accounts = []Account{
 	{"fw-monitor", "Überwachung (ab S3)", true},
 	{"fw-protokoll", "Vorangestellte Protokollauswertung (ab S3)", true},
 	{"fw-nextcloud", "Nextcloud/PHP (ab S4)", false},
+	{PodcastKonto, "Podcast-Proxy der Werkzeuge (ab v1.1)", false},
 }
 
 func (in *installer) stepAccounts(ctx context.Context) error {
@@ -1177,6 +1186,14 @@ func (in *installer) caddyfile(hsts bool) ([]byte, error) {
 	if in.st.Inputs.Etherpad {
 		data["Pad"] = "pad." + d
 	}
+	// Werkzeuge der Seite „Sonstiges“ (SPEC.md 10.1): Der Podcast-Proxy
+	// antwortet nur Quelladressen aus dem Tunnelnetz.
+	netze := vpn.Netz4.String()
+	if n6, err := (vpn.Konfig{ULA: in.st.VPNULA}).Netz6(); err == nil {
+		netze += " " + n6.String()
+	}
+	data["WerkzeugePfad"], data["ProxyDatei"] = sonstiges.Pfad, sonstiges.ProxyDatei
+	data["VPNNetze"], data["ProxySocket"] = netze, PodcastSocket
 	if c := labor.Active(); c != nil {
 		data["ACMEDir"] = c.ACMEVerzeichnis
 		data["ACMERoot"] = "/etc/caddy/familienwoelkchen-labor-acme-ca.pem"
@@ -1185,6 +1202,9 @@ func (in *installer) caddyfile(hsts bool) ([]byte, error) {
 }
 
 func (in *installer) stepHTTPS(ctx context.Context) error {
+	if err := in.podcastProxy(ctx); err != nil {
+		return err
+	}
 	if c := labor.Active(); c != nil {
 		if _, err := put("/etc/caddy/familienwoelkchen-labor-acme-ca.pem", []byte(c.ACMEAPICA), 0o644); err != nil {
 			return err
@@ -1221,7 +1241,7 @@ func (in *installer) stepHTTPS(ctx context.Context) error {
 		return fmt.Errorf("Caddy-Konfiguration ungültig: %w", err)
 	}
 	verb := "start"
-	if ch1 || ch2 {
+	if ch1 || ch2 || in.caddyNeustart {
 		verb = "restart"
 	}
 	sysx.Run(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"reset-failed", "caddy.service"}, Timeout: 30 * time.Second})
@@ -1314,6 +1334,11 @@ func (in *installer) stepFinish(ctx context.Context) error {
 		if strings.TrimSpace(string(out)) != "active" {
 			return failStep(ExitStep, u+" läuft nicht", "Den Aufruf wiederholen; bleibt der Fehler, mit „sudo familienwoelkchen diagnose system“ die Ursache ansehen.")
 		}
+	}
+	// Ausgangslage der Integritätsprüfung (SPEC.md 16.5): Was Installation
+	// oder Update eben geschrieben haben, gilt nicht als Änderung.
+	if err := (&integritaet.Pruefer{}).NeueBasis(time.Now()); err != nil {
+		in.disp.Activity("Hinweis: Ausgangslage der Integritätsprüfung nicht geschrieben: " + err.Error())
 	}
 	in.st.Phase = PhaseComplete
 	return nil

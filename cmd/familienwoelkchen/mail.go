@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -195,6 +196,7 @@ func mailZertifikatCmd(stdout, stderr io.Writer) int {
 //
 //	belegung ID…         (fw-vmail) Größe und Mailzahl als JSON
 //	loeschen ID          (fw-vmail) Postfachverzeichnis löschen
+//	ablegen ID BASE64    (fw-vmail) Warnmail am Kontingent vorbei ablegen
 //	submission-beenden   (postfix)  laufende Submission-Prozesse beenden
 func mailPostfachCmd(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
@@ -233,6 +235,17 @@ func mailPostfachCmd(args []string, stdout, stderr io.Writer) int {
 			return 2
 		}
 		if err := os.RemoveAll(filepath.Join(mail.PostfachDir, strconv.FormatInt(id, 10))); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+	case args[0] == "ablegen" && len(args) == 3:
+		id, ok := mail.GueltigeID(args[1])
+		n, err := base64.StdEncoding.DecodeString(args[2])
+		if !ok || err != nil || !mail.GueltigeWarnmail(n) {
+			fmt.Fprintln(stderr, "Warnmail ungültig")
+			return 2
+		}
+		if err := mail.MaildirAblegen(filepath.Join(mail.PostfachDir, strconv.FormatInt(id, 10), "Maildir"), n); err != nil {
 			fmt.Fprintln(stderr, err)
 			return 1
 		}
