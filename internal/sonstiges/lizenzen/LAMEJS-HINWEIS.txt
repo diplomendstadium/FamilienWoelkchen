@@ -1,0 +1,17 @@
+lamejs – eingebettet in AudioTeppich (Startseite, „Sonstiges“)
+
+Die Datei werkzeuge/AudioTeppich.html enthält im Skriptblock mit der ID
+„lame-src“ unverändert lamejs, einen JavaScript-Port des MP3-Kodierers LAME
+(der Kodierer meldet sich als LAME 3.98.4).
+
+  Quelle:  https://github.com/zhuker/lamejs
+  LAME:    https://lame.sourceforge.net
+  Lizenz:  GNU Lesser General Public License Version 3 (LGPL-3.0), Text unten;
+           sie ergänzt die GNU General Public License Version 3, deren Text im
+           Abschnitt zu github.com/AdguardTeam/urlfilter steht.
+
+AudioTeppich selbst steht unter der MIT-Lizenz des Herausgebers. lamejs ist ein
+abgegrenzter, austauschbarer Bestandteil: Wer eine geänderte Fassung nutzen
+möchte, ersetzt den Inhalt des Skriptblocks „lame-src“ in AudioTeppich.html.
+Den vollständigen Quelltext von lamejs gibt es unter der oben genannten
+Adresse.

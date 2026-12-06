@@ -205,7 +205,9 @@ func (d *Dienst) Laufen(ctx context.Context) {
 	defer bereinigen.Stop()
 	schlange := time.NewTicker(WarteschlangeTakt)
 	defer schlange.Stop()
-	kontingent := time.NewTicker(KontingentTakt)
+	// Kontingente und Postfachwarnungen kurz nach dem Start, dann stündlich;
+	// so verschiebt ein Neustart des Maildienstes die Prüfung nicht.
+	kontingent := time.NewTimer(KontingentStart)
 	defer kontingent.Stop()
 	// Port 25 ausgehend: kurz nach dem Start, dann täglich (SPEC.md 15.1).
 	port25 := time.NewTimer(2 * time.Minute)
@@ -231,6 +233,7 @@ func (d *Dienst) Laufen(ctx context.Context) {
 			d.WarteschlangePruefen(ctx)
 		case <-kontingent.C:
 			d.KontingentePruefen(ctx)
+			kontingent.Reset(KontingentTakt)
 		case <-bereinigen.C:
 			if err := d.S.Bereinigen(ctx); err != nil {
 				d.Logf("Bereinigen: %v", err)

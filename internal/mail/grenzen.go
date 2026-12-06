@@ -15,6 +15,7 @@ import (
 const (
 	WarteschlangeTakt = 2 * time.Minute
 	KontingentTakt    = time.Hour
+	KontingentStart   = 3 * time.Minute
 	meldeAbstand      = 10 * time.Minute
 	kontingentWarnung = 90 // Prozent
 )

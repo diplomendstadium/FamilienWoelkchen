@@ -1,6 +1,6 @@
 # Arbeitsauftrag für einen KI-Entwicklungsagenten: FamilienWölkchen
 
-Geplante erste Softwareversion: **v1.0**. Stand: 30. November 2026.
+Aktuelle Softwareversion: **v1.1**. Stand: 6. Dezember 2026.
 Zielrepository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 
 ## Auftrag
@@ -8,8 +8,8 @@ Zielrepository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Entwickle FamilienWölkchen gemäß [SPEC.md](SPEC.md). SPEC.md ist die einzige
 verbindliche Beschreibung von Produkt, Regeln, Grenzen, Tests und Arbeitsweise.
 Bei Widerspruch gilt SPEC.md. Lies vor jeder Umsetzung Abschnitt 0 (Kernregeln)
-und die der aktuellen Stufe zugeordneten Abschnitte (Tabelle in Abschnitt 22.2)
-vollständig und arbeite nach Abschnitt 22.1.
+und die von der Aufgabe berührten Abschnitte vollständig und arbeite nach
+Abschnitt 22.1.
 
 Besonders wichtig und nie zu umgehen:
 
@@ -29,31 +29,27 @@ Besonders wichtig und nie zu umgehen:
   konkret gewählte Versionen und Abhängigkeitslisten. Jede Änderung an
   Anforderungen, Grenzwerten, Umfang, Tests oder Vorgaben legst du dem Herausgeber
   zuerst als Vorschlag mit Optionen und Empfehlung vor (SPEC.md Abschnitt 22.1).
-- Nach jeder Stufe hältst du an und legst einen Stufenbericht vor; die nächste Stufe
-  beginnt erst nach Zustimmung des Herausgebers (SPEC.md Abschnitt 22.1).
+- Unklarheiten klärst du vor Beginn mit dem Herausgeber und legst dabei mehrere
+  Optionen mit Empfehlung vor (SPEC.md Abschnitt 22.1).
 
 ## Testumgebung
 
-Bis einschließlich S7 entwickelst und prüfst du auf lokalen VMs. Ab S8 kommen ein
-echter Testserver bei Hetzner mit Port-25-Freigabe, eine Testdomain und ein externes
-Testpostfach als Gegenstelle (Referenz Posteo) hinzu; die Anbieterunabhängigkeit weist
-eine lokale generische KVM-VM nach. Testdomain, Testpostfach und Zugangsschlüssel
-gehören nicht ins Repository.
-Diese Ressourcen legt der Herausgeber vollständig selbst an und bedient sie selbst;
-du erhältst dafür keine API-Tokens, Passwörter oder Kontozugänge. Du lieferst
-rechtzeitig die Liste der nötigen Ressourcen und Schritt-für-Schritt-Anleitungen mit
-kopierbaren Befehlen (SPEC.md Abschnitt 22.3).
+Du entwickelst und prüfst ausschließlich lokal: `go test ./...` und lokale KVM-VMs mit
+Testbuilds, Labor-Zertifizierungsstelle, DNSSEC-signierter Testzone und lokalen
+Mailgegenstellen (SPEC.md Abschnitt 22.3; Skripte in `docs/s1/labor` und
+`docs/v1.1/labor`). Es gibt keine Testserver und Testdomains im Internet. Was sich
+lokal nicht prüfen lässt, nennst du offen. Du erhältst keine API-Tokens, Passwörter
+oder Kontozugänge des Herausgebers; Testdomains, Postfächer und Schlüssel einer
+Testumgebung gehören nie ins Repository.
 
-## Erster konkreter Implementierungsauftrag
+## Arbeitsweise je Version
 
-Beginne mit S0 (SPEC.md Abschnitt 22.2). Liefere die geprüfte Komponenten-/Versions-
-und Lizenzmatrix, den Komponentenrahmen mit Bezugsweg je externer Komponente, einen
-funktionierenden SSHSIG-Verifikationsnachweis, Versionsparser und Releasewerkzeuge
-einschließlich Testbuild-Trennung, den Nachweis der kritischen Schnittstellen und die
-gemessenen Ressourcenbudgets für das Standardprofil (4 GB) und die 2-GB-Auswahl.
-Halte danach an und lege den Stufenbericht vor. Die Stufen S1 bis S9 folgen jeweils
-nach Zustimmung bis zur vollständigen Abnahme. Entwicklungsstufen sind keine eigenen
-Produktversionen; die erste veröffentlichte Version heißt v1.0.
-
-Nach jedem releasefähigen Stand bereitest du dem Herausgeber die konkreten
-kopierbaren Befehle nach SPEC.md Abschnitt 26 vor.
+Eine neue Version vX.Y umfasst Code mit Tests, die lokale Laborabnahme mit einem
+Testbuild des freizugebenden Programmstands (danach ändern sich nur noch Dokumente),
+aktualisierte SPEC.md, PROMPT.md und
+README.md, Release-Notes unter `release-notes/vX.Y.md` und eine gründliche Prüfung,
+dass weder Geheimnisse noch Adressen einer Testumgebung im Repository stehen. Erst
+wenn all das committet und gepusht ist, bereitest du dem Herausgeber die konkreten
+kopierbaren Befehle zum Signieren und Veröffentlichen nach SPEC.md Abschnitt 26 und
+die Updateanleitung vor; nach der Veröffentlichung folgt die Abnahme nach
+Abschnitt 26.3.

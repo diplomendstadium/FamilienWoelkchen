@@ -119,5 +119,11 @@ func makeNotices(srcDir, bin string, licenses map[string]string) ([]byte, error)
 			return nil, err
 		}
 	}
+	// Eingebettete Browser-Werkzeuge der Startseite (SPEC.md 10.1): AudioTeppich
+	// enthält lamejs unter LGPL-3.0.
+	if err := section("Eingebettet in AudioTeppich: lamejs (LGPL-3.0)", filepath.Join(srcDir, "internal", "sonstiges", "lizenzen"),
+		[]string{"LAMEJS-HINWEIS.txt", "LGPL-3.0.txt"}); err != nil {
+		return nil, fmt.Errorf("Lizenztext von lamejs: %w", err)
+	}
 	return b.Bytes(), nil
 }

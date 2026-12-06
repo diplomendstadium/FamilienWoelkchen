@@ -1,7 +1,6 @@
 # Abhängigkeiten von FamilienWölkchen
 
-Stand: 3. Dezember 2026. S0 bis S5 abgeschlossen; S6 (WireGuard und DNS-Filter)
-umgesetzt, Stufenbericht in [docs/s6/stufenbericht.md](docs/s6/stufenbericht.md).
+Stand: 6. Dezember 2026, Version v1.1.
 Diese Liste erfasst jede direkte und transitive Abhängigkeit mit genauer Version,
 Zweck, Herkunft und SPDX-Lizenz (SPEC.md Abschnitt 5.4). Die maschinenlesbare
 Fassung ist die `sbom.json` jeder Freigabe; `release/go-licenses.json` ordnet jedem
@@ -9,17 +8,16 @@ einkompilierten Go-Modul seine Lizenz zu.
 
 Die Auswahl beruht auf der Recherche in
 [docs/s0/teilpaket-b.md](docs/s0/teilpaket-b.md) mit Begründungen und Quellen.
-„Gewählt“ heißt: entschieden, aber noch nicht eingebunden oder installiert;
-„umgesetzt“ heißt: im aktuellen Code enthalten.
+„Umgesetzt“ heißt: im aktuellen Code enthalten.
 
 ## Gesamtlizenz je ausgeliefertem Programm
 
 | Programm | Bestandteile | Gesamtlizenz | Status |
 |---|---|---|---|
-| `familienwoelkchen` (Programmarchiv) | eigener Code, Go-Standardbibliothek und die einkompilierten Module unten; eingebettet der öffentliche Signaturschlüssel der Caddy-APT-Quelle (Daten), die deutsche Wortliste des Herausgebers und eigene Namenslisten für Testadressen (Daten, siehe unten) | **GPL-3.0-only für das Programm als Ganzes**, weil es AdGuard urlfilter (GPL-3.0) einkompiliert (Entscheidung des Herausgebers in S6, SPEC.md 5.4); der eigene Code bleibt MIT. Einkompiliert außerdem BSD-3-Clause, MIT, Apache-2.0, Unlicense und SQLite (gemeinfrei, SPDX `blessing`), alle mit GPL-3.0 verträglich; Lizenztexte und NOTICE-Dateien liegen als `THIRD_PARTY_NOTICES.txt` im Programmarchiv, die SBOM nennt für das Programm `GPL-3.0-only` | umgesetzt (GPL-3.0 seit S6) |
+| `familienwoelkchen` (Programmarchiv) | eigener Code, Go-Standardbibliothek und die einkompilierten Module unten; eingebettet die Browser-Werkzeuge der Startseite mit lamejs (LGPL-3.0, siehe unten), der öffentliche Signaturschlüssel der Caddy-APT-Quelle (Daten), die deutsche Wortliste des Herausgebers und eigene Namenslisten für Testadressen (Daten, siehe unten) | **GPL-3.0-only für das Programm als Ganzes**, weil es AdGuard urlfilter (GPL-3.0) einkompiliert (Entscheidung des Herausgebers in S6, SPEC.md 5.4); der eigene Code bleibt MIT. Einkompiliert außerdem BSD-3-Clause, MIT, Apache-2.0, Unlicense und SQLite (gemeinfrei, SPDX `blessing`), alle mit GPL-3.0 verträglich; Lizenztexte und NOTICE-Dateien liegen als `THIRD_PARTY_NOTICES.txt` im Programmarchiv, die SBOM nennt für das Programm `GPL-3.0-only` | umgesetzt (GPL-3.0 seit S6) |
 | `familienwoelkchen-install.sh` (Startskript) | eigener Code | MIT | umgesetzt |
 | DNS-Filterdienst (Unterbefehl `dns-filter` von `familienwoelkchen`) | eigener Code, dnsproxy (Apache-2.0), urlfilter (GPL-3.0) | Teil des Programmarchivs, also GPL-3.0-only wie dieses | umgesetzt (S6) |
-| Mail-Milter (Absenderkorrektur, DKIM, SPF, DMARC) | eigener Code, go-milter (BSD-2-Clause), go-msgauth (MIT), spf (MIT) | MIT | gewählt |
+| Mail-Milter (Absenderkorrektur, DKIM, SPF, DMARC, Unterbefehl von `familienwoelkchen`) | eigener Code, go-milter (BSD-2-Clause), go-msgauth (MIT), spf (MIT) | Teil des Programmarchivs, also GPL-3.0-only wie dieses | umgesetzt (S8) |
 | Etherpad-Komponente (gebündelt, `familienwoelkchen-vX.Y-etherpad-linux-amd64.tar.gz`) | Etherpad 3.3.22 (Apache-2.0) mit 601 npm-Paketversionen für linux-x64, darunter `languages4translatewiki` (GPL-2.0-or-later), und das eigene Plugin `ep_familienwoelkchen` (MIT) | GPL-3.0-or-later für die Komponente als Ganzes | umgesetzt (S5) |
 
 ## Einkompilierte Go-Module
@@ -69,15 +67,6 @@ Nur beim Bauen oder für Tests aufgelöst, nicht einkompiliert: `golang.org/x/mo
 `github.com/mattn/go-isatty` v0.0.24, `github.com/ncruces/go-strftime` v1.1.0 (BSD-3-Clause
 bzw. MIT) sowie `c2sp.org/CCTV/age` (nur Testvektoren der age-eigenen Tests, in
 `go.sum` verzeichnet).
-
-Gewählt, noch nicht eingebunden (Herkunft jeweils https://proxy.golang.org/; exakte transitive Stände
-folgen mit `go.sum` beim Einbinden):
-
-| Modul | Version | Zweck | SPDX-Lizenz |
-|---|---|---|---|
-| `github.com/emersion/go-milter` | v0.5.0 | Milter-Protokoll | BSD-2-Clause |
-| `github.com/emersion/go-msgauth` | v0.7.1 | DKIM, DMARC, Authentication-Results | MIT |
-| `blitiri.com.ar/go/spf` | v1.6.0 | SPF | MIT |
 
 Nicht übernommen: `golang.zx2c4.com/wireguard/wgctrl`. Der WireGuard-Adapter steuert die
 Schnittstelle über `wg`, `ip`, `nft` und `conntrack` aus Debian (S6); das spart die
@@ -144,12 +133,22 @@ OSI-anerkannt), rspamd 3.12.1 (Inhaltsfilter), Caddy 2.6.2 und Node.js 20.19
 |---|---|---|---|---|
 | Etherpad | 3.3.22 | https://github.com/ether/etherpad-lite/tree/v3.3.22 , Abhängigkeiten aus https://registry.npmjs.org/ laut `pnpm-lock.yaml` mit eigenen Overrides (`etherpad/abhaengigkeiten/`) | Apache-2.0; Komponente als Ganzes GPL-3.0-or-later | 601 installierte Paketversionen (linux-x64; die S0-Liste [docs/s0/etherpad-3.3.22-npm-lizenzen.json](docs/s0/etherpad-3.3.22-npm-lizenzen.json) enthält alle Plattformvarianten des Lockfiles); neu gegenüber S0 nur `search-insights` 2.17.3 (MIT, Abhängigkeit der gesperrten API-Dokumentation, zur Laufzeit nicht erreichbar); die Overrides heben 12 Pakete auf Versionen ohne bekannte Lücken an (Lizenzen unverändert, neu `content-type` 2.1.0, MIT; entfallen `base64id`, `chownr`, `minizlib`, `yallist`, `@isaacs/fs-minipass`), siehe [docs/s8/etherpad-npm-luecken.md](docs/s8/etherpad-npm-luecken.md). Liste je Freigabe in `familienwoelkchen/npm-pakete.json` im Bündel und in der SBOM; Bau und Pin über `tools/release etherpad` und `release/etherpad.json`; Sicherheitsupdates nur über neue Freigaben |
 
+### Eingebettete Browser-Werkzeuge (Startseite, „Sonstiges“)
+
+Die Dateien liegen unverändert in `internal/sonstiges/werkzeuge`, sind in das
+Programm eingebettet und werden unter `/werkzeuge/` ausgeliefert (SPEC.md 10.1).
+
+| Bestandteil | Herkunft | SPDX-Lizenz | Anmerkung |
+|---|---|---|---|
+| AudioTeppich, EinhornBall, 1x1-Trainer, Erdkundig, Zählerstände (HTML/JavaScript) und `proxy.php` | Herausgeber | MIT | eigene Werke des Herausgebers |
+| lamejs (in AudioTeppich, Skriptblock `lame-src`; Kodierer meldet LAME 3.98.4) | https://github.com/zhuker/lamejs | LGPL-3.0-only | unverändert eingebettet, austauschbar; Hinweis und LGPL-Text in `internal/sonstiges/lizenzen` und in `THIRD_PARTY_NOTICES.txt` des Programmarchivs |
+
 ## Eingebettete Daten
 
 | Daten | Herkunft | Lizenz | Zweck | Status |
 |---|---|---|---|---|
-| Deutsche Wortliste `german_words.shortlist.wordlist` (7.776 Wörter, `internal/testadressen/daten/wortliste.txt`) | eigenes Repository des Herausgebers, <https://github.com/diplomendstadium/wortlisten> (Stand 3. Dezember 2026) | vom Herausgeber zur Verwendung bereitgestellt; im Programm unter MIT wie der eigene Code (das Quellrepository nennt noch keine Lizenz) | Passphrasen der Testadressen (SPEC.md 15.7) | umgesetzt (Generator), Oberfläche in S8 |
-| Vor- und Nachnamenlisten (`internal/testadressen/daten/`) | eigene Zusammenstellung häufiger deutscher Namen | MIT | Adressen der Testadressen | umgesetzt (Generator), Oberfläche in S8 |
+| Deutsche Wortliste `german_words.shortlist.wordlist` (7.776 Wörter, `internal/testadressen/daten/wortliste.txt`) | eigenes Repository des Herausgebers, <https://github.com/diplomendstadium/wortlisten> (Stand 3. Dezember 2026) | vom Herausgeber zur Verwendung bereitgestellt; im Programm unter MIT wie der eigene Code (das Quellrepository nennt noch keine Lizenz) | Passphrasen der Testadressen (SPEC.md 15.7) | umgesetzt |
+| Vor- und Nachnamenlisten (`internal/testadressen/daten/`) | eigene Zusammenstellung häufiger deutscher Namen | MIT | Adressen der Testadressen | umgesetzt |
 
 ## Daten von Dritten (nicht weiterverteilt)
 

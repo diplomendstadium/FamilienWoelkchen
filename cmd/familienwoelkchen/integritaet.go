@@ -117,8 +117,9 @@ func integritaetPlanen(ctx context.Context, l *laufzeit, now time.Time, tag stri
 	}
 }
 
-// bootID ist die Kennung des laufenden Starts (leer, wenn nicht lesbar).
-func bootID() string {
+// bootID ist die Kennung des laufenden Starts (leer, wenn nicht lesbar);
+// Variable, damit Tests Neustarts nachstellen können.
+var bootID = func() string {
 	raw, err := os.ReadFile("/proc/sys/kernel/random/boot_id")
 	if err != nil {
 		return ""

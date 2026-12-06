@@ -1,68 +1,16 @@
 # FamilienWölkchen – Produktspezifikation
 
-Geplante erste Softwareversion: **v1.0**. Stand: 6. Dezember 2026.
+Aktuelle Softwareversion: **v1.1**. Stand: 6. Dezember 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
-Implementierungsstatus: S0 und S1 abgeschlossen ([docs/s0/stufenbericht.md](docs/s0/stufenbericht.md),
-[docs/s1/stufenbericht.md](docs/s1/stufenbericht.md)); die Vorschläge V1 bis V7 aus S1
-sind übernommen. S1 lieferte Vorprüfung (9.1 bis 9.3), Startskript, wiederholbaren
-Installer mit Fortschrittsanzeige (9.4 bis 9.6), SSH nur mit Schlüssel, Firewall,
-HTTPS über TLS-ALPN-01 mit HSTS, unbound mit DNSSEC, chrony mit NTS (6.1),
-Dienstkonten, Systembroker, Rohlogvermeidung (8.2) und Autostart.
-S2 (eigene Verwaltung) ist umgesetzt und in lokalen VMs mit Testbuilds geprüft;
-Stufenbericht in [docs/s2/stufenbericht.md](docs/s2/stufenbericht.md): drei getrennte
-Verwaltungsoberflächen unter eigenen Dienstkonten (7.1), Argon2id, TOTP und
-Wiederherstellungscodes (7.2, 7.3), Sitzungen mit CSRF- und Origin-Prüfung (7.4),
-Anmeldeschutz mit /64-Bündelung und Tunnelkontingent (7.5), Root-Notfallbefehl
-`account-reset` (7.3), typisierte Ereignisse (8.2), Startseite (10.1) und dunkle
-Grundoberfläche. Freigabeformat und Startskript: [docs/freigabeformat.md](docs/freigabeformat.md);
-Dienstkonten und Rechte: [docs/dienstkonten.md](docs/dienstkonten.md). Die Vorschläge
-aus S2 sind übernommen. S3 (Betrieb und Sicherungsgrundlage) ist umgesetzt und in
-lokalen VMs mit Testbuilds geprüft; Stufenbericht in
-[docs/s3/stufenbericht.md](docs/s3/stufenbericht.md) mit Zwischenberichten zu den
-Teilpaketen: Jobautomat (21.3), Festplattenschutz (19), Minutenmetriken, Selbsttest,
-Fehlerübersicht und Benachrichtigungsgrundlage (16), Live-Diagnose (8.2), signierte
-U1-Updates mit Wartezeit, Wartungscheckpoint und Rücknahme, rahmengebundene
-Debian-Updates, Wartungsplan und Lückenabgleich (18), kleine verschlüsselte
-Sicherungen, Vollbackup-Erinnerung und Wiederherstellung (17). Die Vorschläge aus S3
-sind übernommen. S4 (Nextcloud) ist umgesetzt und in lokalen VMs mit Testbuilds
-geprüft; Stufenbericht in [docs/s4/stufenbericht.md](docs/s4/stufenbericht.md):
-signierter Bezug von Server und Notizen-App, eigener PHP-FPM-Dienst unter
-`fw-nextcloud`, Härtung nach 10.2 bis 10.4 mit täglicher Prüfung, vorab belegtes
-Volume in frei gewählter Größe, Plattenstufen für Nextcloud, Notfallbefehle, Sicherungs-
-und Updateadapter. Die Entscheidungen zu den Vorschlägen aus S4 sind eingearbeitet.
-S5 (Etherpad) ist umgesetzt und in lokalen VMs mit Testbuilds geprüft; Stufenbericht in
-[docs/s5/stufenbericht.md](docs/s5/stufenbericht.md): reproduzierbar gebündeltes
-Etherpad als U1-Bestandteil, Plugin für Fristen, Zähler, Sperren und Grenzen (11),
-eigener Dienst nur auf Unix-Socket mit 1-GiB-Volume, Startseite von pad., Adminseite
-mit Suche, Sperren, Löschen und Abwahl, Plattenstufen D2 bis D4 für Etherpad,
-Sicherungsadapter und Lückenabgleich der npm-Pakete. Die Vorschläge aus S5 sind übernommen.
-S6 (WireGuard und DNS-Filter) ist umgesetzt und in lokalen VMs mit Testbuilds geprüft;
-Stufenbericht in [docs/s6/stufenbericht.md](docs/s6/stufenbericht.md): Geräte mit
-Schlüssel aus dem Browser, Ablauf und Widerruf (12.1), voller Tunnel mit IPv4 und
-ULA-IPv6 (12.2), Firewall gegen Fälschung, Gerätezugriffe und private Netze,
-Torrent-Regeln (12.4), DNS-Filter mit sieben Listen, DoH-Rangfolge, Cache und
-Statistik ohne Querylog (13), VPN-Oberfläche mit Anleitungen, Sicherungsadapter und
-Abwahl der Filterlisten im Adminbereich (3.3.1). Die Vorschläge aus S6 sind übernommen.
-S7 (Tor-Modus) ist umgesetzt und in lokalen VMs mit Testbuilds geprüft; Stufenbericht in
-[docs/s7/stufenbericht.md](docs/s7/stufenbericht.md): eigener Tor-Client unter eigenem
-Konto, Tor-Geräte über disjunkte Sets nur auf Tors TransPort und den Tor-Lauscher des
-Filters, geschlossener Moduswechsel mit Kernelnachweis, Wahl und Abwahl im Adminbereich
-(3.3.1, 14); Paketbeobachtung bei Ausfall, Manipulation, Umschaltung, Neustart und
-Wiederherstellung. Die Vorschläge aus S7 sind übernommen; die Moduswahl beim Anlegen
-(V-S7-4) ist umgesetzt und mit Unit-Tests geprüft.
-S8 (Mailserver) ist umgesetzt und auf dem Hetzner-Testserver mit Testbuilds geprüft;
-Stufenbericht in [docs/s8/stufenbericht.md](docs/s8/stufenbericht.md): Domains mit
-TXT-Nachweis, Aliase und Catchall, Sammel- und Alias-Postfächer, Absenderregeln und
-Absenderkorrektur, DKIM, Kontingente und Versandgrenzen, Port-25-Nachweis,
-Testadressen-Blöcke, Autoconfig, Reputationsprüfung (15, 16.3); die Entscheidungen
-V-S8-1 und V-S8-2 sind eingearbeitet. S9 (Gesamtprodukt v1.0) ist umgesetzt:
-Vollbackup als verschlüsselter Stream mit Schreibsperren und gestreamte
-Wiederherstellung (17.2, 17.5), geprüfte Freigabebefehle für v1.0 mit anschließender Abnahme auf
-frischer VM ([docs/s9/release-v1.0.md](docs/s9/release-v1.0.md), 26); 24-Stunden-
-Referenzlast und Nachweis der 2-GB-Auswahl (20.2) auf dem Testserver bestanden,
-Messwerte im Stufenbericht [docs/s9/stufenbericht.md](docs/s9/stufenbericht.md). v1.0 ist am
-6. Dezember 2026 erschienen und auf frischer VM nach README abgenommen (26.3).
+
+Implementierungsstand: Alle Bestandteile dieser Spezifikation sind umgesetzt und
+geprüft. Die Nachweise stehen in den Stufenberichten `docs/s0` bis `docs/s9` (Stufen
+nach 22.2) und für Startseite mit „Sonstiges“ (10.1), Schutz gegen Eingriffe über die
+Virtualisierung (9.4), Warnmails (15.2) und Integritätsprüfung (16.5) in
+[docs/v1.1/labor](docs/v1.1/labor); das Freigabeformat beschreibt
+[docs/freigabeformat.md](docs/freigabeformat.md). Geprüft wird lokal in virtuellen
+Maschinen (22.3).
 
 ## 0. Kernregeln
 
@@ -708,14 +656,14 @@ Der Releasebuild bricht ab, wenn der Testbuild-Schalter gesetzt ist oder das Art
 einen anderen Schlüssel als den Release-Schlüssel aus Abschnitt 5.6 enthält;
 `tools/release prepare` und `verify` prüfen das am fertigen Artefakt. Eine
 Produktivinstanz lehnt Testbuild-Freigaben ab. Eine Testinstanz wechselt nie per
-Update auf den Release-Schlüssel; für die Abnahme einer echten Freigabe wird frisch
-installiert.
+Update auf den Release-Schlüssel; eine echte Freigabe wird in einer frischen VM
+geprüft (Abschnitt 26.3).
 
-Die echt signierte v1.0 wird unmittelbar nach der Veröffentlichung auf einer
-frischen VM nach README installiert und abgenommen (Abschnitt 26.3). Der
-Updatepfad zwischen Versionen wird bis dahin mit Testbuilds nachgewiesen; der echt
-signierte Updatepfad zwischen zwei Produktversionen erstmals mit dem Update von
-v1.0 auf v1.1.
+Updatepfade zwischen Versionen werden mit Testbuilds nachgewiesen: Die Laborabnahme
+installiert die vorige Version und aktualisiert über einen lokalen Freigabeserver auf
+einen Testbuild des freizugebenden Programmstands (Abschnitt 26.3). Den echt signierten
+Updatepfad durchläuft jede Produktivinstanz selbst, abgesichert durch
+Wartungscheckpoint und Rücknahme (Abschnitt 18.2).
 
 ### 5.8 Startskript und Prüfung vor der ersten Ausführung
 
@@ -1112,12 +1060,20 @@ Webfonts, fremden Bilder, Karten, Skripte, Trackingpixel, Telemetrie, externen
 Captchas oder Fehlertrackingdienste. Mailinhalte werden in der Verwaltung nicht
 als fremdes HTML gerendert; es gibt keine externe Bildnachladung aus Mails.
 
+Einzige benannte Ausnahme sind die Werkzeuge unter `/werkzeuge/` der Startseite
+(Abschnitt 10.1): AudioTeppich lädt beim Abspielen Podcast-Feeds, Folgen und
+Titelbilder der vom Nutzer gewählten Podcast-Server, teils direkt im Browser, teils
+über den Podcast-Abruf des Servers. Die übrigen Werkzeuge laden nichts Fremdes; ihre
+Verweise auf fremde Seiten sind bloße Links. Für `/werkzeuge/` gilt deshalb eine
+eigene, weitere CSP (Abschnitt 10.1); alle anderen Seiten behalten die strenge.
+
 Notwendige serverseitige Außenkontakte sind eine getrennte Klasse: geprüfte
 Paket-/Releasequellen, Zertifizierungsstelle, konfigurierte DoH-Dienste der VPN-Peers,
 autoritative DNS-Server über den lokalen Resolver (Abschnitt 6.1), Blocklistquellen,
 Mailgegenstellen, Tor-Einstiegsknoten, NTS-Zeitserver, ausdrücklich ausgewählte
-Reputations- und Sperrlistendienste sowie osv.dev für den Lückenabgleich
-(Abschnitt 18.5). Außenkontakte sind zweckgebunden und begrenzt; keine Übermittlung
+Reputations- und Sperrlistendienste, osv.dev für den Lückenabgleich
+(Abschnitt 18.5) sowie der Podcast-Abruf der Werkzeuge, der nur für Geräte im eigenen
+VPN fremde Feeds und Audiodateien durchreicht (Abschnitt 10.1). Außenkontakte sind zweckgebunden und begrenzt; keine Übermittlung
 von Zugangsdaten oder Statistikprofilen an Analyseanbieter.
 
 Nextclouds eigene Außenkontakte außerhalb dieser Liste sind abgeschaltet,
@@ -1264,6 +1220,24 @@ Nichtinteraktive Aufrufe liefern sichere strukturierte Statusereignisse
 und eindeutige Exitcodes. Initialpasswörter nur im gesonderten einmaligen sicheren
 Ausgabekanal, niemals in Fortschritts- oder Fehlerlogs.
 
+Schutz gegen Eingriffe über die Virtualisierung: Der Installer entfernt bei jeder
+Installation und jedem Update das Paket `qemu-guest-agent`, falls vorhanden, und
+maskiert `qemu-guest-agent.service`, damit eine spätere Paketinstallation den
+Agenten nicht startet. Über den Agenten könnte der Hypervisor im Gast Befehle
+ausführen, Dateien lesen und Passwörter setzen. Besteht `/etc/cloud`, legt er
+`/etc/cloud/cloud-init.disabled` an; cloud-init übernimmt danach keine Einstellungen
+und Schlüssel mehr aus der Metadatenquelle des Hosters, die beim ersten Start
+geschriebene Netzkonfiguration bleibt. Der Selbsttest (16.2) prüft beides, die
+Integritätsprüfung (16.5) meldet einen wieder auftauchenden Gastagenten. Die
+Funktion „Root-Passwort zurücksetzen“ der Hoster-Konsole wirkt danach nicht mehr; das
+README nennt das sowie das Wiedereinschalten von cloud-init. Für sehr vorsichtige
+Betreiber beschreibt das README eine selbst verschlüsselte Debian-Installation (LUKS
+mit Entsperren über `dropbear-initramfs`) bei Hetzner samt ihren Grenzen: Schutz der
+ausgeschalteten Platte, kein Schutz gegen Mitlesen des laufenden Servers über den
+Hypervisor oder gegen einen veränderten Startbereich, Stillstand nach jedem
+Neustart bis zum Entsperren. FamilienWölkchen selbst richtet LUKS nicht ein und
+setzt es nicht voraus.
+
 Alle unterstützten Produktoptionen nach Installation grafisch konfigurierbar:
 Domains, Peers, Listen, Resolver, Wartung, Passwörter, Backups und Status. Externe
 DNS-/Anbieterfreigaben und notwendige lokale Vertrauensankerprüfung bleiben
@@ -1328,12 +1302,57 @@ Geheimnisse oder fremden Clientadressen.
 
 ### 10.1 Startseite
 
-Schlichte dunkle Übersicht unter Hauptdomain und www mit Links zu den aktivierten
-Komponenten. Keine öffentliche Anzeige von Auslastung, Nutzern, Versionen,
+Schlichte Übersicht unter Hauptdomain und www mit Links zu den aktivierten
+Komponenten, danach „Sonstiges“, und oben rechts der Link „Quelltext/GitHub“ auf das
+Repository. Keine öffentliche Anzeige von Auslastung, Nutzern, Versionen,
 Padlisten oder internen Fehlern. Hinweistext in einfacher Sprache:
 
 > Dies ist eine private Cloud für den eigenen und familiären Gebrauch. Wenn du
 > keine Einladung hast, bitten wir dich, die Seite wieder zu verlassen.
+
+**Sonstiges.** Die Unterseite `/sonstiges/` hat dieselbe Gestalt wie die Startseite
+und listet fünf Browser-Werkzeuge des Herausgebers: AudioTeppich, EinhornBall,
+1x1-Trainer, Erdkundig und Zählerstände. Ihre Dateien liegen unverändert im
+Repository (`internal/sonstiges/werkzeuge`, ein Test sichert die Prüfsummen) und
+werden unter `/werkzeuge/` ausgeliefert. Für diesen Pfad gilt eine eigene CSP, weil
+die Werkzeuge Inline-Skripte, `new Function` (AudioTeppich), Blob-Worker und bei AudioTeppich
+fremde Podcast-Inhalte brauchen: `script-src 'self' 'unsafe-inline' 'unsafe-eval'
+blob:`, `worker-src 'self' blob:`, `img-src`/`media-src` zusätzlich `https:`,
+`connect-src 'self' https:`, `frame-ancestors 'none'`, `base-uri 'none'`,
+`form-action 'self'`. Die Werkzeuge haben keinen Zugriff auf Cookies der
+Verwaltungsbereiche (eigene Hosts) und speichern nur im Browser des Nutzers.
+
+**Podcast-Abruf.** AudioTeppich braucht `proxy.php`, weil viele Podcast-Server
+Webseiten den direkten Abruf verbieten (CORS). Caddy reicht nur
+`/werkzeuge/proxy.php` an einen eigenen PHP-FPM-Dienst
+(`familienwoelkchen-podcast.service`, Konto `fw-podcast`, Socket nur für Caddy über
+die Gruppe `fw-podcast-web`) weiter, und nur für Quelladressen aus den VPN-Netzen
+(IPv4-Gerätenetz und ULA-/64). Alle anderen erhalten 403 mit dem Hinweis, dass
+der Abruf nur über das eigene VPN funktioniert; Geräte im Tor-Modus erreichen den
+Server über Tor und gelten deshalb nicht als VPN. Jede andere PHP-Datei unter
+`/werkzeuge/` liefert 404, nie Quelltext. Der Pool ist `ondemand` mit höchstens drei
+Prozessen, 32 MiB PHP-Speicher, ohne Uploads, mit `open_basedir` auf das
+Werkzeugverzeichnis, gesperrten Prozessfunktionen, `MemoryMax=128M` und
+systemd-Härtung. `proxy.php` selbst lässt nur http(s), öffentliche Zieladressen,
+Feeds und Audio bis 1 GB zu und speichert nichts. Auf der Unterseite steht bei
+AudioTeppich der Hinweis „Funktioniert nur, wenn du über das eigene VPN verbunden
+bist (nicht im Tor-Modus).“
+
+**Oberfläche „Neon-Werkstatt“.** Startseite, Sonstiges, die drei
+Verwaltungsbereiche und die Etherpad-Startseite teilen ein Stylesheet:
+Synthwave-Gitter auf dunklem Violett, Neon in Cyan, Magenta und Giftgrün,
+Messingnieten an Flächen und Zahnräder an Marke und Überschriften. Nur
+Systemschriften und CSS, keine Bilder, Webfonts oder fremden Ressourcen;
+Textkontrast mindestens 4,5:1; Animationen (Zahnrad, Cursor, kurzer Glitch) nur ohne
+„Bewegung reduzieren“; Erzwungene-Farben- und Druckansicht ohne Effekte. Der
+Etherpad-Editor selbst und Nextcloud behalten ihr eigenes Aussehen.
+
+**Spendenbitte.** Die Übersicht des Adminbereichs zeigt oben gut sichtbar:
+„Auch Server-Hausmeister brauchen Kaffee. Wenn dir dein Wölkchen gefällt, halte es
+mit einer kleinen Spende auf ko-fi.com/posteulen frei und in Bewegung. Davon wird
+FamilienWölkchen weiterentwickelt und bleibt für alle kostenlos.“ Dieselbe Bitte
+steht im README und im Etherpad-Starttext (11.1); Mail- und VPN-Verwaltung bleiben
+ohne.
 
 Gemäß Betreiberwunsch kein automatisch eingefügtes Impressum und kein automatisch
 eingefügter Datenschutzhinweis. Diese Produktentscheidung ist keine Zusage einer
@@ -1574,6 +1593,13 @@ Verbindlicher einfacher Standardtext neuer Pads:
 >
 > Dieses Pad wird zwei Monate nach der letzten Bearbeitung automatisch gelöscht.
 > Bleibt es unbearbeitet, wird es schon nach einem Tag gelöscht.
+>
+> Dieses Pad läuft mit FamilienWölkchen, freier Software ohne Werbung. Wer dem
+> Wölkchen einen Kaffee spendieren mag, damit es weiterentwickelt wird und frei
+> bleibt: https://ko-fi.com/posteulen
+
+Die Spendenbitte ist ein bloßer Link; das Pad lädt nichts von ko-fi.com. Ob ein Pad
+unbearbeitet ist, bestimmt die Revisionsnummer, nicht der Text.
 
 ### 11.2 Fristen und Löschung
 
@@ -2079,7 +2105,25 @@ Plattenplan geprüft (Abschnitt 20.1); eine Änderung, die nicht passt, wird mit
 Erklärung abgelehnt. Ist ein Kontingent erschöpft, werden neue Mails für dieses
 Postfach während SMTP vorübergehend abgelehnt und IMAP-Schreibzugriffe mit
 verständlicher Meldung verweigert; nie annehmen und später verwerfen. Ab 90 Prozent
-Belegung zeigt die Mailoberfläche einen Hinweis.
+Belegung zeigt die Mailoberfläche einen Hinweis, und das Ereignis `MAIL_KONTINGENT`
+erscheint im Adminbereich.
+
+**Warnmails.** Der Maildienst prüft die Belegung drei Minuten nach seinem Start und
+danach stündlich. Jedes Postfach außer dem Sammelpostfach, auch Postfächer von
+Testadressen, bekommt ab 08:00 Uhr (Europe/Berlin) eine Warnmail an sich selbst:
+bei mehr als 50 Prozent Belegung höchstens einmal je Kalendermonat, ab 90 Prozent
+höchstens einmal je Kalendertag. Absender ist „FamilienWölkchen“ `<benachrichtigung@mail.HAUPTDOMAIN>` wie bei den Benachrichtigungen (16.4), Betreff
+„Dein Postfach ist zu N Prozent belegt“ beziehungsweise ab 90 Prozent „Dein Postfach
+ist fast voll (N Prozent belegt)“. Der Text nennt Adresse, Belegung, Zahl der
+gespeicherten Mails und Obergrenze, erklärt, was bei vollem Postfach geschieht
+(vorübergehende Ablehnung, Rücksendung an den Absender nach einigen Tagen, keine
+Ablage von Gesendetem und Entwürfen, nichts wird gelöscht) und wie man Platz schafft
+(große Mails löschen, Papierkorb leeren, um mehr Speicher bitten). Zugestellt wird über
+LMTP. Lehnt Dovecot wegen des Kontingents ab, legt der Broker (Operation
+`mail.warnung.ablegen`, nur vom Maildienst) genau diese geprüfte Warnmail (höchstens
+32 KiB, eigener Absender und Betreff) als `fw-vmail` direkt im Maildir ab; nur sie darf
+das Kontingent überschreiten. Der Tag der letzten Warnung steht je Postfach in den
+Einstellungen des Maildienstes; Einträge entfernter Postfächer werden gelöscht.
 
 Der Server legt in jedem Postfach nur den Posteingang und die üblichen
 Sonderordner für Gesendet, Entwürfe und Papierkorb an; es gibt keinen Spamordner
@@ -2332,7 +2376,9 @@ Prüfungen: NTS-Zeit, lokaler Resolver und DNS, A/AAAA, Reverse-DNS/PTR, Zertifi
 Schlüssel-SSH-Konfiguration, Firewall einschließlich IPv6, Dienste/Autostart,
 Budgetgrenzen, Bereinigungsjobs, Updates/Versionen, Backupstatus, Nextcloud-
 Grundfunktion und Notes, Etherpad-API/Fristfunktion, Mail-DNS, IMAP, Submission
-und TLS-Voraussetzungen, WireGuard, DNS-Fallback und Tor-Pfad. Wirklicher externer
+und TLS-Voraussetzungen, WireGuard, DNS-Fallback, Tor-Pfad und Schutz gegen
+Eingriffe über die Virtualisierung (QEMU-Gastagent fehlt, cloud-init abgeschaltet,
+Abschnitt 9.4). Wirklicher externer
 Erreichbarkeitsnachweis darf nicht durch einen lokalen Loopbacktest ersetzt werden.
 Nicht von innen messbare Eigenschaften ehrlich als nicht prüfbar kennzeichnen.
 
@@ -2408,12 +2454,61 @@ abgelehntem U1- oder U2-Update, gefundener U1-Freigabe mit Installationstermin,
 Festplattenschutz ab Stufe D1, Zertifikatsablauf in weniger als 14 Tagen, Eintrag
 auf einer Reputationsliste, Fund im Lückenabgleich (Abschnitt 18.5), erreichter
 Alias-, Versand- oder Padgrenze, zu mehr als 90 Prozent belegtem Postfachkontingent, seit mehr als einer Stunde nicht erreichbarem DNS-Resolver (Abschnitt 13.2), Root-Notfallzurücksetzung (Abschnitt 7.3), laufender
-Live-Diagnose (Abschnitt 8.2) und Backup-Erinnerung (Abschnitt 17.2). Hinweisarten
+Live-Diagnose (Abschnitt 8.2), Backup-Erinnerung (Abschnitt 17.2), jedem Befund der
+Integritätsprüfung und jedem unerwarteten Neustart (Abschnitt 16.5). Hinweisarten
 ohne Sicherheitsbezug sind im Adminpanel abschaltbar; Sicherheitsereignisse nicht.
 
 Ist ein Mailweg gestört, etwa weil Port 25 für die externe Adresse noch nicht
 nachgewiesen ist oder das Sammelpostfach sein Kontingent erreicht hat, zeigt das
 Adminpanel das dauerhaft an; es gibt keinen Ausweichkanal über fremde Dienste.
+
+### 16.5 Integritätsprüfung und unerwartete Neustarts
+
+Eine eigene Prüfung sucht nach bekannten Anzeichen einer Kompromittierung
+(Indicators of Compromise), ohne Außenkontakt und ohne Dateiinhalte von Nutzern zu
+lesen. Sie läuft als Job `integritaet` des Jobautomaten (21.3) täglich ab 05:40 Uhr
+(nach Wartung und Lückenabgleich, vor dem Selbsttest), sofort nach jedem Start und
+auf Abruf mit dem Root-Befehl `familienwoelkchen integritaet`, der alle Befunde zeigt
+und mit Exitcode 3 endet, wenn einer auf eine Kompromittierung hindeutet.
+
+Feste Regeln; jede Befundart wird zum Sicherheitsereignis und von selbst behoben,
+sobald sie bei einer Prüfung nicht mehr auftritt:
+
+| Ereignis | Befund |
+|---|---|
+| `INTEGRITAET_PAKETDATEI` | `dpkg --verify` meldet eine veränderte Datei eines Debian-Pakets; veränderte Konfigurationsdateien (`conffiles`) zählen nicht |
+| `INTEGRITAET_FREIGABE` | Manifest-Signatur, eine Datei der installierten Freigabe, der Programmlink oder eine entpackte Programmdatei weicht vom signierten Stand ab |
+| `INTEGRITAET_SUID` | SUID-/SGID-Datei, die keinem Paket gehört (gesucht unter `/usr`, `/etc`, `/opt`, `/srv`, `/var`, `/root`, `/home`, `/tmp`, `/dev/shm`, `/boot`, ohne Nutzerdatenbereiche und ohne fremde Dateisysteme) |
+| `INTEGRITAET_UID0` | weiteres Konto mit UID 0 neben root |
+| `INTEGRITAET_PRELOAD` | `/etc/ld.so.preload` ist vorhanden und nicht leer |
+| `INTEGRITAET_PROZESS` | Prozess, dessen Programm in `/tmp`, `/var/tmp`, `/dev/shm`, `/run/user` oder nur im Arbeitsspeicher (`memfd`) liegt |
+| `INTEGRITAET_KERNEL` | Kernel-Taint durch proprietäre, nicht mitgelieferte oder unsignierte Module (Bits P, O, E) |
+| `HOSTER_GASTAGENT` | QEMU-Gastagent ist wieder vorhanden (Abschnitt 9.4) |
+| `INTEGRITAET_FEHLER` | Prüfung selbst nicht möglich (Hinweis, kein Sicherheitsereignis) |
+
+Änderungserkennung gegen eine Ausgangslage (`/var/lib/familienwoelkchen/integritaet.json`,
+nur root): Prüfsummen der SSH- und sudo-Dateien, der Autostart-Orte (systemd-Units,
+cron, `rc.local`, Profile, Kernelmodul-Ladelisten), die Kontozeilen von `passwd`,
+`shadow` und `group` sowie die offenen TCP-Ports außerhalb von Loopback. Paketdateien,
+die dpkg als unverändert bestätigt, zählen nicht; so lösen Debian-Updates keine
+Meldung aus. Jede Abweichung wird einmal als `INTEGRITAET_AENDERUNG` mit dem Bereich
+(`ssh`, `konten`, `autostart`, `ports`) gemeldet und dann als neuer Stand übernommen;
+das Ereignis bleibt offen, bis der Betreiber es als behoben markiert. Installation und
+jedes U1-Update schreiben die Ausgangslage am Ende neu (Abschnitt 18.2), damit eigene
+Änderungen nicht gemeldet werden.
+
+Unerwartete Neustarts: Der Zeitplan merkt sich die Boot-Kennung des Kernels. Ist sie
+neu, startet er die Prüfung. Hat FamilienWölkchen den vorigen Start nicht selbst nach
+Updates neu gestartet (vor dem geplanten Neustart wird die laufende Boot-Kennung
+vermerkt), entsteht `SYSTEM_NEUSTART_UNERWARTET`, etwa nach einem Eingriff des
+Hosters, einem Absturz oder einem Neustart von Hand.
+
+Diese Ereigniscodes dürfen nur Root-Prozesse erzeugen, kein Dienst über den Broker.
+Der Adminbereich zeigt Code, Bereich, Erklärung und Abhilfe; Pfade und Einzelheiten
+stehen nur im gespeicherten Jobergebnis (höchstens 150 Befunde) und in der Ausgabe des
+Root-Befehls. Die Prüfung
+erkennt bekannte Spuren und ist kein Virenscanner; wer Root-Rechte erlangt, kann sie
+täuschen. README und Ereigniserklärungen sagen das.
 
 ## 17. Backups und Wiederherstellung
 
@@ -2644,6 +2739,10 @@ Version unverändert weiter und der letzte Prüfzeitpunkt wird angezeigt. Scheit
 eine verfügbare Freigabe an einer Prüfung, wird sie mit genauem sicherem Fehlercode
 und Hilfe abgelehnt.
 
+Jede Installation und jedes U1-Update entfernt am Ende erneut den QEMU-Gastagenten,
+hält cloud-init abgeschaltet (Abschnitt 9.4) und schreibt die Ausgangslage der
+Integritätsprüfung neu (Abschnitt 16.5).
+
 Ein U1-Update kann den Komponentenrahmen ändern. Ein neuer Rahmen wird erst nach
 erfolgreicher Installation der zugehörigen Freigabe wirksam. Jeder Release
 veröffentlicht seine getestete Installations-/Upgrade-Matrix.
@@ -2845,6 +2944,7 @@ Begrenzung; die Summe individueller Maximalwerte ist kein Nachweis eines passend
 | Tor | ungefähr 96 MiB (S7 gemessen im Labor mit zwei Tor-Geräten: 27 MiB, Zustand 8,2 MiB auf Platte; Grenze `MemoryMax` 128 MiB, in T26 auf der Standardreferenz erneut gemessen) |
 | Mailserver (Postfix, Dovecot, DKIM/Policy, Adapter) | ungefähr 192 MiB |
 | Eigene Verwaltung, Schutzschichten und TLS | ungefähr 192 MiB (S2 gemessen: drei Verwaltungsdienste je etwa 15–17 MiB RSS, Caddy 48 MiB, Broker 13 MiB, zusammen etwa 110 MiB im Leerlauf; während einer Passwortprüfung, systemweit höchstens eine gleichzeitig, kurzzeitig etwa 175 MiB; S3 gemessen (cgroup-Speicher): zusätzlich Überwachung etwa 12 MiB und Protokollauswertung etwa 14 MiB, Broker 16 MiB, zusammen etwa 140 MiB im Leerlauf; der Jobausführer läuft nur bei Bedarf) |
+| Podcast-Abruf der Werkzeuge (10.1) | im Leerlauf 0 MiB (Prozesse nur bei Bedarf, `pm = ondemand`); höchstens drei PHP-Prozesse mit je 32 MiB PHP-Speicher, Grenze `MemoryMax` 128 MiB |
 
 Nicht alle genannten Zielwerte sind beliebig gleichzeitig ausschöpfbar. Gesamt-
 RSS, geteilter Cache und Kernelverbrauch sind zusammen zu messen. Anfangs begrenzte
@@ -2917,9 +3017,9 @@ der konkrete Typ steht im Testbericht. Reduzierte Referenz: dieselbe Plattform m
 2 GB RAM und der gemessenen 2-GB-Auswahl. Die Referenzläufe nutzen IPv4 und IPv6.
 Betrieb nur mit IPv4 (auch mit der 2-GB-Auswahl) ist vorgesehen und theoretisch
 möglich, unter Referenzlast aber nicht getestet; geprüft sind dafür nur Vorprüfung
-und Installation ohne IPv6 (T29). Entwicklung und Messungen bis einschließlich S7
-laufen auf lokalen VMs mit denselben Eckwerten (Abschnitt 22.3); die Abnahme auf
-einem Testserver beim Referenzanbieter Hetzner erfolgt in S8 und S9.
+und Installation ohne IPv6 (T29). Die Referenzmessungen stammen von einem Testserver
+beim Referenzanbieter Hetzner (S9); Entwicklung und alle weiteren Prüfungen laufen
+auf lokalen VMs mit denselben Eckwerten (Abschnitt 22.3).
 Mindestens ein Installations- und Funktionsdurchlauf auf einer lokalen generischen
 KVM-VM weist die Anbieterunabhängigkeit nach; einen zweiten Cloud-Anbieter gibt es im
 Test nicht. Versionen, tatsächlich nutzbarer RAM/Platte und Netzwerkbedingungen
@@ -3103,23 +3203,23 @@ Tests aus Abschnitt 23):
 
 ### 22.3 Testumgebung und Handgriffe des Herausgebers
 
-Bis einschließlich S7 entwickelt und prüft der Entwickleragent auf lokalen VMs mit
-den Eckwerten der Referenz (Abschnitt 20.2), lokaler Test-DNS-Zone, lokalen
-Mailgegenstellen und Testbuilds (Abschnitt 5.7). Ab S8 kommen ein echter Testserver
-bei Hetzner mit Port-25-Freigabe, eine Testdomain und ein externes Testpostfach als
-Gegenstelle (Referenz Posteo) hinzu. Die Anbieterunabhängigkeit weist eine lokale
-generische KVM-VM nach (Abschnitt 20.2). Konkrete Testdomain, Testpostfach und
-Zugangsschlüssel stehen nur in einer lokalen, nicht versionierten Datei und nicht im
+Entwickelt und geprüft wird ausschließlich lokal, ohne Testserver und Testdomains im
+Internet: Unit- und Integrationstests (`go test ./...`) und
+lokale KVM-VMs mit den Eckwerten der Referenz (Abschnitt 20.2), einer Infrastruktur-VM
+mit DNSSEC-signierter Testzone `familie.test`, Pebble als Labor-Zertifizierungsstelle,
+lokalen Mailgegenstellen und einem lokalen Freigabeserver für Updatepfade, alles mit
+Testbuilds (Abschnitt 5.7). Die Skripte liegen in `docs/s1/labor` (Grundaufbau) und
+`docs/v1.1/labor` (Abnahme v1.1). Was sich so nicht prüfen lässt, wird offen
+benannt und nicht als geprüft ausgegeben: Zustellung an fremde Mailserver und deren
+Spamfilter, Reverse-DNS beim Hoster, Let's Encrypt selbst, Port-25-Sperren und
+Eigenheiten bestimmter Hoster. Diese realen Wege sind mit v1.0 auf einem echten
+Server bei Hetzner mit Port-25-Freigabe, Testdomain und externem Testpostfach
+nachgewiesen (Stufenberichte S8 und S9); Werte jener Testumgebung stehen nie im
 Repository.
 
-Diese Ressourcen legt der Herausgeber vollständig selbst an und bedient sie selbst.
-Der Entwickleragent erhält keine API-Tokens, Passwörter oder Kontozugänge dafür. Er
-liefert vor jeder Stufe, die Cloud-Ressourcen braucht, eine Liste der nötigen
-Ressourcen und für jede VM-Erstellung, DNS-Änderung, Fehlerinjektion und
-Aktion im externen Testpostfach eine Schritt-für-Schritt-Anleitung mit kopierbaren Befehlen;
-Fehlerinjektionen für T29 bündelt er, um Handgriffe zu sparen. Ob der Agent per SSH
-auf eine Test-VM zugreift, entscheidet der Herausgeber je Stufe; ohne Zugang führt
-der Herausgeber die vorbereiteten Befehle selbst aus und meldet die Ausgabe zurück.
+Der Entwickleragent erhält keine API-Tokens, Passwörter oder Kontozugänge des
+Herausgebers. Signieren und Veröffentlichen bleiben Handgriffe des Herausgebers
+(Abschnitt 26).
 
 ## 23. Verbindlicher Testkatalog
 
@@ -3163,6 +3263,9 @@ der Herausgeber die vorbereiteten Befehle selbst aus und meldet die Ausgabe zur�
 | T36 | Lückenabgleich mit osv.dev überträgt nur Ökosystem, Name und Version; Treffer, Nichttreffer, Zeitüberschreitung und Fehlerantwort getrennt; Fehler nie als Entwarnung; Fund erzeugt Handlungsbedarf und Benachrichtigung; abgeschalteter Abgleich zeigt „nicht geprüft“ |
 | T37 | Testadressen-Block mit 1 und 50 Adressen: Adressen aus den Namenslisten in allen Schreibweisen, keine Kollision mit bestehenden, gesperrten oder reservierten Adressen (auch bei mehreren hundert erzeugten Adressen), Passphrasen aus fünf Wörtern der eingebauten Wortliste; Kontingentsumme gegen den Plattenplan geprüft; Liste genau einmal angezeigt, druckbar mit Ablaufdatum unter jeder Adresse; Anmeldung und Versand per IMAP/Submission bis zum Ablaufdatum, ab 00:00 Uhr des Folgetags gesperrt, danach Postfächer samt Mails gelöscht und Adressen als gesperrte Aliase (Mails nicht im Catchall, keine Sperr-Bounces); Sommerzeitwechsel am Ablaufdatum; Blockanzeige mit Summen statt Einzeladressen; Neuerzeugung, Sofortlöschung und Entfernen der gesperrten Aliase nur mit frischer Bestätigung; Sicherung und Wiederherstellung mit Ablaufdatum |
 | T38 | Thunderbird (aktuelles ESR) richtet ein Postfach der Hauptdomain und einer weiteren Domain mit eingetragenem autoconfig-Namen allein aus Adresse und Passwort ein (IMAP 993 und SMTP 465 mit SSL/TLS); ohne autoconfig-Eintrag führt die manuelle Anleitung aus README und Mailoberfläche zum Ziel; Autoconfig-Antwort für alle Adressen gleich, `emailaddress` nicht protokolliert; Zertifikat für autoconfig.DOMAIN erst nach bestandener DNS-Prüfung |
+| T39 | Startseite mit Link „Quelltext/GitHub“ und „Sonstiges“; die fünf Werkzeuge byte-genau wie im Repository; eigene CSP nur unter `/werkzeuge/`, Startseite unverändert streng; andere PHP-Dateien 404; Podcast-Abruf von außen 403 mit Hinweis und ohne Quelltext, aus dem VPN erfolgreich, Ziele im eigenen Netz abgewiesen; Pool läuft als `fw-podcast` |
+| T40 | Postfach über 50 Prozent erhält eine Warnmail mit Belegung, Mailzahl, Obergrenze und Erklärung, im selben Monat keine zweite, auch nicht nach Neustart des Maildienstes; ab 90 Prozent täglich; volles Postfach erhält die Warnung am Kontingent vorbei; Sammelpostfach nie; nicht vor 08:00 Uhr |
+| T41 | Installation entfernt einen vorhandenen QEMU-Gastagenten, maskiert ihn und schaltet cloud-init ab; Selbsttest meldet das als in Ordnung; Integritätsprüfung nach frischer Installation und nach Update ohne Befund; simulierter Einbruch (fremde SUID-Datei, zweites UID-0-Konto, fremder SSH-Schlüssel) ergibt die festen Befunde und `INTEGRITAET_AENDERUNG/ssh`; nach Bereinigung lösen sich die festen Befunde von selbst; Neustart ohne Update erzeugt `SYSTEM_NEUSTART_UNERWARTET`, Neustart nach Updates nicht |
 
 Datenschutztests können nur die untersuchten Pfade und Versionen nachweisen;
 zusätzlich sind Konfiguration und Datenmodell zu prüfen. Ein einfaches Suchen nach
@@ -3180,7 +3283,10 @@ DNS-/Port-25-Hilfe, SSH-Zugang, den Release-Public-Key mit Fingerprint aus
 Abschnitt 5.6 und dessen unabhängigen Abgleich, die Prüfung des signierten
 Startskripts vor seiner Ausführung mit jedem Befehl (Abschnitt 5.8), Optionen,
 ersten Login, TOTP, Root-Notfallbefehl, täglichen Betrieb, Benachrichtigungen,
-U1-Verzögerung, Signaturstatus, Lückenabgleich mit osv.dev, Sicherung und Restore. Alle Optionen, Defaults und Auswirkungen
+U1-Verzögerung, Signaturstatus, Lückenabgleich mit osv.dev, Integritätsprüfung,
+Sicherung und Restore sowie den Schutz gegen Zugriffe beim Serveranbieter mit der
+LUKS-Anleitung für Hetzner (Abschnitt 9.4). Ganz oben steht augenzwinkernd, aber gut
+sichtbar die Spendenbitte mit ko-fi.com/posteulen (Abschnitt 10.1). Alle Optionen, Defaults und Auswirkungen
 aus einer mit der Implementierung synchron gehaltenen Liste dokumentieren.
 Solange es keine installierbare Freigabe gibt, sagt der zweite Teil das klar.
 
@@ -3194,7 +3300,10 @@ Jede freigabefähige Softwareversion erhält die passenden vorbereiteten lokalen
 Build-, Signier-, Verifikations- und GitHub-Veröffentlichungsbefehle. Der
 Entwickleragent nennt die konkrete vX.Y, Commit-ID, Dateinamen und lokalen
 Signierschlüsselpfade; private Schlüsseldaten werden nicht angefordert oder
-veröffentlicht. Die erste fertige Softwarefreigabe heißt v1.0.
+veröffentlicht. Diese Befehle und die Updateanleitung legt er erst vor, wenn die
+Version vollständig fertig ist: Code, Tests, lokale Abnahme (22.3), SPEC.md,
+PROMPT.md, README.md und Release-Notes committet und gepusht. Die erste fertige
+Softwarefreigabe hieß v1.0.
 
 Die Hardwareunterstützung, einzelne Sicherheitsnachweise und rechtliche
 Betreiberpflichten sind getrennte Fragen. Kein automatisches Sicherheits- oder
@@ -3346,7 +3455,7 @@ eingerichtetem GitHub-Schreibzugang. Sie erzeugt keine neuen Signierschlüssel.
 ```bash
 set -euo pipefail
 
-FW_VERSION='v1.0'
+FW_VERSION='v1.1'
 FW_SIGNING_KEY='/ABSOLUTER/PFAD/ZUM/SSH-SIGNIERSCHLUESSEL'
 FW_SIGNING_PUBLIC_KEY="${FW_SIGNING_KEY}.pub"
 FW_RELEASE_DIR="dist/${FW_VERSION}"
@@ -3445,8 +3554,8 @@ gh release edit "$FW_VERSION" \
   --draft=false \
   --latest
 
-# Abnahme unmittelbar danach: frische VM, Startskript von GitHub nach README
-# prüfen und installieren (Abschnitt 26.3).
+# Abnahme unmittelbar danach: frische lokale VM, Startskript von GitHub nach README
+# prüfen und bis zur Vorprüfung ausführen (Abschnitt 26.3).
 ```
 
 Aufgabenteilung: Alles ohne privaten Schlüssel führt der Agent aus – Build, Tests,
@@ -3480,14 +3589,29 @@ Update-Vertrauensanker aus den Release-Assets übernommen.
 
 ### 26.3 Abschlussprüfung und Wiederholung
 
-Unmittelbar nach der Veröffentlichung wird die echt signierte Freigabe auf einer
-frischen VM abgenommen, genau auf dem Weg der Betreiber: Startskript und Signatur
-von GitHub laden, nach README prüfen, installieren, Prüfliste abarbeiten. Die
-Abnahme führt der Agent aus, wenn ihm der Herausgeber eine solche VM bereitstellt,
-sonst liefert er dafür die Befehle (Entscheidung V-S9-7 vom 6. Dezember 2026; davor
-lag die Abnahme vor dem Tag). Vor der Veröffentlichung sind alle Dateien lokal
-(`verify`) und auf GitHub (`verify-published`) gegen die signierten Bytes geprüft.
-Scheitert die Abnahme, bleibt die veröffentlichte Freigabe unverändert
+Die Abnahme hat zwei Teile, beide lokal (Abschnitt 22.3):
+
+1. **Funktion, vor dem Signieren:** Ein Testbuild des freizugebenden Programmstands
+   (spätere Commits bis zur Freigabe ändern nur Dokumente) besteht die Laborabnahme
+   der Version (für v1.1
+   `docs/v1.1/labor/abnahme.sh`): frische Installation in einer KVM-VM mit
+   Labor-CA, alle Prüfungen der Version, Update von der vorigen Version und die
+   Integritätsprüfung nach Installation und Update ohne Befund.
+2. **Veröffentlichte Dateien, unmittelbar nach der Veröffentlichung:** In einer
+   frischen lokalen Debian-13-VM werden Startskript und Signatur genau nach README von
+   GitHub geladen und mit Fingerprint und `ssh-keygen -Y verify` geprüft; das
+   Startskript lädt die übrigen Dateien, prüft sie gegen die eingebetteten
+   Prüfsummen, der Installer prüft das signierte Manifest und führt die Vorprüfung
+   aus. Weil die VM keine öffentliche Domain hat, endet die Vorprüfung erwartungsgemäß
+   bei den Domain- und Zertifikatsprüfungen; bestanden ist dieser Teil, wenn alle
+   Signatur- und Prüfsummenschritte gelingen und die Vorprüfung nur an diesen Stellen
+   abbricht. Eine echte Freigabe lädt kein Laborprofil (Abschnitt 5.7); eine
+   vollständige Installation der echt signierten Freigabe braucht deshalb einen
+   Server mit öffentlicher Domain und bleibt dem Herausgeber überlassen.
+
+Vor der Veröffentlichung sind alle Dateien lokal (`verify`) und auf GitHub
+(`verify-published`) gegen die signierten Bytes geprüft. Scheitert die Abnahme nach
+der Veröffentlichung, bleibt die veröffentlichte Freigabe unverändert
 (Unveränderlichkeit aus Abschnitt 5.5); der Fehler wird gemeldet und mit der nächsten
 Version behoben. Scheitert ein Schritt vor der Veröffentlichung, darf dieselbe
 Version mit korrigiertem Stand neu vorbereitet und signiert werden, solange sie nie

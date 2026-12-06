@@ -1,8 +1,13 @@
 # FamilienWölkchen ☁️
 
-Stand: 5. Dezember 2026. Lizenz: eigener Code [MIT](LICENSE); das ausgelieferte Programm
-steht als Ganzes unter GPL-3.0, weil es den Listenparser AdGuard urlfilter (GPL-3.0)
-enthält (Einzelheiten in [DEPENDENCIES.md](DEPENDENCIES.md)).
+Stand: 6. Dezember 2026, Version v1.1. Lizenz: eigener Code [MIT](LICENSE); das
+ausgelieferte Programm steht als Ganzes unter GPL-3.0, weil es den Listenparser AdGuard
+urlfilter (GPL-3.0) enthält (Einzelheiten in [DEPENDENCIES.md](DEPENDENCIES.md)).
+
+> ☕ **Auch Server-Hausmeister brauchen Kaffee.** FamilienWölkchen ist kostenlos, werbefrei
+> und bleibt es. Wenn dir dein Wölkchen gefällt, halte es mit einer kleinen Spende auf
+> **[ko-fi.com/posteulen](https://ko-fi.com/posteulen)** frei und in Bewegung – davon wird
+> es weiterentwickelt. Versprochen: Das Geld fließt in Code, nicht in Werbebanner.
 
 ## Teil 1: Worum geht es?
 
@@ -10,7 +15,7 @@ FamilienWölkchen macht aus einem gemieteten Server im Internet eine kleine,
 private Cloud für die eigene Familie. Eine Person kümmert sich darum, die anderen
 benutzen sie einfach.
 
-Geplant ist:
+FamilienWölkchen bietet:
 
 - **Eigene Dateiablage und Notizen** (mit Nextcloud): Fotos, Dokumente und Notizen
   liegen auf dem eigenen Server statt bei einem großen Anbieter. Jedes
@@ -34,7 +39,8 @@ Geplant ist:
   Mail, geht die Antwort automatisch von der Adresse aus, an die die Mail
   geschickt wurde. Einzelne Adressen können auch ein eigenes Postfach mit eigenem
   Zugang bekommen und sind dann ganz normale Mailadressen. Jedes Postfach hat
-  standardmäßig 1 GB Platz und darf 50 Mails am Tag verschicken. Mails werden
+  standardmäßig 1 GB Platz und darf 50 Mails am Tag verschicken; wird es voller als
+  die Hälfte, schickt der Server eine Warnmail an das Postfach. Mails werden
   nicht an fremde Postfächer weitergeleitet, und es gibt kein Webmail im Browser.
   Für Tests und Vorführungen lassen sich mit einem Klick 1 bis 50 Testadressen mit
   ausgedachten Namen und leicht abtippbaren Passwörtern aus fünf Wörtern anlegen.
@@ -44,7 +50,10 @@ Geplant ist:
 - **Drei Verwaltungsseiten** für Betrieb, E-Mail und VPN, die zeigen, ob alles
   läuft, und Sicherungen erstellen. Bei Problemen schickt der Server eine Mail.
   Updates spielt der Server jede Nacht selbst ein; neue FamilienWölkchen-Versionen
-  erst nach einer kurzen Wartezeit von standardmäßig drei Tagen.
+  erst nach einer kurzen Wartezeit von standardmäßig drei Tagen. Eine tägliche
+  Integritätsprüfung sucht nach Anzeichen eines Einbruchs und meldet sie.
+- **Kleine Spiele und Werkzeuge** unter „Sonstiges“ auf der Startseite: AudioTeppich,
+  EinhornBall, 1x1-Trainer, Erdkundig und Zählerstände. Sie laufen ganz im Browser.
 
 FamilienWölkchen speichert so wenig wie möglich über seine Nutzer, zum Beispiel
 keine Listen, wer wann von wo zugegriffen hat. Es ist für den Eigengebrauch einer
@@ -53,7 +62,8 @@ Familie gedacht, nicht als öffentlicher Dienst für Fremde.
 **Grenzen:** Wer den Server selbst kontrolliert, also der Serveranbieter oder
 jemand mit vollem Zugriff darauf, kann grundsätzlich auch an die Daten gelangen.
 FamilienWölkchen ist darauf ausgelegt, gut gegen Angriffe aus dem Internet zu
-schützen, kann diese Grenze aber nicht aufheben. Gelöschte Dateien sind sofort
+schützen, kann diese Grenze aber nicht aufheben; was sich dagegen tun lässt, steht in
+Teil 2 unter „Schutz gegen Zugriffe beim Serveranbieter“. Gelöschte Dateien sind sofort
 endgültig weg, es gibt keinen Papierkorb; regelmäßige Sicherungen sind deshalb
 wichtig, und die Verwaltungsseite erinnert daran. Die Nextcloud-App auf dem Handy
 bekommt keine Push-Benachrichtigungen, weil dafür ein fremder Dienst nötig wäre.
@@ -65,18 +75,21 @@ Spam wird schon beim Empfang abgewiesen; was diese Prüfung besteht, landet im
 Posteingang, einen Spamordner gibt es nicht. Ein vollständiger Schutz vor
 Werbung, Tauschbörsen oder Spam ist ebenfalls nicht möglich.
 
-**Stand der Entwicklung:** Alle geplanten Bestandteile sind fertig: Dateiablage und
-Notizen, gemeinsame Textseiten, VPN mit Filter und Tor-Modus, E-Mail, die drei
-Verwaltungsbereiche, Selbsttest, automatische Updates, Schutz vor voller Festplatte
-und verschlüsselte Sicherungen bis zum Vollbackup mit allen Dateien und Mails. Alles
-ist in Testumgebungen und auf einem echten gemieteten Server geprüft. Die erste
-Version heißt v1.0; jede Version ist vom Herausgeber signiert und wird direkt nach
-der Veröffentlichung auf einem frischen Server abgenommen. Der vollständige Plan steht in
+**Stand der Entwicklung:** Alle Bestandteile sind fertig: Dateiablage und Notizen,
+gemeinsame Textseiten, VPN mit Filter und Tor-Modus, E-Mail, die drei
+Verwaltungsbereiche, Selbsttest, Integritätsprüfung, automatische Updates, Schutz vor
+voller Festplatte und verschlüsselte Sicherungen bis zum Vollbackup mit allen Dateien
+und Mails. Jede Version wird in lokalen virtuellen Maschinen geprüft, die einen Server
+samt Domain, Zertifizierungsstelle und Mailgegenstellen nachbilden. Was sich dort nicht
+prüfen lässt, etwa die Zustellung an fremde Mailserver, ist mit v1.0 auf einem echten
+gemieteten Server nachgewiesen. Jede Version ist vom Herausgeber
+signiert und wird direkt nach der Veröffentlichung in einer frischen VM aus den
+veröffentlichten Dateien abgenommen. Die vollständige Beschreibung steht in
 [SPEC.md](SPEC.md).
 
 ## Teil 2: Für Betreiber – Installation und Nutzung
 
-Diese Anleitung gilt ab v1.0. Du brauchst:
+Diese Anleitung gilt für v1.1. Du brauchst:
 
 - einen frisch installierten Server mit Debian 13 (amd64), der nur für
   FamilienWölkchen genutzt wird, als vollwertige virtuelle Maschine mit etwa
@@ -91,6 +104,13 @@ Diese Anleitung gilt ab v1.0. Du brauchst:
   freigeschaltet werden); fehlt er, läuft die Installation trotzdem, Mailempfang
   und -versand bleiben aber ausgeschaltet, bis er funktioniert; außerdem sind die
   Ports 465 (Mailversand) und 993 (Mailabruf) geöffnet;
+- Reverse-DNS: Beim Serveranbieter zeigt der PTR-Eintrag der IPv4 (bei IPv6 auch der
+  IPv6) auf `mail.DEINE-DOMAIN`. Nur die Hauptdomain braucht das, auch wenn der
+  Server Mail für weitere Domains annimmt und verschickt: Empfänger prüfen den
+  PTR-Eintrag gegen den Namen, mit dem sich der Server meldet (`mail.DEINE-DOMAIN`),
+  nicht gegen die Absenderdomain. Weitere Domains weisen sich über SPF, DKIM und
+  DMARC aus, die die Mailverwaltung für jede Domain vorgibt. Fehlt der PTR-Eintrag,
+  warnt die Vorprüfung nur;
 - SSH-Zugang mit Schlüssel als root oder mit sudo.
 
 **1. Startskript herunterladen und prüfen.** Auf dem Server, als root:
@@ -100,11 +120,11 @@ mkdir -p /root/familienwoelkchen && cd /root/familienwoelkchen
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.0/familienwoelkchen-install.sh
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.1/familienwoelkchen-install.sh
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.0/familienwoelkchen-install.sh.sig
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.1/familienwoelkchen-install.sh.sig
 ```
 
 Der öffentliche Schlüssel des Herausgebers lautet:
@@ -140,10 +160,14 @@ signierte Manifest noch einmal vollständig prüft.
 **2. Vorprüfung (ändert nichts).**
 
 ```bash
-sh familienwoelkchen-install.sh --vorpruefung --domain DEINE-DOMAIN
+sh familienwoelkchen-install.sh --vorpruefung --domain DEINE-DOMAIN --ipv6 nein
 ```
 
-Sie nennt jede fehlende Voraussetzung mit genauer Abhilfe.
+Gib mit `--ipv6 ja` oder `--ipv6 nein` an, ob der Server IPv6 nutzen soll. Ohne diese
+Angabe bricht die Vorprüfung auf einem Server mit IPv6-Adresse ab, weil sie nicht
+weiß, welche DNS-Einträge sie verlangen soll. Mit `ja` prüft sie zusätzlich die
+AAAA-Einträge, `v6check.DEINE-DOMAIN` und den PTR-Eintrag der IPv6. Die Vorprüfung
+nennt jede fehlende Voraussetzung mit genauer Abhilfe.
 
 **3. Installation.**
 
@@ -167,6 +191,41 @@ Terminal** zu öffnen, dich dort neu per SSH anzumelden und
 du nach der Umstellung noch hineinkommst. Bestätigst du nicht innerhalb von
 9 Minuten (einstellbar 2 bis 30), nimmt der Server die Umstellung von selbst zurück,
 auch wenn die Verbindung abgebrochen ist.
+
+Die Installation entfernt außerdem den QEMU-Gastagenten (`qemu-guest-agent`) und
+schaltet cloud-init ab, damit der Serveranbieter nicht über die Virtualisierung in den
+Server eingreifen kann (siehe „Schutz gegen Zugriffe beim Serveranbieter“). Die
+Funktion „Root-Passwort zurücksetzen“ in der Konsole des Anbieters wirkt danach nicht
+mehr.
+
+**4. DNS-Einträge für Mail.** Öffne nach der Installation die Mailverwaltung
+(`mail.DEINE-DOMAIN`). Sie zeigt für jede Maildomain die nötigen Einträge (MX, SPF,
+DKIM, DMARC) und prüft, ob sie stimmen. Trage sie bei deinem DNS-Anbieter ein.
+
+**Neuinstallation auf derselben Domain.** Installierst du FamilienWölkchen auf einem
+frischen Server neu und stellst keine Sicherung mit Mail wieder her, erzeugt der Server
+für jede Maildomain einen **neuen DKIM-Schlüssel**. Ersetze dann beim DNS-Anbieter den
+TXT-Eintrag `fw1._domainkey.DOMAIN` jeder Maildomain durch den neuen Wert aus der
+Mailverwaltung. Solange dort noch der alte Schlüssel steht, scheitert die
+DKIM-Prüfung bei den Empfängern, und deine Mails landen im Spam oder werden
+abgelehnt. Die Mailverwaltung zeigt das als falschen DKIM-Eintrag an. Hat der neue
+Server eine andere IP-Adresse, passe auch A-, AAAA- und PTR-Einträge an.
+
+### Startseite und „Sonstiges“
+
+Unter `DEINE-DOMAIN` steht eine schlichte Startseite mit Links zu allen Bereichen und
+oben rechts zum Quelltext auf GitHub. „Sonstiges“ führt zu kleinen Spielen und
+Werkzeugen, die ganz im Browser laufen: AudioTeppich (ein endloser Klangteppich aus
+Podcast-Gemurmel), EinhornBall (Partyspiel für bis zu zehn Spieler), 1x1-Trainer,
+Erdkundig (Bundesländer, Hauptstädte und Länder) und Zählerstände (Strom, Wasser und
+Gas). Was man dort eingibt, bleibt auf dem eigenen Gerät.
+
+AudioTeppich lädt Podcast-Feeds und -Folgen über einen kleinen Abrufdienst auf deinem
+Server, weil viele Podcast-Server Webseiten den direkten Abruf verbieten. Dieser
+Abrufdienst antwortet nur Geräten, die über das eigene VPN verbunden sind (nicht im
+Tor-Modus); aus dem übrigen Internet ist er gesperrt, damit dein Server nicht zum
+offenen Download-Relais wird. Er speichert nichts und erreicht keine Adressen im
+eigenen Netz.
 
 ### Die drei Verwaltungsbereiche
 
@@ -340,8 +399,35 @@ selbst auf.
 
 **Selbsttest.** Unter „Selbsttest“ oder mit `sudo familienwoelkchen selbsttest`
 prüft der Server Zeit, Namensauflösung, DNS-Einträge, Zertifikate, Firewall, SSH,
-Dienste, Speicherplatz und Datenschutzeinstellungen. Was er von innen nicht messen
-kann, nennt er „nicht prüfbar“.
+Dienste, Speicherplatz, Datenschutzeinstellungen und ob Gastagent und cloud-init
+abgeschaltet sind. Was er von innen nicht messen kann, nennt er „nicht prüfbar“.
+
+**Integritätsprüfung.** Jeden Morgen um 05:40 Uhr und nach jedem Start sucht der
+Server nach Anzeichen eines Einbruchs (Indicators of Compromise):
+
+- veränderte Programmdateien von Debian-Paketen (Abgleich mit den Prüfsummen von dpkg)
+  und von FamilienWölkchen selbst (Abgleich mit dem signierten Manifest),
+- Programme mit Root-Rechten (SUID/SGID), die zu keinem Paket gehören,
+- weitere Konten mit Root-Rechten, Einträge in `/etc/ld.so.preload`,
+- laufende Programme aus `/tmp`, `/var/tmp`, `/dev/shm` oder gelöschten Dateien,
+- nachgeladene fremde Kernelmodule und den QEMU-Gastagenten,
+- Änderungen an SSH-Schlüsseln und sudo-Regeln, an Diensten und Zeitplänen
+  (systemd, cron), an Konten und an offenen Netzwerkports.
+
+Jeder Fund wird zu einem Sicherheitsereignis im Adminbereich; Sicherheitsereignisse
+kommen immer auch per Mail und lassen sich nicht abschalten. Änderungen meldet der
+Server genau einmal und übernimmt sie dann als neuen Stand; eigene Updates und
+Debian-Updates gelten nicht als Änderung. Hast du selbst etwas geändert (etwa einen
+SSH-Schlüssel hinzugefügt), markiere das Ereignis als behoben. Alle Einzelheiten zeigt:
+
+```bash
+sudo familienwoelkchen integritaet
+```
+
+Außerdem meldet der Server jeden **Neustart, den er nicht selbst ausgelöst hat**
+(etwa durch den Anbieter oder nach einem Absturz). Die Prüfung erkennt bekannte
+Spuren, ist aber kein Virenscanner: Wer Root-Rechte erlangt, kann sie grundsätzlich
+täuschen. Ein unauffälliges Ergebnis ist deshalb ein gutes Zeichen, kein Beweis.
 
 **Updates.** Jeden Tag um 04:00 Uhr (einstellbar) prüft der Server, ob es eine neue,
 vom Herausgeber signierte Freigabe gibt. Eine neue Freigabe installiert er erst nach
@@ -375,8 +461,17 @@ und Listen für Domains prüft diese Version nicht; „unbekannt“ heißt, dass
 Liste nicht geantwortet hat, und ist keine Entwarnung.
 
 **Benachrichtigungen.** Wichtige Ereignisse schickt der Server höchstens einmal am Tag
-per Mail an das Sammelpostfach. Solange es den Mailserver noch nicht gibt, erscheinen
-sie nur im Adminbereich. Hinweise ohne Sicherheitsbezug lassen sich abschalten.
+per Mail an das Sammelpostfach und zeigt sie im Adminbereich. Hinweise ohne
+Sicherheitsbezug lassen sich abschalten.
+
+**Volle Postfächer.** Ist ein Postfach mehr als zur Hälfte belegt, bekommt es einmal im
+Monat eine Warnmail, ab 90 Prozent täglich (jeweils ab 8 Uhr). Sie nennt Belegung,
+Zahl der gespeicherten Mails und die Obergrenze, erklärt, was bei vollem Postfach
+passiert (der Server nimmt keine neuen Mails mehr an, die Absender bekommen nach
+einigen Tagen eine Fehlermeldung zurück) und wie man Platz schafft. Auch ein schon volles Postfach bekommt die Warnung; nur
+diese eine Mail darf die Obergrenze überschreiten. Das Sammelpostfach ist
+ausgenommen; ist ein Postfach zu mehr als 90 Prozent belegt, meldet das außerdem der
+Adminbereich.
 
 **Sicherung.** Unter „Sicherung“ erzeugst du einmal einen Sicherungsschlüssel. Den
 privaten Teil zeigt der Server nur ein einziges Mal; bewahre ihn getrennt vom Server
@@ -441,25 +536,6 @@ langsamer, manche Seiten sperren Tor, und er ersetzt nicht den Tor Browser. Im
 Adminbereich kannst du den Tor-Modus auf der Übersicht für alle Geräte abwählen
 (Tor wird dann gestoppt) und wieder wählen.
 
-**Mailprogramm einrichten.** Thunderbird
-richtet ein Postfach normalerweise selbst ein: „Konto hinzufügen“, Name, Adresse und
-Passwort eingeben, fertig. Bei weiteren Domains (nicht der Hauptdomain) klappt das
-nur, wenn du den in der Mailverwaltung genannten DNS-Eintrag `autoconfig.DEINE-
-WEITERE-DOMAIN` angelegt hast. Findet Thunderbird nichts, wähle „Manuell einrichten“
-und trage ein (`DEINE-DOMAIN` ist die Hauptdomain, auch für Adressen weiterer Domains):
-
-| | Posteingang | Postausgang |
-|---|---|---|
-| Protokoll | IMAP | SMTP |
-| Server | `mail.DEINE-DOMAIN` | `mail.DEINE-DOMAIN` |
-| Port | 993 | 465 |
-| Verbindungssicherheit | SSL/TLS | SSL/TLS |
-| Authentifizierung | Passwort, normal | Passwort, normal |
-| Benutzername | die vollständige Mailadresse | die vollständige Mailadresse |
-
-Dieselben Werte gelten für andere Mailprogramme. STARTTLS, Port 143 und POP3 gibt es
-bewusst nicht. Die Mailverwaltung zeigt die Werte für jedes Postfach noch einmal an.
-
 **Fehlersuche.** Der Server speichert keine Protokolle mit Besucherdaten. Zur
 Fehlersuche kannst du als Root die Ausgabe eines Dienstes live mitlesen; gespeichert
 wird dabei nichts, der Adminbereich zeigt den laufenden Abgriff an, und nach
@@ -470,6 +546,95 @@ sudo familienwoelkchen diagnose caddy
 ```
 
 Statt `caddy` geht auch `unbound`, `chrony`, `ssh`, `familienwoelkchen` oder `system`.
+
+### Schutz gegen Zugriffe beim Serveranbieter (für sehr Vorsichtige)
+
+Ein gemieteter virtueller Server läuft auf der Hardware des Anbieters. Wer dort
+Zugriff hat, sei es der Anbieter selbst, ein Angreifer bei ihm oder eine Behörde mit
+richterlichem Beschluss, kann grundsätzlich Festplatte und Arbeitsspeicher lesen.
+Vollständig verhindern lässt sich das auf fremder Hardware nicht. FamilienWölkchen
+erschwert es aber und macht Eingriffe sichtbarer:
+
+- Der **QEMU-Gastagent** wird entfernt und gesperrt. Über ihn könnte der Anbieter im
+  laufenden Server Befehle ausführen, Dateien lesen und Passwörter setzen.
+- **cloud-init** wird nach der Installation abgeschaltet. Es würde sonst bei jedem
+  Start Einstellungen und SSH-Schlüssel aus der Metadatenquelle des Anbieters
+  übernehmen. Wieder einschalten (etwa bei einem Umzug): `sudo rm
+  /etc/cloud/cloud-init.disabled`.
+- Ein **Neustart, den FamilienWölkchen nicht selbst ausgelöst hat**, wird gemeldet, und
+  die **Integritätsprüfung** läuft nach jedem Start.
+
+Weitere Maßnahmen, die du selbst ergreifen kannst, von einfach bis aufwendig:
+
+1. **Konto beim Anbieter absichern:** Anmeldung mit zweitem Faktor, keine
+   API-Tokens, keine weiteren Projektmitglieder. Die kostenpflichtigen
+   Backups und Snapshots des Anbieters abgeschaltet lassen: Sie sind unverschlüsselte
+   Kopien der ganzen Festplatte. FamilienWölkchen sichert verschlüsselt selbst.
+2. **Festplatte verschlüsseln (LUKS):** siehe unten.
+3. **Eigene Hardware statt virtueller Maschine:** Ein dedizierter Server (bei Hetzner
+   ein „Root Server“) hat keinen Hypervisor, der den Arbeitsspeicher mitliest; zusammen
+   mit LUKS ist das der stärkste Schutz bei einem Mietserver. Manche Anbieter bieten
+   außerdem „Confidential Computing“ (AMD SEV-SNP, Intel TDX) an, bei dem auch der
+   Hypervisor den Arbeitsspeicher nicht lesen kann. FamilienWölkchen ist darauf nicht
+   eigens geprüft, braucht aber nichts Besonderes.
+
+**Hilft eine selbst verschlüsselte Debian-Installation?** Ja, aber nur gegen einen Teil
+der Gefahren. Mit LUKS liegen alle Daten verschlüsselt auf der Festplatte. Das schützt,
+solange der Server **ausgeschaltet** ist: gegen das Rettungssystem des Anbieters,
+Snapshots und Backups beim Anbieter, ausgemusterte Datenträger und die Beschlagnahme
+eines ausgeschalteten Servers. Es schützt **nicht** gegen jemanden, der den laufenden
+Server über den Hypervisor beobachtet: Der Schlüssel liegt dann im Arbeitsspeicher.
+Auch der Startbereich (`/boot`) bleibt unverschlüsselt und könnte so verändert werden,
+dass er beim nächsten Entsperren die Passphrase mitschneidet.
+
+Der Preis: Nach **jedem** Neustart wartet der Server, bis du ihn per SSH entsperrst.
+FamilienWölkchen startet nach Kernel-Updates nachts von selbst neu; danach sind alle
+Dienste offline, bis du die Passphrase eingibst. Mails anderer Server bleiben in dieser
+Zeit bei den Absendern liegen und kommen später an.
+
+**Anleitung für Hetzner Cloud** (vor der Installation von FamilienWölkchen):
+
+1. Einen Server mit Debian 13 anlegen und in der Cloud Console unter „ISO-Images“
+   das Debian-13-Installationsabbild (netinst, amd64) einhängen. Fehlt es in der
+   Liste, stellt der Hetzner-Support auf Anfrage ein eigenes ISO bereit. Den Server
+   neu starten und die „Konsole“ in der Cloud Console öffnen.
+2. Den Debian-Installer durchlaufen. Netzwerk: IPv4 kommt per DHCP. Für IPv6 die
+   Adresse aus dem Reiter „Networking“ mit `/64` und Gateway `fe80::1` von Hand
+   eintragen. Partitionierung: „Geführt – gesamte Platte mit verschlüsseltem LVM“,
+   eine lange, zufällige Passphrase im Passwortmanager speichern. Software: nur
+   „SSH-Server“ und „Standard-Systemwerkzeuge“.
+3. Das ISO aushängen, neu starten und die Passphrase einmal in der Konsole eingeben.
+4. Entsperren per SSH einrichten, als root:
+
+   ```bash
+   apt-get install -y dropbear-initramfs
+   ```
+
+   Deinen öffentlichen SSH-Schlüssel nach `/etc/dropbear/initramfs/authorized_keys`
+   schreiben, in `/etc/dropbear/initramfs/dropbear.conf` die Zeile
+   `DROPBEAR_OPTIONS="-p 2222 -s -j -k"` und in `/etc/initramfs-tools/initramfs.conf`
+   die Zeile `IP=dhcp` setzen, dann:
+
+   ```bash
+   update-initramfs -u
+   ```
+
+5. Neu starten und von deinem Rechner aus entsperren (es erscheint die Frage nach der
+   Passphrase):
+
+   ```bash
+   ssh -p 2222 root@SERVER cryptroot-unlock
+   ```
+
+   Notiere beim ersten Mal den Fingerprint, den SSH für Port 2222 anzeigt. Meldet SSH
+   später einen anderen Fingerprint, gib die Passphrase **nicht** ein: Dann wurde der
+   Startbereich ausgetauscht.
+6. Danach FamilienWölkchen wie in Teil 2 beschrieben installieren. Der Port 2222 ist
+   nur vor dem Entsperren offen; FamilienWölkchens Firewall betrifft ihn nicht.
+
+Erhältst du eine Meldung über einen unerwarteten Neustart, ohne dass der Anbieter
+Wartungsarbeiten angekündigt hat, prüfe vor dem Entsperren den Fingerprint besonders
+sorgfältig und sieh dir danach die Ergebnisse der Integritätsprüfung an.
 
 ### Vertrauen in den Herausgeber
 
