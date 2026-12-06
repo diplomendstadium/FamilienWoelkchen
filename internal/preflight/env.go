@@ -25,6 +25,10 @@ var NTSServers = []string{"ptbtime1.ptb.de", "ptbtime2.ptb.de", "nts.netnod.se",
 // NTS-Zeit vor der Installation.
 const maxClockOffset = 1.0
 
+// MaxClockOffset macht die Grenze für Aufrufer außerhalb der Vorprüfung
+// sichtbar (Updates prüfen die Uhr, bevor sie Dienste anhalten).
+const MaxClockOffset = maxClockOffset
+
 // Umgebung liefert Resolver und Zeitmessung für die Prüfungen. Vor der
 // Installation ist das die temporäre Prüfumgebung, danach der installierte
 // unbound und chrony.

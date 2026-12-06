@@ -32,6 +32,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/manifest"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/platte"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/releaseverify"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sshsig"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
@@ -75,6 +76,9 @@ type Updater struct {
 	// BetriebErsetzen schließt den Betriebsspeicher, ersetzt ihn durch die
 	// Datei und öffnet ihn neu (der Aufrufer hält die Verbindung).
 	BetriebErsetzen func(quelle string) error
+	// Uhr liefert die Abweichung der mit NTS synchronisierten Systemuhr
+	// (preflight.InstalledClock); nil überspringt die Prüfung (Tests).
+	Uhr func(ctx context.Context) (float64, error)
 	// SchrittBasis ist der Index des ersten Installationsschritts im Job.
 	SchrittBasis int
 	// NetzBestaetigen lässt eine Firewall-/SSH-Änderung zu; der Installer
@@ -143,6 +147,16 @@ func (u *Updater) Installieren(ctx context.Context, jobID int64, ziel version.Ve
 		defer u.Res.Freigeben(context.Background(), id)
 	}
 
+	// --- Systemuhr -------------------------------------------------------
+	// Die Vorprüfung des Installers verlangt eine mit NTS synchronisierte
+	// Uhr. Kurz nach einem Neustart fehlt sie noch einige Minuten; ohne diese
+	// Prüfung scheiterten neue und alte Freigabe nach angehaltenen Diensten
+	// und die Rücknahme bliebe unvollständig.
+	if !u.uhrAbwarten(ctx, fp) {
+		a.Zustand, a.Grund = "zurueckgestellt", "zeit"
+		return a, nil
+	}
+
 	// --- Wartungscheckpoint ---------------------------------------------
 	fp.Schritt(u.SchrittBasis)
 	cp := filepath.Join(CheckpointDir, strconv.FormatInt(jobID, 10))
@@ -193,6 +207,36 @@ func (u *Updater) Installieren(ctx context.Context, jobID int64, ziel version.Ve
 	}
 	a.Zustand = "installiert"
 	return a, nil
+}
+
+// UhrWartezeit und UhrTakt: so lange wartet ein Update auf die erste
+// NTS-Synchronisierung nach einem Start, bevor es sich zurückstellt.
+var (
+	UhrWartezeit = 10 * time.Minute
+	UhrTakt      = 10 * time.Second
+)
+
+// uhrAbwarten meldet, ob die Systemuhr synchronisiert ist, und wartet dafür
+// höchstens UhrWartezeit.
+func (u *Updater) uhrAbwarten(ctx context.Context, fp Schritte) bool {
+	if u.Uhr == nil {
+		return true
+	}
+	ende := time.Now().Add(UhrWartezeit)
+	for {
+		if off, err := u.Uhr(ctx); err == nil && off <= preflight.MaxClockOffset {
+			return true
+		}
+		if !time.Now().Before(ende) {
+			return false
+		}
+		fp.Herzschlag()
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(UhrTakt):
+		}
+	}
 }
 
 // checkpoint sichert Zustand, Konfiguration und Datenbanken.

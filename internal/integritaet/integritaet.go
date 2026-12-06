@@ -278,21 +278,46 @@ var suidWurzeln = []string{"/usr", "/etc", "/opt", "/srv", "/var", "/root", "/ho
 
 var suidAusnahmen = []string{"/var/lib/familienwoelkchen-postfach", "/var/lib/mysql", "/var/cache", "/var/log", "/srv/nextcloud"}
 
+// hostSicht liefert den Pfad, unter dem die Dateisystemsicht des Systems
+// (PID 1) erreichbar ist, wenn die Prüfung in einem eigenen
+// Mount-Namensraum läuft. Der Jobausführer hat PrivateTmp=yes; ohne diesen
+// Umweg sähe die Suche nur ein leeres privates /tmp und /var/tmp.
+var hostSicht = func() string {
+	eigen, err1 := os.Readlink("/proc/self/ns/mnt")
+	system, err2 := os.Readlink("/proc/1/ns/mnt")
+	if err1 != nil || err2 != nil || eigen == system {
+		return ""
+	}
+	if _, err := os.Stat("/proc/1/root/"); err != nil {
+		return ""
+	}
+	return "/proc/1/root"
+}
+
 func (p *Pruefer) suidPruefen(ctx context.Context, paket map[string]bool, e *Ergebnis) {
+	basis, echt := p.Wurzel, p.Wurzel == ""
+	if echt {
+		basis = hostSicht()
+	}
+	in := func(s string) string { return filepath.Join(basis, s) }
 	var wurzelDev uint64
-	if st, err := os.Stat(p.pfad("/")); err == nil {
+	if st, err := os.Stat(in("/")); err == nil {
 		wurzelDev = uint64(st.Sys().(*syscall.Stat_t).Dev)
 	}
 	n := 0
 	for _, w := range suidWurzeln {
-		filepath.WalkDir(p.pfad(w), func(pf string, d fs.DirEntry, err error) error {
+		var wDev uint64
+		if st, err := os.Stat(in(w)); err == nil {
+			wDev = uint64(st.Sys().(*syscall.Stat_t).Dev)
+		}
+		filepath.WalkDir(in(w), func(pf string, d fs.DirEntry, err error) error {
 			if err != nil || ctx.Err() != nil {
 				if d != nil && d.IsDir() {
 					return fs.SkipDir
 				}
 				return nil
 			}
-			rel := "/" + strings.TrimPrefix(strings.TrimPrefix(pf, p.Wurzel), "/")
+			rel := "/" + strings.TrimPrefix(strings.TrimPrefix(pf, basis), "/")
 			if d.IsDir() {
 				for _, a := range suidAusnahmen {
 					if rel == a {
@@ -301,10 +326,13 @@ func (p *Pruefer) suidPruefen(ctx context.Context, paket map[string]bool, e *Erg
 				}
 				// Andere Dateisysteme unterhalb der Suchwurzeln (Datenvolumes)
 				// überspringen; die Suchwurzeln selbst (etwa /tmp oder /dev/shm
-				// als tmpfs) werden immer durchsucht.
-				if rel != w && p.Wurzel == "" {
-					if st, err := os.Lstat(pf); err == nil && uint64(st.Sys().(*syscall.Stat_t).Dev) != wurzelDev && !istSuchwurzelDev(st, w) {
-						return fs.SkipDir
+				// als tmpfs) werden mit ihren Unterverzeichnissen durchsucht.
+				if rel != w && echt {
+					if st, err := os.Lstat(pf); err == nil {
+						dev := uint64(st.Sys().(*syscall.Stat_t).Dev)
+						if dev != wurzelDev && dev != wDev {
+							return fs.SkipDir
+						}
 					}
 				}
 				return nil
@@ -325,13 +353,6 @@ func (p *Pruefer) suidPruefen(ctx context.Context, paket map[string]bool, e *Erg
 			return nil
 		})
 	}
-}
-
-// istSuchwurzelDev: Unterverzeichnisse einer Suchwurzel auf eigenem
-// Dateisystem (etwa /tmp als tmpfs) gehören zu diesem Dateisystem.
-func istSuchwurzelDev(st os.FileInfo, w string) bool {
-	ws, err := os.Stat(w)
-	return err == nil && ws.Sys().(*syscall.Stat_t).Dev == st.Sys().(*syscall.Stat_t).Dev
 }
 
 // --- Feste Regeln ----------------------------------------------------------

@@ -2478,7 +2478,7 @@ sobald sie bei einer Prüfung nicht mehr auftritt:
 |---|---|
 | `INTEGRITAET_PAKETDATEI` | `dpkg --verify` meldet eine veränderte Datei eines Debian-Pakets; veränderte Konfigurationsdateien (`conffiles`) zählen nicht |
 | `INTEGRITAET_FREIGABE` | Manifest-Signatur, eine Datei der installierten Freigabe, der Programmlink oder eine entpackte Programmdatei weicht vom signierten Stand ab |
-| `INTEGRITAET_SUID` | SUID-/SGID-Datei, die keinem Paket gehört (gesucht unter `/usr`, `/etc`, `/opt`, `/srv`, `/var`, `/root`, `/home`, `/tmp`, `/dev/shm`, `/boot`, ohne Nutzerdatenbereiche und ohne fremde Dateisysteme) |
+| `INTEGRITAET_SUID` | SUID-/SGID-Datei, die keinem Paket gehört (gesucht unter `/usr`, `/etc`, `/opt`, `/srv`, `/var`, `/root`, `/home`, `/tmp`, `/dev/shm`, `/boot`, ohne Nutzerdatenbereiche und ohne fremde Dateisysteme; durchsucht wird die Dateisystemsicht des Systems, nicht das private `/tmp` des Jobausführers) |
 | `INTEGRITAET_UID0` | weiteres Konto mit UID 0 neben root |
 | `INTEGRITAET_PRELOAD` | `/etc/ld.so.preload` ist vorhanden und nicht leer |
 | `INTEGRITAET_PROZESS` | Prozess, dessen Programm in `/tmp`, `/var/tmp`, `/dev/shm`, `/run/user` oder nur im Arbeitsspeicher (`memfd`) liegt |
@@ -2738,6 +2738,11 @@ danach installieren und migrieren. Fehlt eine neue Freigabe, läuft die installi
 Version unverändert weiter und der letzte Prüfzeitpunkt wird angezeigt. Scheitert
 eine verfügbare Freigabe an einer Prüfung, wird sie mit genauem sicherem Fehlercode
 und Hilfe abgelehnt.
+
+Vor dem Wartungscheckpoint prüft ein U1-Update, dass die Systemuhr über NTS
+synchronisiert ist, weil die Vorprüfung des Installers das verlangt. Kurz nach einem
+Neustart wartet es darauf höchstens zehn Minuten; bleibt die Uhr unsynchronisiert,
+wird das Update ohne angehaltene Dienste mit dem Grund `zeit` zurückgestellt.
 
 Jede Installation und jedes U1-Update entfernt am Ende erneut den QEMU-Gastagenten,
 hält cloud-init abgeschaltet (Abschnitt 9.4) und schreibt die Ausgangslage der

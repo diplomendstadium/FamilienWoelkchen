@@ -16,6 +16,7 @@ var UpdateGrund = map[string]string{
 	"offen": "Rücknahme nicht vollständig möglich", "quelle": "Paket aus nicht erlaubter Quelle", "entfernung": "Paketentfernung nötig",
 	"hauptversion": "Hauptversion außerhalb des Komponentenrahmens", "apt": "Paketverwaltung meldet einen Fehler",
 	"dienst": "Dienst nach dem Update nicht funktionsfähig", "signatur": "Paketquelle nicht authentisch",
+	"zeit": "Systemuhr noch nicht über NTS synchronisiert (etwa kurz nach einem Neustart)",
 }
 
 var katalogUpdates = map[string]Def{

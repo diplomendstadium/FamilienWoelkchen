@@ -30,6 +30,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/manifest"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/platte"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/releaseverify"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sshsig"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
@@ -242,7 +243,7 @@ func wartungAusfuehren(ctx context.Context, l *laufzeit, j job.Job, sofort bool,
 		default:
 			l.js.Checkpoint(ctx, j.ID, "u1-installation", false)
 			up := &aktualisierung.Updater{DB: l.db, Verifier: releaseverify.New(), Dir: u1.KandidatenDir, Res: res,
-				BetriebErsetzen: l.ersetzen, SchrittBasis: job.WSCheckpoint, NetzBestaetigen: j.Art == "update-netz"}
+				BetriebErsetzen: l.ersetzen, Uhr: preflight.InstalledClock, SchrittBasis: job.WSCheckpoint, NetzBestaetigen: j.Art == "update-netz"}
 			a, err := up.Installieren(ctx, j.ID, termin.Version, fp)
 			l.js.Checkpoint(ctx, j.ID, "nach-u1", true)
 			if err != nil {

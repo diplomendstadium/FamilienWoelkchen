@@ -12,6 +12,11 @@ docs/s1/labor/vm.sh start s1-netz 1024 2240 8 198.51.100.2 198.51.100.3
 docs/v1.1/labor/abnahme.sh ~/.cache/fw-labor/v11/freigabe-v1.1 ~/.cache/fw-labor/v11/freigabe-v1.2-test
 ```
 
+Warnmails gehen erst ab 08:00 Uhr (Europe/Berlin) hinaus (SPEC.md 15.2). Läuft die
+Abnahme früher, prüft sie, dass trotz fälliger Warnung keine hinausgeht, und meldet die
+Warnmails als offen; ab 08:00 Uhr prüft
+`NUR_WARNMAILS=1 docs/v1.1/labor/abnahme.sh …` auf derselben Ziel-VM nur noch sie.
+
 `v1.2` ist hier nur die Versionsnummer eines Labor-Testbuilds desselben Programmstands,
 um den Updatepfad zu prüfen; sie verbraucht keine Produktversion (SPEC.md 5.7).
 
@@ -26,7 +31,7 @@ um den Updatepfad zu prüfen; sie verbraucht keine Produktversion (SPEC.md 5.7).
 | Selbsttest (16.2) | Prüfung „Kein Zugriff des Hosters“ in Ordnung, Podcast-Dienst läuft |
 | Unerwarteter Neustart (16.5) | vorher keine Meldung, nach `systemctl reboot` `SYSTEM_NEUSTART_UNERWARTET` |
 | Update (18.2) | über einen lokalen Freigabeserver auf den Testbuild `v1.2`; danach Integritätsprüfung ohne Befund und Freigabe gleich dem signierten Manifest |
-| Warnmails (15.2) | zwei 10-MB-Postfächer: eines zu etwa 60 Prozent gefüllt erhält per LMTP die Warnmail mit Belegung, Mailzahl, Obergrenze und Erklärung, auch nach erneutem Start des Maildienstes keine zweite; eines über dem Kontingent erhält die Warnung über die Ablage am Kontingent vorbei |
+| Warnmails (15.2) | vor 08:00 Uhr keine Warnmail; ab 08:00 Uhr zwei 10-MB-Postfächer: eines zu etwa 60 Prozent gefüllt erhält per LMTP die Warnmail mit Belegung, Mailzahl, Obergrenze und Erklärung, auch nach erneutem Start des Maildienstes keine zweite; eines über dem Kontingent erhält die Warnung über die Ablage am Kontingent vorbei |
 
 Der geplante Neustart nach Updates (kein Alarm) ist mit einem Unit-Test
 (`cmd/familienwoelkchen/integritaet_test.go`) geprüft, weil ein echtes Kernel-Update
@@ -35,4 +40,4 @@ im Labor nicht planbar ist.
 | Datei | Zweck |
 |---|---|
 | `abnahme.sh` | gesamte v1.1-Abnahme in einem Lauf |
-| `abnahme-ergebnis.txt` | Ausgabe des abschließenden Laufs |
+| `abnahme-ergebnis.txt` | Ausgabe des abschließenden Laufs mit Nachlauf ab 08:00 Uhr |
