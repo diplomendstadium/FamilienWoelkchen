@@ -61,8 +61,8 @@ Vollbackup als verschlüsselter Stream mit Schreibsperren und gestreamte
 Wiederherstellung (17.2, 17.5), geprüfte Freigabebefehle für v1.0 mit anschließender Abnahme auf
 frischer VM ([docs/s9/release-v1.0.md](docs/s9/release-v1.0.md), 26); 24-Stunden-
 Referenzlast und Nachweis der 2-GB-Auswahl (20.2) auf dem Testserver bestanden,
-Messwerte im Stufenbericht [docs/s9/stufenbericht.md](docs/s9/stufenbericht.md). v1.0 erscheint,
-sobald der Herausgeber sie signiert hat; die Abnahme folgt direkt danach (26.3).
+Messwerte im Stufenbericht [docs/s9/stufenbericht.md](docs/s9/stufenbericht.md). v1.0 ist am
+6. Dezember 2026 erschienen und auf frischer VM nach README abgenommen (26.3).
 
 ## 0. Kernregeln
 

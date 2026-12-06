@@ -1,9 +1,8 @@
 # Stufenbericht S9 – Gesamtprodukt v1.0
 
-Stand: 6. Dezember 2026. Status: **bestanden; 24-Stunden-Referenzlast und
-verdichteter 2-GB-Lauf auf dem Hetzner-Testserver ohne offenen Befund.** Noch keine
-Freigabe: Der Herausgeber signiert und pusht den Tag, danach veröffentlicht der Agent
-und nimmt auf frischer VM ab ([release-v1.0.md](release-v1.0.md)).
+Stand: 6. Dezember 2026. Status: **bestanden und freigegeben.** v1.0 ist vom
+Herausgeber signiert, auf GitHub veröffentlicht und auf frischer VM nach README
+abgenommen ([release-v1.0.md](release-v1.0.md), Abschnitt „Abnahme und Freigabe“).
 
 ## Erreichter Umfang
 
@@ -206,7 +205,7 @@ vollem Speicher (Selbsttest 55 OK, 3 Hinweise, 0 Probleme).
 | T22 | S1 bis S3; Browserprüfung der Oberflächen durch den Herausgeber (S9, ohne Befund) |
 | T25 | frische Installation nach README direkt nach der Veröffentlichung (Abnahme v1.0, V-S9-7) |
 | T26 | RAM je Abwahl S0/S6/S7; Referenzlast und 2-GB-Auswahl S9 |
-| T27, T28, T30 | S0/S3, Releaseweg S9; Signatur, Draft und Veröffentlichung durch den Herausgeber |
+| T27, T28, T30 | S0/S3, Releaseweg S9; Signatur durch den Herausgeber, Draft, Rückprüfung und Veröffentlichung durch den Agenten (v1.0) |
 
 ## Bewusst offen
 
@@ -240,6 +239,36 @@ vollem Speicher (Selbsttest 55 OK, 3 Hinweise, 0 Probleme).
 
 - **Browserprüfung (5. Dezember 2026, erledigt):** Die drei Verwaltungsbereiche,
   Nextcloud und Etherpad auf dem Testserver sind ohne Befund.
-- **Offen:** Signieren der beiden Dateien und des Tags, Push des Tags
-  ([release-v1.0.md](release-v1.0.md), Teil B); danach Veröffentlichung und Abnahme
-  auf dem frisch aufgesetzten Testserver durch den Agenten (Teil C und D).
+- **Freigabe (6. Dezember 2026):** Der Herausgeber hat `release.json` und das
+  Startskript signiert und den Tag `v1.0` auf `6215bb6` signiert und gepusht. Der
+  Agent hat beide Signaturen, `tools/release verify` über alle Dateien und
+  `git tag -v` geprüft, den Release als Draft mit den 14 Dateien angelegt, mit
+  `verify-published --include-draft` zurückgeprüft, als „Latest“ veröffentlicht und
+  erneut geprüft.
+- **Abnahme auf frischer VM (T25, SPEC.md 26.3):** Hetzner-Testserver per Rebuild
+  mit Debian 13.8, v1.0 nach README Teil 2 von GitHub: Fingerprint und
+  Bootstrap-Signatur geprüft, Vorprüfung (verlangt auf einem Server mit IPv6 die
+  ausdrückliche Angabe `--ipv6`), Installation in 314 s mit SSH-Bestätigung aus
+  zweiter Verbindung. Geprüft von außen über öffentliches DNS und echte Zertifikate:
+
+  | Nr. | Punkt | Ergebnis |
+  |---|---|---|
+  | 1 | Version | v1.0, Build-Art `release`, Vertrauensanker `SHA256:mzHq…` |
+  | 2 | Selbsttest | 55 in Ordnung, 3 Hinweise (AppArmor-Profile folgen, IPv6-Port-25 nur Anzeige, ein Resolver der Weiterleitung kurz nicht erreichbar), 0 Probleme |
+  | 3 | admin, mail, vpn | Erstwechsel (zu kurzes Passwort abgelehnt), TOTP (falscher Code abgelehnt), zehn Wiederherstellungscodes, neue Anmeldung mit Passwort und Code |
+  | 4 | Nextcloud | hausmeister mit TOTP-Einrichtung bei Erstanmeldung, Datei hoch- und bytegleich heruntergeladen; Kontopasswort allein für WebDAV abgelehnt (401) |
+  | 5 | Etherpad | Pad angelegt, Text geschrieben, Export lesbar |
+  | 6 | VPN | Gerät über die VPN-Verwaltung (Schlüssel vom Server, QR-Code), Tunnel aus eigenem Netznamensraum: Seite geladen, Ausgang über den Server, gesperrte Namen mit NXDOMAIN bzw. `0.0.0.0` |
+  | 7 | Mail | Port 25 ausgehend und über die Prüfadresse eingehend nachgewiesen (Mail aus dem Testpostfach; eine Testmail mit fremder `p=reject`-Absenderdomain lehnte der Server richtig per DMARC ab). Neuer DKIM-Schlüssel beim DNS-Anbieter eingetragen, danach Domain aktiv, alle acht Einträge passend. Alias mit Postfach, IMAP 993 und SMTP 465 mit gültigem Zertifikat, Ports 143/587/110 geschlossen. Mail von außen angenommen (dkim, spf, dmarc pass) und per IMAP abgerufen; Mail nach außen beim Empfänger mit `dkim=pass` (2048 Bit, Selektor fw1), `spf=pass`, `dmarc=pass` über TLS 1.3 |
+  | 8 | Sicherung | Empfängerschlüssel erzeugt, Vollbackup heruntergeladen, `restore --archiv - --pruefen` über stdin bestanden (alle sechs Komponenten) |
+  | 9 | Updateprüfung | `familienwoelkchen update` fragt GitHub ab: keine neuere Freigabe als v1.0 |
+
+  Der Lückenabgleich meldet die drei bekannten Etherpad-Abhängigkeiten
+  (@azure/msal-node, basic-ftp, image-size); sie werden nicht geladen bzw. sind nicht
+  erreichbar ([etherpad-npm-luecken.md](../s8/etherpad-npm-luecken.md)).
+- **Ergebnis:** Alle neun Punkte bestanden; v1.0 ist abgenommen.
+- **Für v1.1 vorgemerkt:** README Teil 2, Schritt 2 nennt `--ipv6 ja|nein` bei der
+  Vorprüfung noch nicht; die Vorprüfung erklärt die fehlende Angabe selbst. Nach
+  einer Neuinstallation auf derselben Domain muss der DKIM-Eintrag erneuert werden
+  (neuer Schlüssel); Selbsttest und Domainseite sagen das, README Teil 2 könnte es
+  beim Thema Neuinstallation ausdrücklich nennen.
