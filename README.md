@@ -233,7 +233,8 @@ FamilienWölkchen hat drei getrennte Verwaltungsbereiche: `admin.DEINE-DOMAIN`
 (Server, Updates, Sicherung), `mail.DEINE-DOMAIN` (E-Mail) und `vpn.DEINE-DOMAIN`
 (VPN-Geräte). Jeder Bereich hat den Benutzernamen `hausmeister`, aber ein eigenes
 Passwort und einen eigenen zweiten Faktor. Wer einen Bereich öffnen kann, kommt
-damit nicht in die anderen.
+damit nicht in die anderen. Die Anmeldeseite fragt nur das Passwort ab; der Name
+steht fest. Passwortmanager speichern den Eintrag trotzdem unter `hausmeister`.
 
 **Initialpasswörter.** Die Installation zeigt die drei Initialpasswörter genau einmal
 im Terminal an und wartet, bis du `notiert` eintippst; danach löscht sie den
@@ -245,7 +246,7 @@ sicher. Ohne diese Angabe bricht die Installation ab, bevor sie etwas ändert.
 
 **Erste Anmeldung in jedem Bereich:**
 
-1. Mit `hausmeister` und dem Initialpasswort anmelden.
+1. Mit dem Initialpasswort anmelden.
 2. Ein neues Passwort mit mindestens 20 Zeichen festlegen (Leerzeichen, Umlaute und
    Sonderzeichen sind erlaubt; es gibt keine Regeln für Zeichenarten).
 3. Den zweiten Faktor einrichten: Den angezeigten QR-Code mit einer
@@ -277,8 +278,11 @@ die Webseite gibt es dafür bewusst nicht.
 Nextcloud läuft unter `cloud.DEINE-DOMAIN`. Die Installation zeigt das Startpasswort
 für das Konto **hausmeister** zusammen mit den Verwaltungspasswörtern einmal an. Bei
 der ersten Anmeldung richtest du den zweiten Faktor (TOTP) ein und bekommst
-Wiederherstellungscodes. Das Startpasswort darfst du weiter nutzen; ein Wechsel in
-den persönlichen Einstellungen von Nextcloud wird empfohlen.
+Wiederherstellungscodes. Das Startpasswort darfst du weiter nutzen; ein Wechsel wird
+empfohlen: In Nextcloud oben rechts auf das Profilbild, dann „Persönliche
+Einstellungen“ → „Sicherheit“ → „Passwort“. Dort wechselt jedes Familienkonto auch
+sein eigenes Passwort; vergessene Passwörter von Familienkonten setzt hausmeister
+unter „Konten“ neu.
 
 - **Familienkonten:** hausmeister legt sie in Nextcloud unter „Konten“ an, setzt
   Passwörter und Speicherkontingente. Einen Nextcloud-Administrator gibt es bewusst

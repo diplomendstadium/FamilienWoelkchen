@@ -236,7 +236,12 @@ func (s *Server) anmelden(w http.ResponseWriter, r *http.Request) {
 		s.zeigeAnmeldung(w, http.StatusForbidden, "", "Das Formular ist abgelaufen. Bitte erneut anmelden.")
 		return
 	}
+	// Der Benutzername ist immer hausmeister; das Formular zeigt ihn nicht an
+	// und schickt ihn nur für Passwortmanager mit. Fehlt er, gilt hausmeister.
 	benutzer := strings.ToLower(strings.TrimSpace(f["benutzer"]))
+	if benutzer == "" {
+		benutzer = Benutzer
+	}
 	if len(benutzer) > 64 {
 		benutzer = ""
 	}
@@ -262,7 +267,7 @@ func (s *Server) anmelden(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil || !ok || cred == nil || benutzer != Benutzer {
 		s.lim.Result(d.Klasse, Benutzer, false)
-		s.zeigeAnmeldung(w, http.StatusUnauthorized, benutzer, "Benutzername oder Passwort ist falsch.")
+		s.zeigeAnmeldung(w, http.StatusUnauthorized, benutzer, "Das Passwort ist falsch.")
 		return
 	}
 	st := StufeFaktor

@@ -1,8 +1,7 @@
 {{define "inhalt"}}<h1>Anmelden</h1>
 <form method="post" action="/anmelden" class="karte">
 <input type="hidden" name="csrf" value="{{.Daten.CSRF}}">
-<label for="benutzer">Benutzername</label>
-<input type="text" id="benutzer" name="benutzer" value="{{.Daten.Benutzer}}" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="64">
+<input type="text" name="benutzer" value="hausmeister" autocomplete="username" hidden>
 <label for="passwort">Passwort</label>
 <input type="password" id="passwort" name="passwort" autocomplete="current-password" required maxlength="1024">
 <button type="submit">Weiter</button>

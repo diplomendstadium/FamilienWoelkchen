@@ -249,10 +249,17 @@ func TestErsteinrichtung(t *testing.T) {
 	if w := c.post("/anmelden", "benutzer", "hausmeister", "passwort", "falsch-falsch-falsch-falsch"); w.Code != http.StatusUnauthorized {
 		t.Fatal("falsches Passwort:", w.Code)
 	}
-	// Unbekannter Benutzer: dieselbe Meldung.
+	// Unbekannter Benutzer (etwa ein alter Eintrag im Passwortmanager): abgewiesen.
 	w := c.post("/anmelden", "benutzer", "admin", "passwort", initialPW)
-	if w.Code != http.StatusUnauthorized || !strings.Contains(w.Body.String(), "Benutzername oder Passwort ist falsch") {
+	if w.Code != http.StatusUnauthorized || !strings.Contains(w.Body.String(), "Das Passwort ist falsch") {
 		t.Fatal("unbekannter Benutzer:", w.Code)
+	}
+	// Das Formular zeigt kein Namensfeld; ohne Namen gilt hausmeister.
+	if g := c.do("GET", "/anmelden", nil).Body.String(); strings.Contains(g, "Benutzername") || !strings.Contains(g, `name="benutzer" value="hausmeister" autocomplete="username" hidden`) {
+		t.Fatal("Anmeldeformular zeigt den Benutzernamen")
+	}
+	if w := c.post("/anmelden", "passwort", "falsch-falsch-falsch-falsch"); w.Code != http.StatusUnauthorized {
+		t.Fatal("ohne Namen, falsches Passwort:", w.Code)
 	}
 	wantRedirect(t, c.post("/anmelden", "benutzer", "Hausmeister ", "passwort", initialPW), "/einrichtung/passwort")
 	// Vor dem Erstwechsel ist nichts anderes erreichbar (SPEC.md 7.1).
