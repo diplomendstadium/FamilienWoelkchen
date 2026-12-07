@@ -843,8 +843,13 @@ func (s *Server) vpnAnleitungen(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) skript(name string) http.HandlerFunc {
+	return s.skriptFuer("vpn", name)
+}
+
+// skriptFuer liefert ein eingebettetes Skript nur auf der Oberfläche dienst.
+func (s *Server) skriptFuer(dienst, name string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if s.cfg.Dienst != "vpn" {
+		if s.cfg.Dienst != dienst {
 			http.NotFound(w, r)
 			return
 		}

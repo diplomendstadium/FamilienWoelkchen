@@ -58,6 +58,9 @@ type seite struct {
 	Refresh int
 	// Skript bindet die Skripte der VPN-Oberfläche ein (eigene CSP).
 	Skript bool
+	// UpdateSkript bindet die Anzeige laufender Updates ein (eigene CSP);
+	// Refresh gilt dann nur ohne Skript.
+	UpdateSkript bool
 }
 
 func (s *Server) render(w http.ResponseWriter, status int, name, titel string, ss *Sitzung, fehler string, daten any) {

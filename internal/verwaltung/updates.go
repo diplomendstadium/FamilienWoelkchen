@@ -95,10 +95,14 @@ type updatesDaten struct {
 	LaeuftSchritt  string
 	LaeuftProzent  int
 	OhneRueckm     string
-	LueckeAktiv    bool
-	LueckeStand    string
-	LueckeKlasse   string
-	Luecken        []luecke
+	// Unterbrechung sagt, ob und wann die Verwaltung während des Laufs
+	// nicht antwortet (SPEC.md 18.4).
+	Unterbrechung string
+	Neustart      bool
+	LueckeAktiv   bool
+	LueckeStand   string
+	LueckeKlasse  string
+	Luecken       []luecke
 }
 
 func datum(u int64) string {
@@ -205,12 +209,16 @@ func (s *Server) updatesDaten(ctx context.Context) (updatesDaten, int) {
 			if letzter.Herzschlag > 0 && now.Sub(time.Unix(letzter.Herzschlag, 0)) > job.OhneRueckmeldung {
 				d.OhneRueckm = dauerText(now.Unix() - letzter.Herzschlag)
 			}
+			d.Unterbrechung = unterbrechung(letzter.Schritt)
 			refresh = 5
 		} else {
 			var e struct {
-				U1 struct{ Zustand, Version, Grund string }
+				U1       struct{ Zustand, Version, Grund string }
+				Neustart bool
 			}
 			json.Unmarshal([]byte(letzter.Ergebnis), &e)
+			// Hinweis auf den Neustart nur kurz nach dem Lauf.
+			d.Neustart = e.Neustart && letzter.Beendet > 0 && now.Sub(time.Unix(letzter.Beendet, 0)) < 10*time.Minute
 			d.LetzterLauf = datum(letzter.Erstellt) + ": " + job.ZustandText[letzter.Zustand]
 			if t := u1Text[e.U1.Zustand]; t != "" {
 				d.LetzterLauf += "; FamilienWölkchen: " + t
@@ -264,13 +272,50 @@ func (s *Server) updatesDaten(ctx context.Context) (updatesDaten, int) {
 	return d, refresh
 }
 
+// unterbrechung beschreibt die erwartete Pause der Verwaltung je Schritt.
+func unterbrechung(schritt int) string {
+	switch {
+	case schritt < job.WSCheckpoint:
+		return "Ab dem Wartungscheckpoint hält der Server die Verwaltung bis zur Prüfung des Ergebnisses an. Diese Seite wartet dann und zeigt den Stand, sobald er wieder antwortet."
+	case schritt <= job.WSPruefen:
+		return "Die Verwaltung ist bis zur Prüfung des Ergebnisses angehalten. Diese Seite wartet und zeigt den Stand, sobald der Server wieder antwortet."
+	}
+	return "Nach Debian-Updates startet der Server womöglich eine Minute nach dem Abschluss einmal neu."
+}
+
 func (s *Server) updatesSeite(w http.ResponseWriter, r *http.Request) {
 	ss, ok := s.adminVoll(w, r)
 	if !ok {
 		return
 	}
 	d, refresh := s.updatesDaten(r.Context())
-	s.renderRefresh(w, http.StatusOK, "updates", "Updates", ss, "", d, refresh)
+	w.Header().Set("Content-Security-Policy", cspSkript)
+	s.renderSeite(w, http.StatusOK, "updates", seite{Titel: "Updates", Daten: d, Refresh: refresh, UpdateSkript: d.Laeuft != nil}, ss)
+}
+
+// updatesStand liefert den Stand eines laufenden Updates für updates.js.
+// Ohne gültige Anmeldung antwortet sie mit 401 statt einer Weiterleitung:
+// Nach einem Neustart der Verwaltung sind die Sitzungen beendet.
+func (s *Server) updatesStand(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.Dienst != "admin" {
+		http.NotFound(w, r)
+		return
+	}
+	if ss, _ := s.sitzung(r); ss == nil || ss.Stufe != StufeVoll {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	d, _ := s.updatesDaten(r.Context())
+	if d.BrokerFehler {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+	out := map[string]any{"laeuft": d.Laeuft != nil}
+	if d.Laeuft != nil {
+		out["schritt"], out["prozent"], out["ohne_rueckmeldung"], out["unterbrechung"] = d.LaeuftSchritt, d.LaeuftProzent, d.OhneRueckm, d.Unterbrechung
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(out)
 }
 
 // adminSensibel verlangt zusätzlich eine höchstens fünf Minuten alte Bestätigung.

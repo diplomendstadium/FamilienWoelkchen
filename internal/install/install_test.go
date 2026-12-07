@@ -150,6 +150,12 @@ func TestTemplates(t *testing.T) {
 			t.Errorf("Caddyfile ohne %q", want)
 		}
 	}
+	// Wartungsseite (SPEC.md 18.4): nur bei angehaltener Verwaltung, für
+	// alle drei Verwaltungsdomains, aus dem tmpfs des Jobausführers.
+	if strings.Count(s, "handle_errors 502 503 504 {") != 3 || strings.Count(s, "root /run/familienwoelkchen-wartung\n") != 3 ||
+		strings.Count(s, "status 503") != 3 {
+		t.Errorf("Wartungsseite nicht für alle Verwaltungsdomains:\n%s", s)
+	}
 	if strings.Count(s, "'unsafe-inline'") != 2 || strings.Count(s, "'unsafe-eval'") != 1 {
 		t.Error("lockere CSP außerhalb der Werkzeuge")
 	}

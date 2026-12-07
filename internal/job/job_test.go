@@ -3,7 +3,9 @@ package job
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -112,5 +114,48 @@ func TestAbbruchUndVerwaist(t *testing.T) {
 	}
 	if v, _ := s.Verwaist(ctx); len(v) != 0 {
 		t.Fatal("bleibt verwaist")
+	}
+}
+
+// Die Wartungsseite nennt Schritt, Schrittzahl, Beginn und letzte Aktivität,
+// aber keine Version und keine Details (SPEC.md 18.4).
+func TestWartungsseite(t *testing.T) {
+	// 13:12:00 UTC = 14:12:00 Uhr in Berlin (Winterzeit).
+	j := Job{Art: "wartung", Schritt: WSCheckpoint, Gestartet: 1796649120, Herzschlag: 1796649245,
+		Ergebnis: `{"U1":{"Version":"v9.9"}}`, Fehlercode: "GEHEIM"}
+	b, err := Wartungsseite(j, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(b)
+	for _, soll := range []string{`<meta http-equiv="refresh" content="10">`, "<strong>Schritt 3 von 7:</strong> Wartungscheckpoint",
+		"Begonnen um 14:12:00 Uhr, letzte Aktivität um 14:14:05 Uhr.", "sudo familienwoelkchen update"} {
+		if !strings.Contains(s, soll) {
+			t.Errorf("ohne %q:\n%s", soll, s)
+		}
+	}
+	if strings.Contains(s, "v9.9") || strings.Contains(s, "GEHEIM") || strings.Contains(s, "<script") || strings.Contains(s, "style") {
+		t.Errorf("zu viel auf der Wartungsseite:\n%s", s)
+	}
+	b, _ = Wartungsseite(j, true)
+	if !strings.Contains(string(b), "startet gleich einmal neu") || strings.Contains(string(b), "Schritt 3") {
+		t.Errorf("Neustart:\n%s", b)
+	}
+
+	alt := WartungsseiteDir
+	t.Cleanup(func() { WartungsseiteDir = alt })
+	WartungsseiteDir = filepath.Join(t.TempDir(), "w")
+	if err := WartungsseiteSchreiben(j, false); err != nil {
+		t.Fatal(err)
+	}
+	fi, err := os.Stat(WartungsseiteDatei())
+	if err != nil || fi.Mode().Perm() != 0o644 {
+		t.Fatalf("%v %v", fi, err)
+	}
+	if err := WartungsseiteEntfernen(); err != nil || WartungsseiteEntfernen() != nil {
+		t.Fatal("Entfernen")
+	}
+	if _, err := os.Stat(WartungsseiteDatei()); !os.IsNotExist(err) {
+		t.Fatal("Seite noch da")
 	}
 }

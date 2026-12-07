@@ -130,6 +130,27 @@ https://{{.Host}} {
 	reverse_proxy unix//run/familienwoelkchen-web/{{.Dienst}}.sock {
 		header_up X-FW-Client-IP {remote_host}
 	}
+	# Angehaltene Verwaltung während eines Updates (SPEC.md 18.4): die vom
+	# Jobausführer geschriebene Wartungsseite, sonst ein kurzer Hinweis.
+	handle_errors 502 503 504 {
+		header Cache-Control "no-store"
+		header Retry-After "10"
+		import statisch_kopf
+		@fw_wartung file {
+			root {{$.WartungDir}}
+			try_files /index.html
+		}
+		handle @fw_wartung {
+			root * {{$.WartungDir}}
+			rewrite * /index.html
+			file_server {
+				status 503
+			}
+		}
+		handle {
+			respond "Die Verwaltung ist gerade nicht erreichbar. Bitte in einer Minute neu laden." 503
+		}
+	}
 }
 {{end}}
 # Nextcloud (SPEC.md 10.2 bis 10.4) über PHP-FPM unter fw-nextcloud. Die

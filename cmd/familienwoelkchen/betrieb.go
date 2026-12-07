@@ -145,6 +145,8 @@ func jobsCmd(stderr io.Writer) int {
 		l.ev.RecordParam(ctx, "JOB_UNTERBROCHEN", "system", j.Art)
 	}
 	vollVerwaist(ctx, l)
+	// Eine Wartungsseite ohne laufenden Job stammt von einem Abbruch.
+	job.WartungsseiteEntfernen()
 	zeitplan(ctx, l, time.Now())
 	sicherungZeitplan(ctx, l, time.Now())
 	neustart := false
@@ -180,6 +182,32 @@ type jobFortschritt struct {
 func (f *jobFortschritt) Schritt(i int) { f.js.Fortschritt(f.ctx, f.id, i, i*1000/f.n) }
 func (f *jobFortschritt) Herzschlag()   { f.js.Herzschlag(f.ctx, f.id) }
 func (f *jobFortschritt) Abbruch() bool { return f.js.AbbruchGewuenscht(f.ctx, f.id) }
+
+// wartungsseiteFuehren hält die Wartungsseite für Caddy während eines
+// Wartungsjobs aktuell (alle fünf Sekunden, SPEC.md 18.4). Die Rückgabe
+// beendet das Schreiben und wartet darauf.
+func wartungsseiteFuehren(l *laufzeit, id int64) func() {
+	stop, fertig := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(fertig)
+		t := time.NewTicker(5 * time.Second)
+		defer t.Stop()
+		for {
+			if j, err := l.js.Holen(context.Background(), id); err == nil {
+				job.WartungsseiteSchreiben(j, false)
+			}
+			select {
+			case <-stop:
+				return
+			case <-t.C:
+			}
+		}
+	}()
+	return func() {
+		close(stop)
+		<-fertig
+	}
+}
 
 // ausfuehren führt einen Auftrag aus und meldet, ob danach ein Neustart nötig ist.
 func ausfuehren(ctx context.Context, l *laufzeit, j job.Job) bool {
@@ -227,9 +255,18 @@ func ausfuehren(ctx context.Context, l *laufzeit, j job.Job) bool {
 	case "selbsttest":
 		abschluss(selbsttestAusfuehren(jctx, l, j))
 	case "wartung", "update-sofort", "update-netz":
+		seiteStoppen := wartungsseiteFuehren(l, j.ID)
 		z, c, e := wartungAusfuehren(jctx, l, j, j.Art != "wartung", beat)
+		seiteStoppen()
 		abschluss(z, c, e)
-		return z == job.Succeeded && strings.Contains(e, `"neustart":true`)
+		neustart := z == job.Succeeded && strings.Contains(e, `"neustart":true`)
+		if neustart {
+			// Hinweis für die Verwaltungsdomains bis zum Neustart.
+			job.WartungsseiteSchreiben(j, true)
+		} else {
+			job.WartungsseiteEntfernen()
+		}
+		return neustart
 	case "lueckenabgleich":
 		abschluss(lueckenabgleichAusfuehren(jctx, l, j))
 	case "reputation":

@@ -1,11 +1,14 @@
 package verwaltung
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
 )
 
 func updatesStatus(lueckeZustand string) map[string]any {
@@ -73,5 +76,72 @@ func TestUpdatesSeite(t *testing.T) {
 	}
 	if !gestartet {
 		t.Fatal("update-sofort nicht gestartet", u.br.ops)
+	}
+}
+
+// Laufendes Update (SPEC.md 18.4): Die Seite aktualisiert sich per Skript
+// und lädt sich nur ohne Skript neu; /updates/stand liefert den Stand als
+// JSON und ohne Anmeldung 401 statt einer Weiterleitung.
+func TestUpdatesLaufendeAnzeige(t *testing.T) {
+	u := neueUmgebung(t, "admin")
+	c := u.client()
+	c.einrichten(neuPW)
+	st := updatesStatus("keine")
+	jetzt := u.uhr.now().Unix()
+	st["job_wartung"] = map[string]any{"id": 7, "art": "wartung", "zustand": job.Running, "schritt": job.WSCheckpoint,
+		"fortschritt": 285, "erstellt": jetzt - 60, "herzschlag": jetzt}
+	u.br.daten = map[string]any{"status.updates": st}
+
+	w := c.do("GET", "/updates", nil)
+	b := w.Body.String()
+	if csp := w.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "script-src 'self'") || !strings.Contains(csp, "connect-src 'self'") || strings.Contains(csp, "unsafe") {
+		t.Errorf("CSP: %s", csp)
+	}
+	for _, want := range []string{`<script src="/updates.js" defer></script>`, `<noscript><meta http-equiv="refresh" content="5"></noscript>`,
+		`id="update-schritt">Schritt 3 von 7: Wartungscheckpoint`, "bis zur Prüfung des Ergebnisses angehalten", "sudo familienwoelkchen update"} {
+		if !strings.Contains(b, want) {
+			t.Errorf("Seite ohne %q", want)
+		}
+	}
+	if strings.Contains(strings.ReplaceAll(b, `<noscript><meta http-equiv="refresh" content="5"></noscript>`, ""), `http-equiv="refresh"`) {
+		t.Error("Neuladen auch mit Skript")
+	}
+	js := c.do("GET", "/updates.js", nil)
+	if js.Code != http.StatusOK || !strings.Contains(js.Header().Get("Content-Type"), "javascript") || !strings.Contains(js.Body.String(), "/updates/stand") {
+		t.Fatalf("updates.js: %d", js.Code)
+	}
+
+	w = c.do("GET", "/updates/stand", nil)
+	var stand struct {
+		Laeuft        bool   `json:"laeuft"`
+		Schritt       string `json:"schritt"`
+		Prozent       int    `json:"prozent"`
+		Unterbrechung string `json:"unterbrechung"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &stand); err != nil || w.Code != 200 || !stand.Laeuft || stand.Prozent != 28 ||
+		stand.Schritt != "Schritt 3 von 7: Wartungscheckpoint" || stand.Unterbrechung == "" {
+		t.Fatalf("Stand %d %+v %v", w.Code, stand, err)
+	}
+	if strings.Contains(w.Body.String(), "v0.") {
+		t.Error("Stand nennt Versionen")
+	}
+	// Ohne Anmeldung (etwa nach dem Neustart der Verwaltung): 401.
+	if w := u.client().do("GET", "/updates/stand", nil); w.Code != http.StatusUnauthorized || w.Header().Get("Location") != "" {
+		t.Errorf("ohne Anmeldung: %d", w.Code)
+	}
+	// Fertig mit Neustart: Ergebnis und Hinweis, kein Skript, kein Neuladen.
+	st["job_wartung"] = map[string]any{"id": 7, "art": "wartung", "zustand": job.Succeeded, "erstellt": jetzt - 60, "beendet": jetzt,
+		"ergebnis": `{"U1":{"Zustand":"installiert","Version":"v0.3"},"Neustart":true}`}
+	b = c.do("GET", "/updates", nil).Body.String()
+	if !strings.Contains(b, "startet eine Minute nach dem Lauf einmal neu") || strings.Contains(b, "updates.js") || strings.Contains(b, "refresh") {
+		t.Errorf("nach dem Lauf:\n%s", b)
+	}
+	if json.Unmarshal(c.do("GET", "/updates/stand", nil).Body.Bytes(), &stand) != nil || stand.Laeuft {
+		t.Error("Stand nach dem Lauf")
+	}
+	// Auf anderen Oberflächen gibt es weder Skript noch Stand.
+	m := neueUmgebung(t, "mail").client()
+	if m.do("GET", "/updates.js", nil).Code != http.StatusNotFound {
+		t.Error("updates.js auf der Mailoberfläche")
 	}
 }

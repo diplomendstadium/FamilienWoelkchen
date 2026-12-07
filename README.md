@@ -450,6 +450,13 @@ meldet der Server das als Problem. Sofort installieren kannst du im Adminbereich
 sudo familienwoelkchen update
 ```
 
+Während eines Updates hält der Server die Verwaltung zeitweise an und startet danach
+womöglich einmal neu. Die Seite „Updates“ wartet darauf und zeigt den Stand weiter;
+die Verwaltungsadressen zeigen solange eine schlichte Wartungsseite. Weil die
+Verwaltung dabei neu startet, ist danach eine neue Anmeldung nötig. Wer jeden Schritt
+genau verfolgen möchte, startet das Update im Terminal; beim Neustart endet dann
+auch die SSH-Verbindung.
+
 **Lückenabgleich.** Der Server fragt täglich bei der öffentlichen
 Schwachstellendatenbank osv.dev nach, ob seine FamilienWölkchen-Bestandteile bekannte
 Sicherheitslücken haben. Dabei erfährt osv.dev, welche Versionen auf deinem Server

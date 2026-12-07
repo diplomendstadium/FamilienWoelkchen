@@ -11,13 +11,17 @@
 {{if .Termin}}<p><span class="zustand warn">{{.Termin}}</span></p>{{end}}
 {{if .Fehlgeschlagen}}<p class="meldung warnung">Die Installation von {{.Fehlgeschlagen}} ist fehlgeschlagen und wurde zurückgenommen. Sie wird nicht automatisch wiederholt; eine höhere Freigabe oder „Jetzt installieren“ versucht es erneut.</p>{{end}}
 {{else}}<p><span class="zustand gut">Keine neuere Freigabe gefunden.</span></p>{{end}}
-{{if .Laeuft}}<div role="status"><p><strong>Update läuft</strong> – {{.LaeuftSchritt}}</p>
-<svg class="balken" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect class="spur" width="100" height="4"/><rect class="wert" width="{{.LaeuftProzent}}" height="4"/></svg>
-<p class="leise">{{.LaeuftProzent}} % · Die Seite lädt sich alle fünf Sekunden neu.</p>
-{{if .OhneRueckm}}<p class="meldung warnung">Seit {{.OhneRueckm}} keine Rückmeldung vom Ausführungsdienst.</p>{{end}}</div>
+{{if .Laeuft}}<div role="status" id="update-stand"><p><strong>Update läuft</strong> – <span id="update-schritt">{{.LaeuftSchritt}}</span></p>
+<svg class="balken" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect class="spur" width="100" height="4"/><rect class="wert" id="update-balken" width="{{.LaeuftProzent}}" height="4"/></svg>
+<p class="leise"><span id="update-prozent">{{.LaeuftProzent}}</span> % · <span id="update-neuladen">Die Seite lädt sich alle fünf Sekunden neu.</span></p>
+<p class="meldung warnung" id="update-ohne"{{if not .OhneRueckm}} hidden{{end}}>Seit {{.OhneRueckm}} keine Rückmeldung vom Ausführungsdienst.</p>
+<p class="meldung" id="update-pause" hidden></p>
+<p class="leise" id="update-unterbrechung">{{.Unterbrechung}}</p></div>
+<p class="leise">Wer jeden Schritt genau verfolgen möchte, startet Updates im Terminal mit <code>sudo familienwoelkchen update</code>. Startet der Server danach neu, endet auch eine SSH-Verbindung.</p>
 {{else}}<form method="post" action="/updates/sofort"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit">Jetzt prüfen und installieren</button></form>
-<p class="leise">Installiert die höchste gültige Freigabe ohne Wartezeit, danach die Debian-Updates. Verlangt eine frische Bestätigung mit Passwort und Code.</p>{{end}}
+<p class="leise">Installiert die höchste gültige Freigabe ohne Wartezeit, danach die Debian-Updates. Verlangt eine frische Bestätigung mit Passwort und Code. Während des Updates hält der Server die Verwaltung zeitweise an und startet danach womöglich neu; diese Seite wartet darauf. Wer jeden Schritt genau verfolgen möchte, startet Updates im Terminal mit <code>sudo familienwoelkchen update</code>.</p>{{end}}
 {{if .LetzterLauf}}<p><span class="zustand {{.LetzterKlasse}}">Letzter Lauf {{.LetzterLauf}}</span></p>{{end}}
+{{if .Neustart}}<p class="meldung warnung">Der Server startet eine Minute nach dem Lauf einmal neu, damit die Updates wirksam werden. Die Verwaltung ist dann ein bis zwei Minuten nicht erreichbar, und eine neue Anmeldung ist nötig.</p>{{end}}
 </div>
 
 <div class="karte">

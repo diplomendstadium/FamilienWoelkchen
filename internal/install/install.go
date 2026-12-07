@@ -31,6 +31,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/componentframe"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/integritaet"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/labor"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lokalrpc"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
@@ -1210,6 +1211,7 @@ func (in *installer) caddyfile(hsts bool) ([]byte, error) {
 	}
 	data["WerkzeugePfad"], data["ProxyDatei"], data["ServiceWorker"] = sonstiges.Pfad, sonstiges.ProxyDatei, sonstiges.ServiceWorker
 	data["VPNNetze"], data["ProxySocket"] = netze, PodcastSocket
+	data["WartungDir"] = job.WartungsseiteDir
 	if c := labor.Active(); c != nil {
 		data["ACMEDir"] = c.ACMEVerzeichnis
 		data["ACMERoot"] = "/etc/caddy/familienwoelkchen-labor-acme-ca.pem"

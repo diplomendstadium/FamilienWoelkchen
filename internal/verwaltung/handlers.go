@@ -46,6 +46,8 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /benachrichtigungen", s.benachrichtigungenSeite)
 	m.HandleFunc("POST /benachrichtigungen", s.benachrichtigungenSetzen)
 	m.HandleFunc("GET /updates", s.updatesSeite)
+	m.HandleFunc("GET /updates/stand", s.updatesStand)
+	m.HandleFunc("GET /updates.js", s.skriptFuer("admin", "updates.js"))
 	m.HandleFunc("POST /updates/sofort", s.updatesSofort)
 	m.HandleFunc("POST /updates/verzoegerung", s.updatesVerzoegerung)
 	m.HandleFunc("POST /updates/uhrzeit", s.updatesUhrzeit)
