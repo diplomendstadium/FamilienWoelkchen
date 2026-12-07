@@ -14,6 +14,7 @@ package dnsfilter
 // beantwortet er bis zur nächsten Meldung keine Anfrage aus dem Tunnel.
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -28,7 +29,6 @@ import (
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lokalrpc"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson"
-	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 )
 
 // AnbieterTimeout begrenzt eine Auflösung über den Anbieter.
@@ -146,11 +146,43 @@ func (d *Dienst) anbieterSetzen(st AnbieterStand) error {
 		return err
 	}
 	// Erst speichern, dann wirken: Nach einem Neustart gilt dieselbe Liste.
-	if _, err := sysx.WriteFileAtomic(d.anbieterDatei(), b, 0o600, os.Getuid(), os.Getgid()); err != nil {
+	if err := dateiErsetzen(d.anbieterDatei(), b); err != nil {
 		return err
 	}
 	d.anb.Store(z)
 	return nil
+}
+
+// dateiErsetzen schreibt eine Datei des Filters atomar (temporäre Datei,
+// fsync, rename) und lässt sie unverändert, wenn der Inhalt gleich ist. Kein
+// chown: Der Systemaufruffilter des Dienstes (~@privileged) beendet den
+// Prozess bei fchown; die Datei gehört ohnehin dem Dienstkonto.
+func dateiErsetzen(pfad string, b []byte) (err error) {
+	if alt, e := os.ReadFile(pfad); e == nil && bytes.Equal(alt, b) {
+		return nil
+	}
+	f, err := os.CreateTemp(filepath.Dir(pfad), "."+filepath.Base(pfad)+".neu-*")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	defer func() {
+		if err != nil {
+			os.Remove(tmp)
+		}
+	}()
+	if _, err = f.Write(b); err == nil {
+		if err = f.Chmod(0o600); err == nil {
+			err = f.Sync()
+		}
+	}
+	if e := f.Close(); err == nil {
+		err = e
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(tmp, pfad)
 }
 
 // anbieterFragen beantwortet eine Anfrage über den DNS-Server des

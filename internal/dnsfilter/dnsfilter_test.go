@@ -781,3 +781,53 @@ func TestAnbieterFragenTCP(t *testing.T) {
 		t.Fatal("ohne Server beantwortet")
 	}
 }
+
+// TestKeinChownImFilter: Der DNS-Filter läuft mit SystemCallFilter=~@privileged;
+// fchown beendet ihn dort mit SIGSYS (Laborbefund v1.3: Absturzschleife bei
+// jeder Anbieter-Meldung). Seine Dateien schreibt er deshalb ohne chown.
+func TestKeinChownImFilter(t *testing.T) {
+	dateien, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range dateien {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, verboten := range []string{"WriteFileAtomic", "Chown(", "Lchown("} {
+			if strings.Contains(string(b), verboten) {
+				t.Errorf("%s verwendet %s; der Systemaufruffilter des Dienstes verbietet chown", f, verboten)
+			}
+		}
+	}
+}
+
+func TestDateiErsetzen(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "a.json")
+	if err := dateiErsetzen(p, []byte("eins")); err != nil {
+		t.Fatal(err)
+	}
+	st1, _ := os.Stat(p)
+	if err := dateiErsetzen(p, []byte("eins")); err != nil {
+		t.Fatal(err)
+	}
+	st2, _ := os.Stat(p)
+	if !os.SameFile(st1, st2) {
+		t.Fatal("unveränderter Inhalt wurde neu geschrieben")
+	}
+	if err := dateiErsetzen(p, []byte("zwei")); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(p)
+	st3, _ := os.Stat(p)
+	if string(b) != "zwei" || st3.Mode().Perm() != 0o600 {
+		t.Fatalf("Inhalt %q, Rechte %v", b, st3.Mode().Perm())
+	}
+	if rest, _ := filepath.Glob(filepath.Join(filepath.Dir(p), ".a.json.neu-*")); len(rest) != 0 {
+		t.Fatalf("temporäre Dateien übrig: %v", rest)
+	}
+}

@@ -1,10 +1,14 @@
 package broker
 
 import (
+	"bufio"
 	"context"
+	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
@@ -128,5 +132,56 @@ func TestDNSCacheLeeren(t *testing.T) {
 	}
 	if strings.Join(geleert, " ") != "familie.test xn--mller-kva.example" {
 		t.Errorf("geleert: %v", geleert)
+	}
+}
+
+// TestUnboundSteuerprotokoll: Der Broker spricht das Steuerprotokoll von
+// unbound über den Unix-Socket (ohne unbound-control) und wertet „ok“ und
+// „error“ aus.
+func TestUnboundSteuerprotokoll(t *testing.T) {
+	dir := t.TempDir()
+	alt := UnboundSocket
+	t.Cleanup(func() { UnboundSocket = alt })
+	UnboundSocket = filepath.Join(dir, "unbound.ctl")
+	l, err := net.Listen("unix", UnboundSocket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	var befehle []string
+	var mu sync.Mutex
+	go func() {
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			zeile, _ := bufio.NewReader(c).ReadString('\n')
+			mu.Lock()
+			befehle = append(befehle, zeile)
+			mu.Unlock()
+			if strings.Contains(zeile, "kaputt.example") {
+				io.WriteString(c, "error: zone kaputt\n")
+			} else {
+				io.WriteString(c, "ok removed 2 rrsets, 1 messages and 0 key entries\n")
+			}
+			c.Close()
+		}
+	}()
+	if err := UnboundLeeren(context.Background(), "familie.example"); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	got := strings.Join(befehle, "")
+	mu.Unlock()
+	if got != "UBCT1 flush_zone familie.example\nUBCT1 flush_negative\n" {
+		t.Fatalf("Befehle: %q", got)
+	}
+	if err := UnboundLeeren(context.Background(), "kaputt.example"); err == nil || !strings.Contains(err.Error(), "zone kaputt") {
+		t.Fatalf("Fehlerantwort nicht erkannt: %v", err)
+	}
+	UnboundSocket = filepath.Join(dir, "fehlt.ctl")
+	if err := UnboundLeeren(context.Background(), "familie.example"); err == nil {
+		t.Fatal("fehlender Socket nicht gemeldet")
 	}
 }

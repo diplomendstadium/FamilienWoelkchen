@@ -69,9 +69,10 @@ var goGrund = []string{
 	"/run/familienwoelkchen/plattenstufe r,",
 }
 
-// vpnProgramme richten die WireGuard-Schnittstelle ein; sie laufen unter dem
-// Profil des VPN-Dienstes weiter (ix), nie unter einem eigenen.
-var vpnProgramme = []string{"/usr/bin/ip", "/usr/sbin/ip", "/usr/bin/wg", "/usr/sbin/nft"}
+// vpnProgramme richten die WireGuard-Schnittstelle ein und trennen
+// Verbindungen (conntrack bei Widerruf, Ablauf und Moduswechsel); sie laufen
+// unter dem Profil des VPN-Dienstes weiter (ix), nie unter einem eigenen.
+var vpnProgramme = []string{"/usr/bin/ip", "/usr/sbin/ip", "/usr/bin/wg", "/usr/sbin/nft", "/usr/sbin/conntrack"}
 
 // AppArmorProfile sind die Profile in fester Reihenfolge.
 var appArmorProfile = []appArmorProfil{
@@ -131,6 +132,7 @@ var appArmorProfile = []appArmorProfil{
 			"/usr/sbin/ip ix,",
 			"/usr/bin/wg ix,",
 			"/usr/sbin/nft ix,",
+			"/usr/sbin/conntrack ix,",
 			"/usr/share/iproute2/** r,",
 			"/etc/iproute2/** r,",
 			"/etc/familienwoelkchen/tor/wahl.json r,",

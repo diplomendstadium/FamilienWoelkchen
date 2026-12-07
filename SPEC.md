@@ -798,7 +798,10 @@ erzeugt keine Statistik mit Domainnamen. `unbound-control` ist nur über den lok
 Unix-Socket `/run/unbound.ctl` erreichbar (Debian-Voreinstellung, Besitzer und Gruppe
 unbound, Rechte 0660), nie über eine Netzadresse. Außer unbound selbst gehört nur der
 Broker der Gruppe unbound an; er verwendet den Socket nur, um für „DNS jetzt prüfen“
-den Cache einer Maildomain zu leeren (Abschnitt 15.1). Fällt unbound aus, gibt es keinen Ausweichweg
+den Cache einer Maildomain zu leeren (Abschnitt 15.1). Dafür spricht er das
+Steuerprotokoll von unbound selbst über den Socket (`flush_zone`, `flush_negative`);
+`unbound-control` startet er nicht, weil es beim Start die Netzschnittstellen über
+Netlink abfragt und die Sandbox des Brokers nur Unix-Sockets erlaubt. Fällt unbound aus, gibt es keinen Ausweichweg
 über den Resolver des Hosters; abhängige Funktionen melden einen Fehler.
 
 Die Systemzeit bezieht chrony ausschließlich über NTS-gesicherte Zeitserver. Standard

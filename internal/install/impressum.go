@@ -54,6 +54,9 @@ func SchreibeImpressum(text string) error {
 	if err := os.MkdirAll(filepath.Dir(ImpressumDatei), 0o755); err != nil {
 		return err
 	}
-	_, err = sysx.WriteFileAtomic(ImpressumDatei, b, 0o644, 0, 0)
+	// Eigene Kennung statt root:root: Der Broker läuft mit der Gruppe
+	// fw-broker und ohne CAP_CHOWN; einen Gruppenwechsel verweigert der
+	// Kernel (Laborbefund v1.3). Caddy liest die Seite über die Rechte 0644.
+	_, err = sysx.WriteFileAtomic(ImpressumDatei, b, 0o644, os.Getuid(), os.Getgid())
 	return err
 }
