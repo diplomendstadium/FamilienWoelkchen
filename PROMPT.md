@@ -44,8 +44,9 @@ Testumgebung gehören nie ins Repository.
 
 Bevor du eine Version oder einen Testbuild baust und prüfst, legst du dem Herausgeber
 einen Zeitplan mit Schritten, Dauern und voraussichtlicher Fertigstellung vor und
-nennst jede an Tageszeit oder Fristen gebundene Wartezeit samt Alternativen; bei
-deutlicher Verschiebung einen angepassten Zeitplan (SPEC.md Abschnitt 22.4).
+nennst jede an Tageszeit oder Fristen gebundene Wartezeit; bei deutlicher
+Verschiebung einen angepassten Zeitplan. Zeitgesteuerte Ereignisse prüfst du über
+Unit-Tests mit eingestellter Uhr, nicht durch Warten im Labor (SPEC.md Abschnitt 22.4).
 
 ## Arbeitsweise je Version
 

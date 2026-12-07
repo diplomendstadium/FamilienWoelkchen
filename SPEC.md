@@ -3234,10 +3234,19 @@ baut und prüft, legt er dem Herausgeber einen Zeitplan vor: die Schritte (Build
 und voraussichtlicher Fertigstellung als Uhrzeit. Ausdrücklich nennt er jede
 Wartezeit, die an eine Tageszeit, ein Datum oder einen Zeitablauf gebunden ist (etwa
 Warnmails erst ab 08:00 Uhr, die Updateprüfung um 04:00 Uhr, Verzögerungs- oder
-Monatsfristen). Für solche Wartezeiten schlägt er Alternativen mit Empfehlung vor,
-etwa die Prüfung über Unit-Tests mit einer eingestellten Uhr, eine Prüfung im
-Testbuild mit verkürzter Frist oder das offene Benennen als nicht im Labor geprüft.
-So kann der Herausgeber eingreifen, bevor sich eine Abnahme um Stunden verlängert.
+Monatsfristen). So kann der Herausgeber eingreifen, bevor sich eine Abnahme um
+Stunden verlängert.
+
+Zeitgesteuerte Ereignisse (Uhrzeitfenster, tägliche und monatliche Läufe,
+Verzögerungen, Fristen, Ablaufzeiten) werden über Unit-Tests mit eingestellter Uhr
+geprüft: Der Code bezieht die Zeit über eine austauschbare Uhr, und die Tests
+setzen sie auf die Grenzfälle (kurz vor und genau zur Uhrzeit, Monats- und
+Jahreswechsel, Sommer- und Winterzeit in Europe/Berlin, Neustart dazwischen). Die
+Laborabnahme wartet nicht auf Uhrzeiten oder Fristen. Sie prüft nur, dass der
+zeitgesteuerte Weg im echten System angeschlossen ist und ohne Warten auf eine
+Uhrzeit nachweisbar wirkt; den zeitlichen Teil verweist sie auf die Unit-Tests. Ein
+Warten im Labor auf eine Tageszeit oder Frist gibt es nur, wenn der Herausgeber es
+nach dem Zeitplan ausdrücklich wünscht.
 
 Verschiebt sich der Zeitplan deutlich (mehr als etwa 30 Minuten) oder kommt eine neue
 Wartezeit hinzu, legt der Agent vor dem Weiterarbeiten einen angepassten Zeitplan
