@@ -79,8 +79,10 @@ virtual_mailbox_maps = {{.Maps}}:postfaecher
 virtual_alias_maps = {{.Maps}}:aliase
 virtual_transport = lmtp:unix:private/dovecot-lmtp
 # Gesperrte Aliase zeigen auf {{.Verworfen}}; nur dieser Empfänger
-# wird verworfen, andere derselben Nachricht werden beliefert.
-transport_maps = inline:{ {{.Verworfen}}=discard: }
+# wird verworfen, andere derselben Nachricht werden beliefert. Das
+# Sammelpostfach erhält seine Mails über den Empfangsvermerk des
+# Maildienstes (SPEC.md 15.2), der sie per LMTP an Dovecot weitergibt.
+transport_maps = inline:{ {{.Verworfen}}=discard:, {{.Sammel}}={{.Vermerk}} }
 
 # Ausgehend: immer verschlüsselt, nie Klartext; DANE und MTA-STS mit
 # Zertifikatsprüfung über die Richtlinie des Maildienstes (SPEC.md 15.5).

@@ -110,6 +110,7 @@ func mailDatenMit(st *State, uid, gid int) map[string]any {
 		"LMTPMaild": mail.LMTPSocket, "MaildKonto": mail.Konto,
 		"Kontingent": mail.KontingentPostfix, "QuotaStatus": mail.QuotaStatusName,
 		"AntwortVoll": mail.AntwortPostfachVoll, "AntwortZuGross": mail.AntwortZuGross,
+		"Sammel": mail.SammelLokalteil + "@" + host, "Vermerk": mail.VermerkTransport,
 	}
 }
 

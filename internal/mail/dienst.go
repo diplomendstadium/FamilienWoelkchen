@@ -163,6 +163,9 @@ func (d *Dienst) aktualisieren(ctx context.Context) error {
 // Tabellen liefert die Postfix-Tabellen über die aktuelle Sicht.
 func (d *Dienst) Tabellen() map[string]Tabelle { return Tabellen(&d.sicht) }
 
+// Sicht liefert die aktuelle Momentaufnahme (nil vor dem ersten Laden).
+func (d *Dienst) Sicht() *Sicht { return d.sicht.Load() }
+
 // Kontingent liefert die Kontingentprüfung beim RCPT über die aktuelle
 // Sicht (SPEC.md 15.2).
 func (d *Dienst) Kontingent(frage func(context.Context, string, int64) (string, error)) *KontingentPruefung {

@@ -1,9 +1,12 @@
 # FamilienWölkchen – Postfix-Dienste (SPEC.md 15). Erzeugt vom Installer.
 # Debians Vorgabe mit Chroot; zusätzlich Submission nur auf 465 mit TLS ab
 # Verbindungsbeginn (RFC 8314, SPEC.md 15.2). Kein 587, kein lokaler
-# Zusteller.
+# Zusteller. Port 25 nimmt keine DSN-Parameter an: Fremde Absender können
+# weder den ursprünglichen Empfänger (ORCPT) des Empfangsvermerks vorgeben
+# noch Zustellbestätigungen anfordern (SPEC.md 15.2).
 # service type  private unpriv  chroot  wakeup  maxproc command + args
 smtp      inet  n       -       y       -       -       smtpd
+  -o smtpd_discard_ehlo_keywords=silent-discard,dsn
 submissions inet n      -       y       -       -       smtpd
   -o syslog_name=postfix/submissions
   -o smtpd_tls_wrappermode=yes

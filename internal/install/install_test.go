@@ -319,6 +319,11 @@ func TestMailVorlagenKontingent(t *testing.T) {
 		{"main.cf", string(main), "reject_unlisted_recipient, $fw_kontingent\n"},
 		{"main.cf", string(main), "fw_kontingent = check_policy_service unix:fw-milter/kontingent.sock\n"},
 		{"master.cf", string(master), "-o smtpd_recipient_restrictions=reject_non_fqdn_recipient,$fw_kontingent\n"},
+		// Empfangsvermerk (SPEC.md 15.2): nur das Sammelpostfach über den
+		// Maildienst, Port 25 ohne DSN-Parameter, Submission unverändert.
+		{"main.cf", string(main), "transport_maps = inline:{ fw-verworfen.invalid=discard:, sammelpostfach@mail.familie.test=lmtp:unix:fw-milter/vermerk.sock }\n"},
+		{"main.cf", string(main), "virtual_transport = lmtp:unix:private/dovecot-lmtp\n"},
+		{"master.cf", string(master), "smtpd\n  -o smtpd_discard_ehlo_keywords=silent-discard,dsn\nsubmissions inet"},
 		{"dovecot.conf", string(dc), "unix_listener fw-quota-status {\n    user = fw-maild"},
 		{"dovecot.conf", string(dc), "quota_status_overquota = \"452 4.2.2 Das Postfach ist voll\""},
 		{"dovecot.conf", string(dc), "quota_status_nouser = DUNNO"},

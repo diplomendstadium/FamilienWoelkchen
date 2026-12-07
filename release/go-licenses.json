@@ -13,6 +13,8 @@
   "github.com/emersion/go-message": "MIT",
   "github.com/emersion/go-milter": "BSD-2-Clause",
   "github.com/emersion/go-msgauth": "MIT",
+  "github.com/emersion/go-sasl": "MIT",
+  "github.com/emersion/go-smtp": "MIT",
   "github.com/google/uuid": "BSD-3-Clause",
   "github.com/miekg/dns": "BSD-3-Clause",
   "github.com/pquerna/otp": "Apache-2.0",

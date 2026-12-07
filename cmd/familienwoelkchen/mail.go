@@ -139,6 +139,20 @@ func mailDienstCmd(stderr io.Writer) int {
 			}
 		}()
 	}
+	// Empfangsvermerk im Sammelpostfach (SPEC.md 15.2): LMTP von Postfix,
+	// weiter an Dovecot.
+	vz := &mail.VermerkZustellung{Sicht: d.Sicht, Dovecot: mail.LMTPSocket, Jetzt: time.Now, Logf: log.Printf}
+	vermerk, err := mail.VermerkLauschen(ctx, mail.VermerkSock, nurPostfix, vz)
+	if err != nil {
+		fmt.Fprintln(stderr, "Empfangsvermerk:", err)
+		return 1
+	}
+	go func() {
+		if err := vermerk(); err != nil && ctx.Err() == nil {
+			log.Printf("Empfangsvermerk: %v", err)
+			stop()
+		}
+	}()
 	// Kontingentprüfung beim RCPT (Policy-Protokoll, SPEC.md 15.2).
 	os.Remove(mail.KontingentSock)
 	kl, err := net.ListenUnix("unix", &net.UnixAddr{Name: mail.KontingentSock, Net: "unix"})
