@@ -52,10 +52,12 @@ const (
 	NftTor6 = "vpn_tor6"
 )
 
-// Modi eines Geräts (SPEC.md 12.1, 14).
+// Modi eines Geräts (SPEC.md 12.1, 12.5, 14).
 const (
 	ModusNormal = "normal"
 	ModusTor    = "tor"
+	// ModusAnbieter: Ausgang über die hinterlegte VPN-Anbieter-Verbindung.
+	ModusAnbieter = "anbieter"
 )
 
 // Netz4 ist das interne IPv4-Netz der Geräte; der Server hat .1. Es liegt

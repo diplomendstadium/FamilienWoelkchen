@@ -26,6 +26,24 @@ type fakeSys struct {
 	getrennt    []netip.Addr
 	log         []string
 	neu         bool
+	// Anbieter-Pfad: Sets, letzter Sollzustand, simulierte Störung.
+	anb4, anb6, anbQuellen []netip.Addr
+	anbSoll                AnbieterSoll
+	anbKaputt              bool
+	anbHandshake           int64
+}
+
+func (f *fakeSys) AnbieterAbgleichen(_ context.Context, soll AnbieterSoll) (AnbieterIst, error) {
+	f.anbSoll = soll
+	f.log = append(f.log, "anbieter")
+	ist := AnbieterIst{Regeln: append([]netip.Addr(nil), soll.Quellen...)}
+	if soll.V != nil && !f.anbKaputt {
+		ist.Link, ist.PeerPub, ist.Peers = true, soll.V.PeerPub, 1
+		ist.Adressen = soll.V.Quellen()
+		ist.Route4, ist.Route6 = true, soll.IPv6
+		ist.Handshake = f.anbHandshake
+	}
+	return ist, nil
 }
 
 func (f *fakeSys) SchnittstelleSichern(context.Context, netip.Prefix) (bool, error) {
@@ -68,11 +86,12 @@ func (f *fakeSys) PeerEntfernen(_ context.Context, pub string) error {
 func (f *fakeSys) SetsSetzen(_ context.Context, s Sets) error {
 	f.v4, f.v6, f.frei4 = s.V4, s.V6, s.Frei4
 	f.tor4, f.tor6 = s.Tor4, s.Tor6
+	f.anb4, f.anb6, f.anbQuellen = s.Anb4, s.Anb6, s.AnbQuellen
 	f.log = append(f.log, "sets")
 	return nil
 }
 func (f *fakeSys) SetsLesen(context.Context) (Sets, error) {
-	return Sets{V4: f.v4, V6: f.v6, Frei4: f.frei4, Tor4: f.tor4, Tor6: f.tor6}, f.lesenFehler
+	return Sets{V4: f.v4, V6: f.v6, Frei4: f.frei4, Tor4: f.tor4, Tor6: f.tor6, Anb4: f.anb4, Anb6: f.anb6}, f.lesenFehler
 }
 func (f *fakeSys) VerbindungenTrennen(_ context.Context, a []netip.Addr) error {
 	f.getrennt = append(f.getrennt, a...)
@@ -433,8 +452,29 @@ func TestSetsText(t *testing.T) {
 		"flush set inet familienwoelkchen vpn_torrent_frei4\nflush set inet familienwoelkchen vpn_torrent_frei6\n" +
 		"flush set inet familienwoelkchen vpn_tor4\nflush set inet familienwoelkchen vpn_tor6\n" +
 		"add element inet familienwoelkchen vpn_peer4 { 10.218.0.2 }\nadd element inet familienwoelkchen vpn_torrent_frei6 { fd00::2 }\n"
-	if s != want {
+	// Vorne steht der atomare Ersatz der Tabelle des Anbieter-Pfads.
+	kopf := "add table inet familienwoelkchen-anbieter\ndelete table inet familienwoelkchen-anbieter\ntable inet familienwoelkchen-anbieter {\n"
+	if !strings.HasPrefix(s, kopf) || !strings.HasSuffix(s, want) {
 		t.Fatalf("%q", s)
+	}
+	a := SetsText(Sets{V4: []netip.Addr{netip.MustParseAddr("10.218.0.3")}, Anb4: []netip.Addr{netip.MustParseAddr("10.218.0.3")},
+		AnbQuellen: []netip.Addr{netip.MustParseAddr("10.66.1.2"), netip.MustParseAddr("fc00::9")}})
+	for _, w := range []string{"set anb4 { type ipv4_addr; elements = { 10.218.0.3 }; }", "set anb6 { type ipv6_addr; }",
+		"set quelle4 { type ipv4_addr; elements = { 10.66.1.2 }; }", "set quelle6 { type ipv6_addr; elements = { fc00::9 }; }",
+		`iifname "wg-fw" ip saddr @anb4 oifname != "wg-fw-anb" reject`, `oifname "wg-fw-anb" meta nfproto ipv4 ip saddr != @quelle4 reject`,
+		`iifname "wg-fw-anb" ct state != { established, related } drop`} {
+		if !strings.Contains(a, w) {
+			t.Fatalf("fehlt %q in\n%s", w, a)
+		}
+	}
+	var k Sets
+	k.V4, k.Anb4 = []netip.Addr{netip.MustParseAddr("10.218.0.3")}, []netip.Addr{netip.MustParseAddr("10.218.0.3")}
+	if k.Klasse(netip.MustParseAddr("10.218.0.3")) != ModusAnbieter {
+		t.Fatal("Klasse anbieter erwartet")
+	}
+	k.V4 = nil
+	if k.Klasse(netip.MustParseAddr("10.218.0.3")) != "" {
+		t.Fatal("nur in anb4: gesperrt erwartet")
 	}
 }
 

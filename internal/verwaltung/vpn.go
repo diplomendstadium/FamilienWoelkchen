@@ -139,9 +139,13 @@ type geraetZeile struct {
 	Letzte, Ablauf                               string
 	Empfangen24, Gesendet24                      string
 	TorrentFrei                                  bool
-	// Tor: Gerät im Tor-Modus (SPEC.md 14).
-	Tor bool
+	// Tor: Gerät im Tor-Modus (SPEC.md 14); Anbieter: Ausgang über den
+	// VPN-Anbieter (SPEC.md 12.5).
+	Tor, Anbieter bool
+	ModusName     string
 }
+
+var modusNamen = map[string]string{vpn.ModusNormal: "normal", vpn.ModusTor: "Tor", vpn.ModusAnbieter: "über VPN-Anbieter"}
 
 type vpnStartDaten struct {
 	Fehler      string
@@ -169,7 +173,8 @@ type dnsKurz struct {
 func (s *Server) geraetZeile(g vpn.GeraetAnsicht) geraetZeile {
 	st := statusText[g.Status]
 	z := geraetZeile{ID: g.ID, Name: g.Name, Status: st[0], Klasse: st[1], Letzte: alterText(s.cfg.Now(), g.Handshake),
-		Empfangen24: bytesText(g.RX24), Gesendet24: bytesText(g.TX24), TorrentFrei: g.TorrentFrei, Tor: g.Modus == vpn.ModusTor}
+		Empfangen24: bytesText(g.RX24), Gesendet24: bytesText(g.TX24), TorrentFrei: g.TorrentFrei, Tor: g.Modus == vpn.ModusTor,
+		Anbieter: g.Modus == vpn.ModusAnbieter, ModusName: modusNamen[g.Modus]}
 	if len(g.Adressen) == 2 {
 		z.Adresse4, z.Adresse6 = g.Adressen[0], g.Adressen[1]
 	}
@@ -184,6 +189,8 @@ func (s *Server) geraetZeile(g vpn.GeraetAnsicht) geraetZeile {
 		z.Status, z.Klasse = "gesperrt: Umstellung nicht abgeschlossen", "schlecht"
 	case g.TorGesperrt:
 		z.Status, z.Klasse = "gesperrt: Tor-Modus abgewählt", "schlecht"
+	case g.AnbieterGesperrt:
+		z.Status, z.Klasse = "gesperrt: Weg über den VPN-Anbieter nicht nachgewiesen", "schlecht"
 	}
 	return z
 }
@@ -248,9 +255,11 @@ type vpnNeuDaten struct {
 	Name, Ablauf, Eigener string
 	Verfahren             string
 	Heute, Spaetestens    string
-	// Modus beim Anlegen (SPEC.md 12.1); Tor nur, wenn im Adminbereich gewählt.
+	// Modus beim Anlegen (SPEC.md 12.1); Tor nur, wenn im Adminbereich
+	// gewählt, anbieter nur mit hinterlegter Verbindung (SPEC.md 12.5).
 	Modus       string
 	TorGewaehlt bool
+	AnbieterDa  bool
 }
 
 func (s *Server) vpnNeuForm(w http.ResponseWriter, r *http.Request) {
@@ -268,6 +277,7 @@ func (s *Server) zeigeNeu(w http.ResponseWriter, ss *Sitzung, d vpnNeuDaten, sta
 	} else {
 		d.Aktive, d.Max, d.Voll = u.Aktive, u.Max, u.Aktive >= u.Max
 		d.TorGewaehlt = u.TorGewaehlt
+		d.AnbieterDa = u.Anbieter != nil
 	}
 	now := s.cfg.Now().In(berlin)
 	d.Heute = now.AddDate(0, 0, 1).Format("2006-01-02")
@@ -296,6 +306,7 @@ type angelegt struct {
 	Dateiname   string            `json:"dateiname"`
 	Platzhalter string            `json:"platzhalter"`
 	TorOffen    bool              `json:"tor_offen"`
+	AnbOffen    bool              `json:"anbieter_offen"`
 }
 
 // vpnFertigDaten zeigt eine fertige Konfiguration ohne JavaScript.
@@ -304,6 +315,7 @@ type vpnFertigDaten struct {
 	Konfig              string
 	MitSchluessel       bool
 	Tor, TorOffen       bool
+	Anbieter, AnbOffen  bool
 	QR                  template.HTML
 	Download            template.URL
 }
@@ -332,7 +344,7 @@ func (s *Server) vpnNeu(w http.ResponseWriter, r *http.Request) {
 	if modus == "" {
 		modus = vpn.ModusNormal
 	}
-	if modus != vpn.ModusNormal && modus != vpn.ModusTor {
+	if modus != vpn.ModusNormal && modus != vpn.ModusTor && modus != vpn.ModusAnbieter {
 		scheitern("Bitte einen Modus wählen.")
 		return
 	}
@@ -368,11 +380,12 @@ func (s *Server) vpnNeu(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if jsonAntwort {
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": a.Geraet.ID, "konfig": a.Konfig, "dateiname": a.Dateiname, "platzhalter": a.Platzhalter, "tor": modus == vpn.ModusTor, "tor_offen": a.TorOffen})
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": a.Geraet.ID, "konfig": a.Konfig, "dateiname": a.Dateiname, "platzhalter": a.Platzhalter,
+			"tor": modus == vpn.ModusTor, "tor_offen": a.TorOffen, "anbieter": modus == vpn.ModusAnbieter, "anbieter_offen": a.AnbOffen})
 		return
 	}
 	fd := vpnFertigDaten{ID: a.Geraet.ID, Name: a.Geraet.Name, Dateiname: a.Dateiname, Konfig: a.Konfig,
-		Tor: modus == vpn.ModusTor, TorOffen: a.TorOffen}
+		Tor: modus == vpn.ModusTor, TorOffen: a.TorOffen, Anbieter: modus == vpn.ModusAnbieter, AnbOffen: a.AnbOffen}
 	if f["verfahren"] == "server" {
 		fd.Konfig = strings.Replace(a.Konfig, a.Platzhalter, vpn.SchluesselText(priv), 1)
 		fd.MitSchluessel = true
@@ -430,6 +443,34 @@ type vpnGeraetDaten struct {
 	// Tor-Modus: Wahl im Adminbereich und Zustand der Umstellung.
 	TorGewaehlt, UmschaltungOffen bool
 	TorPfadAus                    bool
+	// Anbieter-Modus (SPEC.md 12.5): Verbindung hinterlegt, Weg nachgewiesen.
+	AnbieterDa, AnbieterFrei bool
+	// Ziele sind die angebotenen Umstellungen.
+	Ziele []modusZiel
+}
+
+type modusZiel struct {
+	Wert, Text string
+	Haupt      bool
+}
+
+// modusZiele liefert die Knöpfe zum Umstellen: bei offener Umstellung zuerst
+// deren Abschluss, sonst jeden anderen verfügbaren Modus.
+func modusZiele(d vpnGeraetDaten, modus string) []modusZiel {
+	var out []modusZiel
+	if d.UmschaltungOffen {
+		out = append(out, modusZiel{Wert: modus, Text: "Umstellung abschließen", Haupt: true})
+	}
+	for _, z := range []struct {
+		wert, text string
+		da         bool
+	}{{vpn.ModusNormal, "Auf normal umstellen", true}, {vpn.ModusTor, "Auf Tor-Modus umstellen", d.TorGewaehlt},
+		{vpn.ModusAnbieter, "Auf „über VPN-Anbieter“ umstellen", d.AnbieterDa}} {
+		if z.wert != modus && z.da {
+			out = append(out, modusZiel{Wert: z.wert, Text: z.text})
+		}
+	}
+	return out
 }
 
 func (s *Server) vpnGeraet(w http.ResponseWriter, r *http.Request) {
@@ -461,7 +502,10 @@ func (s *Server) vpnGeraet(w http.ResponseWriter, r *http.Request) {
 	var u vpn.Uebersicht
 	if s.lokal(r.Context(), vpn.Socket, "status", nil, &u) == nil {
 		d.TorGewaehlt = u.TorGewaehlt
+		d.AnbieterDa = u.Anbieter != nil
+		d.AnbieterFrei = u.Anbieter != nil && u.Anbieter.Frei
 	}
+	d.Ziele = modusZiele(d, g.Modus)
 	if d.TorGewaehlt {
 		if st, err := s.dnsStatus(r.Context()); err == nil && st.Tor.Geprueft && !st.Tor.Erreichbar {
 			d.TorPfadAus = true
@@ -569,7 +613,7 @@ func (s *Server) vpnGeraetAktion(w http.ResponseWriter, r *http.Request) {
 		// (Tor-Prüfung höchstens 20 s). Die Grenze bleibt unter der
 		// WriteTimeout des Servers (30 s), damit die Antwort ankommt; bricht
 		// sie ab, bleibt das Gerät gesperrt und der Aufruf lässt sich wiederholen.
-		if f["modus"] != vpn.ModusNormal && f["modus"] != vpn.ModusTor {
+		if f["modus"] != vpn.ModusNormal && f["modus"] != vpn.ModusTor && f["modus"] != vpn.ModusAnbieter {
 			s.fehler(w, r, http.StatusBadRequest, "Ungültige Anfrage.")
 			return
 		}
@@ -577,8 +621,11 @@ func (s *Server) vpnGeraetAktion(w http.ResponseWriter, r *http.Request) {
 		err = s.cfg.Lokal(ctx, vpn.Socket, "modus", map[string]string{"id": id, "modus": f["modus"]}, nil)
 		cancel()
 		ss.Hinweis = "Das Gerät ist auf normal umgestellt. Bestehende Verbindungen wurden getrennt; Apps verbinden sich neu."
-		if f["modus"] == vpn.ModusTor {
+		switch f["modus"] {
+		case vpn.ModusTor:
 			ss.Hinweis = "Das Gerät ist auf den Tor-Modus umgestellt. Bestehende Verbindungen wurden getrennt; ab jetzt geht TCP-Verkehr nur über Tor."
+		case vpn.ModusAnbieter:
+			ss.Hinweis = "Das Gerät ist auf „über VPN-Anbieter“ umgestellt. Bestehende Verbindungen wurden getrennt; ab jetzt geht sein Verkehr ins Internet nur über den Anbieter."
 		}
 	case "widerrufen":
 		if f["verstanden"] != "ja" {
@@ -834,12 +881,15 @@ func (s *Server) vpnDNSAktion(w http.ResponseWriter, r *http.Request) {
 // Prüfdatum der Plattformangaben in den Anleitungen (SPEC.md 12.4).
 const anleitungGeprueft = "03.12.2026"
 
+// Prüfdatum der Angaben zu Mullvad VPN und IVPN (SPEC.md 12.5).
+const anbieterGeprueft = "07.12.2026"
+
 func (s *Server) vpnAnleitungen(w http.ResponseWriter, r *http.Request) {
 	ss, ok := s.vpnVoll(w, r)
 	if !ok {
 		return
 	}
-	s.render(w, http.StatusOK, "vpn_anleitungen", "Anleitungen", ss, "", struct{ Geprueft, Domain string }{anleitungGeprueft, s.cfg.Domain})
+	s.render(w, http.StatusOK, "vpn_anleitungen", "Anleitungen", ss, "", struct{ Geprueft, AnbieterGeprueft, Domain string }{anleitungGeprueft, anbieterGeprueft, s.cfg.Domain})
 }
 
 func (s *Server) skript(name string) http.HandlerFunc {

@@ -1,6 +1,6 @@
 {{define "inhalt"}}{{with .Daten}}<h1>{{.G.Name}}</h1>
 <div class="karte">
-<p><span class="zustand {{.G.Klasse}}">{{.G.Status}}</span>{{if .G.Ablauf}} · gültig bis {{.G.Ablauf}}{{end}} · Modus <strong>{{if .G.Tor}}Tor{{else}}normal{{end}}</strong></p>
+<p><span class="zustand {{.G.Klasse}}">{{.G.Status}}</span>{{if .G.Ablauf}} · gültig bis {{.G.Ablauf}}{{end}} · Modus <strong>{{.G.ModusName}}</strong></p>
 <p>Tunneladressen <code>{{.G.Adresse4}}</code> und <code>{{.G.Adresse6}}</code> · eingerichtet {{.Erstellt}} · letzte Verbindung {{.G.Letzte}}</p>
 <p>Verkehr 24 Stunden: ↑ {{.G.Empfangen24}} vom Gerät, ↓ {{.G.Gesendet24}} zum Gerät. 14 Tage: ↑ {{.Empfangen14}}, ↓ {{.Gesendet14}}.</p>
 </div>
@@ -36,17 +36,17 @@
 <h2>Modus</h2>
 {{if .UmschaltungOffen}}<p class="meldung warnung">Die letzte Umstellung ist nicht abgeschlossen. Das Gerät ist gesperrt, bis sie gelingt; nichts geht direkt ins Internet. Bitte erneut auslösen.</p>
 {{else if and .G.Tor (not .TorGewaehlt)}}<p class="meldung warnung">Der Tor-Modus ist im Adminbereich abgewählt. Dieses Gerät ist deshalb gesperrt; es fällt nie still auf direkten Verkehr zurück. Auf normal umstellen oder den Tor-Modus im Adminbereich wieder wählen.</p>
-{{else if and .G.Tor .TorPfadAus}}<p class="meldung warnung">Tor beantwortet gerade keine Anfragen. Dieses Gerät erreicht so lange nichts; es weicht nie auf direkten Verkehr aus.</p>{{end}}
+{{else if and .G.Tor .TorPfadAus}}<p class="meldung warnung">Tor beantwortet gerade keine Anfragen. Dieses Gerät erreicht so lange nichts; es weicht nie auf direkten Verkehr aus.</p>
+{{else if and .G.Anbieter (not .AnbieterDa)}}<p class="meldung warnung">Es ist keine Verbindung zu einem VPN-Anbieter hinterlegt. Dieses Gerät ist deshalb gesperrt; es fällt nie still auf direkten Verkehr zurück. Auf normal umstellen oder unter <a href="/anbieter">VPN-Anbieter</a> eine Verbindung hinterlegen.</p>
+{{else if and .G.Anbieter (not .AnbieterFrei)}}<p class="meldung warnung">Der Weg über den VPN-Anbieter ist gerade nicht nachgewiesen. Dieses Gerät erreicht so lange nichts; es weicht nie auf direkten Verkehr aus. Details unter <a href="/anbieter">VPN-Anbieter</a>.</p>{{end}}
 {{if .G.Tor}}<p>Dieses Gerät ist im <strong>Tor-Modus</strong>: Webseiten und andere TCP-Verbindungen gehen über das Tor-Netz, DNS wird über Tor aufgelöst. UDP (auch QUIC und die meisten Videoanrufe), ICMP (Ping) und IPv6 ins Internet sind gesperrt.</p>
+{{else if .G.Anbieter}}<p>Dieses Gerät ist im Modus <strong>über VPN-Anbieter</strong>: Nach dem DNS-Filter geht sein ganzer Verkehr ins Internet ausschließlich über die hinterlegte Verbindung zum VPN-Anbieter, auch DNS. Die Dienste dieses Servers erreicht es direkt.</p>
 {{else}}<p>Dieses Gerät ist im Modus <strong>normal</strong>: Verkehr geht über die Adresse des Servers ins Internet.</p>{{end}}
 <p class="leise klein">Der Tor-Modus verbirgt die Adresse des Servers vor den besuchten Diensten. Er ist langsamer, manche Seiten sperren Tor, und er ersetzt nicht den Tor Browser: Apps und Browser verraten sich weiter über Cookies, Konten und Fingerabdrücke. Der Ausgangsknoten von Tor sieht unverschlüsselten Verkehr; nur HTTPS schützt Inhalte. Mehr unter <a href="/anleitungen#tor">Tor-Modus</a>.</p>
-<form method="post" action="/geraete/{{.G.ID}}"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="modus">
-{{if .UmschaltungOffen}}<input type="hidden" name="modus" value="{{if .G.Tor}}tor{{else}}normal{{end}}"><button type="submit">Umstellung abschließen</button>
-{{if .G.Tor}}<p class="leise klein">Oder stattdessen:</p></form><form method="post" action="/geraete/{{.G.ID}}"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="modus"><input type="hidden" name="modus" value="normal"><button class="zweit" type="submit">Auf normal umstellen</button>{{end}}
-{{else if .G.Tor}}<input type="hidden" name="modus" value="normal"><button class="zweit" type="submit">Auf normal umstellen</button>
-{{else if .TorGewaehlt}}<input type="hidden" name="modus" value="tor"><button class="zweit" type="submit">Auf Tor-Modus umstellen</button>
-{{else}}<p class="leise klein">Der Tor-Modus ist im Adminbereich abgewählt und lässt sich dort wieder wählen.</p>{{end}}
-</form>
+<p class="leise klein">Über einen VPN-Anbieter verbirgt das Gerät die Adresse des Servers ebenfalls, schneller als Tor und auch für UDP. Dafür sieht der Anbieter den Verkehr wie bei jeder VPN-Nutzung, und alle Geräte in diesem Modus teilen sich eine Adresse. Mehr unter <a href="/anbieter">VPN-Anbieter</a>.</p>
+{{range .Ziele}}<form method="post" action="/geraete/{{$.Daten.G.ID}}"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="modus"><input type="hidden" name="modus" value="{{.Wert}}"><button{{if not .Haupt}} class="zweit"{{end}} type="submit">{{.Text}}</button></form>
+{{end}}{{if and (not .TorGewaehlt) (not .G.Tor)}}<p class="leise klein">Der Tor-Modus ist im Adminbereich abgewählt und lässt sich dort wieder wählen.</p>{{end}}
+{{if and (not .AnbieterDa) (not .G.Anbieter)}}<p class="leise klein">Den Modus „über VPN-Anbieter“ gibt es, sobald unter <a href="/anbieter">VPN-Anbieter</a> eine Verbindung hinterlegt ist.</p>{{end}}
 <p class="leise klein">Beim Umstellen werden bestehende Verbindungen des Geräts getrennt; bis die Umstellung bestätigt ist, ist das Gerät gesperrt.</p>
 </div>
 <div class="karte">

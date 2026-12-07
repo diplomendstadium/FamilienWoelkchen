@@ -104,6 +104,30 @@ func (g Geraet) Status(now time.Time) string {
 
 const geraetSpalten = `id, name, public_key, idx, mode, created_at, expires_at, revoked_at, last_handshake, torrent_frei`
 
+// Modus anbieter (SPEC.md 12.5): Die Spalte mode kennt nur normal und tor;
+// ein Gerät mit Ausgang über den VPN-Anbieter steht dort als tor und trägt
+// zusätzlich eine Markierung in setting. So bleibt das Datenbankschema (und
+// damit jede ältere Sicherung) unverändert, und ein Programmstand ohne
+// Anbieter-Modus (etwa nach einem zurückgenommenen Update) sieht ein solches
+// Gerät als Tor-Gerät: nie mit direktem Weg ins Internet.
+const geraetAuswahl = `id, name, public_key, idx,
+	CASE WHEN mode = 'tor' AND EXISTS (SELECT 1 FROM setting WHERE key = 'anbieter.geraet.' || peer.id) THEN 'anbieter' ELSE mode END,
+	created_at, expires_at, revoked_at, last_handshake, torrent_frei`
+
+func anbieterSchluessel(id string) string { return "anbieter.geraet." + id }
+
+// spaltenModus ist der Wert der Spalte mode zu einem Modus.
+func spaltenModus(modus string) string {
+	if modus == ModusAnbieter {
+		return ModusTor
+	}
+	return modus
+}
+
+func gueltigerModus(modus string) bool {
+	return modus == ModusNormal || modus == ModusTor || modus == ModusAnbieter
+}
+
 func scanGeraet(sc interface{ Scan(...any) error }) (Geraet, error) {
 	var g Geraet
 	err := sc.Scan(&g.ID, &g.Name, &g.PublicKey, &g.Index, &g.Modus, &g.Erstellt, &g.Ablauf, &g.Widerrufen, &g.Handshake, &g.TorrentFrei)
@@ -120,7 +144,7 @@ var (
 
 // Geraete liefert alle Geräte nach Erstellung.
 func (s *Store) Geraete(ctx context.Context) ([]Geraet, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT `+geraetSpalten+` FROM peer ORDER BY created_at, id`)
+	rows, err := s.DB.QueryContext(ctx, `SELECT `+geraetAuswahl+` FROM peer ORDER BY created_at, id`)
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +162,7 @@ func (s *Store) Geraete(ctx context.Context) ([]Geraet, error) {
 
 // Geraet liefert ein Gerät.
 func (s *Store) Geraet(ctx context.Context, id string) (Geraet, error) {
-	g, err := scanGeraet(s.DB.QueryRowContext(ctx, `SELECT `+geraetSpalten+` FROM peer WHERE id = ?`, id))
+	g, err := scanGeraet(s.DB.QueryRowContext(ctx, `SELECT `+geraetAuswahl+` FROM peer WHERE id = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return g, ErrNichtDa
 	}
@@ -172,11 +196,12 @@ func (s *Store) Anlegen(ctx context.Context, name, pub string, ablauf int64) (Ge
 }
 
 // AnlegenMitModus speichert ein neues Gerät im gewählten Modus. Ein Gerät im
-// Tor-Modus entsteht in derselben Transaktion mit offener Umschaltung: Es
-// steht damit in keinem Firewall-Set, bis der Tor-Pfad eingerichtet und
-// nachgewiesen ist (SPEC.md 12.1, 14), und hat nie einen direkten Weg.
+// Tor- oder Anbieter-Modus entsteht in derselben Transaktion mit offener
+// Umschaltung: Es steht damit in keinem Firewall-Set, bis sein Pfad
+// eingerichtet und nachgewiesen ist (SPEC.md 12.1, 12.5, 14), und hat nie
+// einen direkten Weg.
 func (s *Store) AnlegenMitModus(ctx context.Context, name, pub string, ablauf int64, modus string) (Geraet, error) {
-	if modus != ModusNormal && modus != ModusTor {
+	if !gueltigerModus(modus) {
 		return Geraet{}, errors.New("Modus ungültig")
 	}
 	tx, err := s.DB.BeginTx(ctx, nil)
@@ -228,10 +253,15 @@ func (s *Store) AnlegenMitModus(ctx context.Context, name, pub string, ablauf in
 		return Geraet{}, err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO peer (`+geraetSpalten+`) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0)`,
-		g.ID, g.Name, g.PublicKey, g.Index, g.Modus, g.Erstellt, g.Ablauf); err != nil {
+		g.ID, g.Name, g.PublicKey, g.Index, spaltenModus(g.Modus), g.Erstellt, g.Ablauf); err != nil {
 		return Geraet{}, err
 	}
-	if modus == ModusTor {
+	if modus == ModusAnbieter {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO setting (key, value) VALUES (?, '1')`, anbieterSchluessel(g.ID)); err != nil {
+			return Geraet{}, err
+		}
+	}
+	if modus != ModusNormal {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO setting (key, value) VALUES (?, ?)`, umschaltSchluessel(g.ID), modus); err != nil {
 			return Geraet{}, err
 		}
@@ -347,7 +377,7 @@ func (s *Store) OffeneUmschaltungen(ctx context.Context) (map[string]bool, error
 // UmschaltungBeginnen setzt den neuen Modus und öffnet die Umschaltung in
 // einer Transaktion.
 func (s *Store) UmschaltungBeginnen(ctx context.Context, id, modus string) (Geraet, error) {
-	if modus != ModusNormal && modus != ModusTor {
+	if !gueltigerModus(modus) {
 		return Geraet{}, errors.New("Modus ungültig")
 	}
 	tx, err := s.DB.BeginTx(ctx, nil)
@@ -355,12 +385,20 @@ func (s *Store) UmschaltungBeginnen(ctx context.Context, id, modus string) (Gera
 		return Geraet{}, err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `UPDATE peer SET mode = ? WHERE id = ?`, modus, id)
+	res, err := tx.ExecContext(ctx, `UPDATE peer SET mode = ? WHERE id = ?`, spaltenModus(modus), id)
 	if err != nil {
 		return Geraet{}, err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return Geraet{}, ErrNichtDa
+	}
+	if modus == ModusAnbieter {
+		_, err = tx.ExecContext(ctx, `INSERT INTO setting (key, value) VALUES (?, '1') ON CONFLICT (key) DO NOTHING`, anbieterSchluessel(id))
+	} else {
+		_, err = tx.ExecContext(ctx, `DELETE FROM setting WHERE key = ?`, anbieterSchluessel(id))
+	}
+	if err != nil {
+		return Geraet{}, err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO setting (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
 		umschaltSchluessel(id), modus); err != nil {
@@ -386,7 +424,7 @@ func (s *Store) Loeschen(ctx context.Context, id string) (Geraet, error) {
 		return Geraet{}, err
 	}
 	defer tx.Rollback()
-	g, err := scanGeraet(tx.QueryRowContext(ctx, `SELECT `+geraetSpalten+` FROM peer WHERE id = ?`, id))
+	g, err := scanGeraet(tx.QueryRowContext(ctx, `SELECT `+geraetAuswahl+` FROM peer WHERE id = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return g, ErrNichtDa
 	}
@@ -396,7 +434,7 @@ func (s *Store) Loeschen(ctx context.Context, id string) (Geraet, error) {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM peer WHERE id = ?`, id); err != nil {
 		return g, err
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM setting WHERE key = ?`, umschaltSchluessel(id)); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM setting WHERE key IN (?, ?)`, umschaltSchluessel(id), anbieterSchluessel(id)); err != nil {
 		return g, err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO address_quarantine (idx, until, dns_cleared) VALUES (?, ?, 0)

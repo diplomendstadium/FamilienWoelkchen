@@ -49,14 +49,38 @@ type Dienst struct {
 	// TorPruefen prüft den Tor-Pfad über den DNS-Filter (eine Auflösung
 	// über Tors DNSPort); Voraussetzung für die Freigabe nach normal→tor.
 	TorPruefen func(ctx context.Context) error
+	// DNSAnbieter übergibt dem DNS-Filter Anbieter-Geräte und DNS-Weg des
+	// Anbieters (SPEC.md 12.5); ohne Erfolg bleiben Anbieter-Geräte gesperrt.
+	DNSAnbieter func(ctx context.Context, a AnbieterDNS) error
+	// AnbieterPruefen prüft den Weg über den Anbieter (eine Auflösung über
+	// dessen DNS-Server durch den Tunnel); Voraussetzung für die Freigabe
+	// nach einem Wechsel in den Modus anbieter.
+	AnbieterPruefen func(ctx context.Context) error
+	// Nachschlagen löst einen Namen als Endpunkt auf (nil: lokaler Resolver).
+	Nachschlagen func(ctx context.Context, host string) ([]netip.Addr, error)
 
 	mu        sync.Mutex
 	netz6     netip.Prefix
 	serverPub string
 	fehler    bool
 	zuletzt   time.Time
-	// klassen ist der zuletzt eingetragene Pfad je Adresse (normal/tor).
+	// klassen ist der zuletzt eingetragene Pfad je Adresse (normal/tor/anbieter).
 	klassen map[netip.Addr]string
+
+	// Anbieter-Pfad (SPEC.md 12.5): Verbindung, aufgelöster Endpunkt,
+	// gelesener Kernelzustand und das Ergebnis des letzten Nachweises.
+	anb           *Anbieter
+	anbLadeFehler string
+	anbEP         netip.AddrPort
+	anbEPZeit     time.Time
+	anbErzwingen  bool
+	anbIst        AnbieterIst
+	anbFrei       bool
+	anbFehler     string
+	anbSeit       time.Time
+	anbGemeldet   bool
+	// anbSauber: Weder Schnittstelle noch Regeln vorhanden, nichts zu tun.
+	anbSauber bool
 }
 
 // Vorbereiten lädt oder erzeugt den Serverschlüssel und richtet die
@@ -75,6 +99,7 @@ func (d *Dienst) Vorbereiten(ctx context.Context) error {
 		d.PlatteKritisch = func() bool { return false }
 	}
 	d.standardTor()
+	d.anbieterLaden(ctx)
 	n6, err := d.K.Netz6()
 	if err != nil {
 		return err
@@ -102,6 +127,7 @@ func (d *Dienst) Vorbereiten(ctx context.Context) error {
 	d.klassen = map[netip.Addr]string{}
 	if ist, err := d.Sys.SetsLesen(ctx); err == nil {
 		for _, a := range append(append(append([]netip.Addr{}, ist.V4...), ist.V6...), append(ist.Tor4, ist.Tor6...)...) {
+			// Anbieter-Geräte stehen zugleich in V4/V6; Klasse erkennt sie.
 			d.klassen[a] = ist.Klasse(a)
 		}
 	}
@@ -196,7 +222,12 @@ func (d *Dienst) abgleichen(ctx context.Context) error {
 		return err
 	}
 	torGewaehlt := d.torGewaehlt()
+	alle, err := d.S.Geraete(ctx)
+	if err != nil {
+		return err
+	}
 	var sets Sets
+	sets.AnbQuellen = d.anbieterAbgleich(ctx, alle)
 	soll := map[string]Geraet{}
 	neueKlassen := map[netip.Addr]string{}
 	for _, g := range aktive {
@@ -211,6 +242,18 @@ func (d *Dienst) abgleichen(ctx context.Context) error {
 			if torGewaehlt {
 				sets.Tor4, sets.Tor6 = append(sets.Tor4, a4), append(sets.Tor6, a6)
 				neueKlassen[a4], neueKlassen[a6] = ModusTor, ModusTor
+			}
+		case g.Modus == ModusAnbieter:
+			// Nur mit nachgewiesenem Anbieter-Pfad; sonst gesperrt, nie
+			// direkt (SPEC.md 12.5). Die Adressen stehen dann zugleich in den
+			// Peer-Sets und in der Tabelle des Anbieter-Pfads.
+			if d.anbFrei {
+				sets.V4, sets.V6 = append(sets.V4, a4), append(sets.V6, a6)
+				sets.Anb4, sets.Anb6 = append(sets.Anb4, a4), append(sets.Anb6, a6)
+				neueKlassen[a4], neueKlassen[a6] = ModusAnbieter, ModusAnbieter
+				if g.TorrentFrei {
+					sets.Frei4, sets.Frei6 = append(sets.Frei4, a4), append(sets.Frei6, a6)
+				}
 			}
 		default:
 			sets.V4, sets.V6 = append(sets.V4, a4), append(sets.V6, a6)
@@ -242,10 +285,6 @@ func (d *Dienst) abgleichen(ctx context.Context) error {
 		return err
 	}
 	_, ist, err := ParseDump(dump)
-	if err != nil {
-		return err
-	}
-	alle, err := d.S.Geraete(ctx)
 	if err != nil {
 		return err
 	}
@@ -294,6 +333,7 @@ const TorPruefFrist = 20 * time.Second
 // Fehler des Moduswechsels.
 var (
 	ErrTorAbgewaehlt = errors.New("Tor-Modus abgewählt")
+	ErrAnbieterPfad  = errors.New("Anbieter-Pfad nicht nachgewiesen")
 	ErrUmschaltung   = errors.New("Umschaltung nicht abgeschlossen")
 )
 
@@ -305,9 +345,15 @@ func (d *Dienst) sollKlasse(ctx context.Context, g Geraet) string {
 	if p := d.S.LiesPruefung(ctx, d.K.ULA); p != nil && g.Erstellt <= p.Seit {
 		return ""
 	}
-	if g.Modus == ModusTor {
+	switch g.Modus {
+	case ModusTor:
 		if d.torGewaehlt() {
 			return ModusTor
+		}
+		return ""
+	case ModusAnbieter:
+		if d.anbFrei {
+			return ModusAnbieter
 		}
 		return ""
 	}
@@ -331,6 +377,9 @@ func (d *Dienst) Umschalten(ctx context.Context, id, modus string) (Geraet, erro
 	}
 	if modus == ModusTor && !d.torGewaehlt() {
 		return g, ErrTorAbgewaehlt
+	}
+	if modus == ModusAnbieter && d.anb == nil {
+		return g, ErrKeinAnbieter
 	}
 	if g.Modus == modus && !d.S.UmschaltungOffen(ctx, id) {
 		return g, nil
@@ -361,6 +410,23 @@ func (d *Dienst) Umschalten(ctx context.Context, id, modus string) (Geraet, erro
 		cancel()
 		if err != nil {
 			return g, fmt.Errorf("%w: Tor-Pfad: %v", ErrUmschaltung, err)
+		}
+	}
+	if modus == ModusAnbieter {
+		// Der Abgleich der Sperre hat den Pfad eingerichtet und dem
+		// DNS-Filter das Gerät übergeben; nachgewiesen wird er mit einer
+		// Auflösung über den DNS-Server des Anbieters durch dessen Tunnel.
+		if !d.anbFrei {
+			return g, fmt.Errorf("%w: %w: %s", ErrUmschaltung, ErrAnbieterPfad, d.anbFehler)
+		}
+		if d.AnbieterPruefen == nil {
+			return g, fmt.Errorf("%w: %w: nicht prüfbar", ErrUmschaltung, ErrAnbieterPfad)
+		}
+		pctx, cancel := context.WithTimeout(ctx, AnbieterPruefFrist)
+		err := d.AnbieterPruefen(pctx)
+		cancel()
+		if err != nil {
+			return g, fmt.Errorf("%w: %w: %v", ErrUmschaltung, ErrAnbieterPfad, err)
 		}
 	}
 	if err := d.S.UmschaltungBeenden(ctx, id); err != nil {
@@ -484,6 +550,8 @@ type GeraetAnsicht struct {
 	UmschaltungOffen bool `json:"umschaltung_offen,omitempty"`
 	// TorGesperrt: Tor-Gerät bei abgewähltem Tor-Modus, gesperrt.
 	TorGesperrt bool `json:"tor_gesperrt,omitempty"`
+	// AnbieterGesperrt: Anbieter-Gerät ohne nachgewiesenen Anbieter-Pfad.
+	AnbieterGesperrt bool `json:"anbieter_gesperrt,omitempty"`
 }
 
 // Uebersicht ist der Zustand des Adapters.
@@ -502,6 +570,10 @@ type Uebersicht struct {
 	Pruefung *Pruefung `json:"pruefung,omitempty"`
 	// TorGewaehlt ist die Wahl des Tor-Modus im Adminbereich.
 	TorGewaehlt bool `json:"tor_gewaehlt"`
+	// Anbieter ist die hinterlegte Anbieter-Verbindung ohne Schlüssel
+	// (SPEC.md 12.5); AnbieterFehler meldet eine unlesbare gespeicherte.
+	Anbieter       *AnbieterAnsicht `json:"anbieter,omitempty"`
+	AnbieterFehler string           `json:"anbieter_fehler,omitempty"`
 }
 
 var erlaubt = []string{"fw-vpn", "root"}
@@ -516,6 +588,10 @@ func fachfehler(err error) error {
 		return lokalrpc.NeuerFehler("VPN_SCHLUESSEL_VERGEBEN", "Dieser Schlüssel gehört schon zu einem Gerät. Erzeuge für jedes Gerät einen eigenen Schlüssel.")
 	case errors.Is(err, ErrKeineAdressen):
 		return lokalrpc.NeuerFehler("VPN_KEINE_ADRESSE", "Gerade ist keine Tunneladresse frei. Bitte in zehn Minuten erneut versuchen.")
+	case errors.Is(err, ErrKeinAnbieter):
+		return lokalrpc.NeuerFehler("VPN_KEIN_ANBIETER", "Es ist keine Anbieter-Verbindung hinterlegt. Zuerst auf der Geräteübersicht die Konfiguration des Anbieters einfügen.")
+	case errors.Is(err, ErrAnbieterPfad):
+		return lokalrpc.NeuerFehler("VPN_UMSCHALTUNG", "Der Weg über den VPN-Anbieter ließ sich nicht nachweisen; das Gerät bleibt gesperrt, bis er funktioniert. Auf der Geräteübersicht den Zustand der Anbieter-Verbindung ansehen und es in einer Minute erneut versuchen.")
 	case errors.Is(err, ErrTorAbgewaehlt):
 		return lokalrpc.NeuerFehler("VPN_TOR_ABGEWAEHLT", "Der Tor-Modus ist im Adminbereich abgewählt. Erst dort wieder wählen, dann das Gerät umstellen.")
 	case errors.Is(err, ErrUmschaltung):
@@ -551,6 +627,7 @@ func (d *Dienst) ansicht(g Geraet, summen map[string][4]int64) GeraetAnsicht {
 	}
 	a.UmschaltungOffen = d.S.UmschaltungOffen(ctx, g.ID)
 	a.TorGesperrt = g.Modus == ModusTor && !d.torGewaehlt()
+	a.AnbieterGesperrt = g.Modus == ModusAnbieter && !d.anbFrei
 	return a
 }
 
@@ -578,7 +655,7 @@ func (d *Dienst) konfig(g Geraet) (map[string]string, error) {
 
 // Ops liefert die Operationsliste.
 func (d *Dienst) Ops() map[string]lokalrpc.Op {
-	return map[string]lokalrpc.Op{
+	ops := map[string]lokalrpc.Op{
 		"status": {Erlaubt: append([]string{"fw-monitor"}, erlaubt...), Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
 			if err := lokalrpc.Leer(raw); err != nil {
 				return nil, err
@@ -591,7 +668,8 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			u := Uebersicht{ServerPub: d.serverPub, Endpoint: fmt.Sprintf("vpn.%s:%d", d.K.Domain, Port), Netz4: Netz4.String(),
 				Netz6: d.netz6.String(), IPv6Ausgang: d.K.IPv6, Aktive: len(aktive), Max: MaxGeraete,
 				LetzteMessung: d.zuletzt.Unix(), AbgleichOK: !d.fehler, PlatteD4: d.PlatteKritisch(),
-				Pruefung: d.S.LiesPruefung(ctx, d.K.ULA), TorGewaehlt: d.torGewaehlt()}
+				Pruefung: d.S.LiesPruefung(ctx, d.K.ULA), TorGewaehlt: d.torGewaehlt(),
+				Anbieter: d.anbieterAnsicht(), AnbieterFehler: d.anbLadeFehler}
 			if d.zuletzt.IsZero() {
 				u.LetzteMessung = 0
 			}
@@ -660,11 +738,17 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			if a.Modus == "" {
 				a.Modus = ModusNormal
 			}
-			if a.Modus != ModusNormal && a.Modus != ModusTor {
+			if !gueltigerModus(a.Modus) {
 				return nil, eingabefehler("Der Modus ist ungültig.")
 			}
 			if a.Modus == ModusTor && !d.torGewaehlt() {
 				return nil, fachfehler(ErrTorAbgewaehlt)
+			}
+			d.mu.Lock()
+			ohneAnbieter := d.anb == nil
+			d.mu.Unlock()
+			if a.Modus == ModusAnbieter && ohneAnbieter {
+				return nil, fachfehler(ErrKeinAnbieter)
 			}
 			name, err := PruefeName(a.Name)
 			if err != nil {
@@ -684,15 +768,15 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			if err != nil {
 				return nil, fachfehler(err)
 			}
-			torOffen := false
-			if a.Modus == ModusTor {
-				// Freigabe erst nach nachgewiesenem Tor-Pfad, wie beim
-				// Moduswechsel. Scheitert sie, bleibt das Gerät gesperrt; die
-				// Konfiguration wird trotzdem ausgeliefert, weil ein vom
-				// Server erzeugter Schlüssel sonst verloren wäre.
-				if g2, err := d.Umschalten(ctx, g.ID, ModusTor); err != nil {
-					d.Logf("Tor-Freigabe nach Anlage: %v", err)
-					torOffen = true
+			pfadOffen := false
+			if a.Modus != ModusNormal {
+				// Freigabe erst nach nachgewiesenem Tor- oder Anbieter-Pfad,
+				// wie beim Moduswechsel. Scheitert sie, bleibt das Gerät
+				// gesperrt; die Konfiguration wird trotzdem ausgeliefert, weil
+				// ein vom Server erzeugter Schlüssel sonst verloren wäre.
+				if g2, err := d.Umschalten(ctx, g.ID, a.Modus); err != nil {
+					d.Logf("Freigabe nach Anlage (%s): %v", a.Modus, err)
+					pfadOffen = true
 				} else {
 					g = g2
 				}
@@ -703,7 +787,8 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			if err != nil {
 				return nil, err
 			}
-			return map[string]any{"geraet": d.ansicht(g, nil), "konfig": k2["konfig"], "dateiname": k2["dateiname"], "platzhalter": Platzhalter, "tor_offen": torOffen}, nil
+			return map[string]any{"geraet": d.ansicht(g, nil), "konfig": k2["konfig"], "dateiname": k2["dateiname"], "platzhalter": Platzhalter,
+				"tor_offen": pfadOffen && a.Modus == ModusTor, "anbieter_offen": pfadOffen && a.Modus == ModusAnbieter}, nil
 		}},
 		"widerrufen": {Erlaubt: erlaubt, Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
 			id, err := decodeID(raw)
@@ -800,7 +885,7 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			}
 			return d.ansicht(g, nil), nil
 		}},
-		// modus stellt ein Gerät auf normal oder tor um (SPEC.md 14).
+		// modus stellt ein Gerät auf normal, tor oder anbieter um (SPEC.md 12.5, 14).
 		"modus": {Erlaubt: erlaubt, Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
 			var a struct {
 				ID    string `json:"id"`
@@ -809,13 +894,13 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			if err := strictjson.Decode(raw, 256, &a); err != nil {
 				return nil, err
 			}
-			if !GueltigeID(a.ID) || (a.Modus != ModusNormal && a.Modus != ModusTor) {
+			if !GueltigeID(a.ID) || !gueltigerModus(a.Modus) {
 				return nil, errors.New("strictjson: ID oder Modus ungültig")
 			}
 			g, err := d.Umschalten(ctx, a.ID, a.Modus)
 			if err != nil {
 				d.Logf("Moduswechsel: %v", err)
-				if errors.Is(err, ErrNichtDa) || errors.Is(err, ErrTorAbgewaehlt) || errors.Is(err, ErrUmschaltung) {
+				if errors.Is(err, ErrNichtDa) || errors.Is(err, ErrTorAbgewaehlt) || errors.Is(err, ErrUmschaltung) || errors.Is(err, ErrKeinAnbieter) {
 					return nil, fachfehler(err)
 				}
 				return nil, eingabefehler(err.Error())
@@ -852,4 +937,6 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			return nil, d.Abgleichen(ctx)
 		}},
 	}
+	d.anbieterOps(ops)
+	return ops
 }

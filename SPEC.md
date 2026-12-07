@@ -1915,38 +1915,53 @@ kommerziellen VPN-Anbieter hinterlegen. Geräte im Modus anbieter erreichen das
 Internet nach dem DNS-Filter ausschließlich über diese Verbindung. Der Modus wird je
 Gerät bewusst gewählt; alle Anbieter-Geräte teilen die eine Verbindung.
 
-**Hinterlegen.** Der Betreiber fügt die WireGuard-Konfiguration des Anbieters als
-Text ein. Zulässig sind genau ein Abschnitt `[Interface]` mit `PrivateKey`,
-`Address` (genau eine IPv4-Adresse, höchstens eine IPv6-Adresse) und `DNS` (genau
-ein Server je Adressfamilie der Adressen, wie vom Anbieter vorgegeben) sowie genau
-ein Abschnitt `[Peer]` mit `PublicKey`, `Endpoint` (IP-Adresse oder Name mit Port),
-`AllowedIPs` mit `0.0.0.0/0` und, bei IPv6-Adresse, `::/0`, optional `PresharedKey`
-und `PersistentKeepalive`. Andere Schlüssel wie `PostUp`, `Table`, `FwMark` oder
-`MTU` lehnt die Oberfläche mit Erklärung ab; die Konfiguration wird nie als Shell-
-oder wg-quick-Datei ausgeführt. Ein Name als Endpunkt wird über den lokalen
-Resolver aufgelöst. Der private Schlüssel wird wie der Serverkey geschützt
-gespeichert (Abschnitt 7.2), nie wieder angezeigt und nicht in Status-APIs
+**Hinterlegen.** Der Betreiber fügt die WireGuard-Konfiguration des Anbieters auf
+der Seite „VPN-Anbieter“ der VPN-Verwaltung als Text ein. Zulässig sind genau ein
+Abschnitt `[Interface]` mit `PrivateKey`, `Address` (genau eine IPv4-Adresse,
+höchstens eine IPv6-Adresse) und `DNS` (genau ein Server je Adressfamilie, nur
+IP-Adressen) sowie genau ein Abschnitt `[Peer]` mit `PublicKey`, `Endpoint`
+(IP-Adresse oder Name mit Port), `AllowedIPs` nur mit `0.0.0.0/0` und `::/0`,
+optional `PresharedKey` und `PersistentKeepalive` (ohne Angabe 25 Sekunden, damit
+der letzte Handshake einen Ausfall zuverlässig anzeigt). Andere Schlüssel wie
+`PostUp`, `Table`, `FwMark`, `MTU` oder `ListenPort` lehnt der WireGuard-Adapter mit
+Erklärung ab; Adressen im Gerätenetz werden abgewiesen. Die Konfiguration wird nie als
+Shell- oder wg-quick-Datei ausgeführt. Ein Name als Endpunkt wird über den lokalen
+Resolver aufgelöst und neu aufgelöst, wenn fünf Minuten kein Handshake gelingt. Der
+WireGuard-Adapter speichert die geprüften Werte samt privatem Schlüssel in seiner
+Datenbank (nur für sein Dienstkonto lesbar); für `wg` liegen die Schlüssel nur
+während der Einrichtung als Datei im Laufzeitverzeichnis. Der private Schlüssel wird
+nie wieder angezeigt, nicht ins Formular zurückgeschrieben und nicht in Status-APIs
 ausgegeben. Ersetzen und Entfernen verlangen eine frische Bestätigung (Abschnitt
-7.4). Ohne Verbindung bleiben Anbieter-Geräte gesperrt, bis wieder eine Verbindung
-steht oder der Betreiber sie auf normal umstellt; nie stilles Umschalten auf
-direkten Verkehr.
+7.4) und trennen bestehende Verbindungen der Anbieter-Geräte. Ohne Verbindung
+bleiben Anbieter-Geräte gesperrt, bis wieder eine Verbindung steht oder der Betreiber
+sie auf normal umstellt; nie stilles Umschalten auf direkten Verkehr. In der Spalte
+`mode` steht ein Anbieter-Gerät als `tor` mit zusätzlicher Markierung; ein Programmstand
+ohne Anbieter-Modus (etwa nach einem zurückgenommenen Update) behandelt es dadurch
+als Tor-Gerät, nie als normales.
 
-**Aufbau.** Die Anbieter-Schnittstelle liegt im eigenen Netz-Namensraum
-`fw-anbieter`; sie wird im Hauptnamensraum angelegt und dorthin verschoben, sodass ihr
-verschlüsseltes UDP über das öffentliche Interface des Servers läuft. Ein veth-Paar
-mit festen link-lokalen Adressen und der MTU des Gerätetunnels verbindet beide
-Namensräume. Eigene Routingregeln leiten Pakete der Anbieter-Geräte in eine eigene
-Routingtabelle, die nur den Weg über das veth-Paar kennt; unmittelbar danach folgt
-für dieselben Adressen eine Regel `unreachable`, sodass eine fehlende Route nie zur
-Hauptroute führt. In `fw-anbieter` ist die Anbieter-Schnittstelle die einzige
-Standardroute, Weiterleitung ist nur vom veth-Paar dorthin erlaubt, mit NAT auf die
-Tunneladresse des Anbieters. Zusätzlich lädt der VPN-Dienst eine eigene
-nftables-Tabelle, die jedes weitergeleitete Paket eines Anbieter-Geräts abweist,
-das den Server nicht über das veth-Paar verlässt; sie greift nur in die
-Weiterleitung ein und kann den SSH-Zugang nicht berühren. Ein Anbieter-Gerät steht
-nur dann in den Peer-Sets der Firewall, wenn Tabelle, Routingregeln und Namensraum
-nachgewiesen sind. Lädt die Firewall neu, sind die Peer-Sets leer; der VPN-Dienst
-gibt Anbieter-Geräte erst nach erneutem Nachweis wieder frei.
+**Aufbau.** Alles liegt im Hauptnamensraum und braucht nur CAP_NET_ADMIN. Die
+Anbieter-Schnittstelle `wg-fw-anb` (MTU des Gerätetunnels) schickt ihr verschlüsseltes
+UDP über die normale Route des Servers. Die Routingtabelle 51821 kennt nur die
+Standardroute über `wg-fw-anb` (IPv6 nur, wenn IPv6 über den Anbieter geht). Für jede
+Adresse eines Anbieter-Geräts und für die Tunneladressen der Verbindung gibt es ein
+Regelpaar: Priorität 9100 `from ADRESSE lookup 51821`, unmittelbar danach Priorität
+9101 `from ADRESSE unreachable`. Fehlt die Route, weil die Schnittstelle fehlt oder die
+Verbindung entfernt ist, greift die zweite Regel; die Hauptroute erreichen diese
+Adressen nie. Adressen des Servers selbst bleiben über die lokale Tabelle (Priorität
+0) erreichbar. Zusätzlich ersetzt der WireGuard-Adapter bei jedem Abgleich in
+derselben nftables-Transaktion wie die Peer-Sets die eigene Tabelle
+`inet familienwoelkchen-anbieter`: Weitergeleitete Pakete eines Anbieter-Geräts, die
+den Server nicht über `wg-fw-anb` verlassen, werden abgewiesen; über `wg-fw-anb`
+verlassen den Server nur Pakete der Anbieter-Geräte und Pakete von den Tunneladressen
+der Verbindung; Antworten an Anbieter-Geräte kommen nur über `wg-fw-anb`; neue
+eingehende Verbindungen über `wg-fw-anb` werden verworfen. Die Tabelle greift nicht in
+den SSH-Zugang ein. NAT übernimmt die bestehende Regel der Firewall auf die
+Tunneladresse des Anbieters. Ein Anbieter-Gerät steht nur dann in den Peer-Sets, wenn
+Schnittstelle, Gegenstelle, Adressen, Routen und das Regelpaar jeder Adresse im Kernel
+gelesen und nachgewiesen sind und der DNS-Filter die aktuelle Geräteliste übernommen
+hat. Lädt die Firewall neu, sind Peer-Sets und Tabelle leer; der nächste Abgleich
+(höchstens 15 Sekunden) setzt beide nur gemeinsam wieder. Ein eigener
+Netz-Namensraum wäre gleichwertig, bräuchte aber CAP_SYS_ADMIN.
 
 Für Anbieter-Geräte gelten die Regeln normaler Geräte weiter: Sperrlisten,
 Torrent-Sperren (12.4), keine privaten Ziele, keine Verbindungen zwischen Geräten.
@@ -1954,29 +1969,38 @@ Die Dienste des Servers (Startseite, Werkzeuge mit Podcast-Abruf, Cloud, Pad, Ma
 und Verwaltungen) erreichen sie direkt über deren normale Adresse; dabei gelten sie
 als Geräte im eigenen VPN.
 
-**DNS.** Der DNS-Filter erkennt Anbieter-Geräte an ihrer Tunneladresse, prüft ihre
-Anfragen gegen dieselben Sperrlisten und Freigaben und löst erlaubte Anfragen
-ausschließlich über den DNS-Server des Anbieters durch dessen Tunnel auf; der
-Upstream-Socket ist an die veth-Adresse des Hauptnamensraums gebunden, deren
-Routingregel ebenfalls nur in die Anbietertabelle führt. Die DoH-Resolver aus
-Abschnitt 13.2 werden für Anbieter-Geräte nicht verwendet. Ist der Tunnel nicht
-verfügbar, antwortet der Filter mit SERVFAIL.
+**DNS.** Der WireGuard-Adapter meldet dem DNS-Filter bei jedem Abgleich die Adressen
+der Anbieter-Geräte, den DNS-Server des Anbieters und die zugehörige Tunneladresse
+(Operation `anbieter.setzen`); der Filter speichert die Liste, damit sie auch nach
+seinem Neustart gilt. Er prüft Anfragen dieser Geräte gegen dieselben Sperrlisten und
+Freigaben und löst erlaubte Anfragen ausschließlich über den DNS-Server des Anbieters
+auf, ohne Cache und mit einem an die Tunneladresse der Verbindung gebundenen Socket
+(UDP, bei abgeschnittener Antwort TCP); deren Regelpaar führt nur in die
+Anbietertabelle. Die DoH-Resolver aus Abschnitt 13.2 werden für Anbieter-Geräte nicht
+verwendet. Ist der Tunnel nicht verfügbar, antwortet der Filter mit SERVFAIL. Ist die
+gespeicherte Liste unlesbar, beantwortet er bis zur nächsten Meldung keine Anfrage aus
+dem Tunnel. Beim Wechsel eines Geräts in den Modus anbieter weist eine feste Anfrage
+über den DNS-Server des Anbieters (`anbieter.pruefen`, höchstens 20 Sekunden) den Weg
+nach; scheitert sie, bleibt das Gerät gesperrt.
 
-**IPv6.** Enthält die Konfiguration eine IPv6-Adresse und `::/0`, gehen IPv6-Pakete
-der Anbieter-Geräte über den Anbieter. Sonst werden sie im Tunnel mit schneller
-Rückmeldung abgewiesen (geschlossen wie in Abschnitt 12.2).
+**IPv6.** IPv6-Pakete der Anbieter-Geräte gehen über den Anbieter, wenn die
+Konfiguration eine IPv6-Adresse und `::/0` enthält und der Server selbst einen
+IPv6-Ausgang hat (sonst sperrt die Firewall IPv6 im Tunnel ohnehin). Andernfalls werden
+sie im Tunnel mit schneller Rückmeldung abgewiesen (geschlossen wie in Abschnitt 12.2).
 
 **Ausfall und Anzeige.** Bei nicht erreichbarem Endpunkt, ausbleibendem Handshake,
-fehlendem Namensraum, fehlender Routingregel oder Tabelle, Firewall-Neuladen,
+fehlender Schnittstelle, Routingregel, Route oder Tabelle, Firewall-Neuladen,
 Neustart, Wiederherstellung und Ersetzen der Konfiguration haben Anbieter-Geräte
-keinen direkten Weg ins Internet, auch nicht für DNS und IPv6. Die VPN-Oberfläche
-zeigt Anbieterzustand, letzten Handshake, Tunneladressen und Endpunkt. Liegt der
-letzte Handshake mehr als zehn Minuten zurück, obwohl eine Verbindung hinterlegt
-ist, erscheint `VPN_ANBIETER_GETRENNT` in der Fehlerübersicht (Abschnitt 16.3);
-nach einer Stunde wird der Betreiber benachrichtigt (Abschnitt 16.4); mit dem
-nächsten Handshake gilt das Ereignis als behoben. Selbsttest und Sicherung kennen
-die Verbindung; eine Wiederherstellung übernimmt sie gesperrt, bis der Pfad
-nachgewiesen ist.
+keinen direkten Weg ins Internet, auch nicht für DNS und IPv6. Die Seite
+„VPN-Anbieter“ zeigt Zustand, letzten Handshake, Tunneladressen, DNS-Server, Endpunkt,
+ob IPv6 über den Anbieter geht, und die Zahl der Geräte in diesem Modus; liegt der
+letzte Handshake mehr als zehn Minuten zurück, warnt sie, ebenso der Selbsttest. Liegt
+er mehr als eine Stunde zurück, obwohl eine Verbindung hinterlegt ist, entsteht
+`VPN_ANBIETER_GETRENNT` in der Fehlerübersicht (Abschnitt 16.3) mit Benachrichtigung
+(Abschnitt 16.4, Art Dienste); mit dem nächsten Handshake gilt das Ereignis als
+behoben. Die Verbindung steht in der VPN-Datenbank und damit in der Sicherung; nach
+einer Wiederherstellung bleiben die wiederhergestellten Geräte wie alle anderen bis zur
+Freigabe gesperrt (Abschnitt 17.5), danach gilt wieder der Nachweis.
 
 **Grenzen.** Die VPN-Oberfläche erklärt in einfacher Sprache: Der Anbieter sieht den
 Verkehr dieser Geräte wie bei jeder VPN-Nutzung; FamilienWölkchen verspricht nichts
@@ -1985,10 +2009,13 @@ der Anbieter aus, sind diese Geräte vom Internet getrennt, nicht aber von den
 Diensten des Servers. Der Server selbst (Updates, Mail, Zertifikate, Tor, DoH der
 normalen Geräte) nutzt den Anbieter nie.
 
-**Anleitungen.** Die VPN-Übersicht erklärt Schritt für Schritt, wie man eine
-WireGuard-Konfiguration bei Mullvad VPN und bei IVPN erzeugt und einfügt, mit
-Prüfdatum, und weist darauf hin, dass der Server beim Anbieter als eines der
-erlaubten Geräte zählt. Installationslinks sind normale bewusst geklickte Links.
+**Anleitungen.** Die Anleitungen der VPN-Verwaltung erklären Schritt für Schritt, wie
+man eine WireGuard-Konfiguration bei Mullvad VPN (Konfigurationsgenerator im Konto)
+und bei IVPN (Schlüssel auf dem Server erzeugen, öffentlichen Schlüssel im
+Kundenbereich hinterlegen, Konfiguration nach Vorlage zusammensetzen) erzeugt und
+einfügt, mit Prüfdatum, und weisen darauf hin, dass der Server beim Anbieter als eines
+der erlaubten Geräte zählt und Zusatzoptionen wie Kill Switch oder Multihop nicht
+gewählt werden. Links zu den Anbietern sind normale bewusst geklickte Links.
 
 ## 13. DNS-Filter, Resolver und Statistik
 
@@ -2699,7 +2726,7 @@ Benachrichtigt wird mindestens bei fehlgeschlagenem, zurückgestelltem oder
 abgelehntem U1- oder U2-Update, gefundener U1-Freigabe mit Installationstermin,
 Festplattenschutz ab Stufe D1, Zertifikatsablauf in weniger als 14 Tagen, Eintrag
 auf einer Reputationsliste, Fund im Lückenabgleich (Abschnitt 18.5), erreichter
-Alias-, Versand- oder Padgrenze, zu mehr als 90 Prozent belegtem Postfachkontingent, seit mehr als einer Stunde nicht erreichbarem DNS-Resolver (Abschnitt 13.2), Root-Notfallzurücksetzung (Abschnitt 7.3), laufender
+Alias-, Versand- oder Padgrenze, zu mehr als 90 Prozent belegtem Postfachkontingent, seit mehr als einer Stunde nicht erreichbarem DNS-Resolver (Abschnitt 13.2) oder VPN-Anbieter (Abschnitt 12.5), Root-Notfallzurücksetzung (Abschnitt 7.3), laufender
 Live-Diagnose (Abschnitt 8.2), Backup-Erinnerung (Abschnitt 17.2), jedem Befund der
 Integritätsprüfung und jedem unerwarteten Neustart (Abschnitt 16.5). Hinweisarten
 ohne Sicherheitsbezug sind im Adminpanel abschaltbar; Sicherheitsereignisse nicht.
@@ -3604,7 +3631,7 @@ für die verkürzte Abnahme vor.
 | T44 | `prepare` bricht ab, wenn es frühere Freigaben gibt und der Updatepfad fehlt oder die neueste ausschließt; eine v1.0-Instanz lehnt eine Freigabe ohne Pfad ab (`U1_FREIGABE_ABGELEHNT/pfad`) und aktualisiert danach auf v1.2; v1.1 aktualisiert auf v1.2; jedes Update in höchstens 20 Minuten, das Kopieren einer großen Freigabedatei belegt kaum Speicher (`TestCopyNoFollowStreamt`) |
 | T45 | Jedes Werkzeug ohne externe Skripte, Stile, Schriften und Bilder (Test); lokal per `file://` vollständig nutzbar ohne Fehlermeldung; je Werkzeug ein Manifest mit Name „FamilienWölkchen · NAME“, Kurzname, eigenem Geltungsbereich und Symbolen in 192 und 512 Pixeln, ausgeliefert als `application/manifest+json`; in Chromium als App installierbar; Service Worker hält das Werkzeug ohne Netz nutzbar und liefert nach Änderung den neuen Stand, sobald Netz besteht; Link „← Sonstiges“ online sichtbar, lokal ausgeblendet; keine Versionsnummern; Zählerstände ohne automatischen Abruf einer Datendatei und mit gespeichertem Stand nach Neustart des Browsers; Impressum: Knopf unter allen Links von Startseite und Sonstiges, Standardtext bei leerem Feld, Betreibertext nach Speichern, Reparatur und Update unverändert, eingegebenes HTML erscheint als Text, Text über 4000 Zeichen abgelehnt, Hinweis im Adminbereich nur bei leerem Feld |
 | T46 | Mail an einen Alias ohne Postfach: Vermerk mit Datum, Uhrzeit (Europe/Berlin, Sommer- und Winterzeit per Unit-Test mit eingestellter Uhr) und Adresse oben im Klartext und in der Kopfzeile; zwei Aliase in einer Mail: beide genannt; gemischte Empfänger mit Alias-Postfach und Bcc: Alias-Postfach erhält die Mail unverändert, kein Vermerk nennt eine fremde Adresse; signierte und verschlüsselte Mail nur mit Kopfzeile, S/MIME- und OpenPGP-Signatur bleiben gültig; Benachrichtigung des Servers ohne Vermerk; Klartext-, HTML- und Mail mit Anhängen bleiben in Thunderbird vollständig lesbar; Zustellschritt gestoppt: Mails bleiben in der Warteschlange und werden nach dem Start zugestellt; Kontingentablehnung von Dovecot kommt bei Postfix unverändert an; große Mail bis zur Größengrenze ohne übermäßigen Speicher; ein von außen gesetztes ORCPT auf Port 25 wird abgelehnt, ein ORCPT, das nicht ins Sammelpostfach führt, ergibt keinen Vermerk |
-| T47 | Labor mit zweiter VM als Anbieter: Anbieter-Gerät erreicht das Internet nur über den Anbieter und DNS nur über dessen DNS-Server durch den Tunnel (Beobachtung am äußeren Interface); Anbieter gestoppt, Endpunkt blockiert, Namensraum, Routingregel oder Tabelle entfernt, Firewall neu geladen, Neustart, Wiederherstellung, Moduswechsel normal↔anbieter mit bestehenden Verbindungen, IPv6 mit und ohne IPv6 beim Anbieter: kein direkter Nutzdaten-, DNS- oder IPv6-Weg; Dienste des Servers und Podcast-Abruf bleiben erreichbar; Sperrlisten und Torrent-Regeln wirken; Konfiguration mit unzulässigen Schlüsseln abgelehnt; privater Schlüssel in keiner Status-API und keinem Protokoll; normale und Tor-Geräte unbeeinflusst; Ereignis nach zehn Minuten ohne Handshake und Benachrichtigung nach einer Stunde (Unit-Test mit eingestellter Uhr); echte Verbindungen zu Mullvad und IVPN werden nur als ungeprüft benannt, solange kein Konto zur Verfügung steht |
+| T47 | Labor mit zweiter VM als Anbieter: Anbieter-Gerät erreicht das Internet nur über den Anbieter und DNS nur über dessen DNS-Server durch den Tunnel (Beobachtung am äußeren Interface); Anbieter gestoppt, Endpunkt blockiert, Schnittstelle `wg-fw-anb`, Routingregel, Route oder Tabelle `inet familienwoelkchen-anbieter` entfernt, Firewall neu geladen, Neustart, Wiederherstellung, Moduswechsel normal↔anbieter mit bestehenden Verbindungen, IPv6 mit und ohne IPv6 beim Anbieter: kein direkter Nutzdaten-, DNS- oder IPv6-Weg; Dienste des Servers und Podcast-Abruf bleiben erreichbar; Sperrlisten und Torrent-Regeln wirken; Konfiguration mit unzulässigen Schlüsseln abgelehnt; privater Schlüssel in keiner Status-API und keinem Protokoll; normale und Tor-Geräte unbeeinflusst; Warnung nach zehn Minuten ohne Handshake, Ereignis mit Benachrichtigung nach einer Stunde (Unit-Test mit eingestellter Uhr); Regelpaare im unprivilegierten Netz-Namensraum geprüft (Unit-Test); echte Verbindungen zu Mullvad und IVPN werden nur als ungeprüft benannt, solange kein Konto zur Verfügung steht |
 | T48 | Update aus dem Adminbereich mit Checkpoint und anschließendem Neustart: die Seite zeigt durchgehend Stand oder erwartete Unterbrechung, die Verwaltungsdomains zeigen während der angehaltenen Verwaltung die Wartungsseite mit Schritt und ohne Version, nach dem Ende erscheint das Ergebnis ohne Handgriff oder, wenn die Verwaltung neu gestartet wurde, nach dem Hinweis auf die neue Anmeldung; ohne Skript lädt sich die Seite selbst neu |
 | T49 | „DNS jetzt prüfen“ erkennt einen geänderten Eintrag sofort, obwohl vorher eine andere oder negative Antwort im Cache lag; nur der Maildienst darf den Cache leeren lassen, nur vor „DNS jetzt prüfen“ und nur für eingetragene Domains; der Broker lehnt ungültige, einstufige, lokale und reservierte Namen ab; scheitert das Leeren, läuft die Prüfung trotzdem; `unbound-control` ist nur über `/run/unbound.ctl` erreichbar (keine Netzadresse), Mitglied der Gruppe unbound ist nur der Broker |
 

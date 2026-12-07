@@ -22,6 +22,12 @@ var katalogS6 = map[string]Def{
 		Erklaerung: "Der WireGuard-Adapter konnte Geräte und Firewall nicht auf den gespeicherten Stand bringen. Widerrufene oder abgelaufene Geräte sind über die Firewall weiter gesperrt; neue oder verlängerte Geräte verbinden sich womöglich noch nicht.",
 		Abhilfe:    "Der Abgleich wird alle 15 Sekunden wiederholt. Bleibt die Meldung offen, mit „sudo familienwoelkchen selbsttest“ den Zustand ansehen und „sudo familienwoelkchen install“ erneut ausführen.",
 	},
+	"VPN_ANBIETER_GETRENNT": {
+		Schwere: Warnung, Komponenten: []string{"tunnel"}, Art: "dienste",
+		Titel:      "VPN-Anbieter seit über einer Stunde nicht verbunden",
+		Erklaerung: "Mit der hinterlegten Verbindung zum VPN-Anbieter gelang seit mehr als einer Stunde kein Handshake. Geräte mit Ausgang über den Anbieter erreichen das Internet in dieser Zeit nicht; die Dienste des Servers erreichen sie weiter. Sie weichen nie auf direkten Verkehr aus.",
+		Abhilfe:    "In der VPN-Verwaltung den Zustand der Anbieter-Verbindung ansehen. Oft ist das Gerätelimit beim Anbieter erreicht, der Schlüssel dort gelöscht oder der Anbieter-Server gewechselt; dann beim Anbieter eine neue WireGuard-Konfiguration erzeugen und einfügen.",
+	},
 	"DNS_RESOLVER_AUSFALL": {
 		Schwere: Warnung, Komponenten: []string{"dns"}, Art: "dienste",
 		Params:     map[string]string{"rang1": "Resolver Rang 1", "rang2": "Resolver Rang 2", "rang3": "Resolver Rang 3"},

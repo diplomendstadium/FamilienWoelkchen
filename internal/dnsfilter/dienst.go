@@ -104,6 +104,8 @@ type Dienst struct {
 	TorGewaehlt func() bool
 	// TorUpstream ersetzt Tors DNSPort (nur Tests).
 	TorUpstream string
+	// AnbieterDatei ersetzt den Speicherort der Anbieter-Liste (nur Tests).
+	AnbieterDatei string
 
 	n4, n6  netip.Prefix
 	a4, a6  netip.Addr
@@ -114,6 +116,10 @@ type Dienst struct {
 	px      *proxy.Proxy
 	tor     *TorPfad
 	pxTor   *proxy.Proxy
+	// anb sind die Anbieter-Geräte und ihr DNS-Weg (SPEC.md 12.5).
+	anb atomic.Pointer[anbieterZustand]
+	// anbFragen ersetzt die Anfrage beim Anbieter (nur Tests).
+	anbFragen func(context.Context, *anbieterZustand, *dns.Msg) (*dns.Msg, error)
 
 	aktMu      sync.Mutex
 	laeuft     atomic.Bool
@@ -167,6 +173,7 @@ func (d *Dienst) vorbelegen() error {
 	}
 	d.z = NeuerZaehler()
 	d.tab.Store(LeereTabelle)
+	d.anb.Store(&anbieterZustand{quellen: map[netip.Addr]bool{}})
 	d.tor, err = NeuerTorPfad(d.TorUpstream, d.Now)
 	return err
 }
@@ -179,6 +186,7 @@ func (d *Dienst) Vorbereiten(ctx context.Context) error {
 	if err := d.Sp.StartVermerken(ctx); err != nil {
 		return err
 	}
+	d.anbieterLaden()
 	if err := d.resolverLaden(ctx); err != nil {
 		return err
 	}
@@ -313,11 +321,39 @@ func (d *Dienst) Handler(ctx context.Context, p *proxy.Proxy, dctx *proxy.DNSCon
 		return nil
 	}
 	d.z.Zaehle(src, Eingegangen)
+	anb := d.anb.Load()
+	if anb.unbekannt {
+		// Unklar, welche Geräte über den Anbieter gehen: nichts beantworten,
+		// bis der WireGuard-Adapter die Liste neu meldet.
+		d.z.Zaehle(src, Fehler)
+		dctx.Res = new(dns.Msg).SetRcode(dctx.Req, dns.RcodeServerFailure)
+		return nil
+	}
 	// Die Sperrentscheidung fällt vor jeder Cacheantwort.
 	if d.tab.Load().Gesperrt(dctx.Req.Question[0].Name) {
 		d.z.Zaehle(src, Gesperrt)
 		dctx.Res = new(dns.Msg).SetRcode(dctx.Req, dns.RcodeNameError)
 		dctx.Res.RecursionAvailable = true
+		return nil
+	}
+	if anb.quellen[src] {
+		// Anbieter-Gerät: nur der DNS-Server des Anbieters durch dessen
+		// Tunnel, ohne Cache und ohne Ausweichweg (SPEC.md 12.5).
+		cctx, cancel := context.WithTimeout(ctx, 2*AnbieterTimeout)
+		r, err := d.anbieterFrage(cctx, anb, dctx.Req)
+		cancel()
+		if err != nil {
+			d.z.Zaehle(src, Fehler)
+			dctx.Res = new(dns.Msg).SetRcode(dctx.Req, dns.RcodeServerFailure)
+			return nil
+		}
+		r.Id = dctx.Req.Id
+		dctx.Res = r
+		if r.Rcode == dns.RcodeSuccess || r.Rcode == dns.RcodeNameError {
+			d.z.Zaehle(src, Weitergeleitet)
+		} else {
+			d.z.Zaehle(src, Fehler)
+		}
 		return nil
 	}
 	err := p.Resolve(ctx, dctx)
@@ -791,7 +827,7 @@ func (d *Dienst) neuerAufbauSpaeter() {
 
 // Ops liefert die Operationsliste.
 func (d *Dienst) Ops() map[string]lokalrpc.Op {
-	return map[string]lokalrpc.Op{
+	ops := map[string]lokalrpc.Op{
 		"status": {Erlaubt: lesend, Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
 			if err := lokalrpc.Leer(raw); err != nil {
 				return nil, err
@@ -1036,4 +1072,6 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			return nil, nil
 		}},
 	}
+	d.anbieterOps(ops)
+	return ops
 }

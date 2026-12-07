@@ -23,6 +23,7 @@
 <a href="/selbsttest">Selbsttest</a>
 <a href="/benachrichtigungen">Benachrichtigungen</a>
 {{end}}{{if eq .Dienst "vpn"}}<a href="/dns">DNS-Filter</a>
+<a href="/anbieter">VPN-Anbieter</a>
 <a href="/anleitungen">Anleitungen</a>
 {{end}}<a href="/konto">Konto und Sicherheit</a>
 <form method="post" action="/abmelden"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="link" type="submit">Abmelden</button></form>

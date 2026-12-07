@@ -85,6 +85,8 @@
       document.getElementById("zum-geraet").href = "/geraete/" + encodeURIComponent(j.id);
       document.getElementById("tor-hinweis").hidden = !j.tor || j.tor_offen;
       document.getElementById("tor-offen").hidden = !j.tor_offen;
+      document.getElementById("anbieter-hinweis").hidden = !j.anbieter || j.anbieter_offen;
+      document.getElementById("anbieter-offen").hidden = !j.anbieter_offen;
       var alt = document.getElementById("js-fehler");
       if (alt) alt.remove();
     }).catch(function () {

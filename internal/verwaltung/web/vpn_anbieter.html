@@ -1,0 +1,50 @@
+{{define "inhalt"}}<h1>VPN-Anbieter</h1>
+{{with .Daten}}{{if .Fehler}}<p class="meldung fehler" role="alert">{{.Fehler}}</p>{{end}}
+{{if .LadeFehler}}<p class="meldung warnung">{{.LadeFehler}} Bis dahin sind Geräte im Modus „über VPN-Anbieter“ gesperrt.</p>{{end}}
+<p>Geräte im Modus <strong>über VPN-Anbieter</strong> erreichen das Internet nach dem DNS-Filter ausschließlich über eine WireGuard-Verbindung zu einem kommerziellen VPN-Anbieter. Den Modus wählst du je Gerät; alle diese Geräte teilen sich die eine Verbindung. Neue Geräte sind weiter im Modus normal.</p>
+{{with .A}}<div class="karte">
+<h2>Hinterlegte Verbindung</h2>
+<p><span class="zustand {{$.Daten.Klasse}}">{{$.Daten.Zustand}}</span></p>
+{{if .Fehler}}<p class="meldung warnung">{{.Fehler}} Geräte im Modus „über VPN-Anbieter“ bleiben gesperrt, bis der Weg nachgewiesen ist; nichts geht direkt ins Internet.</p>{{end}}
+<table><tbody>
+<tr><th scope="row">Endpunkt</th><td><code>{{.Endpunkt}}</code></td></tr>
+<tr><th scope="row">Tunneladressen</th><td>{{range $i, $a := .Adressen}}{{if $i}}, {{end}}<code>{{$a}}</code>{{end}}</td></tr>
+<tr><th scope="row">DNS-Server des Anbieters</th><td>{{range $i, $a := .DNS}}{{if $i}}, {{end}}<code>{{$a}}</code>{{end}}</td></tr>
+<tr><th scope="row">IPv6 über den Anbieter</th><td>{{if .IPv6}}ja{{else if not $.Daten.ServerIPv6}}nein – der Server hat keinen IPv6-Ausgang; IPv6 bleibt im Tunnel gesperrt{{else}}nein – die Konfiguration enthält keine IPv6-Adresse mit <code>::/0</code>; IPv6 dieser Geräte wird abgewiesen{{end}}</td></tr>
+<tr><th scope="row">Letzter Handshake</th><td>{{$.Daten.Handshake}}</td></tr>
+<tr><th scope="row">Verkehr seit dem letzten Start</th><td>↑ {{$.Daten.Gesend}} gesendet, ↓ {{$.Daten.Empfangen}} empfangen</td></tr>
+<tr><th scope="row">Hinterlegt am</th><td>{{$.Daten.Gespeichert}}</td></tr>
+<tr><th scope="row">Geräte in diesem Modus</th><td>{{$.Daten.Geraete}}</td></tr>
+</tbody></table>
+<p class="leise klein">Mit einer funktionierenden Verbindung gibt es spätestens alle zwei bis drei Minuten einen Handshake. Liegt er mehr als eine Stunde zurück, erscheint eine Meldung im Adminbereich.</p>
+</div>{{end}}
+<div class="karte">
+{{if or .A .LadeFehler}}<h2>Verbindung ersetzen oder entfernen</h2>{{else}}<h2>Verbindung hinterlegen</h2>{{end}}
+{{if and (or .A .LadeFehler) (not .Frisch)}}<p>Ersetzen und Entfernen verlangen eine frische Bestätigung.</p>
+<p><a class="knopf zweit" href="/bestaetigen">Mit Passwort und Code bestätigen</a></p>
+{{else}}<form method="post" action="/anbieter">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="speichern">
+<label for="konfig">WireGuard-Konfiguration des Anbieters</label>
+<textarea id="konfig" name="konfig" rows="14" maxlength="8192" required autocomplete="off" spellcheck="false" class="code-eingabe" placeholder="[Interface]&#10;PrivateKey = …&#10;Address = …&#10;DNS = …&#10;&#10;[Peer]&#10;PublicKey = …&#10;AllowedIPs = 0.0.0.0/0, ::/0&#10;Endpoint = …"></textarea>
+<p class="leise klein">Übernommen werden genau ein <code>[Interface]</code> mit <code>PrivateKey</code>, <code>Address</code> (eine IPv4- und höchstens eine IPv6-Adresse) und <code>DNS</code> (ein Server je Adressfamilie) sowie genau ein <code>[Peer]</code> mit <code>PublicKey</code>, <code>Endpoint</code>, <code>AllowedIPs</code> nur mit <code>0.0.0.0/0</code> und <code>::/0</code>, optional <code>PresharedKey</code> und <code>PersistentKeepalive</code>. Zeilen wie <code>PostUp</code>, <code>Table</code> oder <code>MTU</code> werden abgelehnt; der Server führt aus der Konfiguration nie etwas aus. Der private Schlüssel wird geschützt gespeichert und nie wieder angezeigt.</p>
+<button type="submit">{{if or .A .LadeFehler}}Verbindung ersetzen{{else}}Verbindung hinterlegen{{end}}</button>
+</form>
+{{if or .A .LadeFehler}}<form method="post" action="/anbieter">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="entfernen">
+<p><label><input type="checkbox" name="verstanden" value="ja" required> Geräte im Modus „über VPN-Anbieter“ sind danach gesperrt, bis wieder eine Verbindung steht oder ich sie auf normal umstelle.</label></p>
+<button class="zweit" type="submit">Verbindung entfernen</button>
+</form>{{end}}{{end}}
+</div>
+<div class="karte">
+<h2>Was du wissen solltest</h2>
+<ul>
+<li>Der Anbieter sieht den Verkehr dieser Geräte wie bei jeder VPN-Nutzung. FamilienWölkchen verspricht nichts darüber, was er protokolliert.</li>
+<li>Alle Geräte in diesem Modus teilen sich eine Ausgangsadresse beim Anbieter.</li>
+<li>Fällt der Anbieter aus oder fehlt die Verbindung, sind diese Geräte vom Internet getrennt, aber nicht von den Diensten dieses Servers (Startseite, Werkzeuge, Cloud, Pad, Mail, Verwaltung). Sie weichen nie auf den direkten Weg aus, auch nicht für DNS oder IPv6.</li>
+<li>Sperrlisten, Torrent-Sperren und die Sperre privater Ziele gelten weiter. Erlaubte DNS-Anfragen beantwortet der DNS-Server des Anbieters durch den Tunnel.</li>
+<li>Der Server selbst nutzt den Anbieter nie: Updates, Mail, Zertifikate, Tor und die Geräte im Modus normal gehen wie bisher direkt.</li>
+<li>Beim Anbieter zählt der Server als eines der erlaubten Geräte.</li>
+</ul>
+<p>Schritt für Schritt für Mullvad VPN und IVPN: <a href="/anleitungen#anbieter">Anleitungen</a>.</p>
+</div>
+{{end}}{{end}}

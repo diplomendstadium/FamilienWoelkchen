@@ -30,6 +30,16 @@ type fakeWG struct {
 	tor       bool
 	torFehler error
 	d         *vpn.Dienst
+	// Anbieter-Pfad: Ergebnis der Prüfung über den Anbieter.
+	anbFehler error
+}
+
+func (f *fakeWG) AnbieterAbgleichen(_ context.Context, soll vpn.AnbieterSoll) (vpn.AnbieterIst, error) {
+	ist := vpn.AnbieterIst{Regeln: soll.Quellen}
+	if soll.V != nil {
+		ist.Link, ist.PeerPub, ist.Peers, ist.Adressen, ist.Route4, ist.Route6 = true, soll.V.PeerPub, 1, soll.V.Quellen(), true, soll.IPv6
+	}
+	return ist, nil
 }
 
 func (f *fakeWG) SchnittstelleSichern(context.Context, netip.Prefix) (bool, error) { return false, nil }
@@ -73,6 +83,19 @@ func vpnUmgebung(t *testing.T) (*umgebung, *fakeWG) {
 		SchluesselPfad: filepath.Join(dir, "server.key"),
 		TorGewaehlt:    func() bool { return wg.tor }, TorPruefen: func(context.Context) error { return wg.torFehler }}
 	wg.d = vd
+	vd.AnbieterPruefen = func(context.Context) error { return wg.anbFehler }
+	vd.Nachschlagen = func(context.Context, string) ([]netip.Addr, error) {
+		return []netip.Addr{netip.MustParseAddr("192.0.2.5")}, nil
+	}
+	var dnsOps map[string]lokalrpc.Op
+	vd.DNSAnbieter = func(ctx context.Context, a vpn.AnbieterDNS) error {
+		if dnsOps == nil {
+			return errors.New("DNS-Filter noch nicht gestartet")
+		}
+		raw, _ := json.Marshal(a)
+		_, err := dnsOps["anbieter.setzen"].Run(ctx, "fw-wg", raw)
+		return err
+	}
 	if err := vd.Vorbereiten(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -83,10 +106,12 @@ func vpnUmgebung(t *testing.T) (*umgebung, *fakeWG) {
 	t.Cleanup(func() { sp.DB.Close() })
 	// Kein Netz im Test: jeder Listenabruf scheitert.
 	ab := &dnsfilter.Abrufer{Client: &http.Client{Transport: keinNetz{}}}
-	dd := &dnsfilter.Dienst{K: dnsfilter.Konfig{ULA: "fd12:3456:789a::/48"}, Sp: sp, Abrufer: ab, ListenDir: dir, Logf: func(string, ...any) {}}
+	dd := &dnsfilter.Dienst{K: dnsfilter.Konfig{ULA: "fd12:3456:789a::/48"}, Sp: sp, Abrufer: ab, ListenDir: dir, Logf: func(string, ...any) {},
+		AnbieterDatei: filepath.Join(dir, "anbieter.json")}
 	if err := dd.Vorbereiten(context.Background()); err != nil {
 		t.Fatal(err)
 	}
+	dnsOps = dd.Ops()
 	ops := map[string]map[string]lokalrpc.Op{vpn.Socket: vd.Ops(), dnsfilter.Socket: dd.Ops()}
 	u.s.cfg.Lokal = func(ctx context.Context, socket, op string, args, aus any) error {
 		if args == nil {
@@ -236,7 +261,7 @@ func TestVPNDNSSeite(t *testing.T) {
 	if b := c.do("GET", "/dns", nil).Body.String(); !strings.Contains(b, "dns.example.net") {
 		t.Error("Resolver nicht gespeichert")
 	}
-	if b := c.do("GET", "/anleitungen", nil).Body.String(); !strings.Contains(b, "Ab Android 7.0") || !strings.Contains(b, "geprüft am") {
+	if b := c.do("GET", "/anleitungen", nil).Body.String(); !strings.Contains(b, "Ab Android 7.0") || !strings.Contains(b, "geprüft am") || !strings.Contains(b, "Stand der Angaben: 07.12.2026") || !strings.Contains(b, "Add New Key") {
 		t.Error("Anleitungen ohne Mindestversion oder Prüfdatum")
 	}
 }
@@ -394,5 +419,83 @@ func TestVPNNeuImTorModus(t *testing.T) {
 	}
 	if w := c.post("/geraete/neu", "name", "X", "ablauf", "", "verfahren", "server", "public_key", "", "antwort", "html", "modus", "direkt"); !strings.Contains(w.Body.String(), "Bitte einen Modus wählen") {
 		t.Fatal("ungültiger Modus angenommen")
+	}
+}
+
+// Ausgang über einen VPN-Anbieter (SPEC.md 12.5): Hinterlegen ohne, Ersetzen
+// und Entfernen nur mit frischer Bestätigung; Schlüssel nie in einer Seite.
+func TestVPNAnbieter(t *testing.T) {
+	u, wg := vpnUmgebung(t)
+	c := u.client()
+	seed, _ := c.einrichten(neuPW)
+	u.uhr.add(6 * time.Minute)
+	priv := "eM7eC1d1R4lBFZ0Ys9fHMxIcYbIYG2SDGPV3IdNz+Hc="
+	konfig := "[Interface]\nPrivateKey = " + priv + "\nAddress = 10.66.1.2/32\nDNS = 10.64.0.1\n\n[Peer]\nPublicKey = 7bYbI4e0GQOVg8T1pOH9fZZbZ1kKYk6Qj0p3n0B6uFI=\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = vpn.example.net:51820\n"
+
+	b := c.do("GET", "/anbieter", nil).Body.String()
+	if !strings.Contains(b, "Verbindung hinterlegen") || !strings.Contains(b, "/anleitungen#anbieter") {
+		t.Fatalf("Anbieter-Seite ohne Formular:\n%s", b)
+	}
+	if b = c.do("GET", "/geraete/neu", nil).Body.String(); strings.Contains(b, `value="anbieter"`) {
+		t.Fatal("Modus anbieter ohne Verbindung angeboten")
+	}
+	// Ungültig: Erklärung, der Text kommt nicht zurück ins Formular.
+	b = c.post("/anbieter", "aktion", "speichern", "konfig", konfig+"PostUp = reboot\n").Body.String()
+	if !strings.Contains(b, "Befehle aus der Konfiguration") || strings.Contains(b, priv) {
+		t.Fatalf("Ablehnung:\n%s", b)
+	}
+	wantRedirect(t, c.post("/anbieter", "aktion", "speichern", "konfig", konfig), "/anbieter")
+	b = c.do("GET", "/anbieter", nil).Body.String()
+	for _, w := range []string{"vpn.example.net:51820", "10.66.1.2", "10.64.0.1", "verbunden", "Verbindung ersetzen oder entfernen", "Mit Passwort und Code bestätigen"} {
+		if !strings.Contains(b, w) && !(w == "verbunden" && strings.Contains(b, "noch kein Handshake")) {
+			t.Errorf("Anbieter-Seite ohne %q", w)
+		}
+	}
+	if strings.Contains(b, priv) {
+		t.Fatal("privater Schlüssel in der Seite")
+	}
+	// Gerät anlegen und umstellen.
+	b = c.post("/geraete/neu", "name", "Tablet", "ablauf", "", "verfahren", "server", "public_key", "", "antwort", "html", "modus", "anbieter").Body.String()
+	if !strings.Contains(b, "über VPN-Anbieter“ angelegt") {
+		t.Fatalf("Anlage im Anbieter-Modus:\n%s", b)
+	}
+	id := geraeteLink.FindStringSubmatch(b)[1]
+	if len(wg.sets.Anb4) != 1 || len(wg.sets.V4) != 1 {
+		t.Fatalf("Sets: %+v", wg.sets)
+	}
+	if b = c.do("GET", "/geraete/"+id, nil).Body.String(); !strings.Contains(b, "Modus <strong>über VPN-Anbieter</strong>") || !strings.Contains(b, "Auf normal umstellen") {
+		t.Fatalf("Geräteseite:\n%s", b)
+	}
+	wantRedirect(t, c.post("/geraete/"+id, "aktion", "modus", "modus", "normal"), "/geraete/"+id)
+	if len(wg.sets.Anb4) != 0 || len(wg.sets.V4) != 1 {
+		t.Fatalf("nach normal: %+v", wg.sets)
+	}
+	// Prüfung über den Anbieter scheitert: gesperrt, Hinweis.
+	wg.anbFehler = errors.New("keine Antwort")
+	wantRedirect(t, c.post("/geraete/"+id, "aktion", "modus", "modus", "anbieter"), "/geraete/"+id)
+	if b = c.do("GET", "/geraete/"+id, nil).Body.String(); !strings.Contains(b, "ließ sich nicht nachweisen") || !strings.Contains(b, "Umstellung abschließen") {
+		t.Fatalf("gescheiterte Umstellung:\n%s", b)
+	}
+	if len(wg.sets.V4) != 0 {
+		t.Fatal("Gerät nach gescheiterter Prüfung nicht gesperrt")
+	}
+	wg.anbFehler = nil
+	wantRedirect(t, c.post("/geraete/"+id, "aktion", "modus", "modus", "anbieter"), "/geraete/"+id)
+	if len(wg.sets.Anb4) != 1 {
+		t.Fatal("Freigabe nach Abschluss fehlt")
+	}
+	// Ersetzen und Entfernen nur mit frischer Bestätigung.
+	wantRedirect(t, c.post("/anbieter", "aktion", "entfernen", "verstanden", "ja"), "/bestaetigen")
+	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/konto")
+	wantRedirect(t, c.post("/anbieter", "aktion", "entfernen"), "/anbieter")
+	if len(wg.sets.Anb4) != 1 {
+		t.Fatal("ohne Häkchen entfernt")
+	}
+	wantRedirect(t, c.post("/anbieter", "aktion", "entfernen", "verstanden", "ja"), "/anbieter")
+	if len(wg.sets.V4) != 0 || len(wg.sets.Anb4) != 0 {
+		t.Fatalf("Anbieter-Gerät nach Entfernen nicht gesperrt: %+v", wg.sets)
+	}
+	if b = c.do("GET", "/", nil).Body.String(); !strings.Contains(b, "über VPN-Anbieter") || !strings.Contains(b, "nicht nachgewiesen") {
+		t.Fatalf("Übersicht:\n%s", b)
 	}
 }

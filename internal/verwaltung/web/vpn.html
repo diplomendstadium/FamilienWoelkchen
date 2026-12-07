@@ -13,6 +13,8 @@
 <p><button type="submit">Geräte freigeben</button> <span class="leise klein">Verlangt eine frische Bestätigung mit Passwort und Code.</span></p>
 </form>{{end}}
 </div>{{end}}
+{{if .Status.AnbieterFehler}}<p class="meldung warnung">{{.Status.AnbieterFehler}} Details unter <a href="/anbieter">VPN-Anbieter</a>.</p>{{end}}
+{{with .Status.Anbieter}}{{if not .Frei}}<p class="meldung warnung">Der Weg über den VPN-Anbieter ist gerade nicht nachgewiesen. Geräte im Modus „über VPN-Anbieter“ sind gesperrt und gehen nie direkt ins Internet. Details unter <a href="/anbieter">VPN-Anbieter</a>.</p>{{end}}{{end}}
 {{with .DNS}}{{if .Notanker}}<p class="meldung warnung"><strong>Notanker aktiv:</strong> Die Resolver auf Rang 1 und 2 antworten nicht; DNS-Anfragen beantwortet gerade Rang 3. Details unter <a href="/dns">DNS-Filter</a>.</p>{{end}}{{end}}
 <div class="karte">
 <p><strong>{{.Status.Aktive}}</strong> von {{.Status.Max}} möglichen aktiven Geräten. Verbindungsziel <code>{{.Status.Endpoint}}</code>, Tunnel für IPv4 und IPv6{{if not .Status.IPv6Ausgang}} (der Server hat keinen IPv6-Ausgang: IPv6 bleibt im Tunnel gesperrt, Geräte nutzen IPv4){{end}}.</p>
@@ -22,7 +24,7 @@
 <thead><tr><th scope="col">Gerät</th><th scope="col">Zustand</th><th scope="col">Letzte Verbindung</th><th scope="col">Verkehr 24 h</th></tr></thead>
 <tbody>{{range .Geraete}}<tr>
 <td><a href="/geraete/{{.ID}}">{{.Name}}</a><br><span class="leise klein">{{.Adresse4}}</span></td>
-<td><span class="zustand {{.Klasse}}">{{.Status}}</span>{{if .Ablauf}}<br><span class="leise klein">bis {{.Ablauf}}</span>{{end}}{{if .Tor}}<br><span class="leise klein">Tor-Modus</span>{{end}}{{if .TorrentFrei}}<br><span class="leise klein">Torrent-Regeln ausgesetzt</span>{{end}}</td>
+<td><span class="zustand {{.Klasse}}">{{.Status}}</span>{{if .Ablauf}}<br><span class="leise klein">bis {{.Ablauf}}</span>{{end}}{{if .Tor}}<br><span class="leise klein">Tor-Modus</span>{{end}}{{if .Anbieter}}<br><span class="leise klein">über VPN-Anbieter</span>{{end}}{{if .TorrentFrei}}<br><span class="leise klein">Torrent-Regeln ausgesetzt</span>{{end}}</td>
 <td>{{.Letzte}}</td>
 <td>↑ {{.Empfangen24}}<br>↓ {{.Gesendet24}}</td>
 </tr>{{end}}</tbody></table>

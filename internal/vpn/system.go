@@ -29,6 +29,9 @@ type System interface {
 	SetsLesen(ctx context.Context) (Sets, error)
 	// VerbindungenTrennen entfernt Verbindungsverfolgungseinträge der Adressen.
 	VerbindungenTrennen(ctx context.Context, adressen []netip.Addr) error
+	// AnbieterAbgleichen bringt den Anbieter-Pfad (Schnittstelle, Routen,
+	// Regeln) auf den Sollzustand und liest ihn danach (SPEC.md 12.5).
+	AnbieterAbgleichen(ctx context.Context, soll AnbieterSoll) (AnbieterIst, error)
 }
 
 // Linux ist das System mit ip, wg, nft und conntrack.
@@ -126,8 +129,11 @@ func (Linux) PeerEntfernen(ctx context.Context, pub string) error {
 
 // Sets sind die Adressmengen der Firewall: Geräte im normalen Modus, davon
 // die mit Ausnahme von den Torrent-Protokollregeln, und Geräte im Tor-Modus.
+// Anbieter-Geräte stehen in V4/V6 und zugleich in Anb4/Anb6 der eigenen
+// Tabelle NftAnbTabelle; AnbQuellen sind die Tunneladressen der Verbindung.
 type Sets struct {
 	V4, V6, Frei4, Frei6, Tor4, Tor6 []netip.Addr
+	Anb4, Anb6, AnbQuellen           []netip.Addr
 }
 
 func (s *Sets) felder() []struct {
@@ -140,7 +146,8 @@ func (s *Sets) felder() []struct {
 	}{{NftSet4, &s.V4}, {NftSet6, &s.V6}, {NftFrei4, &s.Frei4}, {NftFrei6, &s.Frei6}, {NftTor4, &s.Tor4}, {NftTor6, &s.Tor6}}
 }
 
-// Klasse liefert den Pfad einer Adresse: normal, tor oder "" (gesperrt).
+// Klasse liefert den Pfad einer Adresse: normal, tor, anbieter oder ""
+// (gesperrt).
 func (s Sets) Klasse(a netip.Addr) string {
 	enthalten := func(l []netip.Addr) bool {
 		for _, x := range l {
@@ -151,6 +158,8 @@ func (s Sets) Klasse(a netip.Addr) string {
 		return false
 	}
 	switch {
+	case (enthalten(s.V4) || enthalten(s.V6)) && (enthalten(s.Anb4) || enthalten(s.Anb6)):
+		return ModusAnbieter
 	case enthalten(s.V4) || enthalten(s.V6):
 		return ModusNormal
 	case enthalten(s.Tor4) || enthalten(s.Tor6):
@@ -159,9 +168,13 @@ func (s Sets) Klasse(a netip.Addr) string {
 	return ""
 }
 
-// SetsText erzeugt die nft-Transaktion für die Sets; nft wendet sie atomar an.
+// SetsText erzeugt die nft-Transaktion für die Sets; nft wendet sie atomar
+// an. Sie ersetzt zugleich die Tabelle des Anbieter-Pfads: Lädt die Firewall
+// neu (flush ruleset), fehlen beide, und Anbieter-Geräte erhalten ihre
+// Freigabe nur zusammen mit dieser Tabelle zurück.
 func SetsText(s Sets) string {
 	var b strings.Builder
+	b.WriteString(anbieterTabelleText(s))
 	for _, x := range s.felder() {
 		fmt.Fprintf(&b, "flush set inet %s %s\n", NftTabelle, x.set)
 	}
@@ -191,6 +204,20 @@ func (Linux) SetsLesen(ctx context.Context) (Sets, error) {
 	var s Sets
 	for _, x := range s.felder() {
 		b, err := lauf(ctx, "nft", "", "-j", "list", "set", "inet", NftTabelle, x.set)
+		if err != nil {
+			return s, err
+		}
+		a, err := ParseSetJSON(b)
+		if err != nil {
+			return s, err
+		}
+		*x.a = a
+	}
+	for _, x := range []struct {
+		set string
+		a   *[]netip.Addr
+	}{{NftAnb4, &s.Anb4}, {NftAnb6, &s.Anb6}} {
+		b, err := lauf(ctx, "nft", "", "-j", "list", "set", "inet", NftAnbTabelle, x.set)
 		if err != nil {
 			return s, err
 		}

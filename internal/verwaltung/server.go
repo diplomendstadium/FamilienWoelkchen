@@ -209,8 +209,9 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		grenze := int64(maxForm)
-		if r.URL.Path == "/impressum" {
-			// Bis 4000 Zeichen, URL-kodiert bis zu zwölf Bytes je Zeichen.
+		if r.URL.Path == "/impressum" || r.URL.Path == "/anbieter" {
+			// Impressum bis 4000 Zeichen, URL-kodiert bis zu zwölf Bytes je
+			// Zeichen; Anbieter-Konfiguration bis 8 KiB, URL-kodiert bis 24 KiB.
 			grenze = maxImpressumForm
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, grenze)

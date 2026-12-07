@@ -3,7 +3,9 @@ package dnsfilter
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"net"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -637,3 +639,145 @@ func (a antwortUp) Exchange(_ context.Context, m *dns.Msg) (*dns.Msg, error) {
 }
 func (antwortUp) Address() string { return "antwort" }
 func (antwortUp) Close() error    { return nil }
+
+// Anbieter-Pfad (SPEC.md 12.5): Sperrlisten wie überall, erlaubte Anfragen
+// nur beim DNS-Server des Anbieters, nie über DoH oder den Cache.
+func TestAnbieterPfad(t *testing.T) {
+	d, doh := testDienst(t)
+	ctx := context.Background()
+	d.AnbieterDatei = filepath.Join(t.TempDir(), "anbieter.json")
+	os.WriteFile(d.listenDatei("L1"), []byte("||werbung.example^\n"), 0o640)
+	d.Neuaufbau(ctx)
+	var gefragt int
+	var fehler error
+	d.anbFragen = func(_ context.Context, z *anbieterZustand, m *dns.Msg) (*dns.Msg, error) {
+		if z.server != netip.MustParseAddr("10.64.0.1") || z.quelle != netip.MustParseAddr("10.66.1.2") {
+			t.Fatalf("Weg %v von %v", z.server, z.quelle)
+		}
+		gefragt++
+		if fehler != nil {
+			return nil, fehler
+		}
+		r := new(dns.Msg).SetReply(m)
+		r.Id = 4711
+		r.Answer = []dns.RR{&dns.A{Hdr: dns.RR_Header{Name: m.Question[0].Name, Rrtype: dns.TypeA, Class: dns.ClassINET, Ttl: 60}, A: net.IPv4(192, 0, 2, 9)}}
+		return r, nil
+	}
+	px, err := d.neuerProxy(nil, nil, wechsel{d})
+	if err != nil {
+		t.Fatal(err)
+	}
+	anfrage := func(von, name string) *dns.Msg {
+		dctx := &proxy.DNSContext{Proto: proxy.ProtoUDP, Req: frage(name), Addr: netip.MustParseAddrPort(von)}
+		if err := d.Handler(ctx, px, dctx); err != nil {
+			t.Fatal(err)
+		}
+		return dctx.Res
+	}
+	st := AnbieterStand{Adressen: []string{"10.218.0.5", "fd12:3456:789a:1::5"}, DNS4: "10.64.0.1", Quelle4: "10.66.1.2"}
+	if err := d.anbieterSetzen(st); err != nil {
+		t.Fatal(err)
+	}
+	if r := anfrage("10.218.0.5:4000", "ads.werbung.example"); r.Rcode != dns.RcodeNameError || gefragt != 0 {
+		t.Fatalf("Sperre: %v", r)
+	}
+	for _, von := range []string{"10.218.0.5:4000", "[fd12:3456:789a:1::5]:4000"} {
+		r := anfrage(von, "example.org")
+		if r.Rcode != dns.RcodeSuccess || len(r.Answer) != 1 || r.Id == 4711 {
+			t.Fatalf("über den Anbieter: %v", r)
+		}
+	}
+	if gefragt != 2 || doh.zahl() != 0 {
+		t.Fatalf("Anbieter %d, DoH %d", gefragt, doh.zahl())
+	}
+	fehler = errors.New("Tunnel weg")
+	if r := anfrage("10.218.0.5:4000", "example.net"); r.Rcode != dns.RcodeServerFailure || doh.zahl() != 0 {
+		t.Fatalf("Ausfall: %v, DoH %d", r, doh.zahl())
+	}
+	fehler = nil
+	// Normale Geräte bleiben beim DoH-Pfad.
+	if r := anfrage("10.218.0.2:4000", "example.org"); r.Rcode != dns.RcodeSuccess || doh.zahl() != 1 || gefragt != 3 {
+		t.Fatalf("normal: %v, DoH %d, Anbieter %d", r, doh.zahl(), gefragt)
+	}
+	// Neustart: Die gespeicherte Liste gilt weiter.
+	d.anb.Store(&anbieterZustand{quellen: map[netip.Addr]bool{}})
+	d.anbieterLaden()
+	anfrage("10.218.0.5:4000", "example.com")
+	if gefragt != 4 {
+		t.Fatal("Liste nach Neustart verloren")
+	}
+	// Unlesbare Liste: keine Antwort aus dem Tunnel, bis neu gemeldet.
+	os.WriteFile(d.AnbieterDatei, []byte("{kaputt"), 0o600)
+	d.anbieterLaden()
+	if r := anfrage("10.218.0.2:4000", "example.org"); r.Rcode != dns.RcodeServerFailure {
+		t.Fatalf("unbekannt: %v", r)
+	}
+	if err := d.anbieterSetzen(AnbieterStand{Adressen: []string{}}); err != nil {
+		t.Fatal(err)
+	}
+	if r := anfrage("10.218.0.5:4000", "example.org"); r.Rcode != dns.RcodeSuccess || gefragt != 4 {
+		t.Fatalf("nach Entfernen: %v, Anbieter %d", r, gefragt)
+	}
+	// Ohne DNS-Weg: SERVFAIL statt DoH.
+	if err := d.anbieterSetzen(AnbieterStand{Adressen: []string{"10.218.0.5"}}); err != nil {
+		t.Fatal(err)
+	}
+	d.anbFragen = nil
+	vorher := doh.zahl()
+	if r := anfrage("10.218.0.5:4000", "neu.example.org"); r.Rcode != dns.RcodeServerFailure || doh.zahl() != vorher {
+		t.Fatalf("ohne Weg: %v", r)
+	}
+	for _, kaputt := range []AnbieterStand{
+		{Adressen: []string{"198.51.100.5"}},
+		{Adressen: []string{"10.218.0.1"}},
+		{DNS4: "10.218.0.1", Quelle4: "10.66.1.2"},
+		{DNS4: "10.64.0.1"},
+		{DNS4: "10.64.0.1", Quelle4: "fc00::1"},
+		{DNS6: "127.0.0.1", Quelle6: "::1"},
+	} {
+		if d.anbieterSetzen(kaputt) == nil {
+			t.Errorf("angenommen: %+v", kaputt)
+		}
+	}
+}
+
+// anbieterFragen weicht bei abgeschnittener Antwort auf TCP aus.
+func TestAnbieterFragenTCP(t *testing.T) {
+	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := pc.LocalAddr().(*net.UDPAddr).Port
+	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+	if err != nil {
+		pc.Close()
+		t.Skip("Port für TCP belegt")
+	}
+	var tcp atomic.Int32
+	h := dns.HandlerFunc(func(w dns.ResponseWriter, m *dns.Msg) {
+		r := new(dns.Msg).SetReply(m)
+		if _, ok := w.RemoteAddr().(*net.UDPAddr); ok {
+			r.Truncated = true
+		} else {
+			tcp.Add(1)
+			r.Answer = []dns.RR{&dns.A{Hdr: dns.RR_Header{Name: m.Question[0].Name, Rrtype: dns.TypeA, Class: dns.ClassINET, Ttl: 60}, A: net.IPv4(192, 0, 2, 1)}}
+		}
+		w.WriteMsg(r)
+	})
+	su, st := &dns.Server{PacketConn: pc, Handler: h}, &dns.Server{Listener: ln, Handler: h}
+	go su.ActivateAndServe()
+	go st.ActivateAndServe()
+	defer su.Shutdown()
+	defer st.Shutdown()
+	alt := anbieterPort
+	anbieterPort = uint16(port)
+	defer func() { anbieterPort = alt }()
+	lo := netip.MustParseAddr("127.0.0.1")
+	r, err := anbieterFragen(context.Background(), &anbieterZustand{server: lo, quelle: lo}, frage("example.org"))
+	if err != nil || len(r.Answer) != 1 || tcp.Load() != 1 {
+		t.Fatal(r, err, tcp.Load())
+	}
+	if _, err := anbieterFragen(context.Background(), &anbieterZustand{}, frage("example.org")); err == nil {
+		t.Fatal("ohne Server beantwortet")
+	}
+}

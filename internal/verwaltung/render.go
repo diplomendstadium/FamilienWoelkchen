@@ -20,7 +20,7 @@ var berlin = func() *time.Location {
 func zeit(t time.Time) string { return t.In(berlin).Format("02.01.2006, 15:04") }
 
 var seiten = []string{"anmelden", "faktor", "passwort", "totp", "codes", "konto", "bestaetigen", "uebersicht", "fehler", "selbsttest", "benachrichtigungen", "updates", "sicherung", "nextcloud", "etherpad",
-	"vpn", "vpn_neu", "vpn_fertig", "vpn_geraet", "vpn_dns", "vpn_anleitungen",
+	"vpn", "vpn_neu", "vpn_fertig", "vpn_geraet", "vpn_dns", "vpn_anleitungen", "vpn_anbieter",
 	"mail", "mail_domain", "mail_postfach", "mail_zugang", "mail_testliste", "mail_testblock"}
 
 func (s *Server) loadTemplates() error {
