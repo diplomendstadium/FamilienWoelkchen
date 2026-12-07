@@ -1,0 +1,125 @@
+== Frische Debian-13-VM (07.12.2026 08:17)
+VM v11-pub läuft (SSH-Port 2260, Labor-IP 198.51.100.20)
+13.8
+x86_64
+== README Teil 2, Schritte 1 und 2, als root
++ mkdir -p /root/familienwoelkchen
++ cd /root/familienwoelkchen
++ curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.1/familienwoelkchen-install.sh
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+100  7106  100  7106    0     0  14837      0 --:--:-- --:--:-- --:--:-- 14837
++ curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.1/familienwoelkchen-install.sh.sig
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+100   326  100   326    0     0    913      0 --:--:-- --:--:-- --:--:--   913
++ echo ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMb7+L4wy/SIivE/Xe8/YkKE6HBsi6XeRP2xCWZ1Eiap
++ ssh-keygen -l -E sha256 -f herausgeber.pub
+256 SHA256:mzHq6epzcWtE9VQ/PkTDnvyLFMMGCJrnWschteKKcRk no comment (ED25519)
++ echo familienwoelkchen-release namespaces="familienwoelkchen-bootstrap" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMb7+L4wy/SIivE/Xe8/YkKE6HBsi6XeRP2xCWZ1Eiap
++ ssh-keygen -Y verify -f allowed_signers.bootstrap -I familienwoelkchen-release -n familienwoelkchen-bootstrap -s familienwoelkchen-install.sh.sig
+Good "familienwoelkchen-bootstrap" signature for familienwoelkchen-release with ED25519 key SHA256:mzHq6epzcWtE9VQ/PkTDnvyLFMMGCJrnWschteKKcRk
++ sh familienwoelkchen-install.sh --vorpruefung --domain familie.test --ipv6 nein
+Alle Nutzlastdateien von FamilienWölkchen v1.1 stimmen mit dem Startskript überein.
+{"ereignis":"start","schritte":11,"verstrichen_s":0,"vorgang":"Vorprüfung"}
+{"ereignis":"schritt","name":"System und Kernel","nr":1,"taetigkeit":"System und Kernel","verstrichen_s":0,"von":11}
+{"ereignis":"schritt","name":"Ressourcen","nr":2,"taetigkeit":"Ressourcen","verstrichen_s":0,"von":11}
+{"ereignis":"schritt","name":"Werkzeuge, Zertifikate und Paketquellen","nr":3,"taetigkeit":"Werkzeuge, Zertifikate und Paketquellen","verstrichen_s":0,"von":11}
+{"ereignis":"schritt","name":"Freigabe und Vertrauensanker","nr":4,"taetigkeit":"Freigabe und Vertrauensanker","verstrichen_s":0,"von":11}
+{"ereignis":"schritt","name":"Administrativer Zugang und Ports","nr":5,"taetigkeit":"Administrativer Zugang und Ports","verstrichen_s":0,"von":11}
+{"ereignis":"schritt","name":"Öffentliche Adressen","nr":6,"taetigkeit":"Öffentliche Adressen","verstrichen_s":0,"von":11}
+{"dauer_s":0,"ereignis":"ende","erfolg":false,"verstrichen_s":0,"zusammenfassung":"6 Fehler, 0 Warnungen"}
+
+Ergebnis der Vorprüfung
+=======================
+
+System und Kernel
+  [OK] Betriebssystem: Debian 13 (trixie)
+  [OK] Architektur: amd64
+  [OK] Rechte: läuft als root
+  [OK] Init-System: systemd
+  [OK] Kernel: 6.12.118+deb13-cloud-amd64
+  [OK] Vollwertige VM mit eigenem Kernel: kvm
+  [OK] WireGuard-Kernelmodul: nutzbar
+  [OK] nftables im Kernel: verfügbar
+  [OK] cgroups v2: cpu, memory, pids, io
+  [OK] systemd-Sandboxen: ProtectSystem, PrivateTmp, Systemaufruffilter und Speichergrenzen wirksam
+  [HINWEIS] AppArmor: aktiv; Profile für eigene Dienste folgen mit deren Stufen
+
+Ressourcen
+  [OK] Arbeitsspeicher: 3.8 GiB nutzbar: vollständiges Standardprofil (4 GB)
+  [OK] Speicherplatz: 36.9 GiB frei, Plan benötigt 18.1 GiB
+  [OK] Inodes: 2587765 frei
+  [OK] Hartes Speicherbudget: vorab belegter Platz wird vom Dateisystem garantiert (fallocate)
+
+Werkzeuge, Zertifikate und Paketquellen
+  [OK] Bootstrap- und Prüfwerkzeuge: vollständig
+  [OK] Zertifikatsbasis: 148 Wurzelzertifikate
+  [OK] Kein unsicherer TLS-Fallback: keine abschwächenden Einstellungen
+  [OK] Paketquellen: nur Debian-Quellen; trixie-backports wird bei der Installation entfernt
+
+Freigabe
+  [OK] Vertrauensanker: Release-Schlüssel SHA256:mzHq6epzcWtE9VQ/PkTDnvyLFMMGCJrnWschteKKcRk
+  [OK] Geprüfte Freigabe: v1.1 gültig signiert, veröffentlicht 2026-12-07 UTC
+
+Administrativer Zugang
+  [OK] SSH-Schlüssel für die Verwaltung: labor: ED25519 SHA256:SOUYuVnBfPCgcqycgxvAw/kdlnRhQ0McrlcFxmKeuPw
+
+Adressen und Ports
+  [OK] Freie Ports: 443, 25, 465, 993, 51820/udp und 53 auf Loopback sind frei oder eigene Dienste
+  [FEHLER] Öffentliche IPv4 (Code PF_NET_IPV4)
+      Beobachtet: keiner Netzwerkschnittstelle ist eine öffentliche IPv4-Adresse zugeordnet
+      Erforderlich: eine feste öffentliche IPv4-Adresse direkt auf dem Server (nicht nur hinter NAT)
+      So behebst du das:
+        1. Beim Anbieter eine öffentliche IPv4-Adresse für den Server buchen.
+        2. Server hinter NAT (nur private Adresse wie 10.x oder 192.168.x) werden nicht unterstützt.
+
+Domain und DNS
+  [NICHT GEPRÜFT] Lokaler validierender Resolver (Code PF_NICHT_GEPRUEFT)
+      Beobachtet: nicht prüfbar: Voraussetzung „Öffentliche IPv4“ fehlt
+      So behebst du das:
+        1. Zuerst die oben genannten Fehler beheben.
+  [NICHT GEPRÜFT] NTS-gesicherte Zeit (Code PF_NICHT_GEPRUEFT)
+      Beobachtet: nicht prüfbar: Voraussetzung „Öffentliche IPv4“ fehlt
+      So behebst du das:
+        1. Zuerst die oben genannten Fehler beheben.
+  [NICHT GEPRÜFT] DNS-Einträge (Code PF_NICHT_GEPRUEFT)
+      Beobachtet: nicht prüfbar: Voraussetzung „Öffentliche IPv4“ fehlt
+      So behebst du das:
+        1. Zuerst die oben genannten Fehler beheben.
+
+Öffentliche Pfade
+  [NICHT GEPRÜFT] Externer Nachweis für TCP 443 (Code PF_NICHT_GEPRUEFT)
+      Beobachtet: nicht prüfbar: Voraussetzung „Öffentliche IPv4“ fehlt
+      So behebst du das:
+        1. Zuerst die oben genannten Fehler beheben.
+
+Port 25 (Mail)
+  [NICHT GEPRÜFT] Port 25 (Code PF_NICHT_GEPRUEFT)
+      Beobachtet: nicht prüfbar: Voraussetzung „Öffentliche IPv4“ fehlt
+      So behebst du das:
+        1. Zuerst die oben genannten Fehler beheben.
+
+Vorprüfung NICHT bestanden: 6 zwingende Voraussetzung(en) fehlen.
+Es wurden keine dauerhaften Änderungen am Server vorgenommen.
+Nach der Korrektur erneut prüfen mit:
+  sh familienwoelkchen-install.sh --vorpruefung --domain familie.test --ipv6 nein
+Exitcode Vorprüfung: 10
+== Entpacktes Programm
++ echo Exitcode Vorprüfung: 10
++ set +x
+
+SSH-Exitcode: 0
+
+== Programm aus dem veröffentlichten Archiv (erneut von GitHub geladen)
+80846320500afd2628a84b2409e85ed35433fec5d8939c8d88596f3028c86968  familienwoelkchen-v1.1-linux-amd64.tar.gz
+1
+./familienwoelkchen-v1.1/bin/familienwoelkchen
+FamilienWölkchen v1.1
+Quellcommit: 2767523d8a75d6ade4fba571f79907110e1a2825
+Build-Art: release
+Vertrauensanker: SHA256:mzHq6epzcWtE9VQ/PkTDnvyLFMMGCJrnWschteKKcRk
+
+Ergebnis: Signatur und alle Prüfsummen gelingen; die Vorprüfung bricht nur an der fehlenden öffentlichen IPv4 ab, die von ihr abhängigen Netz-, DNS-, NTS- und Portprüfungen bleiben ungeprüft. Bestanden (SPEC.md 26.3, Teil 2).

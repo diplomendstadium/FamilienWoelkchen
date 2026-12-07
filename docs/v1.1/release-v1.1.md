@@ -80,6 +80,14 @@ In einer frischen lokalen Debian-13-VM, genau nach README Teil 2:
    `release` und den Vertrauensanker
    `SHA256:mzHq6epzcWtE9VQ/PkTDnvyLFMMGCJrnWschteKKcRk`.
 
+**Ergebnis (7. Dezember 2026):** Release veröffentlicht und als „Latest“ markiert;
+`verify-published` bestätigt die signierten Bytes. In einer frischen lokalen
+Debian-13-VM gelangen Fingerprint, Startskriptsignatur, alle Prüfsummen und die
+Manifestprüfung; die Vorprüfung brach nur an der fehlenden öffentlichen IPv4 ab (die
+davon abhängigen Netz-, DNS-, NTS- und Portprüfungen blieben ungeprüft). Das Programm
+meldet `v1.1`, Quellcommit `2767523`, Build-Art `release` und den Vertrauensanker.
+Protokoll: `docs/v1.1/labor/abnahme-veroeffentlicht.txt`.
+
 Bestehende Instanzen mit v1.0 finden v1.1 bei der nächsten Updateprüfung um 04:00 Uhr
 und installieren es nach ihrer Wartezeit; Updateanleitung für Betreiber in der
 Abschlussnachricht des Agenten und in den Release-Notes.
