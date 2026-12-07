@@ -1141,7 +1141,7 @@ func (in *installer) stepAccounts(ctx context.Context) error {
 // vor dem Start des Brokers bestehen, sonst bleiben sie in seinem Namensraum
 // bis zum nächsten Neustart schreibgeschützt (ein „-“-Pfad, der beim Start
 // fehlt, wird übersprungen).
-var brokerSchreibpfade = []string{nextcloud.SperreDir, nextcloud.StateDir, etherpad.StateDir, tor.WahlDir, mail.AutoconfigHostsDir}
+var brokerSchreibpfade = []string{nextcloud.SperreDir, nextcloud.StateDir, etherpad.StateDir, tor.WahlDir, mail.AutoconfigHostsDir, filepath.Dir(ImpressumDatei)}
 
 func (in *installer) stepBroker(ctx context.Context) error {
 	for _, d := range brokerSchreibpfade {
@@ -1208,7 +1208,7 @@ func (in *installer) caddyfile(hsts bool) ([]byte, error) {
 	if n6, err := (vpn.Konfig{ULA: in.st.VPNULA}).Netz6(); err == nil {
 		netze += " " + n6.String()
 	}
-	data["WerkzeugePfad"], data["ProxyDatei"] = sonstiges.Pfad, sonstiges.ProxyDatei
+	data["WerkzeugePfad"], data["ProxyDatei"], data["ServiceWorker"] = sonstiges.Pfad, sonstiges.ProxyDatei, sonstiges.ServiceWorker
 	data["VPNNetze"], data["ProxySocket"] = netze, PodcastSocket
 	if c := labor.Active(); c != nil {
 		data["ACMEDir"] = c.ACMEVerzeichnis

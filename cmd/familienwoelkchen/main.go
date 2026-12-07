@@ -205,6 +205,7 @@ func brokerCmd(stderr io.Writer) int {
 		fmt.Fprintln(stderr, "Broker-Socket nicht anlegbar:", err)
 		return 1
 	}
+	broker.ImpressumSchreiben = install.SchreibeImpressum
 	// Mit eingerichtetem Mailserver gehen Benachrichtigungen ins
 	// Sammelpostfach (SPEC.md 16.4).
 	if b, err := os.ReadFile(mail.KonfigPfad); err == nil {

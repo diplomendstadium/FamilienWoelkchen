@@ -15,6 +15,7 @@ import (
 	"filippo.io/age"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/impressum"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/version"
 )
 
@@ -194,3 +195,39 @@ func TestAblageFristUndGrenzen(t *testing.T) {
 
 func osGetuid() int { return os.Getuid() }
 func osGetgid() int { return os.Getgid() }
+
+// Das Impressum der Startseite gehört zur Betriebssicherung (SPEC.md 10.1):
+// gesichert als impressum.txt, wiederhergestellt samt neu geschriebener Seite.
+func TestImpressumInBetriebssicherung(t *testing.T) {
+	ctx := context.Background()
+	db, _ := betriebdb.Open(filepath.Join(t.TempDir(), "a.db"))
+	defer db.Close()
+	ds, err := Betrieb{DB: db}.Sichern(ctx)
+	if err != nil || len(ds) != 1 {
+		t.Fatalf("ohne eigenes Impressum nur einstellungen.json erwartet: %v %v", ds, err)
+	}
+	betriebdb.SetzeEinstellung(ctx, db, impressum.Schluessel, "Familie Beispiel\nMusterweg 1", time.Now())
+	ds, err = Betrieb{DB: db}.Sichern(ctx)
+	if err != nil || len(ds) != 2 || ds[1].Name != "impressum.txt" || string(ds[1].Daten) != "Familie Beispiel\nMusterweg 1" {
+		t.Fatalf("%+v %v", ds, err)
+	}
+	ziel, _ := betriebdb.Open(filepath.Join(t.TempDir(), "b.db"))
+	defer ziel.Close()
+	var geschrieben string
+	b := Betrieb{DB: ziel, NachImpressum: func(s string) error { geschrieben = s; return nil }}
+	dateien := map[string][]byte{}
+	for _, d := range ds {
+		dateien[d.Name] = d.Daten
+	}
+	if err := b.Wiederherstellen(ctx, dateien); err != nil {
+		t.Fatal(err)
+	}
+	if betriebdb.Einstellung(ctx, ziel, impressum.Schluessel, "") != "Familie Beispiel\nMusterweg 1" || geschrieben != "Familie Beispiel\nMusterweg 1" {
+		t.Fatalf("Impressum nicht wiederhergestellt: %q", geschrieben)
+	}
+	// Ein manipulierter Text mit Steuerzeichen wird abgelehnt.
+	kaputt := map[string][]byte{"einstellungen.json": ds[0].Daten, "impressum.txt": []byte("a\x1bb")}
+	if err := b.Wiederherstellen(ctx, kaputt); err == nil {
+		t.Fatal("Steuerzeichen im Impressum angenommen")
+	}
+}

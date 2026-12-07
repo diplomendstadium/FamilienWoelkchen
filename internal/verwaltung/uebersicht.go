@@ -3,10 +3,12 @@ package verwaltung
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"sort"
 	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/ereignis"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/impressum"
 )
 
 // unitNamen übersetzt die feste Unit-Liste des Brokers.
@@ -48,6 +50,8 @@ type uebersichtDaten struct {
 	DNS *dnsWahl
 	// Tor ist die Wahl des Tor-Modus (SPEC.md 3.3.1); nil ohne Broker.
 	Tor *torWahl
+	// Impressum ist der Text der Seite /impressum/ (SPEC.md 10.1); nil ohne Broker.
+	Impressum *impressumDaten
 
 	roheDienste    map[string]string
 	rohePhase      string
@@ -107,6 +111,13 @@ func (s *Server) uebersicht(ctx context.Context) uebersichtDaten {
 		u.DNS = &dnsWahl{Erreichbar: dns.Erreichbar, Aktiv: dns.FilterAktiv, Regeln: zahlText(int64(dns.Regeln))}
 	}
 	u.Tor = s.torKarte(ctx)
+	var imp struct {
+		Text     string `json:"text"`
+		Standard bool   `json:"standard"`
+	}
+	if decode("impressum.lesen", &imp) {
+		u.Impressum = &impressumDaten{Text: imp.Text, Standard: imp.Standard, StandardText: impressum.Standard, Max: impressum.Max}
+	}
 	var inst struct{ Phase, Version string }
 	if decode("status.installation", &inst) {
 		u.rohePhase, u.Version = inst.Phase, inst.Version
@@ -150,4 +161,33 @@ func (s *Server) uebersicht(ctx context.Context) uebersichtDaten {
 type dnsWahl struct {
 	Erreichbar, Aktiv bool
 	Regeln            string
+}
+
+type impressumDaten struct {
+	Text, StandardText string
+	Standard           bool
+	Max                int
+}
+
+// impressumSetzen speichert den Impressumtext (SPEC.md 10.1). Ein leeres Feld
+// stellt den Standardtext wieder her.
+func (s *Server) impressumSetzen(w http.ResponseWriter, r *http.Request) {
+	ss, f, ok := s.adminPost(w, r, "text")
+	if !ok {
+		return
+	}
+	t, err := impressum.Pruefen(f["text"])
+	if err != nil {
+		s.fehler(w, r, http.StatusBadRequest, err.Error())
+		return
+	}
+	switch _, ok := s.brokerOK(r.Context(), "impressum.setzen", map[string]string{"text": t}); {
+	case !ok:
+		ss.Hinweis = "Das Impressum wurde nicht gespeichert (Systembroker nicht erreichbar)."
+	case t == "":
+		ss.Hinweis = "Gespeichert: Das Impressum zeigt wieder den Standardtext. Bitte passe ihn an deine Instanz an."
+	default:
+		ss.Hinweis = "Impressum gespeichert; die Seite /impressum/ zeigt jetzt deinen Text."
+	}
+	redirect(w, r, "/#impressum")
 }

@@ -25,7 +25,8 @@ StateDirectoryMode=0700
 # das Verzeichnis des vorab belegten Datenvolumes.
 # Wahl des Tor-Modus (S7): nur das eigene Verzeichnis unter /etc.
 # Autoconfig weiterer Maildomains (S8): nur die Hostliste für Caddy.
-ReadWritePaths=-/etc/caddy/familienwoelkchen-sperre -/var/lib/familienwoelkchen-nextcloud -/var/lib/familienwoelkchen-etherpad -/etc/familienwoelkchen/tor -/etc/caddy/familienwoelkchen-autoconfig-hosts
+# Impressum der Startseite (v1.3): nur das Verzeichnis der Seite /impressum/.
+ReadWritePaths=-/etc/caddy/familienwoelkchen-sperre -/var/lib/familienwoelkchen-nextcloud -/var/lib/familienwoelkchen-etherpad -/etc/familienwoelkchen/tor -/etc/caddy/familienwoelkchen-autoconfig-hosts -/var/lib/familienwoelkchen-startseite/impressum
 Restart=on-failure
 RestartSec=2
 NoNewPrivileges=yes

@@ -3,16 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>AudioTeppich</title>
+<title>FamilienWölkchen · AudioTeppich</title>
 <meta name="description" content="Endloser Klangteppich aus zufälligem Podcast-Gemurmel – zum Schlafen, Arbeiten und für Besprechungen mit Kochtopf.">
 <meta name="theme-color" content="#f06595">
 <meta name="color-scheme" content="light dark">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A6%84%3C/text%3E%3C/svg%3E">
 <!--
-  AudioTeppich v0.3 (für FamilienWölkchen angepasst)
-  v0.3: Spenden-Link zu Ko-fi im Footer neben Hilfe und Impressum.
+  AudioTeppich – Werkzeug von FamilienWölkchen
   Eine einzelne HTML-Datei ohne externe Abhängigkeiten. Alle Daten bleiben im Browser (IndexedDB).
-  v0.2: 8 deutsche Folgen + je 1 englische, spanische, französische; erweiterte Feed-Listen.
   Enthält lamejs (https://github.com/zhuker/lamejs), einen JavaScript-Port von LAME
   (https://lame.sourceforge.net), lizenziert unter der GNU LGPL 3.0. lamejs steht unverändert
   im Script-Block mit der ID "lame-src" und kann dort ausgetauscht werden.
@@ -187,8 +184,20 @@ dialog::backdrop{background:rgba(30,15,50,.45);-webkit-backdrop-filter:blur(3px)
 footer{padding:14px 0 calc(18px + env(safe-area-inset-bottom));text-align:center;font-size:.86rem;color:var(--muted)}
 footer button,footer a{background:none;border:0;padding:6px 8px;cursor:pointer;color:var(--text);font:inherit;font-weight:700;text-decoration:underline;text-decoration-color:var(--r1);text-decoration-thickness:2px;text-underline-offset:3px}
 </style>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"%3E%3Cdefs%3E%3ClinearGradient id="g" x1="0" y1="0" x2="0" y2="1"%3E%3Cstop offset="0" stop-color="#2a0f45"/%3E%3Cstop offset="1" stop-color="#0f0820"/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width="512" height="512" rx="112" fill="url(#g)"/%3E%3Cg stroke="#7a52ff" stroke-opacity=".4" stroke-width="6" fill="none"%3E%3Cpath d="M40 418H472M20 462H492M256 384V512M176 384L110 512M336 384L402 512"/%3E%3C/g%3E%3Cpath d="M128 356A64 64 0 0 1 146 232A108 108 0 0 1 342 194A86 86 0 0 1 386 356Z" fill="#1c0f36" stroke="#3ff2ff" stroke-width="20" stroke-linejoin="round"/%3E%3Cg stroke="#ff2bd6" stroke-width="22" stroke-linecap="round"%3E%3Cpath d="M196 270v30M228 250v70M260 235v100M292 250v70M324 270v30"/%3E%3C/g%3E%3C/svg%3E">
+<link rel="manifest" href="audioteppich.webmanifest">
+<link rel="apple-touch-icon" href="symbole/audioteppich-180.png">
+<meta name="apple-mobile-web-app-title" content="AudioTeppich">
+<style>
+.fw-zurueck{display:inline-block;margin:6px 10px;padding:3px 11px;font:600 13px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#2a0f45;background:#f1e9ff;border:1px solid #7a52ff;border-radius:999px;text-decoration:none;position:relative;z-index:50}
+.fw-zurueck:hover{background:#ffffff}
+.fw-zurueck:focus-visible{outline:2px solid #7a52ff;outline-offset:2px}
+.fw-zurueck[hidden]{display:none}
+@media print{.fw-zurueck{display:none}}
+</style>
 </head>
 <body>
+<a id="fw-zurueck" class="fw-zurueck" href="/sonstiges/" hidden>← Sonstiges</a>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <linearGradient id="hornG" x1="0" y1="1" x2=".35" y2="0"><stop offset="0" stop-color="#ffb84d"/><stop offset="1" stop-color="#ffeb99"/></linearGradient>
@@ -236,7 +245,7 @@ footer button,footer a{background:none;border:0;padding:6px 8px;cursor:pointer;c
   <header class="top">
     <svg class="mascot" role="img" aria-label="Einhorn-Maskottchen"><use href="#uni"/></svg>
     <div>
-      <h1>AudioTeppich <span class="ver">v0.3</span></h1>
+      <h1>AudioTeppich</h1>
       <p class="tagline">Endloses Stimmengemurmel aus zufälligen Podcasts</p>
     </div>
     <button class="icon-btn" id="btn-help-top" aria-label="Hilfe" title="Hilfe">?</button>
@@ -320,7 +329,7 @@ footer button,footer a{background:none;border:0;padding:6px 8px;cursor:pointer;c
 
 <footer class="wrap">
   <button id="btn-help">Hilfe</button> · <button id="btn-imprint">Impressum</button> · <a id="btn-donate" href="https://ko-fi.com/posteulen" target="_blank" rel="noopener noreferrer">Spenden</a>
-  <div style="margin-top:4px">AudioTeppich v0.3 · mit Einhornkraft gewebt</div>
+  <div style="margin-top:4px">AudioTeppich · mit Einhornkraft gewebt</div>
 </footer>
 
 <!-- Hilfe -->
@@ -381,7 +390,7 @@ footer button,footer a{background:none;border:0;padding:6px 8px;cursor:pointer;c
     <form method="dialog" style="margin-left:auto"><button class="icon-btn" aria-label="Schließen">✕</button></form>
   </div>
   <div class="dlg-body">
-    <p><b>AudioTeppich</b> · Version 0.3<br>Ein privates, nicht-kommerzielles Hobbyprojekt.</p>
+    <p><b>AudioTeppich</b><br>Ein privates, nicht-kommerzielles Hobbyprojekt.</p>
     <h3>Haftungsausschluss</h3>
     <p>Die Nutzung dieser Seite erfolgt vollständig auf eigene Gefahr. Jegliche Haftung ist ausgeschlossen – für Inhalt, Richtigkeit, Vollständigkeit und Verfügbarkeit dieser Seite ebenso wie für Schäden an Hard- und Software, Datenverlust, verbrauchtes Datenvolumen, verschlafene Termine, gelungene oder misslungene Ablenkung von Mikrofonen und verbeulte Kochtöpfe.</p>
     <p>Die abgespielten Audioinhalte stammen aus öffentlich zugänglichen Podcast-Feeds Dritter. Für diese Inhalte sind ausschließlich deren Anbieter verantwortlich, alle Rechte liegen bei den jeweiligen Urheberinnen und Urhebern. Diese Seite speichert keine Audiodateien auf ihrem Server; die Folgen werden direkt in den Browser der Nutzenden geladen. Für die Inhalte verlinkter externer Seiten wird keine Verantwortung übernommen.</p>
@@ -2031,6 +2040,28 @@ async function boot() {
 
 window.AudioTeppich = {VERSION, Player, Init, Exporter, DB, MP3, Net};
 boot();
+})();
+</script>
+<script>
+/* FamilienWölkchen: Rückweg und Installation als App (SPEC.md 10.1). Lokal geöffnet (file://) geschieht nichts. */
+(function () {
+  var p = location.protocol;
+  if (p !== 'https:' && p !== 'http:') return;
+  var a = document.getElementById('fw-zurueck');
+  if (a) a.hidden = false;
+  if (p !== 'https:' || !('serviceWorker' in navigator)) return;
+  var u = 'sw.js';
+  try {
+    if (window.trustedTypes && trustedTypes.createPolicy) {
+      u = trustedTypes.createPolicy('fw-werkzeug', {createScriptURL: function (x) {
+        if (x !== 'sw.js') throw new TypeError('nur sw.js');
+        return x;
+      }}).createScriptURL(u);
+    }
+  } catch (e) {}
+  try {
+    navigator.serviceWorker.register(u, {scope: location.pathname}).catch(function () {});
+  } catch (e) {}
 })();
 </script>
 </body>

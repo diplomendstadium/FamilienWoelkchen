@@ -79,7 +79,7 @@ func adapterListe(l *laufzeit) ([]sicherung.Adapter, []string) {
 
 // adapterAlle sind alle Komponenten, die diese Version wiederherstellen kann.
 func adapterAlle(l *laufzeit) []sicherung.Adapter {
-	return []sicherung.Adapter{sicherung.Betrieb{DB: l.db}, nextcloud.Adapter{}, etherpad.Adapter{},
+	return []sicherung.Adapter{sicherung.Betrieb{DB: l.db, NachImpressum: install.SchreibeImpressum}, nextcloud.Adapter{}, etherpad.Adapter{},
 		vpn.Adapter{ULAUebernehmen: ulaUebernehmen}, dnsfilter.Adapter{}, mailAdapter()}
 }
 

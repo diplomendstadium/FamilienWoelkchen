@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>Hausverbrauch · Zählerstände</title>
+  <title>FamilienWölkchen · Zählerstände</title>
   <style>
     :root{--bg:#f3f6f5;--ink:#19332d;--muted:#61736d;--line:#dde6e1;--green:#23694d;--strom:#b27b16;--gas:#b55d48;--wasser:#2d7aa0}
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}button,input,select{font:inherit}button{cursor:pointer}button:disabled{cursor:wait;opacity:.6}button,input,select{border:1px solid #cbd8d0;border-radius:9px;padding:10px 14px;background:white;color:var(--ink)}button:hover{background:#eef4ef}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #82b6a0;outline-offset:3px}.primary{background:var(--green);border-color:var(--green);color:white}.primary:hover{background:#195239}header{background:#fff;border-bottom:1px solid var(--line)}.topbar{max-width:1440px;margin:auto;padding:24px 32px;display:flex;align-items:center;justify-content:space-between;gap:20px}.brand{display:flex;align-items:center;gap:13px}.brand-icon{display:grid;place-items:center;background:#e6f0e9;border-radius:13px;width:45px;height:45px;color:var(--green)}.brand strong{display:block;font-size:19px;letter-spacing:-.5px}.brand small{color:var(--muted)}.actions{display:flex;flex-wrap:wrap;gap:9px}main{max-width:1440px;margin:auto;padding:36px 32px 24px}h1{font-size:clamp(26px,4vw,36px);letter-spacing:-1.2px;margin:0 0 6px;line-height:1.2}h2{font-size:20px;letter-spacing:-.4px;margin:0}p{margin:0}.intro{display:flex;justify-content:space-between;align-items:end;gap:15px;margin-bottom:24px}.muted{color:var(--muted)}.eyebrow{font-size:11px;font-weight:750;letter-spacing:1.8px;text-transform:uppercase;color:var(--green);margin-bottom:10px}.status{border:1px solid var(--line);border-radius:10px;background:#eaf1eb;padding:12px 16px;margin-bottom:24px;font-size:14px;overflow-wrap:anywhere}.status.error{background:#fff0eb;border-color:#e4b7a7;color:#853c2d}.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}.card,.panel{background:white;border:1px solid var(--line);border-radius:16px;box-shadow:0 3px 12px #153a2510}.card{padding:23px;min-width:0;border-top:3px solid var(--accent)}.card-head{display:flex;align-items:center;justify-content:space-between}.tag{font-size:12px;font-weight:650;padding:4px 10px;border-radius:7px;background:var(--tint);color:var(--accent)}.reading{font-size:38px;letter-spacing:-1.5px;line-height:1.2;margin:20px 0 4px;font-weight:650;overflow-wrap:anywhere}.reading small{font-size:17px;letter-spacing:0;font-weight:450;color:var(--muted)}.date{font-size:13px;color:var(--muted)}.chart{margin:22px -8px 10px}.chart svg{display:block;width:100%;height:auto;overflow:visible}.stats{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);padding-top:15px;gap:12px}.stats strong{display:block;font-size:18px;font-weight:650}.stats span{font-size:12px;color:var(--muted)}.section-label{display:flex;align-items:center;justify-content:space-between;gap:15px;margin:30px 0 14px}.lower{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(290px,1fr);gap:20px;margin-top:26px;align-items:start}.panel{padding:24px}.panel-sub{font-size:13px;color:var(--muted);margin-top:4px;margin-bottom:20px}.table-wrap{overflow:auto;max-height:450px}table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:14px}th{text-align:left;color:var(--muted);font-size:11px;letter-spacing:.6px;text-transform:uppercase;background:white;position:sticky;top:0}th,td{padding:12px 10px;border-bottom:1px solid #edf1ee}th:first-child,td:first-child{padding-left:0}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}.meter-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px}.empty{text-align:center;color:var(--muted);padding:50px 15px}.table-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}.table-heading select{padding:6px 9px;font-size:13px}label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}.field{margin-bottom:15px}.field input{width:100%;min-width:0}.input-wrap{display:flex;align-items:center;border:1px solid #cbd8d0;border-radius:9px;overflow:hidden}.input-wrap input{border:0;border-radius:0}.input-wrap span{padding-right:14px;color:var(--muted);font-size:13px}.form-note{font-size:12px;color:var(--muted);margin:12px 0}.wide{width:100%}.feedback{font-size:13px;margin-top:12px;overflow-wrap:anywhere}.feedback.error{color:#a13b28}details{margin-top:25px;padding:16px 0;border-top:1px solid var(--line);color:var(--muted);font-size:13px}summary{cursor:pointer;font-weight:600;color:var(--ink)}details p{margin-top:10px;max-width:950px}footer{display:flex;justify-content:space-between;gap:15px;padding:24px 0 0;color:var(--muted);font-size:12px}.chart-note{font-size:12px;color:var(--muted);margin-top:10px}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
@@ -49,15 +49,27 @@
       .report-table tbody tr:nth-child(even){background:#f5f8f6}
     }
   </style>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"%3E%3Cdefs%3E%3ClinearGradient id="g" x1="0" y1="0" x2="0" y2="1"%3E%3Cstop offset="0" stop-color="#2a0f45"/%3E%3Cstop offset="1" stop-color="#0f0820"/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width="512" height="512" rx="112" fill="url(#g)"/%3E%3Cg stroke="#7a52ff" stroke-opacity=".4" stroke-width="6" fill="none"%3E%3Cpath d="M40 418H472M20 462H492M256 384V512M176 384L110 512M336 384L402 512"/%3E%3C/g%3E%3Cpath d="M128 356A64 64 0 0 1 146 232A108 108 0 0 1 342 194A86 86 0 0 1 386 356Z" fill="#1c0f36" stroke="#3ff2ff" stroke-width="20" stroke-linejoin="round"/%3E%3Cpath d="M272 232l-50 62h38l-14 46 52-68h-38z" fill="#ffd36b" stroke="#ffd36b" stroke-width="8" stroke-linejoin="round"/%3E%3C/svg%3E">
+<link rel="manifest" href="zaehlerstaende.webmanifest">
+<link rel="apple-touch-icon" href="symbole/zaehlerstaende-180.png">
+<meta name="apple-mobile-web-app-title" content="Zählerstände">
+<style>
+.fw-zurueck{display:inline-block;margin:6px 10px;padding:3px 11px;font:600 13px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#2a0f45;background:#f1e9ff;border:1px solid #7a52ff;border-radius:999px;text-decoration:none;position:relative;z-index:50}
+.fw-zurueck:hover{background:#ffffff}
+.fw-zurueck:focus-visible{outline:2px solid #7a52ff;outline-offset:2px}
+.fw-zurueck[hidden]{display:none}
+@media print{.fw-zurueck{display:none}}
+</style>
 </head>
 <body>
+<a id="fw-zurueck" class="fw-zurueck" href="/sonstiges/" hidden>← Sonstiges</a>
   <header><div class="topbar">
     <div class="brand"><div class="brand-icon" aria-hidden="true"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 11 12 3l9 8M5 9v12h14V9M9 21v-8h6v8"/></svg></div><div><strong>Hausverbrauch</strong><small>Strom · Gas · Wasser</small></div></div>
     <div class="actions"><button id="open" type="button">Datei öffnen</button><button id="download" type="button">JSON herunterladen</button><button id="pdf" type="button" disabled>PDF exportieren</button><button id="save" class="primary" type="button">Datei speichern</button></div>
   </div></header>
   <main>
     <div class="intro"><div><div class="eyebrow">Alles im Blick</div><h1>Ein Zuhause. Drei Zähler.</h1><p class="muted">Deine Zählerstände und Verbräuche – übersichtlich an einem Ort.</p></div><span class="muted" id="count">Noch keine Datei geladen</span></div>
-    <div id="status" class="status" role="status" aria-live="polite">Die Datendatei wird geladen …</div>
+    <div id="status" class="status" role="status" aria-live="polite">Gespeicherter Stand wird geladen …</div>
     <div class="section-label"><h2>Zählerstände im Zeitverlauf</h2><span class="muted" style="font-size:13px">Gesamter erfasster Zeitraum · Punkte für Ablesungen</span></div>
     <section class="cards" id="cards" aria-label="Übersicht der drei Zähler"></section>
     <p class="chart-note">Die Linien verbinden Ablesungen; der tatsächliche Verbrauch dazwischen ist nicht bekannt. Jeder Zähler hat eine eigene Zeit- und Werteskala. Die Tagesdurchschnitte beziehen sich auf die letzten zwei Ablesungen bzw. den gesamten Zeitraum von der ersten bis zur letzten Ablesung des jeweiligen Zählers. Der Jahreswert ist der Tagesdurchschnitt über den gesamten Zeitraum × 365, kein gemessener Jahresverbrauch.</p>
@@ -76,11 +88,11 @@
       </section>
     </div>
     <details><summary>Mehr Informationen zu dieser Seite</summary>
-      <p>Diese Seite arbeitet ohne externe Bibliotheken, ohne Tracking und ohne Server-Datenbank. Alle Daten stehen in <strong>Zaehlerstände.json</strong> im gleichen Ordner wie diese HTML-Datei. Bei Bereitstellung über HTTP wird sie automatisch geladen. Beim Doppelklick auf die HTML-Datei bitte einmal „Datei öffnen“ wählen.</p>
-      <p>Chrome und Edge unterstützen in sicheren Browserkontexten die direkte Dateifreigabe: Mit „Datei öffnen“ die JSON-Datei auswählen, dann werden neue Ablesungen direkt dort gespeichert. „Datei speichern“ kann ebenfalls einen Speicherort abfragen. Andere Browser bieten stattdessen einen Download an: Die heruntergeladene JSON-Datei muss dann selbst als <strong>Zaehlerstände.json</strong> im Projektordner abgelegt bzw. ersetzt werden. Ohne erfolgreiches Speichern oder Exportieren bleiben Änderungen nur in diesem geöffneten Fenster.</p>
+      <p>Diese Seite arbeitet ohne externe Bibliotheken, ohne Tracking und ohne Server-Datenbank. Deine Ablesungen bleiben in diesem Browser gespeichert und erscheinen beim nächsten Öffnen wieder. Zur Sicherung und zum Austausch zwischen Geräten dient die Datei <strong>Zaehlerstände.json</strong>: „Datei speichern“ oder „JSON herunterladen“ schreibt sie, „Datei öffnen“ liest sie ein.</p>
+      <p>Chrome und Edge unterstützen in sicheren Browserkontexten die direkte Dateifreigabe: Mit „Datei öffnen“ die JSON-Datei auswählen, dann werden neue Ablesungen direkt dort gespeichert. „Datei speichern“ kann ebenfalls einen Speicherort abfragen. Andere Browser bieten stattdessen einen Download an: Die heruntergeladene JSON-Datei bitte als <strong>Zaehlerstände.json</strong> aufbewahren. Ohne Speichern oder Exportieren stehen die Ablesungen nur in diesem Browser; wer dessen Websitedaten löscht, verliert sie.</p>
       <p>„PDF exportieren“ öffnet den Druckdialog. Dort „Als PDF speichern“ wählen (Papierformat A4, Hochformat; Browser-Kopf- und Fußzeilen bei Bedarf ausschalten). Der Bericht enthält die Verlaufsdiagramme der Zählerstände, die Verbrauchsentwicklung als Treppenfunktion und sämtliche Ablesungen aller Zähler, unabhängig vom Protokollfilter, einschließlich noch nicht in der JSON-Datei gespeicherter Eingaben. Der PDF-Export ersetzt nicht das Speichern der JSON-Datei.</p>
       <p>Die erste Ableitung wird aus der Steigung zwischen zwei aufeinanderfolgenden Ablesungen berechnet: Verbrauch pro Tag = (neuer Stand − vorheriger Stand) / Anzahl der Kalendertage. Diese Steigung bleibt im jeweiligen Intervall als waagerechte Stufe konstant und wechselt erst an der nächsten Ablesung. Einzelne Tagesverbräuche sind daraus nicht bestimmbar.</p>
-      <p>Tagesdurchschnitt seit letzter Ablesung = Differenz der letzten beiden Zählerstände geteilt durch die Kalendertage dazwischen. Tagesdurchschnitt über den gesamten Zeitraum = Differenz zwischen letztem und erstem Zählerstand geteilt durch die Kalendertage zwischen diesen Ablesungen. Es wird also nach Zeit gewichtet, nicht einfach der Mittelwert der einzelnen Intervalle gebildet. Der Jahresdurchschnitt verwendet ausschließlich diesen gesamten Zeitraum und wird als dessen Tagesdurchschnitt × 365 hochgerechnet. Er ist kein gemessener Jahresverbrauch. Bei weniger als zwei Ablesungen wird kein Durchschnitt angezeigt. Gas wird nicht in kWh umgerechnet. Gleiche Ablesedaten und rückläufige Zählerstände werden zur Fehlervermeidung abgewiesen. Ein Zählerwechsel wird nicht automatisch verrechnet. Die ursprünglichen 16 Ablesungen wurden unverändert aus den beiden Python-Dateien in „0.Archiv“ zusammengeführt.</p>
+      <p>Tagesdurchschnitt seit letzter Ablesung = Differenz der letzten beiden Zählerstände geteilt durch die Kalendertage dazwischen. Tagesdurchschnitt über den gesamten Zeitraum = Differenz zwischen letztem und erstem Zählerstand geteilt durch die Kalendertage zwischen diesen Ablesungen. Es wird also nach Zeit gewichtet, nicht einfach der Mittelwert der einzelnen Intervalle gebildet. Der Jahresdurchschnitt verwendet ausschließlich diesen gesamten Zeitraum und wird als dessen Tagesdurchschnitt × 365 hochgerechnet. Er ist kein gemessener Jahresverbrauch. Bei weniger als zwei Ablesungen wird kein Durchschnitt angezeigt. Gas wird nicht in kWh umgerechnet. Gleiche Ablesedaten und rückläufige Zählerstände werden zur Fehlervermeidung abgewiesen. Ein Zählerwechsel wird nicht automatisch verrechnet.</p>
     </details>
     <footer><span>Deine Daten bleiben bei dir. Keine externen Verbindungen.</span><span id="file-label">Datenquelle: keine</span></footer>
     <input type="file" id="file-input" accept=".json,application/json" hidden>
@@ -89,6 +101,7 @@
   <script>
     'use strict';
     const FILE = 'Zaehlerstände.json';
+    const STORE = 'fw-zaehlerstaende';
     const meters = {
       strom: {name:'Strom', unit:'kWh', color:'#b27b16', tint:'#faf2df'},
       gas: {name:'Gas', unit:'m³', color:'#b55d48', tint:'#faeee9'},
@@ -232,15 +245,16 @@
     }
     function lock(value){busy=value;for(const id of ['open','save','download','add','pdf']) $(id).disabled=value||(['add','pdf'].includes(id)&&!loaded);}
     const serialize=()=>JSON.stringify(data,null,2)+'\n';
+    function keep(){try{localStorage.setItem(STORE,serialize());return true;}catch{return false;}}
     async function writeFile(){const writable=await handle.createWritable();try{await writable.write(serialize());await writable.close();}catch(error){try{await writable.abort();}catch{}throw error;}dirty=false;$('file-label').textContent='Datei: '+handle.name;status('Gespeichert · Alle Ablesungen stehen in '+handle.name+'.');}
     function download(){
       const url=URL.createObjectURL(new Blob([serialize()],{type:'application/json;charset=utf-8'}));
       const a=document.createElement('a');a.href=url;a.download=FILE;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
       status('JSON-Download angefordert. Bitte die heruntergeladene Datei als '+FILE+' im Projektordner ablegen bzw. ersetzen.');
     }
-    function acceptData(raw,newHandle,name){const next=validate(raw);data=next;handle=newHandle;loaded=true;dirty=false;render();feedback('');$('file-label').textContent='Datenquelle: '+name;status(handle?'Datei verbunden · Neue Ablesungen werden direkt in dieser JSON-Datei gespeichert.':'Datei geladen · Änderungen anschließend über „Datei speichern“ oder als JSON-Download sichern.');}
+    function acceptData(raw,newHandle,name){const next=validate(raw);data=next;handle=newHandle;loaded=true;const kept=keep();dirty=!kept&&!handle;render();feedback('');$('file-label').textContent='Datenquelle: '+name;status(handle?'Datei verbunden · Neue Ablesungen werden direkt in dieser JSON-Datei und im Browser gespeichert.':(kept?'Datei geladen und in diesem Browser gespeichert · Zur Sicherung „Datei speichern“ oder „JSON herunterladen“ wählen.':'Datei geladen · Der Browser erlaubt kein Speichern; Änderungen bitte über „Datei speichern“ oder als JSON-Download sichern.'));}
     $('open').addEventListener('click',async()=>{
-      if(dirty&&!confirm('Es gibt noch nicht direkt gespeicherte Änderungen. Trotzdem eine andere Datei laden?')) return;
+      if((dirty||(!handle&&Object.keys(meters).some(k=>data[k].length)))&&!confirm('Die Ablesungen in diesem Browser werden durch die gewählte Datei ersetzt. Fortfahren?')) return;
       if(!window.showOpenFilePicker){$('file-input').click();return;}
       lock(true);
       try{const [selected]=await showOpenFilePicker({multiple:false,types:[{description:'Zählerstände (JSON)',accept:{'application/json':['.json']}}]});const file=await selected.getFile();acceptData(JSON.parse(await file.text()),selected,file.name);}
@@ -283,26 +297,49 @@
           next[key].push({datum:date,stand});added++;
         }
         if(!added)throw Error('Bitte mindestens einen Zählerstand eingeben.');
-        data=validate(next);dirty=true;render();
+        data=validate(next);const kept=keep();dirty=!kept;render();
         for(const key of Object.keys(meters))$(key).value='';
         feedback(`${added} ${added===1?'Ablesung übernommen':'Ablesungen übernommen'}.`);
         if(handle){lock(true);try{await writeFile();feedback(`${added} ${added===1?'Ablesung gespeichert':'Ablesungen gespeichert'}.`);}catch(e){status('Die Ablesung ist nur im Fenster übernommen. Speichern fehlgeschlagen: '+e.message+' Bitte erneut speichern oder JSON herunterladen.',true);}finally{lock(false);}}
-        else{status('Neue Ablesung übernommen, aber noch nicht in der JSON-Datei gespeichert. Bitte „Datei speichern“ oder „JSON herunterladen“ wählen.');feedback('Übernommen · Bitte jetzt die JSON-Datei speichern.');}
+        else if(kept){status('Neue Ablesung übernommen und in diesem Browser gespeichert. Zur Sicherung „Datei speichern“ oder „JSON herunterladen“ wählen.');feedback('Übernommen · Im Browser gespeichert.');}
+        else{status('Neue Ablesung übernommen, aber der Browser erlaubt kein Speichern. Bitte „Datei speichern“ oder „JSON herunterladen“ wählen.',true);feedback('Übernommen · Bitte jetzt die JSON-Datei speichern.');}
       }catch(e){feedback(e.message,true);}
     });
     $('filter').addEventListener('change',render);
     window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue='';}});
     async function init(){
-      $('date').value=dateFmt(today());render();lock(true);
-      try{
-        if(location.protocol==='file:'){status('Zum Start „Datei öffnen“ wählen und '+FILE+' freigeben.');return;}
-        const response=await fetch('./'+encodeURIComponent(FILE),{cache:'no-store'});
-        if(!response.ok)throw Error('HTTP '+response.status);
-        acceptData(await response.json(),null,FILE);
-      }catch(e){status('Die Datendatei konnte nicht automatisch geladen werden. Bitte „Datei öffnen“ wählen. ('+e.message+')',true);}
-      finally{lock(false);}
+      $('date').value=dateFmt(today());
+      let raw=null;
+      try{raw=JSON.parse(localStorage.getItem(STORE)||'null');}catch{raw=null;}
+      if(raw){
+        try{acceptData(raw,null,'dieser Browser');status('Gespeicherter Stand aus diesem Browser · Zur Sicherung „Datei speichern“ oder „JSON herunterladen“ wählen.');lock(false);return;}
+        catch(e){status('Der im Browser gespeicherte Stand ist ungültig ('+e.message+'). Bitte „Datei öffnen“ wählen oder neu beginnen.',true);}
+      }else status('Noch keine Ablesungen gespeichert. Trage die erste Ablesung ein oder wähle „Datei öffnen“.');
+      loaded=true;$('file-label').textContent='Datenquelle: dieser Browser';render();lock(false);
     }
     init();
   </script>
+<script>
+/* FamilienWölkchen: Rückweg und Installation als App (SPEC.md 10.1). Lokal geöffnet (file://) geschieht nichts. */
+(function () {
+  var p = location.protocol;
+  if (p !== 'https:' && p !== 'http:') return;
+  var a = document.getElementById('fw-zurueck');
+  if (a) a.hidden = false;
+  if (p !== 'https:' || !('serviceWorker' in navigator)) return;
+  var u = 'sw.js';
+  try {
+    if (window.trustedTypes && trustedTypes.createPolicy) {
+      u = trustedTypes.createPolicy('fw-werkzeug', {createScriptURL: function (x) {
+        if (x !== 'sw.js') throw new TypeError('nur sw.js');
+        return x;
+      }}).createScriptURL(u);
+    }
+  } catch (e) {}
+  try {
+    navigator.serviceWorker.register(u, {scope: location.pathname}).catch(function () {});
+  } catch (e) {}
+})();
+</script>
 </body>
 </html>

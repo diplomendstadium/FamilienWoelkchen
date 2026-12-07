@@ -4,30 +4,29 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"regexp"
+	"strings"
 	"testing"
 )
 
 // Mechanik und Aussehen der Werkzeuge bleiben wie vom Herausgeber geliefert;
-// für v1.2 sind nur Domainnamen und Kontakt entfernt (SPEC.md 10.1). Jede
-// Änderung an ihnen ist eine bewusste Entscheidung und muss diese Prüfsummen
-// mit anpassen.
+// angepasst sind nur Domainnamen und Kontakt, Versionsnummern, Rückweg,
+// Namen, Symbole und Installation als App (SPEC.md 10.1). Jede Änderung an
+// ihnen ist eine bewusste Entscheidung und muss diese Prüfsummen mit anpassen.
 var pruefsummen = map[string]string{
-	"AudioTeppich.html":   "248cf00e764aef4df3d6920dfcc3ad50d2feaa2a34fe6cc16490de3f9bbde646",
-	"einhornball.html":    "66ad3ae348594b3cb8235015cb1187df3b9b82372a0c6e6fe3b6b853cae348ee",
-	"einmaleins.html":     "8ad931f72be4c59fdecd1f7bd6dc10bd9102e8c1a02d22ad9854719521fcabc0",
-	"erdkundig.html":      "df6df3199aa7baea9f5e1809a732c34839cd9954187cd477a8915f0f41256bec",
+	"AudioTeppich.html":   "497cad43b40ad1738fbd245b85cb7635931e89571bcf239c2ca8548f70eb0a35",
+	"einhornball.html":    "a944b7dbc19e03371ee71c26afea47b608d9e2b602aeafc8fcc60dcb8f2bb17f",
+	"einmaleins.html":     "7369b3221862ff61907b8c3829ac41433d790f9c54a256c0068b6cc2384276a5",
+	"erdkundig.html":      "95f7afc22fd632ce8c03efbf50078f616f0f5d12691d4b68602b37014a9b848c",
 	"proxy.php":           "25ce67e43212eb9b3d5ad6587047979e508601c1f668b3b8150e6aa79b8fed19",
-	"Zaehlerstaende.html": "80ff21dc5e5303f47db73055e826c22a9c25e38505050e8d02950ad26e522821",
+	"Zaehlerstaende.html": "a62cef0edbc2d83a91ee0b4a93cba4d6fdc3a0f68e3dc89bb28a220284289a8e",
 }
 
 func TestDateienUnveraendert(t *testing.T) {
 	d, err := Dateien()
 	if err != nil {
 		t.Fatal(err)
-	}
-	if len(d) != len(pruefsummen) {
-		t.Fatalf("%d Dateien, erwartet %d", len(d), len(pruefsummen))
 	}
 	for name, soll := range pruefsummen {
 		b, ok := d[name]
@@ -38,6 +37,10 @@ func TestDateienUnveraendert(t *testing.T) {
 		if hex.EncodeToString(h[:]) != soll {
 			t.Errorf("%s wurde verändert", name)
 		}
+	}
+	// Werkzeuge, proxy.php, Service Worker, je Werkzeug ein Manifest und drei Symbole.
+	if want := len(pruefsummen) + 1 + 4*len(Liste); len(d) != want {
+		t.Fatalf("%d Dateien, erwartet %d", len(d), want)
 	}
 }
 
@@ -97,5 +100,112 @@ func TestCSPPruefsummenPassen(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// Jedes Werkzeug ist eine eigenständige Datei: keine Skripte, Stile, Schriften
+// oder Bilder von anderen Adressen (SPEC.md 10.1). Links auf fremde Seiten
+// sind erlaubt, weil sie nur bewusst angeklickt werden.
+func TestKeineExternenRessourcen(t *testing.T) {
+	d, _ := Dateien()
+	tag := regexp.MustCompile(`(?i)<(script|link|img|iframe|audio|video|source|object|embed)\b[^>]*\b(src|href)\s*=\s*["']?(https?:)?//`)
+	css := regexp.MustCompile(`(?i)(url\(\s*["']?(https?:)?//|@import)`)
+	for _, w := range Liste {
+		b := d[w.Datei]
+		if m := tag.Find(b); m != nil {
+			t.Errorf("%s lädt eine fremde Ressource: %.80s", w.Datei, m)
+		}
+		if m := css.Find(b); m != nil {
+			t.Errorf("%s lädt Stil oder Schrift von außen: %.80s", w.Datei, m)
+		}
+	}
+}
+
+// Name, Manifest, Symbole, Rückweg und Service Worker sind in jedem Werkzeug
+// gleich angeschlossen (SPEC.md 10.1).
+func TestWerkzeugeAlsApp(t *testing.T) {
+	d, _ := Dateien()
+	for _, w := range Liste {
+		b := string(d[w.Datei])
+		for _, soll := range []string{
+			"<title>" + w.AppName() + "</title>",
+			`<link rel="manifest" href="` + w.Manifestdatei() + `">`,
+			`<link rel="apple-touch-icon" href="symbole/` + w.Kennung + `-180.png">`,
+			`<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,`,
+			`<a id="fw-zurueck" class="fw-zurueck" href="/sonstiges/" hidden>← Sonstiges</a>`,
+			`navigator.serviceWorker.register(u, {scope: location.pathname})`,
+			`if (p !== 'https:' && p !== 'http:') return;`,
+		} {
+			if !strings.Contains(b, soll) {
+				t.Errorf("%s: %q fehlt", w.Datei, soll)
+			}
+		}
+		if strings.Count(b, `rel="icon"`) != 1 {
+			t.Errorf("%s: genau ein Favicon erwartet", w.Datei)
+		}
+		var m struct {
+			ID, Name, ShortName, StartURL, Scope, Display string
+			Icons                                         []struct{ Src, Sizes, Purpose string }
+		}
+		raw := d[w.Manifestdatei()]
+		dec := json.NewDecoder(strings.NewReader(strings.NewReplacer(`"short_name"`, `"ShortName"`, `"start_url"`, `"StartURL"`).Replace(string(raw))))
+		if err := dec.Decode(&m); err != nil {
+			t.Fatalf("%s: %v", w.Manifestdatei(), err)
+		}
+		url := Pfad + w.Datei
+		if m.Name != w.AppName() || m.ShortName != w.Name || m.StartURL != url || m.Scope != url || m.ID != url || m.Display != "standalone" {
+			t.Errorf("%s: %+v", w.Manifestdatei(), m)
+		}
+		groessen := map[string]bool{}
+		for _, s := range m.Icons {
+			groessen[s.Sizes+"/"+s.Purpose] = true
+			png := d[s.Src]
+			if len(png) < 8 || string(png[1:4]) != "PNG" {
+				t.Errorf("%s: Symbol %s fehlt oder ist kein PNG", w.Manifestdatei(), s.Src)
+			}
+		}
+		for _, g := range []string{"192x192/any", "512x512/any", "512x512/maskable"} {
+			if !groessen[g] {
+				t.Errorf("%s: Symbol %s fehlt", w.Manifestdatei(), g)
+			}
+		}
+		if _, ok := d["symbole/"+w.Kennung+"-180.png"]; !ok {
+			t.Errorf("%s: Apple-Symbol fehlt", w.Datei)
+		}
+	}
+	sw := string(d[ServiceWorker])
+	for _, soll := range []string{"self.registration.scope", "startsWith('/werkzeuge/')", "endsWith('.php')", "caches.open"} {
+		if !strings.Contains(sw, soll) {
+			t.Errorf("sw.js: %q fehlt", soll)
+		}
+	}
+}
+
+// Die Werkzeuge zeigen keine eigenen Versionsnummern (SPEC.md 10.1).
+// Geprüft wird der sichtbare Text: ohne Skripte, Stile und Kommentare.
+func TestKeineVersionsnummern(t *testing.T) {
+	d, _ := Dateien()
+	weg := regexp.MustCompile(`(?s)<script\b.*?</script>|<style\b.*?</style>|<!--.*?-->|<svg\b.*?</svg>`)
+	version := regexp.MustCompile(`(?i)\bv\d+\.\d+|\bVersion\s+v?\d`)
+	for _, w := range Liste {
+		text := weg.ReplaceAll(d[w.Datei], nil)
+		if m := version.Find(text); m != nil {
+			t.Errorf("%s zeigt eine Versionsnummer: %q", w.Datei, m)
+		}
+	}
+	if regexp.MustCompile(`version:\s*VERSION|const VERSION`).Match(d["erdkundig.html"]) {
+		t.Error("erdkundig.html führt noch eine eigene Versionskonstante")
+	}
+}
+
+// Zählerstände lädt keine Datendatei vom Server; der Stand liegt im Browser.
+func TestZaehlerstaendeOhneAutomatischenAbruf(t *testing.T) {
+	d, _ := Dateien()
+	b := string(d["Zaehlerstaende.html"])
+	if strings.Contains(b, "fetch(") || strings.Contains(b, "automatisch geladen") || strings.Contains(b, "0.Archiv") {
+		t.Error("Zählerstände ruft noch eine Datendatei ab oder erwähnt das")
+	}
+	if !strings.Contains(b, "localStorage.setItem(STORE") {
+		t.Error("Zählerstände speichert den Stand nicht im Browser")
 	}
 }

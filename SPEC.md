@@ -1385,8 +1385,10 @@ und listet fünf Browser-Werkzeuge des Herausgebers: AudioTeppich, EinhornBall,
   Handys längere Namen abschneiden. Alle Symbole zeigen dasselbe Neon-Wölkchen auf
   dunklem Violett mit einem Zeichen je Werkzeug (AudioTeppich Schallwelle,
   EinhornBall Ball, 1x1-Trainer Malzeichen, Erdkundig Globus, Zählerstände
-  Zählerblitz), eingebettet als SVG-Favicon und als PNG für Apple-Geräte; das
-  Manifest nennt sie in 192 und 512 Pixeln.
+  Zählerblitz). Das Favicon ist als SVG in die HTML-Datei eingebettet; als PNG
+  liefert der Server das Symbol für Apple-Geräte (180 Pixel) und die
+  Manifestsymbole (192 und 512 Pixel) unter `/werkzeuge/symbole/`. Das Skript
+  `tools/werkzeug-symbole.py` erzeugt alle Symbole aus derselben Vorlage.
 - Oben steht ein kleiner Link „← Sonstiges“ zur Seite `/sonstiges/`; lokal geöffnet
   ist er ausgeblendet.
 - Die Werkzeuge tragen keine eigenen Versionsnummern; sie sind Teil der jeweiligen
@@ -2757,7 +2759,9 @@ Komponente Mail umfasst Domains, Aliase, Postfächer mit allen gespeicherten Mai
 Prüfwerte der Postfachzugangsdaten, DKIM-Schlüssel, Absenderzuordnungen und
 Testadressen-Blöcke mit ihrem Ablaufdatum; ist ein Block bei der Wiederherstellung
 abgelaufen, werden seine Postfächer sofort gelöscht und seine Adressen gesperrt
-(Abschnitt 15.7).
+(Abschnitt 15.7). Die Komponente Betrieb umfasst die sicheren Betriebseinstellungen
+und den Impressumtext; nach der Wiederherstellung schreibt der Broker die Seite
+`/impressum/` neu.
 Eine Sicherung ohne Nextcloud darf nicht als vollständige Sicherung der Nextcloud
 mit Konten und Dateien bezeichnet werden. Ausschlüsse stehen sichtbar im Manifest.
 

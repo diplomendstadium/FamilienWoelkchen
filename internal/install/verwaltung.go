@@ -165,11 +165,13 @@ var startTpl = template.Must(template.New("start").Parse(`<!doctype html>
 <nav aria-label="Projekt"><a href="{{.Quelltext}}" rel="noopener noreferrer">Quelltext/GitHub</a></nav></header>
 <main>
 <h1>{{.Titel}}</h1>
-<p>{{.Text}}</p>
-<ul class="links">
+{{if .Text}}<p>{{.Text}}</p>{{end}}
+{{if .Links}}<ul class="links">
 {{range .Links}}<li{{if .Hinweis}} class="mit-hinweis"{{end}}><a href="{{.Ziel}}"><strong>{{.Name}}</strong><span>{{.Text}}</span>{{if .Hinweis}}<em class="hinweis">{{.Hinweis}}</em>{{end}}</a></li>
-{{end}}</ul>
-{{if .Unterseite}}<p class="zurueck"><a href="/">Zurück zur Startseite</a></p>{{end}}
+{{end}}</ul>{{end}}
+{{range .Absaetze}}<p>{{range $i, $z := .}}{{if $i}}<br>{{end}}{{$z}}{{end}}</p>
+{{end}}{{if .MitImpressum}}<p class="impressum"><a class="knopf" href="/impressum/">Impressum</a></p>
+{{end}}{{if .Unterseite}}<p class="zurueck"><a href="/">Zurück zur Startseite</a></p>{{end}}
 </main>
 </body>
 </html>
@@ -178,9 +180,11 @@ var startTpl = template.Must(template.New("start").Parse(`<!doctype html>
 type startLink struct{ Ziel, Name, Text, Hinweis string }
 
 type startSeite struct {
-	Titel, Text, Quelltext string
-	Unterseite             bool
-	Links                  []startLink
+	Titel, Text, Quelltext   string
+	Unterseite, MitImpressum bool
+	Links                    []startLink
+	// Absaetze sind Textabsätze aus Zeilen (Impressum); immer als Text gesetzt.
+	Absaetze [][]string
 }
 
 const startHinweis = "Dies ist eine private Cloud für den eigenen und familiären Gebrauch. Wenn du keine Einladung hast, bitten wir dich, die Seite wieder zu verlassen."
@@ -201,7 +205,7 @@ func startLinks(domain string, pad bool) []startLink {
 }
 
 // VPNHinweis steht bei Werkzeugen, die ihren Proxy nur aus dem VPN erreichen.
-const VPNHinweis = "Funktioniert nur, wenn du über das eigene VPN verbunden bist (nicht im Tor-Modus)."
+const VPNHinweis = "Ohne eigenes VPN (und im Tor-Modus) klappen nur Podcasts, deren Server den direkten Abruf erlauben; für alle anderen brauchst du das eigene VPN."
 
 // sonstigesLinks ist die Liste der Seite „Sonstiges“.
 func sonstigesLinks() []startLink {
@@ -224,17 +228,26 @@ func renderStart(s startSeite) ([]byte, error) {
 }
 
 func writeStartseite(domain string, pad bool) (bool, error) {
-	start, err := renderStart(startSeite{Titel: "Willkommen", Text: startHinweis, Links: startLinks(domain, pad)})
+	impressum, err := gespeichertesImpressum()
 	if err != nil {
 		return false, err
 	}
-	sonst, err := renderStart(startSeite{Titel: "Sonstiges", Unterseite: true,
+	start, err := renderStart(startSeite{Titel: "Willkommen", Text: startHinweis, Links: startLinks(domain, pad), MitImpressum: true})
+	if err != nil {
+		return false, err
+	}
+	sonst, err := renderStart(startSeite{Titel: "Sonstiges", Unterseite: true, MitImpressum: true,
 		Text:  "Spiele und kleine Werkzeuge, die ganz im Browser laufen. Was du dort eingibst, bleibt auf deinem Gerät.",
 		Links: sonstigesLinks()})
 	if err != nil {
 		return false, err
 	}
-	for _, d := range []string{StartseiteDir, filepath.Join(StartseiteDir, "sonstiges"), WerkzeugeDir} {
+	imp, err := renderImpressum(impressum)
+	if err != nil {
+		return false, err
+	}
+	for _, d := range []string{StartseiteDir, filepath.Join(StartseiteDir, "sonstiges"), filepath.Join(StartseiteDir, "impressum"),
+		WerkzeugeDir, filepath.Join(WerkzeugeDir, "symbole")} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			return false, err
 		}
@@ -244,13 +257,14 @@ func writeStartseite(domain string, pad bool) (bool, error) {
 		filepath.Join(StartseiteDir, "index.html"):              start,
 		filepath.Join(StartseiteDir, "stil.css"):                verwaltung.Stil(),
 		filepath.Join(StartseiteDir, "sonstiges", "index.html"): sonst,
+		ImpressumDatei: imp,
 	}
 	ws, err := sonstiges.Dateien()
 	if err != nil {
 		return false, err
 	}
 	for n, b := range ws {
-		dateien[filepath.Join(WerkzeugeDir, n)] = b
+		dateien[filepath.Join(WerkzeugeDir, filepath.FromSlash(n))] = b
 	}
 	geaendert := false
 	for p, b := range dateien {

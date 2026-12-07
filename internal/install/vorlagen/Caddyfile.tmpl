@@ -95,6 +95,15 @@
 		}
 		@fw_php path *.php
 		respond @fw_php 404
+		# Web-App-Manifeste mit eigenem Typ; der Service Worker wird bei
+		# jedem Seitenaufruf neu geprüft, damit Updates sofort greifen.
+		@fw_manifest path *.webmanifest
+		header @fw_manifest {
+			Content-Type "application/manifest+json"
+			defer
+		}
+		@fw_sw path {{.WerkzeugePfad}}{{.ServiceWorker}}
+		header @fw_sw Cache-Control "no-cache"
 		root * {{.StartseiteDir}}
 		file_server
 	}

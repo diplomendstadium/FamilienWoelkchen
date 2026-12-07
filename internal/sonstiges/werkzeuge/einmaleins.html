@@ -5,9 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#E8EDF3">
-<title>Einmaleins-Trainer</title>
+<title>FamilienWölkchen · 1x1-Trainer</title>
 <!-- Eingebettetes Symbol: verhindert eine zusätzliche Netzwerkanfrage nach /favicon.ico -->
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232446A6'/%3E%3Cpath d='M10.5 10.5l11 11M21.5 10.5l-11 11' stroke='white' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
 :root {
   --page: #E8EDF3;        /* Tischfläche */
@@ -391,8 +390,20 @@ dialog::backdrop { background: rgba(28, 42, 74, .5); }
   .fb, .op-badge, .banner, .sheet { border: 2px solid CanvasText; }
 }
 </style>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"%3E%3Cdefs%3E%3ClinearGradient id="g" x1="0" y1="0" x2="0" y2="1"%3E%3Cstop offset="0" stop-color="#2a0f45"/%3E%3Cstop offset="1" stop-color="#0f0820"/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width="512" height="512" rx="112" fill="url(#g)"/%3E%3Cg stroke="#7a52ff" stroke-opacity=".4" stroke-width="6" fill="none"%3E%3Cpath d="M40 418H472M20 462H492M256 384V512M176 384L110 512M336 384L402 512"/%3E%3C/g%3E%3Cpath d="M128 356A64 64 0 0 1 146 232A108 108 0 0 1 342 194A86 86 0 0 1 386 356Z" fill="#1c0f36" stroke="#3ff2ff" stroke-width="20" stroke-linejoin="round"/%3E%3Cpath d="M218 244l80 80M298 244l-80 80" stroke="#b6ff3b" stroke-width="30" stroke-linecap="round"/%3E%3C/svg%3E">
+<link rel="manifest" href="einmaleins.webmanifest">
+<link rel="apple-touch-icon" href="symbole/einmaleins-180.png">
+<meta name="apple-mobile-web-app-title" content="1x1-Trainer">
+<style>
+.fw-zurueck{display:inline-block;margin:6px 10px;padding:3px 11px;font:600 13px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#2a0f45;background:#f1e9ff;border:1px solid #7a52ff;border-radius:999px;text-decoration:none;position:relative;z-index:50}
+.fw-zurueck:hover{background:#ffffff}
+.fw-zurueck:focus-visible{outline:2px solid #7a52ff;outline-offset:2px}
+.fw-zurueck[hidden]{display:none}
+@media print{.fw-zurueck{display:none}}
+</style>
 </head>
 <body>
+<a id="fw-zurueck" class="fw-zurueck" href="/sonstiges/" hidden>← Sonstiges</a>
 <!-- Abzeichen als eingebettete Symbole (keine externen Bilder) -->
 <svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
   <symbol id="ico-thumb" viewBox="0 0 24 24">
@@ -433,7 +444,7 @@ dialog::backdrop { background: rgba(28, 42, 74, .5); }
 
   <header class="masthead" id="masthead">
     <span class="logo" aria-hidden="true"><span>1</span><span>×</span><span>1</span></span>
-    <span class="masthead-name"><span class="no-calt">1x1-Trainer</span> <span class="app-version">v1.2</span></span>
+    <span class="masthead-name"><span class="no-calt">1x1-Trainer</span></span>
   </header>
 
   <div class="banner" id="storageBanner" role="status" hidden>
@@ -2432,6 +2443,28 @@ dialog::backdrop { background: rgba(28, 42, 74, .5); }
   });
 
   boot();
+})();
+</script>
+<script>
+/* FamilienWölkchen: Rückweg und Installation als App (SPEC.md 10.1). Lokal geöffnet (file://) geschieht nichts. */
+(function () {
+  var p = location.protocol;
+  if (p !== 'https:' && p !== 'http:') return;
+  var a = document.getElementById('fw-zurueck');
+  if (a) a.hidden = false;
+  if (p !== 'https:' || !('serviceWorker' in navigator)) return;
+  var u = 'sw.js';
+  try {
+    if (window.trustedTypes && trustedTypes.createPolicy) {
+      u = trustedTypes.createPolicy('fw-werkzeug', {createScriptURL: function (x) {
+        if (x !== 'sw.js') throw new TypeError('nur sw.js');
+        return x;
+      }}).createScriptURL(u);
+    }
+  } catch (e) {}
+  try {
+    navigator.serviceWorker.register(u, {scope: location.pathname}).catch(function () {});
+  } catch (e) {}
 })();
 </script>
 </body>

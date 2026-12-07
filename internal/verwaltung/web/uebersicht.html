@@ -1,6 +1,7 @@
 {{define "inhalt"}}<h1>{{.DienstTitel}}</h1>
 {{if eq .Dienst "admin"}}
 <aside class="spende" aria-label="Spendenbitte"><p><strong>Auch Server-Hausmeister brauchen Kaffee.</strong> Wenn dir dein Wölkchen gefällt, halte es mit einer kleinen Spende auf <a href="https://ko-fi.com/posteulen" rel="noopener noreferrer" target="_blank">ko-fi.com/posteulen</a> frei und in Bewegung. Davon wird FamilienWölkchen weiterentwickelt und bleibt für alle kostenlos.</p></aside>
+{{with .Daten.Impressum}}{{if .Standard}}<p class="meldung warnung" role="status">Das Impressum der Startseite zeigt noch den Standardtext. Bitte passe ihn unter <a href="#impressum">Impressum</a> an deine Instanz an.</p>{{end}}{{end}}
 {{with .Daten.Betrieb}}
 {{if .DiagnoseAktiv}}<p class="meldung warnung" role="status"><strong>Live-Diagnose läuft</strong> seit {{.DiagnoseSeit}} Uhr für „{{.DiagnoseDienst}}“: Jemand mit Root-Rechten liest die Rohausgabe dieses Dienstes im Terminal mit. Gespeichert wird nichts; der Abgriff endet spätestens nach 60 Minuten.</p>{{end}}
 <div class="anzeigen">
@@ -50,6 +51,15 @@
 {{else}}<p><span class="zustand warn">Abgewählt</span> Tor läuft nicht. Geräte, die noch im Tor-Modus stehen, sind gesperrt; sie fallen nie auf direkten Verkehr zurück.</p>
 <form method="post" action="/tor"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktiv" value="ja"><input type="hidden" name="verstanden" value="ja">
 <p><button type="submit">Tor-Modus wieder wählen</button> <span class="leise klein">Startet Tor; der Aufbau der Verbindungen dauert etwa eine Minute.</span></p></form>{{end}}
+</div>{{end}}
+{{with .Daten.Impressum}}<h2 id="impressum">Impressum</h2>
+<div class="karte">
+<p>Die Startseite und „Sonstiges“ zeigen unter allen Links den Knopf „Impressum“ zur Seite <code>/impressum/</code>.{{if .Standard}} <span class="zustand warn">Standardtext</span>{{else}} <span class="zustand gut">eigener Text</span>{{end}}</p>
+<p>Bitte passe den Text an deine Instanz an, mindestens um deinen Namen und die Angaben, die für dich gelten. FamilienWölkchen liefert keinen geprüften Rechtstext; ob und welche Pflichten für dich bestehen, klärst du selbst. Reiner Text mit höchstens {{.Max}} Zeichen, Leerzeilen trennen Absätze. Ein leeres Feld stellt den Standardtext wieder her.</p>
+<form method="post" action="/impressum"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+<p><label for="impressum-text">Text des Impressums</label><br>
+<textarea id="impressum-text" name="text" rows="12" cols="70" maxlength="{{.Max}}">{{if .Standard}}{{.StandardText}}{{else}}{{.Text}}{{end}}</textarea></p>
+<p><button type="submit">Impressum speichern</button></p></form>
 </div>{{end}}
 <h2>Ereignisse der letzten 90 Tage</h2>
 {{if .Daten.BrokerFehler}}<p class="leise">Ohne Broker nicht abrufbar.</p>{{else if not .Daten.Ereignisse}}<p class="leise">Keine Ereignisse.</p>{{else}}

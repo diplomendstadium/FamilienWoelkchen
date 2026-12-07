@@ -9,12 +9,11 @@
   'unsafe-inline' ist nötig, weil Code und Stil in dieser einen Datei stehen. Eingaben von
   Menschen (Namen) werden nie als HTML eingesetzt, sondern nur als Text.
 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light">
-<title>EinhornBall</title>
+<title>FamilienWölkchen · EinhornBall</title>
 <!-- Eingebettetes Icon, damit der Browser nicht automatisch /favicon.ico beim Server anfragt -->
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M30 28 L46 2 L42 30 Z' fill='%23FFCA3A' stroke='%232E2557' stroke-width='3' stroke-linejoin='round'/%3E%3Ccircle cx='32' cy='40' r='20' fill='%23FFFFFF' stroke='%232E2557' stroke-width='4'/%3E%3Cpath d='M13 33 A20 20 0 0 1 25 21' stroke='%23FF595E' stroke-width='7' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='39' cy='38' r='3.5' fill='%232E2557'/%3E%3C/svg%3E">
 <style>
 /* ---------- Grundwerte ---------- */
 :root {
@@ -228,8 +227,20 @@ canvas { display: block; touch-action: none; }
 .res-score { margin: 6px 0 0; text-align: center; font-size: 2.2rem; font-weight: 900; font-variant-numeric: tabular-nums; }
 .res-best { margin: 4px 0 0; text-align: center; }
 </style>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"%3E%3Cdefs%3E%3ClinearGradient id="g" x1="0" y1="0" x2="0" y2="1"%3E%3Cstop offset="0" stop-color="#2a0f45"/%3E%3Cstop offset="1" stop-color="#0f0820"/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width="512" height="512" rx="112" fill="url(#g)"/%3E%3Cg stroke="#7a52ff" stroke-opacity=".4" stroke-width="6" fill="none"%3E%3Cpath d="M40 418H472M20 462H492M256 384V512M176 384L110 512M336 384L402 512"/%3E%3C/g%3E%3Cpath d="M128 356A64 64 0 0 1 146 232A108 108 0 0 1 342 194A86 86 0 0 1 386 356Z" fill="#1c0f36" stroke="#3ff2ff" stroke-width="20" stroke-linejoin="round"/%3E%3Ccircle cx="258" cy="284" r="52" fill="#b6ff3b"/%3E%3Cpath d="M210 266c30 12 66 12 96 0M226 316c22-28 44-36 66-33" fill="none" stroke="#0f0820" stroke-width="9" stroke-linecap="round"/%3E%3Ccircle cx="240" cy="264" r="11" fill="#ffffff" fill-opacity=".55"/%3E%3C/svg%3E">
+<link rel="manifest" href="einhornball.webmanifest">
+<link rel="apple-touch-icon" href="symbole/einhornball-180.png">
+<meta name="apple-mobile-web-app-title" content="EinhornBall">
+<style>
+.fw-zurueck{display:inline-block;margin:6px 10px;padding:3px 11px;font:600 13px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#2a0f45;background:#f1e9ff;border:1px solid #7a52ff;border-radius:999px;text-decoration:none;position:relative;z-index:50}
+.fw-zurueck:hover{background:#ffffff}
+.fw-zurueck:focus-visible{outline:2px solid #7a52ff;outline-offset:2px}
+.fw-zurueck[hidden]{display:none}
+@media print{.fw-zurueck{display:none}}
+</style>
 </head>
 <body class="rainbow">
+<a id="fw-zurueck" class="fw-zurueck" href="/sonstiges/" hidden>← Sonstiges</a>
 
 <!-- =================== Startbildschirm =================== -->
 <main id="screen-start" class="page">
@@ -306,7 +317,6 @@ canvas { display: block; touch-action: none; }
     <a id="btnDonate" class="btn btn-go" href="https://ko-fi.com/posteulen" target="_blank" rel="noopener noreferrer" aria-label="Spenden (öffnet in neuem Tab)">Spenden</a>
     <button id="btnReset" class="btn tint-red">Zurücksetzen</button>
   </nav>
-  <p class="version">v1.1</p>
 </main>
 
 <!-- =================== Tastentest =================== -->
@@ -532,7 +542,7 @@ canvas { display: block; touch-action: none; }
 <script>
 'use strict';
 /* ==========================================================================
-   EinhornBall – v1.1 (für FamilienWölkchen angepasst)
+   EinhornBall – Werkzeug von FamilienWölkchen
    Inhalt dieses Skripts:
      1. Konstanten und Spielfeld        7. Spiel: Eingabe (Tastatur, Touch, Pause)
      2. Speicher im Browser             8. Controller (Gamepad-API)
@@ -2367,6 +2377,28 @@ function setup() {
 }
 
 setup();
+</script>
+<script>
+/* FamilienWölkchen: Rückweg und Installation als App (SPEC.md 10.1). Lokal geöffnet (file://) geschieht nichts. */
+(function () {
+  var p = location.protocol;
+  if (p !== 'https:' && p !== 'http:') return;
+  var a = document.getElementById('fw-zurueck');
+  if (a) a.hidden = false;
+  if (p !== 'https:' || !('serviceWorker' in navigator)) return;
+  var u = 'sw.js';
+  try {
+    if (window.trustedTypes && trustedTypes.createPolicy) {
+      u = trustedTypes.createPolicy('fw-werkzeug', {createScriptURL: function (x) {
+        if (x !== 'sw.js') throw new TypeError('nur sw.js');
+        return x;
+      }}).createScriptURL(u);
+    }
+  } catch (e) {}
+  try {
+    navigator.serviceWorker.register(u, {scope: location.pathname}).catch(function () {});
+  } catch (e) {}
+})();
 </script>
 </body>
 </html>

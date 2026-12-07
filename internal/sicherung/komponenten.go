@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/impressum"
 )
 
 // Adapter sichert und stellt eine Komponente wieder her. Jede Komponente
@@ -60,11 +61,14 @@ func AuswahlWert(v string) bool { return v == "" || v == "an" || v == "aus" }
 type Betrieb struct {
 	DB  *sql.DB
 	Now func() time.Time
+	// NachImpressum schreibt nach einer Wiederherstellung die Seite
+	// /impressum/ neu (SPEC.md 10.1); nil lässt sie unverändert.
+	NachImpressum func(text string) error
 }
 
 func (Betrieb) Name() string { return "betrieb" }
 func (Betrieb) Titel() string {
-	return "Betriebseinstellungen (Updates, Wartung, Benachrichtigungen, Erinnerung)"
+	return "Betriebseinstellungen (Updates, Wartung, Benachrichtigungen, Erinnerung, Impressum)"
 }
 func (Betrieb) Schema() int { return 1 }
 
@@ -89,13 +93,27 @@ func (b Betrieb) Sichern(ctx context.Context) ([]Datei, error) {
 			out[k] = v
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	j, _ := json.MarshalIndent(out, "", " ")
-	return []Datei{{Name: "einstellungen.json", Daten: j}}, rows.Err()
+	ds := []Datei{{Name: "einstellungen.json", Daten: j}}
+	if t := betriebdb.Einstellung(ctx, b.DB, impressum.Schluessel, ""); t != "" {
+		ds = append(ds, Datei{Name: "impressum.txt", Daten: []byte(t)})
+	}
+	return ds, nil
 }
 
+// lese prüft einstellungen.json und das optionale impressum.txt; der
+// Impressumtext steht unter impressum.Schluessel im Ergebnis.
 func (b Betrieb) lese(dateien map[string][]byte) (map[string]string, error) {
 	j, ok := dateien["einstellungen.json"]
-	if !ok || len(dateien) != 1 {
+	t, mitImpressum := dateien["impressum.txt"]
+	want := 1
+	if mitImpressum {
+		want = 2
+	}
+	if !ok || len(dateien) != want {
 		return nil, ErrInhalt
 	}
 	var m map[string]string
@@ -106,6 +124,16 @@ func (b Betrieb) lese(dateien map[string][]byte) (map[string]string, error) {
 		if !einstellungRe.MatchString(k) || !wertRe.MatchString(v) {
 			return nil, fmt.Errorf("%w (Einstellung %q)", ErrInhalt, k)
 		}
+	}
+	if mitImpressum {
+		text, err := impressum.Pruefen(string(t))
+		if err != nil || text == "" {
+			return nil, fmt.Errorf("%w (Impressum)", ErrInhalt)
+		}
+		if m == nil {
+			m = map[string]string{}
+		}
+		m[impressum.Schluessel] = text
 	}
 	return m, nil
 }
@@ -131,6 +159,9 @@ func (b Betrieb) Wiederherstellen(ctx context.Context, dateien map[string][]byte
 		if err := betriebdb.SetzeEinstellung(ctx, b.DB, k, v, now); err != nil {
 			return err
 		}
+	}
+	if t, ok := m[impressum.Schluessel]; ok && b.NachImpressum != nil {
+		return b.NachImpressum(t)
 	}
 	return nil
 }

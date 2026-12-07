@@ -145,7 +145,7 @@ func TestTemplates(t *testing.T) {
 	// Werkzeuge (SPEC.md 10.1): eigene CSP nur unter /werkzeuge/, der
 	// Podcast-Proxy nur aus dem Tunnelnetz, PHP sonst nie ausgeführt.
 	for _, want := range []string{"handle /werkzeuge/proxy.php {", "@fw_nicht_vpn not remote_ip 10.218.0.0/24",
-		"php_fastcgi unix/" + PodcastSocket, "handle /werkzeuge/* {", "'unsafe-eval'", "@fw_php path *.php"} {
+		"php_fastcgi unix/" + PodcastSocket, "handle /werkzeuge/* {", "'unsafe-eval'", "@fw_php path *.php", "@fw_manifest path *.webmanifest", `Content-Type "application/manifest+json"`, "@fw_sw path /werkzeuge/sw.js", `header @fw_sw Cache-Control "no-cache"`} {
 		if !strings.Contains(s, want) {
 			t.Errorf("Caddyfile ohne %q", want)
 		}
@@ -359,5 +359,35 @@ func TestStartseite(t *testing.T) {
 	}
 	if strings.Count(s, VPNHinweis) != 1 {
 		t.Error("VPN-Hinweis nur bei AudioTeppich")
+	}
+}
+
+// Impressum (SPEC.md 10.1): Knopf unter allen Links, Text nur als Text.
+func TestImpressumSeite(t *testing.T) {
+	b, err := renderStart(startSeite{Titel: "Willkommen", Text: startHinweis, Links: startLinks("example.org", true), MitImpressum: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(b)
+	knopf := `<a class="knopf" href="/impressum/">Impressum</a>`
+	if !strings.Contains(s, knopf) || strings.Index(s, knopf) < strings.Index(s, "</ul>") {
+		t.Errorf("Impressum-Knopf fehlt oder steht nicht unter den Links:\n%s", s)
+	}
+	b, err = renderImpressum("<script>alert(1)</script> & Co.\nZeile zwei\n\nZweiter Absatz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s = string(b)
+	for _, want := range []string{"<h1>Impressum</h1>", "&lt;script&gt;alert(1)&lt;/script&gt; &amp; Co.<br>Zeile zwei</p>", "<p>Zweiter Absatz</p>", "Zurück zur Startseite"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("Impressum ohne %q:\n%s", want, s)
+		}
+	}
+	if strings.Contains(s, "<script>") || strings.Contains(s, `class="knopf" href="/impressum/"`) {
+		t.Error("Impressum setzt HTML oder verweist auf sich selbst")
+	}
+	b, _ = renderImpressum("")
+	if !strings.Contains(string(b), "Unbeteiligte Dritte bitten wir, einfach weiterzugehen.") {
+		t.Error("Standardtext fehlt bei leerem Feld")
 	}
 }

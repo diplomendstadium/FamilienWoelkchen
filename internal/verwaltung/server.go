@@ -170,6 +170,9 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 
 const maxForm = 16 << 10
 
+// maxImpressumForm gilt nur für das Impressumformular (Caddy begrenzt auf 64 KB).
+const maxImpressumForm = 56 << 10
+
 func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
 	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
@@ -205,7 +208,12 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			s.fehler(w, r, http.StatusUnsupportedMediaType, "Unerwartetes Anfrageformat.")
 			return
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, maxForm)
+		grenze := int64(maxForm)
+		if r.URL.Path == "/impressum" {
+			// Bis 4000 Zeichen, URL-kodiert bis zu zwölf Bytes je Zeichen.
+			grenze = maxImpressumForm
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, grenze)
 	default:
 		w.Header().Set("Allow", "GET, HEAD, POST")
 		http.Error(w, "Methode nicht erlaubt", http.StatusMethodNotAllowed)
