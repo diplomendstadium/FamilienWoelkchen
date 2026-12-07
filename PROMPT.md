@@ -42,6 +42,11 @@ lokal nicht prüfen lässt, nennst du offen. Du erhältst keine API-Tokens, Pass
 oder Kontozugänge des Herausgebers; Testdomains, Postfächer und Schlüssel einer
 Testumgebung gehören nie ins Repository.
 
+Bevor du eine Version oder einen Testbuild baust und prüfst, legst du dem Herausgeber
+einen Zeitplan mit Schritten, Dauern und voraussichtlicher Fertigstellung vor und
+nennst jede an Tageszeit oder Fristen gebundene Wartezeit samt Alternativen; bei
+deutlicher Verschiebung einen angepassten Zeitplan (SPEC.md Abschnitt 22.4).
+
 ## Arbeitsweise je Version
 
 Eine neue Version vX.Y umfasst Code mit Tests, die lokale Laborabnahme mit einem

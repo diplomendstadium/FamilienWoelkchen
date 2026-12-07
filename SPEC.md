@@ -3226,6 +3226,23 @@ Der Entwickleragent erhält keine API-Tokens, Passwörter oder Kontozugänge des
 Herausgebers. Signieren und Veröffentlichen bleiben Handgriffe des Herausgebers
 (Abschnitt 26).
 
+### 22.4 Zeitplan vor Bau und Abnahme einer Version
+
+Bevor der Entwickleragent eine Version vX.Y oder einen Testbuild für die Laborabnahme
+baut und prüft, legt er dem Herausgeber einen Zeitplan vor: die Schritte (Build,
+`tools/test`, VMs, einzelne Abnahmeteile, Releasevorbereitung) mit geschätzter Dauer
+und voraussichtlicher Fertigstellung als Uhrzeit. Ausdrücklich nennt er jede
+Wartezeit, die an eine Tageszeit, ein Datum oder einen Zeitablauf gebunden ist (etwa
+Warnmails erst ab 08:00 Uhr, die Updateprüfung um 04:00 Uhr, Verzögerungs- oder
+Monatsfristen). Für solche Wartezeiten schlägt er Alternativen mit Empfehlung vor,
+etwa die Prüfung über Unit-Tests mit einer eingestellten Uhr, eine Prüfung im
+Testbuild mit verkürzter Frist oder das offene Benennen als nicht im Labor geprüft.
+So kann der Herausgeber eingreifen, bevor sich eine Abnahme um Stunden verlängert.
+
+Verschiebt sich der Zeitplan deutlich (mehr als etwa 30 Minuten) oder kommt eine neue
+Wartezeit hinzu, legt der Agent vor dem Weiterarbeiten einen angepassten Zeitplan
+mit Grund vor.
+
 ## 23. Verbindlicher Testkatalog
 
 | ID | Test und erwartetes Verhalten |
