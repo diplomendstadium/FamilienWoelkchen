@@ -291,9 +291,41 @@ func (installedUmgebung) ResolverAddr() string { return "127.0.0.1:53" }
 func (installedUmgebung) Close()               {}
 func (installedUmgebung) Art() string          { return "installierter unbound und chrony" }
 
+// Wartezeit der Vorprüfung auf den installierten chrony. Kurz nach einem
+// Neustart ist chrony noch nicht über NTS synchronisiert. Der Updater von v1.0
+// startet den Installer der neuen Freigabe ohne zu warten; scheiterte dessen
+// Vorprüfung, scheiterte auch die Rücknahme mit dem alten Installer an derselben
+// Prüfung (Laborabnahme v1.2, Update direkt nach einem Neustart). Die Wartezeit
+// entspricht dem Installationsschritt „Zeit“.
+var (
+	InstalledUhrWartezeit = 150 * time.Second
+	InstalledUhrTakt      = 2 * time.Second
+)
+
 // ClockOffset liest den Zustand von chrony: synchronisiert, Quelle mit NTS.
+// Ist chrony noch nicht so weit, wartet es bis InstalledUhrWartezeit.
 func (installedUmgebung) ClockOffset(ctx context.Context, beat sysx.Beat) (float64, error) {
-	return InstalledClock(ctx)
+	return uhrAbwarten(ctx, InstalledClock, InstalledUhrWartezeit, InstalledUhrTakt, beat)
+}
+
+// uhrAbwarten fragt uhr, bis sie ohne Fehler antwortet oder warte abgelaufen
+// ist, und liefert die letzte Antwort.
+func uhrAbwarten(ctx context.Context, uhr func(context.Context) (float64, error), warte, takt time.Duration, beat sysx.Beat) (float64, error) {
+	ende := time.Now().Add(warte)
+	for {
+		off, err := uhr(ctx)
+		if err == nil || !time.Now().Before(ende) {
+			return off, err
+		}
+		if beat != nil {
+			beat()
+		}
+		select {
+		case <-ctx.Done():
+			return off, err
+		case <-time.After(takt):
+		}
+	}
 }
 
 // InstalledClock prüft chrony: Leap-Status normal, ausgewählte Quelle mit

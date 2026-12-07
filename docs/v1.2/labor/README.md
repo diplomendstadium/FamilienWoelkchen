@@ -23,6 +23,11 @@ echte Freigabe.
 Vor 08:00 Uhr prüft der Warnweg, dass keine Mail hinausgeht, ab 08:00 Uhr die Mail
 selbst; die Uhrzeitregel prüft `internal/mail/postfachwarnung_test.go`.
 
+Nach jedem Update wartet das Skript, bevor es prüft: auf den Neustart, wenn
+Debian-Updates einen verlangen (eine Minute nach dem Update), und darauf, dass
+der Jobausführer der alten Version seine Warteschlange abgearbeitet hat. Ein
+Selbsttest in diesen Sekunden liefe noch mit dem alten Code.
+
 **Profile einfahren.** `BESCHWERDE=1 TEILE=1 docs/v1.2/labor/abnahme.sh …` lädt die
 Profile im Beschwerdemodus (Laborprofil `apparmor_beschwerde`, nur in Testbuilds
 wirksam) und listet am Ende jeden Zugriff, den ein erzwingendes Profil verweigert
@@ -39,7 +44,7 @@ die Abnahme selbst läuft erzwingend und verlangt, dass nichts verweigert wird.
 | 1 VPN | WireGuard-Gerät über die VPN-Verwaltung; aus seinem Netznamensraum holt der Podcast-Abruf eine Datei, der DNS-Filter antwortet |
 | 1 Mail | Domain, Alias und Postfach über die Mailverwaltung; Postfach zu etwa 60 Prozent gefüllt; drei Minuten nach dem Start des Maildienstes ab 08:00 Uhr die Warnmail per LMTP, vorher keine |
 | 1 Integrität und Neustart | Integritätsprüfung ohne Befund; nach `systemctl reboot` keine fehlgeschlagene Unit, alle Profile erzwingend, Dienste darunter, `SYSTEM_NEUSTART_UNERWARTET`; über den ganzen Teil keine AppArmor-Verweigerung |
-| 2 v1.0 → v1.2 | v1.0 installiert; angebotene v1.1 ohne Updatepfad wird abgelehnt (`U1_FREIGABE_ABGELEHNT/pfad`, der Fehler der veröffentlichten v1.1); danach Update auf v1.2, Profile geladen, Integritätsprüfung ohne Befund, nichts verweigert |
+| 2 v1.0 → v1.2 | v1.0 installiert; angebotene v1.1 ohne Updatepfad wird abgelehnt (`U1_FREIGABE_ABGELEHNT/pfad`, der Fehler der veröffentlichten v1.1); danach Update auf v1.2 in höchstens 20 Minuten (der Installer läuft dabei unter der Speichergrenze des v1.0-Jobausführers), Profile geladen, Integritätsprüfung ohne Befund, nichts verweigert |
 | 3 v1.1 → v1.2 | v1.1 installiert, Update auf v1.2 mit denselben Prüfungen |
 
 | Datei | Zweck |

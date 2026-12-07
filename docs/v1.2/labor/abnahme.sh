@@ -182,14 +182,47 @@ fi
 fi
 
 # update_auf_v12 TEXT: v1.2 anbieten und installieren.
+# warte_neustart AUSGABE: Verlangen Debian-Updates einen Neustart (eine Minute
+# nach dem Update), erst danach prüfen; sonst bricht der Neustart Prüfungen ab.
+warte_neustart() {
+	grep -q 'startet in einer Minute einmal neu' "$1" || return 0
+	b0=$(innen 'cat /proc/sys/kernel/random/boot_id')
+	echo "  Neustart nach Debian-Updates abwarten"
+	ende=$(($(date +%s) + 600))
+	while [ "$(date +%s)" -lt $ende ]; do
+		sleep 10
+		b=$(innen 'cat /proc/sys/kernel/random/boot_id' 2>/dev/null) || continue
+		if [ -n "$b" ] && [ "$b" != "$b0" ]; then
+			innen 'systemctl is-system-running --wait' >/dev/null 2>&1
+			return 0
+		fi
+	done
+	echo "  kein Neustart innerhalb von zehn Minuten"
+}
+
+# warte_alter_jobausfuehrer: Der Jobausführer der alten Version arbeitet nach
+# dem Update seine Warteschlange zu Ende ab; ein Selbsttest in dieser Zeit
+# liefe noch mit altem Code.
+warte_alter_jobausfuehrer() {
+	ende=$(($(date +%s) + 300))
+	while [ "$(date +%s)" -lt $ende ]; do
+		alt=$(innen 'for p in $(pgrep -f "[f]amilienwoelkchen jobs-ausfuehren"); do sudo readlink /proc/$p/exe; done | grep -vc /v1.2/')
+		[ "$alt" = 0 ] && return 0
+		sleep 5
+	done
+	echo "  alter Jobausführer läuft nach fünf Minuten noch"
+}
+
 update_auf_v12() {
 	anbieten v1.2="$rel12"
 	# Zeitgrenze: Ein im Jobausführer gedrosselter Installer (MemoryHigh, kein
 	# Swap) hing ohne sie stundenlang; ein Update braucht im Labor wenige Minuten.
 	t0=$(date +%s)
-	timeout 1200 "$V" ssh "$z" "sudo script -qec 'familienwoelkchen update' /dev/null" > "$tmp/u" 2>&1; rc=$?; tail -3 "$tmp/u" | sed 's/^/  /'
+	timeout 1200 "$V" ssh "$z" "sudo script -qec 'familienwoelkchen update' /dev/null" > "$tmp/u" 2>&1; rc=$?; grep -aE 'abgeschlossen|FamilienWölkchen:|Debian-Updates:|einmal neu' "$tmp/u" | sed 's/^/  /'
 	echo "  Dauer des Updates: $(( $(date +%s) - t0 )) s"
 	pruef $([ $rc = 0 ] && [ "$(version)" = v1.2 ]; echo $?) "$1: Update auf v1.2 (höchstens 20 Minuten)"
+	warte_neustart "$tmp/u"
+	warte_alter_jobausfuehrer
 	apparmor_pruefen "$1"
 	innen 'sudo familienwoelkchen integritaet' > "$tmp/iu" 2>&1; rc=$?
 	pruef $([ $rc = 0 ] && grep -q 'Keine Auffälligkeiten' "$tmp/iu"; echo $?) "$1: Integritätsprüfung ohne Befund"
@@ -202,7 +235,8 @@ echo "== Teil 2: v1.0 → v1.2"
 installiere "$rel10" 2
 pruef $([ "$(innen cat /home/labor/install-2.log.rc)" = 0 ] && [ "$(version)" = v1.0 ]; echo $?) "Installation v1.0: Exitcode 0"
 anbieten v1.1="$rel11"
-timeout 1200 "$V" ssh "$z" "sudo script -qec 'familienwoelkchen update' /dev/null" > "$tmp/u0" 2>&1; tail -2 "$tmp/u0" | sed 's/^/  /'
+timeout 1200 "$V" ssh "$z" "sudo script -qec 'familienwoelkchen update' /dev/null" > "$tmp/u0" 2>&1; grep -aE 'FamilienWölkchen:|Debian-Updates:|einmal neu' "$tmp/u0" | sed 's/^/  /'
+warte_neustart "$tmp/u0"
 pruef $([ "$(version)" = v1.0 ] && offen | grep -q 'U1_FREIGABE_ABGELEHNT/pfad'; echo $?) "v1.1 ohne Updatepfad wird von v1.0 abgelehnt (Fehler der veröffentlichten v1.1 nachgestellt)"
 update_auf_v12 "v1.0 → v1.2"
 fi
