@@ -4,8 +4,11 @@ Aktuelle Softwareversion: **v1.2**. Stand: 7. Dezember 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 
-Implementierungsstand: Alle Bestandteile dieser Spezifikation sind umgesetzt und
-geprüft. Die Nachweise stehen in den Stufenberichten `docs/s0` bis `docs/s9` (Stufen
+Implementierungsstand: In Arbeit für v1.3 sind Impressum und Werkzeuge als
+Progressive Web App (10.1), Ausgang über einen VPN-Anbieter (12.5), Empfangsvermerk
+(15.2), Cache-Leerung bei „DNS jetzt prüfen“ (15.1), Anzeige während eines Updates
+(18.4) und die verkürzte Abnahme für Werkzeug-Updates (22.5). Alle übrigen
+Bestandteile dieser Spezifikation sind umgesetzt und geprüft. Die Nachweise stehen in den Stufenberichten `docs/s0` bis `docs/s9` (Stufen
 nach 22.2) und für Startseite mit „Sonstiges“ (10.1), Schutz gegen Eingriffe über die
 Virtualisierung (9.4), Warnmails (15.2) und Integritätsprüfung (16.5) in
 [docs/v1.1/labor](docs/v1.1/labor), für AppArmor-Profile (5.2), Anmeldung nur mit
@@ -46,7 +49,8 @@ Sicherheit und Datenschutz:
   einziger Notfallweg ist der Root-Befehl aus Abschnitt 7.3, kein Webweg.
 - Serverseitige Autorisierung, CSRF-Schutz, sichere Sitzungen und strenge
   Eingabeschemata für jede Aktion; keine Shellsteuerung aus Weboberflächen.
-- Tor-Peers haben einschließlich DNS und IPv6 keinen direkten Ausweichweg (Abschnitt 14).
+- Tor-Peers und Peers mit Ausgang über einen VPN-Anbieter haben einschließlich DNS
+  und IPv6 keinen direkten Ausweichweg (Abschnitte 12.5 und 14).
 - Keine automatische Löschung von Nutzdaten zur Platzgewinnung (Abschnitt 19).
 - Keine stillen Funktionseinsparungen und keine unbelegten Versprechen; fehlende
   Möglichkeiten mit Ursache, Auswirkung und Abhilfe erklären.
@@ -218,7 +222,7 @@ keinen speziell für Anonymität konfigurierten Browser.
 
 Enthalten sind Startseite, Nextcloud mit Notizen, Etherpad, Mailserver mit
 Aliasen, Sammelpostfach und Alias-Postfächern (IMAP und Submission), WireGuard mit
-DNS-Filter und Tor-Modus, Verwaltung, Statistiken, Selbsttests, Updates, Sicherung
+DNS-Filter, Tor-Modus und Ausgang über einen VPN-Anbieter, Verwaltung, Statistiken, Selbsttests, Updates, Sicherung
 und Wiederherstellung. Keine zusätzliche Office-Suite, Videokonferenzplattform,
 Groupware, öffentliche Registrierung, Webmail, POP3, Mailweiterleitung an externe
 Postfächer, inhaltsbasierter Spamfilter, Tor-Exit-Relay oder automatische
@@ -275,7 +279,8 @@ Komponente gelten unverändert, solange sie gewählt ist.
 6. Flüchtige begrenzte Ratenbegrenzer vor teuren Prüfungen. Keinen nativen
    persistenten IP-Versuchsschutz ungeprüft übernehmen.
 7. Alle Browserressourcen selbst hosten; keine Telemetrie und keine fremden Captchas.
-8. Tor-Peers haben einschließlich DNS und IPv6 keinen direkten Ausweichweg.
+8. Tor-Peers und Peers mit Ausgang über einen VPN-Anbieter haben einschließlich DNS
+   und IPv6 keinen direkten Ausweichweg.
 9. Serverseitige Autorisierung, CSRF-Schutz, sichere Sitzungen und strenge
    Eingabeschemata gelten für jede Aktion.
 10. U1-Updates benötigen stets die gültige Herausgebersignatur und sämtliche
@@ -335,6 +340,11 @@ Komponente gelten unverändert, solange sie gewählt ist.
 | A40 | Täglicher Lückenabgleich der U1-Bestandteile über osv.dev mit ehrlichen Ergebnissen einschließlich Fehler | S3, T36 |
 | A41 | Testadressen-Blöcke: 1 bis 50 gewürfelte Mailadressen mit Passphrasen, druckbarer Zugangsliste, Ablaufdatum mit Löschung samt Inhalten und anschließend gesperrten Aliasen; Anzeige als geschlossener Block mit Blocksummen | S8, T37 |
 | A42 | Mailprogramme lassen sich einrichten: automatische Einrichtung für Thunderbird (Autoconfig) und schriftliche Anleitung für die manuelle Einrichtung in README und Mailoberfläche | S8, T38 |
+| A43 | Startseite mit Impressum, dessen Text der Betreiber im Adminbereich anpasst; Werkzeuge unter „Sonstiges“ als eigenständige HTML-Dateien ohne externe Abhängigkeiten, als Progressive Web App installierbar und offline nutzbar, mit Rückweg, gemeinsamen Namen und Symbolen | S2, T39, T45 |
+| A44 | Empfangsvermerk mit Zeit und Aliasadresse über jeder ins Sammelpostfach zugestellten Mail, ohne Adressen anderer Empfänger preiszugeben | S8, T46 |
+| A45 | Ausgang über einen VPN-Anbieter pro Gerät mit geschlossenem Ausfallverhalten einschließlich DNS und IPv6 | S7, T47 |
+| A46 | Update aus dem Adminbereich mit Anzeige, die angehaltene Verwaltung und geplanten Neustart übersteht | S3, T48 |
+| A47 | „DNS jetzt prüfen“ erkennt gerade geänderte Einträge einer Maildomain sofort | S8, T49 |
 
 ## 5. Architektur und Komponentenwahl
 
@@ -784,7 +794,10 @@ Protokollausnahme; sie enthalten nur Namen, die der Server selbst auflösen muss
 nie Anfragen von VPN-Peers. VPN-Peers verwenden ausschließlich den DNS-Filter mit
 verschlüsselten Upstreams (Abschnitt 13); der DNS-Filter nutzt unbound nicht als
 Upstream. unbound führt kein Querylog, cached nur im RAM mit festem Größenbudget und
-erzeugt keine Statistik mit Domainnamen. Fällt unbound aus, gibt es keinen Ausweichweg
+erzeugt keine Statistik mit Domainnamen. `unbound-control` ist nur über einen lokalen
+Unix-Socket erreichbar, den ausschließlich root öffnen darf; der Broker verwendet ihn
+nur, um für „DNS jetzt prüfen“ den Cache einer eingetragenen Maildomain zu leeren
+(Abschnitt 15.1). Fällt unbound aus, gibt es keinen Ausweichweg
 über den Resolver des Hosters; abhängige Funktionen melden einen Fehler.
 
 Die Systemzeit bezieht chrony ausschließlich über NTS-gesicherte Zeitserver. Standard
@@ -858,7 +871,8 @@ Messung S2 (lokale VM, 2 vCPU, 4 GB): Mit 64 MiB, drei Iterationen und Paralleli
 eins dauert eine abgelehnte Anmeldung einschließlich TLS und Caddy etwa 0,12 Sekunden;
 die Standardparameter bleiben.
 
-TLS-/ACME-Schlüssel, TOTP-Seeds, WireGuard-Serverkey, interne Dienstzugänge,
+TLS-/ACME-Schlüssel, TOTP-Seeds, WireGuard-Serverkey, der private Schlüssel einer
+hinterlegten VPN-Anbieter-Verbindung (Abschnitt 12.5), interne Dienstzugänge,
 DKIM-Schlüssel und der Schlüssel für die Absenderzuordnung müssen funktional
 gespeichert werden. Sie sind keine Anmeldepasswörter. Rechte restriktiv, pro Dienst
 getrennt, Secrets nicht im Git, keine Ausgabe in Status-APIs. Wo sinnvoll werden
@@ -1007,6 +1021,8 @@ Clients. Das Profil enthält deshalb keine.
 | Spamprüfung | Ergebnis von Sperrlisten-, SPF-, DKIM- und DMARC-Prüfung je Verbindung | Nur flüchtig für die Annahmeentscheidung; dauerhaft nur Summenzähler je Prüfart |
 | Temporäre Zustellkoordination | Nicht sprechende Job-IDs und Status für Wiederholungs-/Zählerkonsistenz, keine Mailhistorie | Nur nötige Verarbeitung; nach Abschluss maximal 24 Stunden |
 | VPN-Messungen | Peer-ID, letzte erfolgreiche Verbindung, stündliche Byte-Summen | Verkehr gleitend 336 Stunden; letzte Verbindung solange Peer besteht |
+| VPN-Anbieter-Verbindung | Privater Schlüssel, Tunneladressen, DNS-Server, Endpunkt, öffentlicher und gegebenenfalls gemeinsamer Schlüssel der WireGuard-Verbindung zum Anbieter; letzter Handshake | Bis der Betreiber sie entfernt oder ersetzt; Handshake nur aktuell |
+| Impressumtext | Vom Betreiber eingegebener Text der Seite `/impressum/` | Solange gesetzt |
 | DNS-Statistik | Summen pro Peer/Resolver/Zeitfenster, Cache-/Sperr-/Fehlerzähler; keine Domainnamen | Standard 14 Tage, Resolveranzeige letzte 24 Stunden |
 | DNS-Cache | DNS-Antworten ausschließlich für Funktionscache, ohne Queryhistorie | RAM, begrenzte Größe und gültige TTL |
 | Servermetriken | Minutenaggregate für CPU und RAM, keine Nutzerkennungen | Sieben Tage; aktuelle Platte zusätzlich live |
@@ -1021,7 +1037,8 @@ Clients. Das Profil enthält deshalb keine.
 
 Nutzer können selbst IP-Adressen oder personenbezogene Inhalte in Dateien, Pads
 oder Mails schreiben. Solche Nutzinhalte werden nicht heimlich durchsucht oder
-umgeschrieben. Das IP-Verbot betrifft die zusätzlich durch den Betrieb erzeugte
+umgeschrieben. Einzige sichtbare Ergänzung ist der Empfangsvermerk über Mails im
+Sammelpostfach (Abschnitt 15.2). Das IP-Verbot betrifft die zusätzlich durch den Betrieb erzeugte
 Verbindungs- und Analysedatensammlung, nicht die Beschädigung gewünschter Inhalte.
 Unvermeidbare SMTP-Nachrichtenheader in Warteschlange und Postfächern zählen zu
 E-Mail-Inhalten; sie dürfen nicht zusätzlich in Langzeitprotokolle kopiert werden.
@@ -1100,7 +1117,9 @@ eigene, weitere CSP (Abschnitt 10.1); alle anderen Seiten behalten die strenge.
 Notwendige serverseitige Außenkontakte sind eine getrennte Klasse: geprüfte
 Paket-/Releasequellen, Zertifizierungsstelle, konfigurierte DoH-Dienste der VPN-Peers,
 autoritative DNS-Server über den lokalen Resolver (Abschnitt 6.1), Blocklistquellen,
-Mailgegenstellen, Tor-Einstiegsknoten, NTS-Zeitserver, ausdrücklich ausgewählte
+Mailgegenstellen, Tor-Einstiegsknoten, der WireGuard-Endpunkt einer vom Betreiber
+hinterlegten VPN-Anbieter-Verbindung und durch sie der DNS-Server des Anbieters
+(Abschnitt 12.5), NTS-Zeitserver, ausdrücklich ausgewählte
 Reputations- und Sperrlistendienste, osv.dev für den Lückenabgleich
 (Abschnitt 18.5) sowie der Podcast-Abruf der Werkzeuge, der nur für Geräte im eigenen
 VPN fremde Feeds und Audiodateien durchreicht (Abschnitt 10.1). Außenkontakte sind zweckgebunden und begrenzt; keine Übermittlung
@@ -1333,8 +1352,8 @@ Geheimnisse oder fremden Clientadressen.
 ### 10.1 Startseite
 
 Schlichte Übersicht unter Hauptdomain und www mit Links zu den aktivierten
-Komponenten, danach „Sonstiges“, und oben rechts der Link „Quelltext/GitHub“ auf das
-Repository. Keine öffentliche Anzeige von Auslastung, Nutzern, Versionen,
+Komponenten, danach „Sonstiges“, darunter als eigener Knopf „Impressum“, und oben
+rechts der Link „Quelltext/GitHub“ auf das Repository. Keine öffentliche Anzeige von Auslastung, Nutzern, Versionen,
 Padlisten oder internen Fehlern. Hinweistext in einfacher Sprache:
 
 > Dies ist eine private Cloud für den eigenen und familiären Gebrauch. Wenn du
@@ -1344,18 +1363,53 @@ Padlisten oder internen Fehlern. Hinweistext in einfacher Sprache:
 und listet fünf Browser-Werkzeuge des Herausgebers: AudioTeppich, EinhornBall,
 1x1-Trainer, Erdkundig und Zählerstände. Ihre Dateien liegen im Repository
 (`internal/sonstiges/werkzeuge`, ein Test sichert die Prüfsummen) und werden unter
-`/werkzeuge/` ausgeliefert. Ursprünglich waren sie eigene Webseiten; seit v1.2 nennen
-sie keine früheren Domains und keinen Kontakt mehr (ein Test verbietet beides), die
-Namen kommen ohne Domainendung aus, und das Fenster „Impressum“ enthält nur noch
-Haftungs- und Lizenzhinweise. Mechanik und Aussehen sind sonst unverändert; das
-Sicherungsformat von Erdkundig behält seine Kennung, damit ältere Sicherungen
-lesbar bleiben. Erdkundig bringt eine eigene CSP mit Prüfsummen seiner
-Inline-Blöcke mit; ein Test prüft, dass sie zum Inhalt passen. Für diesen Pfad gilt eine eigene CSP, weil
-die Werkzeuge Inline-Skripte, `new Function` (AudioTeppich), Blob-Worker und bei AudioTeppich
+`/werkzeuge/` ausgeliefert. Für jedes Werkzeug gilt verbindlich:
+
+- Es besteht aus genau einer eigenständigen HTML-Datei mit eingebettetem Skript,
+  Stil und Symbolen, ohne externe Abhängigkeiten. Heruntergeladen und lokal geöffnet
+  (`file://`) funktioniert es vollständig; nur was der Server ergänzt (Podcast-Abruf,
+  Installation als App, Offline-Zwischenspeicher), fehlt dann. Einzige Ausnahme von
+  der Ein-Datei-Regel ist `proxy.php` von AudioTeppich. Ein Test verbietet externe
+  Skripte, Stile, Schriften und Bilder.
+- Es funktioniert als Progressive Web App: auf dem Startbildschirm installierbar und
+  ohne Netz nutzbar. Dafür liefert der Server je Werkzeug ein Web-App-Manifest
+  (`/werkzeuge/NAME.webmanifest`) und einen gemeinsamen Service Worker
+  (`/werkzeuge/sw.js`); beide erzeugt `internal/sonstiges`. Der Service Worker hält
+  die HTML-Datei des Werkzeugs vor: erst Netz, ohne Netz der gespeicherte Stand. Die
+  HTML-Datei verweist auf das Manifest und registriert den Service Worker nur über
+  HTTPS; lokal geöffnet übergeht sie beides ohne Fehlermeldung. Jedes Manifest hat
+  die HTML-Datei selbst als Geltungsbereich, damit die Werkzeuge getrennte Apps
+  bleiben.
+- Namen und Symbole folgen einem gemeinsamen Muster: Seitentitel und Manifestname
+  „FamilienWölkchen · NAME“, Kurzname auf dem Startbildschirm nur „NAME“, weil
+  Handys längere Namen abschneiden. Alle Symbole zeigen dasselbe Neon-Wölkchen auf
+  dunklem Violett mit einem Zeichen je Werkzeug (AudioTeppich Schallwelle,
+  EinhornBall Ball, 1x1-Trainer Malzeichen, Erdkundig Globus, Zählerstände
+  Zählerblitz), eingebettet als SVG-Favicon und als PNG für Apple-Geräte; das
+  Manifest nennt sie in 192 und 512 Pixeln.
+- Oben steht ein kleiner Link „← Sonstiges“ zur Seite `/sonstiges/`; lokal geöffnet
+  ist er ausgeblendet.
+- Die Werkzeuge tragen keine eigenen Versionsnummern; sie sind Teil der jeweiligen
+  FamilienWölkchen-Version.
+- Sie nennen keine früheren Domains und keinen Kontakt (ein Test verbietet beides),
+  ihre Namen kommen ohne Domainendung aus, und ihr Fenster „Impressum“ enthält nur
+  Haftungs- und Lizenzhinweise.
+- Sie speichern nur im Browser des Nutzers. Zählerstände hält den zuletzt
+  geöffneten oder erfassten Stand im Browser und zeigt ihn beim nächsten Start;
+  Dateien dienen der Sicherung und dem Austausch. Kein Werkzeug ruft Nutzdaten
+  automatisch vom Server ab.
+
+Mechanik und Aussehen sind sonst unverändert; das Sicherungsformat von Erdkundig
+behält seine Kennung, damit ältere Sicherungen lesbar bleiben. Erdkundig bringt eine
+eigene CSP mit Prüfsummen seiner Inline-Blöcke mit; ein Test prüft, dass sie zum
+Inhalt passen. Für `/werkzeuge/` gilt eine eigene CSP, weil die Werkzeuge
+Inline-Skripte, `new Function` (AudioTeppich), Blob-Worker und bei AudioTeppich
 fremde Podcast-Inhalte brauchen: `script-src 'self' 'unsafe-inline' 'unsafe-eval'
-blob:`, `worker-src 'self' blob:`, `img-src`/`media-src` zusätzlich `https:`,
-`connect-src 'self' https:`, `frame-ancestors 'none'`, `base-uri 'none'`,
-`form-action 'self'`. Die Werkzeuge haben keinen Zugriff auf Cookies der
+blob:`, `worker-src 'self' blob:`, `manifest-src 'self'`, `img-src`/`media-src`
+zusätzlich `https:`, `connect-src 'self' https:`, `frame-ancestors 'none'`,
+`base-uri 'none'`, `form-action 'self'`. Manifeste werden als
+`application/manifest+json` ausgeliefert, der Service Worker mit
+`Cache-Control: no-cache`. Die Werkzeuge haben keinen Zugriff auf Cookies der
 Verwaltungsbereiche (eigene Hosts) und speichern nur im Browser des Nutzers.
 
 **Podcast-Abruf.** AudioTeppich braucht `proxy.php`, weil viele Podcast-Server
@@ -1363,16 +1417,20 @@ Webseiten den direkten Abruf verbieten (CORS). Caddy reicht nur
 `/werkzeuge/proxy.php` an einen eigenen PHP-FPM-Dienst
 (`familienwoelkchen-podcast.service`, Konto `fw-podcast`, Socket nur für Caddy über
 die Gruppe `fw-podcast-web`) weiter, und nur für Quelladressen aus den VPN-Netzen
-(IPv4-Gerätenetz und ULA-/64). Alle anderen erhalten 403 mit dem Hinweis, dass
-der Abruf nur über das eigene VPN funktioniert; Geräte im Tor-Modus erreichen den
-Server über Tor und gelten deshalb nicht als VPN. Jede andere PHP-Datei unter
+(IPv4-Gerätenetz und ULA-/64), auch für Geräte mit Ausgang über einen
+VPN-Anbieter, die den Server direkt erreichen (Abschnitt 12.5). Alle anderen
+erhalten 403 mit dem Hinweis, dass der Abruf nur über das eigene VPN funktioniert;
+Geräte im Tor-Modus erreichen den Server über Tor und gelten deshalb nicht als VPN. Jede andere PHP-Datei unter
 `/werkzeuge/` liefert 404, nie Quelltext. Der Pool ist `ondemand` mit höchstens drei
 Prozessen, 32 MiB PHP-Speicher, ohne Uploads, mit `open_basedir` auf das
 Werkzeugverzeichnis, gesperrten Prozessfunktionen, `MemoryMax=128M` und
 systemd-Härtung. `proxy.php` selbst lässt nur http(s), öffentliche Zieladressen,
-Feeds und Audio bis 1 GB zu und speichert nichts. Auf der Unterseite steht bei
-AudioTeppich der Hinweis „Funktioniert nur, wenn du über das eigene VPN verbunden
-bist (nicht im Tor-Modus).“
+Feeds und Audio bis 1 GB zu und speichert nichts. AudioTeppich selbst ist für alle
+nutzbar, die die Seite öffnen: Es lädt Feeds und Folgen zuerst direkt im Browser
+und nimmt den Podcast-Abruf nur für Server, die den direkten Abruf verbieten. Das
+belastet den Server nicht. Auf der Unterseite steht bei AudioTeppich deshalb der
+Hinweis „Ohne eigenes VPN (und im Tor-Modus) klappen nur Podcasts, deren Server den
+direkten Abruf erlauben; für alle anderen brauchst du das eigene VPN.“
 
 **Oberfläche „Neon-Werkstatt“.** Startseite, Sonstiges, die drei
 Verwaltungsbereiche und die Etherpad-Startseite teilen ein Stylesheet:
@@ -1390,12 +1448,34 @@ FamilienWölkchen weiterentwickelt und bleibt für alle kostenlos.“ Dieselbe B
 steht im README und im Etherpad-Starttext (11.1); Mail- und VPN-Verwaltung bleiben
 ohne.
 
-Gemäß Betreiberwunsch kein automatisch eingefügtes Impressum und kein automatisch
-eingefügter Datenschutzhinweis. Diese Produktentscheidung ist keine Zusage einer
-rechtlichen Befreiung. Insbesondere ein öffentlich nutzbares Pad kann eine andere
-Einordnung erfordern als ein ausschließlich familiär genutzter Dienst. Ob und
-welche Betreiberpflichten tatsächlich bestehen, ist vor öffentlichem Betrieb
-gesondert zu klären; keine erfundenen Rechtstexte oder Rechtskonformitätsabzeichen.
+**Impressum.** Unter allen Links der Startseite und der Seite „Sonstiges“ steht ein
+eigener Knopf „Impressum“ zur Seite `/impressum/` in derselben Gestalt. Ihren Text
+pflegt der Betreiber im Adminbereich (Feld „Impressum“, reiner Text bis 4000
+Zeichen, Leerzeilen trennen Absätze; die Seite gibt ihn als Text aus, nie als HTML).
+Der Broker schreibt die statische Seite nach jeder Änderung neu; Installation,
+Reparatur und Updates übernehmen den gespeicherten Text. Ist das Feld leer, zeigt
+die Seite diesen Standardtext:
+
+> Dies ist ein privates, nicht-kommerzielles Projekt für den Eigenbedarf. Diese
+> Instanz wird ausschließlich für den eigenen und familiären Gebrauch ihrer
+> Betreiber betrieben. Für Inhalte, Verfügbarkeit, Datenverlust und die Richtigkeit
+> der angebotenen Werkzeuge wird keinerlei Verantwortung übernommen.
+>
+> Unbeteiligte Dritte bitten wir, einfach weiterzugehen.
+>
+> Diese Instanz nutzt die freie Software FamilienWölkchen. Deren Entwickler
+> betreiben diese Instanz nicht und sind für sie nicht verantwortlich.
+
+Betreiber sollen diesen Text an ihre Instanz anpassen, mindestens um ihren Namen
+und um die Angaben, die für sie gelten. Solange das Feld leer ist, zeigt die
+Übersicht des Adminbereichs einen Hinweis darauf; README und Adminbereich bitten
+ausdrücklich darum. Der Standardtext ist kein geprüfter Rechtstext und keine Zusage
+einer rechtlichen Befreiung; FamilienWölkchen vergibt kein
+Rechtskonformitätsabzeichen. Ob und welche Betreiberpflichten tatsächlich bestehen,
+ist vor öffentlichem Betrieb gesondert zu klären; insbesondere ein öffentlich
+nutzbares Pad kann eine andere Einordnung erfordern als ein ausschließlich
+familiär genutzter Dienst. Einen Datenschutzhinweis fügt FamilienWölkchen nicht
+automatisch ein.
 
 ### 10.2 Nextcloud-Funktionsumfang
 
@@ -1732,7 +1812,8 @@ kann ein später gelöschtes Pad zurückbringen und wird nach Abschnitt 17.5 vor
 ### 12.1 Geräteverwaltung
 
 Ein Peer entspricht einem Gerät, nicht einem weiteren Verwaltungskonto. Eintrag:
-zufällige interne ID, Name, Public-Key, interne Tunneladressen, Modus normal/tor,
+zufällige interne ID, Name, Public-Key, interne Tunneladressen, Modus normal, tor
+oder anbieter,
 Erstellung, optionales Ablaufdatum, Status und letzte erfolgreiche Verbindung.
 Namen sind nur Anzeigenamen und werden nie zu Shell-/Dateinamen. Standardbudget
 30 aktive Geräte; Erweiterung nur mit geprüften Grenzen.
@@ -1740,7 +1821,12 @@ Der Modus normal/tor wird schon beim Anlegen gewählt (Tor nur, solange der Tor-
 gewählt ist, Abschnitt 3.3.1). Ein im Tor-Modus angelegtes Gerät erhält erst nach
 nachgewiesenem Tor-Pfad eine Freigabe und hat nie einen direkten Weg; gelingt der
 Nachweis nicht, bleibt es wie nach einer fehlgeschlagenen Umstellung gesperrt
-(Abschnitt 14). Später lässt sich der Modus auf der Geräteseite ändern.
+(Abschnitt 14). Den Modus anbieter (Ausgang über einen VPN-Anbieter, Abschnitt 12.5)
+bietet die Oberfläche nur an, solange eine Anbieter-Verbindung hinterlegt ist; auch
+er erhält erst nach nachgewiesenem Pfad eine Freigabe. Standard für neue Geräte
+bleibt normal. Später lässt sich der Modus auf der Geräteseite ändern; jeder Wechsel
+sperrt zuerst das Gerät, entfernt dessen bestehende Conntrack-Einträge, weist den
+neuen Pfad nach und gibt erst dann frei.
 
 Client-Private-Keys bevorzugt im Browser mit etablierter WireGuard-kompatibler
 Bibliothek erzeugen. Wenn die gewählte geprüfte Plattform das nicht unterstützt,
@@ -1819,6 +1905,88 @@ Für Geräte im Tor-Modus gelten L7 und die Sperre der klassischen Ports; die
 Protokollerkennung entfällt, weil nur TCP über Tor möglich ist und UDP ohnehin
 gesperrt ist.
 
+### 12.5 Ausgang über einen VPN-Anbieter
+
+Der Betreiber kann in der VPN-Verwaltung genau eine WireGuard-Verbindung zu einem
+kommerziellen VPN-Anbieter hinterlegen. Geräte im Modus anbieter erreichen das
+Internet nach dem DNS-Filter ausschließlich über diese Verbindung. Der Modus wird je
+Gerät bewusst gewählt; alle Anbieter-Geräte teilen die eine Verbindung.
+
+**Hinterlegen.** Der Betreiber fügt die WireGuard-Konfiguration des Anbieters als
+Text ein. Zulässig sind genau ein Abschnitt `[Interface]` mit `PrivateKey`,
+`Address` (genau eine IPv4-Adresse, höchstens eine IPv6-Adresse) und `DNS` (genau
+ein Server je Adressfamilie der Adressen, wie vom Anbieter vorgegeben) sowie genau
+ein Abschnitt `[Peer]` mit `PublicKey`, `Endpoint` (IP-Adresse oder Name mit Port),
+`AllowedIPs` mit `0.0.0.0/0` und, bei IPv6-Adresse, `::/0`, optional `PresharedKey`
+und `PersistentKeepalive`. Andere Schlüssel wie `PostUp`, `Table`, `FwMark` oder
+`MTU` lehnt die Oberfläche mit Erklärung ab; die Konfiguration wird nie als Shell-
+oder wg-quick-Datei ausgeführt. Ein Name als Endpunkt wird über den lokalen
+Resolver aufgelöst. Der private Schlüssel wird wie der Serverkey geschützt
+gespeichert (Abschnitt 7.2), nie wieder angezeigt und nicht in Status-APIs
+ausgegeben. Ersetzen und Entfernen verlangen eine frische Bestätigung (Abschnitt
+7.4). Ohne Verbindung bleiben Anbieter-Geräte gesperrt, bis wieder eine Verbindung
+steht oder der Betreiber sie auf normal umstellt; nie stilles Umschalten auf
+direkten Verkehr.
+
+**Aufbau.** Die Anbieter-Schnittstelle liegt im eigenen Netz-Namensraum
+`fw-anbieter`; sie wird im Hauptnamensraum angelegt und dorthin verschoben, sodass ihr
+verschlüsseltes UDP über das öffentliche Interface des Servers läuft. Ein veth-Paar
+mit festen link-lokalen Adressen und der MTU des Gerätetunnels verbindet beide
+Namensräume. Eigene Routingregeln leiten Pakete der Anbieter-Geräte in eine eigene
+Routingtabelle, die nur den Weg über das veth-Paar kennt; unmittelbar danach folgt
+für dieselben Adressen eine Regel `unreachable`, sodass eine fehlende Route nie zur
+Hauptroute führt. In `fw-anbieter` ist die Anbieter-Schnittstelle die einzige
+Standardroute, Weiterleitung ist nur vom veth-Paar dorthin erlaubt, mit NAT auf die
+Tunneladresse des Anbieters. Zusätzlich lädt der VPN-Dienst eine eigene
+nftables-Tabelle, die jedes weitergeleitete Paket eines Anbieter-Geräts abweist,
+das den Server nicht über das veth-Paar verlässt; sie greift nur in die
+Weiterleitung ein und kann den SSH-Zugang nicht berühren. Ein Anbieter-Gerät steht
+nur dann in den Peer-Sets der Firewall, wenn Tabelle, Routingregeln und Namensraum
+nachgewiesen sind. Lädt die Firewall neu, sind die Peer-Sets leer; der VPN-Dienst
+gibt Anbieter-Geräte erst nach erneutem Nachweis wieder frei.
+
+Für Anbieter-Geräte gelten die Regeln normaler Geräte weiter: Sperrlisten,
+Torrent-Sperren (12.4), keine privaten Ziele, keine Verbindungen zwischen Geräten.
+Die Dienste des Servers (Startseite, Werkzeuge mit Podcast-Abruf, Cloud, Pad, Mail
+und Verwaltungen) erreichen sie direkt über deren normale Adresse; dabei gelten sie
+als Geräte im eigenen VPN.
+
+**DNS.** Der DNS-Filter erkennt Anbieter-Geräte an ihrer Tunneladresse, prüft ihre
+Anfragen gegen dieselben Sperrlisten und Freigaben und löst erlaubte Anfragen
+ausschließlich über den DNS-Server des Anbieters durch dessen Tunnel auf; der
+Upstream-Socket ist an die veth-Adresse des Hauptnamensraums gebunden, deren
+Routingregel ebenfalls nur in die Anbietertabelle führt. Die DoH-Resolver aus
+Abschnitt 13.2 werden für Anbieter-Geräte nicht verwendet. Ist der Tunnel nicht
+verfügbar, antwortet der Filter mit SERVFAIL.
+
+**IPv6.** Enthält die Konfiguration eine IPv6-Adresse und `::/0`, gehen IPv6-Pakete
+der Anbieter-Geräte über den Anbieter. Sonst werden sie im Tunnel mit schneller
+Rückmeldung abgewiesen (geschlossen wie in Abschnitt 12.2).
+
+**Ausfall und Anzeige.** Bei nicht erreichbarem Endpunkt, ausbleibendem Handshake,
+fehlendem Namensraum, fehlender Routingregel oder Tabelle, Firewall-Neuladen,
+Neustart, Wiederherstellung und Ersetzen der Konfiguration haben Anbieter-Geräte
+keinen direkten Weg ins Internet, auch nicht für DNS und IPv6. Die VPN-Oberfläche
+zeigt Anbieterzustand, letzten Handshake, Tunneladressen und Endpunkt. Liegt der
+letzte Handshake mehr als zehn Minuten zurück, obwohl eine Verbindung hinterlegt
+ist, erscheint `VPN_ANBIETER_GETRENNT` in der Fehlerübersicht (Abschnitt 16.3);
+nach einer Stunde wird der Betreiber benachrichtigt (Abschnitt 16.4); mit dem
+nächsten Handshake gilt das Ereignis als behoben. Selbsttest und Sicherung kennen
+die Verbindung; eine Wiederherstellung übernimmt sie gesperrt, bis der Pfad
+nachgewiesen ist.
+
+**Grenzen.** Die VPN-Oberfläche erklärt in einfacher Sprache: Der Anbieter sieht den
+Verkehr dieser Geräte wie bei jeder VPN-Nutzung; FamilienWölkchen verspricht nichts
+über dessen Protokollierung. Alle Anbieter-Geräte teilen eine Ausgangsadresse. Fällt
+der Anbieter aus, sind diese Geräte vom Internet getrennt, nicht aber von den
+Diensten des Servers. Der Server selbst (Updates, Mail, Zertifikate, Tor, DoH der
+normalen Geräte) nutzt den Anbieter nie.
+
+**Anleitungen.** Die VPN-Übersicht erklärt Schritt für Schritt, wie man eine
+WireGuard-Konfiguration bei Mullvad VPN und bei IVPN erzeugt und einfügt, mit
+Prüfdatum, und weist darauf hin, dass der Server beim Anbieter als eines der
+erlaubten Geräte zählt. Installationslinks sind normale bewusst geklickte Links.
+
 ## 13. DNS-Filter, Resolver und Statistik
 
 ### 13.1 Gemeinsame Filterpolitik
@@ -1826,8 +1994,9 @@ gesperrt ist.
 Unverschlüsseltes UDP- und TCP-DNS im WireGuard-Tunnel wird zum eigenen Filter
 geleitet; externe unverschlüsselte DNS-Ausweichwege innerhalb des Tunnels werden
 abgefangen oder gesperrt. Der Dienst ist kein öffentlicher rekursiver Resolver.
-Alle Peers verwenden dieselbe aktivierte Listenpolitik. Tor-Peers verwenden
-denselben Filter, aber einen strikt getrennten Ausgangspfad nach Abschnitt 14.
+Alle Peers verwenden dieselbe aktivierte Listenpolitik. Tor-Peers und
+Anbieter-Peers verwenden denselben Filter, aber einen strikt getrennten
+Ausgangspfad nach Abschnitt 14 beziehungsweise 12.5.
 
 Verschlüsseltes DNS der Clients wird im normalen VPN-Modus durchgelassen und
 nicht aufgebrochen. Daher kann es lokale Sperrlisten umgehen und wird nicht als
@@ -1916,7 +2085,8 @@ und Freigaben; erlaubte Anfragen löst Tor über seinen DNSPort auf (Abschnitt 1
 konfigurierten DoH-Resolver werden für Tor-Geräte nicht verwendet; die Prüfung des
 Tor-Pfads ersetzt für sie die Resolverprüfung. Direkter DoH-Verkehr vom Host für
 Tor-Anfragen wäre ein verbotener Ausweichweg. Kein ungeprüfter gemeinsamer
-Egress-/Bootstrapkontext.
+Egress-/Bootstrapkontext. Für Anbieter-Geräte gilt dasselbe mit dem DNS-Server des
+Anbieters durch dessen Tunnel als einzigem Upstream (Abschnitt 12.5).
 
 ### 13.3 Definition der Kennzahlen
 
@@ -2007,6 +2177,11 @@ verständlichen Status. Je Domain DNS-Anleitung mit konkreten Sollwerten für MX
 (auf mail.HAUPTDOMAIN), SPF, DKIM und DMARC; passende Hinweise zu PTR/HELO sowie
 sicheren TLS-Einstellungen. DNS-Status pro Eintrag und letzter Prüftermin. Eine
 erreichbare Webseite allein bedeutet nicht, dass Mailzustellung funktioniert.
+Der Knopf „DNS jetzt prüfen“ leert vor der Prüfung im lokalen Resolver den Cache
+der Domain samt ihrer Unternamen (Broker-Operation nur für eingetragene Domains,
+Abschnitt 6.1). So erkennt der Server gerade geänderte Einträge sofort, auch wenn
+er vorher eine ältere oder negative Antwort zwischengespeichert hatte. Automatische
+Prüfungen nutzen den normalen Cache.
 
 Vor Aktivierung einer weiteren Domain Domainkontrolle über einen zufälligen
 TXT-Nachweis oder ein gleichwertiges standardkonformes Verfahren prüfen.
@@ -2160,6 +2335,30 @@ LMTP. Lehnt Dovecot wegen des Kontingents ab, legt der Broker (Operation
 32 KiB, eigener Absender und Betreff) als `fw-vmail` direkt im Maildir ab; nur sie darf
 das Kontingent überschreiten. Der Tag der letzten Warnung steht je Postfach in den
 Einstellungen des Maildienstes; Einträge entfernter Postfächer werden gelöscht.
+
+**Empfangsvermerk.** Jede Mail, die über einen Alias ins Sammelpostfach gelangt,
+erhält bei der Zustellung über der eigentlichen Nachricht einen kurzen
+Klartext-Vermerk: „Am 07.12.2026 um 14:32 Uhr über die Adresse alias@domain
+empfangen“ (Datum und Uhrzeit der Zustellung in Europe/Berlin; mehrere Aliase
+derselben Mail: „über die Adressen a@x und b@y“). Dafür packt ein eigener
+LMTP-Zustellschritt zwischen Postfix und Dovecot (etablierte Bibliothek, Abschnitt
+3.4) die Nachricht in `multipart/mixed`: zuerst ein `text/plain`-Teil mit dem
+Vermerk, danach die ursprüngliche Nachricht mit ihren Inhaltsköpfen als
+unveränderter Teil; die übrigen Kopfzeilen bleiben oben. Zusätzlich steht der
+Vermerk in der Kopfzeile `X-FamilienWoelkchen-Empfangen`. Nur Zustellungen ins
+Sammelpostfach laufen über diesen Schritt (eigener Postfix-Transport für dieses
+Postfach); Alias-Postfächer erhalten Mails unverändert. Die Aliasadresse stammt aus
+dem ursprünglichen Empfänger, den Postfix je Empfänger übergibt (ORCPT); daher nennt
+der Vermerk nie Adressen anderer Empfänger derselben Mail. Signierte oder
+verschlüsselte Nachrichten (`multipart/signed`, `multipart/encrypted`,
+`application/pkcs7-mime`) bleiben im Inhalt unverändert und erhalten nur die
+Kopfzeile, damit Mailprogramme Signatur und Verschlüsselung weiter prüfen können.
+Mails ohne Aliasbezug, etwa Benachrichtigungen des Servers an das Sammelpostfach
+selbst, erhalten keinen Vermerk. Der Server prüft DKIM vorher beim Empfang; ein
+Mailprogramm, das DKIM selbst nachprüft, sieht vermerkte Mails als verändert. Ist
+der Zustellschritt nicht verfügbar, hält Postfix die Mails in der Warteschlange und
+stellt sie später zu; Antworten von Dovecot wie eine Kontingentablehnung reicht der
+Schritt unverändert weiter.
 
 Der Server legt in jedem Postfach nur den Posteingang und die üblichen
 Sonderordner für Gesendet, Entwürfe und Papierkorb an; es gibt keinen Spamordner
@@ -2400,7 +2599,8 @@ relevante Summen und Speicherverbrauch. Beispielsweise Nextcloudbudget,
 Padanzahl/Topliste, Maildomains, Postfachbelegung, Queue und Port-25-Status, Peers/Traffic,
 DNS-Sperrquote, Zertifikatsablauf, Datum des letzten erfolgreichen Vollbackups,
 Termin der nächsten U1-Installation, Lückenabgleich und Benachrichtigungsweg. Ohne
-Anmeldung sind diese Angaben nicht zugänglich.
+Anmeldung sind diese Angaben nicht zugänglich. Die Übersicht enthält außerdem das
+Feld „Impressum“ (Abschnitt 10.1) und weist darauf hin, solange es leer ist.
 
 ### 16.2 Selbsttest
 
@@ -2893,6 +3093,22 @@ Nextcloud-Dateidowngrade ist kein Rückweg. Ist sichere Rückabwicklung nicht m�
 betroffene Komponente geschlossen halten, konkrete Wiederherstellungshilfe anbieten
 und andere Dienste soweit sicher weiterbetreiben.
 
+**Anzeige während eines Updates.** Die Updates-Seite des Adminbereichs fragt den
+Stand eines laufenden Wartungs- oder Updatejobs mit einem kleinen eigenen Skript
+(nur `script-src 'self'`) alle fünf Sekunden ab, ohne sich neu zu laden. Antwortet
+der Server nicht, bleibt die Seite stehen und zeigt, seit wann keine Antwort kommt,
+den zuletzt bekannten Schritt und ob eine Unterbrechung dort zu erwarten ist
+(Verwaltung angehalten ab dem Wartungscheckpoint bis zur Prüfung, geplanter
+Neustart nach Updates); sobald der Server wieder antwortet, zeigt sie ohne Handgriff
+den aktuellen Stand und am Ende das Ergebnis. Solange die Verwaltungsdienste
+angehalten sind, beantwortet Caddy die drei Verwaltungsdomains mit einer schlichten
+Wartungsseite, die sich alle zehn Sekunden neu lädt und aus einer vom Job
+geschriebenen Statusdatei nur Schritt, Schrittzahl, Beginn und letzte Aktivität
+zeigt, keine Version und keine Konten- oder Fehlerdetails. Ohne Skript lädt sich die
+Updates-Seite alle fünf Sekunden neu. Die Updates-Seite und das README empfehlen
+`sudo familienwoelkchen update` im Terminal für alle, die jeden Schritt genau
+verfolgen wollen, und sagen, dass beim Neustart auch eine SSH-Verbindung endet.
+
 Manuelle Updates verwenden denselben Ablauf und dieselben Prüfungen. Im Terminal
 gilt für manuelle und laufende automatische Updates die Fortschrittsanzeige nach
 Abschnitt 9.6. Die Oberfläche
@@ -3150,9 +3366,9 @@ unabhängig davon, ob sie als Formular oder als /api/v1-Endpunkt angeboten werde
 
 | Host | Lesende Funktionen | Zustandsänderungen |
 |---|---|---|
-| admin | status, metrics, components, events, jobs, backup manifests, reputation, Lückenabgleich, gefundene Freigaben mit Termin, Benachrichtigungen, Padsuche nach exaktem Namen | selftest job, update job (auch sofortige U1-Installation), backup job, restore job, Pad sperren/entsperren/löschen, Komponenten wählen/abwählen, U1-Verzögerung, Benachrichtigungsempfänger und -arten, Frist der Backup-Erinnerung, Lückenabgleich an/aus, sichere Produktsettings |
+| admin | status, metrics, components, events, jobs, backup manifests, reputation, Lückenabgleich, gefundene Freigaben mit Termin, Benachrichtigungen, Padsuche nach exaktem Namen, Impressumtext | selftest job, update job (auch sofortige U1-Installation), backup job, restore job, Pad sperren/entsperren/löschen, Komponenten wählen/abwählen, U1-Verzögerung, Benachrichtigungsempfänger und -arten, Frist der Backup-Erinnerung, Lückenabgleich an/aus, Impressumtext, sichere Produktsettings |
 | mail | domains, DNS-Prüfstatus, Port-25-Status, aliases, Postfächer mit Belegung, Kontingent und Versandgrenze, Einstellungen für Mailprogramme, aggregate statistics | Domain hinzufügen/verifizieren/entfernen (Hauptdomain nicht entfernbar), Annahme aktivieren/deaktivieren, Catchall an/aus, Alias anlegen, Alias sperren/entsperren, nie benutzten Alias löschen, Alias-Postfach anlegen/entfernen, Postfachzugangsdaten neu erzeugen, Kontingent und Versandgrenze je Postfach, Standardabsender des Sammelpostfachs, DNS-Prüfung anfordern, Port-25-Prüfung und Prüfadresse für eingehende Erreichbarkeit anfordern; nie Mailinhalte lesen |
-| vpn | peers, traffic, DNS totals, lists/resolvers, Anleitungen | Peer anlegen/widerrufen/befristen/Modus wechseln, Listen/Resolver ändern, kontrolliert aktualisieren |
+| vpn | peers, traffic, DNS totals, lists/resolvers, Zustand der Anbieter-Verbindung ohne Schlüssel, Anleitungen | Peer anlegen/widerrufen/befristen/Modus wechseln, Listen/Resolver ändern, kontrolliert aktualisieren, Anbieter-Verbindung hinterlegen/ersetzen/entfernen |
 | Alle drei | eigener begrenzter Login-/Einrichtungs-/Sitzungsstatus | login, logout, Erstwechsel, TOTP-Einrichtung/-Ersetzung, Codeersetzung; nie fremde Credentials lesen |
 
 Geheimnisse aus üblichen GET-Antworten ausschließen. Downloads sind dedizierte
@@ -3301,6 +3517,26 @@ Verschiebt sich der Zeitplan deutlich (mehr als etwa 30 Minuten) oder kommt eine
 Wartezeit hinzu, legt der Agent vor dem Weiterarbeiten einen angepassten Zeitplan
 mit Grund vor.
 
+### 22.5 Verkürzte Abnahme bei reinen Werkzeug-Updates
+
+Ändert eine Version gegenüber der vorigen Freigabe ausschließlich Dateien unter
+`internal/sonstiges/werkzeuge` samt den zugehörigen Tests und Dokumenten
+(Werkzeug-Update), besteht ihre Abnahme vor dem Signieren nur aus:
+
+1. `tools/test` (`go test ./...` und die übrigen Prüfungen),
+2. einer Browserprüfung der geänderten Werkzeuge: über HTTPS von einer
+   Laborinstanz, als installierte App und als heruntergeladene lokale Datei,
+3. einem einzigen Updatelauf von der vorigen auf die neue Version in einer
+   Labor-VM mit anschließendem Selbsttest und Integritätsprüfung ohne Befund.
+
+Frische Installation, Wiederherstellung sowie Last-, Ausfall- und
+Komponententests entfallen. Der Updatelauf bleibt, weil die Werkzeuge im Programm
+eingebettet sind und jedes Werkzeug-Update eine vollständige signierte U1-Freigabe
+ist. Die Prüfung der veröffentlichten Dateien (Abschnitt 26.3, Teil 2) bleibt
+unverändert. Berührt eine Version auch nur eine Datei außerhalb dieses Bereichs,
+gilt die vollständige Abnahme. Den Zeitplan nach 22.4 legt der Entwickleragent auch
+für die verkürzte Abnahme vor.
+
 ## 23. Verbindlicher Testkatalog
 
 | ID | Test und erwartetes Verhalten |
@@ -3343,12 +3579,17 @@ mit Grund vor.
 | T36 | Lückenabgleich mit osv.dev überträgt nur Ökosystem, Name und Version; Treffer, Nichttreffer, Zeitüberschreitung und Fehlerantwort getrennt; Fehler nie als Entwarnung; Fund erzeugt Handlungsbedarf und Benachrichtigung; abgeschalteter Abgleich zeigt „nicht geprüft“ |
 | T37 | Testadressen-Block mit 1 und 50 Adressen: Adressen aus den Namenslisten in allen Schreibweisen, keine Kollision mit bestehenden, gesperrten oder reservierten Adressen (auch bei mehreren hundert erzeugten Adressen), Passphrasen aus fünf Wörtern der eingebauten Wortliste; Kontingentsumme gegen den Plattenplan geprüft; Liste genau einmal angezeigt, druckbar mit Ablaufdatum unter jeder Adresse; Anmeldung und Versand per IMAP/Submission bis zum Ablaufdatum, ab 00:00 Uhr des Folgetags gesperrt, danach Postfächer samt Mails gelöscht und Adressen als gesperrte Aliase (Mails nicht im Catchall, keine Sperr-Bounces); Sommerzeitwechsel am Ablaufdatum; Blockanzeige mit Summen statt Einzeladressen; Neuerzeugung, Sofortlöschung und Entfernen der gesperrten Aliase nur mit frischer Bestätigung; Sicherung und Wiederherstellung mit Ablaufdatum |
 | T38 | Thunderbird (aktuelles ESR) richtet ein Postfach der Hauptdomain und einer weiteren Domain mit eingetragenem autoconfig-Namen allein aus Adresse und Passwort ein (IMAP 993 und SMTP 465 mit SSL/TLS); ohne autoconfig-Eintrag führt die manuelle Anleitung aus README und Mailoberfläche zum Ziel; Autoconfig-Antwort für alle Adressen gleich, `emailaddress` nicht protokolliert; Zertifikat für autoconfig.DOMAIN erst nach bestandener DNS-Prüfung |
-| T39 | Startseite mit Link „Quelltext/GitHub“ und „Sonstiges“; die fünf Werkzeuge byte-genau wie im Repository, ohne frühere Domains und Kontakt; eigene CSP nur unter `/werkzeuge/`, Startseite unverändert streng; andere PHP-Dateien 404; Podcast-Abruf von außen 403 mit Hinweis und ohne Quelltext, aus dem VPN erfolgreich, Ziele im eigenen Netz abgewiesen; Pool läuft als `fw-podcast` |
+| T39 | Startseite mit Link „Quelltext/GitHub“, „Sonstiges“ und Knopf „Impressum“; die fünf Werkzeuge byte-genau wie im Repository, ohne frühere Domains und Kontakt; eigene CSP nur unter `/werkzeuge/`, Startseite unverändert streng; andere PHP-Dateien 404; Podcast-Abruf von außen 403 mit Hinweis und ohne Quelltext, aus dem VPN (auch von Anbieter-Geräten) erfolgreich, Ziele im eigenen Netz abgewiesen; Pool läuft als `fw-podcast` |
 | T40 | Postfach über 50 Prozent erhält eine Warnmail mit Belegung, Mailzahl, Obergrenze und Erklärung, im selben Monat keine zweite, auch nicht nach Neustart des Maildienstes; ab 90 Prozent täglich; volles Postfach erhält die Warnung am Kontingent vorbei; Sammelpostfach nie; nicht vor 08:00 Uhr |
 | T41 | Installation entfernt einen vorhandenen QEMU-Gastagenten, maskiert ihn und schaltet cloud-init ab; Selbsttest meldet das als in Ordnung; Integritätsprüfung nach frischer Installation und nach Update ohne Befund; simulierter Einbruch (fremde SUID-Datei, zweites UID-0-Konto, fremder SSH-Schlüssel) ergibt die festen Befunde und `INTEGRITAET_AENDERUNG/ssh`; nach Bereinigung lösen sich die festen Befunde von selbst; Neustart ohne Update erzeugt `SYSTEM_NEUSTART_UNERWARTET`, Neustart nach Updates nicht |
 | T42 | Frische Installation und Update laden acht AppArmor-Profile erzwingend; DNS-Filter, Maildienst, Monitor, Protokolldienst, VPN-Dienst und die drei Verwaltungen laufen darunter, der Broker nicht; Profile sind mit `apparmor_parser` übersetzbar, erlauben kein fremdes Programm und keine Schreibzugriffe unter `/usr`; über Installation, Anmeldung, VPN-Gerät, Podcast-Abruf, Warnweg, Integritätsprüfung und Neustart verweigert AppArmor nichts; Selbsttest meldet die Profile als in Ordnung |
 | T43 | Anmeldeseiten von Admin, Mail und VPN ohne Namensfeld, mit unsichtbarem hausmeister für Passwortmanager; falsches Passwort ohne Namen 401; Initialpasswort ohne Namensfeld führt zum Erstwechsel |
 | T44 | `prepare` bricht ab, wenn es frühere Freigaben gibt und der Updatepfad fehlt oder die neueste ausschließt; eine v1.0-Instanz lehnt eine Freigabe ohne Pfad ab (`U1_FREIGABE_ABGELEHNT/pfad`) und aktualisiert danach auf v1.2; v1.1 aktualisiert auf v1.2; jedes Update in höchstens 20 Minuten, das Kopieren einer großen Freigabedatei belegt kaum Speicher (`TestCopyNoFollowStreamt`) |
+| T45 | Jedes Werkzeug ohne externe Skripte, Stile, Schriften und Bilder (Test); lokal per `file://` vollständig nutzbar ohne Fehlermeldung; je Werkzeug ein Manifest mit Name „FamilienWölkchen · NAME“, Kurzname, eigenem Geltungsbereich und Symbolen in 192 und 512 Pixeln, ausgeliefert als `application/manifest+json`; in Chromium als App installierbar; Service Worker hält das Werkzeug ohne Netz nutzbar und liefert nach Änderung den neuen Stand, sobald Netz besteht; Link „← Sonstiges“ online sichtbar, lokal ausgeblendet; keine Versionsnummern; Zählerstände ohne automatischen Abruf einer Datendatei und mit gespeichertem Stand nach Neustart des Browsers; Impressum: Knopf unter allen Links von Startseite und Sonstiges, Standardtext bei leerem Feld, Betreibertext nach Speichern, Reparatur und Update unverändert, eingegebenes HTML erscheint als Text, Text über 4000 Zeichen abgelehnt, Hinweis im Adminbereich nur bei leerem Feld |
+| T46 | Mail an einen Alias ohne Postfach: Vermerk mit Datum, Uhrzeit (Europe/Berlin, Sommer- und Winterzeit per Unit-Test mit eingestellter Uhr) und Adresse oben im Klartext und in der Kopfzeile; zwei Aliase in einer Mail: beide genannt; gemischte Empfänger mit Alias-Postfach und Bcc: Alias-Postfach erhält die Mail unverändert, kein Vermerk nennt eine fremde Adresse; signierte und verschlüsselte Mail nur mit Kopfzeile, S/MIME- und OpenPGP-Signatur bleiben gültig; Benachrichtigung des Servers ohne Vermerk; Klartext-, HTML- und Mail mit Anhängen bleiben in Thunderbird vollständig lesbar; Zustellschritt gestoppt: Mails bleiben in der Warteschlange und werden nach dem Start zugestellt; Kontingentablehnung von Dovecot kommt bei Postfix unverändert an; große Mail bis zur Größengrenze ohne übermäßigen Speicher |
+| T47 | Labor mit zweiter VM als Anbieter: Anbieter-Gerät erreicht das Internet nur über den Anbieter und DNS nur über dessen DNS-Server durch den Tunnel (Beobachtung am äußeren Interface); Anbieter gestoppt, Endpunkt blockiert, Namensraum, Routingregel oder Tabelle entfernt, Firewall neu geladen, Neustart, Wiederherstellung, Moduswechsel normal↔anbieter mit bestehenden Verbindungen, IPv6 mit und ohne IPv6 beim Anbieter: kein direkter Nutzdaten-, DNS- oder IPv6-Weg; Dienste des Servers und Podcast-Abruf bleiben erreichbar; Sperrlisten und Torrent-Regeln wirken; Konfiguration mit unzulässigen Schlüsseln abgelehnt; privater Schlüssel in keiner Status-API und keinem Protokoll; normale und Tor-Geräte unbeeinflusst; Ereignis nach zehn Minuten ohne Handshake und Benachrichtigung nach einer Stunde (Unit-Test mit eingestellter Uhr); echte Verbindungen zu Mullvad und IVPN werden nur als ungeprüft benannt, solange kein Konto zur Verfügung steht |
+| T48 | Update aus dem Adminbereich mit Checkpoint und anschließendem Neustart: die Seite zeigt durchgehend Stand oder erwartete Unterbrechung, die Verwaltungsdomains zeigen während der angehaltenen Verwaltung die Wartungsseite mit Schritt und ohne Version, nach dem Neustart erscheint das Ergebnis ohne Handgriff; ohne Skript lädt sich die Seite selbst neu |
+| T49 | „DNS jetzt prüfen“ erkennt einen geänderten Eintrag sofort, obwohl vorher eine andere oder negative Antwort im Cache lag; der Broker leert nur eingetragene Maildomains und lehnt andere Namen ab; `unbound-control` ist nur über den lokalen Socket für root erreichbar |
 
 Datenschutztests können nur die untersuchten Pfade und Versionen nachweisen;
 zusätzlich sind Konfiguration und Datenmodell zu prüfen. Ein einfaches Suchen nach
@@ -3392,7 +3633,8 @@ Die Hardwareunterstützung, einzelne Sicherheitsnachweise und rechtliche
 Betreiberpflichten sind getrennte Fragen. Kein automatisches Sicherheits- oder
 Rechtskonformitätssiegel. Ein prüfbarer Zustand ist keine Garantie allgemeiner
 Angriffsfreiheit. Grenzen von SMTP-TLS, Torrent-Erkennung, fremdem DoH, Tor-UDP,
-externen Kopien, unverschlüsselt gespeicherten Mails ohne zweiten Faktor für IMAP,
+externen Kopien, Ausgang über einen VPN-Anbieter, unverschlüsselt gespeicherten
+Mails ohne zweiten Faktor für IMAP,
 fehlendem Inhaltsspamfilter, sofort endgültigem Löschen in Nextcloud und fehlenden
 Push-Benachrichtigungen der Nextcloud-Apps in einfacher Sprache erklären.
 
@@ -3683,7 +3925,8 @@ Die Abnahme hat zwei Teile, beide lokal (Abschnitt 22.3):
    der Version (für v1.2
    `docs/v1.2/labor/abnahme.sh`): frische Installation in einer KVM-VM mit
    Labor-CA, alle Prüfungen der Version, Update von der vorigen Version und die
-   Integritätsprüfung nach Installation und Update ohne Befund.
+   Integritätsprüfung nach Installation und Update ohne Befund. Für ein reines
+   Werkzeug-Update gilt stattdessen die verkürzte Abnahme nach Abschnitt 22.5.
 2. **Veröffentlichte Dateien, unmittelbar nach der Veröffentlichung:** In einer
    frischen lokalen Debian-13-VM werden Startskript und Signatur genau nach README von
    GitHub geladen und mit Fingerprint und `ssh-keygen -Y verify` geprüft; das
