@@ -1,6 +1,6 @@
 # FamilienWölkchen ☁️
 
-Stand: 7. Dezember 2026, Version v1.2. Lizenz: eigener Code [MIT](LICENSE); das
+Stand: 7. Dezember 2026, Version v1.3. Lizenz: eigener Code [MIT](LICENSE); das
 ausgelieferte Programm steht als Ganzes unter GPL-3.0, weil es den Listenparser AdGuard
 urlfilter (GPL-3.0) enthält (Einzelheiten in [DEPENDENCIES.md](DEPENDENCIES.md)).
 
@@ -93,7 +93,7 @@ veröffentlichten Dateien abgenommen. Die vollständige Beschreibung steht in
 
 ## Teil 2: Für Betreiber – Installation und Nutzung
 
-Diese Anleitung gilt für v1.2. Du brauchst:
+Diese Anleitung gilt für v1.3. Du brauchst:
 
 - einen frisch installierten Server mit Debian 13 (amd64), der nur für
   FamilienWölkchen genutzt wird, als vollwertige virtuelle Maschine mit etwa
@@ -124,11 +124,11 @@ mkdir -p /root/familienwoelkchen && cd /root/familienwoelkchen
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.2/familienwoelkchen-install.sh
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.3/familienwoelkchen-install.sh
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.2/familienwoelkchen-install.sh.sig
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.3/familienwoelkchen-install.sh.sig
 ```
 
 Der öffentliche Schlüssel des Herausgebers lautet:

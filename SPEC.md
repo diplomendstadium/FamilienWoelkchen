@@ -1,19 +1,19 @@
 # FamilienWölkchen – Produktspezifikation
 
-Aktuelle Softwareversion: **v1.2**. Stand: 7. Dezember 2026.
+Aktuelle Softwareversion: **v1.3**. Stand: 7. Dezember 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 
-Implementierungsstand: In Arbeit für v1.3 sind Impressum und Werkzeuge als
-Progressive Web App (10.1), Ausgang über einen VPN-Anbieter (12.5), Empfangsvermerk
-(15.2), Cache-Leerung bei „DNS jetzt prüfen“ (15.1), Anzeige während eines Updates
-(18.4) und die verkürzte Abnahme für Werkzeug-Updates (22.5). Alle übrigen
-Bestandteile dieser Spezifikation sind umgesetzt und geprüft. Die Nachweise stehen in den Stufenberichten `docs/s0` bis `docs/s9` (Stufen
+Implementierungsstand: Alle Bestandteile dieser Spezifikation sind umgesetzt und
+geprüft. Die Nachweise stehen in den Stufenberichten `docs/s0` bis `docs/s9` (Stufen
 nach 22.2) und für Startseite mit „Sonstiges“ (10.1), Schutz gegen Eingriffe über die
 Virtualisierung (9.4), Warnmails (15.2) und Integritätsprüfung (16.5) in
 [docs/v1.1/labor](docs/v1.1/labor), für AppArmor-Profile (5.2), Anmeldung nur mit
 Passwort (7.1) und den Updatepfad ab v1.0 (26.1) in
-[docs/v1.2/labor](docs/v1.2/labor); das Freigabeformat beschreibt
+[docs/v1.2/labor](docs/v1.2/labor), für Impressum und Werkzeuge als Progressive Web
+App (10.1), Ausgang über einen VPN-Anbieter (12.5), Cache-Leerung bei „DNS jetzt
+prüfen“ (15.1), Empfangsvermerk (15.2) und die Anzeige während eines Updates (18.4)
+in [docs/v1.3/labor](docs/v1.3/labor); das Freigabeformat beschreibt
 [docs/freigabeformat.md](docs/freigabeformat.md). Geprüft wird lokal in virtuellen
 Maschinen (22.3).
 
@@ -3526,7 +3526,7 @@ lokale KVM-VMs mit den Eckwerten der Referenz (Abschnitt 20.2), einer Infrastruk
 mit DNSSEC-signierter Testzone `familie.test`, Pebble als Labor-Zertifizierungsstelle,
 lokalen Mailgegenstellen und einem lokalen Freigabeserver für Updatepfade, alles mit
 Testbuilds (Abschnitt 5.7). Die Skripte liegen in `docs/s1/labor` (Grundaufbau) und
-`docs/v1.1/labor` und `docs/v1.2/labor` (Abnahmen v1.1 und v1.2). Was sich so nicht prüfen lässt, wird offen
+`docs/v1.1/labor`, `docs/v1.2/labor` und `docs/v1.3/labor` (Abnahmen v1.1 bis v1.3). Was sich so nicht prüfen lässt, wird offen
 benannt und nicht als geprüft ausgegeben: Zustellung an fremde Mailserver und deren
 Spamfilter, Reverse-DNS beim Hoster, Let's Encrypt selbst, Port-25-Sperren und
 Eigenheiten bestimmter Hoster. Diese realen Wege sind mit v1.0 auf einem echten
@@ -3801,7 +3801,7 @@ Artefakte werden nicht überschrieben. Gibt es frühere Freigaben (lokale oder
 entfernte Tags vX.Y unterhalb der neuen Version), bricht `prepare` ab, wenn
 `update_from_minimum_version` in `release/release-policy.json` fehlt, ungültig ist
 oder über der neuesten früheren Freigabe liegt: Ohne Updatepfad lehnen laufende
-Instanzen die Freigabe ab (so geschehen bei v1.1; v1.2 erlaubt Updates ab v1.0).
+Instanzen die Freigabe ab (so geschehen bei v1.1; v1.2 und v1.3 erlauben Updates ab v1.0).
 
 `prepare` erzeugt außerdem ausschließlich für lokale Prüfungen
 `allowed_signers.release` für Prinzipal/Namespace familienwoelkchen-release,
@@ -3831,7 +3831,7 @@ eingerichtetem GitHub-Schreibzugang. Sie erzeugt keine neuen Signierschlüssel.
 ```bash
 set -euo pipefail
 
-FW_VERSION='v1.2'
+FW_VERSION='v1.3'
 FW_SIGNING_KEY='/ABSOLUTER/PFAD/ZUM/SSH-SIGNIERSCHLUESSEL'
 FW_SIGNING_PUBLIC_KEY="${FW_SIGNING_KEY}.pub"
 FW_RELEASE_DIR="dist/${FW_VERSION}"
@@ -3969,8 +3969,8 @@ Die Abnahme hat zwei Teile, beide lokal (Abschnitt 22.3):
 
 1. **Funktion, vor dem Signieren:** Ein Testbuild des freizugebenden Programmstands
    (spätere Commits bis zur Freigabe ändern nur Dokumente) besteht die Laborabnahme
-   der Version (für v1.2
-   `docs/v1.2/labor/abnahme.sh`): frische Installation in einer KVM-VM mit
+   der Version (für v1.3
+   `docs/v1.3/labor/abnahme.sh`): frische Installation in einer KVM-VM mit
    Labor-CA, alle Prüfungen der Version, Update von der vorigen Version und die
    Integritätsprüfung nach Installation und Update ohne Befund. Für ein reines
    Werkzeug-Update gilt stattdessen die verkürzte Abnahme nach Abschnitt 22.5.

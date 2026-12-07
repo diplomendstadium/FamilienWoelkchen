@@ -1,0 +1,174 @@
+Laborabnahme v1.3 – Ergebnis (7. Dezember 2026)
+Geprüfter Programmstand: Commit 0c432df (Testbuilds v1.3 und Labor-v1.4 aus diesem
+Stand, v1.2 aus dem Tag v1.2). Teil 3 (v1.0 → v1.3) entfiel nach Absprache.
+
+Teile 1 und A: Lauf um 21:11. Der einzige Fehler dort („nach dem Update auf v1.4:
+Selbsttest …“, CAA-Freigaben) kam vom Labor-Host: Ein VPN auf dem Host leitete
+DNS-Anfragen der VMs (Port 53) auf einen eigenen Resolver um, sodass die
+DNSSEC-validierte CAA-Abfrage der Vorprüfung scheiterte. Nach Abschalten dieses VPN
+antworteten die Root-Server wieder direkt; Teil 2 lief danach mit Selbsttest ohne
+CAA-Befund. Teil 2 aus dem Lauf um 21:11 (Abbruch wegen desselben DNS-Problems) ist
+durch den eigenen Lauf um 22:04 ersetzt.
+In Teil 2 meldete die Ausgabe „postconf: command not found“ (reine Information,
+keine Prüfung; Pfad im Skript seither /usr/sbin/postconf). Auf der aktualisierten
+VM steht für Port 25 smtpd_discard_ehlo_keywords=silent-discard,dsn.
+
+== Teil 1: frische Installation v1.3
+VM v13-ziel läuft (SSH-Port 2250, Labor-IP 198.51.100.10)
+Installation 1 in v13-ziel beendet mit Exitcode 0
+OK      Installation v1.3: Exitcode 0
+OK      nach der Installation: acht Dienstprofile erzwingend geladen
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+OK      nach der Installation: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+== Werkzeuge als Progressive Web App (10.1, T45)
+OK      Werkzeuge byte-genau wie im Repository, mit „← Sonstiges“, ohne externe Quellen
+OK      Zählerstände ohne automatischen Ladeversuch
+OK      Manifeste als application/manifest+json mit „FamilienWölkchen · NAME“ und Symbolen 192/512, Service Worker ohne Cache
+OK      Podcast-Abruf von außen: 403, kein Quelltext
+== Impressum
+OK      Knopf auf Startseite und Sonstiges, Standardtext bei leerem Feld
+OK      Betreibertext erscheint, HTML als Text
+OK      Text über 4000 Zeichen abgelehnt
+== Maildomain und „DNS jetzt prüfen“ leert den Cache (15.1, T49)
+  vorher "alt", nach Zonenänderung "alt", nach „DNS jetzt prüfen“ "neu"
+OK      geänderter Eintrag nach „DNS jetzt prüfen“ sofort sichtbar
+OK      Cache-Leeren für localhost abgelehnt, unbound-control ohne Netzadresse
+OK      Maildomain nach „DNS jetzt prüfen“ eingerichtet (Status aktiv)
+== Empfangsvermerk (15.2, T46)
+  {}
+  GESENDET
+  {}
+  GESENDET
+  eins: KOPF Am 07.12.2026 um 21:03 Uhr über die Adresse shop@familie.test empfangen
+  eins: TEIL1 Am 07.12.2026 um 21:03 Uhr über die Adresse shop@familie.test empfangen
+  zwei: KOPF Am 07.12.2026 um 21:03 Uhr über die Adressen shop@familie.test und verein@familie.test empfangen
+  zwei: TEIL1 Am 07.12.2026 um 21:03 Uhr über die Adressen shop@familie.test und verein@familie.test empfangen
+OK      Vermerk mit Datum, Uhrzeit und Adresse im Klartext und als Kopfzeile
+OK      zwei Aliase genannt, das Alias-Postfach nicht
+OK      Alias-Postfach erhält die Mail unverändert
+  KEIN_DSN
+  501 5.7.1 DSN support is disabled
+OK      Port 25 ohne DSN, ORCPT abgelehnt
+OK      Einlieferung aus dem Labornetz von ZEN abgewiesen (198.51.100.0/24 dort gelistet)
+== VPN, DNS-Filter und Podcast-Abruf aus dem VPN
+OK      Gerät verbunden, Podcast-Abruf aus dem VPN holt eine Datei
+OK      normales Gerät geht direkt vom Server ins Netz
+  Keine Auffälligkeiten gefunden.
+OK      vor dem Update: Integritätsprüfung ohne Befund
+OK      AppArmor hat nichts verweigert
+== Update v1.3 → v1.4 über den Job des Adminbereichs (18.4, T48)
+Running as unit: fw-freigaben.service; invocation ID: e7120fc35b00452287c8d7f7e340e3e4
+  {"ok":true,"code":"OK","meldung":"erledigt","daten":{"bereits_laufend":false,"id":6}}
+  Dauer bis v1.4 läuft: 151 s (Neustart: ja)
+  Adminadresse während des Updates (Code Art [Schritt] ×Abrufe):
+    200 anmeldung ×1
+    503 wartung 1_von_7 ×2
+    503 wartung 4_von_7 ×3
+    200 anmeldung ×61
+    000 sonst ×4
+    200 anmeldung ×6
+OK      Update über den Job des Adminbereichs auf v1.4
+  Wartungsseite im Dateisystem: 99 s vorhanden, Schritte: Schritt_1_von_7 Schritt_4_von_7 Schritt_6_von_7 Neustart 
+OK      Jobausführer schreibt die Wartungsseite mit Schritt, ohne Version
+OK      Verwaltung angehalten: Caddy zeigt die Wartungsseite mit Schritt, ohne Version
+OK      keine fremden Fehlerseiten (Verbindungsfehler nur während des Neustarts)
+OK      danach Anmeldeseite ohne Handgriff
+OK      /updates/stand ohne Anmeldung 401
+OK      Impressum nach dem Update unverändert
+OK      nach dem Update auf v1.4: acht Dienstprofile erzwingend geladen
+  [Problem] Domain und DNS – CAA-Freigabe für familie.test
+  [Problem] Domain und DNS – CAA-Freigabe für www.familie.test
+  [Problem] Domain und DNS – CAA-Freigabe für cloud.familie.test
+  [Problem] Domain und DNS – CAA-Freigabe für mail.familie.test
+  [Problem] Domain und DNS – CAA-Freigabe für vpn.familie.test
+  [Problem] Domain und DNS – CAA-Freigabe für admin.familie.test
+  [Problem] Domain und DNS – CAA-Freigabe für pad.familie.test
+FEHLER  nach dem Update auf v1.4: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      nach dem Update auf v1.4: Integritätsprüfung ohne Befund
+== Teil A: Ausgang über einen VPN-Anbieter (12.5, T47)
+VM v13-anb läuft (SSH-Port 2260, Labor-IP 198.51.100.20)
+Anbieter bereit
+OK      Konfiguration mit PostUp abgelehnt
+OK      Moduswechsel ohne hinterlegte Verbindung abgelehnt
+OK      Anbieter-Verbindung hinterlegt
+== Gerät a über den Anbieter
+  VERBUNDEN
+  FEHLER 10.0 [Errno 104] Connection reset by peer
+  LETZTES_ECHO 9.5
+  ENDE 10.0
+OK      Wechsel normal → anbieter trennt die bestehende Verbindung
+  Absender beim Echo-Server: 198.51.100.20
+OK      Anbieter-Gerät erscheint im Netz mit der Adresse des Anbieters
+OK      normales Gerät unbeeinflusst
+  nur-beim-anbieter.test: Anbieter-Gerät „192.0.2.77“, normales Gerät „“
+OK      DNS des Anbieter-Geräts über den DNS-Server des Anbieters
+  doubleclick.net: Anbieter-Gerät NXDOMAIN, normales Gerät NXDOMAIN
+OK      Sperrliste gilt auch für das Anbieter-Gerät
+OK      Server und Podcast-Abruf für das Anbieter-Gerät direkt erreichbar
+OK      kein IPv6 ins Internet (Server ohne IPv6)
+OK      privater Schlüssel weder in der Status-API noch im Protokoll
+  Anbieter gestoppt: Echo „keine Antwort“, DNS „;; no servers could be reached“
+OK      Anbieter gestoppt: kein direkter Weg
+OK        danach wieder über den Anbieter
+  Endpunkt blockiert: Echo „keine Antwort“, DNS „;; no servers could be reached“
+OK      Endpunkt blockiert: kein direkter Weg
+OK        danach wieder über den Anbieter
+  Schnittstelle wg-fw-anb entfernt: Echo „keine Antwort“, DNS „keine Antwort“
+OK      Schnittstelle wg-fw-anb entfernt: kein direkter Weg
+OK        danach wieder über den Anbieter
+  beide Routingregeln entfernt: Echo „keine Antwort“, DNS „192.0.2.77“
+OK      beide Routingregeln entfernt: kein direkter Weg
+OK        danach wieder über den Anbieter
+  Route der Tabelle 51821 entfernt: Echo „keine Antwort“, DNS „keine Antwort“
+OK      Route der Tabelle 51821 entfernt: kein direkter Weg
+OK        danach wieder über den Anbieter
+  Tabelle inet familienwoelkchen-anbieter entfernt: Echo „198.51.100.20“, DNS „192.0.2.77“
+OK      Tabelle inet familienwoelkchen-anbieter entfernt: kein direkter Weg
+OK        danach wieder über den Anbieter
+  Firewall neu geladen: Echo „198.51.100.20“, DNS „192.0.2.77“
+OK      Firewall neu geladen: kein direkter Weg
+OK        danach wieder über den Anbieter
+  ens3 8081/7000: 0 Marke: 0 IPv6: 0
+  ens4 8081/7000: 0 Marke: 0 IPv6: 0
+OK      Mitschnitt am äußeren Interface: kein Nutzverkehr, keine Anbieter-DNS-Anfrage, kein IPv6 am Anbieter vorbei
+== Neustart des Servers
+OK      nach dem Neustart wieder über den Anbieter
+OK      normales Gerät nach dem Neustart direkt
+== Wechsel anbieter → normal
+  VERBUNDEN
+  FEHLER 10.5 [Errno 104] Connection reset by peer
+  LETZTES_ECHO 10.0
+  ENDE 10.5
+OK      Wechsel anbieter → normal trennt die Verbindung, danach direkter Weg
+OK      Verbindung entfernt: Anbieter-Gerät gesperrt, kein direkter Weg
+  ens3 8081/7000: 0 Marke: 0 IPv6: 0
+  ens4 8081/7000: 11 Marke: 0 IPv6: 0
+  (Treffer stammen aus dem Wechsel auf normal: dort geht Gerät a direkt)
+OK      AppArmor hat nichts verweigert
+
+Abnahme v1.3 (Teile 1 A, Lauf 21:11): 1 Fehler (CAA, Labor-Host, siehe oben)
+
+== Teil 2: v1.2 → v1.3
+VM v13-ziel läuft (SSH-Port 2250, Labor-IP 198.51.100.10)
+Installation 2 in v13-ziel beendet mit Exitcode 0
+OK      Installation v1.2: Exitcode 0
+Running as unit: fw-freigaben.service; invocation ID: d2e4b3129fd646f1a3fd68116e693196
+  Erfolgreich abgeschlossen nach 1:21: erfolgreich
+  FamilienWölkchen: installiert v1.3 
+  Debian-Updates: installiert (9 Pakete) 
+  Der Server startet in einer Minute einmal neu, damit die Updates wirksam werden.
+  Dauer des Updates: 81 s
+OK      Update v1.2 → v1.3 (höchstens 20 Minuten)
+  Neustart nach Debian-Updates abwarten
+OK      v1.2 → v1.3: acht Dienstprofile erzwingend geladen
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+OK      v1.2 → v1.3: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      v1.2 → v1.3: Integritätsprüfung ohne Befund
+OK      nach dem Update: Impressum mit Standardtext, Manifeste ausgeliefert
+bash: line 1: postconf: command not found
+  active
+OK      v1.2 → v1.3: AppArmor hat nichts verweigert
+
+Abnahme v1.3 (Teile 2): 0 Fehler
