@@ -31,11 +31,13 @@ FamilienWölkchen bietet:
   über den eigenen Server mit dem Internet. Werbung, bekannte schädliche Seiten,
   Torrent-Tracker und in der Grundeinstellung auch Seiten mit Erwachseneninhalten
   werden dabei für alle Geräte gleich herausgefiltert. Auf Wunsch läuft der Verkehr eines Geräts
-  zusätzlich über das Tor-Netz.
+  zusätzlich über das Tor-Netz oder über einen kommerziellen VPN-Anbieter wie Mullvad
+  oder IVPN.
 - **Eigene E-Mail** auf dem eigenen Server: Für jeden Onlineshop oder Dienst eine
   eigene Adresse unter den eigenen Domains, die sich bei Werbung einzeln abschalten
   lässt. Alle diese Adressen landen in einem gemeinsamen Sammelpostfach, das man mit
-  einem normalen Mailprogramm auf Handy oder Computer abruft. Antwortet man auf eine
+  einem normalen Mailprogramm auf Handy oder Computer abruft. Über jeder Mail dort
+  steht, wann sie über welche Adresse angekommen ist. Antwortet man auf eine
   Mail, geht die Antwort automatisch von der Adresse aus, an die die Mail
   geschickt wurde. Einzelne Adressen können auch ein eigenes Postfach mit eigenem
   Zugang bekommen und sind dann ganz normale Mailadressen. Jedes Postfach hat
@@ -54,7 +56,8 @@ FamilienWölkchen bietet:
   Integritätsprüfung sucht nach Anzeichen eines Einbruchs und meldet sie. Die
   eigenen Dienste laufen abgeschottet, zusätzlich mit AppArmor-Profilen.
 - **Kleine Spiele und Werkzeuge** unter „Sonstiges“ auf der Startseite: AudioTeppich,
-  EinhornBall, 1x1-Trainer, Erdkundig und Zählerstände. Sie laufen ganz im Browser.
+  EinhornBall, 1x1-Trainer, Erdkundig und Zählerstände. Sie laufen ganz im Browser,
+  lassen sich als App auf den Startbildschirm legen und funktionieren auch ohne Netz.
 
 FamilienWölkchen speichert so wenig wie möglich über seine Nutzer, zum Beispiel
 keine Listen, wer wann von wo zugegriffen hat. Es ist für den Eigengebrauch einer
@@ -77,7 +80,7 @@ Posteingang, einen Spamordner gibt es nicht. Ein vollständiger Schutz vor
 Werbung, Tauschbörsen oder Spam ist ebenfalls nicht möglich.
 
 **Stand der Entwicklung:** Alle Bestandteile sind fertig: Dateiablage und Notizen,
-gemeinsame Textseiten, VPN mit Filter und Tor-Modus, E-Mail, die drei
+gemeinsame Textseiten, VPN mit Filter, Tor-Modus und Ausgang über einen VPN-Anbieter, E-Mail, die drei
 Verwaltungsbereiche, Selbsttest, Integritätsprüfung, automatische Updates, Schutz vor
 voller Festplatte und verschlüsselte Sicherungen bis zum Vollbackup mit allen Dateien
 und Mails. Jede Version wird in lokalen virtuellen Maschinen geprüft, die einen Server
@@ -201,7 +204,10 @@ mehr.
 
 **4. DNS-Einträge für Mail.** Öffne nach der Installation die Mailverwaltung
 (`mail.DEINE-DOMAIN`). Sie zeigt für jede Maildomain die nötigen Einträge (MX, SPF,
-DKIM, DMARC) und prüft, ob sie stimmen. Trage sie bei deinem DNS-Anbieter ein.
+DKIM, DMARC) und prüft, ob sie stimmen. Trage sie bei deinem DNS-Anbieter ein. Hast du
+einen Eintrag geändert, sieht „DNS jetzt prüfen“ den neuen Stand sofort, sobald dein
+DNS-Anbieter ihn ausliefert; der Server vergisst dafür vorher seine zwischengespeicherte
+Antwort.
 
 **Neuinstallation auf derselben Domain.** Installierst du FamilienWölkchen auf einem
 frischen Server neu und stellst keine Sicherung mit Mail wieder her, erzeugt der Server
@@ -219,7 +225,18 @@ oben rechts zum Quelltext auf GitHub. „Sonstiges“ führt zu kleinen Spielen 
 Werkzeugen, die ganz im Browser laufen: AudioTeppich (ein endloser Klangteppich aus
 Podcast-Gemurmel), EinhornBall (Partyspiel für bis zu zehn Spieler), 1x1-Trainer,
 Erdkundig (Bundesländer, Hauptstädte und Länder) und Zählerstände (Strom, Wasser und
-Gas). Was man dort eingibt, bleibt auf dem eigenen Gerät.
+Gas). Was man dort eingibt, bleibt auf dem eigenen Gerät. Jedes Werkzeug lässt sich
+im Browser als App installieren („Zum Startbildschirm hinzufügen“) und erscheint dann
+als „FamilienWölkchen · NAME“ mit eigenem Symbol; es funktioniert danach auch ohne
+Netz. Jedes Werkzeug ist eine einzelne HTML-Datei, die man auch herunterladen und
+lokal öffnen kann. Der Link „← Sonstiges“ oben führt zurück.
+
+Unter allen Links der Startseite und von „Sonstiges“ steht der Knopf **Impressum**.
+Solange du nichts eingetragen hast, zeigt er einen allgemeinen Text: privates Projekt
+für den Eigenbedarf, keine Verantwortung, Unbeteiligte bitte weitergehen. **Passe
+diesen Text an** (Adminbereich, Feld „Impressum“): Ob und welche Angaben du machen
+musst, hängt von deiner Lage ab; FamilienWölkchen kann das nicht für dich
+entscheiden.
 
 AudioTeppich lädt Podcast-Feeds und -Folgen über einen kleinen Abrufdienst auf deinem
 Server, weil viele Podcast-Server Webseiten den direkten Abruf verbieten. Dieser
@@ -547,6 +564,19 @@ das Gerät nichts, statt still direkt ins Internet zu gehen. Der Tor-Modus ist
 langsamer, manche Seiten sperren Tor, und er ersetzt nicht den Tor Browser. Im
 Adminbereich kannst du den Tor-Modus auf der Übersicht für alle Geräte abwählen
 (Tor wird dann gestoppt) und wieder wählen.
+
+**Über einen VPN-Anbieter.** Hast du ein Konto bei einem kommerziellen VPN-Anbieter
+(etwa Mullvad oder IVPN), kann der Verkehr einzelner Geräte nach dem DNS-Filter über
+diesen Anbieter ins Internet gehen; Webseiten sehen dann die Adresse des Anbieters
+statt der deines Servers. Unter „VPN-Anbieter“ fügst du einmal die
+WireGuard-Konfiguration des Anbieters ein (eine Verbindung für alle Anbieter-Geräte);
+wie du sie bekommst, steht unter „Anleitungen“. Danach stellst du einzelne Geräte auf
+ihrer Seite auf „über VPN-Anbieter“ um; neue Geräte gehen weiter direkt ins
+Internet. Fällt der Anbieter aus, erreicht ein Anbieter-Gerät nichts mehr, statt still
+direkt ins Internet zu gehen; Namen löst der Server für diese Geräte nur über den
+DNS-Server des Anbieters auf. Deinen eigenen Server (Nextcloud, Mail, Verwaltung)
+erreichen Anbieter-Geräte weiter direkt. Ist eine Stunde lang keine Verbindung zum
+Anbieter zustande gekommen, meldet der Server das.
 
 **Fehlersuche.** Der Server speichert keine Protokolle mit Besucherdaten. Zur
 Fehlersuche kannst du als Root die Ausgabe eines Dienstes live mitlesen; gespeichert
