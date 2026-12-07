@@ -1,6 +1,6 @@
 # FamilienWölkchen ☁️
 
-Stand: 6. Dezember 2026, Version v1.1. Lizenz: eigener Code [MIT](LICENSE); das
+Stand: 7. Dezember 2026, Version v1.2. Lizenz: eigener Code [MIT](LICENSE); das
 ausgelieferte Programm steht als Ganzes unter GPL-3.0, weil es den Listenparser AdGuard
 urlfilter (GPL-3.0) enthält (Einzelheiten in [DEPENDENCIES.md](DEPENDENCIES.md)).
 
@@ -51,7 +51,8 @@ FamilienWölkchen bietet:
   läuft, und Sicherungen erstellen. Bei Problemen schickt der Server eine Mail.
   Updates spielt der Server jede Nacht selbst ein; neue FamilienWölkchen-Versionen
   erst nach einer kurzen Wartezeit von standardmäßig drei Tagen. Eine tägliche
-  Integritätsprüfung sucht nach Anzeichen eines Einbruchs und meldet sie.
+  Integritätsprüfung sucht nach Anzeichen eines Einbruchs und meldet sie. Die
+  eigenen Dienste laufen abgeschottet, zusätzlich mit AppArmor-Profilen.
 - **Kleine Spiele und Werkzeuge** unter „Sonstiges“ auf der Startseite: AudioTeppich,
   EinhornBall, 1x1-Trainer, Erdkundig und Zählerstände. Sie laufen ganz im Browser.
 
@@ -89,7 +90,7 @@ veröffentlichten Dateien abgenommen. Die vollständige Beschreibung steht in
 
 ## Teil 2: Für Betreiber – Installation und Nutzung
 
-Diese Anleitung gilt für v1.1. Du brauchst:
+Diese Anleitung gilt für v1.2. Du brauchst:
 
 - einen frisch installierten Server mit Debian 13 (amd64), der nur für
   FamilienWölkchen genutzt wird, als vollwertige virtuelle Maschine mit etwa
@@ -120,11 +121,11 @@ mkdir -p /root/familienwoelkchen && cd /root/familienwoelkchen
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.1/familienwoelkchen-install.sh
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.2/familienwoelkchen-install.sh
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.1/familienwoelkchen-install.sh.sig
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.2/familienwoelkchen-install.sh.sig
 ```
 
 Der öffentliche Schlüssel des Herausgebers lautet:

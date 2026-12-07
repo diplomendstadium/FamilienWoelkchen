@@ -91,3 +91,10 @@ Protokoll: `docs/v1.1/labor/abnahme-veroeffentlicht.txt`.
 Bestehende Instanzen mit v1.0 finden v1.1 bei der nächsten Updateprüfung um 04:00 Uhr
 und installieren es nach ihrer Wartezeit; Updateanleitung für Betreiber in der
 Abschlussnachricht des Agenten und in den Release-Notes.
+
+**Korrektur:** Das traf nicht zu. v1.1 wurde ohne Updatepfad veröffentlicht
+(`update_from_minimum_version` leer), deshalb lehnen v1.0-Instanzen sie ab
+(`U1_FREIGABE_ABGELEHNT/pfad`) und melden „FamilienWölkchen: keine“. Die Laborabnahme
+hatte nur das Update von v1.1 auf einen Testbuild mit ausdrücklich gesetztem Pfad
+geprüft. Behoben mit v1.2: Updatepfad ab v1.0, und `prepare` verweigert künftig eine
+Freigabe ohne Pfad, sobald es frühere Freigaben gibt (SPEC.md 26.1).

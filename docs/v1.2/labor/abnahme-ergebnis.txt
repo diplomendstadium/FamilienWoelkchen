@@ -1,0 +1,114 @@
+Laborabnahme v1.2, 7. Dezember 2026, AppArmor erzwingend
+Testbuild aus Commit a0a3900 (Produktcode der Freigabe v1.2).
+Teile 1 und 3 aus dem Gesamtlauf; Teil 2 aus einem zweiten Lauf, nachdem die
+Ablehnungsprüfung des Laborskripts auf den Broker nach dem Neustart wartet
+(im Gesamtlauf fragte sie zu früh; das Update selbst war auch dort grün).
+
+== Teil 1: frische Installation v1.2
+VM v12-ziel läuft (SSH-Port 2250, Labor-IP 198.51.100.10)
+Installation 1 in v12-ziel beendet mit Exitcode 0
+OK      Installation v1.2: Exitcode 0
+OK      nach der Installation: acht Dienstprofile geladen (enforce), keine Unterprofile
+OK      nach der Installation: Dienste laufen unter ihrem Profil, Broker ohne
+  [in Ordnung] System und Kernel – AppArmor
+      aktiv; die eigenen Dienste bekommen erzwingende Profile
+  --
+  [in Ordnung] System – AppArmor-Profile der Dienste
+      Alle 8 Dienstprofile sind erzwingend geladen; laufende Dienste sind eingeschränkt.
+OK      nach der Installation: Selbsttest meldet AppArmor in Ordnung
+OK      Hoster-Schutz: Gastagent entfernt und maskiert, cloud-init abgeschaltet
+== Werkzeuge
+OK      Werkzeuge byte-genau wie im Repository, ohne frühere Domains und Kontakt
+OK      Namen der Werkzeuge ohne Domain
+OK      Podcast-Proxy von außen: 403, kein Quelltext
+== Anmeldung ohne Namensfeld (alle drei Verwaltungen)
+  OK      admin: Anmeldeseite ohne Namensfeld, hausmeister unsichtbar für Passwortmanager
+  OK      admin: falsches Passwort ohne Namen abgewiesen
+  OK      admin: Initialpasswort führt zum Erstwechsel
+  OK      admin: Erstwechsel gespeichert, weiter zur TOTP-Einrichtung
+  OK      admin: TOTP eingerichtet
+  OK      admin: 8 Seiten ohne Fehler aufgebaut
+  OK      mail: Anmeldeseite ohne Namensfeld, hausmeister unsichtbar für Passwortmanager
+  OK      mail: falsches Passwort ohne Namen abgewiesen
+  OK      mail: Initialpasswort führt zum Erstwechsel
+  OK      mail: Erstwechsel gespeichert, weiter zur TOTP-Einrichtung
+  OK      mail: TOTP eingerichtet
+  OK      mail: 4 Seiten ohne Fehler aufgebaut
+  OK      vpn: Anmeldeseite ohne Namensfeld, hausmeister unsichtbar für Passwortmanager
+  OK      vpn: falsches Passwort ohne Namen abgewiesen
+  OK      vpn: Initialpasswort führt zum Erstwechsel
+  OK      vpn: Erstwechsel gespeichert, weiter zur TOTP-Einrichtung
+  OK      vpn: TOTP eingerichtet
+  OK      vpn: 5 Seiten ohne Fehler aufgebaut
+OK      Anmeldung nur mit Passwort, Erstwechsel gespeichert
+== VPN, DNS-Filter und Podcast-Proxy aus dem VPN
+OK      WireGuard-Gerät angelegt, Proxy aus dem VPN holt eine Datei durch
+OK      DNS-Filter beantwortet Anfragen aus dem VPN
+== Maildienst und Warnweg
+OK      Domain, Alias und Postfach über die Mailverwaltung angelegt (warn-halb@familie.test)
+OK      Warnweg: Maildienst prüft drei Minuten nach dem Start und legt die Warnmail per LMTP ab
+== Integritätsprüfung
+  Keine Auffälligkeiten gefunden.
+OK      Integritätsprüfung ohne Befund
+== Neustart: Profile beim Start geladen, alle Dienste laufen
+OK      nach dem Neustart keine fehlgeschlagenen Units
+OK      nach dem Neustart: acht Dienstprofile geladen (enforce), keine Unterprofile
+OK      nach dem Neustart: Dienste laufen unter ihrem Profil, Broker ohne
+  [in Ordnung] System und Kernel – AppArmor
+      aktiv; die eigenen Dienste bekommen erzwingende Profile
+  --
+  [in Ordnung] System – AppArmor-Profile der Dienste
+      Alle 8 Dienstprofile sind erzwingend geladen; laufende Dienste sind eingeschränkt.
+OK      nach dem Neustart: Selbsttest meldet AppArmor in Ordnung
+OK      unerwarteter Neustart gemeldet
+OK      AppArmor hat nichts verweigert
+== Teil 2: v1.0 → v1.2
+VM v12-ziel läuft (SSH-Port 2250, Labor-IP 198.51.100.10)
+Installation 2 in v12-ziel beendet mit Exitcode 0
+OK      Installation v1.0: Exitcode 0
+Running as unit: fw-freigaben.service; invocation ID: f7b5c6a6b6bc4abab73105b9fdda59dd
+  FamilienWölkchen: keine  
+  Debian-Updates: installiert (9 Pakete) 
+  Der Server startet in einer Minute einmal neu, damit die Updates wirksam werden.
+  Neustart nach Debian-Updates abwarten
+OK      v1.1 ohne Updatepfad wird von v1.0 abgelehnt (Fehler der veröffentlichten v1.1 nachgestellt)
+Running as unit: fw-freigaben.service; invocation ID: f797561c6e47443b8b675619e02bb051
+  Erfolgreich abgeschlossen nach 3:35: erfolgreich
+  FamilienWölkchen: installiert v1.2 
+  Debian-Updates: keine (0 Pakete) 
+  Dauer des Updates: 215 s
+OK      v1.0 → v1.2: Update auf v1.2 (höchstens 20 Minuten)
+OK      v1.0 → v1.2: acht Dienstprofile geladen (enforce), keine Unterprofile
+OK      v1.0 → v1.2: Dienste laufen unter ihrem Profil, Broker ohne
+  [in Ordnung] System und Kernel – AppArmor
+      aktiv; die eigenen Dienste bekommen erzwingende Profile
+  --
+  [in Ordnung] System – AppArmor-Profile der Dienste
+      Alle 8 Dienstprofile sind erzwingend geladen; laufende Dienste sind eingeschränkt.
+OK      v1.0 → v1.2: Selbsttest meldet AppArmor in Ordnung
+OK      v1.0 → v1.2: Integritätsprüfung ohne Befund
+OK      v1.0 → v1.2: AppArmor hat nichts verweigert
+== Teil 3: v1.1 → v1.2
+VM v12-ziel läuft (SSH-Port 2250, Labor-IP 198.51.100.10)
+Installation 3 in v12-ziel beendet mit Exitcode 0
+OK      Installation v1.1: Exitcode 0
+Running as unit: fw-freigaben.service; invocation ID: 11fa5e8ca06048b786cae3cf9712a7e7
+  Erfolgreich abgeschlossen nach 1:13: erfolgreich
+  FamilienWölkchen: installiert v1.2 
+  Debian-Updates: installiert (9 Pakete) 
+  Der Server startet in einer Minute einmal neu, damit die Updates wirksam werden.
+  Dauer des Updates: 74 s
+OK      v1.1 → v1.2: Update auf v1.2 (höchstens 20 Minuten)
+  Neustart nach Debian-Updates abwarten
+OK      v1.1 → v1.2: acht Dienstprofile geladen (enforce), keine Unterprofile
+OK      v1.1 → v1.2: Dienste laufen unter ihrem Profil, Broker ohne
+  [in Ordnung] System und Kernel – AppArmor
+      aktiv; die eigenen Dienste bekommen erzwingende Profile
+  --
+  [in Ordnung] System – AppArmor-Profile der Dienste
+      Alle 8 Dienstprofile sind erzwingend geladen; laufende Dienste sind eingeschränkt.
+OK      v1.1 → v1.2: Selbsttest meldet AppArmor in Ordnung
+OK      v1.1 → v1.2: Integritätsprüfung ohne Befund
+OK      v1.1 → v1.2: AppArmor hat nichts verweigert
+
+Abnahme v1.2 (Teile 1 2 3, AppArmor enforce): 0 Fehler

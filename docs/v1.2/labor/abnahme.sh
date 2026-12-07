@@ -237,7 +237,10 @@ pruef $([ "$(innen cat /home/labor/install-2.log.rc)" = 0 ] && [ "$(version)" = 
 anbieten v1.1="$rel11"
 timeout 1200 "$V" ssh "$z" "sudo script -qec 'familienwoelkchen update' /dev/null" > "$tmp/u0" 2>&1; grep -aE 'FamilienWölkchen:|Debian-Updates:|einmal neu' "$tmp/u0" | sed 's/^/  /'
 warte_neustart "$tmp/u0"
-pruef $([ "$(version)" = v1.0 ] && offen | grep -q 'U1_FREIGABE_ABGELEHNT/pfad'; echo $?) "v1.1 ohne Updatepfad wird von v1.0 abgelehnt (Fehler der veröffentlichten v1.1 nachgestellt)"
+# Nach dem Neustart antworten Broker und Status erst nach einigen Sekunden.
+bis 180 '[ "$(version)" = v1.0 ] && offen | grep -q "U1_FREIGABE_ABGELEHNT/pfad"'; rc=$?
+[ $rc = 0 ] || echo "  gesehen: Version „$(version)“, offene Ereignisse: $(offen)"
+pruef $rc "v1.1 ohne Updatepfad wird von v1.0 abgelehnt (Fehler der veröffentlichten v1.1 nachgestellt)"
 update_auf_v12 "v1.0 → v1.2"
 fi
 

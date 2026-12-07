@@ -1,6 +1,6 @@
 # FamilienWölkchen – Produktspezifikation
 
-Aktuelle Softwareversion: **v1.1**. Stand: 6. Dezember 2026.
+Aktuelle Softwareversion: **v1.2**. Stand: 7. Dezember 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 
@@ -8,7 +8,9 @@ Implementierungsstand: Alle Bestandteile dieser Spezifikation sind umgesetzt und
 geprüft. Die Nachweise stehen in den Stufenberichten `docs/s0` bis `docs/s9` (Stufen
 nach 22.2) und für Startseite mit „Sonstiges“ (10.1), Schutz gegen Eingriffe über die
 Virtualisierung (9.4), Warnmails (15.2) und Integritätsprüfung (16.5) in
-[docs/v1.1/labor](docs/v1.1/labor); das Freigabeformat beschreibt
+[docs/v1.1/labor](docs/v1.1/labor), für AppArmor-Profile (5.2), Anmeldung nur mit
+Passwort (7.1) und den Updatepfad ab v1.0 (26.1) in
+[docs/v1.2/labor](docs/v1.2/labor); das Freigabeformat beschreibt
 [docs/freigabeformat.md](docs/freigabeformat.md). Geprüft wird lokal in virtuellen
 Maschinen (22.3).
 
@@ -407,6 +409,28 @@ Node, PHP, Datenbank und Tor dürfen nicht blind mit identischen Filtern versehe
 AppArmor oder eine vergleichbare vorhandene MAC-Lösung ist zu prüfen und bei
 nachgewiesener Kompatibilität im erzwungenen Modus einzusetzen.
 
+**AppArmor (ab v1.2).** Die unprivilegierten eigenen Go-Dienste laufen zusätzlich
+zu ihrer systemd-Sandbox unter je einem benannten AppArmor-Profil im erzwingenden
+Modus: DNS-Filter, Maildienst, Monitor, Protokolldienst, VPN-Dienst und die drei
+Verwaltungen (admin, mail, vpn), zusammen acht Profile
+`familienwoelkchen-<dienst>` in `/etc/apparmor.d`. Jedes Profil erlaubt nur das
+eigene Programm (lesen und ausführen; einzig der VPN-Dienst startet zusätzlich `ip`,
+`wg` und `nft`, die unter seinem Profil weiterlaufen), die eigenen
+Konfigurations-, Zustands- und Socketpfade, die nötigen Capabilities und
+Netzwerkfamilien; Schreiben unter `/usr`, `ptrace`, `mount` und Schreiben in
+`/proc/sys` und `/sys` sind ausdrücklich verweigert. Die Unit bindet das Profil mit
+`AppArmorProfile=`; die Installation und jedes Update laden die Profile vor dem
+Start der Dienste (`apparmor_parser --replace`), beim Systemstart lädt sie
+`apparmor.service`. Der Selbsttest meldet ein Problem, wenn ein Profil fehlt, nicht
+erzwingend ist oder ein laufender Dienst nicht darunter läuft; ist AppArmor im Kernel
+abgeschaltet, ein Hinweis, und die Dienste laufen nur mit ihren systemd-Sandboxen.
+Ehrlich offen bleibt: Die Root-Dienste (Broker, Jobs, Vollbackup,
+Mailzertifikat) haben kein Profil, weil sie für ihre festen Abläufe weite Teile des
+Systems ändern und ein Profil sie kaum begrenzen, aber Updates brechen könnte; sie
+sind durch ihre feste Befehlsliste geschützt. Nextcloud (PHP-FPM), Etherpad (Node),
+der Podcast-Pool, Postfix, Dovecot, unbound, Caddy und Tor behalten die Profile ihrer
+Debian-Pakete, soweit vorhanden, und sonst ihre systemd-Sandbox.
+
 ### 5.3 Keine unnötigen gemeinsamen Ausfallketten
 
 Ein Ausfall von Etherpad darf Nextcloud, Mailtransport und VPN nicht stoppen.
@@ -779,6 +803,12 @@ Je eine verwaltende Identität für Admin, Mail und VPN; standardmäßig hausmei
 aber unabhängig gespeicherte Authentifizierungsdaten und Sitzungen. Nextcloud hat
 seine eigene Identität hausmeister und zusätzliche Familienkonten. Kein gemeinsam
 nutzbares Masterpasswort oder stiller Single-Sign-On-Verbund.
+
+Die Anmeldeseiten von Admin, Mail und VPN fragen nur das Passwort ab (ab v1.2).
+Der Kontoname steht fest und ist nicht änderbar; die Seite schickt ihn unsichtbar
+als Feld mit `autocomplete="username"` mit, damit Passwortmanager den Eintrag
+zuordnen. Fehlt der Name, gilt hausmeister; ein anderer Name wird wie ein falsches
+Passwort abgewiesen. Die Fehlermeldung lautet „Das Passwort ist falsch.“
 
 Für alle anmeldepflichtigen menschlichen Zugänge erzeugt die Installation getrennte
 zufällige Initialpasswörter mit mindestens 32 Zeichen aus einem kryptografisch
@@ -1312,9 +1342,15 @@ Padlisten oder internen Fehlern. Hinweistext in einfacher Sprache:
 
 **Sonstiges.** Die Unterseite `/sonstiges/` hat dieselbe Gestalt wie die Startseite
 und listet fünf Browser-Werkzeuge des Herausgebers: AudioTeppich, EinhornBall,
-1x1-Trainer, Erdkundig und Zählerstände. Ihre Dateien liegen unverändert im
-Repository (`internal/sonstiges/werkzeuge`, ein Test sichert die Prüfsummen) und
-werden unter `/werkzeuge/` ausgeliefert. Für diesen Pfad gilt eine eigene CSP, weil
+1x1-Trainer, Erdkundig und Zählerstände. Ihre Dateien liegen im Repository
+(`internal/sonstiges/werkzeuge`, ein Test sichert die Prüfsummen) und werden unter
+`/werkzeuge/` ausgeliefert. Ursprünglich waren sie eigene Webseiten; seit v1.2 nennen
+sie keine früheren Domains und keinen Kontakt mehr (ein Test verbietet beides), die
+Namen kommen ohne Domainendung aus, und das Fenster „Impressum“ enthält nur noch
+Haftungs- und Lizenzhinweise. Mechanik und Aussehen sind sonst unverändert; das
+Sicherungsformat von Erdkundig behält seine Kennung, damit ältere Sicherungen
+lesbar bleiben. Erdkundig bringt eine eigene CSP mit Prüfsummen seiner
+Inline-Blöcke mit; ein Test prüft, dass sie zum Inhalt passen. Für diesen Pfad gilt eine eigene CSP, weil
 die Werkzeuge Inline-Skripte, `new Function` (AudioTeppich), Blob-Worker und bei AudioTeppich
 fremde Podcast-Inhalte brauchen: `script-src 'self' 'unsafe-inline' 'unsafe-eval'
 blob:`, `worker-src 'self' blob:`, `img-src`/`media-src` zusätzlich `https:`,
@@ -2837,6 +2873,19 @@ Eine Freigabe, deren Installation fehlschlug und zurückgenommen wurde, versucht
 automatische Wartungslauf nicht erneut; eine höhere Freigabe oder die manuelle
 Sofortinstallation versucht es wieder.
 
+Der Installer der neuen Freigabe läuft beim U1-Update im Jobausführer der
+installierten Version und damit unter deren Speichergrenze (`MemoryHigh=192M`,
+`MemoryMax=256M`, kein Swap). Über `MemoryHigh` wird ein Prozess nicht beendet,
+sondern gedrosselt, im schlimmsten Fall bis zum Stillstand. Deshalb liest der
+Installer große Dateien (Freigabedateien, Programm- und Etherpad-Archiv) nur
+gestreamt und setzt im Updateweg eine weiche Go-Speichergrenze von 96 MiB. Die
+Laborabnahme begrenzt jedes Update auf 20 Minuten (v1.2: der v1.2-Installer
+hing zuvor im v1.0-Jobausführer, weil er das Etherpad-Bündel ganz einlas).
+Die Vorprüfung einer bestehenden Installation wartet bis zu 150 Sekunden auf
+die NTS-Synchronisierung von chrony, damit ein Update kurz nach einem Neustart
+nicht an der Uhr scheitert; der Updater ab v1.1 wartet zusätzlich selbst, der
+von v1.0 nicht.
+
 Bei Fehler keine Erfolgsmeldung und kein Reboot mitten in einem defekten
 Paket-/Migrationszustand. Nur wo nachgewiesen möglich den Checkpoint konsistent
 zurücksetzen. Datenbankmigration und Code gemeinsam behandeln; ein bloßer
@@ -3214,7 +3263,7 @@ lokale KVM-VMs mit den Eckwerten der Referenz (Abschnitt 20.2), einer Infrastruk
 mit DNSSEC-signierter Testzone `familie.test`, Pebble als Labor-Zertifizierungsstelle,
 lokalen Mailgegenstellen und einem lokalen Freigabeserver für Updatepfade, alles mit
 Testbuilds (Abschnitt 5.7). Die Skripte liegen in `docs/s1/labor` (Grundaufbau) und
-`docs/v1.1/labor` (Abnahme v1.1). Was sich so nicht prüfen lässt, wird offen
+`docs/v1.1/labor` und `docs/v1.2/labor` (Abnahmen v1.1 und v1.2). Was sich so nicht prüfen lässt, wird offen
 benannt und nicht als geprüft ausgegeben: Zustellung an fremde Mailserver und deren
 Spamfilter, Reverse-DNS beim Hoster, Let's Encrypt selbst, Port-25-Sperren und
 Eigenheiten bestimmter Hoster. Diese realen Wege sind mit v1.0 auf einem echten
@@ -3294,9 +3343,12 @@ mit Grund vor.
 | T36 | Lückenabgleich mit osv.dev überträgt nur Ökosystem, Name und Version; Treffer, Nichttreffer, Zeitüberschreitung und Fehlerantwort getrennt; Fehler nie als Entwarnung; Fund erzeugt Handlungsbedarf und Benachrichtigung; abgeschalteter Abgleich zeigt „nicht geprüft“ |
 | T37 | Testadressen-Block mit 1 und 50 Adressen: Adressen aus den Namenslisten in allen Schreibweisen, keine Kollision mit bestehenden, gesperrten oder reservierten Adressen (auch bei mehreren hundert erzeugten Adressen), Passphrasen aus fünf Wörtern der eingebauten Wortliste; Kontingentsumme gegen den Plattenplan geprüft; Liste genau einmal angezeigt, druckbar mit Ablaufdatum unter jeder Adresse; Anmeldung und Versand per IMAP/Submission bis zum Ablaufdatum, ab 00:00 Uhr des Folgetags gesperrt, danach Postfächer samt Mails gelöscht und Adressen als gesperrte Aliase (Mails nicht im Catchall, keine Sperr-Bounces); Sommerzeitwechsel am Ablaufdatum; Blockanzeige mit Summen statt Einzeladressen; Neuerzeugung, Sofortlöschung und Entfernen der gesperrten Aliase nur mit frischer Bestätigung; Sicherung und Wiederherstellung mit Ablaufdatum |
 | T38 | Thunderbird (aktuelles ESR) richtet ein Postfach der Hauptdomain und einer weiteren Domain mit eingetragenem autoconfig-Namen allein aus Adresse und Passwort ein (IMAP 993 und SMTP 465 mit SSL/TLS); ohne autoconfig-Eintrag führt die manuelle Anleitung aus README und Mailoberfläche zum Ziel; Autoconfig-Antwort für alle Adressen gleich, `emailaddress` nicht protokolliert; Zertifikat für autoconfig.DOMAIN erst nach bestandener DNS-Prüfung |
-| T39 | Startseite mit Link „Quelltext/GitHub“ und „Sonstiges“; die fünf Werkzeuge byte-genau wie im Repository; eigene CSP nur unter `/werkzeuge/`, Startseite unverändert streng; andere PHP-Dateien 404; Podcast-Abruf von außen 403 mit Hinweis und ohne Quelltext, aus dem VPN erfolgreich, Ziele im eigenen Netz abgewiesen; Pool läuft als `fw-podcast` |
+| T39 | Startseite mit Link „Quelltext/GitHub“ und „Sonstiges“; die fünf Werkzeuge byte-genau wie im Repository, ohne frühere Domains und Kontakt; eigene CSP nur unter `/werkzeuge/`, Startseite unverändert streng; andere PHP-Dateien 404; Podcast-Abruf von außen 403 mit Hinweis und ohne Quelltext, aus dem VPN erfolgreich, Ziele im eigenen Netz abgewiesen; Pool läuft als `fw-podcast` |
 | T40 | Postfach über 50 Prozent erhält eine Warnmail mit Belegung, Mailzahl, Obergrenze und Erklärung, im selben Monat keine zweite, auch nicht nach Neustart des Maildienstes; ab 90 Prozent täglich; volles Postfach erhält die Warnung am Kontingent vorbei; Sammelpostfach nie; nicht vor 08:00 Uhr |
 | T41 | Installation entfernt einen vorhandenen QEMU-Gastagenten, maskiert ihn und schaltet cloud-init ab; Selbsttest meldet das als in Ordnung; Integritätsprüfung nach frischer Installation und nach Update ohne Befund; simulierter Einbruch (fremde SUID-Datei, zweites UID-0-Konto, fremder SSH-Schlüssel) ergibt die festen Befunde und `INTEGRITAET_AENDERUNG/ssh`; nach Bereinigung lösen sich die festen Befunde von selbst; Neustart ohne Update erzeugt `SYSTEM_NEUSTART_UNERWARTET`, Neustart nach Updates nicht |
+| T42 | Frische Installation und Update laden acht AppArmor-Profile erzwingend; DNS-Filter, Maildienst, Monitor, Protokolldienst, VPN-Dienst und die drei Verwaltungen laufen darunter, der Broker nicht; Profile sind mit `apparmor_parser` übersetzbar, erlauben kein fremdes Programm und keine Schreibzugriffe unter `/usr`; über Installation, Anmeldung, VPN-Gerät, Podcast-Abruf, Warnweg, Integritätsprüfung und Neustart verweigert AppArmor nichts; Selbsttest meldet die Profile als in Ordnung |
+| T43 | Anmeldeseiten von Admin, Mail und VPN ohne Namensfeld, mit unsichtbarem hausmeister für Passwortmanager; falsches Passwort ohne Namen 401; Initialpasswort ohne Namensfeld führt zum Erstwechsel |
+| T44 | `prepare` bricht ab, wenn es frühere Freigaben gibt und der Updatepfad fehlt oder die neueste ausschließt; eine v1.0-Instanz lehnt eine Freigabe ohne Pfad ab (`U1_FREIGABE_ABGELEHNT/pfad`) und aktualisiert danach auf v1.2; v1.1 aktualisiert auf v1.2; jedes Update in höchstens 20 Minuten, das Kopieren einer großen Freigabedatei belegt kaum Speicher (`TestCopyNoFollowStreamt`) |
 
 Datenschutztests können nur die untersuchten Pfade und Versionen nachweisen;
 zusätzlich sind Konfiguration und Datenmodell zu prüfen. Ein einfaches Suchen nach
@@ -3456,7 +3508,11 @@ bei Abweichung bricht es ab. Ebenso bricht es ab, wenn ein Artefakt als Testbuil
 gebaut ist oder eine andere Schlüsselkonstante enthält (Abschnitt 5.7).
 Es erstellt ohne automatische Signierung die getesteten Dateien, das Startskript mit
 eingebetteten Hashes, Quellarchiv, SBOM und das endgültige Manifest. Bereits veröffentlichte Versionen oder vorhandene widersprüchliche
-Artefakte werden nicht überschrieben.
+Artefakte werden nicht überschrieben. Gibt es frühere Freigaben (lokale oder
+entfernte Tags vX.Y unterhalb der neuen Version), bricht `prepare` ab, wenn
+`update_from_minimum_version` in `release/release-policy.json` fehlt, ungültig ist
+oder über der neuesten früheren Freigabe liegt: Ohne Updatepfad lehnen laufende
+Instanzen die Freigabe ab (so geschehen bei v1.1; v1.2 erlaubt Updates ab v1.0).
 
 `prepare` erzeugt außerdem ausschließlich für lokale Prüfungen
 `allowed_signers.release` für Prinzipal/Namespace familienwoelkchen-release,
@@ -3486,7 +3542,7 @@ eingerichtetem GitHub-Schreibzugang. Sie erzeugt keine neuen Signierschlüssel.
 ```bash
 set -euo pipefail
 
-FW_VERSION='v1.1'
+FW_VERSION='v1.2'
 FW_SIGNING_KEY='/ABSOLUTER/PFAD/ZUM/SSH-SIGNIERSCHLUESSEL'
 FW_SIGNING_PUBLIC_KEY="${FW_SIGNING_KEY}.pub"
 FW_RELEASE_DIR="dist/${FW_VERSION}"
@@ -3624,8 +3680,8 @@ Die Abnahme hat zwei Teile, beide lokal (Abschnitt 22.3):
 
 1. **Funktion, vor dem Signieren:** Ein Testbuild des freizugebenden Programmstands
    (spätere Commits bis zur Freigabe ändern nur Dokumente) besteht die Laborabnahme
-   der Version (für v1.1
-   `docs/v1.1/labor/abnahme.sh`): frische Installation in einer KVM-VM mit
+   der Version (für v1.2
+   `docs/v1.2/labor/abnahme.sh`): frische Installation in einer KVM-VM mit
    Labor-CA, alle Prüfungen der Version, Update von der vorigen Version und die
    Integritätsprüfung nach Installation und Update ohne Befund.
 2. **Veröffentlichte Dateien, unmittelbar nach der Veröffentlichung:** In einer

@@ -1,6 +1,6 @@
 # Arbeitsauftrag für einen KI-Entwicklungsagenten: FamilienWölkchen
 
-Aktuelle Softwareversion: **v1.1**. Stand: 6. Dezember 2026.
+Aktuelle Softwareversion: **v1.2**. Stand: 7. Dezember 2026.
 Zielrepository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 
 ## Auftrag
@@ -36,8 +36,9 @@ Besonders wichtig und nie zu umgehen:
 
 Du entwickelst und prüfst ausschließlich lokal: `go test ./...` und lokale KVM-VMs mit
 Testbuilds, Labor-Zertifizierungsstelle, DNSSEC-signierter Testzone und lokalen
-Mailgegenstellen (SPEC.md Abschnitt 22.3; Skripte in `docs/s1/labor` und
-`docs/v1.1/labor`). Es gibt keine Testserver und Testdomains im Internet. Was sich
+Mailgegenstellen (SPEC.md Abschnitt 22.3; Skripte in `docs/s1/labor`,
+`docs/v1.1/labor` und `docs/v1.2/labor`).
+Es gibt keine Testserver und Testdomains im Internet. Was sich
 lokal nicht prüfen lässt, nennst du offen. Du erhältst keine API-Tokens, Passwörter
 oder Kontozugänge des Herausgebers; Testdomains, Postfächer und Schlüssel einer
 Testumgebung gehören nie ins Repository.
