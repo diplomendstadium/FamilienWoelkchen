@@ -794,10 +794,11 @@ Protokollausnahme; sie enthalten nur Namen, die der Server selbst auflösen muss
 nie Anfragen von VPN-Peers. VPN-Peers verwenden ausschließlich den DNS-Filter mit
 verschlüsselten Upstreams (Abschnitt 13); der DNS-Filter nutzt unbound nicht als
 Upstream. unbound führt kein Querylog, cached nur im RAM mit festem Größenbudget und
-erzeugt keine Statistik mit Domainnamen. `unbound-control` ist nur über einen lokalen
-Unix-Socket erreichbar, den ausschließlich root öffnen darf; der Broker verwendet ihn
-nur, um für „DNS jetzt prüfen“ den Cache einer eingetragenen Maildomain zu leeren
-(Abschnitt 15.1). Fällt unbound aus, gibt es keinen Ausweichweg
+erzeugt keine Statistik mit Domainnamen. `unbound-control` ist nur über den lokalen
+Unix-Socket `/run/unbound.ctl` erreichbar (Debian-Voreinstellung, Besitzer und Gruppe
+unbound, Rechte 0660), nie über eine Netzadresse. Außer unbound selbst gehört nur der
+Broker der Gruppe unbound an; er verwendet den Socket nur, um für „DNS jetzt prüfen“
+den Cache einer Maildomain zu leeren (Abschnitt 15.1). Fällt unbound aus, gibt es keinen Ausweichweg
 über den Resolver des Hosters; abhängige Funktionen melden einen Fehler.
 
 Die Systemzeit bezieht chrony ausschließlich über NTS-gesicherte Zeitserver. Standard
@@ -2180,8 +2181,11 @@ verständlichen Status. Je Domain DNS-Anleitung mit konkreten Sollwerten für MX
 sicheren TLS-Einstellungen. DNS-Status pro Eintrag und letzter Prüftermin. Eine
 erreichbare Webseite allein bedeutet nicht, dass Mailzustellung funktioniert.
 Der Knopf „DNS jetzt prüfen“ leert vor der Prüfung im lokalen Resolver den Cache
-der Domain samt ihrer Unternamen (Broker-Operation nur für eingetragene Domains,
-Abschnitt 6.1). So erkennt der Server gerade geänderte Einträge sofort, auch wenn
+der Domain samt ihrer Unternamen und alle negativen Antworten (Abschnitt 6.1). Die
+Broker-Operation darf nur der Maildienst aufrufen, und er ruft sie nur für
+eingetragene Domains auf; der Broker selbst kennt die Domainliste nicht und lehnt
+alles ab, was keine Maildomain sein kann (keine gültige Domain, nur ein Label,
+lokale oder reservierte Zonen wie `localhost`, `.local`, `.arpa`, `.onion`). So erkennt der Server gerade geänderte Einträge sofort, auch wenn
 er vorher eine ältere oder negative Antwort zwischengespeichert hatte. Automatische
 Prüfungen nutzen den normalen Cache.
 
@@ -3593,7 +3597,7 @@ für die verkürzte Abnahme vor.
 | T46 | Mail an einen Alias ohne Postfach: Vermerk mit Datum, Uhrzeit (Europe/Berlin, Sommer- und Winterzeit per Unit-Test mit eingestellter Uhr) und Adresse oben im Klartext und in der Kopfzeile; zwei Aliase in einer Mail: beide genannt; gemischte Empfänger mit Alias-Postfach und Bcc: Alias-Postfach erhält die Mail unverändert, kein Vermerk nennt eine fremde Adresse; signierte und verschlüsselte Mail nur mit Kopfzeile, S/MIME- und OpenPGP-Signatur bleiben gültig; Benachrichtigung des Servers ohne Vermerk; Klartext-, HTML- und Mail mit Anhängen bleiben in Thunderbird vollständig lesbar; Zustellschritt gestoppt: Mails bleiben in der Warteschlange und werden nach dem Start zugestellt; Kontingentablehnung von Dovecot kommt bei Postfix unverändert an; große Mail bis zur Größengrenze ohne übermäßigen Speicher |
 | T47 | Labor mit zweiter VM als Anbieter: Anbieter-Gerät erreicht das Internet nur über den Anbieter und DNS nur über dessen DNS-Server durch den Tunnel (Beobachtung am äußeren Interface); Anbieter gestoppt, Endpunkt blockiert, Namensraum, Routingregel oder Tabelle entfernt, Firewall neu geladen, Neustart, Wiederherstellung, Moduswechsel normal↔anbieter mit bestehenden Verbindungen, IPv6 mit und ohne IPv6 beim Anbieter: kein direkter Nutzdaten-, DNS- oder IPv6-Weg; Dienste des Servers und Podcast-Abruf bleiben erreichbar; Sperrlisten und Torrent-Regeln wirken; Konfiguration mit unzulässigen Schlüsseln abgelehnt; privater Schlüssel in keiner Status-API und keinem Protokoll; normale und Tor-Geräte unbeeinflusst; Ereignis nach zehn Minuten ohne Handshake und Benachrichtigung nach einer Stunde (Unit-Test mit eingestellter Uhr); echte Verbindungen zu Mullvad und IVPN werden nur als ungeprüft benannt, solange kein Konto zur Verfügung steht |
 | T48 | Update aus dem Adminbereich mit Checkpoint und anschließendem Neustart: die Seite zeigt durchgehend Stand oder erwartete Unterbrechung, die Verwaltungsdomains zeigen während der angehaltenen Verwaltung die Wartungsseite mit Schritt und ohne Version, nach dem Neustart erscheint das Ergebnis ohne Handgriff; ohne Skript lädt sich die Seite selbst neu |
-| T49 | „DNS jetzt prüfen“ erkennt einen geänderten Eintrag sofort, obwohl vorher eine andere oder negative Antwort im Cache lag; der Broker leert nur eingetragene Maildomains und lehnt andere Namen ab; `unbound-control` ist nur über den lokalen Socket für root erreichbar |
+| T49 | „DNS jetzt prüfen“ erkennt einen geänderten Eintrag sofort, obwohl vorher eine andere oder negative Antwort im Cache lag; nur der Maildienst darf den Cache leeren lassen, nur vor „DNS jetzt prüfen“ und nur für eingetragene Domains; der Broker lehnt ungültige, einstufige, lokale und reservierte Namen ab; scheitert das Leeren, läuft die Prüfung trotzdem; `unbound-control` ist nur über `/run/unbound.ctl` erreichbar (keine Netzadresse), Mitglied der Gruppe unbound ist nur der Broker |
 
 Datenschutztests können nur die untersuchten Pfade und Versionen nachweisen;
 zusätzlich sind Konfiguration und Datenmodell zu prüfen. Ein einfaches Suchen nach

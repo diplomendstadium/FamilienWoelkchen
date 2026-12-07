@@ -89,3 +89,44 @@ func TestMailAutoconfig(t *testing.T) {
 		t.Errorf("leer (%d):\n%s", neu, b)
 	}
 }
+
+// „DNS jetzt prüfen“ (SPEC.md 15.1, T49): nur der Maildienst leert den
+// Cache, und nur für Namen, die eine Maildomain sein können.
+func TestDNSCacheLeeren(t *testing.T) {
+	alt := UnboundLeeren
+	t.Cleanup(func() { UnboundLeeren = alt })
+	var geleert []string
+	UnboundLeeren = func(_ context.Context, name string) error { geleert = append(geleert, name); return nil }
+	for _, c := range []struct {
+		caller, domain, code string
+	}{
+		{"fw-admin", "familie.test", CodeForbidden},
+		{"fw-mail", "familie.test", CodeForbidden},
+		{"fw-dns", "familie.test", CodeForbidden},
+		{"fw-maild", "", CodeBadRequest},
+		{"fw-maild", ".", CodeBadRequest},
+		{"fw-maild", "org", CodeBadRequest},
+		{"fw-maild", "localhost", CodeBadRequest},
+		{"fw-maild", "1.0.0.127.in-addr.arpa", CodeBadRequest},
+		{"fw-maild", "irgendwas.onion", CodeBadRequest},
+		{"fw-maild", "Familie.TEST", CodeBadRequest}, // nur die gespeicherte Form
+		{"fw-maild", "familie.test flush_infra all", CodeBadRequest},
+		{"fw-maild", "-c.familie.test", CodeBadRequest},
+	} {
+		if r := call(t, c.caller, "dns.cache_leeren", map[string]string{"domain": c.domain}); r.Code != c.code {
+			t.Errorf("%s %q: %s", c.caller, c.domain, r.Code)
+		}
+	}
+	if len(geleert) != 0 {
+		t.Fatalf("abgelehnte Anfrage hat geleert: %v", geleert)
+	}
+	if r := call(t, "fw-maild", "dns.cache_leeren", map[string]string{"domain": "familie.test"}); r.Code != CodeOK {
+		t.Fatalf("gültig: %+v", r)
+	}
+	if r := call(t, "root", "dns.cache_leeren", map[string]string{"domain": "xn--mller-kva.example"}); r.Code != CodeOK {
+		t.Fatalf("IDN: %+v", r)
+	}
+	if strings.Join(geleert, " ") != "familie.test xn--mller-kva.example" {
+		t.Errorf("geleert: %v", geleert)
+	}
+}

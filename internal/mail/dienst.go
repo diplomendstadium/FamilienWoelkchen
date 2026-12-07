@@ -259,6 +259,19 @@ func (d *Dienst) AllePruefen(ctx context.Context) {
 	}
 }
 
+// CacheLeeren entfernt vor einer angeforderten Prüfung die Einträge der
+// Domain aus dem lokalen Resolver (SPEC.md 15.1), damit gerade geänderte
+// Einträge sofort sichtbar sind. Misslingt das, läuft die Prüfung trotzdem;
+// sie sieht dann höchstens einen älteren Stand.
+func (d *Dienst) CacheLeeren(ctx context.Context, name string) {
+	if d.Broker == nil {
+		return
+	}
+	if err := d.Broker(ctx, "dns.cache_leeren", map[string]string{"domain": name}, nil); err != nil {
+		d.Logf("DNS-Cache für %s nicht geleert: %v", name, err)
+	}
+}
+
 // DomainPruefen prüft eine Domain und speichert das Ergebnis. Bei
 // vorübergehendem DNS-Fehler bleibt der bisherige Annahmestatus.
 func (d *Dienst) DomainPruefen(ctx context.Context, x Domain) (DNSErgebnis, error) {
@@ -611,6 +624,7 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			if err != nil {
 				return nil, err
 			}
+			d.CacheLeeren(ctx, x.Name)
 			_, err = d.DomainPruefen(ctx, x)
 			return nil, err
 		}),

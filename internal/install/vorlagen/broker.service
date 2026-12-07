@@ -12,9 +12,10 @@ User=root
 Group=fw-broker
 # Zugang zum Etherpad-Socket (interne Schnittstelle mit eigenem Schlüssel),
 # zum Socket des DNS-Filters (Auswahl der Sperrlisten im Adminbereich) und zum
-# Socket des WireGuard-Adapters (Abgleich nach der Wahl des Tor-Modus).
+# Socket des WireGuard-Adapters (Abgleich nach der Wahl des Tor-Modus) und
+# zum Steuersocket /run/unbound.ctl (Cache einer Maildomain leeren).
 # Ohne Capabilities gelten für root hier die normalen Dateirechte.
-SupplementaryGroups=fw-etherpad-web fw-dns-api fw-wg
+SupplementaryGroups=fw-etherpad-web fw-dns-api fw-wg unbound
 UMask=0007
 RuntimeDirectory=familienwoelkchen
 RuntimeDirectoryMode=0750
