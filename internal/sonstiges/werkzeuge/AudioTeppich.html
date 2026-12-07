@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>AudioTeppich.DE</title>
+<title>AudioTeppich</title>
 <meta name="description" content="Endloser Klangteppich aus zufälligem Podcast-Gemurmel – zum Schlafen, Arbeiten und für Besprechungen mit Kochtopf.">
 <meta name="theme-color" content="#f06595">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A6%84%3C/text%3E%3C/svg%3E">
 <!--
-  AudioTeppich.DE v0.3
+  AudioTeppich v0.3 (für FamilienWölkchen angepasst)
   v0.3: Spenden-Link zu Ko-fi im Footer neben Hilfe und Impressum.
   Eine einzelne HTML-Datei ohne externe Abhängigkeiten. Alle Daten bleiben im Browser (IndexedDB).
   v0.2: 8 deutsche Folgen + je 1 englische, spanische, französische; erweiterte Feed-Listen.
@@ -236,7 +236,7 @@ footer button,footer a{background:none;border:0;padding:6px 8px;cursor:pointer;c
   <header class="top">
     <svg class="mascot" role="img" aria-label="Einhorn-Maskottchen"><use href="#uni"/></svg>
     <div>
-      <h1>AudioTeppich<span class="de">.DE</span> <span class="ver">v0.3</span></h1>
+      <h1>AudioTeppich <span class="ver">v0.3</span></h1>
       <p class="tagline">Endloses Stimmengemurmel aus zufälligen Podcasts</p>
     </div>
     <button class="icon-btn" id="btn-help-top" aria-label="Hilfe" title="Hilfe">?</button>
@@ -320,7 +320,7 @@ footer button,footer a{background:none;border:0;padding:6px 8px;cursor:pointer;c
 
 <footer class="wrap">
   <button id="btn-help">Hilfe</button> · <button id="btn-imprint">Impressum</button> · <a id="btn-donate" href="https://ko-fi.com/posteulen" target="_blank" rel="noopener noreferrer">Spenden</a>
-  <div style="margin-top:4px">AudioTeppich.DE v0.3 · mit Einhornkraft gewebt</div>
+  <div style="margin-top:4px">AudioTeppich v0.3 · mit Einhornkraft gewebt</div>
 </footer>
 
 <!-- Hilfe -->
@@ -381,9 +381,7 @@ footer button,footer a{background:none;border:0;padding:6px 8px;cursor:pointer;c
     <form method="dialog" style="margin-left:auto"><button class="icon-btn" aria-label="Schließen">✕</button></form>
   </div>
   <div class="dlg-body">
-    <p><b>AudioTeppich.DE</b> · Version 0.3<br>Ein privates, nicht-kommerzielles Hobbyprojekt.</p>
-    <h3>Kontakt</h3>
-    <p>Ausschließlich über Mastodon: <a href="https://23.social/@iak" target="_blank" rel="noopener noreferrer me">@iak@23.social</a></p>
+    <p><b>AudioTeppich</b> · Version 0.3<br>Ein privates, nicht-kommerzielles Hobbyprojekt.</p>
     <h3>Haftungsausschluss</h3>
     <p>Die Nutzung dieser Seite erfolgt vollständig auf eigene Gefahr. Jegliche Haftung ist ausgeschlossen – für Inhalt, Richtigkeit, Vollständigkeit und Verfügbarkeit dieser Seite ebenso wie für Schäden an Hard- und Software, Datenverlust, verbrauchtes Datenvolumen, verschlafene Termine, gelungene oder misslungene Ablenkung von Mikrofonen und verbeulte Kochtöpfe.</p>
     <p>Die abgespielten Audioinhalte stammen aus öffentlich zugänglichen Podcast-Feeds Dritter. Für diese Inhalte sind ausschließlich deren Anbieter verantwortlich, alle Rechte liegen bei den jeweiligen Urheberinnen und Urhebern. Diese Seite speichert keine Audiodateien auf ihrem Server; die Folgen werden direkt in den Browser der Nutzenden geladen. Für die Inhalte verlinkter externer Seiten wird keine Verantwortung übernommen.</p>
@@ -921,10 +919,8 @@ const PARALLEL_DOWNLOADS = 3;
 const EXPORT_SR = 32000, EXPORT_KBPS = 64;
 const MIX_LEVEL = 0.6;                                        // Pegel der Summe vor dem Limiter
 
-// Proxy: Online liegt proxy.php neben dieser Datei. Lokal geöffnet wird der Proxy auf audioteppich.de genutzt.
-const DEFAULT_PROXY = /^https?:$/.test(location.protocol)
-  ? new URL('proxy.php', location.href).href
-  : 'https://audioteppich.de/proxy.php';
+// Proxy: proxy.php liegt neben dieser Datei (in FamilienWölkchen nur über das eigene VPN erreichbar).
+const DEFAULT_PROXY = new URL('proxy.php', location.href).href;
 
 /* =========================================================================
    Kleine Helfer
@@ -1692,7 +1688,7 @@ const Player = {
   setupMediaSession() {
     if (!('mediaSession' in navigator)) return;
     try {
-      navigator.mediaSession.metadata = new MediaMetadata({title: 'AudioTeppich', artist: 'Vier Spuren Gemurmel', album: 'AudioTeppich.DE'});
+      navigator.mediaSession.metadata = new MediaMetadata({title: 'AudioTeppich', artist: 'Vier Spuren Gemurmel', album: 'AudioTeppich'});
       navigator.mediaSession.setActionHandler('play', () => this.play());
       navigator.mediaSession.setActionHandler('pause', () => this.pause());
     } catch {}

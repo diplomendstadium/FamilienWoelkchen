@@ -12,7 +12,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light">
-<title>EinhornBall.DE</title>
+<title>EinhornBall</title>
 <!-- Eingebettetes Icon, damit der Browser nicht automatisch /favicon.ico beim Server anfragt -->
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M30 28 L46 2 L42 30 Z' fill='%23FFCA3A' stroke='%232E2557' stroke-width='3' stroke-linejoin='round'/%3E%3Ccircle cx='32' cy='40' r='20' fill='%23FFFFFF' stroke='%232E2557' stroke-width='4'/%3E%3Cpath d='M13 33 A20 20 0 0 1 25 21' stroke='%23FF595E' stroke-width='7' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='39' cy='38' r='3.5' fill='%232E2557'/%3E%3C/svg%3E">
 <style>
@@ -274,7 +274,7 @@ canvas { display: block; touch-action: none; }
       <!-- Ball -->
       <circle cx="114" cy="104" r="15" fill="url(#ballShade)" stroke="#2E2557" stroke-width="3"/>
     </svg>
-    <h1 class="logo" aria-label="EinhornBall.DE"><span>E</span><span>i</span><span>n</span><span>h</span><span>o</span><span>r</span><span>n</span><span>B</span><span>a</span><span>l</span><span>l</span><span>.</span><span>D</span><span>E</span></h1>
+    <h1 class="logo" aria-label="EinhornBall"><span>E</span><span>i</span><span>n</span><span>h</span><span>o</span><span>r</span><span>n</span><span>B</span><span>a</span><span>l</span><span>l</span></h1>
     <p class="tagline">Völkerball für bis zu zehn Leute an einer Tastatur – oder mit Controllern.</p>
   </header>
 
@@ -461,7 +461,7 @@ canvas { display: block; touch-action: none; }
 
 <dialog id="dlgHelp" aria-labelledby="dlgHelpTitle">
   <h2 id="dlgHelpTitle">Hilfe</h2>
-  <p>EinhornBall.DE ist Völkerball für bis zu zehn Leute an einem Gerät – mit einer Tastatur, mit USB-Controllern oder mit beidem. Freie Plätze übernehmen Bots, sodass immer fünf gegen fünf spielen.</p>
+  <p>EinhornBall ist Völkerball für bis zu zehn Leute an einem Gerät – mit einer Tastatur, mit USB-Controllern oder mit beidem. Freie Plätze übernehmen Bots, sodass immer fünf gegen fünf spielen.</p>
   <h3>So geht's</h3>
   <ol>
     <li>Legt Spieler an: Name, Team und drei Tasten – auf der Tastatur oder am Controller.</li>
@@ -512,9 +512,7 @@ canvas { display: block; touch-action: none; }
 
 <dialog id="dlgImprint" aria-labelledby="dlgImprintTitle">
   <h2 id="dlgImprintTitle">Impressum</h2>
-  <p>EinhornBall.DE ist ein privates Hobbyprojekt ohne kommerzielle Absichten.</p>
-  <h3>Kontakt</h3>
-  <p>Auf Mastodon: <a href="https://23.social/@iak" target="_blank" rel="noopener noreferrer">@iak@23.social</a></p>
+  <p>EinhornBall ist ein privates Hobbyprojekt ohne kommerzielle Absichten.</p>
   <h3>Haftung</h3>
   <p>Die Nutzung erfolgt auf eigene Gefahr. Eine Haftung für Schäden ist ausgeschlossen, soweit gesetzlich zulässig.</p>
   <h3>Datenschutz</h3>
@@ -534,7 +532,7 @@ canvas { display: block; touch-action: none; }
 <script>
 'use strict';
 /* ==========================================================================
-   EinhornBall.DE – v1.1
+   EinhornBall – v1.1 (für FamilienWölkchen angepasst)
    Inhalt dieses Skripts:
      1. Konstanten und Spielfeld        7. Spiel: Eingabe (Tastatur, Touch, Pause)
      2. Speicher im Browser             8. Controller (Gamepad-API)

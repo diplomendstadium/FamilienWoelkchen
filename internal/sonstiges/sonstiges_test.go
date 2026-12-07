@@ -2,20 +2,23 @@ package sonstiges
 
 import (
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
+	"regexp"
 	"testing"
 )
 
-// Die Werkzeuge werden inhaltlich nicht verändert (Vorgabe des Herausgebers
-// für v1.1): Jede Änderung an ihnen ist eine bewusste Entscheidung und muss
-// diese Prüfsummen mit anpassen.
+// Mechanik und Aussehen der Werkzeuge bleiben wie vom Herausgeber geliefert;
+// für v1.2 sind nur Domainnamen und Kontakt entfernt (SPEC.md 10.1). Jede
+// Änderung an ihnen ist eine bewusste Entscheidung und muss diese Prüfsummen
+// mit anpassen.
 var pruefsummen = map[string]string{
-	"AudioTeppich.html":   "3ff006275cd1b92bddc2bac6cb39f839b4d7009994ddc99d0f7f85801cec21bd",
-	"einhornball.html":    "1323c7cc5ccc67240b0badee9012b06a4e3b324455eeae0bd601a5442cc305fd",
-	"einmaleins.html":     "ada690824066ecb998c4b960d90df0a4c5c38ba808a200e07123949bf57e3286",
-	"erdkundig.html":      "b0092163621f63f42513f910dc1184853f540d07e4ef74f006b5ec3df99e856f",
-	"proxy.php":           "aa66e41762d29ac48209bfee31633b96a5ed0f7b2f9127107a1ff409b79af152",
-	"Zaehlerstaende.html": "52287abb27a6f325812a30a377141b3e5fe0407a8ce3483894f2be8bc27bd076",
+	"AudioTeppich.html":   "248cf00e764aef4df3d6920dfcc3ad50d2feaa2a34fe6cc16490de3f9bbde646",
+	"einhornball.html":    "66ad3ae348594b3cb8235015cb1187df3b9b82372a0c6e6fe3b6b853cae348ee",
+	"einmaleins.html":     "8ad931f72be4c59fdecd1f7bd6dc10bd9102e8c1a02d22ad9854719521fcabc0",
+	"erdkundig.html":      "df6df3199aa7baea9f5e1809a732c34839cd9954187cd477a8915f0f41256bec",
+	"proxy.php":           "25ce67e43212eb9b3d5ad6587047979e508601c1f668b3b8150e6aa79b8fed19",
+	"Zaehlerstaende.html": "80ff21dc5e5303f47db73055e826c22a9c25e38505050e8d02950ad26e522821",
 }
 
 func TestDateienUnveraendert(t *testing.T) {
@@ -50,5 +53,49 @@ func TestListeZeigtAufVorhandeneDateien(t *testing.T) {
 	}
 	if _, ok := d[ProxyDatei]; !ok {
 		t.Error("proxy.php fehlt")
+	}
+}
+
+// Auf einer Instanz verweisen die Werkzeuge nicht auf ihre früheren Domains
+// und nennen keinen Kontakt des Werkzeugautors. Das Kennwort „erdkundig.de“
+// im Sicherungsformat von Erdkundig bleibt, damit vorhandene Sicherungen
+// lesbar bleiben.
+func TestKeineFruherenDomainsOderKontakte(t *testing.T) {
+	d, _ := Dateien()
+	verboten := regexp.MustCompile(`(?i)audioteppich\.de|einhornball\.de|1x1spiel|23\.social|@iak\b|erdkundig\.de`)
+	erlaubt := regexp.MustCompile(`app(: | !== )'erdkundig\.de'`)
+	for name, b := range d {
+		for _, m := range verboten.FindAllIndex(b, -1) {
+			start := m[0] - 12
+			if start < 0 {
+				start = 0
+			}
+			if !erlaubt.Match(b[start : m[1]+1]) {
+				t.Errorf("%s: %q", name, b[m[0]:m[1]])
+			}
+		}
+	}
+}
+
+// Werkzeuge mit eigener CSP über Prüfsummen (Erdkundig) laufen nur, wenn die
+// Prüfsummen zu den eingebetteten Skripten und Stilen passen. Jede Textänderung
+// darin verlangt neue Werte.
+func TestCSPPruefsummenPassen(t *testing.T) {
+	d, _ := Dateien()
+	csp := regexp.MustCompile(`http-equiv="Content-Security-Policy" content="([^"]*)"`)
+	for name, b := range d {
+		m := csp.FindSubmatch(b)
+		if m == nil || !regexp.MustCompile(`'sha256-`).Match(m[1]) {
+			continue
+		}
+		for _, art := range []string{"script", "style"} {
+			for _, inhalt := range regexp.MustCompile(`(?s)<`+art+`>(.*?)</`+art+`>`).FindAllSubmatch(b, -1) {
+				h := sha256.Sum256(inhalt[1])
+				soll := "'sha256-" + base64.StdEncoding.EncodeToString(h[:]) + "'"
+				if !regexp.MustCompile(regexp.QuoteMeta(soll)).Match(m[1]) {
+					t.Errorf("%s: %s-Prüfsumme %s fehlt in der CSP", name, art, soll)
+				}
+			}
+		}
 	}
 }

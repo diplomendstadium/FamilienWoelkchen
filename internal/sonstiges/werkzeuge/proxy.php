@@ -1,6 +1,6 @@
 <?php
 /**
- * AudioTeppich.DE – Proxy v0.1
+ * AudioTeppich – Proxy v0.1 (für FamilienWölkchen angepasst)
  *
  * Viele Podcast-Server erlauben Webseiten keinen direkten Abruf (CORS-Sperre).
  * Dieses Skript holt Feeds und MP3-Dateien stellvertretend und reicht sie an den
@@ -18,14 +18,12 @@ declare(strict_types=1);
 // lokal gespeicherte HTML-Datei. Anfragen von derselben Domain senden keinen
 // Origin-Header und sind immer erlaubt.
 const ALLOWED_ORIGINS = [
-    'https://audioteppich.de',
-    'https://www.audioteppich.de',
     'null',
 ];
 
 const MAX_BYTES     = 1024 * 1024 * 1024;   // höchstens 1 GB pro Datei
 const MAX_REDIRECTS = 10;
-const USER_AGENT    = 'AudioTeppich/0.1 (Podcast-Proxy; +https://audioteppich.de)';
+const USER_AGENT    = 'AudioTeppich/0.1 (Podcast-Proxy)';
 
 // Nur Feeds und Audio werden durchgereicht.
 const ALLOWED_TYPES = '~^(audio/|application/(octet-stream|rss\+xml|atom\+xml|xml|x-rss\+xml|rdf\+xml)|binary/octet-stream|text/xml|text/plain)~i';
