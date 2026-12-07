@@ -29,6 +29,7 @@ RestartSec=2
 AmbientCapabilities=CAP_NET_ADMIN
 CapabilityBoundingSet=CAP_NET_ADMIN
 NoNewPrivileges=yes
+AppArmorProfile=familienwoelkchen-vpn
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes

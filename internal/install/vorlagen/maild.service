@@ -29,6 +29,7 @@ RestartSec=2
 CapabilityBoundingSet=
 AmbientCapabilities=
 NoNewPrivileges=yes
+AppArmorProfile=familienwoelkchen-maild
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes

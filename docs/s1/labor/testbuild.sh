@@ -2,14 +2,21 @@
 # Testbuild aus dem aktuellen Arbeitsbaum (auch mit nicht committeten
 # Änderungen) für die lokalen Labor-VMs. Baut in einem Wegwerf-Klon mit einem
 # rein lokalen Commit; nichts wird gepusht oder veröffentlicht (SPEC.md 5.7).
-# Aufruf: [UPDATE_FROM=vX.Y] docs/s1/labor/testbuild.sh VERSION AUSGABEVERZEICHNIS
-# Mit UPDATE_FROM bietet die Freigabe einen U1-Updatepfad ab dieser Version an.
+# Aufruf: [UPDATE_FROM=vX.Y] [REF=TAG] docs/s1/labor/testbuild.sh VERSION AUSGABEVERZEICHNIS
+# Mit UPDATE_FROM bietet die Freigabe einen U1-Updatepfad ab dieser Version an
+# (überschreibt release/release-policy.json); ohne gilt der Pfad aus der Policy
+# wie bei einer echten Freigabe. Mit REF wird der Stand eines Tags gebaut.
 set -eu
 ver=$1; out=$2
 root=$(CDPATH= cd -- "$(dirname -- "$0")/../../.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-git -C "$root" ls-files -z --cached --others --exclude-standard | (cd "$root" && xargs -0 tar -cf - --) | tar -xf - -C "$tmp"
+if [ -n "${REF:-}" ]; then
+	# Stand eines Tags oder Commits statt des Arbeitsbaums (etwa REF=v1.0).
+	git -C "$root" archive "$REF" | tar -xf - -C "$tmp"
+else
+	git -C "$root" ls-files -z --cached --others --exclude-standard | (cd "$root" && xargs -0 tar -cf - --) | tar -xf - -C "$tmp"
+fi
 cd "$tmp"
 git init -q -b main
 git -c user.name=labor -c user.email=labor@labor.invalid add -A

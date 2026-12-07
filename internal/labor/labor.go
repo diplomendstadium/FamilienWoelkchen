@@ -41,6 +41,9 @@ type Config struct {
 	// Fehlerinjektion löst im Testbuild gezielt einen Fehler aus
 	// (etwa "update-migration"), um Rückwege zu prüfen.
 	Fehlerinjektion string `json:"fehlerinjektion,omitempty"`
+	// AppArmorBeschwerde lädt die Dienstprofile im Beschwerdemodus: Zugriffe
+	// außerhalb des Profils werden nur protokolliert (zum Einfahren im Labor).
+	AppArmorBeschwerde bool `json:"apparmor_beschwerde,omitempty"`
 }
 
 // Stubzone ist eine an Labor-Nameserver delegierte Zone.

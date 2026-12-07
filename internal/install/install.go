@@ -721,7 +721,7 @@ func contains(s []string, v string) bool {
 
 // --- Schritt 3: Pakete ---------------------------------------------------
 
-var basePackages = append(append(append([]string{"nftables", "unbound", "dns-root-data", "chrony", "caddy"}, vpnPakete...), nextcloud.Pakete...), mail.Pakete...)
+var basePackages = append(append(append([]string{"nftables", "unbound", "dns-root-data", "chrony", "caddy", "apparmor"}, vpnPakete...), nextcloud.Pakete...), mail.Pakete...)
 
 func installedPackages(ctx context.Context) map[string]bool {
 	out, _ := sysx.Output(ctx, sysx.Cmd{Prog: "dpkg-query", Args: []string{"-W", "-f", "${Package} ${db:Status-Abbrev}\n"}, Timeout: time.Minute})
@@ -1116,7 +1116,11 @@ func (in *installer) stepAccounts(ctx context.Context) error {
 	}
 	// Etherpad-Konto und Socketgruppe immer anlegen: Der Broker startet mit
 	// dieser Gruppe, auch wenn Etherpad erst später gewählt wird.
-	return in.epKonto(ctx)
+	if err := in.epKonto(ctx); err != nil {
+		return err
+	}
+	// Schutzprofile der Dienstkonten vor deren Units laden (SPEC.md 5.2).
+	return in.stepAppArmor(ctx)
 }
 
 // --- Schritt 8: Broker ---------------------------------------------------

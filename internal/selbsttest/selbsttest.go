@@ -20,6 +20,7 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -124,6 +125,7 @@ func Ausfuehren(ctx context.Context, fp Fortschritt, db *sql.DB) (Ergebnis, erro
 	r.firewall(ctx)
 	r.ssh(ctx)
 	r.hoster(ctx)
+	r.apparmor(ctx)
 	fp.Schritt(3)
 	r.betrieb(ctx, db)
 	r.mailPruefen(ctx)
@@ -441,6 +443,55 @@ func (r *runner) hoster(ctx context.Context) {
 		p.Schritt = "„sudo familienwoelkchen install“ erneut ausführen; es entfernt den Gastagenten und schaltet cloud-init ab."
 	} else {
 		p.Status, p.Text = OK, "Der QEMU-Gastagent fehlt und cloud-init ist abgeschaltet."
+	}
+	r.add(p)
+}
+
+// apparmor prüft, dass die Dienstprofile erzwingend geladen sind und die
+// laufenden Dienste unter ihrem Profil laufen (SPEC.md 5.2).
+func (r *runner) apparmor(ctx context.Context) {
+	p := Pruefung{Bereich: "System", Titel: "AppArmor-Profile der Dienste"}
+	if b, err := os.ReadFile(install.AppArmorAktiv); err != nil || strings.TrimSpace(string(b)) != "Y" {
+		p.Status, p.Text = Hinweis, "AppArmor ist im Kernel abgeschaltet; die Dienste laufen nur mit ihren systemd-Sandboxen."
+		p.Schritt = "Den Kernelparameter „apparmor=0“ (oder „security=…“ ohne apparmor) aus /etc/default/grub entfernen, „update-grub“ ausführen und neu starten."
+		r.add(p)
+		return
+	}
+	modi := install.AppArmorModi()
+	units := install.AppArmorUnits()
+	namen := make([]string, 0, len(units))
+	for u := range units {
+		namen = append(namen, u)
+	}
+	sort.Strings(namen)
+	var falsch []string
+	for _, u := range namen {
+		r.fp.Herzschlag()
+		prof := units[u]
+		if m := modi[prof]; m != "enforce" {
+			if m == "" {
+				m = "nicht geladen"
+			}
+			falsch = append(falsch, prof+" ("+m+")")
+			continue
+		}
+		pid := show(ctx, u, "MainPID")
+		if pid == "0" || pid == "unbekannt" {
+			continue // Dienst läuft gerade nicht (etwa eine Verwaltung ohne Aufruf)
+		}
+		b, err := os.ReadFile("/proc/" + pid + "/attr/apparmor/current")
+		if err != nil {
+			b, err = os.ReadFile("/proc/" + pid + "/attr/current")
+		}
+		if cur := strings.TrimSpace(string(b)); err == nil && cur != prof+" (enforce)" {
+			falsch = append(falsch, u+" läuft als „"+cur+"“")
+		}
+	}
+	if len(falsch) > 0 {
+		p.Status, p.Text = Problem, "Nicht wie vorgesehen eingeschränkt: "+strings.Join(falsch, ", ")+"."
+		p.Schritt = "„sudo familienwoelkchen install“ erneut ausführen; es lädt die Profile neu. Danach die genannten Dienste mit „sudo systemctl restart …“ neu starten."
+	} else {
+		p.Status, p.Text = OK, fmt.Sprintf("Alle %d Dienstprofile sind erzwingend geladen; laufende Dienste sind eingeschränkt.", len(units))
 	}
 	r.add(p)
 }

@@ -190,9 +190,9 @@ func (p *runner) checkKernelFeatures(ctx context.Context) {
 	}
 	p.checkSandbox(ctx)
 	if b, err := os.ReadFile("/sys/module/apparmor/parameters/enabled"); err == nil && strings.TrimSpace(string(b)) == "Y" {
-		p.hint(bSystem, "AppArmor", "aktiv; Profile für eigene Dienste folgen mit deren Stufen")
+		p.ok(bSystem, "AppArmor", "aktiv; die eigenen Dienste bekommen erzwingende Profile")
 	} else {
-		p.hint(bSystem, "AppArmor", "nicht aktiv; die Dienste laufen mit systemd-Sandboxen")
+		p.hint(bSystem, "AppArmor", "nicht aktiv; die Dienste laufen nur mit ihren systemd-Sandboxen, die AppArmor-Profile wirken erst mit eingeschaltetem AppArmor")
 	}
 }
 

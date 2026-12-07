@@ -17,6 +17,7 @@ Environment=GOMEMLIMIT=24MiB
 Restart=always
 RestartSec=5
 NoNewPrivileges=yes
+AppArmorProfile=familienwoelkchen-monitor
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
