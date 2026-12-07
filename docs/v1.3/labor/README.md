@@ -95,3 +95,4 @@ App in einem echten Browser, echte Verbindungen zu Mullvad und IVPN.
 | `zone-mail.sh` | Testzone mit Maileinträgen und Cache-Test-Eintrag (Infrastruktur-VM) |
 | `seite.sh` | protokolliert die Wartungsseite auf dem Ziel |
 | `abnahme-ergebnis.txt` | Ausgabe des abschließenden Laufs |
+| `abnahme-veroeffentlicht.txt` | Abnahme der veröffentlichten Freigabe in einer frischen VM (SPEC.md 26.3) |
