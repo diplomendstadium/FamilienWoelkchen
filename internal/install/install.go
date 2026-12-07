@@ -22,6 +22,7 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"syscall"
@@ -118,6 +119,11 @@ type installer struct {
 }
 
 // Run führt Vorprüfung und Installation aus und liefert den Exitcode.
+// UpdateSpeichergrenze ist die weiche Go-Speichergrenze des Installers im
+// Updateweg, deutlich unter MemoryHigh des Jobausführers (192M), der selbst
+// etwa 35 MB belegt.
+const UpdateSpeichergrenze = 96 << 20
+
 func Run(ctx context.Context, opt Options) int {
 	if opt.Out == nil {
 		opt.Out = os.Stdout
@@ -153,6 +159,12 @@ func Run(ctx context.Context, opt Options) int {
 	if opt.Update && (st == nil || st.Steps["zugaenge"] != "erledigt" || opt.ReleaseDir == "") {
 		fmt.Fprintln(in.out, "--aktualisieren setzt eine vollständige Installation und --release-dir voraus.")
 		return ExitUsage
+	}
+	if opt.Update {
+		// Updates laufen im Jobausführer (MemoryHigh=192M, kein Swap). Ohne
+		// eigene Grenze räumt Go erst beim doppelten Heap auf; über MemoryHigh
+		// drosselt der Kernel den Prozess dann bis zum Stillstand.
+		debug.SetMemoryLimit(UpdateSpeichergrenze)
 	}
 	if code := in.resolveInputs(); code != 0 {
 		return code
@@ -558,7 +570,9 @@ func laborSource() string {
 	return LaborFile
 }
 
-func copyNoFollow(src, dst string) error {
+func copyNoFollow(src, dst string) error { return kopiereOhneSymlink(src, dst, 0, 0) }
+
+func kopiereOhneSymlink(src, dst string, uid, gid int) error {
 	f, err := os.OpenFile(src, os.O_RDONLY|syscallONOFOLLOW, 0)
 	if err != nil {
 		return err
@@ -568,11 +582,9 @@ func copyNoFollow(src, dst string) error {
 	if err != nil || !st.Mode().IsRegular() {
 		return errors.New("keine reguläre Datei")
 	}
-	b, err := io.ReadAll(io.LimitReader(f, 512<<20))
-	if err != nil {
-		return err
-	}
-	_, err = sysx.WriteFileAtomic(dst, b, 0o600, 0, 0)
+	// Gestreamt: Das Etherpad-Bündel allein hat über 60 MB, und Updates laufen
+	// im Jobausführer mit MemoryHigh=192M ohne Swap.
+	_, err = sysx.WriteReaderAtomic(dst, io.LimitReader(f, 512<<20), 0o600, uid, gid)
 	return err
 }
 
@@ -619,16 +631,16 @@ func extractProgram(archive, dir, ver string) error {
 		if !ok || !known || h.Typeflag != tar.TypeReg || h.Size > 256<<20 {
 			return fmt.Errorf("unerwarteter Eintrag %q", h.Name)
 		}
-		b, err := io.ReadAll(io.LimitReader(tr, h.Size))
-		if err != nil {
-			return err
-		}
 		p := filepath.Join(dir, rel)
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			return err
 		}
-		if _, err := sysx.WriteFileAtomic(p, b, mode, 0, 0); err != nil {
+		n, err := sysx.WriteReaderAtomic(p, io.LimitReader(tr, h.Size), mode, 0, 0)
+		if err != nil {
 			return err
+		}
+		if n != h.Size {
+			return fmt.Errorf("Eintrag %q unvollständig", h.Name)
 		}
 		got++
 	}

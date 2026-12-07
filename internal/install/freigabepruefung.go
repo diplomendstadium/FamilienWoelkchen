@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"io"
 	"os"
@@ -86,15 +87,29 @@ func programmAbweichungen(archiv, verDir, ver string) []string {
 		if !ok || h.Typeflag != tar.TypeReg || h.Size > 256<<20 {
 			continue
 		}
-		soll, err := io.ReadAll(io.LimitReader(tr, h.Size))
-		if err != nil {
+		soll := sha256.New()
+		if n, err := io.Copy(soll, io.LimitReader(tr, h.Size)); err != nil || n != h.Size {
 			return append(abw, archiv)
 		}
 		p := filepath.Join(verDir, rel)
-		ist, err := os.ReadFile(p)
-		if err != nil || !bytes.Equal(ist, soll) {
+		if ist, err := dateiHash(p); err != nil || !bytes.Equal(ist, soll.Sum(nil)) {
 			abw = append(abw, p)
 		}
 	}
 	return abw
+}
+
+// dateiHash liest p gestreamt (Integritätsprüfung im speicherbegrenzten
+// Jobausführer) und liefert SHA-256.
+func dateiHash(p string) ([]byte, error) {
+	f, err := os.Open(p)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return nil, err
+	}
+	return h.Sum(nil), nil
 }

@@ -2,9 +2,12 @@ package sysx
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 )
 
@@ -60,5 +63,30 @@ func TestRunFixedPathAndTimeout(t *testing.T) {
 	}
 	if _, err := Run(context.Background(), Cmd{Prog: "sleep", Args: []string{"5"}, Timeout: 300 * time.Millisecond}); err == nil {
 		t.Fatal("Zeitgrenze nicht wirksam")
+	}
+}
+
+func TestWriteReaderAtomic(t *testing.T) {
+	d := t.TempDir()
+	p := filepath.Join(d, "gross.bin")
+	os.WriteFile(p, []byte("alt"), 0o644)
+	n, err := WriteReaderAtomic(p, strings.NewReader("neuer Inhalt"), 0o600, os.Getuid(), os.Getgid())
+	if err != nil || n != int64(len("neuer Inhalt")) {
+		t.Fatal(n, err)
+	}
+	b, _ := os.ReadFile(p)
+	st, _ := os.Stat(p)
+	if string(b) != "neuer Inhalt" || st.Mode().Perm() != 0o600 {
+		t.Fatalf("%q %o", b, st.Mode().Perm())
+	}
+	// Lesefehler: Ziel bleibt unverändert, keine temporäre Datei bleibt liegen.
+	if _, err := WriteReaderAtomic(p, iotest.ErrReader(errors.New("kaputt")), 0o600, os.Getuid(), os.Getgid()); err == nil {
+		t.Fatal("Lesefehler nicht gemeldet")
+	}
+	if b, _ := os.ReadFile(p); string(b) != "neuer Inhalt" {
+		t.Fatalf("Ziel verändert: %q", b)
+	}
+	if es, _ := os.ReadDir(d); len(es) != 1 {
+		t.Fatalf("Reste: %v", es)
 	}
 }

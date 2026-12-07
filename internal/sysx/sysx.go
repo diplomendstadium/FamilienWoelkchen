@@ -226,6 +226,48 @@ func WriteFileAtomic(path string, data []byte, mode os.FileMode, uid, gid int) (
 	return true, nil
 }
 
+// WriteReaderAtomic schreibt den Inhalt von r wie WriteFileAtomic über eine
+// temporäre Datei, fsync und rename, aber ohne ihn ganz im Speicher zu halten
+// (große Freigabedateien im speicherbegrenzten Jobausführer). Es wird immer
+// geschrieben; n ist die Zahl der geschriebenen Bytes.
+func WriteReaderAtomic(path string, r io.Reader, mode os.FileMode, uid, gid int) (n int64, err error) {
+	dir := filepath.Dir(path)
+	f, err := os.CreateTemp(dir, "."+filepath.Base(path)+".fw-*")
+	if err != nil {
+		return 0, err
+	}
+	tmp := f.Name()
+	defer func() {
+		if err != nil {
+			f.Close()
+			os.Remove(tmp)
+		}
+	}()
+	if n, err = io.Copy(f, r); err != nil {
+		return n, err
+	}
+	if err = f.Chmod(mode); err != nil {
+		return n, err
+	}
+	if err = f.Chown(uid, gid); err != nil {
+		return n, err
+	}
+	if err = f.Sync(); err != nil {
+		return n, err
+	}
+	if err = f.Close(); err != nil {
+		return n, err
+	}
+	if err = os.Rename(tmp, path); err != nil {
+		return n, err
+	}
+	if d, err := os.Open(dir); err == nil {
+		d.Sync()
+		d.Close()
+	}
+	return n, nil
+}
+
 // BackupOnce sichert path einmalig nach backupDir (nur beim ersten Aufruf,
 // damit eine Wiederholung den Ursprungszustand nicht überschreibt). Fehlt
 // path, wird das vermerkt, damit eine Rücknahme die Datei wieder entfernt.

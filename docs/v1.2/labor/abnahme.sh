@@ -184,8 +184,12 @@ fi
 # update_auf_v12 TEXT: v1.2 anbieten und installieren.
 update_auf_v12() {
 	anbieten v1.2="$rel12"
-	innen "sudo script -qec 'familienwoelkchen update' /dev/null" > "$tmp/u" 2>&1; rc=$?; tail -3 "$tmp/u" | sed 's/^/  /'
-	pruef $([ $rc = 0 ] && [ "$(version)" = v1.2 ]; echo $?) "$1: Update auf v1.2"
+	# Zeitgrenze: Ein im Jobausführer gedrosselter Installer (MemoryHigh, kein
+	# Swap) hing ohne sie stundenlang; ein Update braucht im Labor wenige Minuten.
+	t0=$(date +%s)
+	timeout 1200 "$V" ssh "$z" "sudo script -qec 'familienwoelkchen update' /dev/null" > "$tmp/u" 2>&1; rc=$?; tail -3 "$tmp/u" | sed 's/^/  /'
+	echo "  Dauer des Updates: $(( $(date +%s) - t0 )) s"
+	pruef $([ $rc = 0 ] && [ "$(version)" = v1.2 ]; echo $?) "$1: Update auf v1.2 (höchstens 20 Minuten)"
 	apparmor_pruefen "$1"
 	innen 'sudo familienwoelkchen integritaet' > "$tmp/iu" 2>&1; rc=$?
 	pruef $([ $rc = 0 ] && grep -q 'Keine Auffälligkeiten' "$tmp/iu"; echo $?) "$1: Integritätsprüfung ohne Befund"
@@ -198,7 +202,7 @@ echo "== Teil 2: v1.0 → v1.2"
 installiere "$rel10" 2
 pruef $([ "$(innen cat /home/labor/install-2.log.rc)" = 0 ] && [ "$(version)" = v1.0 ]; echo $?) "Installation v1.0: Exitcode 0"
 anbieten v1.1="$rel11"
-innen "sudo script -qec 'familienwoelkchen update' /dev/null" > "$tmp/u0" 2>&1; tail -2 "$tmp/u0" | sed 's/^/  /'
+timeout 1200 "$V" ssh "$z" "sudo script -qec 'familienwoelkchen update' /dev/null" > "$tmp/u0" 2>&1; tail -2 "$tmp/u0" | sed 's/^/  /'
 pruef $([ "$(version)" = v1.0 ] && offen | grep -q 'U1_FREIGABE_ABGELEHNT/pfad'; echo $?) "v1.1 ohne Updatepfad wird von v1.0 abgelehnt (Fehler der veröffentlichten v1.1 nachgestellt)"
 update_auf_v12 "v1.0 → v1.2"
 fi
