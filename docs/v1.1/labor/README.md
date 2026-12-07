@@ -16,6 +16,9 @@ Warnmails gehen erst ab 08:00 Uhr (Europe/Berlin) hinaus (SPEC.md 15.2). Läuft 
 Abnahme früher, prüft sie, dass trotz fälliger Warnung keine hinausgeht, und meldet die
 Warnmails als offen; ab 08:00 Uhr prüft
 `NUR_WARNMAILS=1 docs/v1.1/labor/abnahme.sh …` auf derselben Ziel-VM nur noch sie.
+Für v1.1 lief dieser Nachlauf einmalig am Morgen nach dem Hauptlauf. Künftige
+Abnahmen warten nicht mehr auf Uhrzeiten: Zeitgesteuertes prüfen Unit-Tests mit
+eingestellter Uhr (SPEC.md 22.4), hier `internal/mail/postfachwarnung_test.go`.
 
 `v1.2` ist hier nur die Versionsnummer eines Labor-Testbuilds desselben Programmstands,
 um den Updatepfad zu prüfen; sie verbraucht keine Produktversion (SPEC.md 5.7).

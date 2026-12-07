@@ -1,0 +1,95 @@
+== Frische Ziel-VM mit QEMU-Gastagent, Installation v1.1
+VM v11-ziel läuft (SSH-Port 2250, Labor-IP 198.51.100.10)
+Installation 1 in v11-ziel beendet mit Exitcode 0
+OK      Installation v1.1: Exitcode 0
+== Hoster-Schutz
+  masked
+  cloud-init-aus
+OK      Gastagent entfernt und maskiert, cloud-init abgeschaltet
+== Startseite, Sonstiges und Werkzeuge (von außen)
+OK      Startseite: Quelltext-Link, Sonstiges, ohne gestrichenen Satz
+OK      Sonstiges: fünf Werkzeuge, VPN-Hinweis bei AudioTeppich
+OK      Werkzeuge byte-genau wie geliefert
+OK      eigene CSP nur unter /werkzeuge/; Startseite bleibt streng
+OK      andere PHP-Dateien: 404
+OK      Podcast-Proxy von außen: 403 mit Hinweis, kein Quelltext
+== Podcast-Proxy aus dem VPN
+  Status 200
+OK      Proxy aus dem VPN holt eine Datei durch
+OK      Proxy verweigert Ziele im eigenen Netz (403)
+  active
+  fw-nextcloud fw-podcast 
+OK      eigener PHP-Pool läuft als fw-podcast
+== Integritätsprüfung nach der Installation
+  {"ereignis":"start","schritte":4,"verstrichen_s":0,"vorgang":"Integritätsprüfung"}
+  {"ereignis":"schritt","name":"Paketdateien und Freigabe prüfen","nr":1,"taetigkeit":"Paketdateien und Freigabe prüfen","verstrichen_s":1,"von":4}
+  {"ereignis":"schritt","name":"Rechte, Konten und Prozesse prüfen","nr":2,"taetigkeit":"Rechte, Konten und Prozesse prüfen","verstrichen_s":7,"von":4}
+  {"ereignis":"schritt","name":"Ergebnis speichern","nr":4,"taetigkeit":"Ergebnis speichern","verstrichen_s":8,"von":4}
+  {"dauer_s":8,"ereignis":"ende","erfolg":true,"verstrichen_s":8,"zusammenfassung":"erfolgreich"}
+  Keine Auffälligkeiten gefunden.
+OK      frische Installation: keine Befunde
+useradd warning: toor's uid 0 outside of the UID_MIN 1000 and UID_MAX 60000 range.
+  {"ereignis":"start","schritte":4,"verstrichen_s":0,"vorgang":"Integritätsprüfung"}
+  {"ereignis":"schritt","name":"Paketdateien und Freigabe prüfen","nr":1,"taetigkeit":"Paketdateien und Freigabe prüfen","verstrichen_s":1,"von":4}
+  {"ereignis":"schritt","name":"Ergebnis speichern","nr":4,"taetigkeit":"Ergebnis speichern","verstrichen_s":6,"von":4}
+  {"dauer_s":7,"ereignis":"ende","erfolg":true,"verstrichen_s":7,"zusammenfassung":"erfolgreich"}
+  [AENDERUNG (ssh)] /root/.ssh/authorized_keys – verändert
+  [AENDERUNG (konten)] toor – Konto neu oder geändert (UID oder Shell)
+  [SUID] /var/tmp/.hilfe – SUID/SGID-Datei gehört zu keinem Debian-Paket
+  [UID0] toor – Weiteres Konto mit Root-Rechten (UID 0)
+  
+  Änderungen (AENDERUNG) werden einmal gemeldet und dann als neuer Stand übernommen.
+  Mindestens ein Befund deutet auf eine Kompromittierung hin; siehe Ereignisse im Adminbereich.
+OK      simulierter Einbruch: SUID, zweites Root-Konto, fremder Schlüssel
+OK      Sicherheitsereignisse offen
+userdel: user toor is currently used by process 1
+OK      nach Bereinigung: feste Befunde von selbst behoben
+== Selbsttest
+  [in Ordnung] System – Kein Zugriff des Hosters über Gastagent oder cloud-init
+      Der QEMU-Gastagent fehlt und cloud-init ist abgeschaltet.
+  [Hinweis] Updates – Updates und Versionen
+OK      Selbsttest: Hoster-Schutz in Ordnung, Podcast-Dienst nicht gemeldet
+== Unerwarteter Neustart
+OK      vor dem Neustart keine Meldung
+OK      Neustart ohne Update wird gemeldet
+== Postfächer für die Warnmails anlegen und füllen
+  warn-halb@familie.test, warn-voll@familie.test
+  Quota name Type    Value Limit                         %
+  Postfach   STORAGE  5613  9766                        57
+  Postfach   MESSAGE     6     -                         0
+  Quota name Type    Value Limit                         %
+  Postfach   STORAGE  9355  9766                        95
+  Postfach   MESSAGE    10     -                         0
+== Update auf v1.2 (Testbuild mit Updatepfad)
+Running as unit: fw-freigaben.service; invocation ID: 656f1cb6daed476b9d1a696d19c89474
+  Erfolgreich abgeschlossen nach 5:22: erfolgreich
+  FamilienWölkchen: installiert v1.2 
+  Debian-Updates: installiert (7 Pakete) 
+OK      Update auf v1.2
+  {"ereignis":"start","schritte":4,"verstrichen_s":0,"vorgang":"Integritätsprüfung"}
+  {"ereignis":"schritt","name":"Paketdateien und Freigabe prüfen","nr":1,"taetigkeit":"Paketdateien und Freigabe prüfen","verstrichen_s":1,"von":4}
+  {"ereignis":"schritt","name":"Rechte, Konten und Prozesse prüfen","nr":2,"taetigkeit":"Rechte, Konten und Prozesse prüfen","verstrichen_s":8,"von":4}
+  {"ereignis":"schritt","name":"Ergebnis speichern","nr":4,"taetigkeit":"Ergebnis speichern","verstrichen_s":9,"von":4}
+  {"dauer_s":9,"ereignis":"ende","erfolg":true,"verstrichen_s":9,"zusammenfassung":"erfolgreich"}
+  Keine Auffälligkeiten gefunden.
+OK      nach dem Update: keine Befunde (Ausgangslage erneuert)
+OK      installierte Freigabe entspricht dem signierten Manifest
+== Postfachwarnungen (erste Prüfung drei Minuten nach dem Start des Maildienstes)
+OK      vor 08:00 Uhr (Europe/Berlin) keine Warnmail, obwohl fällig
+OFFEN   Warnmails selbst: ab 08:00 Uhr mit NUR_WARNMAILS=1 prüfen
+
+Abnahme v1.1: 0 Fehler (Warnmails offen)
+
+== Nachlauf ab 08:00 Uhr (NUR_WARNMAILS=1, dieselbe Ziel-VM)
+== Postfachwarnungen (erste Prüfung drei Minuten nach dem Start des Maildienstes)
+  hdr.subject: Dein Postfach ist zu 56 Prozent belegt
+  Belegt: 5,7 MB von 10 MB
+  Gespeicherte Mails: 6
+  Obergrenze dieses Postfachs: 10 MB
+  Sobald die Obergrenze erreicht ist, nimmt der Server keine neuen Mails mehr für dieses Postfach an. Wer dir schreibt, bekommt zunächst eine vorübergehende Ablehnung; sein Mailserver versucht es einige Tage lang erneut und schickt danach eine Fehlermeldung an ihn zurück. Dein Mailprogramm kann dann auch keine gesendeten Mails und Entwürfe mehr auf dem Server ablegen. Alles, was schon da ist, bleibt erhalten und lässt sich weiter lesen, verschieben und löschen. Der Server löscht nie von selbst Mails, um Platz zu schaffen.
+OK      über 50 Prozent: Warnmail mit Belegung, Mailzahl, Obergrenze und Erklärung
+  hdr.subject: Dein Postfach ist fast voll (94 Prozent belegt)
+OK      volles Postfach: Warnmail am Kontingent vorbei abgelegt
+OK      monatliche Warnung kein zweites Mal (auch nach Neustart des Maildienstes)
+
+Abnahme v1.1: 0 Fehler
