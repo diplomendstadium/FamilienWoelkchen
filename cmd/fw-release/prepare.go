@@ -199,6 +199,15 @@ func prepare(o prepareOpts) (*prepared, error) {
 	if o.testbuild && o.testUpdateFrom != "" {
 		pol.UpdateFromMinimumVersion = o.testUpdateFrom
 	}
+	if !o.testbuild {
+		frueher, err := fruehereFreigaben(repo, o.remote, v)
+		if err != nil {
+			return nil, err
+		}
+		if err := pruefeUpdatepfad(frueher, pol.UpdateFromMinimumVersion); err != nil {
+			return nil, err
+		}
+	}
 	licenses := map[string]string{}
 	if err := decodeFile(filepath.Join(src, "release", "go-licenses.json"), &licenses); err != nil {
 		return nil, fmt.Errorf("Lizenzliste: %w", err)
@@ -438,6 +447,64 @@ func checkUnpublished(repo, remote string, v version.Version) error {
 	}
 	if strings.TrimSpace(out) != "" {
 		return fmt.Errorf("Tag %s existiert bereits auf %s", v, remote)
+	}
+	return nil
+}
+
+// fruehereFreigaben liefert alle Versionstags vX.Y unterhalb von v, lokal und
+// auf dem Remote (dort liegen die veröffentlichten Freigaben).
+func fruehereFreigaben(repo, remote string, v version.Version) ([]version.Version, error) {
+	local, err := git(repo, "tag", "--list", "v*")
+	if err != nil {
+		return nil, err
+	}
+	out, err := git(repo, "ls-remote", "--tags", remote, "refs/tags/v*")
+	if err != nil {
+		return nil, fmt.Errorf("Tags auf %s nicht prüfbar (%v); ohne diese Prüfung keine Vorbereitung", remote, err)
+	}
+	var namen []string
+	namen = append(namen, strings.Fields(local)...)
+	for _, z := range strings.Split(out, "\n") {
+		if f := strings.Fields(z); len(f) == 2 {
+			namen = append(namen, strings.TrimSuffix(strings.TrimPrefix(f[1], "refs/tags/"), "^{}"))
+		}
+	}
+	gesehen := map[string]bool{}
+	var vs []version.Version
+	for _, n := range namen {
+		t, err := version.Parse(n)
+		if err != nil || gesehen[t.String()] || !version.Less(t, v) {
+			continue
+		}
+		gesehen[t.String()] = true
+		vs = append(vs, t)
+	}
+	return vs, nil
+}
+
+// pruefeUpdatepfad verlangt einen Updatepfad, sobald es frühere Freigaben gibt:
+// Ohne update_from_minimum_version lehnen alle laufenden Instanzen die neue
+// Freigabe ab (so geschehen bei v1.1). Der Pfad muss außerdem mindestens die
+// neueste frühere Freigabe einschließen, sonst könnte keine Instanz updaten.
+func pruefeUpdatepfad(frueher []version.Version, ab string) error {
+	if len(frueher) == 0 {
+		return nil
+	}
+	neueste := frueher[0]
+	for _, f := range frueher[1:] {
+		if version.Less(neueste, f) {
+			neueste = f
+		}
+	}
+	if ab == "" {
+		return fmt.Errorf("release/release-policy.json: update_from_minimum_version fehlt, obwohl es frühere Freigaben gibt (zuletzt %s); laufende Instanzen könnten nicht updaten", neueste)
+	}
+	min, err := version.Parse(ab)
+	if err != nil {
+		return fmt.Errorf("release/release-policy.json: update_from_minimum_version: %w", err)
+	}
+	if version.Less(neueste, min) {
+		return fmt.Errorf("release/release-policy.json: Updatepfad erst ab %s, die neueste frühere Freigabe %s könnte nicht updaten", min, neueste)
 	}
 	return nil
 }

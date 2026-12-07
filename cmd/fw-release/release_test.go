@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -19,6 +20,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/manifest"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/releasekey"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/testutil"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/version"
 )
 
 // T27/T30 (lokaler Teil): Releasewerkzeug in einer isolierten Prüfumgebung.
@@ -65,6 +67,12 @@ func newEnv(t *testing.T) *env {
 	if _, err := os.Stat(filepath.Join(e.repo, "release-notes", "v0.1.md")); os.IsNotExist(err) {
 		os.MkdirAll(filepath.Join(e.repo, "release-notes"), 0o755)
 		os.WriteFile(filepath.Join(e.repo, "release-notes", "v0.1.md"), []byte("# FamilienWölkchen v0.1 (Testumgebung)\n"), 0o644)
+	}
+	// Die Testumgebung baut v0.1 als erste Freigabe: ohne Updatepfad.
+	pol := filepath.Join(e.repo, "release", "release-policy.json")
+	pb := regexp.MustCompile(`"update_from_minimum_version": "[^"]*"`).ReplaceAll(mustRead(t, pol), []byte(`"update_from_minimum_version": ""`))
+	if err := os.WriteFile(pol, pb, 0o644); err != nil {
+		t.Fatal(err)
 	}
 	e.etherpad = fakeEtherpad(t, e.repo, base)
 	runCmd(t, base, "git", "init", "-q", "--bare", e.origin)
@@ -442,6 +450,14 @@ func TestPrepareRefusals(t *testing.T) {
 	runCmd(t, e.repo, "git", "tag", "-d", "v0.1")
 	if _, err := prepare(o); err == nil {
 		t.Error("Tag auf dem Remote nicht erkannt")
+	}
+	// Frühere Freigaben kommen auch vom Remote; ohne Updatepfad bricht
+	// prepare für die nächste Version ab (v1.1-Fehler).
+	if vs, err := fruehereFreigaben(e.repo, "origin", version.MustParse("v0.2")); err != nil || len(vs) != 1 || vs[0].String() != "v0.1" {
+		t.Fatalf("frühere Freigaben: %v %v", vs, err)
+	}
+	if err := pruefeUpdatepfad([]version.Version{version.MustParse("v0.1")}, ""); err == nil {
+		t.Error("fehlender Updatepfad nicht erkannt")
 	}
 
 	// Uncommittete Änderung.
