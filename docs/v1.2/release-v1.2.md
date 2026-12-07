@@ -20,7 +20,8 @@ Teil B in seiner Abschlussnachricht, erst wenn alles andere fertig ist.
   `docs/v1.2/labor/abnahme-ergebnis.txt`): frische Installation mit erzwingenden
   AppArmor-Profilen ohne Verweigerung, Werkzeuge, Anmeldung ohne Namensfeld, VPN,
   Warnweg, Integritätsprüfung, Neustart; Update von v1.0 (nach abgelehnter Freigabe
-  ohne Pfad) und von v1.1 auf v1.2.
+  ohne Pfad, direkt nach einem Neustart durch Debian-Updates) und von v1.1 auf v1.2,
+  jeweils mit Selbsttest und Integritätsprüfung danach.
 - Etherpad-Bündel aus `tools/release etherpad`; seine Prüfsumme entspricht dem Pin
   `release/etherpad.json` im Commit.
 - `tools/release prepare` mit dem öffentlichen Release-Schlüssel
