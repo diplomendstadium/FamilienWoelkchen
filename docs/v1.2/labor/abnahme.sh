@@ -90,7 +90,7 @@ apparmor_pruefen() {
 	innen 'sudo familienwoelkchen selbsttest' > "$tmp/st" 2>&1
 	grep -A1 'AppArmor' "$tmp/st" | sed 's/^/  /'
 	if [ $modus = enforce ]; then
-		pruef $(grep -q '^\[in Ordnung\] System – AppArmor-Profile der Dienste' "$tmp/st" && grep -q 'AppArmor.*aktiv; die eigenen Dienste bekommen erzwingende Profile' "$tmp/st"; echo $?) "$1: Selbsttest meldet AppArmor in Ordnung"
+		pruef $(grep -q '^\[in Ordnung\] System – AppArmor-Profile der Dienste' "$tmp/st" && grep -A1 '^\[in Ordnung\] System und Kernel – AppArmor$' "$tmp/st" | grep -q 'aktiv; die eigenen Dienste bekommen erzwingende Profile'; echo $?) "$1: Selbsttest meldet AppArmor in Ordnung"
 	fi
 }
 

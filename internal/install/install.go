@@ -1323,6 +1323,32 @@ func (in *installer) verifyHTTPS(ctx context.Context, addr netip.Addr, names []s
 
 // --- Schritt 11: Abschluss -----------------------------------------------
 
+// LaeuftNach meldet, ob eine Unit läuft. „reloading“ zählt als laufend: Der
+// Broker lädt Caddy nach Änderungen der Mail-Autoconfig asynchron neu, und
+// systemctl is-active gibt dann für einen Moment „reloading“ aus. Startet die
+// Unit gerade (auch nach einem automatischen Neustart), wird bis zu warte
+// gewartet.
+func LaeuftNach(ctx context.Context, unit string, zustand func(string) string, warte, takt time.Duration) bool {
+	ende := time.Now().Add(warte)
+	for {
+		switch zustand(unit) {
+		case "active", "reloading":
+			return true
+		case "activating", "deactivating", "refreshing":
+		default:
+			return false
+		}
+		if !time.Now().Before(ende) {
+			return false
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(takt):
+		}
+	}
+}
+
 func (in *installer) stepFinish(ctx context.Context) error {
 	units := []string{"nftables.service", "unbound.service", "chrony.service", "caddy.service", "familienwoelkchen-broker.service", "ssh.service"}
 	sockets, services := verwaltungUnits()
@@ -1333,9 +1359,12 @@ func (in *installer) stepFinish(ctx context.Context) error {
 	if err := in.run(ctx, "systemctl", append([]string{"enable"}, units...)...); err != nil {
 		return err
 	}
-	for _, u := range units {
+	zustand := func(u string) string {
 		out, _ := sysx.Output(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"is-active", u}, Timeout: 10 * time.Second})
-		if strings.TrimSpace(string(out)) != "active" {
+		return strings.TrimSpace(string(out))
+	}
+	for _, u := range units {
+		if !LaeuftNach(ctx, u, zustand, 30*time.Second, time.Second) {
 			return failStep(ExitStep, u+" läuft nicht", "Den Aufruf wiederholen; bleibt der Fehler, mit „sudo familienwoelkchen diagnose system“ die Ursache ansehen.")
 		}
 	}

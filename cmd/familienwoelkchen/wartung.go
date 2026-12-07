@@ -374,9 +374,12 @@ func mustPublished(m *manifest.Manifest) time.Time {
 // ausgefalleneDienste prüft die feste Unit-Liste.
 func ausgefalleneDienste(ctx context.Context) []string {
 	var aus []string
-	for _, u := range broker.FixedUnits {
+	zustand := func(u string) string {
 		b, _ := sysx.Output(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"is-active", u}, Timeout: 10 * time.Second})
-		if strings.TrimSpace(string(b)) != "active" {
+		return strings.TrimSpace(string(b))
+	}
+	for _, u := range broker.FixedUnits {
+		if !install.LaeuftNach(ctx, u, zustand, 30*time.Second, time.Second) {
 			aus = append(aus, u)
 		}
 	}
