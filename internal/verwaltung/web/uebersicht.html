@@ -33,7 +33,7 @@
 {{with .Daten.DNS}}<h2>DNS-Filterlisten</h2>
 <div class="karte">
 {{if not .Erreichbar}}<p class="meldung warnung">Der DNS-Filter ist gerade nicht erreichbar; die Wahl lässt sich nicht ändern.</p>
-{{else if .Aktiv}}<p><span class="zustand gut">Gewählt</span> Die Sperrlisten gelten für alle VPN-Geräte ({{.Regeln}} wirksame Einträge). Sie sperren Werbung, Schadseiten, Torrent-Tracker und Erwachseneninhalte. Welche Listen gelten, steht in der VPN-Verwaltung.</p>
+{{else if .Aktiv}}<p><span class="zustand gut">Gewählt</span> Die Sperrlisten gelten für alle VPN-Geräte ({{.Regeln}} wirksame Einträge). Sie sperren Werbung, Schadseiten, Torrent-Tracker, Piraterie-Seiten und Erwachseneninhalte. Welche Listen gelten, steht in der VPN-Verwaltung.</p>
 <form method="post" action="/dns-filter"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktiv" value="nein">
 <p><label><input type="checkbox" name="verstanden" value="ja" required> Ich wähle die Sperrlisten für alle Geräte ab. DNS wird weiter verschlüsselt weitergeleitet, aber nicht gefiltert; auch Erwachseneninhalte sind dann erreichbar.</label></p>
 <p><button class="zweit" type="submit">Sperrlisten abwählen</button> <span class="leise klein">Verlangt eine frische Bestätigung mit Passwort und Code.</span></p></form>

@@ -19,6 +19,16 @@
 <li>Einen Namen vergeben, den Tunnel einschalten und die VPN-Anfrage von Android bestätigen.</li>
 </ol>
 <p><strong>Dauerhaft und mit Killswitch:</strong> In den Android-Einstellungen unter <em>Netzwerk &amp; Internet → VPN</em> beim Eintrag WireGuard das Zahnrad öffnen, <em>Durchgehend aktives VPN</em> und <em>Verbindungen ohne VPN blockieren</em> einschalten. Die Bezeichnungen unterscheiden sich je nach Hersteller etwas. Damit sperrt Android Verkehr, solange der Tunnel nicht steht.</p>
+<h3 id="wgtunnel">Alternative ohne Google: WG Tunnel</h3>
+<p>Für Android-Handys ohne Google-Dienste (etwa mit /e/OS, CalyxOS oder GrapheneOS ohne Play Store) ist <a href="https://wgtunnel.com/" rel="noreferrer">WG Tunnel</a> eine gute Alternative zur offiziellen App: freie Software (MIT-Lizenz), ab Android 8.0, ohne Werbung und Telemetrie. Sie liest dieselbe Konfiguration (QR-Code oder Datei), schaltet den Tunnel auf Wunsch je nach Netz (WLAN, Mobilfunk) selbst ein und bringt mit <em>Lockdown</em> einen eigenen Killswitch mit.</p>
+<p><strong>Bezug über F-Droid mit IzzyOnDroid:</strong></p>
+<ol>
+<li><a href="https://f-droid.org/" rel="noreferrer">F-Droid</a> installieren und öffnen.</li>
+<li>Unter <em>Einstellungen → Paketquellen</em> (je nach Version <em>Repositories</em>) auf <strong>+</strong> tippen und die Quelle <code>https://apt.izzysoft.de/fdroid/repo</code> hinzufügen. Zeigt F-Droid einen Fingerabdruck an, muss er mit dem auf <a href="https://apt.izzysoft.de/fdroid/" rel="noreferrer">apt.izzysoft.de/fdroid</a> übereinstimmen.</li>
+<li>Die Paketquellen aktualisieren lassen, nach <strong>WG Tunnel</strong> suchen (<a href="https://apt.izzysoft.de/fdroid/index/apk/com.zaneschepke.wireguardautotunnel" rel="noreferrer">Eintrag bei IzzyOnDroid</a>) und installieren. Updates kommen danach über F-Droid.</li>
+<li>In WG Tunnel über <strong>+</strong> den QR-Code scannen oder die Datei importieren und den Tunnel einschalten.</li>
+</ol>
+<p class="leise klein">Auch mit WG Tunnel lohnt sich <em>Durchgehend aktives VPN</em> und <em>Verbindungen ohne VPN blockieren</em> in den Android-Einstellungen (beim Eintrag WG Tunnel). Die Zusatzfunktionen der App wie AmneziaWG oder Multihop braucht FamilienWölkchen nicht. Angaben zu WG Tunnel geprüft am {{.Daten.WGTunnelGeprueft}} (Version 5.12.0).</p>
 
 <h2 id="ios">iPhone (iOS) und iPad (iPadOS)</h2>
 <p class="leise">Ab iOS 15.0 beziehungsweise iPadOS 15.0. App: <a href="https://apps.apple.com/app/wireguard/id1441195209" rel="noreferrer">WireGuard im App Store</a>.</p>
@@ -54,7 +64,22 @@
 <li>Die Datei als <code>/etc/wireguard/wolke.conf</code> speichern und schützen: <code>sudo chmod 600 /etc/wireguard/wolke.conf</code>.</li>
 <li>Starten: <code>sudo wg-quick up wolke</code>; prüfen mit <code>sudo wg show</code> (ein aktueller „latest handshake“ heißt verbunden).</li>
 </ol>
-<p><strong>Dauerhaft:</strong> <code>sudo systemctl enable --now wg-quick@wolke</code>. <strong>Killswitch:</strong> Solange der Tunnel steht, leitet <code>wg-quick</code> allen Verkehr hinein. Wird er gestoppt, läuft Verkehr direkt. Eine echte Sperre braucht eigene Firewallregeln; NetworkManager-Oberflächen bieten das nicht einheitlich.</p>
+<p><strong>Dauerhaft:</strong> <code>sudo systemctl enable --now wg-quick@wolke</code>. <strong>Killswitch:</strong> Solange der Tunnel steht, leitet <code>wg-quick</code> allen Verkehr hinein. Wird er gestoppt, läuft Verkehr direkt. Eine echte Sperre braucht eigene Firewallregeln.</p>
+<h3 id="linux-gui">Mit grafischer Oberfläche</h3>
+<p>Wer lieber klickt, hat zwei Wege. Beide lesen dieselbe Datei <code>wolke-….conf</code>; <code>wg-quick</code> wird dafür nicht gebraucht.</p>
+<p><strong>WG Tunnel Desktop</strong> (<a href="https://github.com/wgtunnel/desktop" rel="noreferrer">github.com/wgtunnel/desktop</a>, freie Software unter MIT-Lizenz, vom selben Projekt wie WG Tunnel für Android): ein eigenes Programm mit Symbol im Infobereich, Verbindungsstatistik und einem Killswitch, der Verkehr außerhalb des Tunnels sperrt und auch nach einem Neustart wieder greift.</p>
+<ol>
+<li>Unter <a href="https://github.com/wgtunnel/desktop/releases" rel="noreferrer">Releases</a> das Paket für die eigene Distribution laden (<code>.deb</code> für Debian/Ubuntu, <code>.rpm</code> für Fedora) und installieren, etwa <code>sudo apt install ./wgtunnel-…-linux-amd64.deb</code>. Die Projektseite nennt auch Paketquellen (apt, COPR, AUR), über die Updates kommen.</li>
+<li>WG Tunnel öffnen, die Konfigurationsdatei importieren und den Tunnel einschalten.</li>
+<li>Killswitch und automatisches Verbinden in den Einstellungen der App einschalten. Voraussetzung ist eine Firewall auf Basis von nftables, wie bei aktuellen Distributionen üblich.</li>
+</ol>
+<p><strong>NetworkManager mit nm-connection-editor:</strong> Auf den meisten Desktops (GNOME, KDE, Xfce, Cinnamon) ist NetworkManager schon da und kann WireGuard ab Version 1.16 selbst. Der Tunnel erscheint dann wie jede andere Verbindung im Netzwerkmenü.</p>
+<ol>
+<li>Falls nötig <code>sudo apt install network-manager-gnome</code> (bringt <code>nm-connection-editor</code> mit).</li>
+<li><code>nm-connection-editor</code> starten, auf <strong>+</strong> klicken, <strong>Gespeicherte VPN-Konfiguration importieren</strong> wählen und die Datei öffnen. Gleichwertig im Terminal: <code>nmcli connection import type wireguard file wolke.conf</code> (der Dateiname wird zum Namen der Verbindung).</li>
+<li>Die Verbindung im Netzwerkmenü einschalten. <strong>Dauerhaft:</strong> In <code>nm-connection-editor</code> unter <em>Allgemein</em> <em>Automatisch mit Priorität verbinden</em> wählen, oder bei der WLAN-Verbindung unter <em>Allgemein</em> <em>Automatisch mit VPN verbinden</em> und die Verbindung auswählen.</li>
+</ol>
+<p class="leise klein">NetworkManager hat keinen Killswitch: Ist der Tunnel aus, läuft Verkehr direkt. Wer einen braucht, nimmt WG Tunnel Desktop. Angaben zu WG Tunnel Desktop geprüft am {{.Daten.WGTunnelGeprueft}} (Version 2.7.1).</p>
 
 <div class="karte">
 <h2>Prüfen, ob es funktioniert</h2>

@@ -884,12 +884,15 @@ const anleitungGeprueft = "03.12.2026"
 // Prüfdatum der Angaben zu Mullvad VPN und IVPN (SPEC.md 12.5).
 const anbieterGeprueft = "07.12.2026"
 
+// wgtunnelGeprueft ist das Prüfdatum der Angaben zu WG Tunnel (Android und Desktop).
+const wgtunnelGeprueft = "09.12.2026"
+
 func (s *Server) vpnAnleitungen(w http.ResponseWriter, r *http.Request) {
 	ss, ok := s.vpnVoll(w, r)
 	if !ok {
 		return
 	}
-	s.render(w, http.StatusOK, "vpn_anleitungen", "Anleitungen", ss, "", struct{ Geprueft, AnbieterGeprueft, Domain string }{anleitungGeprueft, anbieterGeprueft, s.cfg.Domain})
+	s.render(w, http.StatusOK, "vpn_anleitungen", "Anleitungen", ss, "", struct{ Geprueft, AnbieterGeprueft, WGTunnelGeprueft, Domain string }{anleitungGeprueft, anbieterGeprueft, wgtunnelGeprueft, s.cfg.Domain})
 }
 
 func (s *Server) skript(name string) http.HandlerFunc {

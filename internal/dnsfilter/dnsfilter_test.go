@@ -831,3 +831,42 @@ func TestDateiErsetzen(t *testing.T) {
 		t.Fatalf("temporäre Dateien übrig: %v", rest)
 	}
 }
+
+// Eine Instanz aus der Zeit vor v1.4 (ohne „standardstand“) erhält L8 genau
+// einmal und aktiv; entfernt der Betreiber L8, kommt sie nicht wieder (SPEC.md 13.1).
+func TestStandardlisteNachtragen(t *testing.T) {
+	pfad := filepath.Join(t.TempDir(), "dns.db")
+	sp, err := OeffneSpeicher(pfad, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	// Zustand einer v1.3-Instanz nachbilden.
+	if _, err := sp.DB.Exec(`DELETE FROM filter_source WHERE id = 'L8'; DELETE FROM setting WHERE key = 'standardstand'`); err != nil {
+		t.Fatal(err)
+	}
+	sp.DB.Close()
+	sp, err = OeffneSpeicher(pfad, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var aktiv, pos int
+	if err := sp.DB.QueryRow(`SELECT aktiv, pos FROM filter_source WHERE id = 'L8'`).Scan(&aktiv, &pos); err != nil || aktiv != 1 || pos != 7 {
+		t.Fatalf("L8 nicht nachgetragen: aktiv=%d pos=%d err=%v", aktiv, pos, err)
+	}
+	if v := sp.Einstellung(ctx, "standardstand"); v != "8" {
+		t.Fatalf("standardstand = %q", v)
+	}
+	sp.DB.Exec(`DELETE FROM filter_source WHERE id = 'L8'`)
+	sp.DB.Close()
+	sp, err = OeffneSpeicher(pfad, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sp.DB.Close()
+	var n int
+	sp.DB.QueryRow(`SELECT count(*) FROM filter_source WHERE id = 'L8'`).Scan(&n)
+	if n != 0 {
+		t.Fatal("entfernte L8 wurde erneut nachgetragen")
+	}
+}

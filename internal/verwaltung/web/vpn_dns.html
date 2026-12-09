@@ -3,7 +3,7 @@
 {{if .Notanker}}<p class="meldung warnung"><strong>Notanker aktiv:</strong> Rang 1 und 2 sind nicht erreichbar; Anfragen beantwortet gerade der Resolver auf Rang 3. Sobald ein früherer Rang wieder antwortet, geht der Verkehr zu ihm zurück.</p>{{end}}
 <div class="karte">
 {{if .FilterAktiv}}<p><span class="zustand gut">Sperrlisten aktiv</span>: {{.Regeln}} wirksame Einträge, Filterset seit {{.Seit}}.</p>
-<p class="leise">Mit den Standardlisten sperrt der Filter Werbung, Tracker, Schadseiten, Torrent-Tracker und <strong>Erwachseneninhalte</strong>, für alle Geräte gleich. Gesperrte Namen beantwortet er mit „Name existiert nicht“ (NXDOMAIN).</p>
+<p class="leise">Mit den Standardlisten sperrt der Filter Werbung, Tracker, Schadseiten, Torrent-Tracker, Piraterie-Seiten und <strong>Erwachseneninhalte</strong>, für alle Geräte gleich. Gesperrte Namen beantwortet er mit „Name existiert nicht“ (NXDOMAIN).</p>
 <p class="leise">Nächste Aktualisierung {{.Naechste}}{{if .Laeuft}}; gerade läuft eine Aktualisierung{{end}}.{{if .Pausiert}} <span class="zustand warn">Wegen Speichermangels pausiert; das bisherige Filterset bleibt aktiv.</span>{{end}}</p>
 {{else}}<p><span class="zustand warn">Sperrlisten abgewählt.</span> Der Filter leitet DNS verschlüsselt weiter, sperrt aber nichts. Die Wahl ändert der Adminbereich.</p>{{end}}
 <p class="leise klein">Kein Filter ist lückenlos: Verschlüsseltes DNS einer App oder eines Browsers (DoH, DoT) und direkte IP-Verbindungen umgehen ihn. Unverschlüsseltes DNS im Tunnel geht immer an diesen Filter, auch wenn ein Gerät einen anderen Server einträgt.</p>

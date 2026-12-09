@@ -32,7 +32,14 @@ var Standardquellen = []Quelle{
 		Lizenz: "Unlicense (Repository; Dateikopf nennt MIT)", Standard: true, Aktiv: true},
 	{ID: "L7", URL: "https://blocklistproject.github.io/Lists/torrent.txt", Titel: "Block List Project: Torrent",
 		Lizenz: "Unlicense (Repository; Dateikopf nennt MIT)", Standard: true, Aktiv: true},
+	{ID: "L8", URL: "https://blocklistproject.github.io/Lists/piracy.txt", Titel: "Block List Project: Piracy",
+		Lizenz: "Unlicense (Repository; Dateikopf nennt MIT)", Standard: true, Aktiv: true},
 }
+
+// StandardVorV14 ist die Zahl der Standardlisten bis v1.3 (L1–L7). Bestehende
+// Instanzen erhalten später hinzugekommene Standardlisten einmalig
+// (Speicher.standardNachtragen); entfernt der Betreiber sie danach, bleibt das so.
+const StandardVorV14 = 7
 
 // MaxQuellen begrenzt die Zahl der Listen.
 const MaxQuellen = 16

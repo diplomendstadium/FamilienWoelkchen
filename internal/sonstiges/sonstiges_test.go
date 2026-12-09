@@ -15,12 +15,12 @@ import (
 // Namen, Symbole und Installation als App (SPEC.md 10.1). Jede Änderung an
 // ihnen ist eine bewusste Entscheidung und muss diese Prüfsummen mit anpassen.
 var pruefsummen = map[string]string{
-	"AudioTeppich.html":   "497cad43b40ad1738fbd245b85cb7635931e89571bcf239c2ca8548f70eb0a35",
-	"einhornball.html":    "a944b7dbc19e03371ee71c26afea47b608d9e2b602aeafc8fcc60dcb8f2bb17f",
-	"einmaleins.html":     "7369b3221862ff61907b8c3829ac41433d790f9c54a256c0068b6cc2384276a5",
-	"erdkundig.html":      "95f7afc22fd632ce8c03efbf50078f616f0f5d12691d4b68602b37014a9b848c",
+	"AudioTeppich.html":   "beea62f33c9443bea8cac4806d402fc7dbbce0f3deeac7e293c2390bff0cf031",
+	"einhornball.html":    "b931e0a95c52be772a081335c2cffb045ce8a020d9ec469f090d77c8e366255e",
+	"einmaleins.html":     "b6da49c8e1b6dd8a392f7f2804b78fcd6075ea95df298c842d65ea6006e21ed3",
+	"erdkundig.html":      "fb5cc787a5230e2fff082f6ff9896a289bf4aeea5049ef290736a3a38bead521",
 	"proxy.php":           "25ce67e43212eb9b3d5ad6587047979e508601c1f668b3b8150e6aa79b8fed19",
-	"Zaehlerstaende.html": "a62cef0edbc2d83a91ee0b4a93cba4d6fdc3a0f68e3dc89bb28a220284289a8e",
+	"Zaehlerstaende.html": "33c968fbc73dddbc311ff3b0abdabac5ef6190e553f2bf75c9e0b19fc83c5c7e",
 }
 
 func TestDateienUnveraendert(t *testing.T) {
@@ -132,7 +132,7 @@ func TestWerkzeugeAlsApp(t *testing.T) {
 			`<link rel="manifest" href="` + w.Manifestdatei() + `">`,
 			`<link rel="apple-touch-icon" href="symbole/` + w.Kennung + `-180.png">`,
 			`<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,`,
-			`<a id="fw-zurueck" class="fw-zurueck" href="/sonstiges/" hidden>← Sonstiges</a>`,
+			`<a id="fw-zurueck" class="fw-zurueck" href="/sonstiges/" hidden>← FamilienWölkchen</a>`,
 			`navigator.serviceWorker.register(u, {scope: location.pathname})`,
 			`if (p !== 'https:' && p !== 'http:') return;`,
 		} {

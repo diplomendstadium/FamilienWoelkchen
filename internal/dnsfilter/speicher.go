@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"net/netip"
 	"sort"
+	"strconv"
 	"sync"
 	"time"
 
@@ -164,7 +166,7 @@ func OeffneSpeicher(pfad string, filterInitial bool) (*Speicher, error) {
 func (s *Speicher) grundstand(filterInitial bool) error {
 	ctx := context.Background()
 	if s.Einstellung(ctx, "initialisiert") == "1" {
-		return nil
+		return s.standardNachtragen(ctx)
 	}
 	tx, err := s.DB.Begin()
 	if err != nil {
@@ -190,10 +192,57 @@ func (s *Speicher) grundstand(filterInitial bool) error {
 	if filterInitial {
 		an = "1"
 	}
-	for k, v := range map[string]string{"filter_aktiv": an, "initialisiert": "1"} {
+	for k, v := range map[string]string{"filter_aktiv": an, "initialisiert": "1", "standardstand": strconv.Itoa(len(Standardquellen))} {
 		if _, err := tx.Exec(`INSERT INTO setting (key, value) VALUES (?, ?)`, k, v); err != nil {
 			return err
 		}
+	}
+	return tx.Commit()
+}
+
+// standardNachtragen ergänzt Standardlisten, die nach der Einrichtung der
+// Instanz hinzugekommen sind, genau einmal und aktiv (SPEC.md 13.1). Der Wert
+// „standardstand“ merkt sich, wie viele Standardlisten die Instanz kennt; ohne
+// ihn stammt sie aus der Zeit vor v1.4 und kennt L1–L7. Eine bereits
+// vorhandene ID bleibt unverändert; entfernt der Betreiber eine nachgetragene
+// Liste, kommt sie nicht wieder.
+func (s *Speicher) standardNachtragen(ctx context.Context) error {
+	stand := StandardVorV14
+	if v := s.Einstellung(ctx, "standardstand"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 {
+			return fmt.Errorf("standardstand %q ungültig", v)
+		}
+		stand = n
+	}
+	if stand >= len(Standardquellen) {
+		return nil
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var pos int
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(pos), -1) + 1 FROM filter_source`).Scan(&pos); err != nil {
+		return err
+	}
+	for _, q := range Standardquellen[stand:] {
+		res, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO filter_source (id, pos, url, titel, lizenz, standard, aktiv) VALUES (?, ?, ?, ?, ?, 1, 1)`,
+			q.ID, pos, q.URL, q.Titel, q.Lizenz)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 1 {
+			pos++
+			if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO filter_state (id) VALUES (?)`, q.ID); err != nil {
+				return err
+			}
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO setting (key, value) VALUES ('standardstand', ?)
+		ON CONFLICT (key) DO UPDATE SET value = excluded.value`, strconv.Itoa(len(Standardquellen))); err != nil {
+		return err
 	}
 	return tx.Commit()
 }

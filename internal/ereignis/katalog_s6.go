@@ -6,7 +6,7 @@ package ereignis
 // und zusammengefasst alle eigenen Listen (keine frei gewählten Texte).
 var DNSListen = map[string]string{
 	"L1": "Liste L1", "L2": "Liste L2", "L3": "Liste L3", "L4": "Liste L4",
-	"L5": "Liste L5", "L6": "Liste L6", "L7": "Liste L7", "eigene": "eine eigene Liste",
+	"L5": "Liste L5", "L6": "Liste L6", "L7": "Liste L7", "L8": "Liste L8", "eigene": "eine eigene Liste",
 }
 
 var katalogS6 = map[string]Def{
