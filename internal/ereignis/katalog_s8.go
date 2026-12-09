@@ -18,7 +18,7 @@ var katalogS8 = map[string]Def{
 	"MAIL_VERSANDGRENZE": {
 		Schwere: Warnung, Komponenten: []string{"mail"}, Art: "grenzen",
 		Titel:      "Versandgrenze eines Postfachs erreicht",
-		Erklaerung: "Ein Postfach hat heute so viele Mails gesendet, wie seine Versandgrenze erlaubt. Weitere Mails nimmt der Server erst morgen an; das Mailprogramm meldet einen vorübergehenden Fehler.",
+		Erklaerung: "Ein Postfach hat heute so viele Mails gesendet, wie eine seiner Versandgrenzen erlaubt: nach außen die eingestellte Grenze, innerhalb des Servers dreimal so viele. Weitere Mails dieser Art nimmt der Server erst morgen an; das Mailprogramm meldet einen vorübergehenden Fehler.",
 		Abhilfe:    "Wenn das erwartet war, in der Mailoberfläche die Versandgrenze des Postfachs erhöhen. Wenn nicht, die Zugangsdaten des Postfachs neu erzeugen: Vielleicht sendet jemand anderes damit.",
 	},
 	"MAIL_KONTINGENT": {

@@ -155,7 +155,7 @@ func (s *Server) mailTestblock(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, a := range t.Adressen {
 		z := testadresseZeile{Anzeige: a.Anzeige, Ein: zahlText(a.Angenommen), Aus: zahlText(a.Versendet), Postfach: a.PostfachID != 0,
-			Belegt: "–", Heute: zahlText(a.VersandHeute)}
+			Belegt: "–", Heute: zahlText(a.VersandHeute) + " / " + zahlText(a.VersandHeuteIntern)}
 		if a.BelegungBekannt {
 			z.Belegt = mbText(a.Belegt) + " (" + zahlText(a.Mails) + " Mails)"
 		}

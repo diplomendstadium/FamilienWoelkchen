@@ -144,19 +144,32 @@ func (s *Store) Bereinigen(ctx context.Context) error {
 	return err
 }
 
-// VersandHeute liefert die heute angenommenen Nachrichten eines Postfachs.
-func (s *Store) VersandHeute(ctx context.Context, id int64) int64 {
-	var n int64
-	s.DB.QueryRowContext(ctx, `SELECT n FROM versand WHERE mailbox_id = ? AND tag = ?`, id, Tag(s.Now())).Scan(&n)
-	return n
+// VersandHeute liefert die heute angenommenen Nachrichten eines Postfachs:
+// mit mindestens einem Empfänger außerhalb des Servers (extern) und nur an
+// Adressen dieses Servers (intern).
+func (s *Store) VersandHeute(ctx context.Context, id int64) (extern, intern int64) {
+	s.DB.QueryRowContext(ctx, `SELECT n, intern FROM versand WHERE mailbox_id = ? AND tag = ?`, id, Tag(s.Now())).Scan(&extern, &intern)
+	return extern, intern
 }
 
-// VersandZaehlen zählt eine angenommene Nachricht (unabhängig von der
-// Empfängerzahl, SPEC.md 15.3).
-func (s *Store) VersandZaehlen(ctx context.Context, id int64) error {
-	_, err := s.DB.ExecContext(ctx, `INSERT INTO versand (mailbox_id, tag, n) VALUES (?, ?, 1)
-		ON CONFLICT (mailbox_id, tag) DO UPDATE SET n = n + 1`, id, Tag(s.Now()))
+// VersandZaehlen zählt eine angenommene Nachricht genau einmal, unabhängig
+// von der Empfängerzahl: intern nur, wenn alle Empfänger Adressen dieses
+// Servers sind, sonst extern (SPEC.md 15.3).
+func (s *Store) VersandZaehlen(ctx context.Context, id int64, intern bool) error {
+	spalte := "n"
+	if intern {
+		spalte = "intern"
+	}
+	_, err := s.DB.ExecContext(ctx, `INSERT INTO versand (mailbox_id, tag, n, intern) VALUES (?, ?, ?, ?)
+		ON CONFLICT (mailbox_id, tag) DO UPDATE SET `+spalte+` = `+spalte+` + 1`, id, Tag(s.Now()), b2i(!intern), b2i(intern))
 	return err
+}
+
+func b2i(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 // NeueAliaseHeute zählt die heute über Catchall und Versand entstandenen

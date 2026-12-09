@@ -79,7 +79,7 @@ type mailPostfachZeile struct {
 }
 
 func postfachZeile(p mail.PostfachAnsicht) mailPostfachZeile {
-	z := mailPostfachZeile{ID: p.ID, Anzeige: p.Anzeige, Kontingent: mbText(p.Kontingent), Grenze: zahlText(p.Versandgrenze) + " je Tag",
+	z := mailPostfachZeile{ID: p.ID, Anzeige: p.Anzeige, Kontingent: mbText(p.Kontingent), Grenze: zahlText(p.Versandgrenze) + " je Tag nach außen, " + zahlText(mail.InternFaktor*p.Versandgrenze) + " im Server",
 		OhneZugang: !p.HatZugang, Belegt: "unbekannt"}
 	z.Art = "Alias-Postfach"
 	if p.Art == "sammel" {

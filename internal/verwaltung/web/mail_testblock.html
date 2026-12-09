@@ -4,7 +4,7 @@
 <ul>
 <li>Domain {{.B.Domain}}, {{.B.Anzahl}} Adressen, angelegt am {{.B.Erstellt}}</li>
 <li>Gültig bis einschließlich {{.B.Ablauf}}; ab 00:00 Uhr danach sind Anmeldung und Versand gesperrt und die Postfächer werden gelöscht.</li>
-{{if not .B.Abgelaufen}}<li>Belegt {{.B.Belegt}} von {{.B.Kontingent}} ({{.B.KontingentJe}} je Adresse), Versandgrenze {{.B.Grenze}}</li>
+{{if not .B.Abgelaufen}}<li>Belegt {{.B.Belegt}} von {{.B.Kontingent}} ({{.B.KontingentJe}} je Adresse), Versandgrenze {{.B.Grenze}} nach außen, dreimal so viele an Adressen dieses Servers</li>
 <li>{{.B.Ein}} Mails angenommen, {{.B.Aus}} versendet</li>
 {{else}}<li>Postfächer, Mails, Zugangsdaten und Zähler sind gelöscht. {{.B.Aliase}} Adressen bleiben als gesperrte Aliase: Mails an sie werden verworfen und landen nicht im Sammelpostfach.</li>{{end}}
 </ul>
@@ -12,7 +12,7 @@
 
 <h2>Adressen</h2>
 <table>
-<thead><tr><th scope="col">Adresse</th><th scope="col">Belegung</th><th scope="col">Angenommen / versendet</th><th scope="col">Heute gesendet</th></tr></thead>
+<thead><tr><th scope="col">Adresse</th><th scope="col">Belegung</th><th scope="col">Angenommen / versendet</th><th scope="col">Heute gesendet<br><span class="leise klein">nach außen / im Server</span></th></tr></thead>
 <tbody>{{range .Adressen}}<tr>
 <td><code class="umbruch">{{.Anzeige}}</code>{{if not .Postfach}}<br><span class="zustand schlecht">gesperrt</span>{{end}}</td>
 <td>{{.Belegt}}</td>

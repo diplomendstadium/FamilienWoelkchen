@@ -362,6 +362,8 @@ type TestadresseAnsicht struct {
 	Angenommen      int64  `json:"angenommen"`
 	Versendet       int64  `json:"versendet"`
 	VersandHeute    int64  `json:"versand_heute"`
+	// VersandHeuteIntern: heute nur an Adressen dieses Servers (SPEC.md 15.3).
+	VersandHeuteIntern int64 `json:"versand_heute_intern"`
 }
 
 // TestblockSeite ist die Detailseite eines Blocks.
@@ -461,7 +463,7 @@ func (d *Dienst) testblockSeite(ctx context.Context, id int64) (TestblockSeite, 
 			Angenommen: a.Angenommen, Versendet: a.Versendet}
 		if i, ok := nachID[a.PostfachID]; ok && a.PostfachID != 0 {
 			x.Belegt, x.Mails, x.BelegungBekannt = as[i].Belegt, as[i].Mails, as[i].BelegungBekannt
-			x.VersandHeute = d.S.VersandHeute(ctx, a.PostfachID)
+			x.VersandHeute, x.VersandHeuteIntern = d.S.VersandHeute(ctx, a.PostfachID)
 		}
 		s.Adressen = append(s.Adressen, x)
 	}

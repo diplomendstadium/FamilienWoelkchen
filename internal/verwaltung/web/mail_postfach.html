@@ -1,6 +1,6 @@
 {{define "inhalt"}}{{with .Daten}}<h1>{{.P.Anzeige}}</h1>
 <div class="karte">
-<p>{{.Z.Art}}. Belegung {{.Z.Belegt}} von {{.Z.Kontingent}}{{if .Z.Warnung}} – <span class="zustand warn">zu {{.Z.Quote}} % belegt</span>{{end}}. Versandgrenze {{.Z.Grenze}}, heute versendet: {{.P.VersandHeute}}.</p>
+<p>{{.Z.Art}}. Belegung {{.Z.Belegt}} von {{.Z.Kontingent}}{{if .Z.Warnung}} – <span class="zustand warn">zu {{.Z.Quote}} % belegt</span>{{end}}. Versandgrenze {{.Z.Grenze}}. Heute gesendet: {{.P.VersandHeute}} nach außen, {{.P.VersandHeuteIntern}} nur an Adressen dieses Servers.</p>
 {{if .Z.Warnung}}<p class="meldung warnung">Ist das Kontingent voll, lehnt der Server neue Mails für dieses Postfach vorübergehend ab. Alte Mails löschen oder das Kontingent erhöhen.</p>{{end}}
 </div>
 
@@ -38,8 +38,8 @@
 <form method="post" class="karte">
 <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="einstellen">
 <p><label>Kontingent in MB<br><input name="kontingent" value="{{.KontingentMB}}" inputmode="numeric" size="8" required></label></p>
-<p><label>Mails je Tag höchstens<br><input name="grenze" value="{{.P.Versandgrenze}}" inputmode="numeric" size="5" required></label></p>
-<p class="leise klein">Die Summe aller Kontingente muss mit Reserve auf die Platte passen; sonst lehnt der Server die Änderung mit Erklärung ab. Der Kalendertag gilt in deutscher Zeit.</p>
+<p><label>Mails nach außen je Tag höchstens<br><input name="grenze" value="{{.P.Versandgrenze}}" inputmode="numeric" size="5" required></label></p>
+<p class="leise klein">Die Grenze gilt für Mails mit mindestens einem Empfänger außerhalb dieses Servers. Mails nur an Adressen dieses Servers, auch an seine anderen Domains, haben eine eigene Grenze: immer dreimal so viele. Jede Mail zählt einmal, egal an wie viele Empfänger. Die Summe aller Kontingente muss mit Reserve auf die Platte passen; sonst lehnt der Server die Änderung mit Erklärung ab. Der Kalendertag gilt in deutscher Zeit.</p>
 <p><button type="submit">Speichern</button></p>
 </form>
 

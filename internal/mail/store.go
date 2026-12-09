@@ -101,13 +101,20 @@ var migrationen = []string{
 	);
 	ALTER TABLE alias ADD COLUMN block_id INTEGER REFERENCES testblock(id) ON DELETE SET NULL;
 	CREATE INDEX alias_block ON alias(block_id) WHERE block_id IS NOT NULL;`,
+	// P6: getrennte Versandzähler (SPEC.md 15.3). n zählt Nachrichten mit
+	// mindestens einem Empfänger außerhalb des Servers, intern solche nur an
+	// Adressen dieses Servers.
+	`ALTER TABLE versand ADD COLUMN intern INTEGER NOT NULL DEFAULT 0;`,
 }
 
 // Standardwerte (SPEC.md 15.2).
 const (
 	StandardKontingent    = 1_000_000_000 // 1 GB
 	StandardVersandgrenze = 50
-	MaxAliaseJeDomain     = 1000
+	// InternFaktor: Die Grenze für Nachrichten nur an Adressen dieses Servers
+	// ist immer dieses Vielfache der eingestellten Versandgrenze (SPEC.md 15.3).
+	InternFaktor      = 3
+	MaxAliaseJeDomain = 1000
 	// SammelLokalteil ist der Anmeldename des Sammelpostfachs unter
 	// mail.HAUPTDOMAIN.
 	SammelLokalteil = "sammelpostfach"

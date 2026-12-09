@@ -19,7 +19,8 @@ import (
 
 // Milter für Submission (SPEC.md 15.3): Absenderregeln, Absenderkorrektur
 // für das Sammelpostfach, Entfernen von Sender- und fremden DKIM-Kopfzeilen,
-// DKIM-Signatur nach der Korrektur, Versandgrenze und Sperre nach außen bis
+// DKIM-Signatur nach der Korrektur, Versandgrenzen nach außen und innerhalb
+// des Servers und Sperre nach außen bis
 // zum Port-25-Nachweis. Die Regel ist fest; es gibt keine allgemeine
 // Umschreibung.
 
@@ -77,6 +78,8 @@ var (
 	ausEigenesPostfach = antwort(553, "5.7.1 Diese Adresse hat ein eigenes Postfach; bitte von dort senden")
 	ausFromPasstNicht  = antwort(550, "5.7.1 Absender (MAIL FROM) und From muessen dieselbe einzelne Adresse sein")
 	ausGrenze          = antwort(451, "4.7.1 Versandgrenze fuer heute erreicht; morgen erneut versuchen")
+	ausGrenzeAussen    = antwort(451, "4.7.1 Versandgrenze nach aussen fuer heute erreicht; an Adressen dieses Servers geht es weiter, sonst morgen erneut versuchen")
+	ausGrenzeIntern    = antwort(451, "4.7.1 Versandgrenze innerhalb des Servers fuer heute erreicht; morgen erneut versuchen")
 	ausAliasGrenze     = antwort(451, "4.7.1 Heute entstehen fuer diese Domain keine neuen Aliase mehr; morgen erneut versuchen")
 	ausPort25          = antwort(451, "4.7.1 Versand nach aussen erst nach dem Port-25-Nachweis")
 	ausVoruebergehend  = antwort(451, "4.3.0 Voruebergehender Fehler; spaeter erneut versuchen")
@@ -102,6 +105,7 @@ type MilterAus struct {
 	postf    PostfachSicht
 	absender string // normalisierte Adresse aus MAIL FROM
 	neuAlias bool   // Alias entsteht beim Versand
+	extern   bool   // mindestens ein angenommener Empfänger außerhalb des Servers
 	koepfe   []kopf
 	ziel     string // Absender nach der Korrektur
 	neuFrom  string // neuer Wert der From-Kopfzeile bei Korrektur
@@ -215,7 +219,9 @@ func (m *MilterAus) MailFrom(from string, mod *milter.Modifier) (milter.Response
 			return ausAliasGrenze, nil
 		}
 	}
-	if m.u.S.VersandHeute(ctx, p.ID) >= p.Grenze {
+	// Beide Grenzen erreicht: schon hier ablehnen. Sonst entscheiden die
+	// Empfänger, welche Grenze gilt (RcptTo, Body).
+	if ext, int := m.u.S.VersandHeute(ctx, p.ID); ext >= p.Grenze && int >= InternFaktor*p.Grenze {
 		m.u.melden("MAIL_VERSANDGRENZE")
 		return ausGrenze, nil
 	}
@@ -230,9 +236,20 @@ func (m *MilterAus) RcptTo(rcpt string, _ *milter.Modifier) (milter.Response, er
 	}
 	_, d, _ := strings.Cut(a, "@")
 	_, eigen := m.v.Domains[d]
-	if !eigen && d != m.v.Intern && !m.v.Port25 {
+	if eigen || d == m.v.Intern {
+		return milter.RespContinue, nil
+	}
+	if !m.v.Port25 {
 		return ausPort25, nil
 	}
+	// Empfänger außerhalb des Servers: Grenze nach außen (SPEC.md 15.3).
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if ext, _ := m.u.S.VersandHeute(ctx, m.postf.ID); ext >= m.postf.Grenze {
+		m.u.melden("MAIL_VERSANDGRENZE")
+		return ausGrenzeAussen, nil
+	}
+	m.extern = true
 	return milter.RespContinue, nil
 }
 
@@ -403,6 +420,12 @@ func (m *MilterAus) Body(mod *milter.Modifier) (milter.Response, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	// Nachricht nur an Adressen dieses Servers: Grenze innerhalb des Servers,
+	// immer InternFaktor-mal die Versandgrenze (SPEC.md 15.3).
+	if _, int := m.u.S.VersandHeute(ctx, m.postf.ID); !m.extern && int >= InternFaktor*m.postf.Grenze {
+		m.u.melden("MAIL_VERSANDGRENZE")
+		return ausGrenzeIntern, nil
+	}
 	if m.neuAlias {
 		l, d, _ := strings.Cut(m.absender, "@")
 		if err := m.u.S.AliasAutomatisch(ctx, d, l, "versand"); err != nil {
@@ -445,7 +468,7 @@ func (m *MilterAus) Body(mod *milter.Modifier) (milter.Response, error) {
 	if err := mod.InsertHeader(0, name, strings.TrimPrefix(wert, " ")); err != nil {
 		return nil, err
 	}
-	if err := m.u.S.VersandZaehlen(ctx, m.postf.ID); err != nil {
+	if err := m.u.S.VersandZaehlen(ctx, m.postf.ID, !m.extern); err != nil {
 		m.u.logf("Versandzähler: %v", err)
 	}
 	return milter.RespAccept, nil

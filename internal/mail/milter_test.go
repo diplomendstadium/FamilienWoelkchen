@@ -297,8 +297,44 @@ func TestMilterAus(t *testing.T) {
 	// Versandgrenze: anna hat 2 je Tag; eine ist schon gezählt.
 	senden(t, m.sitzung(m.u.NeuerMilterAus, aktionen), "192.0.2.10", testMail{login: "anna@example.org", from: "anna@example.org", rcpt: []string{"x@extern.test"}, koepfe: standardKoepfe("anna@example.org"), body: testText})
 	e = senden(t, m.sitzung(m.u.NeuerMilterAus, aktionen), "192.0.2.10", testMail{login: "anna@example.org", from: "anna@example.org", rcpt: []string{"x@extern.test"}, koepfe: standardKoepfe("anna@example.org"), body: testText})
-	if e.stufe != "mail" || e.code() != 451 {
-		t.Errorf("Versandgrenze: %s %d", e.stufe, e.code())
+	if e.stufe != "rcpt" || e.code() != 451 {
+		t.Errorf("Versandgrenze nach außen: %s %d", e.stufe, e.code())
+	}
+	if ext, int := m.s.VersandHeute(ctx, annaID(t, m)); ext != 2 || int != 0 {
+		t.Errorf("Zähler nach außen: %d/%d", ext, int)
+	}
+	// Innerhalb des Servers gilt dreimal die Grenze (6), auch an eine andere
+	// eigene Domain; jede Nachricht zählt einmal, egal wie viele Empfänger.
+	intern := func() ergebnis {
+		return senden(t, m.sitzung(m.u.NeuerMilterAus, aktionen), "192.0.2.10", testMail{login: "anna@example.org", from: "anna@example.org",
+			rcpt: []string{"bert@example.org", "info@example.org"}, koepfe: standardKoepfe("anna@example.org"), body: testText})
+	}
+	for i := 0; i < 6; i++ {
+		if e = intern(); e.stufe != "ende" || e.code() != 0 {
+			t.Fatalf("interne Mail %d: %s %d", i+1, e.stufe, e.code())
+		}
+	}
+	if ext, int := m.s.VersandHeute(ctx, annaID(t, m)); ext != 2 || int != 6 {
+		t.Errorf("Zähler im Server: %d/%d", ext, int)
+	}
+	// Beide Grenzen erreicht: Ablehnung schon bei MAIL FROM.
+	if e = intern(); e.stufe != "mail" || e.code() != 451 {
+		t.Errorf("beide Grenzen: %s %d", e.stufe, e.code())
+	}
+	// Nur die interne Grenze erreicht: eine Nachricht nur an Adressen des
+	// Servers wird am Ende abgelehnt, eine mit externem Empfänger zählt
+	// nach außen.
+	m.s.DB.Exec(`UPDATE versand SET n = 0`)
+	if e = intern(); e.stufe != "ende" || e.code() != 451 {
+		t.Errorf("Grenze im Server: %s %d", e.stufe, e.code())
+	}
+	e = senden(t, m.sitzung(m.u.NeuerMilterAus, aktionen), "192.0.2.10", testMail{login: "anna@example.org", from: "anna@example.org",
+		rcpt: []string{"bert@example.org", "x@extern.test"}, koepfe: standardKoepfe("anna@example.org"), body: testText})
+	if e.stufe != "ende" || e.code() != 0 {
+		t.Errorf("gemischte Mail: %s %d", e.stufe, e.code())
+	}
+	if ext, int := m.s.VersandHeute(ctx, annaID(t, m)); ext != 1 || int != 6 {
+		t.Errorf("gemischte Mail zählt nach außen: %d/%d", ext, int)
 	}
 
 	// Ohne Port-25-Nachweis nur an eigene Domains.
@@ -426,4 +462,13 @@ func TestZEN(t *testing.T) {
 	if zenErgebnis(ctx, nil, net.ParseIP("127.0.0.1")) != "ok" {
 		t.Error("Loopback abgefragt")
 	}
+}
+
+func annaID(t *testing.T, m *milterTest) int64 {
+	t.Helper()
+	p, ok := m.sicht.Postfaecher["anna@example.org"]
+	if !ok {
+		t.Fatal("anna fehlt")
+	}
+	return p.ID
 }

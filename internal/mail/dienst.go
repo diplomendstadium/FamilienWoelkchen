@@ -377,19 +377,22 @@ func aliasAnsicht(a Alias) AliasAnsicht {
 
 // PostfachAnsicht ist ein Postfach für die Oberfläche (ohne Prüfwert).
 type PostfachAnsicht struct {
-	ID               int64  `json:"id"`
-	Art              string `json:"art"`
-	Login            string `json:"login"`
-	Anzeige          string `json:"anzeige"`
-	HatZugang        bool   `json:"hat_zugang"`
-	Kontingent       int64  `json:"kontingent"`
-	Versandgrenze    int64  `json:"versandgrenze"`
-	VersandHeute     int64  `json:"versand_heute"`
-	StandardAbsender int64  `json:"standard_absender"`
-	AliasID          int64  `json:"alias_id"`
-	Angelegt         int64  `json:"angelegt"`
-	Belegt           int64  `json:"belegt"`
-	Mails            int64  `json:"mails"`
+	ID            int64  `json:"id"`
+	Art           string `json:"art"`
+	Login         string `json:"login"`
+	Anzeige       string `json:"anzeige"`
+	HatZugang     bool   `json:"hat_zugang"`
+	Kontingent    int64  `json:"kontingent"`
+	Versandgrenze int64  `json:"versandgrenze"`
+	VersandHeute  int64  `json:"versand_heute"`
+	// VersandHeuteIntern zählt die Nachrichten nur an Adressen dieses Servers;
+	// ihre Grenze ist InternFaktor-mal Versandgrenze.
+	VersandHeuteIntern int64 `json:"versand_heute_intern"`
+	StandardAbsender   int64 `json:"standard_absender"`
+	AliasID            int64 `json:"alias_id"`
+	Angelegt           int64 `json:"angelegt"`
+	Belegt             int64 `json:"belegt"`
+	Mails              int64 `json:"mails"`
 	// BelegungBekannt: Messung über den Broker gelungen.
 	BelegungBekannt bool `json:"belegung_bekannt"`
 }
@@ -407,6 +410,9 @@ func postfachAnsicht(p Postfach) PostfachAnsicht {
 // belegung misst die Postfächer über den Broker; ein Ausfall lässt die
 // Werte unbekannt.
 func (d *Dienst) belegung(ctx context.Context, ps []PostfachAnsicht) {
+	for i := range ps {
+		ps[i].VersandHeute, ps[i].VersandHeuteIntern = d.S.VersandHeute(ctx, ps[i].ID)
+	}
 	ids := make([]int64, len(ps))
 	for i, p := range ps {
 		ids[i] = p.ID
