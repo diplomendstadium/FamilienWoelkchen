@@ -1,6 +1,6 @@
 # FamilienWölkchen ☁️
 
-Stand: 7. Dezember 2026, Version v1.3. Lizenz: eigener Code [MIT](LICENSE); das
+Stand: 9. Dezember 2026, Version v1.4. Lizenz: eigener Code [MIT](LICENSE); das
 ausgelieferte Programm steht als Ganzes unter GPL-3.0, weil es den Listenparser AdGuard
 urlfilter (GPL-3.0) enthält (Einzelheiten in [DEPENDENCIES.md](DEPENDENCIES.md)).
 
@@ -29,10 +29,12 @@ FamilienWölkchen bietet:
   einem Tag.
 - **Sicheres Surfen unterwegs** (mit WireGuard): Handy oder Laptop verbinden sich
   über den eigenen Server mit dem Internet. Werbung, bekannte schädliche Seiten,
-  Torrent-Tracker und in der Grundeinstellung auch Seiten mit Erwachseneninhalten
-  werden dabei für alle Geräte gleich herausgefiltert. Auf Wunsch läuft der Verkehr eines Geräts
-  zusätzlich über das Tor-Netz oder über einen kommerziellen VPN-Anbieter wie Mullvad
-  oder IVPN.
+  Torrent-Tracker, Piraterie-Seiten und in der Grundeinstellung auch Seiten mit
+  Erwachseneninhalten werden dabei für alle Geräte gleich herausgefiltert. Auf Wunsch
+  läuft der Verkehr eines Geräts zusätzlich über das Tor-Netz oder über einen
+  kommerziellen VPN-Anbieter wie Mullvad oder IVPN, auch über bis zu zehn
+  Verbindungen, zwischen denen die Geräte wechseln. Die Startseite zeigt mit einem
+  grünen oder roten Punkt, ob das Gerät gerade über das eigene VPN verbunden ist.
 - **Eigene E-Mail** auf dem eigenen Server: Für jeden Onlineshop oder Dienst eine
   eigene Adresse unter den eigenen Domains, die sich bei Werbung einzeln abschalten
   lässt. Alle diese Adressen landen in einem gemeinsamen Sammelpostfach, das man mit
@@ -41,7 +43,8 @@ FamilienWölkchen bietet:
   Mail, geht die Antwort automatisch von der Adresse aus, an die die Mail
   geschickt wurde. Einzelne Adressen können auch ein eigenes Postfach mit eigenem
   Zugang bekommen und sind dann ganz normale Mailadressen. Jedes Postfach hat
-  standardmäßig 1 GB Platz und darf 50 Mails am Tag verschicken; wird es voller als
+  standardmäßig 1 GB Platz und darf 50 Mails am Tag nach außen verschicken, an
+  Adressen auf dem eigenen Server dreimal so viele; wird es voller als
   die Hälfte, schickt der Server eine Warnmail an das Postfach. Mails werden
   nicht an fremde Postfächer weitergeleitet, und es gibt kein Webmail im Browser.
   Für Tests und Vorführungen lassen sich mit einem Klick 1 bis 50 Testadressen mit
@@ -79,21 +82,9 @@ Spam wird schon beim Empfang abgewiesen; was diese Prüfung besteht, landet im
 Posteingang, einen Spamordner gibt es nicht. Ein vollständiger Schutz vor
 Werbung, Tauschbörsen oder Spam ist ebenfalls nicht möglich.
 
-**Stand der Entwicklung:** Alle Bestandteile sind fertig: Dateiablage und Notizen,
-gemeinsame Textseiten, VPN mit Filter, Tor-Modus und Ausgang über einen VPN-Anbieter, E-Mail, die drei
-Verwaltungsbereiche, Selbsttest, Integritätsprüfung, automatische Updates, Schutz vor
-voller Festplatte und verschlüsselte Sicherungen bis zum Vollbackup mit allen Dateien
-und Mails. Jede Version wird in lokalen virtuellen Maschinen geprüft, die einen Server
-samt Domain, Zertifizierungsstelle und Mailgegenstellen nachbilden. Was sich dort nicht
-prüfen lässt, etwa die Zustellung an fremde Mailserver, ist mit v1.0 auf einem echten
-gemieteten Server nachgewiesen. Jede Version ist vom Herausgeber
-signiert und wird direkt nach der Veröffentlichung in einer frischen VM aus den
-veröffentlichten Dateien abgenommen. Die vollständige Beschreibung steht in
-[SPEC.md](SPEC.md).
-
 ## Teil 2: Für Betreiber – Installation und Nutzung
 
-Diese Anleitung gilt für v1.3. Du brauchst:
+Diese Anleitung gilt für v1.4. Du brauchst:
 
 - einen frisch installierten Server mit Debian 13 (amd64), der nur für
   FamilienWölkchen genutzt wird, als vollwertige virtuelle Maschine mit etwa
@@ -124,11 +115,11 @@ mkdir -p /root/familienwoelkchen && cd /root/familienwoelkchen
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.3/familienwoelkchen-install.sh
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.4/familienwoelkchen-install.sh
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.3/familienwoelkchen-install.sh.sig
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.4/familienwoelkchen-install.sh.sig
 ```
 
 Der öffentliche Schlüssel des Herausgebers lautet:
@@ -220,8 +211,13 @@ Server eine andere IP-Adresse, passe auch A-, AAAA- und PTR-Einträge an.
 
 ### Startseite und „Sonstiges“
 
-Unter `DEINE-DOMAIN` steht eine schlichte Startseite mit Links zu allen Bereichen und
-oben rechts zum Quelltext auf GitHub. „Sonstiges“ führt zu kleinen Spielen und
+Unter `DEINE-DOMAIN` steht eine schlichte Startseite mit Links zu allen Bereichen.
+Oben rechts zeigt ein Punkt, ob das Gerät gerade über das eigene VPN verbunden ist:
+grün mit „Eigenes VPN aktiv“, sonst rot mit „Ohne eigenes VPN“; ein Klick darauf
+erklärt es. Geräte im Tor-Modus sehen Rot, weil ihre Verbindungen über das Tor-Netz
+kommen und der Server sie nicht von fremden unterscheiden kann. Unten stehen drei
+Knöpfe nebeneinander: **Impressum**, die installierte Version (etwa „v1.4“) und
+**Quelltext/GitHub**. „Sonstiges“ führt zu kleinen Spielen und
 Werkzeugen, die ganz im Browser laufen: AudioTeppich (ein endloser Klangteppich aus
 Podcast-Gemurmel), EinhornBall (Partyspiel für bis zu zehn Spieler), 1x1-Trainer,
 Erdkundig (Bundesländer, Hauptstädte und Länder) und Zählerstände (Strom, Wasser und
@@ -229,9 +225,9 @@ Gas). Was man dort eingibt, bleibt auf dem eigenen Gerät. Jedes Werkzeug lässt
 im Browser als App installieren („Zum Startbildschirm hinzufügen“) und erscheint dann
 als „FamilienWölkchen · NAME“ mit eigenem Symbol; es funktioniert danach auch ohne
 Netz. Jedes Werkzeug ist eine einzelne HTML-Datei, die man auch herunterladen und
-lokal öffnen kann. Der Link „← Sonstiges“ oben führt zurück.
+lokal öffnen kann. Der Link „← FamilienWölkchen“ oben führt zurück.
 
-Unter allen Links der Startseite und von „Sonstiges“ steht der Knopf **Impressum**.
+Der Knopf **Impressum** steht in der Fußleiste der Startseite und von „Sonstiges“.
 Solange du nichts eingetragen hast, zeigt er einen allgemeinen Text: privates Projekt
 für den Eigenbedarf, keine Verantwortung, Unbeteiligte bitte weitergehen. **Passe
 diesen Text an** (Adminbereich, Feld „Impressum“): Ob und welche Angaben du machen
@@ -293,7 +289,10 @@ die Webseite gibt es dafür bewusst nicht.
 
 ### Nextcloud (Dateien und Notizen)
 
-Nextcloud läuft unter `cloud.DEINE-DOMAIN`. Die Installation zeigt das Startpasswort
+Nextcloud läuft unter `cloud.DEINE-DOMAIN` und trägt Namen, Farben, Neon-Hintergrund
+und Wölkchen-Logo von FamilienWölkchen; jedes Konto kann in den persönlichen
+Einstellungen unter „Design“ trotzdem ein eigenes Aussehen wählen. Die Installation
+zeigt das Startpasswort
 für das Konto **hausmeister** zusammen mit den Verwaltungspasswörtern einmal an. Bei
 der ersten Anmeldung richtest du den zweiten Faktor (TOTP) ein und bekommst
 Wiederherstellungscodes. Das Startpasswort darfst du weiter nutzen; ein Wechsel wird
@@ -551,7 +550,8 @@ install` aus, damit die Geräte ihre Adressen behalten.
 einzeln ein: Name, auf Wunsch ein Ablaufdatum, dann zeigt die Seite einmalig einen
 QR-Code und eine Konfigurationsdatei. Den QR-Code scannt die offizielle
 WireGuard-App; Anleitungen für Android, iPhone/iPad, Windows, macOS und Linux stehen
-unter „Anleitungen“. Ein widerrufenes oder abgelaufenes Gerät verliert sofort jede
+unter „Anleitungen“, dazu freie Alternativen: WG Tunnel für Android ohne
+Google-Dienste (über F-Droid), WG Tunnel Desktop und NetworkManager für Linux. Ein widerrufenes oder abgelaufenes Gerät verliert sofort jede
 Verbindung. Die Sperrlisten des DNS-Filters wählst du im Adminbereich auf der
 Übersicht ab oder wieder an; welche Listen gelten, Ausnahmen für einzelne Adressen
 und die Statistik findest du in der VPN-Verwaltung unter „DNS-Filter“.
@@ -568,15 +568,18 @@ Adminbereich kannst du den Tor-Modus auf der Übersicht für alle Geräte abwäh
 **Über einen VPN-Anbieter.** Hast du ein Konto bei einem kommerziellen VPN-Anbieter
 (etwa Mullvad oder IVPN), kann der Verkehr einzelner Geräte nach dem DNS-Filter über
 diesen Anbieter ins Internet gehen; Webseiten sehen dann die Adresse des Anbieters
-statt der deines Servers. Unter „VPN-Anbieter“ fügst du einmal die
-WireGuard-Konfiguration des Anbieters ein (eine Verbindung für alle Anbieter-Geräte);
-wie du sie bekommst, steht unter „Anleitungen“. Danach stellst du einzelne Geräte auf
+statt der deines Servers. Unter „VPN-Anbieter“ fügst du die WireGuard-Konfiguration
+des Anbieters ein; bis zu zehn solcher Verbindungen sind möglich, etwa zu Servern in
+verschiedenen Ländern. Jedes Anbieter-Gerät nutzt zufällig eine davon und erhält
+alle zwei Stunden eine andere, aber nur, wenn es gerade nichts überträgt; fällt eine
+Verbindung aus, wechseln ihre Geräte sofort auf eine funktionierende. Wie du eine
+Konfiguration bekommst, steht unter „Anleitungen“. Danach stellst du einzelne Geräte auf
 ihrer Seite auf „über VPN-Anbieter“ um; neue Geräte gehen weiter direkt ins
-Internet. Fällt der Anbieter aus, erreicht ein Anbieter-Gerät nichts mehr, statt still
-direkt ins Internet zu gehen; Namen löst der Server für diese Geräte nur über den
-DNS-Server des Anbieters auf. Deinen eigenen Server (Nextcloud, Mail, Verwaltung)
-erreichen Anbieter-Geräte weiter direkt. Ist eine Stunde lang keine Verbindung zum
-Anbieter zustande gekommen, meldet der Server das.
+Internet. Steht keine Verbindung mehr, erreicht ein Anbieter-Gerät nichts, statt
+still direkt ins Internet zu gehen; Namen löst der Server für diese Geräte nur über
+den DNS-Server ihrer Verbindung auf. Deinen eigenen Server (Nextcloud, Mail, Verwaltung)
+erreichen Anbieter-Geräte weiter direkt. Ist mit einer Verbindung eine Stunde lang
+kein Kontakt zustande gekommen, meldet der Server das.
 
 **Fehlersuche.** Der Server speichert keine Protokolle mit Besucherdaten. Zur
 Fehlersuche kannst du als Root die Ausgabe eines Dienstes live mitlesen; gespeichert
