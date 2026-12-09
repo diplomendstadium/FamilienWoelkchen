@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-const docAllowedSigners = `familienwoelkchen-release namespaces="familienwoelkchen-release" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMb7+L4wy/SIivE/Xe8/YkKE6HBsi6XeRP2xCWZ1Eiap`
+const docAllowedSigners = `familienwoelkchen-release namespaces="familienwoelkchen-release" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPGq8HBs2FY0oY1P3J0f3RTCerSrCauABqa1vi09OP6k`
 
 // SPEC.md 5.6: Build und Tests schlagen fehl, wenn Konstante,
 // allowed_signers-Zeile und dokumentierter Fingerprint nicht übereinstimmen.
@@ -86,11 +86,11 @@ func TestParseRejectsOtherTypesAndMalformed(t *testing.T) {
 		"ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQ== x",
 		"ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTY= x",
 		"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29t x",
-		"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMb7+L4wy/SIivE/Xe8/YkKE6HBsi6XeRP2xCWZ1Eia", // gekürzt
-		"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMb7+L4wy/SIivE/Xe8/YkKE6HBsi6XeRP2xCWZ1EiapAAAA",
-		"ssh-ed25519 AAAAC3NzaC1yc2EAAAAIMb7+L4wy/SIivE/Xe8/YkKE6HBsi6XeRP2xCWZ1Eiap", // Typ im Blob falsch
-		`command="x" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMb7+L4wy/SIivE/Xe8/YkKE6HBsi6XeRP2xCWZ1Eiap`,
-		"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMb7+L4wy/SIivE/Xe8/YkKE6HBsi6XeRP2xCWZ1Eiap\x00",
+		"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPGq8HBs2FY0oY1P3J0f3RTCerSrCauABqa1vi09OP6", // gekürzt
+		"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPGq8HBs2FY0oY1P3J0f3RTCerSrCauABqa1vi09OP6kAAAA",
+		"ssh-ed25519 AAAAC3NzaC1yc2EAAAAIPGq8HBs2FY0oY1P3J0f3RTCerSrCauABqa1vi09OP6k", // Typ im Blob falsch
+		`command="x" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPGq8HBs2FY0oY1P3J0f3RTCerSrCauABqa1vi09OP6k`,
+		"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPGq8HBs2FY0oY1P3J0f3RTCerSrCauABqa1vi09OP6k\x00",
 	} {
 		if _, err := ParseAuthorizedKey(line); err == nil {
 			t.Errorf("ParseAuthorizedKey(%q) hätte abgelehnt werden müssen", line)

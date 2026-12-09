@@ -21,10 +21,10 @@ import (
 const (
 	// ReleasePublicKey ist der öffentliche Release-Schlüssel des Herausgebers
 	// (Typ und Schlüsselbytes, ohne Kommentar).
-	ReleasePublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMb7+L4wy/SIivE/Xe8/YkKE6HBsi6XeRP2xCWZ1Eiap"
+	ReleasePublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPGq8HBs2FY0oY1P3J0f3RTCerSrCauABqa1vi09OP6k"
 
 	// ReleaseFingerprint ist der dokumentierte SHA256-Fingerprint von ReleasePublicKey.
-	ReleaseFingerprint = "SHA256:mzHq6epzcWtE9VQ/PkTDnvyLFMMGCJrnWschteKKcRk"
+	ReleaseFingerprint = "SHA256:DK6nxysu5WxUkUOh95H7zuizbvoKmk6ZGF+idXa1Mmo"
 
 	// Principal ist das feste Signierprinzipal.
 	Principal = "familienwoelkchen-release"

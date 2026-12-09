@@ -12,6 +12,16 @@ liefert nur noch diese drei Treffer (vorher 16). Zusätzlich ist der DOCX-Export
 (Entscheidung des Herausgebers am 4. Dezember 2026), damit der in html-to-docx
 eingebündelte Code nicht mehr erreichbar ist.
 
+## Stand v1.4 (9. Dezember 2026)
+
+Mit Etherpad 3.3.24 und neu erzeugtem Lockfile enthält das Bündel 581 Paketversionen.
+html-to-docx steht dort auf 2.0.0 mit image-size 2.3.0; dieser Treffer entfällt. Der
+Lückenabgleich der Laborinstanz v1.4 gegen osv.dev meldete noch genau die beiden
+bekannten Pakete @azure/msal-node 5.3.1 und basic-ftp 5.3.1 (Kennungen und Begründung
+unter „Verbleibende Treffer“). Ihre Abhängigkeitspfade und Versionsgrenzen sind
+unverändert, beide bleiben nicht geladen und werden nicht über eine Hauptversion
+angehoben.
+
 ## Wie die npm-Pakete in die SBOM kommen
 
 1. `release/etherpad.json` legt Etherpad 3.3.24 fest (Tag, Commit, pnpm 12.4.2, Node.js 26).

@@ -82,6 +82,19 @@ Spam wird schon beim Empfang abgewiesen; was diese Prüfung besteht, landet im
 Posteingang, einen Spamordner gibt es nicht. Ein vollständiger Schutz vor
 Werbung, Tauschbörsen oder Spam ist ebenfalls nicht möglich.
 
+### So sieht es aus
+
+<p>
+<img src="docs/bilder/startseite.png" width="49%" alt="Startseite mit grüner Anzeige „Eigenes VPN aktiv“, Links zu Nextcloud, Etherpad, den drei Verwaltungsbereichen und Sonstiges, unten Impressum, Version und Quelltext">
+<img src="docs/bilder/nextcloud-anmeldung.png" width="49%" alt="Anmeldeseite von Nextcloud im Stil von FamilienWölkchen mit Neon-Hintergrund und Wölkchen-Logo">
+</p>
+<p>
+<img src="docs/bilder/vpn-anbieter.png" width="49%" alt="VPN-Verwaltung, Seite VPN-Anbieter mit einer verbundenen Verbindung">
+<img src="docs/bilder/admin-uebersicht.png" width="49%" alt="Übersicht des Adminbereichs mit CPU-, RAM- und Festplattenanzeige">
+</p>
+
+Alle Bilder stammen aus der Laborinstallation der Abnahme (Domain `familie.test`).
+
 ## Teil 2: Für Betreiber – Installation und Nutzung
 
 Diese Anleitung gilt für v1.4. Du brauchst:
@@ -125,22 +138,22 @@ curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/downloa
 Der öffentliche Schlüssel des Herausgebers lautet:
 
 ```text
-ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMb7+L4wy/SIivE/Xe8/YkKE6HBsi6XeRP2xCWZ1Eiap
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPGq8HBs2FY0oY1P3J0f3RTCerSrCauABqa1vi09OP6k
 ```
 
 Schreibe ihn in eine Datei und lass dir den Fingerprint anzeigen:
 
 ```bash
-echo 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMb7+L4wy/SIivE/Xe8/YkKE6HBsi6XeRP2xCWZ1Eiap' > herausgeber.pub && ssh-keygen -l -E sha256 -f herausgeber.pub
+echo 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPGq8HBs2FY0oY1P3J0f3RTCerSrCauABqa1vi09OP6k' > herausgeber.pub && ssh-keygen -l -E sha256 -f herausgeber.pub
 ```
 
 Vergleiche den angezeigten Wert über einen zweiten, unabhängigen Weg (etwa die
 Projektseite auf einem anderen Gerät oder eine Nachricht des Herausgebers) mit
-`SHA256:mzHq6epzcWtE9VQ/PkTDnvyLFMMGCJrnWschteKKcRk`. Stimmt er nicht, brich ab.
+`SHA256:DK6nxysu5WxUkUOh95H7zuizbvoKmk6ZGF+idXa1Mmo`. Stimmt er nicht, brich ab.
 Dann die Signatur des Startskripts prüfen:
 
 ```bash
-echo 'familienwoelkchen-release namespaces="familienwoelkchen-bootstrap" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMb7+L4wy/SIivE/Xe8/YkKE6HBsi6XeRP2xCWZ1Eiap' > allowed_signers.bootstrap
+echo 'familienwoelkchen-release namespaces="familienwoelkchen-bootstrap" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPGq8HBs2FY0oY1P3J0f3RTCerSrCauABqa1vi09OP6k' > allowed_signers.bootstrap
 ```
 
 ```bash
@@ -212,7 +225,7 @@ Server eine andere IP-Adresse, passe auch A-, AAAA- und PTR-Einträge an.
 ### Startseite und „Sonstiges“
 
 Unter `DEINE-DOMAIN` steht eine schlichte Startseite mit Links zu allen Bereichen.
-Oben rechts zeigt ein Punkt, ob das Gerät gerade über das eigene VPN verbunden ist:
+Oben neben dem Namen zeigt ein Punkt, ob das Gerät gerade über das eigene VPN verbunden ist:
 grün mit „Eigenes VPN aktiv“, sonst rot mit „Ohne eigenes VPN“; ein Klick darauf
 erklärt es. Geräte im Tor-Modus sehen Rot, weil ihre Verbindungen über das Tor-Netz
 kommen und der Server sie nicht von fremden unterscheiden kann. Unten stehen drei
@@ -240,6 +253,11 @@ Abrufdienst antwortet nur Geräten, die über das eigene VPN verbunden sind (nic
 Tor-Modus); aus dem übrigen Internet ist er gesperrt, damit dein Server nicht zum
 offenen Download-Relais wird. Er speichert nichts und erreicht keine Adressen im
 eigenen Netz.
+
+<p>
+<img src="docs/bilder/startseite-ohne-vpn.png" width="49%" alt="Startseite ohne eigenes VPN: rote Anzeige „Ohne eigenes VPN“">
+<img src="docs/bilder/sonstiges.png" width="49%" alt="Seite Sonstiges mit den Spielen und Werkzeugen">
+</p>
 
 ### Die drei Verwaltungsbereiche
 
@@ -286,6 +304,11 @@ sudo familienwoelkchen account-reset admin
 Statt `admin` geht auch `mail`, `vpn` oder `nextcloud-hausmeister` (dort ohne
 erzwungenen Passwortwechsel, weil Nextcloud ihn nicht kennt). Einen Weg über
 die Webseite gibt es dafür bewusst nicht.
+
+<p>
+<img src="docs/bilder/vpn-uebersicht.png" width="49%" alt="Übersicht der VPN-Verwaltung mit Geräten und ihren Modi">
+<img src="docs/bilder/admin-uebersicht.png" width="49%" alt="Übersicht des Adminbereichs">
+</p>
 
 ### Nextcloud (Dateien und Notizen)
 
@@ -478,6 +501,12 @@ Schwachstellendatenbank osv.dev nach, ob seine FamilienWölkchen-Bestandteile be
 Sicherheitslücken haben. Dabei erfährt osv.dev, welche Versionen auf deinem Server
 laufen, aber nichts über Nutzer oder Inhalte. Der Abgleich lässt sich abschalten;
 dann steht dort „nicht geprüft“. Ein Fehler beim Abgleich ist nie eine Entwarnung.
+In v1.4 meldet er zwei Pakete aus dem Etherpad-Bündel als betroffen,
+`@azure/msal-node` und `basic-ftp`. Beide werden im Betrieb nicht geladen: Etherpad
+nutzt keine Azure-Datenbank und keinen Proxy, hat kein Netz nach außen, und die
+behobenen Versionen liegen jenseits der Hauptversion, die die verwendenden Pakete
+verlangen. Die Begründung je Paket steht in
+[docs/s8/etherpad-npm-luecken.md](docs/s8/etherpad-npm-luecken.md).
 
 **Reputation.** Einmal täglich prüft der Server, ob seine öffentliche IPv4-Adresse auf
 einer Sperrliste für Mail steht (Barracuda, SpamCop, PSBL, UCEPROTECT Stufe 1).
@@ -689,7 +718,7 @@ Wartezeit (standardmäßig drei Tage). Wer FamilienWölkchen betreibt, vertraut 
 dem Herausgeber. Der Fingerprint dieses Schlüssels lautet:
 
 ```text
-SHA256:mzHq6epzcWtE9VQ/PkTDnvyLFMMGCJrnWschteKKcRk
+SHA256:DK6nxysu5WxUkUOh95H7zuizbvoKmk6ZGF+idXa1Mmo
 ```
 
 Vergleiche ihn vor einer Installation über einen unabhängigen Weg, nicht nur mit

@@ -14,7 +14,7 @@ Abschnitt 22.1.
 Besonders wichtig und nie zu umgehen:
 
 - Updates von FamilienWölkchen selbst nur mit dem in SPEC.md Abschnitt 5.6 fest
-  verankerten Release-Schlüssel (`SHA256:mzHq6epzcWtE9VQ/PkTDnvyLFMMGCJrnWschteKKcRk`).
+  verankerten Release-Schlüssel (`SHA256:DK6nxysu5WxUkUOh95H7zuizbvoKmk6ZGF+idXa1Mmo`).
 - Den privaten Signierschlüssel des Herausgebers nie anfordern, erzeugen oder
   verwenden; Signieren und Veröffentlichen führt der Herausgeber selbst aus
   (SPEC.md Abschnitt 26).

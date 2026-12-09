@@ -1,0 +1,204 @@
+Laborabnahme v1.4 – Ergebnis (9. Dezember 2026)
+Geprüfter Programmstand: Commit 877edab (Testbuilds v1.4 und Labor-v1.5 aus diesem
+Stand, v1.3 aus dem Tag v1.3). Spätere Commits ändern nur Dokumentation und
+Bestandteile, die ausschließlich Releasebuilds betreffen.
+
+Ein vollständiger Lauf aller Teile (1, A, 2) von 19:52 bis 20:45 Uhr, 95 Prüfungen,
+0 Fehler. Vorläufe hatten Fehler im Prüfskript gezeigt (Dateinamen, eine
+überschriebene Variable, ein dnsmasq der Anbieter-VM, der nach dem Neustart von wg1
+nicht wieder lauschte); sie sind behoben. Die Bildschirmfotos (bilder.sh) zeigten ein
+beschnittenes Nextcloud-Logo; der Fix (Commit 877edab) ist in diesem Lauf enthalten.
+Die Zeilen „FEHLER 10.6 … Connection reset by peer“ sind Ausgaben des
+Verbindungstests beim absichtlichen Trennen, keine fehlgeschlagenen Prüfungen.
+
+== Teil 1: frische Installation v1.4
+VM v14-ziel läuft (SSH-Port 2250, Labor-IP 198.51.100.10)
+Installation 1 in v14-ziel beendet mit Exitcode 0
+OK      Installation v1.4: Exitcode 0
+OK      nach der Installation: acht Dienstprofile erzwingend geladen
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+OK      nach der Installation: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+== Startseite: Anzeige „Eigenes VPN“ und Fußleiste (10.1, T50)
+OK      von außen: rote Anzeige „Ohne eigenes VPN“ mit Hinweis auf den Tor-Modus auf Startseite, Sonstiges und Impressum
+OK      Fußleiste mit Impressum, Version v1.4 und Quelltext/GitHub (neuer Tab), ohne Skript
+OK      VPN-Fassung von außen nicht abrufbar (404, 404: 404 404)
+OK      Startseite mit Cache-Control: no-store
+== Erscheinungsbild von Nextcloud (10.2, T51)
+OK      Anmeldeseite mit Name FamilienWölkchen, Akzentfarbe #7a52ff im Theme
+OK      Hintergrund und Logo als SVG ausgeliefert
+OK      Favicon als PNG ausgeliefert
+OK      Stand 5f762d429f572c20 in der App-Konfiguration vermerkt
+OK      nur das mitgelieferte Theming, keine zusätzliche App
+Installation 3 in v14-ziel beendet mit Exitcode 0
+OK      zweiter Aufruf von install setzt das Erscheinungsbild nicht erneut (Cachebuster 9 → 9)
+== DNS-Filter: Liste L8 (13.1)
+  L8: {'id': 'L8', 'url': 'https://blocklistproject.github.io/Lists/piracy.txt', 'aktiv': True, 'standard': True}
+OK      Standardliste L8 (Piraterie) vorhanden und aktiv
+== Werkzeuge als Progressive Web App (10.1, T45)
+OK      Werkzeuge byte-genau wie im Repository, mit „← FamilienWölkchen“, ohne externe Quellen
+OK      Zählerstände ohne automatischen Ladeversuch
+OK      Manifeste als application/manifest+json mit „FamilienWölkchen · NAME“ und Symbolen 192/512, Service Worker ohne Cache
+OK      Podcast-Abruf von außen: 403, kein Quelltext
+== Impressum
+OK      Knopf auf Startseite und Sonstiges, Standardtext bei leerem Feld
+OK      Betreibertext erscheint, HTML als Text
+OK      Text über 4000 Zeichen abgelehnt
+== Maildomain und „DNS jetzt prüfen“ leert den Cache (15.1, T49)
+  vorher "alt", nach Zonenänderung "alt", nach „DNS jetzt prüfen“ "neu"
+OK      geänderter Eintrag nach „DNS jetzt prüfen“ sofort sichtbar
+OK      Cache-Leeren für localhost abgelehnt, unbound-control ohne Netzadresse
+OK      Maildomain nach „DNS jetzt prüfen“ eingerichtet (Status aktiv)
+== Empfangsvermerk (15.2, T46)
+  {}
+  GESENDET
+  {}
+  GESENDET
+  eins: KOPF Am 09.12.2026 um 20:00 Uhr über die Adresse shop@familie.test empfangen
+  eins: TEIL1 Am 09.12.2026 um 20:00 Uhr über die Adresse shop@familie.test empfangen
+  zwei: KOPF Am 09.12.2026 um 20:00 Uhr über die Adressen shop@familie.test und verein@familie.test empfangen
+  zwei: TEIL1 Am 09.12.2026 um 20:00 Uhr über die Adressen shop@familie.test und verein@familie.test empfangen
+OK      Vermerk mit Datum, Uhrzeit und Adresse im Klartext und als Kopfzeile
+OK      zwei Aliase genannt, das Alias-Postfach nicht
+OK      Alias-Postfach erhält die Mail unverändert
+  KEIN_DSN
+  501 5.7.1 DSN support is disabled
+OK      Port 25 ohne DSN, ORCPT abgelehnt
+OK      Einlieferung aus dem Labornetz von ZEN abgewiesen (198.51.100.0/24 dort gelistet)
+== Getrennte Versandgrenzen (15.3, T18)
+  ANGENOMMEN
+  ANGENOMMEN
+  451 4.7.1 Versandgrenze nach aussen fuer heute erreicht; an Adressen dieses Servers geht es weiter, sonst morgen erneut versuchen
+  ANGENOMMEN teilweise {'ziel@absender.example': (451, b'4.7.1 Versandgrenze nach aussen fuer heute erreicht; an Adressen dieses Servers geht es weiter, sonst morgen erneut versuchen')}
+  ANGENOMMEN
+  ANGENOMMEN
+  ANGENOMMEN
+  ANGENOMMEN
+  ANGENOMMEN
+  451 4.7.1 Versandgrenze fuer heute erreicht; morgen erneut versuchen
+OK      Grenze 2 nach außen: gemischte Mail zählt nach außen, dritte externe Mail 451; danach gemischte Mail nur intern zugestellt; sechs Mails im Server, danach ist alles gesperrt (451)
+== VPN und grüne Anzeige auf der Startseite
+OK      aus dem VPN: grüne Anzeige „Eigenes VPN aktiv“ auf Startseite, Sonstiges und Impressum
+OK      Gerät verbunden, Podcast-Abruf aus dem VPN holt eine Datei
+OK      normales Gerät geht direkt vom Server ins Netz
+  thepiratebay.org aus dem VPN: NXDOMAIN
+OK      Piraterie-Seite über L8 gesperrt
+  Keine Auffälligkeiten gefunden.
+OK      vor dem Update: Integritätsprüfung ohne Befund
+OK      AppArmor hat nichts verweigert
+== Update v1.4 → v1.5 über den Job des Adminbereichs (18.4, T48)
+Running as unit: fw-freigaben.service; invocation ID: 97e613d03fee4c8e8a4f96f0865c288c
+  {"ok":true,"code":"OK","meldung":"erledigt","daten":{"bereits_laufend":false,"id":6}}
+  Dauer bis v1.5 läuft: 1525 s (Neustart: nein)
+  Adminadresse während des Updates (Code Art [Schritt] ×Abrufe):
+    200 anmeldung ×1
+    503 wartung 1_von_7 ×2
+    503 wartung 4_von_7 ×3
+    200 anmeldung ×750
+OK      Update über den Job des Adminbereichs auf v1.5
+  Wartungsseite im Dateisystem: 302 s vorhanden, Schritte: Schritt_1_von_7 Schritt_4_von_7 Schritt_6_von_7 
+OK      Jobausführer schreibt die Wartungsseite mit Schritt, ohne Version
+OK      Verwaltung angehalten: Caddy zeigt die Wartungsseite mit Schritt, ohne Version
+OK      keine fremden Fehlerseiten (Verbindungsfehler nur während des Neustarts)
+OK      danach Anmeldeseite ohne Handgriff
+OK      /updates/stand ohne Anmeldung 401
+OK      Impressum nach dem Update unverändert
+OK      Erscheinungsbild nach dem Update unverändert, nicht erneut gesetzt
+OK      Fußleiste zeigt nach dem Update v1.5
+OK      nach dem Update auf v1.5: acht Dienstprofile erzwingend geladen
+OK      nach dem Update auf v1.5: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      nach dem Update auf v1.5: Integritätsprüfung ohne Befund
+== Teil A: zwei Anbieter-Verbindungen (12.5, T47)
+VM v14-anb läuft (SSH-Port 2260, Labor-IP 198.51.100.20)
+Anbieter bereit
+OK      Konfiguration mit PostUp abgelehnt
+OK      Moduswechsel ohne hinterlegte Verbindung abgelehnt
+OK      zwei Verbindungen hinterlegt
+OK      dieselbe Konfiguration ein zweites Mal abgelehnt
+OK      zehn Verbindungen hinterlegt, die elfte abgelehnt
+OK      nach dem Entfernen nur noch wg-fw-anb1 und wg-fw-anb2
+OK      beide Verbindungen nachgewiesen
+== Geräte über die Anbieter
+  FEHLER 10.6 [Errno 104] Connection reset by peer
+  ENDE 10.6
+OK      Wechsel normal → anbieter trennt die bestehende Verbindung
+  Gerät a: Verbindung 1, Absender 198.51.100.20
+  Gerät c: Verbindung 2, Absender 198.51.100.21
+  Gerät d: Verbindung 2, Absender 198.51.100.21
+OK      jedes Anbieter-Gerät erscheint mit der Adresse seiner Verbindung (Verteilung: a→1 c→2 d→2)
+OK      normales Gerät unbeeinflusst
+  Anbieter-Gerät a (Verbindung 1): „192.0.2.77“, Anfrage beim Anbieter: from 10.99.0.2; normales Gerät „“
+OK      DNS des Anbieter-Geräts über den DNS-Server seiner Verbindung
+OK      Sperrliste gilt auch für Anbieter-Geräte
+OK      Server, Podcast-Abruf und grüne Anzeige für das Anbieter-Gerät
+OK      kein IPv6 ins Internet (Server ohne IPv6)
+OK      private Schlüssel weder in der Status-API noch im Protokoll
+== Ausweichen bei Störung (echte drei Minuten ohne Handshake)
+  Anbieter-Server gestoppt (Verbindung 1): nach 150 s über 198.51.100.21, Gerät jetzt auf Verbindung 2
+OK      Anbieter-Server gestoppt: Gerät weicht auf Verbindung 2 aus, nie direkt
+  Endpunkt blockiert (Verbindung 2): nach 149 s über 198.51.100.20, Gerät jetzt auf Verbindung 1
+OK      Endpunkt blockiert: Gerät weicht auf Verbindung 1 aus, nie direkt
+== Störungen im Ziel
+  Schnittstelle wg-fw-anb1 entfernt: Echo „keine Antwort“, DNS „keine Antwort“
+OK      Schnittstelle wg-fw-anb1 entfernt: kein direkter Weg
+OK        danach wieder über einen Anbieter
+  beide Routingregeln von Gerät a entfernt: Echo „keine Antwort“, DNS „192.0.2.77“
+OK      beide Routingregeln von Gerät a entfernt: kein direkter Weg
+OK        danach wieder über einen Anbieter
+  Route der Tabelle 51831 entfernt: Echo „keine Antwort“, DNS „keine Antwort“
+OK      Route der Tabelle 51831 entfernt: kein direkter Weg
+OK        danach wieder über einen Anbieter
+  Tabelle inet familienwoelkchen-anbieter entfernt: Echo „198.51.100.20“, DNS „;; no servers could be reached“
+OK      Tabelle inet familienwoelkchen-anbieter entfernt: kein direkter Weg
+OK        danach wieder über einen Anbieter
+  Firewall neu geladen: Echo „keine Antwort“, DNS „;; no servers could be reached“
+OK      Firewall neu geladen: kein direkter Weg
+OK        danach wieder über einen Anbieter
+  ens3 8081/7000: 0 Marke: 0 IPv6: 0
+  ens4 8081/7000: 0 Marke: 0 IPv6: 0
+OK      Mitschnitt am äußeren Interface: kein Nutzverkehr, keine Anbieter-DNS-Anfrage, kein IPv6 am Anbieter vorbei
+== Neustart des WireGuard-Adapters übernimmt die Zuweisung
+  Zuweisung vorher 1 1 1, nachher 1 1 1
+OK      Zuweisung aus dem Kernel übernommen, Gerät a weiter über seine Verbindung
+== Neustart des Servers
+OK      nach dem Neustart wieder über einen Anbieter
+OK      normales Gerät nach dem Neustart direkt
+== Wechsel anbieter → normal
+  FEHLER 10.6 [Errno 104] Connection reset by peer
+  ENDE 10.6
+OK      Wechsel anbieter → normal trennt die Verbindung, danach direkter Weg
+OK      zurück auf anbieter: Weg über die Verbindung nachgewiesen
+  Verbindung 1 entfernt: Gerät a jetzt Verbindung 2, Absender 198.51.100.21
+OK      Verbindung entfernt: ihre Geräte sofort über die andere
+OK      letzte Verbindung entfernt: Anbieter-Geräte gesperrt, kein direkter Weg
+  ens3 8081/7000: 0 Marke: 0 IPv6: 0
+  ens4 8081/7000: 0 Marke: 0 IPv6: 0
+OK      AppArmor hat nichts verweigert
+== Teil 2: v1.3 mit Anbieter-Verbindung → v1.4
+VM v14-ziel läuft (SSH-Port 2250, Labor-IP 198.51.100.10)
+Installation 2 in v14-ziel beendet mit Exitcode 0
+OK      Installation v1.3: Exitcode 0
+  v1.3: Anbieter-Gerät über 198.51.100.20
+OK      v1.3: eine Verbindung (wg-fw-anb), Gerät über den Anbieter
+Running as unit: fw-freigaben.service; invocation ID: 56d569f1ff7943f79d76f84993196b21
+  Erfolgreich abgeschlossen nach 3:00: erfolgreich
+  FamilienWölkchen: installiert v1.4 
+  Debian-Updates: keine (0 Pakete) 
+  Dauer des Updates: 180 s
+OK      Update v1.3 → v1.4 (höchstens 20 Minuten)
+  Verbindungen nach dem Update: [(1, True)]
+  Kernel: wg-fw-anb1 
+  Kernel: 0
+  Kernel: 0
+OK      Einzelverbindung als Verbindung 1 übernommen, wg-fw-anb und Tabelle 51821 abgebaut, Gerät weiter über den Anbieter
+OK      Liste L8 beim Update ergänzt
+OK      Startseite nach dem Update mit Fußleiste v1.4 und Anzeige
+OK      Erscheinungsbild von Nextcloud beim Update gesetzt
+OK      v1.3 → v1.4: acht Dienstprofile erzwingend geladen
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+OK      v1.3 → v1.4: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      v1.3 → v1.4: Integritätsprüfung ohne Befund
+OK      v1.3 → v1.4: AppArmor hat nichts verweigert
+
+Abnahme v1.4 (Teile 1 A 2): 0 Fehler
