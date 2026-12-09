@@ -115,6 +115,11 @@ func (in *installer) stepNextcloud(ctx context.Context) error {
 	if err := occ.Anwenden(ctx, in.st.Inputs.Domain); err != nil {
 		return failStep(ExitStep, "Härtung von Nextcloud fehlgeschlagen: "+err.Error(), "Den Aufruf wiederholen.")
 	}
+	// Erscheinungsbild (SPEC.md 10.2): nur Aussehen, deshalb kein Abbruch.
+	in.disp.Activity("Erscheinungsbild von Nextcloud setzen")
+	if err := occ.ThemaAnwenden(ctx, in.st.Inputs.Domain); err != nil {
+		in.disp.Println("Hinweis: Das Erscheinungsbild von Nextcloud ließ sich nicht setzen (" + err.Error() + "); Nextcloud funktioniert trotzdem. Der nächste Aufruf von install versucht es erneut.")
+	}
 	if nextcloud.AppVersion(ncNotes) == "" {
 		in.disp.Activity("Notizen-App beziehen und Signatur prüfen")
 		apps, err := rahmenDownload(in.frame, "nextcloud-apps")
