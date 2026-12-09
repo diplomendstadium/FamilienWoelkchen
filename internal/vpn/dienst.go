@@ -49,13 +49,17 @@ type Dienst struct {
 	// TorPruefen prüft den Tor-Pfad über den DNS-Filter (eine Auflösung
 	// über Tors DNSPort); Voraussetzung für die Freigabe nach normal→tor.
 	TorPruefen func(ctx context.Context) error
-	// DNSAnbieter übergibt dem DNS-Filter Anbieter-Geräte und DNS-Weg des
-	// Anbieters (SPEC.md 12.5); ohne Erfolg bleiben Anbieter-Geräte gesperrt.
+	// DNSAnbieter übergibt dem DNS-Filter Anbieter-Geräte und DNS-Wege der
+	// Verbindungen (SPEC.md 12.5); ohne Erfolg bleiben Anbieter-Geräte
+	// gesperrt.
 	DNSAnbieter func(ctx context.Context, a AnbieterDNS) error
-	// AnbieterPruefen prüft den Weg über den Anbieter (eine Auflösung über
-	// dessen DNS-Server durch den Tunnel); Voraussetzung für die Freigabe
+	// AnbieterPruefen prüft den Weg über die Verbindung nr (eine Auflösung
+	// über deren DNS-Server durch den Tunnel); Voraussetzung für die Freigabe
 	// nach einem Wechsel in den Modus anbieter.
-	AnbieterPruefen func(ctx context.Context) error
+	AnbieterPruefen func(ctx context.Context, nr int) error
+	// Zufall liefert eine Zufallszahl in [0, n) für die Wahl der
+	// Anbieter-Verbindung (nil: math/rand/v2; Tests legen sie fest).
+	Zufall func(n int) int
 	// Nachschlagen löst einen Namen als Endpunkt auf (nil: lokaler Resolver).
 	Nachschlagen func(ctx context.Context, host string) ([]netip.Addr, error)
 
@@ -67,18 +71,14 @@ type Dienst struct {
 	// klassen ist der zuletzt eingetragene Pfad je Adresse (normal/tor/anbieter).
 	klassen map[netip.Addr]string
 
-	// Anbieter-Pfad (SPEC.md 12.5): Verbindung, aufgelöster Endpunkt,
-	// gelesener Kernelzustand und das Ergebnis des letzten Nachweises.
-	anb           *Anbieter
-	anbLadeFehler string
-	anbEP         netip.AddrPort
-	anbEPZeit     time.Time
-	anbErzwingen  bool
-	anbIst        AnbieterIst
-	anbFrei       bool
-	anbFehler     string
-	anbSeit       time.Time
-	anbGemeldet   bool
+	// Anbieter-Pfad (SPEC.md 12.5): Verbindungen nach Nummer, Zuweisung je
+	// Gerät, Verkehrsproben für den Ruhezustand und beim Start die aus dem
+	// Kernel gelesenen Zuweisungen.
+	anb            map[int]*anbVerb
+	anbLadeFehler  string
+	anbZuw         map[string]anbZuweisung
+	anbProben      map[string][]verkehrsProbe
+	anbUebernommen map[netip.Addr]int
 	// anbSauber: Weder Schnittstelle noch Regeln vorhanden, nichts zu tun.
 	anbSauber bool
 }
@@ -99,12 +99,12 @@ func (d *Dienst) Vorbereiten(ctx context.Context) error {
 		d.PlatteKritisch = func() bool { return false }
 	}
 	d.standardTor()
-	d.anbieterLaden(ctx)
 	n6, err := d.K.Netz6()
 	if err != nil {
 		return err
 	}
 	d.netz6 = n6
+	d.anbieterLaden(ctx, n6)
 	if d.SchluesselPfad == "" {
 		d.SchluesselPfad = SchluesselP
 	}
@@ -226,8 +226,17 @@ func (d *Dienst) abgleichen(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	dump, err := d.Sys.Dump(ctx)
+	if err != nil {
+		return err
+	}
+	_, ist, err := ParseDump(dump)
+	if err != nil {
+		return err
+	}
 	var sets Sets
-	sets.AnbQuellen = d.anbieterAbgleich(ctx, alle)
+	quellen, anbTrennen := d.anbieterAbgleich(ctx, alle, ist)
+	sets.AnbQuellen = quellen
 	soll := map[string]Geraet{}
 	neueKlassen := map[netip.Addr]string{}
 	for _, g := range aktive {
@@ -244,10 +253,10 @@ func (d *Dienst) abgleichen(ctx context.Context) error {
 				neueKlassen[a4], neueKlassen[a6] = ModusTor, ModusTor
 			}
 		case g.Modus == ModusAnbieter:
-			// Nur mit nachgewiesenem Anbieter-Pfad; sonst gesperrt, nie
-			// direkt (SPEC.md 12.5). Die Adressen stehen dann zugleich in den
-			// Peer-Sets und in der Tabelle des Anbieter-Pfads.
-			if d.anbFrei {
+			// Nur mit nachgewiesenem Pfad der zugewiesenen Verbindung; sonst
+			// gesperrt, nie direkt (SPEC.md 12.5). Die Adressen stehen dann
+			// zugleich in den Peer-Sets und in der Tabelle des Anbieter-Pfads.
+			if d.anbGeraetFrei(g.ID) {
 				sets.V4, sets.V6 = append(sets.V4, a4), append(sets.V6, a6)
 				sets.Anb4, sets.Anb6 = append(sets.Anb4, a4), append(sets.Anb6, a6)
 				neueKlassen[a4], neueKlassen[a6] = ModusAnbieter, ModusAnbieter
@@ -270,7 +279,9 @@ func (d *Dienst) abgleichen(ctx context.Context) error {
 	// bestehenden Verbindungen getrennt: Die Sets prüfen zwar jedes Paket,
 	// aber Verbindungseinträge mit alter Umleitung (NAT) sollen nicht
 	// weiterleben (SPEC.md 14).
-	var trennen []netip.Addr
+	// Ein Wechsel der Anbieter-Verbindung trennt ebenfalls: Die Einträge
+	// tragen die Adressumsetzung des alten Tunnels.
+	trennen := anbTrennen
 	if d.klassen == nil {
 		d.klassen = map[netip.Addr]string{}
 	}
@@ -280,14 +291,6 @@ func (d *Dienst) abgleichen(ctx context.Context) error {
 		}
 	}
 	d.klassen = neueKlassen
-	dump, err := d.Sys.Dump(ctx)
-	if err != nil {
-		return err
-	}
-	_, ist, err := ParseDump(dump)
-	if err != nil {
-		return err
-	}
 	nachSchluessel := map[string]Geraet{}
 	for _, g := range alle {
 		nachSchluessel[g.PublicKey] = g
@@ -352,7 +355,7 @@ func (d *Dienst) sollKlasse(ctx context.Context, g Geraet) string {
 		}
 		return ""
 	case ModusAnbieter:
-		if d.anbFrei {
+		if d.anbGeraetFrei(g.ID) {
 			return ModusAnbieter
 		}
 		return ""
@@ -378,7 +381,7 @@ func (d *Dienst) Umschalten(ctx context.Context, id, modus string) (Geraet, erro
 	if modus == ModusTor && !d.torGewaehlt() {
 		return g, ErrTorAbgewaehlt
 	}
-	if modus == ModusAnbieter && d.anb == nil {
+	if modus == ModusAnbieter && len(d.anb) == 0 {
 		return g, ErrKeinAnbieter
 	}
 	if g.Modus == modus && !d.S.UmschaltungOffen(ctx, id) {
@@ -413,17 +416,21 @@ func (d *Dienst) Umschalten(ctx context.Context, id, modus string) (Geraet, erro
 		}
 	}
 	if modus == ModusAnbieter {
-		// Der Abgleich der Sperre hat den Pfad eingerichtet und dem
-		// DNS-Filter das Gerät übergeben; nachgewiesen wird er mit einer
-		// Auflösung über den DNS-Server des Anbieters durch dessen Tunnel.
-		if !d.anbFrei {
-			return g, fmt.Errorf("%w: %w: %s", ErrUmschaltung, ErrAnbieterPfad, d.anbFehler)
+		// Der Abgleich der Sperre hat dem Gerät eine Verbindung zugewiesen,
+		// den Pfad eingerichtet und dem DNS-Filter das Gerät übergeben;
+		// nachgewiesen wird er mit einer Auflösung über den DNS-Server der
+		// Verbindung durch deren Tunnel.
+		z, ok := d.anbZuw[id]
+		if s := d.anb[z.nr]; !ok || s == nil {
+			return g, fmt.Errorf("%w: %w: keine Verbindung zugewiesen", ErrUmschaltung, ErrAnbieterPfad)
+		} else if !s.frei {
+			return g, fmt.Errorf("%w: %w: Verbindung %d: %s", ErrUmschaltung, ErrAnbieterPfad, z.nr, s.fehler)
 		}
 		if d.AnbieterPruefen == nil {
 			return g, fmt.Errorf("%w: %w: nicht prüfbar", ErrUmschaltung, ErrAnbieterPfad)
 		}
 		pctx, cancel := context.WithTimeout(ctx, AnbieterPruefFrist)
-		err := d.AnbieterPruefen(pctx)
+		err := d.AnbieterPruefen(pctx, z.nr)
 		cancel()
 		if err != nil {
 			return g, fmt.Errorf("%w: %w: %v", ErrUmschaltung, ErrAnbieterPfad, err)
@@ -552,6 +559,8 @@ type GeraetAnsicht struct {
 	TorGesperrt bool `json:"tor_gesperrt,omitempty"`
 	// AnbieterGesperrt: Anbieter-Gerät ohne nachgewiesenen Anbieter-Pfad.
 	AnbieterGesperrt bool `json:"anbieter_gesperrt,omitempty"`
+	// AnbieterNr ist die zugewiesene Anbieter-Verbindung (0: keine).
+	AnbieterNr int `json:"anbieter_nr,omitempty"`
 }
 
 // Uebersicht ist der Zustand des Adapters.
@@ -570,10 +579,11 @@ type Uebersicht struct {
 	Pruefung *Pruefung `json:"pruefung,omitempty"`
 	// TorGewaehlt ist die Wahl des Tor-Modus im Adminbereich.
 	TorGewaehlt bool `json:"tor_gewaehlt"`
-	// Anbieter ist die hinterlegte Anbieter-Verbindung ohne Schlüssel
-	// (SPEC.md 12.5); AnbieterFehler meldet eine unlesbare gespeicherte.
-	Anbieter       *AnbieterAnsicht `json:"anbieter,omitempty"`
-	AnbieterFehler string           `json:"anbieter_fehler,omitempty"`
+	// Anbieter sind die hinterlegten Anbieter-Verbindungen ohne Schlüssel
+	// (SPEC.md 12.5); AnbieterFehler meldet unlesbare gespeicherte.
+	Anbieter       []AnbieterAnsicht `json:"anbieter"`
+	AnbieterMax    int               `json:"anbieter_max"`
+	AnbieterFehler string            `json:"anbieter_fehler,omitempty"`
 }
 
 var erlaubt = []string{"fw-vpn", "root"}
@@ -627,7 +637,12 @@ func (d *Dienst) ansicht(g Geraet, summen map[string][4]int64) GeraetAnsicht {
 	}
 	a.UmschaltungOffen = d.S.UmschaltungOffen(ctx, g.ID)
 	a.TorGesperrt = g.Modus == ModusTor && !d.torGewaehlt()
-	a.AnbieterGesperrt = g.Modus == ModusAnbieter && !d.anbFrei
+	if g.Modus == ModusAnbieter {
+		d.mu.Lock()
+		a.AnbieterGesperrt = !d.anbGeraetFrei(g.ID)
+		a.AnbieterNr = d.anbZuw[g.ID].nr
+		d.mu.Unlock()
+	}
 	return a
 }
 
@@ -669,7 +684,7 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 				Netz6: d.netz6.String(), IPv6Ausgang: d.K.IPv6, Aktive: len(aktive), Max: MaxGeraete,
 				LetzteMessung: d.zuletzt.Unix(), AbgleichOK: !d.fehler, PlatteD4: d.PlatteKritisch(),
 				Pruefung: d.S.LiesPruefung(ctx, d.K.ULA), TorGewaehlt: d.torGewaehlt(),
-				Anbieter: d.anbieterAnsicht(), AnbieterFehler: d.anbLadeFehler}
+				Anbieter: d.anbieterAnsichten(), AnbieterMax: MaxAnbieter, AnbieterFehler: d.anbLadeFehler}
 			if d.zuletzt.IsZero() {
 				u.LetzteMessung = 0
 			}
@@ -745,7 +760,7 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 				return nil, fachfehler(ErrTorAbgewaehlt)
 			}
 			d.mu.Lock()
-			ohneAnbieter := d.anb == nil
+			ohneAnbieter := len(d.anb) == 0
 			d.mu.Unlock()
 			if a.Modus == ModusAnbieter && ohneAnbieter {
 				return nil, fachfehler(ErrKeinAnbieter)

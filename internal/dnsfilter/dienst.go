@@ -119,7 +119,7 @@ type Dienst struct {
 	// anb sind die Anbieter-Geräte und ihr DNS-Weg (SPEC.md 12.5).
 	anb atomic.Pointer[anbieterZustand]
 	// anbFragen ersetzt die Anfrage beim Anbieter (nur Tests).
-	anbFragen func(context.Context, *anbieterZustand, *dns.Msg) (*dns.Msg, error)
+	anbFragen func(context.Context, *anbieterWeg, *dns.Msg) (*dns.Msg, error)
 
 	aktMu      sync.Mutex
 	laeuft     atomic.Bool
@@ -173,7 +173,7 @@ func (d *Dienst) vorbelegen() error {
 	}
 	d.z = NeuerZaehler()
 	d.tab.Store(LeereTabelle)
-	d.anb.Store(&anbieterZustand{quellen: map[netip.Addr]bool{}})
+	d.anb.Store(leererAnbieterZustand())
 	d.tor, err = NeuerTorPfad(d.TorUpstream, d.Now)
 	return err
 }
@@ -336,11 +336,11 @@ func (d *Dienst) Handler(ctx context.Context, p *proxy.Proxy, dctx *proxy.DNSCon
 		dctx.Res.RecursionAvailable = true
 		return nil
 	}
-	if anb.quellen[src] {
-		// Anbieter-Gerät: nur der DNS-Server des Anbieters durch dessen
+	if weg, ok := anb.quellen[src]; ok {
+		// Anbieter-Gerät: nur der DNS-Server seiner Verbindung durch deren
 		// Tunnel, ohne Cache und ohne Ausweichweg (SPEC.md 12.5).
 		cctx, cancel := context.WithTimeout(ctx, 2*AnbieterTimeout)
-		r, err := d.anbieterFrage(cctx, anb, dctx.Req)
+		r, err := d.anbieterFrage(cctx, weg, dctx.Req)
 		cancel()
 		if err != nil {
 			d.z.Zaehle(src, Fehler)

@@ -143,6 +143,8 @@ type geraetZeile struct {
 	// VPN-Anbieter (SPEC.md 12.5).
 	Tor, Anbieter bool
 	ModusName     string
+	// AnbieterNr ist die gerade zugewiesene Anbieter-Verbindung (0: keine).
+	AnbieterNr int
 }
 
 var modusNamen = map[string]string{vpn.ModusNormal: "normal", vpn.ModusTor: "Tor", vpn.ModusAnbieter: "über VPN-Anbieter"}
@@ -158,6 +160,10 @@ type vpnStartDaten struct {
 	// Prüfzustand nach einer Wiederherstellung.
 	PruefungSicherung, PruefungSeit string
 	Gesperrte                       int
+	// AnbieterGestoert zählt Anbieter-Verbindungen ohne nachgewiesenen Weg
+	// oder ohne frischen Handshake; AnbieterKeine: keine ist nutzbar.
+	AnbieterGestoert int
+	AnbieterKeine    bool
 }
 
 type dnsKurz struct {
@@ -174,7 +180,7 @@ func (s *Server) geraetZeile(g vpn.GeraetAnsicht) geraetZeile {
 	st := statusText[g.Status]
 	z := geraetZeile{ID: g.ID, Name: g.Name, Status: st[0], Klasse: st[1], Letzte: alterText(s.cfg.Now(), g.Handshake),
 		Empfangen24: bytesText(g.RX24), Gesendet24: bytesText(g.TX24), TorrentFrei: g.TorrentFrei, Tor: g.Modus == vpn.ModusTor,
-		Anbieter: g.Modus == vpn.ModusAnbieter, ModusName: modusNamen[g.Modus]}
+		Anbieter: g.Modus == vpn.ModusAnbieter, ModusName: modusNamen[g.Modus], AnbieterNr: g.AnbieterNr}
 	if len(g.Adressen) == 2 {
 		z.Adresse4, z.Adresse6 = g.Adressen[0], g.Adressen[1]
 	}
@@ -220,6 +226,15 @@ func (s *Server) vpnStart(w http.ResponseWriter, r *http.Request, ss *Sitzung) {
 		d.Geraete = append(d.Geraete, s.geraetZeile(g))
 	}
 	d.Voll = d.Fehler == "" && d.Status.Aktive >= d.Status.Max
+	nutzbar := 0
+	for _, a := range d.Status.Anbieter {
+		if a.Frei && !a.Gestoert {
+			nutzbar++
+		} else {
+			d.AnbieterGestoert++
+		}
+	}
+	d.AnbieterKeine = len(d.Status.Anbieter) > 0 && nutzbar == 0
 	if p := d.Status.Pruefung; p != nil {
 		d.PruefungSeit = zeit(time.Unix(p.Seit, 0))
 		d.PruefungSicherung = zeit(time.Unix(p.Sicherung, 0))
@@ -277,7 +292,7 @@ func (s *Server) zeigeNeu(w http.ResponseWriter, ss *Sitzung, d vpnNeuDaten, sta
 	} else {
 		d.Aktive, d.Max, d.Voll = u.Aktive, u.Max, u.Aktive >= u.Max
 		d.TorGewaehlt = u.TorGewaehlt
-		d.AnbieterDa = u.Anbieter != nil
+		d.AnbieterDa = len(u.Anbieter) > 0
 	}
 	now := s.cfg.Now().In(berlin)
 	d.Heute = now.AddDate(0, 0, 1).Format("2006-01-02")
@@ -445,6 +460,8 @@ type vpnGeraetDaten struct {
 	TorPfadAus                    bool
 	// Anbieter-Modus (SPEC.md 12.5): Verbindung hinterlegt, Weg nachgewiesen.
 	AnbieterDa, AnbieterFrei bool
+	// AnbieterEndpunkt ist der Endpunkt der zugewiesenen Verbindung.
+	AnbieterEndpunkt string
 	// Ziele sind die angebotenen Umstellungen.
 	Ziele []modusZiel
 }
@@ -502,8 +519,13 @@ func (s *Server) vpnGeraet(w http.ResponseWriter, r *http.Request) {
 	var u vpn.Uebersicht
 	if s.lokal(r.Context(), vpn.Socket, "status", nil, &u) == nil {
 		d.TorGewaehlt = u.TorGewaehlt
-		d.AnbieterDa = u.Anbieter != nil
-		d.AnbieterFrei = u.Anbieter != nil && u.Anbieter.Frei
+		d.AnbieterDa = len(u.Anbieter) > 0
+		d.AnbieterFrei = !g.AnbieterGesperrt
+		for _, x := range u.Anbieter {
+			if x.Nr == g.AnbieterNr {
+				d.AnbieterEndpunkt = x.Endpunkt
+			}
+		}
 	}
 	d.Ziele = modusZiele(d, g.Modus)
 	if d.TorGewaehlt {

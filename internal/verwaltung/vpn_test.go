@@ -6,12 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"maps"
 	"net/http"
 
 	"net/netip"
 	"net/url"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -35,11 +37,16 @@ type fakeWG struct {
 }
 
 func (f *fakeWG) AnbieterAbgleichen(_ context.Context, soll vpn.AnbieterSoll) (vpn.AnbieterIst, error) {
-	ist := vpn.AnbieterIst{Regeln: soll.Quellen}
-	if soll.V != nil {
-		ist.Link, ist.PeerPub, ist.Peers, ist.Adressen, ist.Route4, ist.Route6 = true, soll.V.PeerPub, 1, soll.V.Quellen(), true, soll.IPv6
+	ist := vpn.AnbieterIst{Verbindungen: map[int]vpn.AnbieterVerbIst{}, Regeln: maps.Clone(soll.Regeln), Hilfe: slices.Clone(soll.Hilfe)}
+	for nr, v := range soll.Verbindungen {
+		ist.Verbindungen[nr] = vpn.AnbieterVerbIst{Link: true, PeerPub: v.V.PeerPub, Peers: 1, Adressen: v.V.Tunneladressen(),
+			Route4: true, Route6: v.IPv6, Handshake: f.st.Now().Unix()}
 	}
 	return ist, nil
+}
+
+func (f *fakeWG) AnbieterLesen(context.Context, netip.Prefix) (vpn.AnbieterIst, error) {
+	return vpn.AnbieterIst{}, nil
 }
 
 func (f *fakeWG) SchnittstelleSichern(context.Context, netip.Prefix) (bool, error) { return false, nil }
@@ -83,7 +90,7 @@ func vpnUmgebung(t *testing.T) (*umgebung, *fakeWG) {
 		SchluesselPfad: filepath.Join(dir, "server.key"),
 		TorGewaehlt:    func() bool { return wg.tor }, TorPruefen: func(context.Context) error { return wg.torFehler }}
 	wg.d = vd
-	vd.AnbieterPruefen = func(context.Context) error { return wg.anbFehler }
+	vd.AnbieterPruefen = func(context.Context, int) error { return wg.anbFehler }
 	vd.Nachschlagen = func(context.Context, string) ([]netip.Addr, error) {
 		return []netip.Addr{netip.MustParseAddr("192.0.2.5")}, nil
 	}
@@ -446,7 +453,7 @@ func TestVPNAnbieter(t *testing.T) {
 	}
 	wantRedirect(t, c.post("/anbieter", "aktion", "speichern", "konfig", konfig), "/anbieter")
 	b = c.do("GET", "/anbieter", nil).Body.String()
-	for _, w := range []string{"vpn.example.net:51820", "10.66.1.2", "10.64.0.1", "verbunden", "Verbindung ersetzen oder entfernen", "Mit Passwort und Code bestätigen"} {
+	for _, w := range []string{"vpn.example.net:51820", "10.66.1.2", "10.64.0.1", "verbunden", "<h2>Verbindung 1</h2>", "Mit Passwort und Code bestätigen", "bis zu 10 Verbindungen"} {
 		if !strings.Contains(b, w) && !(w == "verbunden" && strings.Contains(b, "noch kein Handshake")) {
 			t.Errorf("Anbieter-Seite ohne %q", w)
 		}
@@ -463,7 +470,8 @@ func TestVPNAnbieter(t *testing.T) {
 	if len(wg.sets.Anb4) != 1 || len(wg.sets.V4) != 1 {
 		t.Fatalf("Sets: %+v", wg.sets)
 	}
-	if b = c.do("GET", "/geraete/"+id, nil).Body.String(); !strings.Contains(b, "Modus <strong>über VPN-Anbieter</strong>") || !strings.Contains(b, "Auf normal umstellen") {
+	if b = c.do("GET", "/geraete/"+id, nil).Body.String(); !strings.Contains(b, "Modus <strong>über VPN-Anbieter</strong>") || !strings.Contains(b, "Auf normal umstellen") ||
+		!strings.Contains(b, "Verbindung 1</a> (<code>vpn.example.net:51820</code>)") {
 		t.Fatalf("Geräteseite:\n%s", b)
 	}
 	wantRedirect(t, c.post("/geraete/"+id, "aktion", "modus", "modus", "normal"), "/geraete/"+id)
@@ -484,14 +492,35 @@ func TestVPNAnbieter(t *testing.T) {
 	if len(wg.sets.Anb4) != 1 {
 		t.Fatal("Freigabe nach Abschluss fehlt")
 	}
-	// Ersetzen und Entfernen nur mit frischer Bestätigung.
-	wantRedirect(t, c.post("/anbieter", "aktion", "entfernen", "verstanden", "ja"), "/bestaetigen")
+	// Weitere Verbindungen, Ersetzen und Entfernen nur mit frischer
+	// Bestätigung.
+	konfig2 := strings.Replace(konfig, "vpn.example.net", "vpn2.example.net", 1)
+	wantRedirect(t, c.post("/anbieter", "aktion", "speichern", "konfig", konfig2), "/bestaetigen")
+	wantRedirect(t, c.post("/anbieter", "aktion", "entfernen", "nr", "1", "verstanden", "ja"), "/bestaetigen")
 	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/konto")
-	wantRedirect(t, c.post("/anbieter", "aktion", "entfernen"), "/anbieter")
+	wantRedirect(t, c.post("/anbieter", "aktion", "speichern", "konfig", konfig2), "/anbieter")
+	b = c.do("GET", "/anbieter", nil).Body.String()
+	for _, w := range []string{"<h2>Verbindung 2</h2>", "vpn2.example.net:51820", "Weitere Verbindung hinterlegen", "Verbindung 2 ersetzen", "wechseln auf eine der übrigen"} {
+		if !strings.Contains(b, w) {
+			t.Errorf("Anbieter-Seite ohne %q", w)
+		}
+	}
+	if r := c.post("/anbieter", "aktion", "entfernen", "nr", "11", "verstanden", "ja"); r.Code != http.StatusBadRequest {
+		t.Fatalf("Nummer 11: %d", r.Code)
+	}
+	wantRedirect(t, c.post("/anbieter", "aktion", "entfernen", "nr", "1"), "/anbieter")
 	if len(wg.sets.Anb4) != 1 {
 		t.Fatal("ohne Häkchen entfernt")
 	}
-	wantRedirect(t, c.post("/anbieter", "aktion", "entfernen", "verstanden", "ja"), "/anbieter")
+	// Entfernen einer von zwei: Das Gerät nutzt die übrige.
+	wantRedirect(t, c.post("/anbieter", "aktion", "entfernen", "nr", "1", "verstanden", "ja"), "/anbieter")
+	if len(wg.sets.Anb4) != 1 {
+		t.Fatalf("Gerät nach Entfernen einer von zwei Verbindungen gesperrt: %+v", wg.sets)
+	}
+	if b = c.do("GET", "/geraete/"+id, nil).Body.String(); !strings.Contains(b, "Verbindung 2</a>") {
+		t.Fatalf("Geräteseite nach Entfernen:\n%s", b)
+	}
+	wantRedirect(t, c.post("/anbieter", "aktion", "entfernen", "nr", "2", "verstanden", "ja"), "/anbieter")
 	if len(wg.sets.V4) != 0 || len(wg.sets.Anb4) != 0 {
 		t.Fatalf("Anbieter-Gerät nach Entfernen nicht gesperrt: %+v", wg.sets)
 	}

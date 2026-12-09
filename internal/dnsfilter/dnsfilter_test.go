@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -650,10 +651,9 @@ func TestAnbieterPfad(t *testing.T) {
 	d.Neuaufbau(ctx)
 	var gefragt int
 	var fehler error
-	d.anbFragen = func(_ context.Context, z *anbieterZustand, m *dns.Msg) (*dns.Msg, error) {
-		if z.server != netip.MustParseAddr("10.64.0.1") || z.quelle != netip.MustParseAddr("10.66.1.2") {
-			t.Fatalf("Weg %v von %v", z.server, z.quelle)
-		}
+	var wege []string
+	d.anbFragen = func(_ context.Context, z *anbieterWeg, m *dns.Msg) (*dns.Msg, error) {
+		wege = append(wege, z.server.String()+" von "+z.quelle.String())
 		gefragt++
 		if fehler != nil {
 			return nil, fehler
@@ -674,7 +674,10 @@ func TestAnbieterPfad(t *testing.T) {
 		}
 		return dctx.Res
 	}
-	st := AnbieterStand{Adressen: []string{"10.218.0.5", "fd12:3456:789a:1::5"}, DNS4: "10.64.0.1", Quelle4: "10.66.1.2"}
+	// Zwei Verbindungen; 10.218.0.7 ist Anbieter-Gerät ohne Verbindung.
+	st := AnbieterStand{Adressen: []string{"10.218.0.5", "fd12:3456:789a:1::5", "10.218.0.6", "10.218.0.7"}, Wege: []AnbieterWeg{
+		{Nr: 1, Adressen: []string{"10.218.0.5", "fd12:3456:789a:1::5"}, DNS4: "10.64.0.1", Quelle4: "10.218.1.1"},
+		{Nr: 3, Adressen: []string{"10.218.0.6"}, DNS4: "172.16.0.1", Quelle4: "10.218.1.3"}}}
 	if err := d.anbieterSetzen(st); err != nil {
 		t.Fatal(err)
 	}
@@ -687,9 +690,15 @@ func TestAnbieterPfad(t *testing.T) {
 			t.Fatalf("über den Anbieter: %v", r)
 		}
 	}
-	if gefragt != 2 || doh.zahl() != 0 {
-		t.Fatalf("Anbieter %d, DoH %d", gefragt, doh.zahl())
+	anfrage("10.218.0.6:4000", "example.org")
+	if gefragt != 3 || doh.zahl() != 0 || !slices.Equal(wege, []string{"10.64.0.1 von 10.218.1.1", "10.64.0.1 von 10.218.1.1", "172.16.0.1 von 10.218.1.3"}) {
+		t.Fatalf("Anbieter %d %v, DoH %d", gefragt, wege, doh.zahl())
 	}
+	// Anbieter-Gerät ohne Verbindung: SERVFAIL, nie DoH.
+	if r := anfrage("10.218.0.7:4000", "example.org"); r.Rcode != dns.RcodeServerFailure || doh.zahl() != 0 || gefragt != 3 {
+		t.Fatalf("ohne Verbindung: %v", r)
+	}
+	gefragt = 2
 	fehler = errors.New("Tunnel weg")
 	if r := anfrage("10.218.0.5:4000", "example.net"); r.Rcode != dns.RcodeServerFailure || doh.zahl() != 0 {
 		t.Fatalf("Ausfall: %v, DoH %d", r, doh.zahl())
@@ -700,7 +709,7 @@ func TestAnbieterPfad(t *testing.T) {
 		t.Fatalf("normal: %v, DoH %d, Anbieter %d", r, doh.zahl(), gefragt)
 	}
 	// Neustart: Die gespeicherte Liste gilt weiter.
-	d.anb.Store(&anbieterZustand{quellen: map[netip.Addr]bool{}})
+	d.anb.Store(leererAnbieterZustand())
 	d.anbieterLaden()
 	anfrage("10.218.0.5:4000", "example.com")
 	if gefragt != 4 {
@@ -727,6 +736,14 @@ func TestAnbieterPfad(t *testing.T) {
 	if r := anfrage("10.218.0.5:4000", "neu.example.org"); r.Rcode != dns.RcodeServerFailure || doh.zahl() != vorher {
 		t.Fatalf("ohne Weg: %v", r)
 	}
+	// Gespeicherte Datei aus v1.3 (eine Verbindung): gilt als Weg 1.
+	alt := `{"adressen":["10.218.0.5"],"dns4":"10.64.0.1","quelle4":"10.66.1.2"}`
+	os.WriteFile(d.AnbieterDatei, []byte(alt), 0o600)
+	d.anbieterLaden()
+	if z := d.anb.Load(); z.unbekannt || z.quellen[netip.MustParseAddr("10.218.0.5")] != z.wege[1] || z.wege[1].quelle != netip.MustParseAddr("10.66.1.2") {
+		t.Fatalf("alte Datei: %+v", z)
+	}
+	a5 := []string{"10.218.0.5"}
 	for _, kaputt := range []AnbieterStand{
 		{Adressen: []string{"198.51.100.5"}},
 		{Adressen: []string{"10.218.0.1"}},
@@ -734,6 +751,12 @@ func TestAnbieterPfad(t *testing.T) {
 		{DNS4: "10.64.0.1"},
 		{DNS4: "10.64.0.1", Quelle4: "fc00::1"},
 		{DNS6: "127.0.0.1", Quelle6: "::1"},
+		{Adressen: a5, Wege: []AnbieterWeg{{Nr: 0, DNS4: "10.64.0.1", Quelle4: "10.218.1.1"}}},
+		{Adressen: a5, Wege: []AnbieterWeg{{Nr: 11, DNS4: "10.64.0.1", Quelle4: "10.218.1.1"}}},
+		{Adressen: a5, Wege: []AnbieterWeg{{Nr: 1, DNS4: "10.64.0.1", Quelle4: "10.218.1.1"}, {Nr: 1, DNS4: "10.64.0.1", Quelle4: "10.218.1.2"}}},
+		{Adressen: a5, Wege: []AnbieterWeg{{Nr: 1, Adressen: []string{"10.218.0.6"}, DNS4: "10.64.0.1", Quelle4: "10.218.1.1"}}},
+		{Adressen: a5, Wege: []AnbieterWeg{{Nr: 1, Adressen: a5, DNS4: "10.64.0.1", Quelle4: "10.218.1.1"}, {Nr: 2, Adressen: a5, DNS4: "10.64.0.1", Quelle4: "10.218.1.2"}}},
+		{Adressen: a5, DNS4: "10.64.0.1", Quelle4: "10.66.1.2", Wege: []AnbieterWeg{{Nr: 1, DNS4: "10.64.0.1", Quelle4: "10.218.1.1"}}},
 	} {
 		if d.anbieterSetzen(kaputt) == nil {
 			t.Errorf("angenommen: %+v", kaputt)
@@ -773,11 +796,11 @@ func TestAnbieterFragenTCP(t *testing.T) {
 	anbieterPort = uint16(port)
 	defer func() { anbieterPort = alt }()
 	lo := netip.MustParseAddr("127.0.0.1")
-	r, err := anbieterFragen(context.Background(), &anbieterZustand{server: lo, quelle: lo}, frage("example.org"))
+	r, err := anbieterFragen(context.Background(), &anbieterWeg{server: lo, quelle: lo}, frage("example.org"))
 	if err != nil || len(r.Answer) != 1 || tcp.Load() != 1 {
 		t.Fatal(r, err, tcp.Load())
 	}
-	if _, err := anbieterFragen(context.Background(), &anbieterZustand{}, frage("example.org")); err == nil {
+	if _, err := anbieterFragen(context.Background(), nil, frage("example.org")); err == nil {
 		t.Fatal("ohne Server beantwortet")
 	}
 }

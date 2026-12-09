@@ -32,6 +32,9 @@ type System interface {
 	// AnbieterAbgleichen bringt den Anbieter-Pfad (Schnittstelle, Routen,
 	// Regeln) auf den Sollzustand und liest ihn danach (SPEC.md 12.5).
 	AnbieterAbgleichen(ctx context.Context, soll AnbieterSoll) (AnbieterIst, error)
+	// AnbieterLesen liest den Anbieter-Pfad (beim Start: Zuweisungen der
+	// Geräte übernehmen).
+	AnbieterLesen(ctx context.Context, netz6 netip.Prefix) (AnbieterIst, error)
 }
 
 // Linux ist das System mit ip, wg, nft und conntrack.
@@ -130,7 +133,8 @@ func (Linux) PeerEntfernen(ctx context.Context, pub string) error {
 // Sets sind die Adressmengen der Firewall: Geräte im normalen Modus, davon
 // die mit Ausnahme von den Torrent-Protokollregeln, und Geräte im Tor-Modus.
 // Anbieter-Geräte stehen in V4/V6 und zugleich in Anb4/Anb6 der eigenen
-// Tabelle NftAnbTabelle; AnbQuellen sind die Tunneladressen der Verbindung.
+// Tabelle NftAnbTabelle; AnbQuellen sind die Hilfsadressen des DNS-Filters
+// (eine je Verbindung und Adressfamilie).
 type Sets struct {
 	V4, V6, Frei4, Frei6, Tor4, Tor6 []netip.Addr
 	Anb4, Anb6, AnbQuellen           []netip.Addr

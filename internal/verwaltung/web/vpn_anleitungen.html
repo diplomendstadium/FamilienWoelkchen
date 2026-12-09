@@ -110,8 +110,9 @@
 <li><strong>Fehlalarme:</strong> Andere Programme können die genannten Ports zufällig nutzen. Dann lassen sich die Protokollregeln auf der Seite des Geräts für dieses eine Gerät aussetzen. Sperrt eine Liste eine harmlose Seite, hilft eine <a href="/dns">Freigabe</a>.</li>
 </ul>
 
-<h2 id="anbieter">Ausgang über einen VPN-Anbieter</h2>
-<p>Der Server braucht vom Anbieter eine WireGuard-Konfiguration für Linux, die du unter <a href="/anbieter">VPN-Anbieter</a> einfügst. Danach stellst du einzelne Geräte auf „über VPN-Anbieter“ um. Beim Anbieter zählt der Server als ein Gerät, egal wie viele deiner Geräte diesen Modus nutzen. Stand der Angaben: {{.Daten.AnbieterGeprueft}}; die Seiten der Anbieter können sich ändern.</p>
+<h2 id="anbieter">Ausgang über VPN-Anbieter</h2>
+<p>Der Server braucht vom Anbieter eine WireGuard-Konfiguration für Linux, die du unter <a href="/anbieter">VPN-Anbieter</a> einfügst. Danach stellst du einzelne Geräte auf „über VPN-Anbieter“ um. Beim Anbieter zählt jeder Schlüssel des Servers als ein Gerät, egal wie viele deiner Geräte diesen Modus nutzen. Stand der Angaben: {{.Daten.AnbieterGeprueft}}; die Seiten der Anbieter können sich ändern.</p>
+<p><strong>Mehrere Verbindungen:</strong> Bis zu zehn Konfigurationen lassen sich hinterlegen, etwa zu Servern in verschiedenen Ländern oder bei zwei Anbietern. Jedes Gerät erhält zufällig eine davon und alle zwei Stunden eine andere, sobald es gerade nichts überträgt; fällt eine aus, wechseln ihre Geräte sofort auf eine funktionierende. Jede weitere Konfiguration fügst du einzeln mit „Verbindung hinterlegen“ ein.</p>
 <p><strong>Wichtig für beide:</strong> Zusatzoptionen wie „Kill Switch“ oder Multihop nicht wählen. Sie fügen Zeilen wie <code>PostUp</code> hinzu, die der Server ablehnt; den Schutz vor dem direkten Weg übernimmt er selbst. Die Konfiguration enthält den privaten Schlüssel: nicht weitergeben, nach dem Einfügen die Datei löschen.</p>
 <h3>Mullvad VPN</h3>
 <ol>
@@ -119,6 +120,7 @@
 <li>Als Plattform Linux wählen, einen neuen Schlüssel erzeugen lassen (Mullvad empfiehlt einen eigenen Schlüssel je Gerät) und einen Standort wählen.</li>
 <li>Die Konfigurationsdatei herunterladen (etwa <code>se-mma-wg-001.conf</code>), mit einem Texteditor öffnen und den ganzen Inhalt kopieren.</li>
 <li>Unter <a href="/anbieter">VPN-Anbieter</a> einfügen und „Verbindung hinterlegen“ wählen.</li>
+<li>Für weitere Verbindungen einen anderen Standort wählen, die Datei herunterladen und ebenso einfügen.</li>
 </ol>
 <p class="leise klein">Die hinterlegten Geräte und Schlüssel verwaltet Mullvad unter <a href="https://mullvad.net/en/account/devices" rel="noreferrer">mullvad.net/en/account/devices</a>. Wird der Schlüssel dort gelöscht, endet die Verbindung; dann eine neue Konfiguration erzeugen und einfügen.</p>
 <h3>IVPN</h3>
@@ -138,6 +140,6 @@ PublicKey = öffentlicher Schlüssel des Servers
 Endpoint = servername.wg.ivpn.net:2049
 AllowedIPs = 0.0.0.0/0, ::/0</pre></li>
 </ol>
-<p class="leise klein">IVPN erlaubt je nach Tarif fünf oder zehn Geräte.</p>
+<p class="leise klein">IVPN erlaubt je nach Tarif fünf oder zehn Geräte. Für eine weitere Verbindung in Schritt 4 einen anderen Server wählen und den Text mit dessen Namen und Schlüssel erneut einfügen.</p>
 <p class="leise klein">Die Verbindung wird nie als Skript ausgeführt; der Server übernimmt nur die oben genannten Werte. IPv6 geht über den Anbieter nur, wenn der Server selbst einen IPv6-Ausgang hat.</p>
 {{end}}

@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/netip"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -26,24 +28,32 @@ type fakeSys struct {
 	getrennt    []netip.Addr
 	log         []string
 	neu         bool
-	// Anbieter-Pfad: Sets, letzter Sollzustand, simulierte Störung.
+	// Anbieter-Pfad: Sets, letzter Sollzustand, simulierte Störung je
+	// Verbindung, Handshakes je Verbindung und die beim Start gelesenen
+	// Regeln.
 	anb4, anb6, anbQuellen []netip.Addr
 	anbSoll                AnbieterSoll
-	anbKaputt              bool
-	anbHandshake           int64
+	anbKaputt              map[int]bool
+	anbHandshake           map[int]int64
+	anbStart               map[netip.Addr]int
 }
 
 func (f *fakeSys) AnbieterAbgleichen(_ context.Context, soll AnbieterSoll) (AnbieterIst, error) {
 	f.anbSoll = soll
 	f.log = append(f.log, "anbieter")
-	ist := AnbieterIst{Regeln: append([]netip.Addr(nil), soll.Quellen...)}
-	if soll.V != nil && !f.anbKaputt {
-		ist.Link, ist.PeerPub, ist.Peers = true, soll.V.PeerPub, 1
-		ist.Adressen = soll.V.Quellen()
-		ist.Route4, ist.Route6 = true, soll.IPv6
-		ist.Handshake = f.anbHandshake
+	ist := AnbieterIst{Verbindungen: map[int]AnbieterVerbIst{}, Regeln: maps.Clone(soll.Regeln), Hilfe: slices.Clone(soll.Hilfe)}
+	for nr, vs := range soll.Verbindungen {
+		if f.anbKaputt[nr] {
+			continue
+		}
+		ist.Verbindungen[nr] = AnbieterVerbIst{Link: true, PeerPub: vs.V.PeerPub, Peers: 1, Adressen: vs.V.Tunneladressen(),
+			Route4: true, Route6: vs.IPv6, Handshake: f.anbHandshake[nr]}
 	}
 	return ist, nil
+}
+
+func (f *fakeSys) AnbieterLesen(context.Context, netip.Prefix) (AnbieterIst, error) {
+	return AnbieterIst{Regeln: maps.Clone(f.anbStart)}, nil
 }
 
 func (f *fakeSys) SchnittstelleSichern(context.Context, netip.Prefix) (bool, error) {
@@ -109,7 +119,7 @@ func testDienst(t *testing.T) (*Dienst, *fakeSys, *time.Time) {
 	t.Cleanup(func() { st.DB.Close() })
 	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
 	st.Now = func() time.Time { return now }
-	fs := &fakeSys{peers: map[string]PeerZaehler{}}
+	fs := &fakeSys{peers: map[string]PeerZaehler{}, anbHandshake: map[int]int64{}, anbKaputt: map[int]bool{}}
 	d := &Dienst{K: Konfig{Domain: "familie.test", ULA: "fd12:3456:789a::/48"}, S: st, Sys: fs}
 	alt := SchluesselP
 	t.Cleanup(func() { _ = alt })
@@ -458,11 +468,11 @@ func TestSetsText(t *testing.T) {
 		t.Fatalf("%q", s)
 	}
 	a := SetsText(Sets{V4: []netip.Addr{netip.MustParseAddr("10.218.0.3")}, Anb4: []netip.Addr{netip.MustParseAddr("10.218.0.3")},
-		AnbQuellen: []netip.Addr{netip.MustParseAddr("10.66.1.2"), netip.MustParseAddr("fc00::9")}})
+		AnbQuellen: []netip.Addr{Hilfe4(1), netip.MustParseAddr("fd12:3456:789a:2::1")}})
 	for _, w := range []string{"set anb4 { type ipv4_addr; elements = { 10.218.0.3 }; }", "set anb6 { type ipv6_addr; }",
-		"set quelle4 { type ipv4_addr; elements = { 10.66.1.2 }; }", "set quelle6 { type ipv6_addr; elements = { fc00::9 }; }",
-		`iifname "wg-fw" ip saddr @anb4 oifname != "wg-fw-anb" reject`, `oifname "wg-fw-anb" meta nfproto ipv4 ip saddr != @quelle4 reject`,
-		`iifname "wg-fw-anb" ct state != { established, related } drop`} {
+		"set quelle4 { type ipv4_addr; elements = { 10.218.1.1 }; }", "set quelle6 { type ipv6_addr; elements = { fd12:3456:789a:2::1 }; }",
+		`iifname "wg-fw" ip saddr @anb4 oifname != "wg-fw-anb*" reject`, `oifname "wg-fw-anb*" meta nfproto ipv4 ip saddr != @quelle4 reject`,
+		`iifname "wg-fw-anb*" ct state != { established, related } drop`} {
 		if !strings.Contains(a, w) {
 			t.Fatalf("fehlt %q in\n%s", w, a)
 		}

@@ -24,9 +24,11 @@ var katalogS6 = map[string]Def{
 	},
 	"VPN_ANBIETER_GETRENNT": {
 		Schwere: Warnung, Komponenten: []string{"tunnel"}, Art: "dienste",
+		Params: map[string]string{"1": "Verbindung 1", "2": "Verbindung 2", "3": "Verbindung 3", "4": "Verbindung 4", "5": "Verbindung 5",
+			"6": "Verbindung 6", "7": "Verbindung 7", "8": "Verbindung 8", "9": "Verbindung 9", "10": "Verbindung 10"},
 		Titel:      "VPN-Anbieter seit über einer Stunde nicht verbunden",
-		Erklaerung: "Mit der hinterlegten Verbindung zum VPN-Anbieter gelang seit mehr als einer Stunde kein Handshake. Geräte mit Ausgang über den Anbieter erreichen das Internet in dieser Zeit nicht; die Dienste des Servers erreichen sie weiter. Sie weichen nie auf direkten Verkehr aus.",
-		Abhilfe:    "In der VPN-Verwaltung den Zustand der Anbieter-Verbindung ansehen. Oft ist das Gerätelimit beim Anbieter erreicht, der Schlüssel dort gelöscht oder der Anbieter-Server gewechselt; dann beim Anbieter eine neue WireGuard-Konfiguration erzeugen und einfügen.",
+		Erklaerung: "Mit der genannten Verbindung zu einem VPN-Anbieter gelang seit mehr als einer Stunde kein Handshake. Ihre Geräte nutzen eine der übrigen Verbindungen; gibt es keine funktionierende, erreichen Geräte mit Ausgang über VPN-Anbieter das Internet nicht, die Dienste des Servers aber weiter. Sie weichen nie auf direkten Verkehr aus.",
+		Abhilfe:    "In der VPN-Verwaltung unter „VPN-Anbieter“ den Zustand der Verbindung ansehen. Oft ist das Gerätelimit beim Anbieter erreicht, der Schlüssel dort gelöscht oder der Anbieter-Server gewechselt; dann beim Anbieter eine neue WireGuard-Konfiguration erzeugen und die Verbindung damit ersetzen oder sie entfernen.",
 	},
 	"DNS_RESOLVER_AUSFALL": {
 		Schwere: Warnung, Komponenten: []string{"dns"}, Art: "dienste",

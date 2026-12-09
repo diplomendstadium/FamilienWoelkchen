@@ -2,15 +2,20 @@ package vpn
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/netip"
 	"os"
 	"os/exec"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/lokalrpc"
 )
 
 // Beispielkonfigurationen im Aufbau der Anbieter (Dokumentationsadressen
@@ -85,6 +90,14 @@ func TestParseAnbieter(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
+	// Ein längerer Keepalive wird gekürzt: Sonst fiele eine gestörte
+	// Verbindung zu spät auf.
+	if c, err := ParseAnbieter(ok("")+"PersistentKeepalive = 60\n", n6, ""); err != nil || c.Keepalive != AnbKeepalive {
+		t.Fatalf("Keepalive: %+v %v", c, err)
+	}
+	if _, err := ParseAnbieter(strings.Replace(ok(""), "Address = 10.66.1.2/32", "Address = 10.218.1.3/32", 1), n6, ""); err == nil {
+		t.Fatal("Adresse im Hilfsnetz angenommen")
+	}
 	if _, err := ParseAnbieter(strings.Repeat("#", MaxAnbieterText+1), n6, ""); err == nil {
 		t.Fatal("zu langer Text angenommen")
 	}
@@ -116,34 +129,50 @@ func TestEndpunktAufloesen(t *testing.T) {
 }
 
 func TestAnbieterNachweis(t *testing.T) {
-	v := &Anbieter{Adresse4: netip.MustParseAddr("10.66.1.2"), PeerPub: "P"}
-	q := []netip.Addr{netip.MustParseAddr("10.218.0.5"), netip.MustParseAddr("10.66.1.2")}
-	soll := AnbieterSoll{V: v, Quellen: q}
-	ist := AnbieterIst{Link: true, PeerPub: "P", Peers: 1, Adressen: []netip.Addr{v.Adresse4}, Route4: true, Regeln: q}
-	if err := AnbieterNachweis(soll, ist); err != nil {
+	v := &Anbieter{Nr: 1, Adresse4: netip.MustParseAddr("10.66.1.2"), PeerPub: "P"}
+	n6 := netip.MustParsePrefix("fd12:3456:789a:1::/64")
+	g, h := netip.MustParseAddr("10.218.0.5"), Hilfe4(1)
+	soll := AnbieterSoll{Verbindungen: map[int]AnbieterVerbSoll{1: {V: v}}, Netz6: n6, Hilfe: []netip.Addr{h},
+		Regeln: map[netip.Addr]int{g: 1, h: 1, netip.MustParseAddr("10.218.0.6"): 2}}
+	ist := func() AnbieterIst {
+		return AnbieterIst{Verbindungen: map[int]AnbieterVerbIst{1: {Link: true, PeerPub: "P", Peers: 1, Adressen: []netip.Addr{v.Adresse4}, Route4: true}},
+			Regeln: map[netip.Addr]int{g: 1, h: 1}, Hilfe: []netip.Addr{h}}
+	}
+	if err := AnbieterNachweis(soll, ist(), 1); err != nil {
 		t.Fatal(err)
 	}
+	verb := func(f func(*AnbieterVerbIst)) func(*AnbieterIst) {
+		return func(i *AnbieterIst) {
+			x := i.Verbindungen[1]
+			f(&x)
+			i.Verbindungen[1] = x
+		}
+	}
 	for name, kaputt := range map[string]func(*AnbieterIst){
-		"Link":   func(i *AnbieterIst) { i.Link = false },
-		"Peer":   func(i *AnbieterIst) { i.PeerPub = "X" },
-		"Peers":  func(i *AnbieterIst) { i.Peers = 2 },
-		"Route":  func(i *AnbieterIst) { i.Route4 = false },
-		"Route6": func(i *AnbieterIst) { i.Route6 = true },
-		"Regel":  func(i *AnbieterIst) { i.Regeln = q[1:] },
-		"Adr":    func(i *AnbieterIst) { i.Adressen = nil },
+		"Link":        verb(func(i *AnbieterVerbIst) { i.Link = false }),
+		"Peer":        verb(func(i *AnbieterVerbIst) { i.PeerPub = "X" }),
+		"Peers":       verb(func(i *AnbieterVerbIst) { i.Peers = 2 }),
+		"Route":       verb(func(i *AnbieterVerbIst) { i.Route4 = false }),
+		"Route6":      verb(func(i *AnbieterVerbIst) { i.Route6 = true }),
+		"Adr":         verb(func(i *AnbieterVerbIst) { i.Adressen = nil }),
+		"Fehlt":       func(i *AnbieterIst) { delete(i.Verbindungen, 1) },
+		"Regel":       func(i *AnbieterIst) { delete(i.Regeln, g) },
+		"RegelFalsch": func(i *AnbieterIst) { i.Regeln[g] = 2 },
+		"Hilfe":       func(i *AnbieterIst) { i.Hilfe = nil },
 	} {
-		k := ist
+		k := ist()
 		kaputt(&k)
-		if AnbieterNachweis(soll, k) == nil {
+		if AnbieterNachweis(soll, k, 1) == nil {
 			t.Errorf("%s: Nachweis trotz Fehler", name)
 		}
 	}
-	if AnbieterNachweis(AnbieterSoll{Quellen: q}, ist) == nil {
+	if AnbieterNachweis(soll, ist(), 2) == nil {
 		t.Fatal("Nachweis ohne Verbindung")
 	}
 }
 
-// anbieterDienst richtet einen Testdienst mit Anbieter-Verbindung ein.
+// anbieterDienst richtet einen Testdienst für Anbieter-Verbindungen ein;
+// geprueft sammelt die Nummern der geprüften Verbindungen.
 func anbieterDienst(t *testing.T) (*Dienst, *fakeSys, *[]AnbieterDNS, *error) {
 	d, fs, _ := testDienst(t)
 	var dns []AnbieterDNS
@@ -152,11 +181,30 @@ func anbieterDienst(t *testing.T) (*Dienst, *fakeSys, *[]AnbieterDNS, *error) {
 		dns = append(dns, a)
 		return nil
 	}
-	d.AnbieterPruefen = func(context.Context) error { return pruef }
+	d.AnbieterPruefen = func(context.Context, int) error { return pruef }
 	d.Nachschlagen = func(context.Context, string) ([]netip.Addr, error) {
 		return []netip.Addr{netip.MustParseAddr("192.0.2.5")}, nil
 	}
 	return d, fs, &dns, &pruef
+}
+
+// ansichten liest die Antwort von anbieter.speichern.
+func ansichten(t *testing.T, r lokalrpc.Antwort) []AnbieterAnsicht {
+	t.Helper()
+	if !r.OK {
+		t.Fatal(r.Meldung)
+	}
+	var l []AnbieterAnsicht
+	if err := json.Unmarshal(r.Daten, &l); err != nil {
+		t.Fatal(err)
+	}
+	return l
+}
+
+func speichern(t *testing.T, d *Dienst, text string) []AnbieterAnsicht {
+	t.Helper()
+	r, _ := rufe(t, d, "anbieter.speichern", map[string]string{"konfig": text})
+	return ansichten(t, r)
 }
 
 func TestUmschaltenAnbieter(t *testing.T) {
@@ -174,10 +222,10 @@ func TestUmschaltenAnbieter(t *testing.T) {
 	if _, err := d.Umschalten(ctx, g.ID, ModusAnbieter); !errors.Is(err, ErrKeinAnbieter) {
 		t.Fatal(err)
 	}
-	if _, a := rufe(t, d, "anbieter.speichern", map[string]string{"konfig": ivpnText(t)}); a == nil || a["endpunkt"] != "de1.gw.example.net:2049" {
-		t.Fatalf("%v", a)
+	if l := speichern(t, d, ivpnText(t)); len(l) != 1 || l[0].Nr != 1 || l[0].Endpunkt != "de1.gw.example.net:2049" {
+		t.Fatalf("%+v", l)
 	}
-	if fs.anbSoll.V == nil || fs.anbSoll.Endpunkt.String() != "192.0.2.5:2049" || !fs.anbSoll.Erzwingen {
+	if v := fs.anbSoll.Verbindungen[1]; v.V == nil || v.Endpunkt.String() != "192.0.2.5:2049" || !v.Erzwingen {
 		t.Fatalf("%+v", fs.anbSoll)
 	}
 	// Prüfung scheitert: gesperrt, nie normal.
@@ -188,7 +236,7 @@ func TestUmschaltenAnbieter(t *testing.T) {
 	if slices.Contains(fs.v4, a4) || slices.Contains(fs.anb4, a4) {
 		t.Fatal("Gerät nach gescheiterter Prüfung nicht gesperrt")
 	}
-	if !slices.Contains(fs.anbSoll.Quellen, a4) {
+	if nr, ok := fs.anbSoll.Regeln[a4]; !ok || nr != 1 {
 		t.Fatal("Regelpaar für das gesperrte Anbieter-Gerät fehlt")
 	}
 	// Die Spalte mode kennt nur normal und tor.
@@ -202,20 +250,26 @@ func TestUmschaltenAnbieter(t *testing.T) {
 	if err != nil || g2.Modus != ModusAnbieter {
 		t.Fatal(g2, err)
 	}
-	if !slices.Contains(fs.v4, a4) || !slices.Contains(fs.anb4, a4) || !slices.Contains(fs.anbQuellen, netip.MustParseAddr("172.29.4.9")) {
+	if !slices.Contains(fs.v4, a4) || !slices.Contains(fs.anb4, a4) || !slices.Contains(fs.anbQuellen, Hilfe4(1)) {
 		t.Fatalf("Freigabe fehlt: %v %v %v", fs.v4, fs.anb4, fs.anbQuellen)
 	}
+	if d.ansicht(mustGeraet(t, d, g.ID), nil).AnbieterNr != 1 {
+		t.Fatal("Zuweisung fehlt in der Ansicht")
+	}
 	letzte := (*dns)[len(*dns)-1]
-	if !slices.Contains(letzte.Adressen, a4.String()) || letzte.DNS4 != "172.16.0.1" || letzte.Quelle4 != "172.29.4.9" || letzte.DNS6 != "" {
+	if len(letzte.Wege) != 1 || !slices.Contains(letzte.Adressen, a4.String()) {
 		t.Fatalf("%+v", letzte)
 	}
+	if w := letzte.Wege[0]; w.Nr != 1 || !slices.Contains(w.Adressen, a4.String()) || w.DNS4 != "172.16.0.1" || w.Quelle4 != Hilfe4(1).String() || w.DNS6 != "" {
+		t.Fatalf("%+v", w)
+	}
 	// Pfad im Kernel kaputt: beim nächsten Abgleich gesperrt.
-	fs.anbKaputt = true
+	fs.anbKaputt[1] = true
 	d.Abgleichen(ctx)
 	if slices.Contains(fs.v4, a4) || !d.ansicht(mustGeraet(t, d, g.ID), nil).AnbieterGesperrt {
 		t.Fatal("Gerät ohne nachgewiesenen Pfad freigegeben")
 	}
-	fs.anbKaputt = false
+	fs.anbKaputt[1] = false
 	d.Abgleichen(ctx)
 	if !slices.Contains(fs.anb4, a4) {
 		t.Fatal("Freigabe nach Reparatur fehlt")
@@ -228,24 +282,236 @@ func TestUmschaltenAnbieter(t *testing.T) {
 	}
 	d.DNSAnbieter = func(context.Context, AnbieterDNS) error { return nil }
 	d.Abgleichen(ctx)
-	// Verbindung entfernt: gesperrt, Regeln bleiben, Verbindungen getrennt.
+	// Verbindung entfernt: gesperrt, „unreachable“ bleibt, Verbindungen getrennt.
 	fs.getrennt = nil
-	if r, _ := rufe(t, d, "anbieter.entfernen", nil); !r.OK {
+	if r, _ := rufe(t, d, "anbieter.entfernen", map[string]int{"nr": 1}); !r.OK {
 		t.Fatal(r.Meldung)
 	}
-	if slices.Contains(fs.v4, a4) || fs.anbSoll.V != nil || !slices.Contains(fs.anbSoll.Quellen, a4) || !slices.Contains(fs.getrennt, a4) {
+	if nr, ok := fs.anbSoll.Regeln[a4]; slices.Contains(fs.v4, a4) || len(fs.anbSoll.Verbindungen) != 0 || !ok || nr != 0 || !slices.Contains(fs.getrennt, a4) {
 		t.Fatalf("nach Entfernen: v4=%v soll=%+v getrennt=%v", fs.v4, fs.anbSoll, fs.getrennt)
+	}
+	if r, _ := rufe(t, d, "anbieter.entfernen", map[string]int{"nr": 1}); r.OK || r.Code != "VPN_ANBIETER_UNBEKANNT" {
+		t.Fatalf("%+v", r)
 	}
 	// Zurück auf normal: Regeln weg, normal freigegeben, ohne Anbieter-Set.
 	g3, err := d.Umschalten(ctx, g.ID, ModusNormal)
 	if err != nil || g3.Modus != ModusNormal {
 		t.Fatal(g3, err)
 	}
-	if !slices.Contains(fs.v4, a4) || slices.Contains(fs.anb4, a4) || slices.Contains(fs.anbSoll.Quellen, a4) {
+	if _, ok := fs.anbSoll.Regeln[a4]; !slices.Contains(fs.v4, a4) || slices.Contains(fs.anb4, a4) || ok {
 		t.Fatal("normal nach Anbieter falsch eingetragen")
 	}
 	if d.S.Einstellung(ctx, anbieterSchluessel(g.ID)) != "" {
 		t.Fatal("Markierung nach Wechsel auf normal übrig")
+	}
+}
+
+// endpunktText ist ivpnText mit eigenem Port (eine andere Verbindung).
+func endpunktText(t *testing.T, port int) string {
+	return strings.Replace(ivpnText(t), ":2049", fmt.Sprintf(":%d", port), 1)
+}
+
+// TestAnbieterMehrere prüft die zufällige Zuweisung, das sofortige
+// Ausweichen bei Störung und den Wechsel nach zwei Stunden im Ruhezustand
+// (SPEC.md 12.5) mit fester Uhr und festgelegtem Zufall.
+func TestAnbieterMehrere(t *testing.T) {
+	d, fs, dns, _ := anbieterDienst(t)
+	ctx := context.Background()
+	now := d.S.Now()
+	d.S.Now = func() time.Time { return now }
+	var wahl []int
+	d.Zufall = func(n int) int {
+		if len(wahl) == 0 {
+			return 0
+		}
+		x := wahl[0]
+		wahl = wahl[1:]
+		return x % n
+	}
+	frisch := func() {
+		for nr := 1; nr <= MaxAnbieter; nr++ {
+			fs.anbHandshake[nr] = now.Unix()
+		}
+	}
+	frisch()
+	for i := range 3 {
+		if l := speichern(t, d, endpunktText(t, 2000+i)); len(l) != i+1 || l[i].Nr != i+1 {
+			t.Fatalf("%+v", l)
+		}
+	}
+	d.Abgleichen(ctx)
+	pub := neuerPub(t)
+	wahl = []int{1}
+	r, a := rufe(t, d, "anlegen", map[string]any{"name": "Laptop", "public_key": pub, "ablauf": 0, "modus": ModusAnbieter})
+	if !r.OK || a["anbieter_offen"] != false {
+		t.Fatalf("%+v %v", r, a)
+	}
+	g := a["geraet"].(map[string]any)
+	id := g["id"].(string)
+	a4 := Adresse4(mustGeraet(t, d, id).Index)
+	nr := func() int { return d.anbZuw[id].nr }
+	if nr() != 2 || fs.anbSoll.Regeln[a4] != 2 || !slices.Contains(fs.anb4, a4) {
+		t.Fatalf("Zuweisung %d, Regel %d", nr(), fs.anbSoll.Regeln[a4])
+	}
+	letzte := (*dns)[len(*dns)-1]
+	if len(letzte.Wege) != 3 || !slices.Contains(letzte.Wege[1].Adressen, a4.String()) || len(letzte.Wege[0].Adressen) != 0 ||
+		letzte.Wege[1].Quelle4 != Hilfe4(2).String() {
+		t.Fatalf("%+v", letzte)
+	}
+	// Verbindung 2 gestört (kein Handshake seit über drei Minuten): sofort
+	// auf eine gesunde ausweichen, bestehende Verbindungen trennen.
+	now = now.Add(time.Minute)
+	frisch()
+	fs.anbHandshake[2] = now.Add(-AnbieterGestoertAb - time.Second).Unix()
+	d.Abgleichen(ctx)
+	fs.getrennt = nil
+	d.Abgleichen(ctx)
+	if nr() != 1 || fs.anbSoll.Regeln[a4] != 1 || !slices.Contains(fs.getrennt, a4) || !slices.Contains(fs.anb4, a4) {
+		t.Fatalf("kein Ausweichen: %d %v", nr(), fs.getrennt)
+	}
+	if l := d.anbieterAnsichten(); !l[1].Gestoert || l[0].Gestoert || l[0].Geraete != 1 {
+		t.Fatalf("%+v", l)
+	}
+	// Nach zwei Stunden, aber das Gerät überträgt gerade: kein Wechsel.
+	aktiv := func(bytes uint64) {
+		p := fs.peers[pub]
+		p.Handshake, p.RX = now.Unix(), p.RX+bytes
+		fs.peers[pub] = p
+	}
+	now = now.Add(AnbieterWechselNach + time.Minute)
+	frisch()
+	aktiv(1 << 20)
+	fs.getrennt = nil
+	d.Abgleichen(ctx)
+	if nr() != 1 || len(fs.getrennt) != 0 {
+		t.Fatalf("Wechsel trotz Verkehr: %d", nr())
+	}
+	// Fünf Minuten fast ohne Verkehr (nur Keepalives): jetzt eine andere
+	// zufällige gesunde Verbindung.
+	for range 6 {
+		now = now.Add(time.Minute)
+		frisch()
+		aktiv(100)
+		d.Abgleichen(ctx)
+		if nr() != 1 {
+			break
+		}
+		wahl = []int{1}
+	}
+	if nr() != 3 || !slices.Contains(fs.getrennt, a4) {
+		t.Fatalf("kein Wechsel im Ruhezustand: %d", nr())
+	}
+	// Mit nur einer gesunden Verbindung bleibt es bei ihr.
+	seit := d.anbZuw[id].seit
+	now = now.Add(AnbieterWechselNach + time.Minute)
+	frisch()
+	fs.anbHandshake[1], fs.anbHandshake[2] = 1, 1
+	d.Abgleichen(ctx)
+	d.Abgleichen(ctx)
+	if nr() != 3 || d.anbZuw[id].seit != seit {
+		t.Fatalf("Wechsel ohne gesunde Alternative: %d", nr())
+	}
+	// Verbindung entfernt: sofort eine andere.
+	frisch()
+	d.Abgleichen(ctx)
+	fs.getrennt = nil
+	if r, _ := rufe(t, d, "anbieter.entfernen", map[string]int{"nr": 3}); !r.OK {
+		t.Fatal(r.Meldung)
+	}
+	if n := nr(); (n != 1 && n != 2) || !slices.Contains(fs.getrennt, a4) || !slices.Contains(fs.anb4, a4) {
+		t.Fatalf("nach Entfernen: %d %v", n, fs.getrennt)
+	}
+	// Neustart des Dienstes: Zuweisung aus dem Kernel übernehmen, nichts
+	// trennen.
+	fs.anbStart = maps.Clone(fs.anbSoll.Regeln)
+	vorher := nr()
+	wahl = []int{1}
+	d.anbieterLaden(ctx, d.netz6)
+	fs.getrennt = nil
+	d.Abgleichen(ctx)
+	if nr() != vorher || slices.Contains(fs.getrennt, a4) {
+		t.Fatalf("Zuweisung nach Neustart %d statt %d", nr(), vorher)
+	}
+}
+
+func TestAnbieterGrenzen(t *testing.T) {
+	d, fs, _, _ := anbieterDienst(t)
+	ctx := context.Background()
+	for i := range MaxAnbieter {
+		speichern(t, d, endpunktText(t, 3000+i))
+	}
+	r, _ := rufe(t, d, "anbieter.speichern", map[string]string{"konfig": endpunktText(t, 4000)})
+	if r.OK || r.Code != "VPN_ANBIETER_VOLL" {
+		t.Fatalf("%+v", r)
+	}
+	if len(fs.anbSoll.Verbindungen) != MaxAnbieter || len(fs.anbSoll.Hilfe) != MaxAnbieter {
+		t.Fatalf("%d Verbindungen", len(fs.anbSoll.Verbindungen))
+	}
+	// Entfernen gibt die Nummer frei; die nächste Verbindung erhält sie.
+	if r, _ := rufe(t, d, "anbieter.entfernen", map[string]int{"nr": 4}); !r.OK {
+		t.Fatal(r.Meldung)
+	}
+	text := endpunktText(t, 4000)
+	if l := speichern(t, d, text); len(l) != MaxAnbieter || l[3].Nr != 4 || l[3].Endpunkt != "de1.gw.example.net:4000" {
+		t.Fatalf("%+v", l)
+	}
+	// Dieselbe Konfiguration ein zweites Mal: abgelehnt.
+	if r, _ := rufe(t, d, "anbieter.entfernen", map[string]int{"nr": 5}); !r.OK {
+		t.Fatal(r.Meldung)
+	}
+	if r, _ := rufe(t, d, "anbieter.speichern", map[string]string{"konfig": text}); r.OK || !strings.Contains(r.Meldung, "Verbindung 4") {
+		t.Fatalf("%+v", r)
+	}
+	// Ersetzen behält die Nummer und richtet die Schnittstelle neu ein.
+	r, _ = rufe(t, d, "anbieter.speichern", map[string]any{"konfig": mullvadText(t), "nr": 4})
+	if l := ansichten(t, r); l[3].Nr != 4 || l[3].Endpunkt != "198.51.100.7:51820" || !fs.anbSoll.Verbindungen[4].Erzwingen {
+		t.Fatalf("%+v", l)
+	}
+	for _, nr := range []int{0, 11, -1} {
+		if r, _ := rufe(t, d, "anbieter.entfernen", map[string]int{"nr": nr}); r.OK {
+			t.Fatalf("Nummer %d angenommen", nr)
+		}
+	}
+	if r, _ := rufe(t, d, "anbieter.speichern", map[string]any{"konfig": mullvadText(t), "nr": 5}); r.OK || r.Code != "VPN_ANBIETER_UNBEKANNT" {
+		t.Fatalf("%+v", r)
+	}
+	// Gespeichert und nach Neustart gleich.
+	l, err := d.S.AnbieterLesen(ctx)
+	if err != nil || len(l) != MaxAnbieter-1 {
+		t.Fatal(len(l), err)
+	}
+}
+
+// Eine Verbindung aus v1.3 wird als Verbindung 1 gelesen und beim nächsten
+// Speichern in die Liste übernommen.
+func TestAnbieterAlteVerbindung(t *testing.T) {
+	d, _, _, _ := anbieterDienst(t)
+	ctx := context.Background()
+	a, err := ParseAnbieter(mullvadText(t), d.netz6, d.serverPub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(a)
+	if _, err := d.S.DB.Exec(`INSERT INTO setting (key, value) VALUES (?, ?)`, einstAnbieterAlt, string(b)); err != nil {
+		t.Fatal(err)
+	}
+	l, err := d.S.AnbieterLesen(ctx)
+	if err != nil || len(l) != 1 || l[0].Nr != 1 || l[0].Endpunkt != a.Endpunkt {
+		t.Fatal(l, err)
+	}
+	d.anbieterLaden(ctx, d.netz6)
+	speichern(t, d, ivpnText(t))
+	if d.S.Einstellung(ctx, einstAnbieterAlt) != "" {
+		t.Fatal("alte Verbindung nicht übernommen")
+	}
+	if l, err := d.S.AnbieterLesen(ctx); err != nil || len(l) != 2 || l[0].Endpunkt != a.Endpunkt || l[1].Nr != 2 {
+		t.Fatal(l, err)
+	}
+	// Unlesbar: Hinweis, keine Verbindung.
+	d.S.DB.Exec(`UPDATE setting SET value = '[{' WHERE key = ?`, einstAnbieter)
+	d.anbieterLaden(ctx, d.netz6)
+	if len(d.anb) != 0 || d.anbLadeFehler == "" {
+		t.Fatal("unlesbare Liste nicht gemeldet")
 	}
 }
 
@@ -258,14 +524,12 @@ func TestAnbieterUngueltigUndStatus(t *testing.T) {
 	if r, _ := rufe(t, d, "anbieter.speichern", map[string]string{"konfig": ivpnText(t)}); r.OK || !strings.Contains(r.Meldung, "auflösen") {
 		t.Fatalf("%+v", r)
 	}
-	if fs.anbSoll.V != nil {
+	if len(fs.anbSoll.Verbindungen) != 0 {
 		t.Fatal("unauflösbare Verbindung eingerichtet")
 	}
 	d.Nachschlagen = nil
 	text := mullvadText(t)
-	if r, _ := rufe(t, d, "anbieter.speichern", map[string]string{"konfig": text}); !r.OK {
-		t.Fatal(r.Meldung)
-	}
+	speichern(t, d, text)
 	// Status ohne Schlüssel; IPv6 nur mit IPv6-Ausgang des Servers.
 	r, st := rufe(t, d, "status", nil)
 	if !r.OK {
@@ -275,17 +539,17 @@ func TestAnbieterUngueltigUndStatus(t *testing.T) {
 	if strings.Contains(string(r.Daten), priv) {
 		t.Fatal("privater Schlüssel im Status")
 	}
-	anb := st["anbieter"].(map[string]any)
-	if anb["ipv6"] != false || anb["frei"] != true {
-		t.Fatalf("%v", anb)
+	anb := st["anbieter"].([]any)[0].(map[string]any)
+	if anb["ipv6"] != false || anb["frei"] != true || st["anbieter_max"] != float64(MaxAnbieter) {
+		t.Fatalf("%v", st)
 	}
-	if fs.anbSoll.IPv6 || slices.Contains(fs.anbSoll.Quellen, netip.MustParseAddr("fc00:bbbb:bbbb:bb01::3:5a1f")) {
+	if fs.anbSoll.Verbindungen[1].IPv6 || slices.Contains(fs.anbSoll.Hilfe, Hilfe6(d.netz6, 1)) {
 		t.Fatal("IPv6 über den Anbieter ohne IPv6-Ausgang")
 	}
 	// Neu geladen (Neustart): Verbindung aus der Datenbank.
 	d.anb = nil
-	d.anbieterLaden(context.Background())
-	if d.anb == nil || d.anb.Endpunkt != "198.51.100.7:51820" {
+	d.anbieterLaden(context.Background(), d.netz6)
+	if d.anb[1] == nil || d.anb[1].v.Endpunkt != "198.51.100.7:51820" {
 		t.Fatal("Verbindung nach Neustart fehlt")
 	}
 }
@@ -294,36 +558,36 @@ func TestAnbieterEreignis(t *testing.T) {
 	d, fs, _, _ := anbieterDienst(t)
 	now := d.S.Now()
 	d.S.Now = func() time.Time { return now }
-	var gemeldet, behoben int
-	d.Melde = func(c, _ string) {
+	var gemeldet, behoben []string
+	d.Melde = func(c, p string) {
 		if c == "VPN_ANBIETER_GETRENNT" {
-			gemeldet++
+			gemeldet = append(gemeldet, p)
 		}
 	}
-	d.Behoben = func(c, _ string) {
+	d.Behoben = func(c, p string) {
 		if c == "VPN_ANBIETER_GETRENNT" {
-			behoben++
+			behoben = append(behoben, p)
 		}
 	}
 	ctx := context.Background()
-	if r, _ := rufe(t, d, "anbieter.speichern", map[string]string{"konfig": ivpnText(t)}); !r.OK {
-		t.Fatal(r.Meldung)
-	}
+	speichern(t, d, ivpnText(t))
+	speichern(t, d, mullvadText(t))
 	now = now.Add(59 * time.Minute)
+	fs.anbHandshake[1] = now.Unix()
 	d.Abgleichen(ctx)
-	if gemeldet != 0 {
+	if len(gemeldet) != 0 {
 		t.Fatal("zu früh gemeldet")
 	}
 	now = now.Add(2 * time.Minute)
 	d.Abgleichen(ctx)
 	d.Abgleichen(ctx)
-	if gemeldet != 1 {
-		t.Fatalf("gemeldet %d", gemeldet)
+	if !slices.Equal(gemeldet, []string{"2"}) {
+		t.Fatalf("gemeldet %v", gemeldet)
 	}
-	fs.anbHandshake = now.Unix()
+	fs.anbHandshake[2] = now.Unix()
 	d.Abgleichen(ctx)
-	if behoben != 1 {
-		t.Fatalf("behoben %d", behoben)
+	if !slices.Equal(behoben, []string{"2"}) {
+		t.Fatalf("behoben %v", behoben)
 	}
 }
 
@@ -333,9 +597,7 @@ func TestAnlegenImAnbieterModus(t *testing.T) {
 	if r, _ := rufe(t, d, "anlegen", map[string]any{"name": "Laptop", "public_key": neuerPub(t), "ablauf": 0, "modus": ModusAnbieter}); r.OK || r.Code != "VPN_KEIN_ANBIETER" {
 		t.Fatalf("%+v", r)
 	}
-	if r, _ := rufe(t, d, "anbieter.speichern", map[string]string{"konfig": ivpnText(t)}); !r.OK {
-		t.Fatal(r.Meldung)
-	}
+	speichern(t, d, ivpnText(t))
 	*pruef = errors.New("keine Antwort")
 	r, a := rufe(t, d, "anlegen", map[string]any{"name": "Laptop", "public_key": neuerPub(t), "ablauf": 0, "modus": ModusAnbieter})
 	if !r.OK || a["anbieter_offen"] != true {
@@ -351,8 +613,9 @@ func TestAnlegenImAnbieterModus(t *testing.T) {
 	}
 }
 
-// TestLinuxAnbieterRegeln prüft Regelpaare, Lesen und Abbau mit echtem ip
-// in einem eigenen Netz-Namensraum ohne Root (unshare -rn).
+// TestLinuxAnbieterRegeln prüft Regelpaare, Wechsel der Verbindung,
+// Hilfsadressen, Lesen und Abbau mit echtem ip in einem eigenen
+// Netz-Namensraum ohne Root (unshare -rn).
 func TestLinuxAnbieterRegeln(t *testing.T) {
 	if os.Getenv("FW_NETNS_TEST") != "1" {
 		if _, err := exec.LookPath("unshare"); err != nil {
@@ -372,44 +635,60 @@ func TestLinuxAnbieterRegeln(t *testing.T) {
 	}
 	ctx := context.Background()
 	var l Linux
+	n6 := netip.MustParsePrefix("fd12:3456:789a:1::/64")
 	a, b := netip.MustParseAddr("10.218.0.5"), netip.MustParseAddr("fd12:3456:789a:1::5")
-	q := netip.MustParseAddr("10.66.1.2")
-	// Fremde Regel in der eigenen Priorität wird entfernt.
-	if _, err := lauf(ctx, "ip", "", "rule", "add", "from", "10.218.0.9", "lookup", "main", "priority", "9100"); err != nil {
-		t.Fatal(err)
+	h4, h6 := Hilfe4(1), Hilfe6(n6, 1)
+	// Fremde Regeln in den eigenen Prioritäten werden entfernt, auch die
+	// Tabelle aus v1.3.
+	for _, args := range [][]string{{"from", "10.218.0.9", "lookup", "main"}, {"from", "10.218.0.8", "lookup", "51821"}} {
+		if _, err := lauf(ctx, "ip", "", append(append([]string{"rule", "add"}, args...), "priority", "9100")...); err != nil {
+			t.Fatal(err)
+		}
 	}
-	ist, err := l.AnbieterAbgleichen(ctx, AnbieterSoll{Quellen: []netip.Addr{a, b, q}})
+	soll := AnbieterSoll{Regeln: map[netip.Addr]int{a: 0, b: 0, h4: 1, h6: 1}, Hilfe: []netip.Addr{h4, h6}, Netz6: n6}
+	ist, err := l.AnbieterAbgleichen(ctx, soll)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(ist.Regeln, []netip.Addr{q, a, b}) || ist.Link || ist.Route4 {
+	if !maps.Equal(ist.Regeln, soll.Regeln) || len(ist.Verbindungen) != 0 || !slices.Contains(ist.Hilfe, h4) || !slices.Contains(ist.Hilfe, h6) {
 		t.Fatalf("%+v", ist)
 	}
 	rs, _ := regelnLesen(ctx, 4)
 	for _, r := range rs {
-		if r.Src == "10.218.0.9" {
+		if r.Src == "10.218.0.9" || r.Src == "10.218.0.8" {
 			t.Fatal("fremde Regel nicht entfernt")
 		}
 	}
-	// Idempotent: kein doppeltes Regelpaar.
-	l.AnbieterAbgleichen(ctx, AnbieterSoll{Quellen: []netip.Addr{a, b, q}})
-	rs, _ = regelnLesen(ctx, 4)
-	n := 0
-	for _, r := range rs {
-		if r.Src == "10.218.0.5" {
-			n++
+	// Ohne Route in der Tabelle: unerreichbar, nie Hauptroute.
+	for _, q := range []string{"10.218.0.5", h4.String()} {
+		r, _ := exec.CommandContext(ctx, "ip", "route", "get", "192.0.2.1", "from", q).CombinedOutput()
+		if !strings.Contains(string(r), "unreachable") && !strings.Contains(string(r), "Network is unreachable") {
+			t.Fatalf("Route ohne Anbieter von %s: %s", q, r)
 		}
 	}
-	if n != 2 {
-		t.Fatalf("%d Regeln für 10.218.0.5", n)
+	// Wechsel der Verbindung: genau ein Regelpaar mit der neuen Tabelle.
+	for _, nr := range []int{3, 7, 7} {
+		soll.Regeln[a] = nr
+		if ist, err = l.AnbieterAbgleichen(ctx, soll); err != nil || ist.Regeln[a] != nr {
+			t.Fatal(ist.Regeln, err)
+		}
+		rs, _ = regelnLesen(ctx, 4)
+		var tab []string
+		for _, r := range rs {
+			if r.Src == "10.218.0.5" {
+				tab = append(tab, r.Table+r.Action)
+			}
+		}
+		if !slices.Equal(tab, []string{strconv.Itoa(AnbTabelle(nr)), "unreachable"}) {
+			t.Fatalf("Verbindung %d: %v", nr, tab)
+		}
 	}
-	// Ohne Verbindung: Pakete der Quelle sind unerreichbar, nie Hauptroute.
-	r, _ := exec.CommandContext(ctx, "ip", "route", "get", "192.0.2.1", "from", "10.218.0.5").CombinedOutput()
-	if !strings.Contains(string(r), "unreachable") && !strings.Contains(string(r), "Network is unreachable") {
-		t.Fatalf("Route ohne Anbieter: %s", r)
+	// Gelesen wie eingerichtet.
+	if g, err := l.AnbieterLesen(ctx, n6); err != nil || g.Regeln[a] != 7 || len(g.Hilfe) != 2 {
+		t.Fatal(g, err)
 	}
-	ist, err = l.AnbieterAbgleichen(ctx, AnbieterSoll{})
-	if err != nil || len(ist.Regeln) != 0 {
+	ist, err = l.AnbieterAbgleichen(ctx, AnbieterSoll{Netz6: n6})
+	if err != nil || len(ist.Regeln) != 0 || len(ist.Hilfe) != 0 {
 		t.Fatal(ist, err)
 	}
 }
@@ -424,7 +703,7 @@ func TestAnbieterLeerMeldetDNS(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if len(*dns) != 3 || len((*dns)[2].Adressen) != 0 {
+	if len(*dns) != 3 || len((*dns)[2].Adressen) != 0 || len((*dns)[2].Wege) != 0 {
 		t.Fatalf("Meldungen: %+v", *dns)
 	}
 	n := 0
@@ -435,5 +714,17 @@ func TestAnbieterLeerMeldetDNS(t *testing.T) {
 	}
 	if n != 1 {
 		t.Fatalf("%d Kernelzugriffe ohne Anbieter", n)
+	}
+}
+
+// Die Firewall-Tabelle gilt für alle Anbieter-Schnittstellen und setzt die
+// Tunneladresse für Pakete der Hilfsadressen ein.
+func TestAnbieterTabelleText(t *testing.T) {
+	s := anbieterTabelleText(Sets{Anb4: []netip.Addr{netip.MustParseAddr("10.218.0.5")}, AnbQuellen: []netip.Addr{Hilfe4(1), Hilfe4(2)}})
+	for _, teil := range []string{`oifname "wg-fw-anb*" meta nfproto ipv4 ip saddr @quelle4 masquerade`, `elements = { 10.218.1.1, 10.218.1.2 }`,
+		`iifname "wg-fw" ip saddr @anb4 oifname != "wg-fw-anb*" reject`, `type nat hook postrouting priority srcnat`} {
+		if !strings.Contains(s, teil) {
+			t.Errorf("fehlt: %s\n%s", teil, s)
+		}
 	}
 }

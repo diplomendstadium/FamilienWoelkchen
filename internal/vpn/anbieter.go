@@ -1,7 +1,7 @@
 package vpn
 
-// Ausgang über einen VPN-Anbieter (SPEC.md 12.5): genau eine
-// WireGuard-Verbindung zu einem kommerziellen Anbieter, die der Betreiber als
+// Ausgang über VPN-Anbieter (SPEC.md 12.5): bis zu MaxAnbieter
+// WireGuard-Verbindungen zu kommerziellen Anbietern, die der Betreiber je als
 // Text einfügt. Der Text wird streng gelesen und nie als Shell- oder
 // wg-quick-Datei ausgeführt; gespeichert werden nur die geprüften Werte.
 
@@ -16,13 +16,21 @@ import (
 	"strings"
 )
 
-// Feste Namen des Anbieter-Pfads.
+// Feste Namen des Anbieter-Pfads. Verbindung n (1 bis MaxAnbieter) hat die
+// Schnittstelle AnbSchnittstelle(n), die Routingtabelle AnbTabelle(n) und die
+// Hilfsadressen Hilfe4(n) und Hilfe6(netz6, n).
 const (
-	// AnbSchnittstelle ist die WireGuard-Schnittstelle zum Anbieter.
-	AnbSchnittstelle = "wg-fw-anb"
-	// AnbTabelle ist die Routingtabelle der Anbieter-Geräte; sie kennt nur
-	// die Standardroute über AnbSchnittstelle.
-	AnbTabelle = 51821
+	// MaxAnbieter ist die höchste Zahl hinterlegter Verbindungen.
+	MaxAnbieter = 10
+	// anbPraefix ist der gemeinsame Anfang der Anbieter-Schnittstellen.
+	anbPraefix = "wg-fw-anb"
+	// anbTabelleBasis + n ist die Routingtabelle der Verbindung n; sie kennt
+	// nur die Standardroute über deren Schnittstelle.
+	anbTabelleBasis = 51830
+	// AltSchnittstelle und AltTabelle sind Schnittstelle und Tabelle der
+	// einen Verbindung bis v1.3; der Abgleich räumt sie ab.
+	AltSchnittstelle = "wg-fw-anb"
+	AltTabelle       = 51821
 	// AnbRegelPrio ist die Priorität der Routingregel je Quelladresse; mit
 	// AnbRegelPrio+1 folgt für dieselbe Adresse „unreachable“.
 	AnbRegelPrio = 9100
@@ -30,24 +38,82 @@ const (
 	NftAnbTabelle = "familienwoelkchen-anbieter"
 	NftAnb4       = "anb4"
 	NftAnb6       = "anb6"
-	// AnbKeepalive hält die Verbindung offen, wenn die Konfiguration nichts
-	// vorgibt; so zeigt der letzte Handshake einen Ausfall zuverlässig an.
+	// AnbKeepalive hält eine Verbindung offen, wenn die Konfiguration nichts
+	// oder mehr vorgibt; so zeigt der letzte Handshake einen Ausfall
+	// zuverlässig an.
 	AnbKeepalive = 25
 	// MaxAnbieterText begrenzt den eingefügten Text.
 	MaxAnbieterText = 8 << 10
-	// einstAnbieter ist der Speicherort der Verbindung in setting.
-	einstAnbieter = "anbieter.verbindung"
+	// einstAnbieter ist der Speicherort der Verbindungen in setting,
+	// einstAnbieterAlt der der einen Verbindung bis v1.3.
+	einstAnbieter    = "anbieter.verbindungen"
+	einstAnbieterAlt = "anbieter.verbindung"
 )
+
+// AnbSchnittstelle ist die WireGuard-Schnittstelle der Verbindung nr.
+func AnbSchnittstelle(nr int) string { return anbPraefix + strconv.Itoa(nr) }
+
+// AnbTabelle ist die Routingtabelle der Verbindung nr.
+func AnbTabelle(nr int) int { return anbTabelleBasis + nr }
+
+// anbNrAusTabelle liefert die Verbindung zu einer Tabelle (ok: eigene).
+func anbNrAusTabelle(t int) (int, bool) {
+	nr := t - anbTabelleBasis
+	return nr, nr >= 1 && nr <= MaxAnbieter
+}
+
+// anbNrAusSchnittstelle liefert die Verbindung zu einem Schnittstellennamen.
+func anbNrAusSchnittstelle(name string) (int, bool) {
+	rest, ok := strings.CutPrefix(name, anbPraefix)
+	if !ok {
+		return 0, false
+	}
+	nr, err := strconv.Atoi(rest)
+	if err != nil || strconv.Itoa(nr) != rest {
+		return 0, false
+	}
+	return nr, nr >= 1 && nr <= MaxAnbieter
+}
+
+// HilfeNetz4 enthält die IPv4-Hilfsadressen; es liegt neben dem Gerätenetz
+// und ist nie Adresse eines Geräts.
+var HilfeNetz4 = netip.MustParsePrefix("10.218.1.0/24")
+
+// Hilfe4 ist die IPv4-Hilfsadresse der Verbindung nr. Der DNS-Filter bindet
+// seine Anfragen über diese Verbindung an sie; die Routingregel der Adresse
+// führt nur in deren Tabelle, die Firewall setzt beim Verlassen die
+// Tunneladresse der Verbindung ein. So dürfen mehrere Verbindungen dieselbe
+// Tunneladresse haben (etwa ein Schlüssel für mehrere Server eines Anbieters).
+func Hilfe4(nr int) netip.Addr {
+	a := HilfeNetz4.Addr().As4()
+	a[3] = byte(nr)
+	return netip.AddrFrom4(a)
+}
+
+// HilfeNetz6 ist das /64 der IPv6-Hilfsadressen (Subnetz-ID 2 des ULA-/48;
+// das Gerätenetz netz6 hat die Subnetz-ID 1).
+func HilfeNetz6(netz6 netip.Prefix) netip.Prefix {
+	a := netz6.Addr().As16()
+	a[7] = 2
+	return netip.PrefixFrom(netip.AddrFrom16(a), 64)
+}
+
+// Hilfe6 ist die IPv6-Hilfsadresse der Verbindung nr.
+func Hilfe6(netz6 netip.Prefix, nr int) netip.Addr {
+	a := HilfeNetz6(netz6).Addr().As16()
+	a[15] = byte(nr)
+	return netip.AddrFrom16(a)
+}
 
 // Schlüsseldateien für wg (nur im Laufzeitverzeichnis, 0600).
-var (
-	AnbKeyPfad = RunDir + "/anbieter.key"
-	AnbPSKPfad = RunDir + "/anbieter.psk"
-)
+func anbKeyPfad(nr int) string { return fmt.Sprintf("%s/anbieter%d.key", RunDir, nr) }
+func anbPSKPfad(nr int) string { return fmt.Sprintf("%s/anbieter%d.psk", RunDir, nr) }
 
 // Anbieter ist eine geprüfte Anbieter-Verbindung. Privat und PSK verlassen
-// den Adapter nie; Ansicht liefert die Angaben ohne Geheimnisse.
+// den Adapter nie; AnbieterAnsicht liefert die Angaben ohne Geheimnisse.
 type Anbieter struct {
+	// Nr ist die feste Nummer der Verbindung (1 bis MaxAnbieter).
+	Nr       int        `json:"nr"`
 	Adresse4 netip.Addr `json:"adresse4"`
 	Adresse6 netip.Addr `json:"adresse6,omitzero"`
 	DNS4     netip.Addr `json:"dns4,omitzero"`
@@ -65,6 +131,7 @@ type Anbieter struct {
 
 // AnbieterAnsicht sind die anzeigbaren Angaben einer Verbindung.
 type AnbieterAnsicht struct {
+	Nr          int      `json:"nr"`
 	Adressen    []string `json:"adressen"`
 	DNS         []string `json:"dns"`
 	Endpunkt    string   `json:"endpunkt"`
@@ -72,24 +139,28 @@ type AnbieterAnsicht struct {
 	Gespeichert int64    `json:"gespeichert"`
 	// Handshake ist der letzte Handshake (0: noch keiner).
 	Handshake int64 `json:"handshake"`
-	// Frei meldet den nachgewiesenen Pfad (Anbieter-Geräte freigegeben).
-	Frei bool  `json:"frei"`
-	RX   int64 `json:"rx,omitempty"`
-	TX   int64 `json:"tx,omitempty"`
+	// Frei meldet den nachgewiesenen Pfad; Gestoert eine Verbindung ohne
+	// Handshake seit AnbieterGestoertAb, deren Geräte auf eine andere
+	// ausweichen.
+	Frei     bool  `json:"frei"`
+	Gestoert bool  `json:"gestoert,omitempty"`
+	RX       int64 `json:"rx,omitempty"`
+	TX       int64 `json:"tx,omitempty"`
+	// Geraete ist die Zahl der gerade zugewiesenen Geräte.
+	Geraete int `json:"geraete"`
 	// Fehler ist ein fester Text, warum der Pfad nicht nachgewiesen ist.
 	Fehler string `json:"fehler,omitempty"`
 }
 
-// IPv6 meldet, ob IPv6 der Anbieter-Geräte über den Anbieter geht: Der
-// Anbieter vergibt eine IPv6-Adresse und leitet ::/0, und der Server hat
+// IPv6 meldet, ob IPv6 der zugewiesenen Geräte über diese Verbindung geht:
+// Der Anbieter vergibt eine IPv6-Adresse und leitet ::/0, und der Server hat
 // selbst einen IPv6-Ausgang (sonst sperrt die Firewall IPv6 im Tunnel).
 func (a *Anbieter) IPv6(server bool) bool {
 	return server && a.Adresse6.IsValid() && a.Alle6
 }
 
-// Quellen sind die Tunneladressen der Verbindung (Absender der DNS-Anfragen
-// des Filters).
-func (a *Anbieter) Quellen() []netip.Addr {
+// Tunneladressen sind die vom Anbieter vergebenen Adressen der Verbindung.
+func (a *Anbieter) Tunneladressen() []netip.Addr {
 	out := []netip.Addr{a.Adresse4}
 	if a.Adresse6.IsValid() {
 		out = append(out, a.Adresse6)
@@ -222,7 +293,10 @@ func ParseAnbieter(text string, netz6 netip.Prefix, serverPub string) (*Anbieter
 			return nil, ff("%s fehlt in der Konfiguration.", pflicht.name)
 		}
 	}
-	if a.Keepalive == 0 {
+	// Höchstens AnbKeepalive: Dann erneuert WireGuard den Handshake etwa alle
+	// zwei Minuten, und eine gestörte Verbindung fällt nach
+	// AnbieterGestoertAb auf.
+	if a.Keepalive == 0 || a.Keepalive > AnbKeepalive {
 		a.Keepalive = AnbKeepalive
 	}
 	for _, s := range adressen {
@@ -276,7 +350,8 @@ func ParseAnbieter(text string, netz6 netip.Prefix, serverPub string) (*Anbieter
 		return nil, ff("AllowedIPs muss 0.0.0.0/0 enthalten.")
 	}
 	for _, ip := range []netip.Addr{a.Adresse4, a.Adresse6, a.DNS4, a.DNS6} {
-		if ip.IsValid() && (Netz4.Contains(ip) || netz6.Contains(ip) || ip.IsLoopback() || ip.IsUnspecified() || ip.IsMulticast() || ip.IsLinkLocalUnicast()) {
+		if ip.IsValid() && (Netz4.Contains(ip) || netz6.Contains(ip) || HilfeNetz4.Contains(ip) || HilfeNetz6(netz6).Contains(ip) ||
+			ip.IsLoopback() || ip.IsUnspecified() || ip.IsMulticast() || ip.IsLinkLocalUnicast()) {
 			return nil, ff("Die Adresse %s ist hier nicht nutzbar: Sie liegt im Netz der eigenen Geräte oder ist keine gewöhnliche Adresse.", ip)
 		}
 	}
@@ -379,33 +454,83 @@ func EndpunktAufloesen(ctx context.Context, endpunkt string, ipv6 bool, nachschl
 	return netip.AddrPort{}, errors.New("Endpunkt ohne nutzbare Adresse")
 }
 
-// AnbieterLesen liefert die hinterlegte Verbindung (nil: keine).
-func (s *Store) AnbieterLesen(ctx context.Context) (*Anbieter, error) {
-	v := s.Einstellung(ctx, einstAnbieter)
-	if v == "" {
-		return nil, nil
+// AnbieterLesen liefert die hinterlegten Verbindungen, nach Nummer
+// sortiert. Eine einzelne Verbindung aus v1.3 wird als Verbindung 1 gelesen
+// und beim nächsten Speichern in die Liste übernommen.
+func (s *Store) AnbieterLesen(ctx context.Context) ([]*Anbieter, error) {
+	var l []*Anbieter
+	if v := s.Einstellung(ctx, einstAnbieter); v != "" {
+		if err := json.Unmarshal([]byte(v), &l); err != nil {
+			return nil, errors.New("gespeicherte Anbieter-Verbindungen unlesbar")
+		}
+	} else if v := s.Einstellung(ctx, einstAnbieterAlt); v != "" {
+		var a Anbieter
+		if err := json.Unmarshal([]byte(v), &a); err != nil {
+			return nil, errors.New("gespeicherte Anbieter-Verbindung unlesbar")
+		}
+		a.Nr = 1
+		l = []*Anbieter{&a}
 	}
-	var a Anbieter
-	if err := json.Unmarshal([]byte(v), &a); err != nil {
-		return nil, errors.New("gespeicherte Anbieter-Verbindung unlesbar")
+	if len(l) > MaxAnbieter {
+		return nil, errors.New("zu viele gespeicherte Anbieter-Verbindungen")
 	}
-	if _, err := ParseSchluessel(a.Privat); err != nil || !a.Adresse4.IsValid() || a.PeerPub == "" {
-		return nil, errors.New("gespeicherte Anbieter-Verbindung unvollständig")
+	gesehen := map[int]bool{}
+	for _, a := range l {
+		if a == nil || a.Nr < 1 || a.Nr > MaxAnbieter || gesehen[a.Nr] {
+			return nil, errors.New("gespeicherte Anbieter-Verbindungen mit ungültiger Nummer")
+		}
+		gesehen[a.Nr] = true
+		if _, err := ParseSchluessel(a.Privat); err != nil || !a.Adresse4.IsValid() || a.PeerPub == "" {
+			return nil, errors.New("gespeicherte Anbieter-Verbindung unvollständig")
+		}
 	}
-	return &a, nil
+	sortiereAnbieter(l)
+	return l, nil
 }
 
-// AnbieterSpeichern hinterlegt oder ersetzt die Verbindung.
-func (s *Store) AnbieterSpeichern(ctx context.Context, a *Anbieter) error {
-	b, err := json.Marshal(a)
+func sortiereAnbieter(l []*Anbieter) {
+	for i := 1; i < len(l); i++ {
+		for j := i; j > 0 && l[j].Nr < l[j-1].Nr; j-- {
+			l[j], l[j-1] = l[j-1], l[j]
+		}
+	}
+}
+
+// AnbieterSpeichern ersetzt die Liste der Verbindungen (leer: keine) und
+// entfernt die einzelne Verbindung aus v1.3.
+func (s *Store) AnbieterSpeichern(ctx context.Context, l []*Anbieter) error {
+	if l == nil {
+		l = []*Anbieter{}
+	}
+	b, err := json.Marshal(l)
 	if err != nil {
 		return err
 	}
-	return s.SetzeEinstellung(ctx, einstAnbieter, string(b))
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `INSERT INTO setting (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+		einstAnbieter, string(b)); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM setting WHERE key = ?`, einstAnbieterAlt); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
-// AnbieterEntfernen löscht die Verbindung; Anbieter-Geräte bleiben gesperrt.
-func (s *Store) AnbieterEntfernen(ctx context.Context) error {
-	_, err := s.DB.ExecContext(ctx, `DELETE FROM setting WHERE key = ?`, einstAnbieter)
-	return err
+// freieAnbieterNr liefert die kleinste freie Nummer (0: alle belegt).
+func freieAnbieterNr(l []*Anbieter) int {
+	belegt := map[int]bool{}
+	for _, a := range l {
+		belegt[a.Nr] = true
+	}
+	for n := 1; n <= MaxAnbieter; n++ {
+		if !belegt[n] {
+			return n
+		}
+	}
+	return 0
 }

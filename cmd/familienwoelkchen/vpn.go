@@ -113,13 +113,13 @@ func vpnDienstCmd(stderr io.Writer) int {
 		TorPruefen: func(ctx context.Context) error {
 			return lokalrpc.Aufruf(ctx, dnsfilter.Socket, "tor.pruefen", nil, nil)
 		},
-		// Anbieter-Pfad (SPEC.md 12.5): Geräteliste und DNS-Weg an den
-		// DNS-Filter, Nachweis über den DNS-Server des Anbieters.
+		// Anbieter-Pfad (SPEC.md 12.5): Geräte und DNS-Wege der Verbindungen
+		// an den DNS-Filter, Nachweis über den DNS-Server einer Verbindung.
 		DNSAnbieter: func(ctx context.Context, a vpn.AnbieterDNS) error {
 			return lokalrpc.Aufruf(ctx, dnsfilter.Socket, "anbieter.setzen", a, nil)
 		},
-		AnbieterPruefen: func(ctx context.Context) error {
-			return lokalrpc.Aufruf(ctx, dnsfilter.Socket, "anbieter.pruefen", nil, nil)
+		AnbieterPruefen: func(ctx context.Context, nr int) error {
+			return lokalrpc.Aufruf(ctx, dnsfilter.Socket, "anbieter.pruefen", map[string]int{"nr": nr}, nil)
 		}}
 	// Erst Schnittstelle und Abgleich (abgelaufene Geräte sind dann schon
 	// gesperrt), dann Bereitschaft melden.
