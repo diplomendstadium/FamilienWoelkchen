@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/buildinfo"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/konto"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/labor"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
@@ -144,12 +145,17 @@ func runsCurrent(ctx context.Context, unit string) bool {
 
 // --- Startseite (SPEC.md 10.1) --------------------------------------------
 
-// QuelltextURL ist das öffentliche Repository (Link „Quelltext/GitHub“).
+// QuelltextURL ist das öffentliche Repository (Knopf „Quelltext/GitHub“).
 const QuelltextURL = "https://github.com/" + releasekey.Repository
 
 // WerkzeugeDir enthält die Werkzeuge der Seite „Sonstiges“ unverändert;
 // Caddy liefert sie unter sonstiges.Pfad mit eigener CSP aus.
 var WerkzeugeDir = filepath.Join(StartseiteDir, "werkzeuge")
+
+// VPNSeite ist der Dateiname der Fassung einer Seite für Geräte im eigenen
+// VPN. Caddy liefert sie statt index.html aus, wenn die Quelladresse aus den
+// VPN-Netzen stammt; von außen antwortet sie mit 404 (SPEC.md 10.1).
+const VPNSeite = "index.vpn.html"
 
 var startTpl = template.Must(template.New("start").Parse(`<!doctype html>
 <html lang="de">
@@ -162,7 +168,11 @@ var startTpl = template.Must(template.New("start").Parse(`<!doctype html>
 </head>
 <body class="start">
 <header class="kopf"><a class="marke" href="/">FamilienWölkchen</a>
-<nav aria-label="Projekt"><a href="{{.Quelltext}}" rel="noopener noreferrer">Quelltext/GitHub</a></nav></header>
+{{if .ImVPN}}<details class="vpn-status gut"><summary><span class="punkt" aria-hidden="true"></span>Eigenes VPN aktiv</summary>
+<p>Dein Gerät ist über das VPN dieses Servers verbunden. Der DNS-Filter wirkt, und der Podcast-Abruf von AudioTeppich funktioniert vollständig.</p></details>
+{{- else}}<details class="vpn-status schlecht"><summary><span class="punkt" aria-hidden="true"></span>Ohne eigenes VPN</summary>
+<p>Dein Gerät ist gerade nicht über das VPN dieses Servers verbunden. Im Tor-Modus siehst du hier ebenfalls Rot, obwohl das Gerät im eigenen VPN ist: Seine Verbindungen kommen über das Tor-Netz, und der Server kann sie nicht von anderen unterscheiden.</p></details>
+{{- end}}</header>
 <main>
 <h1>{{.Titel}}</h1>
 {{if .Text}}<p>{{.Text}}</p>{{end}}
@@ -170,7 +180,11 @@ var startTpl = template.Must(template.New("start").Parse(`<!doctype html>
 {{range .Links}}<li{{if .Hinweis}} class="mit-hinweis"{{end}}><a href="{{.Ziel}}"><strong>{{.Name}}</strong><span>{{.Text}}</span>{{if .Hinweis}}<em class="hinweis">{{.Hinweis}}</em>{{end}}</a></li>
 {{end}}</ul>{{end}}
 {{range .Absaetze}}<p>{{range $i, $z := .}}{{if $i}}<br>{{end}}{{$z}}{{end}}</p>
-{{end}}{{if .MitImpressum}}<p class="impressum"><a class="knopf" href="/impressum/">Impressum</a></p>
+{{end}}{{if .MitFuss}}<footer class="fuss">
+<a class="knopf" href="/impressum/">Impressum</a>
+<span class="knopf version" title="Installierte Version von FamilienWölkchen">{{.Version}}</span>
+<a class="knopf" href="{{.Quelltext}}" target="_blank" rel="noopener noreferrer">Quelltext/<wbr>GitHub</a>
+</footer>
 {{end}}{{if .Unterseite}}<p class="zurueck"><a href="/">Zurück zur Startseite</a></p>{{end}}
 </main>
 </body>
@@ -180,9 +194,12 @@ var startTpl = template.Must(template.New("start").Parse(`<!doctype html>
 type startLink struct{ Ziel, Name, Text, Hinweis string }
 
 type startSeite struct {
-	Titel, Text, Quelltext   string
-	Unterseite, MitImpressum bool
-	Links                    []startLink
+	Titel, Text, Quelltext, Version string
+	// Unterseite zeigt den Rückweg zur Startseite; MitFuss die Leiste mit
+	// Impressum, Versionsnummer und Quelltext; ImVPN wählt die Fassung für
+	// Geräte im eigenen VPN (grüne Anzeige).
+	Unterseite, MitFuss, ImVPN bool
+	Links                      []startLink
 	// Absaetze sind Textabsätze aus Zeilen (Impressum); immer als Text gesetzt.
 	Absaetze [][]string
 }
@@ -223,8 +240,27 @@ func sonstigesLinks() []startLink {
 func renderStart(s startSeite) ([]byte, error) {
 	var b bytes.Buffer
 	s.Quelltext = QuelltextURL
+	s.Version = buildinfo.Version()
 	err := startTpl.Execute(&b, s)
 	return b.Bytes(), err
+}
+
+// seitenDateien liefert beide Fassungen einer Seite im Verzeichnis dir:
+// index.html für alle und VPNSeite für Geräte im eigenen VPN.
+func seitenDateien(dir string, s startSeite) (map[string][]byte, error) {
+	out := map[string][]byte{}
+	for _, v := range []struct {
+		name string
+		vpn  bool
+	}{{"index.html", false}, {VPNSeite, true}} {
+		s.ImVPN = v.vpn
+		b, err := renderStart(s)
+		if err != nil {
+			return nil, err
+		}
+		out[filepath.Join(dir, v.name)] = b
+	}
+	return out, nil
 }
 
 func writeStartseite(domain string, pad bool) (bool, error) {
@@ -232,19 +268,24 @@ func writeStartseite(domain string, pad bool) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	start, err := renderStart(startSeite{Titel: "Willkommen", Text: startHinweis, Links: startLinks(domain, pad), MitImpressum: true})
-	if err != nil {
-		return false, err
-	}
-	sonst, err := renderStart(startSeite{Titel: "Sonstiges", Unterseite: true, MitImpressum: true,
-		Text:  "Spiele und kleine Werkzeuge, die ganz im Browser laufen. Was du dort eingibst, bleibt auf deinem Gerät.",
-		Links: sonstigesLinks()})
-	if err != nil {
-		return false, err
-	}
-	imp, err := renderImpressum(impressum)
-	if err != nil {
-		return false, err
+	dateien := map[string][]byte{filepath.Join(StartseiteDir, "stil.css"): verwaltung.Stil()}
+	for _, x := range []struct {
+		dir   string
+		seite startSeite
+	}{
+		{StartseiteDir, startSeite{Titel: "Willkommen", Text: startHinweis, Links: startLinks(domain, pad), MitFuss: true}},
+		{filepath.Join(StartseiteDir, "sonstiges"), startSeite{Titel: "Sonstiges", Unterseite: true, MitFuss: true,
+			Text:  "Spiele und kleine Werkzeuge, die ganz im Browser laufen. Was du dort eingibst, bleibt auf deinem Gerät.",
+			Links: sonstigesLinks()}},
+		{filepath.Dir(ImpressumDatei), impressumSeite(impressum)},
+	} {
+		d, err := seitenDateien(x.dir, x.seite)
+		if err != nil {
+			return false, err
+		}
+		for p, b := range d {
+			dateien[p] = b
+		}
 	}
 	for _, d := range []string{StartseiteDir, filepath.Join(StartseiteDir, "sonstiges"), filepath.Join(StartseiteDir, "impressum"),
 		WerkzeugeDir, filepath.Join(WerkzeugeDir, "symbole")} {
@@ -252,12 +293,6 @@ func writeStartseite(domain string, pad bool) (bool, error) {
 			return false, err
 		}
 		os.Chmod(d, 0o755)
-	}
-	dateien := map[string][]byte{
-		filepath.Join(StartseiteDir, "index.html"):              start,
-		filepath.Join(StartseiteDir, "stil.css"):                verwaltung.Stil(),
-		filepath.Join(StartseiteDir, "sonstiges", "index.html"): sonst,
-		ImpressumDatei: imp,
 	}
 	ws, err := sonstiges.Dateien()
 	if err != nil {

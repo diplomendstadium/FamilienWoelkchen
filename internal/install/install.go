@@ -1210,7 +1210,7 @@ func (in *installer) caddyfile(hsts bool) ([]byte, error) {
 		netze += " " + n6.String()
 	}
 	data["WerkzeugePfad"], data["ProxyDatei"], data["ServiceWorker"] = sonstiges.Pfad, sonstiges.ProxyDatei, sonstiges.ServiceWorker
-	data["VPNNetze"], data["ProxySocket"] = netze, PodcastSocket
+	data["VPNNetze"], data["ProxySocket"], data["VPNSeite"] = netze, PodcastSocket, VPNSeite
 	data["WartungDir"] = job.WartungsseiteDir
 	if c := labor.Active(); c != nil {
 		data["ACMEDir"] = c.ACMEVerzeichnis

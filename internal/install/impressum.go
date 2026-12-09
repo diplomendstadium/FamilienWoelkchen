@@ -20,8 +20,8 @@ import (
 // ImpressumDatei ist die statische Seite.
 var ImpressumDatei = filepath.Join(StartseiteDir, "impressum", "index.html")
 
-func renderImpressum(text string) ([]byte, error) {
-	return renderStart(startSeite{Titel: "Impressum", Unterseite: true, Absaetze: impressum.Absaetze(text)})
+func impressumSeite(text string) startSeite {
+	return startSeite{Titel: "Impressum", Unterseite: true, Absaetze: impressum.Absaetze(text)}
 }
 
 // gespeichertesImpressum liest den Text aus dem Betriebsspeicher. Fehlt der
@@ -47,16 +47,21 @@ func gespeichertesImpressum() (string, error) {
 
 // SchreibeImpressum schreibt die statische Seite /impressum/ (Broker, root).
 func SchreibeImpressum(text string) error {
-	b, err := renderImpressum(text)
+	dir := filepath.Dir(ImpressumDatei)
+	dateien, err := seitenDateien(dir, impressumSeite(text))
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(ImpressumDatei), 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
 	// Eigene Kennung statt root:root: Der Broker läuft mit der Gruppe
 	// fw-broker und ohne CAP_CHOWN; einen Gruppenwechsel verweigert der
-	// Kernel (Laborbefund v1.3). Caddy liest die Seite über die Rechte 0644.
-	_, err = sysx.WriteFileAtomic(ImpressumDatei, b, 0o644, os.Getuid(), os.Getgid())
-	return err
+	// Kernel (Laborbefund v1.3). Caddy liest die Seiten über die Rechte 0644.
+	for p, b := range dateien {
+		if _, err := sysx.WriteFileAtomic(p, b, 0o644, os.Getuid(), os.Getgid()); err != nil {
+			return err
+		}
+	}
+	return nil
 }

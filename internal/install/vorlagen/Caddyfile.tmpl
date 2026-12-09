@@ -64,7 +64,7 @@
 }
 
 # Startseite (SPEC.md 10.1): statische Übersicht ohne Statusdaten, dazu die
-# Seite „Sonstiges“ und die unveränderten Werkzeuge des Herausgebers.
+# Seiten „Sonstiges“ und „Impressum“ und die Werkzeuge des Herausgebers.
 {{.Startseite}} {
 	import gemeinsam
 	handle /.well-known/autoconfig/mail/{{.AutoconfigDatei}} {
@@ -107,8 +107,25 @@
 		root * {{.StartseiteDir}}
 		file_server
 	}
+	# Anzeige „Eigenes VPN“ (SPEC.md 10.1): Geräte aus den VPN-Netzen erhalten
+	# die grüne Fassung der Seiten, alle anderen die rote; ohne Skript.
+	# Die VPN-Fassung ist von außen nicht abrufbar. Beide Fassungen werden
+	# nicht zwischengespeichert, damit die Anzeige beim Ein- und Ausschalten
+	# des VPN sofort stimmt.
 	handle {
 		import statisch_kopf
+		@fw_vpn_seite {
+			remote_ip {{.VPNNetze}}
+			path / /sonstiges/ /impressum/
+		}
+		rewrite @fw_vpn_seite {path}{{.VPNSeite}}
+		@fw_vpn_fremd {
+			not remote_ip {{.VPNNetze}}
+			path */{{.VPNSeite}}
+		}
+		respond @fw_vpn_fremd 404
+		@fw_seite path / /sonstiges/ /impressum/ */index.html */{{.VPNSeite}}
+		header @fw_seite Cache-Control "no-store"
 		root * {{.StartseiteDir}}
 		file_server
 	}

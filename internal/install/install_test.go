@@ -6,6 +6,7 @@ import (
 	"crypto/sha1"
 	"encoding/base64"
 	"encoding/hex"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/buildinfo"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
@@ -145,7 +146,8 @@ func TestTemplates(t *testing.T) {
 	// Werkzeuge (SPEC.md 10.1): eigene CSP nur unter /werkzeuge/, der
 	// Podcast-Proxy nur aus dem Tunnelnetz, PHP sonst nie ausgeführt.
 	for _, want := range []string{"handle /werkzeuge/proxy.php {", "@fw_nicht_vpn not remote_ip 10.218.0.0/24",
-		"php_fastcgi unix/" + PodcastSocket, "handle /werkzeuge/* {", "'unsafe-eval'", "@fw_php path *.php", "@fw_manifest path *.webmanifest", `Content-Type "application/manifest+json"`, "@fw_sw path /werkzeuge/sw.js", `header @fw_sw Cache-Control "no-cache"`} {
+		"php_fastcgi unix/" + PodcastSocket, "handle /werkzeuge/* {", "'unsafe-eval'", "@fw_php path *.php", "@fw_manifest path *.webmanifest", `Content-Type "application/manifest+json"`, "@fw_sw path /werkzeuge/sw.js", `header @fw_sw Cache-Control "no-cache"`,
+		"remote_ip 10.218.0.0/24", "rewrite @fw_vpn_seite {path}index.vpn.html", "path */index.vpn.html", "respond @fw_vpn_fremd 404", `header @fw_seite Cache-Control "no-store"`} {
 		if !strings.Contains(s, want) {
 			t.Errorf("Caddyfile ohne %q", want)
 		}
@@ -341,29 +343,52 @@ func TestMailVorlagenKontingent(t *testing.T) {
 	}
 }
 
-// Startseite mit „Sonstiges“ und Quelltext-Link (SPEC.md 10.1).
+// Startseite (SPEC.md 10.1): Links, „Sonstiges“, Fußleiste mit Impressum,
+// Versionsnummer und Quelltext in neuem Tab; kein Link in der Kopfleiste;
+// Anzeige „Eigenes VPN“ in zwei Fassungen.
 func TestStartseite(t *testing.T) {
-	b, err := renderStart(startSeite{Titel: "Willkommen", Text: startHinweis, Links: startLinks("familie.test", false)})
+	d, err := seitenDateien("/x", startSeite{Titel: "Willkommen", Text: startHinweis, Links: startLinks("familie.test", false), MitFuss: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	aussen, vpn := string(d["/x/index.html"]), string(d["/x/"+VPNSeite])
+	if len(d) != 2 || aussen == "" || vpn == "" {
+		t.Fatalf("Fassungen: %v", d)
+	}
+	for _, s := range []string{aussen, vpn} {
+		for _, want := range []string{`<a class="knopf" href="https://github.com/diplomendstadium/FamilienWoelkchen" target="_blank" rel="noopener noreferrer">Quelltext/<wbr>GitHub</a>`,
+			`<a class="knopf" href="/impressum/">Impressum</a>`, `<span class="knopf version"`, ">" + buildinfo.Version() + "</span>",
+			`href="/sonstiges/"`, "<strong>Sonstiges</strong>", "<strong>VPN-Verwaltung</strong>"} {
+			if !strings.Contains(s, want) {
+				t.Errorf("Startseite ohne %q", want)
+			}
+		}
+		kopf := s[strings.Index(s, `<header`):strings.Index(s, `</header>`)]
+		if strings.Contains(kopf, "github.com") || strings.Contains(kopf, "<nav") {
+			t.Errorf("Kopfleiste mit Link: %s", kopf)
+		}
+		if f := strings.Index(s, `<footer class="fuss">`); f < strings.Index(s, "</ul>") ||
+			!(strings.Index(s, "Impressum</a>") < strings.Index(s, "knopf version") && strings.Index(s, "knopf version") < strings.Index(s, "Quelltext/")) {
+			t.Error("Fußleiste fehlt, steht nicht unter den Links oder hat die falsche Reihenfolge")
+		}
+		if strings.Contains(s, "Etherpad") || strings.Index(s, "VPN-Verwaltung") > strings.Index(s, "Sonstiges</strong>") {
+			t.Error("Reihenfolge oder abgewähltes Etherpad falsch")
+		}
+	}
+	if !strings.Contains(vpn, `class="vpn-status gut"`) || !strings.Contains(vpn, "Eigenes VPN aktiv") || strings.Contains(vpn, "schlecht") {
+		t.Error("VPN-Fassung nicht grün")
+	}
+	if !strings.Contains(aussen, `class="vpn-status schlecht"`) || !strings.Contains(aussen, "Ohne eigenes VPN") ||
+		!strings.Contains(aussen, "Im Tor-Modus siehst du hier ebenfalls Rot") || strings.Contains(aussen, "vpn-status gut") {
+		t.Error("Fassung von außen nicht rot oder ohne Tor-Hinweis")
+	}
+	b, err := renderStart(startSeite{Titel: "Sonstiges", Unterseite: true, Links: sonstigesLinks(), MitFuss: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := string(b)
-	for _, want := range []string{`href="https://github.com/diplomendstadium/FamilienWoelkchen"`, ">Quelltext/GitHub<",
-		`href="/sonstiges/"`, "<strong>Sonstiges</strong>", "<strong>VPN-Verwaltung</strong>"} {
-		if !strings.Contains(s, want) {
-			t.Errorf("Startseite ohne %q", want)
-		}
-	}
-	if strings.Contains(s, "Etherpad") || strings.Index(s, "VPN-Verwaltung") > strings.Index(s, "Sonstiges</strong>") {
-		t.Error("Reihenfolge oder abgewähltes Etherpad falsch")
-	}
-	b, err = renderStart(startSeite{Titel: "Sonstiges", Unterseite: true, Links: sonstigesLinks()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	s = string(b)
 	for _, want := range []string{"AudioTeppich", "EinhornBall", "1x1-Trainer", "Erdkundig", "Zählerstände",
-		`href="/werkzeuge/AudioTeppich.html"`, VPNHinweis, "Zurück zur Startseite"} {
+		`href="/werkzeuge/AudioTeppich.html"`, VPNHinweis, "Zurück zur Startseite", `<footer class="fuss">`} {
 		if !strings.Contains(s, want) {
 			t.Errorf("Sonstiges ohne %q", want)
 		}
@@ -373,31 +398,24 @@ func TestStartseite(t *testing.T) {
 	}
 }
 
-// Impressum (SPEC.md 10.1): Knopf unter allen Links, Text nur als Text.
+// Impressum (SPEC.md 10.1): Text nur als Text, ohne Fußleiste, beide Fassungen.
 func TestImpressumSeite(t *testing.T) {
-	b, err := renderStart(startSeite{Titel: "Willkommen", Text: startHinweis, Links: startLinks("example.org", true), MitImpressum: true})
+	d, err := seitenDateien("/i", impressumSeite("<script>alert(1)</script> & Co.\nZeile zwei\n\nZweiter Absatz"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := string(b)
-	knopf := `<a class="knopf" href="/impressum/">Impressum</a>`
-	if !strings.Contains(s, knopf) || strings.Index(s, knopf) < strings.Index(s, "</ul>") {
-		t.Errorf("Impressum-Knopf fehlt oder steht nicht unter den Links:\n%s", s)
-	}
-	b, err = renderImpressum("<script>alert(1)</script> & Co.\nZeile zwei\n\nZweiter Absatz")
-	if err != nil {
-		t.Fatal(err)
-	}
-	s = string(b)
-	for _, want := range []string{"<h1>Impressum</h1>", "&lt;script&gt;alert(1)&lt;/script&gt; &amp; Co.<br>Zeile zwei</p>", "<p>Zweiter Absatz</p>", "Zurück zur Startseite"} {
-		if !strings.Contains(s, want) {
-			t.Errorf("Impressum ohne %q:\n%s", want, s)
+	for _, b := range d {
+		s := string(b)
+		for _, want := range []string{"<h1>Impressum</h1>", "&lt;script&gt;alert(1)&lt;/script&gt; &amp; Co.<br>Zeile zwei</p>", "<p>Zweiter Absatz</p>", "Zurück zur Startseite", "vpn-status"} {
+			if !strings.Contains(s, want) {
+				t.Errorf("Impressum ohne %q:\n%s", want, s)
+			}
+		}
+		if strings.Contains(s, "<script>") || strings.Contains(s, `class="knopf" href="/impressum/"`) {
+			t.Error("Impressum setzt HTML oder verweist auf sich selbst")
 		}
 	}
-	if strings.Contains(s, "<script>") || strings.Contains(s, `class="knopf" href="/impressum/"`) {
-		t.Error("Impressum setzt HTML oder verweist auf sich selbst")
-	}
-	b, _ = renderImpressum("")
+	b, _ := renderStart(impressumSeite(""))
 	if !strings.Contains(string(b), "Unbeteiligte Dritte bitten wir, einfach weiterzugehen.") {
 		t.Error("Standardtext fehlt bei leerem Feld")
 	}
