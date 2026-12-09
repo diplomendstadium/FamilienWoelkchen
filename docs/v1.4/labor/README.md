@@ -67,6 +67,8 @@ Tunneladresse der Verbindung, über die eine Anfrage kam.
 | 2 v1.3 → v1.4 | v1.3 mit einer Anbieter-Verbindung und Anbieter-Gerät; Update im Terminal; Verbindung 1 übernommen, `wg-fw-anb` und Tabelle 51821 abgebaut, Gerät weiter über den Anbieter; L8 ergänzt; Startseite mit Fußleiste; Erscheinungsbild gesetzt; Selbsttest, Integritätsprüfung, AppArmor |
 
 Ergebnis des Laufs: [abnahme-ergebnis.txt](abnahme-ergebnis.txt).
+Abnahme der veröffentlichten Freigabe in einer frischen VM (SPEC.md 26.3):
+[abnahme-veroeffentlicht.txt](abnahme-veroeffentlicht.txt).
 
 `bilder.sh` nimmt nach der Abnahme die Bildschirmfotos unter `docs/bilder/` auf:
 Chromium läuft headless auf der Infrastruktur-VM (die grüne Startseite im
