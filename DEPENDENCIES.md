@@ -18,7 +18,7 @@ Die Auswahl beruht auf der Recherche in
 | `familienwoelkchen-install.sh` (Startskript) | eigener Code | MIT | umgesetzt |
 | DNS-Filterdienst (Unterbefehl `dns-filter` von `familienwoelkchen`) | eigener Code, dnsproxy (Apache-2.0), urlfilter (GPL-3.0) | Teil des Programmarchivs, also GPL-3.0-only wie dieses | umgesetzt (S6) |
 | Mail-Milter und Empfangsvermerk (Absenderkorrektur, DKIM, SPF, DMARC, LMTP zum Sammelpostfach, Unterbefehl von `familienwoelkchen`) | eigener Code, go-milter (BSD-2-Clause), go-msgauth (MIT), spf (MIT), go-smtp (MIT) | Teil des Programmarchivs, also GPL-3.0-only wie dieses | umgesetzt (S8) |
-| Etherpad-Komponente (gebündelt, `familienwoelkchen-vX.Y-etherpad-linux-amd64.tar.gz`) | Etherpad 3.3.22 (Apache-2.0) mit 601 npm-Paketversionen für linux-x64, darunter `languages4translatewiki` (GPL-2.0-or-later), und das eigene Plugin `ep_familienwoelkchen` (MIT) | GPL-3.0-or-later für die Komponente als Ganzes | umgesetzt (S5) |
+| Etherpad-Komponente (gebündelt, `familienwoelkchen-vX.Y-etherpad-linux-amd64.tar.gz`) | Etherpad 3.3.24 (Apache-2.0) mit 581 npm-Paketversionen für linux-x64, darunter `languages4translatewiki` (GPL-2.0-or-later), und das eigene Plugin `ep_familienwoelkchen` (MIT) | GPL-3.0-or-later für die Komponente als Ganzes | umgesetzt (S5) |
 
 ## Einkompilierte Go-Module
 
@@ -29,34 +29,36 @@ Programmarchivs):
 
 | Modul | Version | Zweck | Herkunft | SPDX-Lizenz |
 |---|---|---|---|---|
-| Go-Standardbibliothek (`stdlib`) | 1.27.4 | Laufzeit, JSON, tar/gzip, TLS, SHA-256, HTTP-Server, Vorlagen | https://go.dev/ (offizielle Toolchain, E-B5) | BSD-3-Clause |
-| `github.com/miekg/dns` | v1.1.72 | DNS-Nachrichten der Vorprüfung (A/AAAA/CNAME, CAA, PTR, DNSSEC-Status) | https://proxy.golang.org/ | BSD-3-Clause |
-| `golang.org/x/crypto` | v0.59.0 | ACME-Client (`acme`) der Vorprüfung; Argon2id (`argon2`) für Verwaltungspasswörter; XChaCha20-Poly1305 (`chacha20poly1305`) für TOTP-Seeds | https://proxy.golang.org/ | BSD-3-Clause |
-| `golang.org/x/net` | v0.63.0 | von `miekg/dns` genutzt (IPv4/IPv6-Socketoptionen); `publicsuffix` für die organisatorische Domain bei DMARC (S8) | https://proxy.golang.org/ | BSD-3-Clause |
-| `golang.org/x/sys` | v0.50.0 | Terminal, `statfs`/`fallocate`, Systemaufrufe | https://proxy.golang.org/ | BSD-3-Clause |
+| Go-Standardbibliothek (`stdlib`) | 1.27.5 | Laufzeit, JSON, tar/gzip, TLS, SHA-256, HTTP-Server, Vorlagen | https://go.dev/ (offizielle Toolchain, E-B5) | BSD-3-Clause |
+| `github.com/miekg/dns` | v1.1.74 | DNS-Nachrichten der Vorprüfung (A/AAAA/CNAME, CAA, PTR, DNSSEC-Status) | https://proxy.golang.org/ | BSD-3-Clause |
+| `golang.org/x/crypto` | v0.60.0 | ACME-Client (`acme`) der Vorprüfung; Argon2id (`argon2`) für Verwaltungspasswörter; XChaCha20-Poly1305 (`chacha20poly1305`) für TOTP-Seeds | https://proxy.golang.org/ | BSD-3-Clause |
+| `golang.org/x/net` | v0.64.0 | von `miekg/dns` genutzt (IPv4/IPv6-Socketoptionen); `publicsuffix` für die organisatorische Domain bei DMARC (S8) | https://proxy.golang.org/ | BSD-3-Clause |
+| `golang.org/x/sys` | v0.51.0 | Terminal, `statfs`/`fallocate`, Systemaufrufe | https://proxy.golang.org/ | BSD-3-Clause |
 | `github.com/pquerna/otp` | v1.5.0 | TOTP nach RFC 6238 (Codeerzeugung, otpauth-URI, QR-Bild); Pflegezustand in S2 geprüft: letzte Sicherheitskorrektur Dezember 2024, nicht archiviert, keine OSV-Meldung | https://proxy.golang.org/ | Apache-2.0 (mit NOTICE) |
-| `github.com/boombuler/barcode` | v1.1.0 | QR-Code-Erzeugung für `pquerna/otp` (lokal, kein Fremddienst) | https://proxy.golang.org/ | MIT |
-| `modernc.org/sqlite` | v1.63.0 | SQLite ohne cgo für Verwaltungs- und Ereignisdatenbanken | https://proxy.golang.org/ | BSD-3-Clause AND blessing (SQLite gemeinfrei) |
-| `modernc.org/libc` | v1.80.1 | C-Laufzeit für `modernc.org/sqlite` (enthält Teile von musl, go-netdb, nixpkgs) | https://proxy.golang.org/ | BSD-3-Clause AND MIT |
+| `github.com/boombuler/barcode` | v1.1.1 | QR-Code-Erzeugung für `pquerna/otp` (lokal, kein Fremddienst) | https://proxy.golang.org/ | MIT |
+| `modernc.org/sqlite` | v1.64.0 | SQLite ohne cgo für Verwaltungs- und Ereignisdatenbanken | https://proxy.golang.org/ | BSD-3-Clause AND blessing (SQLite gemeinfrei) |
+| `modernc.org/libc` | v1.83.0 | C-Laufzeit für `modernc.org/sqlite` (enthält Teile von musl, go-netdb, nixpkgs) | https://proxy.golang.org/ | BSD-3-Clause AND MIT |
 | `modernc.org/mathutil` | v1.7.1 | von `modernc.org/libc` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
-| `modernc.org/memory` | v1.12.1 | Speicherverwaltung von `modernc.org/libc` | https://proxy.golang.org/ | BSD-3-Clause |
+| `modernc.org/memory` | v1.13.1 | Speicherverwaltung von `modernc.org/libc` | https://proxy.golang.org/ | BSD-3-Clause |
 | `github.com/dustin/go-humanize` | v1.1.0 | von `modernc.org/libc` genutzt | https://proxy.golang.org/ | MIT |
 | `github.com/google/uuid` | v1.6.0 | von `modernc.org/libc` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
 | `github.com/remyoudompheng/bigfft` | v0.0.0-20230129092748-24d4a6f8daec | von `modernc.org/mathutil` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
-| `filippo.io/age` | v1.3.2 | Verschlüsselung der Sicherungen (nur X25519-Empfänger, keine Plugins); in S3 geprüft: aktuelle Version, keine OSV-Meldung für v1.3.2 (die Meldung GHSA-32gq-x56h-299c zu Plugin-Namen betrifft ältere Versionen und Plugins, die FamilienWölkchen nicht verwendet) | https://proxy.golang.org/ | BSD-3-Clause |
+| `filippo.io/age` | v1.4.0 | Verschlüsselung der Sicherungen (nur X25519-Empfänger, keine Plugins); in S3 geprüft: aktuelle Version, keine OSV-Meldung für v1.3.2 (die Meldung GHSA-32gq-x56h-299c zu Plugin-Namen betrifft ältere Versionen und Plugins, die FamilienWölkchen nicht verwendet) | https://proxy.golang.org/ | BSD-3-Clause |
 | `filippo.io/hpke` | v0.4.0 | von `filippo.io/age` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
-| `github.com/AdguardTeam/dnsproxy` | v0.86.0 | DNS-Filter: Annahme der Anfragen aus dem Tunnel, Cache, DoH-Weiterleitung (S6) | https://proxy.golang.org/ | Apache-2.0 |
+| `github.com/AdguardTeam/dnsproxy` | v0.87.1 | DNS-Filter: Annahme der Anfragen aus dem Tunnel, Cache, DoH-Weiterleitung (S6) | https://proxy.golang.org/ | Apache-2.0 |
 | `github.com/AdguardTeam/urlfilter` | v0.23.4 | DNS-Filter: Parser der Filterlisten; der Abgleich läuft in einer eigenen kompakten Tabelle (S6) | https://proxy.golang.org/ | GPL-3.0-only |
-| `github.com/AdguardTeam/golibs` | v0.35.13 | von `dnsproxy` und `urlfilter` genutzt | https://proxy.golang.org/ | Unlicense |
-| `github.com/AdguardTeam/dnscrypt` | v0.0.2 | von `dnsproxy` genutzt (DNSCrypt wird nicht verwendet) | https://proxy.golang.org/ | Unlicense |
+| `github.com/AdguardTeam/golibs` | v0.35.22 | von `dnsproxy` und `urlfilter` genutzt | https://proxy.golang.org/ | Unlicense |
+| `github.com/AdguardTeam/dnscrypt` | v0.0.3 | von `dnsproxy` genutzt (DNSCrypt wird nicht verwendet) | https://proxy.golang.org/ | Unlicense |
 | `github.com/ameshkov/dnsstamps` | v1.0.3 | von `dnsproxy` genutzt | https://proxy.golang.org/ | Unlicense |
 | `github.com/bluele/gcache` | v0.0.2 | von `dnsproxy` genutzt (nur im QUIC-Server, den FamilienWölkchen nicht startet) | https://proxy.golang.org/ | MIT |
-| `github.com/quic-go/quic-go` | v0.60.0 | von `dnsproxy` genutzt (HTTP/3, DoQ; FamilienWölkchen nutzt nur DoH über HTTP/2) | https://proxy.golang.org/ | MIT |
+| `github.com/quic-go/quic-go` | v0.66.0 | von `dnsproxy` genutzt (HTTP/3, DoQ; FamilienWölkchen nutzt nur DoH über HTTP/2) | https://proxy.golang.org/ | MIT |
 | `github.com/quic-go/qpack` | v0.6.0 | von `quic-go` genutzt | https://proxy.golang.org/ | MIT |
 | `github.com/robfig/cron/v3` | v3.0.1 | von `golibs` genutzt (Zeitpläne) | https://proxy.golang.org/ | MIT |
-| `golang.org/x/exp` | v0.0.0-20260611194520-c48552f49976 | von `golibs` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
+| `golang.org/x/exp` | v0.0.0-20261206190424-7640f1e0f9bf | von `golibs` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
 | `golang.org/x/text` | v0.44.0 | von `x/net` und `golibs` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
 | `gonum.org/v1/gonum` | v0.17.0 | von `dnsproxy` genutzt (gewichtete Upstreamwahl; hier ohne Wirkung, weil der DNS-Filter genau einen Upstream mit eigener fester Rangfolge übergibt) | https://proxy.golang.org/ | BSD-3-Clause |
+| `github.com/c2h5oh/datasize` | v0.0.0-20231215233829-aa82cc1e6500 | von `dnsproxy` genutzt (Größenangaben) | https://proxy.golang.org/ | MIT |
+| `golang.org/x/sync` | v0.25.0 | von `dnsproxy` genutzt (`singleflight`) | https://proxy.golang.org/ | BSD-3-Clause |
 | `github.com/emersion/go-milter` | v0.5.0 | Milter-Protokoll zwischen Postfix und Maildienst (Absenderregeln, Basisprüfung; S8) | https://proxy.golang.org/ | BSD-2-Clause |
 | `github.com/emersion/go-msgauth` | v0.7.1 | DKIM-Signatur und -Prüfung, DMARC-Einträge, Authentication-Results (S8) | https://proxy.golang.org/ | MIT |
 | `github.com/emersion/go-message` | v0.18.2 | von `go-msgauth` genutzt (Kopfzeilen) | https://proxy.golang.org/ | MIT |
@@ -64,23 +66,22 @@ Programmarchivs):
 | `github.com/emersion/go-sasl` | v0.0.0-20241020182733-b788ff22d5a6 | von `go-smtp` genutzt (SASL wird nicht angeboten) | https://proxy.golang.org/ | MIT |
 | `blitiri.com.ar/go/spf` | v1.6.0 | SPF-Prüfung eingehender Mails nach RFC 7208 über den lokalen Resolver (S8) | https://proxy.golang.org/ | MIT |
 
-Nur beim Bauen oder für Tests aufgelöst, nicht einkompiliert: `golang.org/x/mod` v0.42.0,
-`golang.org/x/sync` v0.24.0, `golang.org/x/tools` v0.52.0, `golang.org/x/term` v0.48.0,
-`github.com/mattn/go-isatty` v0.0.24, `github.com/ncruces/go-strftime` v1.1.0 (BSD-3-Clause
-bzw. MIT) sowie `c2sp.org/CCTV/age` (nur Testvektoren der age-eigenen Tests, in
-`go.sum` verzeichnet).
+Nur beim Bauen oder für Tests aufgelöst, nicht einkompiliert: `golang.org/x/mod`,
+`golang.org/x/tools`, `golang.org/x/term`, `github.com/mattn/go-isatty` v0.0.24,
+`github.com/ncruces/go-strftime` v1.2.0 (BSD-3-Clause bzw. MIT) sowie `c2sp.org/CCTV/age`
+(nur Testvektoren der age-eigenen Tests, in `go.sum` verzeichnet).
 
 Nicht übernommen: `golang.zx2c4.com/wireguard/wgctrl`. Der WireGuard-Adapter steuert die
 Schnittstelle über `wg`, `ip`, `nft` und `conntrack` aus Debian (S6); das spart die
 Netlink-Bibliotheken und hält die Rechte beim Konto `fw-wg`.
 
-Diese Module verlangen Go 1.26 oder neuer. `go.mod` verlangt `go 1.26.0` und pinnt die
-offizielle Toolchain `go1.27.4` (docs/s0/teilpaket-b.md, E-B5); `tools/test`,
+Diese Module verlangen Go 1.27.4 oder neuer. `go.mod` verlangt `go 1.27.4` und pinnt die
+offizielle Toolchain `go1.27.5` (docs/s0/teilpaket-b.md, E-B5); `tools/test`,
 `tools/release` und der Releasebuild verwenden genau diese Toolchain.
 
 ## Externe Komponenten auf dem Server
 
-Versionen: Stand in den erlaubten Quellen am 30. November 2026. „Rahmen“ nennt die
+Versionen: Stand in den erlaubten Quellen am 9. Dezember 2026. „Rahmen“ nennt die
 erlaubte Hauptversion und Mindestversion im Komponentenrahmen.
 
 ### Aus Debian (U2, APT-Archivsignatur)
@@ -120,7 +121,7 @@ OSI-anerkannt), rspamd 3.12.1 (Inhaltsfilter), Caddy 2.6.2 und Node.js 20.19
 | Komponente | Version | Quelle | Signaturschlüssel (OpenPGP) | Rahmen | SPDX-Lizenz |
 |---|---|---|---|---|---|
 | Caddy (`caddy`) | 2.11.9 | `https://dl.cloudsmith.io/public/caddy/stable/deb/debian/` Suite `any-version`, Komponente `main` | `65760C51EDEA2017CEA2CA15155B6D79CA56EA34` | 2, ab 2.11.9 | Apache-2.0 |
-| Node.js (`nodejs`) | 26.13.1 | `https://deb.nodesource.com/node_26.x/` Suite `nodistro`, Komponente `main` | `6F71F525282841EEDAF851B42F59B5F99B1BE0B4` | 26, ab 26.13.1 | MIT und weitere laut Node.js-`LICENSE` |
+| Node.js (`nodejs`) | 26.14.0 | `https://deb.nodesource.com/node_26.x/` Suite `nodistro`, Komponente `main` | `6F71F525282841EEDAF851B42F59B5F99B1BE0B4` | 26, ab 26.14.0 | MIT und weitere laut Node.js-`LICENSE` |
 
 ### Über Upstream-Verteilung (U2)
 
@@ -133,7 +134,7 @@ OSI-anerkannt), rspamd 3.12.1 (Inhaltsfilter), Caddy 2.6.2 und Node.js 20.19
 
 | Komponente | Version | Herkunft | SPDX-Lizenz | Anmerkung |
 |---|---|---|---|---|
-| Etherpad | 3.3.22 | https://github.com/ether/etherpad-lite/tree/v3.3.22 , Abhängigkeiten aus https://registry.npmjs.org/ laut `pnpm-lock.yaml` mit eigenen Overrides (`etherpad/abhaengigkeiten/`) | Apache-2.0; Komponente als Ganzes GPL-3.0-or-later | 601 installierte Paketversionen (linux-x64; die S0-Liste [docs/s0/etherpad-3.3.22-npm-lizenzen.json](docs/s0/etherpad-3.3.22-npm-lizenzen.json) enthält alle Plattformvarianten des Lockfiles); neu gegenüber S0 nur `search-insights` 2.17.3 (MIT, Abhängigkeit der gesperrten API-Dokumentation, zur Laufzeit nicht erreichbar); die Overrides heben 12 Pakete auf Versionen ohne bekannte Lücken an (Lizenzen unverändert, neu `content-type` 2.1.0, MIT; entfallen `base64id`, `chownr`, `minizlib`, `yallist`, `@isaacs/fs-minipass`), siehe [docs/s8/etherpad-npm-luecken.md](docs/s8/etherpad-npm-luecken.md). Liste je Freigabe in `familienwoelkchen/npm-pakete.json` im Bündel und in der SBOM; Bau und Pin über `tools/release etherpad` und `release/etherpad.json`; Sicherheitsupdates nur über neue Freigaben |
+| Etherpad | 3.3.24 | https://github.com/ether/etherpad-lite/tree/v3.3.24 , Abhängigkeiten aus https://registry.npmjs.org/ laut `pnpm-lock.yaml` mit eigenen Overrides (`etherpad/abhaengigkeiten/`) | Apache-2.0; Komponente als Ganzes GPL-3.0-or-later | 581 installierte Paketversionen (linux-x64; die S0-Liste [docs/s0/etherpad-3.3.22-npm-lizenzen.json](docs/s0/etherpad-3.3.22-npm-lizenzen.json) enthält alle Plattformvarianten des Lockfiles); neu gegenüber S0 nur `search-insights` 2.17.3 (MIT, Abhängigkeit der gesperrten API-Dokumentation, zur Laufzeit nicht erreichbar), `@radix-ui/env-check` 0.0.2 (MIT) und `argparse` 3.0.4 (PSF-2.0, freizügig und GPL-kompatibel; daneben weiter 2.0.1); die Overrides heben 12 Pakete auf Versionen ohne bekannte Lücken an (Lizenzen unverändert, neu `content-type` 2.1.0, MIT; entfallen `base64id`, `chownr`, `minizlib`, `yallist`, `@isaacs/fs-minipass`), siehe [docs/s8/etherpad-npm-luecken.md](docs/s8/etherpad-npm-luecken.md). Liste je Freigabe in `familienwoelkchen/npm-pakete.json` im Bündel und in der SBOM; Bau und Pin über `tools/release etherpad` und `release/etherpad.json`; Sicherheitsupdates nur über neue Freigaben |
 
 ### Eingebettete Browser-Werkzeuge (Startseite, „Sonstiges“)
 
@@ -183,7 +184,7 @@ Debian-Pakete über APT aus trixie bezogen (U2, SPEC.md Abschnitt 18.3). Ihre Li
 
 | Werkzeug | Geprüfte Version | Zweck | SPDX-Lizenz |
 |---|---|---|---|
-| Go (offizielle Toolchain über `GOTOOLCHAIN`, Prüfsummendatenbank) | go1.27.4 | reproduzierbarer Build | BSD-3-Clause |
+| Go (offizielle Toolchain über `GOTOOLCHAIN`, Prüfsummendatenbank) | go1.27.5 | reproduzierbarer Build | BSD-3-Clause |
 | OpenSSH (`ssh-keygen`) | OpenSSH_10.0p2 Debian-7+deb13u4 | Signieren und Prüfen (SSHSIG) | SSH-OpenSSH und BSD-artige Lizenzen |
 | Git | 2.47.3 | Quellarchiv, signierter Tag | GPL-2.0-only |
 | GitHub CLI `gh` | beim Herausgeber zu ergänzen | Draft-Upload und `verify-published` | MIT |

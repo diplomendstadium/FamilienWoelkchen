@@ -14,7 +14,7 @@ eingebündelte Code nicht mehr erreichbar ist.
 
 ## Wie die npm-Pakete in die SBOM kommen
 
-1. `release/etherpad.json` legt Etherpad 3.3.22 fest (Tag, Commit, pnpm 12.4.2, Node.js 26).
+1. `release/etherpad.json` legt Etherpad 3.3.24 fest (Tag, Commit, pnpm 12.4.2, Node.js 26).
 2. `tools/release etherpad` (`cmd/fw-release/etherpad.go`) klont den Tag, installiert mit
    `pnpm install --recursive --prod --frozen-lockfile` nach Etherpads `pnpm-lock.yaml`,
    listet alle Pakete unter `node_modules/.pnpm` und legt die Liste als
