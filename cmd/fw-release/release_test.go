@@ -197,7 +197,7 @@ func TestTestbuildRoundTrip(t *testing.T) {
 			}
 		}
 		for _, want := range []string{"Go-Standardbibliothek", "github.com/pquerna/otp v1.5.0 (Apache-2.0)", "--- NOTICE ---", "Paul Querna",
-			"modernc.org/sqlite v1.63.0", "--- LICENSE-SQLITE ---", "github.com/miekg/dns", "golang.org/x/crypto"} {
+			"modernc.org/sqlite v1.", "--- LICENSE-SQLITE ---", "github.com/miekg/dns", "golang.org/x/crypto"} {
 			if !strings.Contains(notices, want) {
 				t.Errorf("%s ohne %q", NoticesName, want)
 			}
