@@ -42,4 +42,4 @@ CookieCollector) sind in Chromium über einen lokalen Webserver und lokal per
 `file://` geprüft; `internal/sonstiges` prüft Prüfsummen, CSP-Hashes, Favicons und
 dass Zählerstände nichts im Browser speichert.
 
-Ergebnis des Laufs: [abnahme-ergebnis.txt](abnahme-ergebnis.txt).
+Ergebnis des Laufs: [abnahme-ergebnis.txt](abnahme-ergebnis.txt). Abnahme der veröffentlichten Dateien (SPEC.md 26.3, Teil 2): [abnahme-veroeffentlicht.txt](abnahme-veroeffentlicht.txt).
