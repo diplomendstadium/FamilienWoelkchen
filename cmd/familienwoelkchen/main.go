@@ -133,7 +133,7 @@ func installCmd(args []string, stdout, stderr io.Writer) int {
 	confirm := fs.Bool("ssh-bestaetigen", false, "Firewall-/SSH-Änderung aus einer neuen SSH-Sitzung bestätigen")
 	fs.StringVar(&o.Domain, "domain", "", "Hauptdomain der Instanz")
 	fs.StringVar(&o.IPv4, "ipv4", "", "öffentliche IPv4, falls der Server mehrere hat")
-	fs.StringVar(&o.IPv6, "ipv6", "", "IPv6 nutzen: ja oder nein")
+	fs.StringVar(&o.IPv6, "ipv6", "", "IPv6 nutzen: ja oder nein (später umschalten: nur im Terminal, mit Bestätigung aus einer zweiten SSH-Verbindung)")
 	fs.BoolVar(&o.NoEtherpad, "ohne-etherpad", false, "Etherpad bei der Erstinstallation abwählen")
 	fs.BoolVar(&o.MitEtherpad, "mit-etherpad", false, "früher abgewähltes Etherpad wieder wählen (mit Vorprüfung von pad.)")
 	fs.BoolVar(&o.NoDNSFilter, "ohne-dnsfilter", false, "DNS-Filterlisten abwählen")

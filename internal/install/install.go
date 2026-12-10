@@ -117,6 +117,8 @@ type installer struct {
 	frame componentframe.Frame
 	// ncWahl ist die in diesem Aufruf gewählte Größe des Nextcloud-Volumes.
 	ncWahl uint64
+	// ipv6Wechsel: Dieser Aufruf schaltet IPv6 um (SPEC.md 3.3.2).
+	ipv6Wechsel bool
 	// phpGeaendert: PHP-FPM-Konfiguration oder Unit wurden neu geschrieben;
 	// der laufende Dienst wird neu gestartet.
 	phpGeaendert bool
@@ -246,6 +248,9 @@ Es wurde nichts verändert.`)
 
 func (in *installer) recheckCommand() string {
 	if in.st != nil && in.st.Steps["freigabe"] == "erledigt" {
+		if in.ipv6Wechsel {
+			return "familienwoelkchen install --check --ipv6 " + in.opt.IPv6
+		}
 		return "familienwoelkchen install --check"
 	}
 	args := []string{"sh familienwoelkchen-install.sh --vorpruefung --domain " + in.opt.Domain}
@@ -280,7 +285,9 @@ func (in *installer) resolveInputs() int {
 		if o.IPv6 == "" {
 			o.IPv6 = want6
 		} else if o.IPv6 != want6 {
-			return mism("IPv6-Einstellung", want6, o.IPv6)
+			if code := in.ipv6Umschalten(want6); code != 0 {
+				return code
+			}
 		}
 		if o.IPv4 == "" {
 			o.IPv4 = si.IPv4
@@ -326,6 +333,51 @@ func (in *installer) resolveInputs() int {
 	}
 	if o.Contact != "" && (!strings.Contains(o.Contact, "@") || strings.ContainsAny(o.Contact, " \t\n{}\"'")) {
 		fmt.Fprintln(in.out, "--zertifikatskontakt erwartet eine Mailadresse.")
+		return ExitUsage
+	}
+	return 0
+}
+
+// ipv6Umschalten erlaubt, IPv6 nach der Erstinstallation ein- oder
+// auszuschalten (SPEC.md 3.3.2): nur im Terminal mit Rückfragen, weil sich
+// Firewall und SSH ändern und die Änderung aus einer zweiten SSH-Verbindung
+// bestätigt wird. Die Vorprüfung verlangt danach die passenden DNS-Einträge.
+func (in *installer) ipv6Umschalten(alt string) int {
+	o := &in.opt
+	if o.IPv6 != "ja" && o.IPv6 != "nein" {
+		fmt.Fprintln(in.out, "--ipv6 erwartet ja oder nein.")
+		return ExitUsage
+	}
+	if o.Update || o.OhneNetzaenderung || (o.NonInteractive && !o.CheckOnly) {
+		fmt.Fprintf(in.out, "Die IPv6-Einstellung dieser Installation ist %q; angegeben wurde %q.\n"+
+			"IPv6 wird nur im Terminal umgeschaltet: sudo familienwoelkchen install --ipv6 %s (ohne --nicht-interaktiv), weil Firewall und SSH sich ändern.\n", alt, o.IPv6, o.IPv6)
+		return ExitUsage
+	}
+	in.ipv6Wechsel = true
+	d := o.Domain
+	if o.IPv6 == "ja" {
+		fmt.Fprintf(in.out, `
+IPv6 nachträglich einschalten
+  Vorher beim Domainanbieter für %[1]s, www, cloud, pad (falls gewählt), mail, vpn und
+  admin je einen AAAA-Eintrag auf die IPv6 dieses Servers setzen, dazu v6check.%[1]s
+  (nur AAAA) und beim Serveranbieter den PTR der IPv6 auf mail.%[1]s.
+  Die Vorprüfung prüft das zuerst und ändert nichts, wenn etwas fehlt.
+  Danach ändern sich Firewall und SSH; du bestätigst das aus einer zweiten SSH-Verbindung.
+`, d)
+	} else {
+		fmt.Fprintf(in.out, `
+IPv6 nachträglich ausschalten
+  Vorher beim Domainanbieter alle AAAA-Einträge für %[1]s und seine Namen entfernen,
+  auch v6check.%[1]s. Die Vorprüfung prüft das zuerst und ändert nichts, solange
+  noch AAAA-Einträge bestehen. Danach lauschen die Dienste nur noch auf IPv4;
+  Firewall und SSH ändern sich, du bestätigst das aus einer zweiten SSH-Verbindung.
+`, d)
+	}
+	if o.CheckOnly {
+		return 0
+	}
+	if a := strings.ToLower(in.ask("IPv6 jetzt umschalten? [ja/nein] ")); a != "ja" {
+		fmt.Fprintln(in.out, "Abgebrochen. Es wurde nichts verändert.")
 		return ExitUsage
 	}
 	return 0
