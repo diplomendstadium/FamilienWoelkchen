@@ -80,17 +80,21 @@ type Art struct {
 	// Stream); der Jobausführer übernimmt sie nicht und beendet sie nur,
 	// wenn der Dienst nicht mehr läuft.
 	EigenerDienst bool
+	// DiensteUnterbrochen: Die Art hält Dienste planmäßig an oder startet
+	// sie neu (Wartung, Updates, Komponentenwechsel). Solange sie läuft und
+	// kurz danach meldet die Dienstüberwachung keinen Ausfall (SPEC.md 16.4).
+	DiensteUnterbrochen bool
 }
 
 // Arten ist die vollständige Liste der Jobarten dieser Stufe.
 var Arten = map[string]Art{
 	"selbsttest": {Name: "Selbsttest", Komponente: "system", Abbrechbar: true,
 		Schritte: []string{"Systemzustand und Dienste", "Vorprüfung gegen die laufende Installation", "Zertifikate, Firewall und SSH", "Ergebnis zusammenstellen"}},
-	"wartung":       {Name: "Wartung und Updates", Komponente: "system", Abbrechbar: true, Exklusiv: true, Schritte: WartungSchritte},
-	"update-sofort": {Name: "Update jetzt installieren", Komponente: "system", Abbrechbar: true, Exklusiv: true, Schritte: WartungSchritte},
+	"wartung":       {Name: "Wartung und Updates", Komponente: "system", Abbrechbar: true, Exklusiv: true, DiensteUnterbrochen: true, Schritte: WartungSchritte},
+	"update-sofort": {Name: "Update jetzt installieren", Komponente: "system", Abbrechbar: true, Exklusiv: true, DiensteUnterbrochen: true, Schritte: WartungSchritte},
 	// update-netz: wie update-sofort, lässt aber eine Firewall-/SSH-Änderung
 	// mit Bestätigung aus einer zweiten SSH-Verbindung zu (nur root im Terminal).
-	"update-netz": {Name: "Update mit Firewall-/SSH-Änderung", Komponente: "system", Abbrechbar: false, Exklusiv: true, Schritte: WartungSchritte},
+	"update-netz": {Name: "Update mit Firewall-/SSH-Änderung", Komponente: "system", Abbrechbar: false, Exklusiv: true, DiensteUnterbrochen: true, Schritte: WartungSchritte},
 	"lueckenabgleich": {Name: "Lückenabgleich", Komponente: "system", Abbrechbar: true,
 		Schritte: []string{"Bestandteile aus der SBOM lesen", "Abgleich mit osv.dev", "Ergebnis speichern"}},
 	"integritaet": {Name: "Integritätsprüfung", Komponente: "system", Abbrechbar: true,
@@ -101,7 +105,7 @@ var Arten = map[string]Art{
 		Schritte: []string{"Größe prüfen und Platz reservieren", "Komponenten sichern", "Verschlüsseln und bereitstellen"}},
 	"sicherung-voll": {Name: "Vollbackup", Komponente: "system", Exklusiv: true, EigenerDienst: true,
 		Schritte: []string{"Auf den Browser warten", "Schreibzugriffe sperren und Stand sichern", "Größe bestimmen", "Verschlüsselt übertragen"}},
-	"etherpad-abwahl": {Name: "Etherpad abwählen", Komponente: "etherpad", Exklusiv: true,
+	"etherpad-abwahl": {Name: "Etherpad abwählen", Komponente: "etherpad", Exklusiv: true, DiensteUnterbrochen: true,
 		Schritte: []string{"Alle Pads aus dem Livebestand löschen", "Dienst und Datenvolume entfernen", "Konfiguration ohne pad. schreiben"}},
 }
 
@@ -412,3 +416,38 @@ func (s *Store) Verwaist(ctx context.Context) ([]Job, error) {
 // OhneRueckmeldung: Ab diesem Alter des Herzschlags zeigt die Oberfläche
 // „keine Rückmeldung“ (der Ausführer schreibt alle zwei Sekunden).
 const OhneRueckmeldung = 15 * time.Second
+
+// Ruhezeiten der Dienstüberwachung (SPEC.md 16.4): Ein Auftrag, der Dienste
+// planmäßig anhält, gilt als laufend, solange sein Herzschlag höchstens
+// HerzschlagFrist alt ist (ein hängender oder verwaister Auftrag schaltet die
+// Überwachung so nicht dauerhaft ab), und wirkt nach seinem Ende noch
+// Nachlauf lang nach, bis die Dienste wieder gestartet sind.
+const (
+	HerzschlagFrist = 10 * time.Minute
+	Nachlauf        = 10 * time.Minute
+)
+
+// unterbrechendeArten ist die SQL-Liste der Arten mit DiensteUnterbrochen
+// (feste Namen aus Arten, keine Eingaben).
+func unterbrechendeArten() string {
+	l := []string{"''"}
+	for k, a := range Arten {
+		if a.DiensteUnterbrochen {
+			l = append(l, "'"+k+"'")
+		}
+	}
+	return strings.Join(l, ",")
+}
+
+// DiensteUnterbrochen meldet, ob gerade ein Auftrag Dienste planmäßig anhält
+// oder ein solcher vor weniger als Nachlauf endete. Wartende Aufträge zählen
+// nicht: Sie haben noch nichts angehalten.
+func (s *Store) DiensteUnterbrochen(ctx context.Context) (bool, error) {
+	now := s.now()
+	var n int
+	err := s.DB.QueryRowContext(ctx, `SELECT count(*) FROM job WHERE kind IN (`+unterbrechendeArten()+`) AND (
+		(state NOT IN ('queued','succeeded','failed','cancelled','rolled_back') AND COALESCE(heartbeat_at, started_at, 0) >= ?)
+		OR (state IN ('succeeded','failed','cancelled','rolled_back') AND COALESCE(finished_at, 0) >= ?))`,
+		now-int64(HerzschlagFrist/time.Second), now-int64(Nachlauf/time.Second)).Scan(&n)
+	return n > 0, err
+}

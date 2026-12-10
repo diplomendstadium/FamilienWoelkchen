@@ -159,3 +159,58 @@ func TestWartungsseite(t *testing.T) {
 		t.Fatal("Seite noch da")
 	}
 }
+
+// Wartung und Updates halten Dienste planmäßig an: Während des Laufs und zehn
+// Minuten danach gilt das nicht als Ausfall; ein hängender Auftrag ohne
+// Herzschlag schaltet die Überwachung nicht dauerhaft ab (SPEC.md 16.4, T52).
+func TestDiensteUnterbrochen(t *testing.T) {
+	ctx := context.Background()
+	s := store(t)
+	jetzt := time.Date(2026, 11, 30, 4, 0, 0, 0, time.UTC)
+	s.Now = func() time.Time { return jetzt }
+	pruefe := func(name string, soll bool) {
+		t.Helper()
+		ist, err := s.DiensteUnterbrochen(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ist != soll {
+			t.Errorf("%s: DiensteUnterbrochen = %v, erwartet %v", name, ist, soll)
+		}
+	}
+	pruefe("ohne Auftrag", false)
+	// Ein Selbsttest hält keine Dienste an.
+	st, _ := s.Anlegen(ctx, "selbsttest", "zeitplan")
+	s.Naechster(ctx)
+	pruefe("Selbsttest läuft", false)
+	s.Abschluss(ctx, st, Succeeded, "", "")
+	id, err := s.Anlegen(ctx, "wartung", "zeitplan")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pruefe("Wartung wartet noch", false)
+	if _, err := s.Naechster(ctx); err != nil {
+		t.Fatal(err)
+	}
+	pruefe("Wartung in der Vorprüfung", true)
+	s.Setze(ctx, id, Running)
+	jetzt = jetzt.Add(9 * time.Minute)
+	s.Herzschlag(ctx, id)
+	jetzt = jetzt.Add(9 * time.Minute)
+	pruefe("Herzschlag vor neun Minuten", true)
+	jetzt = jetzt.Add(2 * time.Minute)
+	pruefe("Herzschlag vor elf Minuten (hängt)", false)
+	s.Herzschlag(ctx, id)
+	if err := s.Abschluss(ctx, id, Succeeded, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	jetzt = jetzt.Add(9*time.Minute + 59*time.Second)
+	pruefe("kurz nach dem Ende", true)
+	jetzt = jetzt.Add(2 * time.Second)
+	pruefe("zehn Minuten nach dem Ende", false)
+	for _, art := range []string{"wartung", "update-sofort", "update-netz", "etherpad-abwahl"} {
+		if !Arten[art].DiensteUnterbrochen {
+			t.Errorf("%s hält Dienste an, ist aber nicht gekennzeichnet", art)
+		}
+	}
+}

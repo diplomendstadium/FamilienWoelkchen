@@ -34,6 +34,7 @@ func betriebUmgebung(t *testing.T) *time.Time {
 		}
 		return "active"
 	}
+	Laufzeit = func() (time.Duration, error) { return time.Hour, nil }
 	t.Cleanup(func() {
 		if evStore != nil {
 			evStore.Close()
@@ -278,5 +279,66 @@ func TestVollbackupStarten(t *testing.T) {
 	js, _ := jobs()
 	if j, err := js.Naechster(context.Background()); err == nil && j.Art == sicherung.VollJob {
 		t.Fatal("Jobausführer übernimmt das Vollbackup")
+	}
+}
+
+// Wartung, Updates und Systemstart halten Dienste planmäßig an: kein
+// DIENST_AUSGEFALLEN und damit keine Warnmail; danach wird ein weiter
+// ausgefallener Dienst wie sonst gemeldet (SPEC.md 16.4, T52).
+func TestDienstruheBeiWartungUndStart(t *testing.T) {
+	now := betriebUmgebung(t)
+	ctx := context.Background()
+	st, _ := events()
+	offen := func() int {
+		o, _ := st.Offen(ctx, "DIENST_AUSGEFALLEN")
+		return len(o)
+	}
+	// Kurz nach dem Hochfahren: nichts vermerkt.
+	Laufzeit = func() (time.Duration, error) { return 3 * time.Minute, nil }
+	r := call(t, "fw-monitor", "dienste.pruefen", nil)
+	if !r.OK || r.Daten.(map[string]any)["uebersprungen"] != "systemstart" || offen() != 0 {
+		t.Fatalf("Systemstart: %+v, offen %d", r, offen())
+	}
+	Laufzeit = func() (time.Duration, error) { return time.Hour, nil }
+	// Laufendes Update: nichts vermerkt.
+	js, _ := jobs()
+	id, err := js.Anlegen(ctx, "update-sofort", "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	js.Naechster(ctx)
+	r = call(t, "fw-monitor", "dienste.pruefen", nil)
+	if !r.OK || r.Daten.(map[string]any)["uebersprungen"] != "wartung" || offen() != 0 {
+		t.Fatalf("Update: %+v, offen %d", r, offen())
+	}
+	// Zehn Minuten nach dem Ende zählt ein Ausfall wieder.
+	js.Abschluss(ctx, id, "succeeded", "", "")
+	*now = now.Add(5 * time.Minute)
+	if call(t, "fw-monitor", "dienste.pruefen", nil); offen() != 0 {
+		t.Fatal("Nachlauf: Ausfall vermerkt")
+	}
+	*now = now.Add(6 * time.Minute)
+	r = call(t, "fw-monitor", "dienste.pruefen", nil)
+	if !r.OK || offen() != 1 {
+		t.Fatalf("nach dem Nachlauf: %+v, offen %d", r, offen())
+	}
+	// Ein schon offener Ausfall bleibt während einer Ruhezeit offen, ein
+	// wieder laufender Dienst gilt als behoben.
+	Laufzeit = func() (time.Duration, error) { return time.Minute, nil }
+	UnitZustand = func(context.Context, string) string { return "active" }
+	call(t, "fw-monitor", "dienste.pruefen", nil)
+	if offen() != 0 {
+		t.Fatal("laufender Dienst in der Ruhezeit nicht behoben")
+	}
+}
+
+func TestUptimeLesen(t *testing.T) {
+	if d, err := uptimeLesen("12345.67 54321.00\n"); err != nil || d != 12345670*time.Millisecond {
+		t.Fatal(d, err)
+	}
+	for _, s := range []string{"", "x 1", "-5 1"} {
+		if _, err := uptimeLesen(s); err == nil {
+			t.Errorf("%q angenommen", s)
+		}
 	}
 }

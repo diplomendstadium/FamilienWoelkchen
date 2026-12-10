@@ -311,6 +311,11 @@ func init() {
 					return nil, err
 				}
 				u2Ueberfaellig(ctx, st)
+				// Wartung, Updates und Systemstart halten Dienste planmäßig an
+				// oder starten sie erst noch (SPEC.md 16.4): Laufende Dienste
+				// gelten weiter als behoben, ein Ausfall wird aber nicht
+				// vermerkt und löst keine Mail aus.
+				ruhe := ruhegrund(ctx)
 				aus := []string{}
 				for _, u := range FixedUnits {
 					p := unitParam[u]
@@ -322,9 +327,15 @@ func init() {
 					case "active", "reloading":
 						st.ResolveParam(ctx, "DIENST_AUSGEFALLEN", "system", p)
 					case "failed", "inactive":
+						if ruhe != "" {
+							continue
+						}
 						st.RecordParam(ctx, "DIENST_AUSGEFALLEN", "system", p)
 						aus = append(aus, p)
 					}
+				}
+				if ruhe != "" {
+					return map[string]any{"ausgefallen": aus, "uebersprungen": ruhe}, nil
 				}
 				return map[string]any{"ausgefallen": aus}, nil
 			},
