@@ -42,7 +42,7 @@
   ],
   "components": [
     {"name": "caddy", "source": "caddy", "allowed_major_versions": ["2"], "minimum_version": "2.11.9"},
-    {"name": "nodejs", "source": "nodesource", "allowed_major_versions": ["26"], "minimum_version": "26.14.0"},
+    {"name": "nodejs", "source": "nodesource", "allowed_major_versions": ["26"], "minimum_version": "26.15.0"},
     {"name": "nextcloud", "source": "nextcloud-server", "allowed_major_versions": ["35"], "minimum_version": "35.0.3"},
     {"name": "nextcloud-notes", "source": "nextcloud-apps", "allowed_major_versions": ["6"], "minimum_version": "6.1.1"},
     {"name": "postfix", "source": "debian", "allowed_major_versions": ["3"], "minimum_version": "3.10.13"},

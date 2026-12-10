@@ -1,5 +1,5 @@
 diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
-index d563b85..70b403f 100644
+index d563b85..3276b6b 100644
 --- a/pnpm-lock.yaml
 +++ b/pnpm-lock.yaml
 @@ -163,6 +163,18 @@ settings:
@@ -103,8 +103,8 @@ index d563b85..70b403f 100644
 -  seroval@1.6.12:
 -    resolution: {integrity: sha512-CqbIVfk/7GL3ITwZI55lcPbpQbjHZ2DD5cUj4iH7E9YsCfHNJV1mx7yNp86Z84w5IpmkZZS/2s5vPOWmVWSdQg==}
 -    engines: {node: '>=10'}
-+  seroval@1.9.0:
-+    resolution: {integrity: sha512-i/AC8EzI3LzDwAsFSZagNXviWzaOu3WXm9s740209cC1QMURLgfu0FCDhzgY2M6IExuMgjBJJDvd9IxLL5BSiA==}
++  seroval@1.9.1:
++    resolution: {integrity: sha512-sbu29ChyHTsd9QlGijwu1O89KPToJWudE2rIZAjybMd7jfZv3ZeWG2XUxhmI6JZPQityPb6MI0c6NmfqYuNfKg==}
 +    engines: {node: '>=20'}
  
    serve-static@2.2.1:
@@ -257,13 +257,13 @@ index d563b85..70b403f 100644
    serialize-javascript@7.1.4: {}
  
 -  seroval-plugins@1.6.12(seroval@1.6.12):
-+  seroval-plugins@1.6.12(seroval@1.9.0):
++  seroval-plugins@1.6.12(seroval@1.9.1):
      dependencies:
 -      seroval: 1.6.12
-+      seroval: 1.9.0
++      seroval: 1.9.1
  
 -  seroval@1.6.12: {}
-+  seroval@1.9.0: {}
++  seroval@1.9.1: {}
  
    serve-static@2.2.1(supports-color@8.1.1):
      dependencies:
@@ -289,8 +289,8 @@ index d563b85..70b403f 100644
        csstype: 3.2.3
 -      seroval: 1.6.12
 -      seroval-plugins: 1.6.12(seroval@1.6.12)
-+      seroval: 1.9.0
-+      seroval-plugins: 1.6.12(seroval@1.9.0)
++      seroval: 1.9.1
++      seroval-plugins: 1.6.12(seroval@1.9.1)
  
    solid-presence@0.2.0(solid-js@1.9.20):
      dependencies:
