@@ -20,7 +20,7 @@ var DiagnoseDienste = map[string]string{
 
 // JobArten sind die Jobarten (Parameter der Jobereignisse).
 var JobArten = map[string]string{
-	"selbsttest": "Selbsttest", "update": "Update", "backup": "Sicherung", "restore": "Wiederherstellung",
+	"selbsttest": "Selbsttest", "update": "Update", "backup": "Sicherung", "restore": "Wiederherstellung", "erscheinungsbild": "Erscheinungsbild",
 }
 
 // PlattenGrund nennt den Auslöser einer Schutzstufe.

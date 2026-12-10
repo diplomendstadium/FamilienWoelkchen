@@ -268,7 +268,11 @@ func writeStartseite(domain string, pad bool) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	dateien := map[string][]byte{filepath.Join(StartseiteDir, "stil.css"): verwaltung.Stil()}
+	bild, err := gespeichertesErscheinungsbild()
+	if err != nil {
+		return false, err
+	}
+	dateien := map[string][]byte{StilDatei: verwaltung.Stil(bild)}
 	for _, x := range []struct {
 		dir   string
 		seite startSeite

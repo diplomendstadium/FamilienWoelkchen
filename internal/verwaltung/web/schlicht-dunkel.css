@@ -1,0 +1,22 @@
+/* „Schlicht dunkel“ (Schiefer, SPEC.md 10.1): warmes Dunkelgrau, Bernstein als Akzent. */
+:root {
+  color-scheme: dark;
+  --grund: #1c1a17;
+  --flaeche: #25221e;
+  --eingabe: #1c1a17;
+  --code-grund: #302c27;
+  --text: #ece5d8;
+  --leise: #b9b0a2;
+  --akzent: #e3b766;
+  --akzent-hover: #f0cc8a;
+  --akzent-text: #1c1a17;
+  --fokus: #e3b766;
+  --rand: #3d3830;
+  --rand-eingabe: #7d7466;
+  --spur: #3d3830;
+  --gut: #9ccf8a;
+  --warn: #f2a65a;
+  --schlecht: #ff8a80;
+  --schlecht-hover: #ffaba3;
+  --gefahr-text: #1c1a17;
+}

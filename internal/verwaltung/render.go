@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"time"
 	_ "time/tzdata" // Europe/Berlin auch ohne Zeitzonendaten des Systems
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/erscheinungsbild"
 )
 
 var berlin = func() *time.Location {
@@ -102,8 +104,23 @@ func (s *Server) fehler(w http.ResponseWriter, r *http.Request, status int, msg 
 	s.render(w, status, "fehler", "Das hat nicht geklappt", nil, msg, nil)
 }
 
-// Stil liefert das gemeinsame Stylesheet (auch für die Startseite).
-func Stil() []byte {
+// Stil liefert das gemeinsame Stylesheet eines Erscheinungsbilds (SPEC.md
+// 10.1) für Startseite, Verwaltung und Etherpad-Startseite: die
+// Neon-Werkstatt oder den Farbblock einer schlichten Fassung vor deren
+// gemeinsamem Aufbau. Unbekannte Werte ergeben den Standard.
+func Stil(bild string) []byte {
+	switch erscheinungsbild.Normal(bild) {
+	case erscheinungsbild.Hell:
+		return schlicht("web/schlicht-hell.css")
+	case erscheinungsbild.Dunkel:
+		return schlicht("web/schlicht-dunkel.css")
+	}
 	b, _ := webFS.ReadFile("web/stil.css")
 	return b
+}
+
+func schlicht(farben string) []byte {
+	f, _ := webFS.ReadFile(farben)
+	a, _ := webFS.ReadFile("web/schlicht.css")
+	return append(append(f, '\n'), a...)
 }

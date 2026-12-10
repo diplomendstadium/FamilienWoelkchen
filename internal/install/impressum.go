@@ -28,7 +28,11 @@ func impressumSeite(text string) startSeite {
 // Speicher (frische Installation), gilt der Standardtext; ist er vorhanden,
 // aber nicht lesbar, bricht der Aufrufer ab, statt den Text des Betreibers
 // zu überschreiben.
-func gespeichertesImpressum() (string, error) {
+func gespeichertesImpressum() (string, error) { return gespeicherteEinstellung(impressum.Schluessel) }
+
+// gespeicherteEinstellung liest eine Einstellung des Betreibers aus dem
+// Betriebsspeicher; ohne Speicher oder Eintrag ist sie leer.
+func gespeicherteEinstellung(schluessel string) (string, error) {
 	if _, err := os.Stat(betriebdb.Path); errors.Is(err, os.ErrNotExist) {
 		return "", nil
 	}
@@ -38,7 +42,7 @@ func gespeichertesImpressum() (string, error) {
 	}
 	defer db.Close()
 	var v string
-	err = db.QueryRowContext(context.Background(), `SELECT value FROM setting WHERE key = ?`, impressum.Schluessel).Scan(&v)
+	err = db.QueryRowContext(context.Background(), `SELECT value FROM setting WHERE key = ?`, schluessel).Scan(&v)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return "", err
 	}

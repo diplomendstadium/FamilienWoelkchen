@@ -152,6 +152,12 @@ func TestTemplates(t *testing.T) {
 			t.Errorf("Caddyfile ohne %q", want)
 		}
 	}
+	// Erscheinungsbild (SPEC.md 10.1, T53): ein Stylesheet von der Platte für
+	// Hauptdomain, Verwaltung und Etherpad-Startseite, nie zwischengespeichert.
+	if strings.Count(s, "handle /stil.css {\n\t\timport stil\n\t}") != 3 || !strings.Contains(s, "(stil) {") ||
+		!strings.Contains(s, `header /stil.css Cache-Control "no-cache"`) || !strings.Contains(s, `header /fw-start/stil.css Cache-Control "no-cache"`) {
+		t.Errorf("Stylesheet nicht überall aus dem Erscheinungsbild:\n%s", s)
+	}
 	// Wartungsseite (SPEC.md 18.4): nur bei angehaltener Verwaltung, für
 	// alle drei Verwaltungsdomains, aus dem tmpfs des Jobausführers.
 	if strings.Count(s, "handle_errors 502 503 504 {") != 3 || strings.Count(s, "root /run/familienwoelkchen-wartung\n") != 3 ||

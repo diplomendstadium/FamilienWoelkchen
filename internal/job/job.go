@@ -105,6 +105,8 @@ var Arten = map[string]Art{
 		Schritte: []string{"Größe prüfen und Platz reservieren", "Komponenten sichern", "Verschlüsseln und bereitstellen"}},
 	"sicherung-voll": {Name: "Vollbackup", Komponente: "system", Exklusiv: true, EigenerDienst: true,
 		Schritte: []string{"Auf den Browser warten", "Schreibzugriffe sperren und Stand sichern", "Größe bestimmen", "Verschlüsselt übertragen"}},
+	"erscheinungsbild": {Name: "Erscheinungsbild umstellen", Komponente: "system",
+		Schritte: []string{"Stylesheet der Seiten schreiben", "Erscheinungsbild von Nextcloud setzen"}},
 	"etherpad-abwahl": {Name: "Etherpad abwählen", Komponente: "etherpad", Exklusiv: true, DiensteUnterbrochen: true,
 		Schritte: []string{"Alle Pads aus dem Livebestand löschen", "Dienst und Datenvolume entfernen", "Konfiguration ohne pad. schreiben"}},
 }

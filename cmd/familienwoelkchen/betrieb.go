@@ -277,6 +277,8 @@ func ausfuehren(ctx context.Context, l *laufzeit, j job.Job) bool {
 		abschluss(sicherungAusfuehren(jctx, l, j))
 	case "etherpad-abwahl":
 		abschluss(etherpadAbwahlAusfuehren(jctx, l, j))
+	case "erscheinungsbild":
+		abschluss(erscheinungsbildAusfuehren(jctx, l, j))
 	default:
 		abschluss(job.Failed, "JOB_ART_UNBEKANNT", "")
 	}
@@ -586,6 +588,16 @@ func diagnoseCmd(args []string, stdout, stderr io.Writer) int {
 
 // etherpadAbwahlAusfuehren löscht alle Pads aus dem Livebestand, bevor der
 // Dienst stoppt, und entfernt Etherpad aus der Konfiguration (SPEC.md 3.3.1).
+// erscheinungsbildAusfuehren stellt Stylesheet und Nextcloud auf das
+// gespeicherte Erscheinungsbild um (SPEC.md 10.1).
+func erscheinungsbildAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (string, string, string) {
+	schritt := func(i int) { l.js.Fortschritt(ctx, j.ID, i, 0) }
+	if err := install.ErscheinungsbildAnwenden(ctx, schritt); err != nil {
+		return job.Failed, "ERSCHEINUNGSBILD_FEHLER", ""
+	}
+	return job.Succeeded, "", ""
+}
+
 func etherpadAbwahlAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (string, string, string) {
 	schritt := func(i int) { l.js.Fortschritt(ctx, j.ID, i, 0) }
 	schritt(0)

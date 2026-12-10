@@ -117,7 +117,8 @@ func (in *installer) stepNextcloud(ctx context.Context) error {
 	}
 	// Erscheinungsbild (SPEC.md 10.2): nur Aussehen, deshalb kein Abbruch.
 	in.disp.Activity("Erscheinungsbild von Nextcloud setzen")
-	if err := occ.ThemaAnwenden(ctx, in.st.Inputs.Domain); err != nil {
+	bild, _ := gespeichertesErscheinungsbild()
+	if err := occ.ThemaAnwenden(ctx, in.st.Inputs.Domain, bild); err != nil {
 		in.disp.Println("Hinweis: Das Erscheinungsbild von Nextcloud ließ sich nicht setzen (" + err.Error() + "); Nextcloud funktioniert trotzdem. Der nächste Aufruf von install versucht es erneut.")
 	}
 	if nextcloud.AppVersion(ncNotes) == "" {

@@ -48,6 +48,19 @@
 	import statisch_kopf
 }
 
+# Gemeinsames Stylesheet im gewählten Erscheinungsbild (SPEC.md 10.1); der
+# Jobausführer schreibt es beim Umstellen neu. no-cache: Browser fragen bei
+# jedem Seitenaufruf nach, damit eine Umstellung sofort gilt.
+(stil) {
+	header {
+		Cache-Control "no-cache"
+		X-Content-Type-Options "nosniff"
+	}
+	root * {{.StartseiteDir}}
+	rewrite * /stil.css
+	file_server
+}
+
 # Autoconfig für Thunderbird (SPEC.md 15.2): eine statische Datei, gleich für
 # alle Adressen; der Abfrageparameter emailaddress wird nicht ausgewertet.
 (autoconfig) {
@@ -126,6 +139,7 @@
 		respond @fw_vpn_fremd 404
 		@fw_seite path / /sonstiges/ /impressum/ */index.html */{{.VPNSeite}}
 		header @fw_seite Cache-Control "no-store"
+		header /stil.css Cache-Control "no-cache"
 		root * {{.StartseiteDir}}
 		file_server
 	}
@@ -144,8 +158,13 @@ https://{{.Host}} {
 	request_body {
 		max_size 64KB
 	}
-	reverse_proxy unix//run/familienwoelkchen-web/{{.Dienst}}.sock {
-		header_up X-FW-Client-IP {remote_host}
+	handle /stil.css {
+		import stil
+	}
+	handle {
+		reverse_proxy unix//run/familienwoelkchen-web/{{.Dienst}}.sock {
+			header_up X-FW-Client-IP {remote_host}
+		}
 	}
 	# Angehaltene Verwaltung während eines Updates (SPEC.md 18.4): die vom
 	# Jobausführer geschriebene Wartungsseite, sonst ein kurzer Hinweis.
@@ -230,6 +249,7 @@ https://{{.Pad}} {
 	@fw_start path / /index.html /fw-start/*
 	handle @fw_start {
 		header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+		header /fw-start/stil.css Cache-Control "no-cache"
 		root * {{.PadStart}}
 		file_server
 	}

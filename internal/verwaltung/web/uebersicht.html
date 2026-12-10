@@ -52,6 +52,15 @@
 <form method="post" action="/tor"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktiv" value="ja"><input type="hidden" name="verstanden" value="ja">
 <p><button type="submit">Tor-Modus wieder wählen</button> <span class="leise klein">Startet Tor; der Aufbau der Verbindungen dauert etwa eine Minute.</span></p></form>{{end}}
 </div>{{end}}
+{{with .Daten.Erscheinungsbild}}<h2 id="erscheinungsbild">Erscheinungsbild</h2>
+<div class="karte">
+<p>Gilt für Startseite, „Sonstiges“, Impressum, Admin-, Mail- und VPN-Verwaltung, die Etherpad-Startseite und Nextcloud. Die schlichten Fassungen sind einfarbig und ohne Effekte gestaltet und stellen Nextcloud fest auf hell oder dunkel. Die Werkzeuge unter „Sonstiges“ behalten ihr eigenes Aussehen.</p>
+<form method="post" action="/erscheinungsbild"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+<fieldset><legend>Erscheinungsbild wählen</legend>
+{{range .Liste}}<label class="wahl"><input type="radio" name="bild" value="{{.Kennung}}"{{if eq .Kennung $.Daten.Erscheinungsbild.Bild}} checked{{end}} required> <span><strong>{{.Name}}</strong> – {{.Text}}</span></label>
+{{end}}</fieldset>
+<p><button type="submit">Erscheinungsbild übernehmen</button></p></form>
+</div>{{end}}
 {{with .Daten.Impressum}}<h2 id="impressum">Impressum</h2>
 <div class="karte">
 <p>Die Startseite und „Sonstiges“ zeigen unter allen Links den Knopf „Impressum“ zur Seite <code>/impressum/</code>.{{if .Standard}} <span class="zustand warn">Standardtext</span>{{else}} <span class="zustand gut">eigener Text</span>{{end}}</p>

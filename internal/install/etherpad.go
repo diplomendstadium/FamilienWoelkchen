@@ -329,6 +329,10 @@ document.addEventListener('DOMContentLoaded', () => {
 `
 
 func writePadStart(domain string) (bool, error) {
+	bild, err := gespeichertesErscheinungsbild()
+	if err != nil {
+		return false, err
+	}
 	var b bytes.Buffer
 	if err := padStartTpl.Execute(&b, map[string]string{"Domain": domain}); err != nil {
 		return false, err
@@ -342,7 +346,7 @@ func writePadStart(domain string) (bool, error) {
 	geaendert := false
 	for name, inhalt := range map[string][]byte{
 		filepath.Join(PadStartDir, "index.html"): b.Bytes(),
-		filepath.Join(dir, "stil.css"):           verwaltung.Stil(),
+		filepath.Join(dir, "stil.css"):           verwaltung.Stil(bild),
 		filepath.Join(dir, "start.js"):           []byte(padStartJS),
 	} {
 		ch, err := sysx.WriteFileAtomic(name, inhalt, 0o644, 0, 0)

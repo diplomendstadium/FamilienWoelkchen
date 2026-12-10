@@ -342,3 +342,40 @@ func TestUptimeLesen(t *testing.T) {
 		}
 	}
 }
+
+// Erscheinungsbild (SPEC.md 10.1, T53): nur Admin und root, nur bekannte
+// Kennungen; die Wahl wird gespeichert und als Auftrag umgesetzt.
+func TestErscheinungsbildOps(t *testing.T) {
+	betriebUmgebung(t)
+	if r := call(t, "fw-admin", "erscheinungsbild.lesen", nil); !r.OK || r.Daten.(map[string]any)["bild"] != "neon" {
+		t.Fatalf("Standard: %+v", r)
+	}
+	for _, c := range []struct {
+		caller string
+		args   any
+		code   string
+	}{
+		{"fw-mail", map[string]string{"bild": "hell"}, CodeForbidden},
+		{"fw-vpn", map[string]string{"bild": "hell"}, CodeForbidden},
+		{"fw-admin", map[string]string{"bild": "../stil"}, CodeBadRequest},
+		{"fw-admin", map[string]any{"bild": "hell", "css": "body{}"}, CodeBadRequest},
+	} {
+		if r := call(t, c.caller, "erscheinungsbild.setzen", c.args); r.OK || r.Code != c.code {
+			t.Errorf("%s %v: %+v", c.caller, c.args, r)
+		}
+	}
+	if r := call(t, "fw-admin", "erscheinungsbild.setzen", map[string]string{"bild": "dunkel"}); !r.OK {
+		t.Fatal(r)
+	}
+	if r := call(t, "fw-admin", "erscheinungsbild.lesen", nil); r.Daten.(map[string]any)["bild"] != "dunkel" {
+		t.Fatalf("%+v", r)
+	}
+	js, _ := jobs()
+	if j, err := js.Letzter(context.Background(), "erscheinungsbild"); err != nil || j.Zustand != "queued" {
+		t.Fatalf("kein Auftrag: %+v %v", j, err)
+	}
+	// Zweite Wahl vor dem Ende: derselbe Auftrag übernimmt sie.
+	if r := call(t, "fw-admin", "erscheinungsbild.setzen", map[string]string{"bild": "hell"}); !r.OK {
+		t.Fatal(r)
+	}
+}

@@ -9,6 +9,11 @@ Himmel, Neon-Wölkchen. Das Skript schreibt
   internal/nextcloud/thema/favicon.png      (256 px; Nextcloud nimmt SVG als
                                              Favicon nur mit Imagick an)
 
+und für die schlichten Erscheinungsbilder (SPEC.md 10.1) Logo und Favicon
+als logo-hell.svg, favicon-hell.png, logo-dunkel.svg und favicon-dunkel.png:
+dasselbe Wölkchen in den Farben von „Schlicht hell“ und „Schlicht dunkel“,
+ohne Hintergrundbild (Nextcloud zeigt dort eine einfarbige Fläche).
+
 Die PNG-Datei rendert ein lokales Firefox im Headless-Modus (ImageMagick
 verliert Verläufe und Konturen). Aufruf aus dem
 Repository-Wurzelverzeichnis: python3 -I tools/nextcloud-thema.py
@@ -79,10 +84,10 @@ def hintergrund() -> str:
     return "".join(teile)
 
 
-def logo() -> str:
-    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="100 170 312 212">'
-            f'<path d="{WOLKE}" fill="{FLAECHE}" stroke="{AKZENT}" stroke-width="20" stroke-linejoin="round"/>'
-            f'<circle cx="214" cy="300" r="13" fill="{MAGENTA}"/><circle cx="300" cy="300" r="13" fill="{MAGENTA}"/></svg>')
+def logo(flaeche: str = FLAECHE, kontur: str = AKZENT, augen: str = MAGENTA) -> str:
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="68 126 380 250">'
+            f'<path d="{WOLKE}" fill="{flaeche}" stroke="{kontur}" stroke-width="20" stroke-linejoin="round"/>'
+            f'<circle cx="214" cy="300" r="13" fill="{augen}"/><circle cx="300" cy="300" r="13" fill="{augen}"/></svg>')
 
 
 def favicon() -> str:
@@ -94,6 +99,30 @@ def favicon() -> str:
             f'<circle cx="214" cy="300" r="15" fill="{MAGENTA}"/><circle cx="300" cy="300" r="15" fill="{MAGENTA}"/></svg>')
 
 
+# Schlichte Erscheinungsbilder: Grund, Fläche des Wölkchens und Akzent wie in
+# internal/verwaltung/web/schlicht-hell.css und schlicht-dunkel.css.
+SCHLICHT = {"hell": ("#f7f5f0", "#ffffff", "#0e6655"), "dunkel": ("#1c1a17", "#25221e", "#e3b766")}
+
+
+def favicon_schlicht(grund: str, flaeche: str, akzent: str) -> str:
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">'
+            f'<rect width="512" height="512" fill="{grund}"/>'
+            f'<path d="{WOLKE}" fill="{flaeche}" stroke="{akzent}" stroke-width="22" stroke-linejoin="round"/>'
+            f'<circle cx="214" cy="300" r="15" fill="{akzent}"/><circle cx="300" cy="300" r="15" fill="{akzent}"/></svg>')
+
+
+def png(firefox: str, svg: str, ziel: pathlib.Path) -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        quelle = pathlib.Path(tmp) / "favicon.html"
+        quelle.write_text("<!doctype html><style>html,body{margin:0}svg{display:block;width:256px;height:256px}</style>"
+                          + svg, encoding="utf-8")
+        profil = pathlib.Path(tmp) / "profil"
+        profil.mkdir()
+        subprocess.run([firefox, "--headless", "--no-remote", "--profile", str(profil), "--window-size=256,256",
+                        "--screenshot", str(ziel), quelle.as_uri()],
+                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
+
+
 def main() -> int:
     firefox = shutil.which("firefox")
     if not firefox:
@@ -102,15 +131,10 @@ def main() -> int:
     ZIEL.mkdir(parents=True, exist_ok=True)
     (ZIEL / "hintergrund.svg").write_text(hintergrund() + "\n", encoding="utf-8")
     (ZIEL / "logo.svg").write_text(logo() + "\n", encoding="utf-8")
-    with tempfile.TemporaryDirectory() as tmp:
-        quelle = pathlib.Path(tmp) / "favicon.html"
-        quelle.write_text("<!doctype html><style>html,body{margin:0}svg{display:block;width:256px;height:256px}</style>"
-                          + favicon(), encoding="utf-8")
-        profil = pathlib.Path(tmp) / "profil"
-        profil.mkdir()
-        subprocess.run([firefox, "--headless", "--no-remote", "--profile", str(profil), "--window-size=256,256",
-                        "--screenshot", str(ZIEL / "favicon.png"), quelle.as_uri()],
-                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
+    png(firefox, favicon(), ZIEL / "favicon.png")
+    for name, (grund, flaeche, akzent) in SCHLICHT.items():
+        (ZIEL / f"logo-{name}.svg").write_text(logo(flaeche, akzent, akzent) + "\n", encoding="utf-8")
+        png(firefox, favicon_schlicht(grund, flaeche, akzent), ZIEL / f"favicon-{name}.png")
     print("Nextcloud-Thema nach internal/nextcloud/thema geschrieben")
     return 0
 

@@ -1,0 +1,22 @@
+/* „Schlicht hell“ (Leinen, SPEC.md 10.1): warmes Off-White, Petrol als Akzent. */
+:root {
+  color-scheme: light;
+  --grund: #f7f5f0;
+  --flaeche: #ffffff;
+  --eingabe: #ffffff;
+  --code-grund: #efebe3;
+  --text: #2b2722;
+  --leise: #5e574d;
+  --akzent: #0e6655;
+  --akzent-hover: #0a4d40;
+  --akzent-text: #ffffff;
+  --fokus: #0e6655;
+  --rand: #d8d2c6;
+  --rand-eingabe: #857c6e;
+  --spur: #e4dfd5;
+  --gut: #2f6b2f;
+  --warn: #8a5300;
+  --schlecht: #a3262f;
+  --schlecht-hover: #821e25;
+  --gefahr-text: #ffffff;
+}

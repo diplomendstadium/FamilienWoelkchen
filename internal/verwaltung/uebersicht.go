@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/ereignis"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/erscheinungsbild"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/impressum"
 )
 
@@ -52,6 +53,9 @@ type uebersichtDaten struct {
 	Tor *torWahl
 	// Impressum ist der Text der Seite /impressum/ (SPEC.md 10.1); nil ohne Broker.
 	Impressum *impressumDaten
+	// Erscheinungsbild ist die Wahl für alle eigenen Seiten (SPEC.md 10.1);
+	// nil ohne Broker.
+	Erscheinungsbild *bildWahl
 
 	roheDienste    map[string]string
 	rohePhase      string
@@ -118,6 +122,12 @@ func (s *Server) uebersicht(ctx context.Context) uebersichtDaten {
 	if decode("impressum.lesen", &imp) {
 		u.Impressum = &impressumDaten{Text: imp.Text, Standard: imp.Standard, StandardText: impressum.Standard, Max: impressum.Max}
 	}
+	var bild struct {
+		Bild string `json:"bild"`
+	}
+	if decode("erscheinungsbild.lesen", &bild) {
+		u.Erscheinungsbild = &bildWahl{Bild: erscheinungsbild.Normal(bild.Bild), Liste: erscheinungsbild.Liste}
+	}
 	var inst struct{ Phase, Version string }
 	if decode("status.installation", &inst) {
 		u.rohePhase, u.Version = inst.Phase, inst.Version
@@ -161,6 +171,31 @@ func (s *Server) uebersicht(ctx context.Context) uebersichtDaten {
 type dnsWahl struct {
 	Erreichbar, Aktiv bool
 	Regeln            string
+}
+
+type bildWahl struct {
+	Bild  string
+	Liste []erscheinungsbild.Bild
+}
+
+// erscheinungsbildSetzen wählt das Erscheinungsbild der eigenen Seiten und
+// von Nextcloud (SPEC.md 10.1). Der Broker prüft die Kennung erneut und
+// startet die Umstellung als Auftrag.
+func (s *Server) erscheinungsbildSetzen(w http.ResponseWriter, r *http.Request) {
+	ss, f, ok := s.adminPost(w, r, "bild")
+	if !ok {
+		return
+	}
+	if !erscheinungsbild.Gueltig(f["bild"]) {
+		s.fehler(w, r, http.StatusBadRequest, "Unbekanntes Erscheinungsbild.")
+		return
+	}
+	if _, ok := s.brokerOK(r.Context(), "erscheinungsbild.setzen", map[string]string{"bild": f["bild"]}); !ok {
+		ss.Hinweis = "Das Erscheinungsbild wurde nicht umgestellt (Systembroker nicht erreichbar)."
+	} else {
+		ss.Hinweis = "Erscheinungsbild gewählt. Die Seiten stellen sich in wenigen Sekunden um, Nextcloud in etwa einer Minute; lade die Seite dann neu."
+	}
+	redirect(w, r, "/#erscheinungsbild")
 }
 
 type impressumDaten struct {
