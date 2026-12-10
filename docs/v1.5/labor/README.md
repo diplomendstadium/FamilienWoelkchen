@@ -48,4 +48,4 @@ Ende der Ruhezeit nach einem Auftrag (zehn Minuten) für die Gegenprobe.
 | 1 Update aus dem Adminbereich (18.4) | Integritätsprüfung vorher ohne Befund; v1.5 → v1.6 über den Job; Dienstprüfung kurz nach dem Systemstart in Ruhe, kein `DIENST_AUSGEFALLEN`; Erscheinungsbild, vergrößerter Speicher und Etherpad bleiben; zurück zur Neon-Werkstatt ohne `enforce_theme`; AppArmor, Selbsttest und Integritätsprüfung ohne Befund |
 | 2 v1.4 → v1.5 | Update im Terminal; Erscheinungsbild Neon-Werkstatt gesetzt; Selbsttest, Integritätsprüfung, AppArmor; eine Ausfallmeldung während dieses Updates wird nur berichtet (die Dienstprüfung von v1.4 kennt keine Ruhezeit) |
 
-Ergebnis des Laufs: [abnahme-ergebnis.txt](abnahme-ergebnis.txt).
+Ergebnis des Laufs: [abnahme-ergebnis.txt](abnahme-ergebnis.txt). Abnahme der veröffentlichten Dateien (SPEC.md 26.3, Teil 2): [abnahme-veroeffentlicht.txt](abnahme-veroeffentlicht.txt).
