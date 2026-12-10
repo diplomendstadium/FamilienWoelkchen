@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FamilienWölkchen · CookieCollector</title>
+<!--
+  CookieCollector (HTML-Version)
+  Jeder Klick auf den bunten Knopf öffnet genau eine zufällige Seite aus der
+  Liste unten in einem neuen Tab. Es öffnet sich nichts automatisch.
+  Jede Seite kommt erst wieder dran, wenn alle anderen einmal dran waren.
+
+  Tabs im Hintergrund: Das darf eine Webseite nicht selbst bestimmen, das
+  entscheidet der Browser. In Firefox/LibreWolf: about:config aufrufen und
+  browser.tabs.loadDivertedInBackground auf true setzen.
+  Chrome, Chromium, Edge und Brave haben dafür keine Einstellung.
+-->
+<style>
+  :root {
+    --bg: #fff8ef;
+    --text: #3b2a1a;
+    --muted: #8a6f55;
+    --card: #ffffff;
+    --border: #f0dcc4;
+    --ok: #2e8b57;
+    --warn: #c0392b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1e1712;
+      --text: #f6e9da;
+      --muted: #bba48b;
+      --card: #2a211a;
+      --border: #4a3a2c;
+      --ok: #5fd08f;
+      --warn: #ff7b6b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 32px 16px 48px;
+  }
+  header { text-align: center; margin-bottom: 28px; }
+  h1 { margin: 0 0 4px; font-size: clamp(1.6rem, 5vw, 2.4rem); }
+  .sub { color: var(--muted); font-size: .95rem; }
+
+  #kekse {
+    position: relative;
+    font-size: clamp(1.6rem, 6vw, 2.8rem);
+    font-weight: 800;
+    color: #fff;
+    text-shadow: 0 2px 4px rgba(0,0,0,.35);
+    padding: .9em 1.6em;
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+    background: linear-gradient(90deg, #ff3b6b, #ff9a1f, #ffe11f, #3ddc84, #1fb6ff, #9b5cff, #ff3b6b);
+    background-size: 300% 100%;
+    animation: regenbogen 6s linear infinite, wackeln 3s ease-in-out infinite;
+    box-shadow: 0 10px 30px rgba(255, 90, 60, .35), inset 0 -6px 0 rgba(0,0,0,.15);
+    transition: transform .15s ease, filter .15s ease;
+  }
+  #kekse:hover { transform: scale(1.06); filter: brightness(1.08); }
+  #kekse:active { transform: scale(.97); }
+  #kekse:disabled { cursor: default; animation: regenbogen 6s linear infinite; filter: grayscale(.4) brightness(.9); transform: none; }
+  #kekse:focus-visible { outline: 4px solid #1fb6ff; outline-offset: 6px; }
+  @keyframes regenbogen { to { background-position: 300% 0; } }
+  @keyframes wackeln {
+    0%, 85%, 100% { rotate: 0deg; }
+    88% { rotate: -3deg; } 91% { rotate: 3deg; } 94% { rotate: -2deg; } 97% { rotate: 1deg; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #kekse { animation: none; }
+  }
+
+  .klein {
+    font: inherit;
+    font-weight: 600;
+    padding: .55em 1.2em;
+    border-radius: 999px;
+    border: 2px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    cursor: pointer;
+  }
+  .klein:hover { border-color: #ff9a1f; }
+  .klein.weiter { background: #ff9a1f; border-color: #ff9a1f; color: #fff; font-size: 1.1rem; }
+  [hidden] { display: none !important; }
+
+  #status { margin-top: 22px; min-height: 1.5em; text-align: center; font-weight: 600; }
+  #hinweis, #vordergrund {
+    margin-top: 14px;
+    max-width: 560px;
+    padding: 12px 16px;
+    border-radius: 12px;
+    border: 2px solid var(--warn);
+    color: var(--text);
+    background: var(--card);
+    font-size: .95rem;
+    line-height: 1.45;
+  }
+
+  #liste {
+    list-style: none;
+    padding: 0;
+    margin: 24px 0 0;
+    width: 100%;
+    max-width: 560px;
+  }
+  #liste li {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    padding: 8px 12px;
+    margin-bottom: 6px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: .92rem;
+    overflow-wrap: anywhere;
+  }
+  #liste li .icon { flex: 0 0 auto; }
+  #liste li.offen .icon::before { content: "🍪"; }
+  #liste li.blockiert .icon::before { content: "🚫"; }
+  #liste a { color: inherit; }
+
+  #fertig {
+    margin-top: 24px;
+    max-width: 560px;
+    padding: 14px 18px;
+    border-radius: 12px;
+    border: 2px solid var(--ok);
+    background: var(--card);
+    line-height: 1.5;
+  }
+  footer { margin-top: auto; padding-top: 36px; color: var(--muted); font-size: .85rem; text-align: center; }
+  footer .hilfe-knopf { margin-top: 10px; font-size: .85rem; padding: .35em 1em; }
+
+  #vordergrund { border-color: #1fb6ff; }
+  code {
+    font-family: ui-monospace, "DejaVu Sans Mono", monospace;
+    font-size: .9em;
+    background: var(--border);
+    padding: .1em .35em;
+    border-radius: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  dialog {
+    width: min(520px, calc(100vw - 32px));
+    padding: 22px 24px 18px;
+    border: 2px solid var(--border);
+    border-radius: 16px;
+    background: var(--card);
+    color: var(--text);
+    line-height: 1.5;
+    box-shadow: 0 20px 50px rgba(0,0,0,.3);
+  }
+  dialog::backdrop { background: rgba(40, 25, 10, .45); }
+  dialog h2 { margin: 0 0 10px; font-size: 1.3rem; }
+  dialog p { margin: 0 0 10px; }
+  dialog .tipp { font-size: .9rem; color: var(--muted); }
+  dialog form { text-align: right; margin-top: 6px; }
+</style>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%232a0f45'/%3E%3Cstop offset='1' stop-color='%230f0820'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Cg stroke='%237a52ff' stroke-opacity='.4' stroke-width='6' fill='none'%3E%3Cpath d='M40 418H472M20 462H492M256 384V512M176 384L110 512M336 384L402 512'/%3E%3C/g%3E%3Cpath d='M128 356A64 64 0 0 1 146 232A108 108 0 0 1 342 194A86 86 0 0 1 386 356Z' fill='%231c0f36' stroke='%233ff2ff' stroke-width='20' stroke-linejoin='round'/%3E%3Ccircle cx='258' cy='286' r='54' fill='%23ffd36b'/%3E%3Ccircle cx='306' cy='246' r='22' fill='%231c0f36'/%3E%3Cg fill='%232a0f45'%3E%3Ccircle cx='236' cy='266' r='9'/%3E%3Ccircle cx='270' cy='270' r='7'/%3E%3Ccircle cx='258' cy='304' r='9'/%3E%3Ccircle cx='228' cy='300' r='7'/%3E%3Ccircle cx='290' cy='300' r='8'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="manifest" href="cookiecollector.webmanifest">
+<link rel="apple-touch-icon" href="symbole/cookiecollector-180.png">
+<meta name="apple-mobile-web-app-title" content="CookieCollector">
+<style>
+.fw-zurueck{display:inline-block;align-self:flex-start;margin:6px 10px;padding:3px 11px;font:600 13px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#2a0f45;background:#f1e9ff;border:1px solid #7a52ff;border-radius:999px;text-decoration:none;position:relative;z-index:50}
+.fw-zurueck:hover{background:#ffffff}
+.fw-zurueck:focus-visible{outline:2px solid #7a52ff;outline-offset:2px}
+.fw-zurueck[hidden]{display:none}
+@media print{.fw-zurueck{display:none}}
+</style>
+</head>
+<body>
+<a id="fw-zurueck" class="fw-zurueck" href="/sonstiges/" hidden>← FamilienWölkchen</a>
+  <header>
+    <h1>🍪 CookieCollector</h1>
+  </header>
+
+  <button id="kekse" type="button">🍪 Gib mir einen Keks! 🍪</button>
+
+  <div id="status" aria-live="polite">Jeder Klick öffnet eine zufällige Seite.</div>
+
+  <div id="hinweis" hidden>
+    <strong>Dein Browser hat den Tab blockiert.</strong><br>
+    Oben in der Adressleiste bzw. in der gelben Leiste <em>Pop-ups für diese Seite erlauben</em>
+    oder den Link unten in der Liste direkt anklicken.
+  </div>
+
+  <div id="vordergrund" hidden>
+    <strong>Dein Browser springt in jeden neuen Tab.</strong><br>
+    Eine Webseite darf das leider nicht selbst ändern. In Firefox bzw. LibreWolf geht es so:
+    <code>about:config</code> in die Adresszeile, nach
+    <code>browser.tabs.loadDivertedInBackground</code> suchen und auf <code>true</code> setzen.
+    Danach bleiben die Kekse im Hintergrund und du hier. Chrome &amp; Co. haben dafür keine Einstellung.
+  </div>
+
+  <div id="fertig" hidden>
+    <strong>Tipp:</strong> In jedem Tab das Tracking bzw. die Cookies akzeptieren,
+    etwas herumscrollen und auf einen Link klicken. Genug Kekse? Dann einfach mit der eigentlichen Arbeit beginnen.
+  </div>
+
+  <ul id="liste"></ul>
+
+
+  <footer>
+    <span id="anzahlListe"></span><br>
+    <button id="hilfe" class="klein hilfe-knopf" type="button">❓ Hilfe</button>
+  </footer>
+
+  <dialog id="hilfeDialog" aria-labelledby="hilfeTitel">
+    <h2 id="hilfeTitel">🍪 Was soll das hier?</h2>
+    <p>
+      Dein Browser ist ein ordentlicher Mensch: Beim Beenden fegt er alle Kekskrümel weg.
+      Leider finden manche Webseiten Besucher ohne einen einzigen Krümel verdächtig –
+      vor allem, wenn sie auch noch per VPN durch die Hintertür kommen.
+    </p>
+    <p>
+      Der CookieCollector schickt dich deshalb erst mal auf eine kleine Shoppingtour:
+      Jeder Klick auf den bunten Knopf öffnet eine zufällige Seite – Nachrichten,
+      Rezepte, Baumärkte, Wetter, Gutscheine, alles bunt gemischt. Du bestimmst das Tempo,
+      von allein passiert nichts. Und keine Seite kommt doppelt, bevor nicht alle anderen dran waren.
+    </p>
+    <p>
+      In jedem Tab brav die Cookies abnicken, ein bisschen scrollen und
+      irgendwas anklicken. Schon siehst du aus wie ein ganz normaler Mensch mit
+      ganz normalen Interessen an Bohrmaschinen, Babybrei und Bundesliga.
+    </p>
+    <p class="tipp">
+      Tipp: Damit die Tabs im Hintergrund aufgehen, in Firefox unter <code>about:config</code>
+      den Wert <code>browser.tabs.loadDivertedInBackground</code> auf <code>true</code> setzen.
+    </p>
+    <p class="tipp">Kalorien: 0. Krümel auf der Tastatur: auch 0. 🎉</p>
+    <form method="dialog"><button class="klein weiter" type="submit">Alles klar, her mit den Keksen!</button></form>
+  </dialog>
+
+<script>
+"use strict";
+// ===== Deine URL-Liste =====
+const URLS = [
+    "https://www.heise.de",
+    "https://www.heise.de/security",
+    "https://www.heise.de/thema/IT",
+    "https://www.heise.de/developer",
+    "https://www.heise.de/thema/Kuenstliche-Intelligenz",
+    "https://www.heise.de/thema/Entertainment",
+    "https://www.golem.de",
+    "https://www.golem.de/ticker/",
+    "https://www.golem.de/specials/golemgames/",
+    "https://www.spiegel.de",
+    "https://www.spiegel.de/games/",
+    "https://www.spiegel.de/debatten/",
+    "https://www.spiegel.de/politik/deutschland/",
+    "https://www.spiegel.de/ausland/",
+    "https://www.spiegel.de/panorama/",
+    "https://www.tagesschau.de",
+    "https://www.tagesschau.de/inland",
+    "https://www.tagesschau.de/ausland",
+    "https://www.tagesschau.de/wirtschaft",
+    "https://www.tagesschau.de/wissen",
+    "https://www.tagesschau.de/wetter",
+    "https://www.github.com",
+    "https://github.com/features/copilot",
+    "https://github.com/pricing",
+    "https://www.tagesspiegel.de/politik/",
+    "https://www.tagesspiegel.de/internationales/",
+    "https://www.tagesspiegel.de/checkpoint/",
+    "https://www.tagesspiegel.de/berlin/",
+    "https://www.tagesspiegel.de/gesellschaft/",
+    "https://www.tagesspiegel.de/wissen/",
+    "https://sudoku.tagesspiegel.de/",
+    "https://wortagon.tagesspiegel.de/",
+    "https://www.stackoverflow.com",
+    "https://stackoverflow.com/questions",
+    "https://stackoverflow.com/beta/challenges",
+    "https://stackoverflow.com/jobs/companies",
+    "https://3dprinting.stackexchange.com/",
+    "https://academia.stackexchange.com/",
+    "https://ham.stackexchange.com/",
+    "https://web.de/",
+    "https://www.gmx.net/",
+    "https://www.n-tv.de/",
+    "https://www.n-tv.de/sport/",
+    "https://www.n-tv.de/politik/",
+    "https://www.n-tv.de/wirtschaft/",
+    "https://www.n-tv.de/panorama/",
+    "https://www.n-tv.de/technik/",
+    "https://www.otto.de/",
+    "https://www.otto.de/damen/",
+    "https://www.otto.de/herren/",
+    "https://www.otto.de/babys/baby-kind/",
+    "https://www.otto.de/sport/",
+    "https://www.otto.de/koerperpflege/drogerie/",
+    "https://www.otto.de/technik/multimedia/",
+    "https://www.otto.de/heimtextilien/",
+    "https://www.conrad.de/",
+    "https://www.conrad.de/de/nt/neuheiten-steckverbinder-kabel-10.html",
+    "https://www.conrad.de/de/t/computer-buero-01.html",
+    "https://www.conrad.de/de/t/multimedia-02.html",
+    "https://www.conrad.de/de/t/kfz-hobby-haushalt-16.html",
+    "https://www.conrad.de/de/t/werkzeug-werkstatt-07.html",
+    "https://www.conrad.de/de/t/gebaeudetechnik-smart-living-06.html",
+    "https://www.kleinanzeigen.de/",
+    "https://www.kleinanzeigen.de/s-kueche-esszimmer/c86",
+    "https://www.kleinanzeigen.de/s-wohnzimmer/c88",
+    "https://www.kleinanzeigen.de/s-kleidung-damen/c154",
+    "https://www.kleinanzeigen.de/s-kleidung-herren/c160",
+    "https://www.kleinanzeigen.de/s-handy-telekom/c173",
+    "https://www.kleinanzeigen.de/s-haushaltsgeraete/c176",
+    "https://www.kleinanzeigen.de/s-hunde/c134",
+    "https://www.kleinanzeigen.de/s-katzen/c136",
+    "https://www.kleinanzeigen.de/s-baby-kinderkleidung/c22",
+    "https://www.kleinanzeigen.de/s-kinderwagen-buggys/c25",
+    "https://www.bild.de/",
+    "https://www.faz.net/aktuell/",
+    "https://www.faz.net/aktuell/wirtschaft/",
+    "https://www.faz.net/aktuell/politik/",
+    "https://www.faz.net/aktuell/finanzen/",
+    "https://www.faz.net/aktuell/feuilleton/",
+    "https://www.faz.net/aktuell/sport/",
+    "https://de-de.facebook.com/",
+    "https://www.instagram.com/",
+    "https://www.tiktok.com/de-DE/",
+    "https://x.com/",
+    "https://9gag.com/",
+    "https://9gag.com/top",
+    "https://9gag.com/trending",
+    "https://9gag.com/fresh",
+    "https://9gag.com/news",
+    "https://www.duolingo.com/",
+    "https://www.office.com/",
+    "https://www.microsoft.com/de-de",
+    "https://www.apple.com/de/",
+    "https://www.amazon.de/",
+    "https://www.amazon.de/deals",
+    "https://www.amazon.de/amz-books/store",
+    "https://www.porsche.com/germany/",
+    "https://www.fiat.de/",
+    "https://www.dacia.de/",
+    "https://www.jeep.de/",
+    "https://www.google.com/search?q=bmw+r18",
+    "https://www.google.com/search?q=Porsche",
+    "https://www.google.com/search?q=iPhone",
+    "https://www.google.com/search?q=Android",
+    "https://www.google.com/search?q=Samsung",
+    "https://www.google.com/search?q=Windows",
+    "https://www.google.com/search?q=Wetter",
+    "https://www.google.com/search?q=Jeep",
+    "https://www.google.com/search?q=Bahn",
+    "https://www.google.com/search?q=Nachrichten",
+    "https://www.google.com/search?q=Wallpaper",
+    "https://www.google.com/search?q=Babynahrung",
+    "https://www.google.com/search?q=Hipp",
+    "https://www.google.com/search?q=Opel",
+    "https://www.google.com/search?q=Mercedes",
+    "https://www.bing.com/search?q=spargel",
+    "https://www.bing.com/search?q=Rezepte",
+    "https://www.bing.com/search?q=Italien",
+    "https://www.bing.com/search?q=Paris",
+    "https://www.bing.com/search?q=London",
+    "https://www.bing.com/search?q=Budapest",
+    "https://www.bing.com/search?q=Reifenpanne",
+    "https://www.bing.com/search?q=Hundeschule",
+    "https://www.bing.com/search?q=Bundestagswahl",
+    "https://www.bing.com/search?q=Wetter",
+    "https://chatgpt.com/",
+    "https://gemini.google.com/app/",
+    "https://mullvad.net/de/check",
+    "https://www.ivpn.net/en/",
+    "https://www.idealo.de/",
+    "https://www.idealo.de/preisvergleich/SubProductCategory/30311.html",
+    "https://www.idealo.de/preisvergleich/SubProductCategory/3626.html",
+    "https://www.idealo.de/preisvergleich/SubProductCategory/4033.html",
+    "https://www.idealo.de/preisvergleich/SubProductCategory/12913.html",
+    "https://www.zalando.de/",
+    "https://www.zalando.de/adidas/",
+    "https://www.zalando.de/birkenstock/",
+    "https://www.zalando.de/calvin-klein/",
+    "https://www.zalando.de/hunkemoller/",
+    "https://www.zalando.de/puma/",
+    "https://www.zalando.de/vans/",
+    "https://www.zalando.de/swarovski/",
+    "https://www.zalando.de/herrenbekleidung-shirts/",
+    "https://www.zalando.de/herrenbekleidung-hosen-shorts/",
+    "https://www.zalando.de/damenschuhe-sneaker/",
+    "https://www.zalando.de/halbschuhe/",
+    "https://www.mediamarkt.de/",
+    "https://www.mediamarkt.de/de/category/smartphone-tarife-577.html",
+    "https://www.mediamarkt.de/de/specials/gaming-welt",
+    "https://www.mediamarkt.de/de/category/foto-drohnen-523.html",
+    "https://www.mediamarkt.de/de/category/film-musik-485.html",
+    "https://www.lidl.de/",
+    "https://www.lidl.de/q/query/supersale",
+    "https://www.lidl.de/c/online-prospekte/",
+    "https://www.lidl.de/c/baumarkt-garten/",
+    "https://www.lidl.de/c/wohnen-einrichtung/",
+    "https://www.rewe.de/",
+    "https://www.rewe.de/angebote/nationale-angebote/",
+    "https://www.rewe.de/rezepte-ernaehrung/",
+    "https://www.chefkoch.de/",
+    "https://www.chefkoch.de/rezepte/was-koche-ich-heute/",
+    "https://www.chefkoch.de/rezepte/was-backe-ich-heute/",
+    "https://www.chefkoch.de/magazin/",
+    "https://www.chefkoch.de/rezeptempfehlungen/",
+    "https://www.kaufland.de/",
+    "https://www.msn.com/en-us/play",
+    "https://playhop.com/de",
+    "https://www.crazygames.com/t/1-player",
+    "https://www.crazygames.com/hot",
+    "https://www.obi.de/",
+    "https://www.obi.de/search/elektrowerkzeuge/",
+    "https://www.obi.de/search/technik/",
+    "https://www.obi.de/search/grills/",
+    "https://www.obi.de/search/wohnen/",
+    "https://www.obi.de/search/bodenbel%C3%A4ge/",
+    "https://www.obi.de/search/bad/",
+    "https://www.thalia.de/",
+    "https://www.thalia.de/themenwelten/bestseller",
+    "https://www.thalia.de/themenwelten/neuheiten",
+    "https://www.thalia.de/buch/themenspecials/gesellschaft-aktuell",
+    "https://www.rossmann.de/de/",
+    "https://www.rossmann.de/de/haushalt/c/olcat1_3",
+    "https://www.rossmann.de/de/pflege-und-duft/c/olcat1_2325036",
+    "https://www.rossmann.de/de/make-up/c/olcat1_1",
+    "https://www.hornbach.de/",
+    "https://www.hornbach.de/c/eisenwaren/S1886/",
+    "https://www.hornbach.de/projekte/",
+    "https://www.hornbach.de/mein-markt/veranstaltungen-bei-hornbach/",
+    "https://www.hornbach.de/profiservice/",
+    "https://www.etsy.com/",
+    "https://www.etsy.com/de/c/jewelry/watches",
+    "https://www.etsy.com/de/c/jewelry/watches/pocket-watches",
+    "https://www.etsy.com/de/c/bags-and-purses/fanny-packs",
+    "https://www.etsy.com/de/c/craft-supplies-and-tools/visual-arts",
+    "https://www.gutscheine.de/",
+    "https://www.gutscheine.de/exklusive-gutscheine",
+    "https://www.gutscheine.de/neue-gutscheine",
+    "https://www.gutscheine.de/beste-gutscheine",
+    "https://www.sparwelt.de/",
+    "https://www.sparwelt.de/schnaeppchen/reisen",
+    "https://www.sparwelt.de/gratis/zeitschriften",
+    "https://www.sparwelt.de/themenwelten/sale",
+    "https://www.sparwelt.de/gutscheine/anbieter-a-z",
+    "https://preisvergleich.sparwelt.de/heimwerken-und-garten",
+    "https://www.gutscheinsammler.de/",
+    "https://www.gutscheinsammler.de/top-gutscheine",
+    "https://www.gutscheinsammler.de/sparguide",
+    "https://www.gutscheinsammler.de/sparguide",
+    "https://www.mydealz.de/",
+    "https://www.mydealz.de/gutscheine",
+    "https://www.mydealz.de/hot",
+    "https://www.mydealz.de/heisseste",
+    "https://www.mydealz.de/new",
+    "https://www.gutscheinpony.de/",
+    "https://www.gutscheinpony.de/gutscheine",
+    "https://www.gutscheinpony.de/shops",
+    "https://www.gutscheinpony.de/angesagt/lifestyle/umfragen",
+    "https://www.t-online.de/",
+    "https://www.t-online.de/region/",
+    "https://www.t-online.de/sport/",
+    "https://www.t-online.de/nachrichten/panorama/",
+    "https://www.t-online.de/spiele/",
+    "https://www.t-online.de/klima/",
+    "https://www.t-online.de/mobilitaet/",
+    "https://www.derstandard.at/",
+    "https://www.derstandard.at/international",
+    "https://www.derstandard.at/inland",
+    "https://www.derstandard.at/wirtschaft",
+    "https://www.derstandard.at/sport",
+    "https://www.derstandard.at/web",
+    "https://www.spielaffe.de/",
+    "https://www.spielaffe.de/Rennspiele",
+    "https://www.spielaffe.de/Verbindespiele",
+    "https://www.spielaffe.de/Actionspiele",
+    "https://www.spielaffe.de/Sportspiele",
+    "https://www.motorradonline.de/",
+    "https://www.motorradonline.de/motorraeder/",
+    "https://www.motorradonline.de/bekleidung/",
+    "https://www.motorradonline.de/zubehoer/",
+    "https://www.motorradonline.de/reise/",
+    "https://www.motorradonline.de/szene-motorsport/",
+    "https://www.msn.com/de-de",
+    "https://www.msn.com/de-de/wetter",
+    "https://www.futurezone.de/",
+    "https://www.futurezone.de/digital-life/apps",
+    "https://www.futurezone.de/digital-life/b2b",
+    "https://www.futurezone.de/digital-life/b2b",
+    "https://www.futurezone.de/produkte/deals",
+    "https://www.futurezone.de/aktionen",
+    "https://www.futurezone.de/science/gesund",
+    // ----- Weitere Seiten aus DE/AT/CH -----
+    // Nachrichten Deutschland
+    "https://www.zeit.de/",
+    "https://www.sueddeutsche.de/",
+    "https://www.welt.de/",
+    "https://www.focus.de/",
+    "https://www.stern.de/",
+    "https://www.merkur.de/",
+    "https://www.rnd.de/",
+    "https://rp-online.de/",
+    "https://www.ksta.de/",
+    "https://www.abendblatt.de/",
+    "https://www.mopo.de/",
+    "https://www.berliner-zeitung.de/",
+    "https://www.morgenpost.de/",
+    "https://www.stuttgarter-zeitung.de/",
+    "https://www.augsburger-allgemeine.de/",
+    // Österreich
+    "https://www.krone.at/",
+    "https://kurier.at/",
+    "https://www.heute.at/",
+    "https://www.oe24.at/",
+    "https://orf.at/",
+    "https://www.diepresse.com/",
+    "https://www.willhaben.at/",
+    "https://www.wetter.at/",
+    // Schweiz
+    "https://www.20min.ch/",
+    "https://www.blick.ch/",
+    "https://www.watson.ch/",
+    "https://www.nzz.ch/",
+    "https://www.srf.ch/",
+    "https://www.tagesanzeiger.ch/",
+    "https://www.ricardo.ch/",
+    "https://www.tutti.ch/",
+    "https://www.digitec.ch/",
+    "https://www.galaxus.ch/",
+    // Technik & Games
+    "https://www.chip.de/",
+    "https://www.computerbild.de/",
+    "https://www.netzwelt.de/",
+    "https://t3n.de/",
+    "https://www.gamestar.de/",
+    "https://www.pcgames.de/",
+    // Sport
+    "https://www.kicker.de/",
+    "https://www.sport1.de/",
+    "https://www.sportschau.de/",
+    "https://www.transfermarkt.de/",
+    "https://www.ran.de/",
+    // Wetter
+    "https://www.wetter.com/",
+    "https://www.wetteronline.de/",
+    "https://www.wetter.de/",
+    // Auto
+    "https://www.adac.de/",
+    "https://www.autobild.de/",
+    "https://www.auto-motor-und-sport.de/",
+    "https://www.mobile.de/",
+    "https://www.autoscout24.de/",
+    // Reisen & Vergleich
+    "https://www.check24.de/",
+    "https://www.booking.com/index.de.html",
+    "https://www.holidaycheck.de/",
+    "https://www.tui.com/de/",
+    "https://www.expedia.de/",
+    "https://www.bahn.de/",
+    "https://www.flixbus.de/",
+    // Wohnen & Immobilien
+    "https://www.immobilienscout24.de/",
+    "https://www.immowelt.de/",
+    "https://www.ikea.com/de/de/",
+    "https://www.home24.de/",
+    "https://www.wayfair.de/",
+    // Shopping & Mode
+    "https://www.aboutyou.de/",
+    "https://www2.hm.com/de_de/index.html",
+    "https://www.tchibo.de/",
+    "https://www.dm.de/",
+    "https://www.douglas.de/de",
+    "https://www.ebay.de/",
+    "https://www.saturn.de/",
+    "https://www.cyberport.de/",
+    "https://www.notebooksbilliger.de/",
+    "https://www.alternate.de/",
+    "https://www.toom.de/",
+    "https://www.bauhaus.info/",
+    "https://www.decathlon.de/",
+    // Geld
+    "https://www.finanzen.net/",
+    // Essen & Rezepte
+    "https://www.lecker.de/",
+    "https://www.essen-und-trinken.de/",
+    "https://www.kochbar.de/",
+    "https://eatsmarter.de/",
+    // Gesundheit
+    "https://www.apotheken-umschau.de/",
+    "https://www.netdoktor.de/",
+    "https://www.shop-apotheke.com/",
+    // Familie
+    "https://www.eltern.de/",
+    "https://www.familie.de/",
+    // Lifestyle & Promis
+    "https://www.brigitte.de/",
+    "https://www.gala.de/",
+    "https://www.bunte.de/",
+    "https://www.gofeminin.de/",
+    // TV & Film
+    "https://www.tvspielfilm.de/",
+    "https://www.tvmovie.de/",
+    "https://www.moviepilot.de/",
+    "https://www.filmstarts.de/",
+    "https://www.prosieben.de/",
+    "https://www.rtl.de/",
+    // Tiere & Garten
+    "https://www.zooplus.de/",
+    "https://www.fressnapf.de/",
+    "https://www.mein-schoener-garten.de/"
+];
+
+// ===== Ab hier Programmlogik =====
+const liste = [...new Set(URLS)];       // doppelte Einträge entfernen
+const $ = (id) => document.getElementById(id);
+const knopf = $("kekse"), status = $("status"), hinweis = $("hinweis");
+const ul = $("liste"), tipp = $("fertig");
+
+$("anzahlListe").textContent = liste.length + " URLs in der Liste";
+
+let stapel = [];        // noch nicht geöffnete Seiten dieser Runde (gemischt)
+let anzahl = 0;         // geöffnete Kekse seit dem Laden der Seite
+let zuletztGeoeffnet = 0;
+
+// Springt der Browser direkt nach dem Öffnen in den neuen Tab, wird diese Seite unsichtbar.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && Date.now() - zuletztGeoeffnet < 1500) {
+    $("vordergrund").hidden = false;
+  }
+});
+
+// Hilfe
+const hilfeDialog = $("hilfeDialog");
+$("hilfe").addEventListener("click", () => hilfeDialog.showModal());
+hilfeDialog.addEventListener("click", (e) => { if (e.target === hilfeDialog) hilfeDialog.close(); });
+
+function zufall(min, max) {
+  // gleichverteilte Ganzzahl in [min, max] aus dem Krypto-Zufall
+  const n = max - min + 1;
+  const buf = new Uint32Array(1);
+  const grenze = Math.floor(0x100000000 / n) * n;
+  do { crypto.getRandomValues(buf); } while (buf[0] >= grenze);
+  return min + (buf[0] % n);
+}
+
+function mischen(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = zufall(0, i);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function naechsteUrl() {
+  // Wie ein Kartenstapel: erst wenn alle Seiten dran waren, wird neu gemischt.
+  if (stapel.length === 0) stapel = mischen(liste);
+  return stapel.pop();
+}
+
+function zeileHinzufuegen(url, klasse) {
+  const li = document.createElement("li");
+  li.className = klasse;
+  const icon = document.createElement("span");
+  icon.className = "icon";
+  const a = document.createElement("a");
+  a.href = url;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  a.textContent = url;
+  li.append(icon, a);
+  ul.prepend(li);       // neuester Keks oben
+}
+
+function keksOeffnen() {
+  const url = naechsteUrl();
+  const w = window.open(url, "_blank");
+  if (!w) {
+    zeileHinzufuegen(url, "blockiert");
+    hinweis.hidden = false;
+    status.textContent = "Blockiert – Link unten anklicken oder Pop-ups erlauben.";
+    return;
+  }
+  try { w.opener = null; } catch (e) { /* egal */ }
+  // Fokus zurückholen (wirkt nur, wenn der Browser es erlaubt) und merken,
+  // wann der Tab aufging – springt der Browser gleich danach weg, zeigen wir den Tipp.
+  try { window.focus(); } catch (e) { /* egal */ }
+  zuletztGeoeffnet = Date.now();
+  anzahl++;
+  hinweis.hidden = true;
+  tipp.hidden = false;
+  zeileHinzufuegen(url, "offen");
+  status.textContent = anzahl === 1 ? "1 Keks gebacken. Noch einer?" : `${anzahl} Kekse gebacken. Noch einer?`;
+  knopf.textContent = "🍪 Noch ein Keks! 🍪";
+}
+
+knopf.addEventListener("click", keksOeffnen);
+</script>
+<script>
+/* FamilienWölkchen: Rückweg und Installation als App (SPEC.md 10.1). Lokal geöffnet (file://) geschieht nichts. */
+(function () {
+  var p = location.protocol;
+  if (p !== 'https:' && p !== 'http:') return;
+  var a = document.getElementById('fw-zurueck');
+  if (a) a.hidden = false;
+  if (p !== 'https:' || !('serviceWorker' in navigator)) return;
+  var u = 'sw.js';
+  try {
+    if (window.trustedTypes && trustedTypes.createPolicy) {
+      u = trustedTypes.createPolicy('fw-werkzeug', {createScriptURL: function (x) {
+        if (x !== 'sw.js') throw new TypeError('nur sw.js');
+        return x;
+      }}).createScriptURL(u);
+    }
+  } catch (e) {}
+  try {
+    navigator.serviceWorker.register(u, {scope: location.pathname}).catch(function () {});
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>

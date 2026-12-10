@@ -49,9 +49,11 @@ type Werkzeug struct {
 // Liste ist die Reihenfolge der Seite „Sonstiges“ (Namen vom Herausgeber).
 var Liste = []Werkzeug{
 	{"AudioTeppich.html", "AudioTeppich", "Endloser Klangteppich aus Podcast-Gemurmel", "audioteppich", true},
+	{"CookieCollector.html", "CookieCollector", "Öffnet per Klick zufällige Seiten, damit dein Browser Cookies sammelt", "cookiecollector", false},
 	{"einhornball.html", "EinhornBall", "Partyspiel für bis zu zehn Spieler mit Controller oder Touch", "einhornball", false},
 	{"einmaleins.html", "1x1-Trainer", "Das kleine Einmaleins spielerisch üben", "einmaleins", false},
 	{"erdkundig.html", "Erdkundig", "Bundesländer, Hauptstädte und Länder der Welt lernen", "erdkundig", false},
+	{"Kfz-Kosten.html", "Kfz-Kosten", "Kosten pro Kilometer und Monat samt Wertverlust des Autos", "kfzkosten", false},
 	{"Zaehlerstaende.html", "Zählerstände", "Strom, Wasser und Gas im Zeitverlauf", "zaehlerstaende", false},
 }
 

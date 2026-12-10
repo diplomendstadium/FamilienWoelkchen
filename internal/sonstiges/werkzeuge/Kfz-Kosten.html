@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PpcMExBwF6+ft9sNqplAcNps5SEuSSaU/F9lTjfVo1A=' 'sha256-/XKhvMKsTq8zcW9YQIPVIpRQbo4b8Vuoe5pl0uG019I='; style-src 'sha256-fxNoAcrOrgsiTB9cafVdEgPKrvGEgF9fxOMrm+IWTQ4=' 'sha256-Rt6tdfxUkFHrDphBJVPvJYWhPZiXmCF/QbIMNmzfx9k='; img-src data: 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>FamilienWölkchen · Kfz-Kosten</title>
+<!-- Wartung, auch bei späterer KI-Überarbeitung: Diese Beschreibung, die Validierung und die CSP-Prüfsummen stets mit der Implementierung aktualisieren.
+Eine statische Datei, alle Daten nur im Arbeitsspeicher, keine Netzverbindung, keine externen Ressourcen.
+JSON ist Fremdeingabe: Größe und Typen begrenzen, Schema prüfen, Eingaben nur als Text ausgeben.
+Eurobeträge in JSON sind ganzzahlige Cent, Daten ISO-Kalendertage. Download ist der einzige Speicherweg.
+Stichtag = jüngster plausibler Kilometerstand. Ausgaben bis einschließlich Stichtag zählen.
+Plausibilisierung erhält Rohdaten. Tagesstrecken werden gleichmäßig auf Kalenderintervalle verteilt.
+Wertverlust linear ab Nutzungsbeginn, Untergrenze null; Simulation bleibt temporär. Druck enthält sämtliche Rohdaten. -->
+<style>
+:root{color-scheme:dark;--bg:#151719;--panel:#202326;--line:#414548;--ink:#f7f4ed;--muted:#c0c1bc;--hot:#ffab69;--red:#fa826a}*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main,header{max-width:1180px;margin:auto;padding:20px clamp(16px,4vw,48px)}header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);gap:12px;flex-wrap:wrap}strong.brand{letter-spacing:.03em}.brand:before{content:'◩';color:var(--hot);margin-right:.7em}button,input,textarea,select{font:inherit}button{background:#303438;color:var(--ink);border:1px solid #52575a;border-radius:7px;padding:8px 14px;cursor:pointer}button:hover{border-color:var(--hot)}button.primary{background:var(--hot);border-color:var(--hot);color:#281b13;font-weight:650}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #ffbc87;outline-offset:2px}h1{font-size:clamp(35px,5vw,66px);letter-spacing:-.055em;line-height:1.04;margin:16px 0}h2{font-size:22px;letter-spacing:-.035em;margin:0 0 14px}p{margin:8px 0 16px}.muted,small,label{color:var(--muted)}.welcome{margin:10vh auto;max-width:760px;padding:clamp(24px,5vw,56px);background:var(--panel);border-top:4px solid var(--hot);border-radius:8px}.welcome h1{max-width:650px}.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:clamp(16px,2.4vw,28px);margin:18px 0}.stats,.fields,.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px}.stats>div{border-top:2px solid var(--hot);background:var(--panel);padding:17px;border-radius:4px}.stats strong{font-size:clamp(24px,3vw,39px);display:block;letter-spacing:-.05em}.secondary{display:flex;flex-wrap:wrap;gap:12px 30px;margin:17px 0 30px}.secondary strong{display:block}.fields{margin-bottom:16px}label{display:block;font-size:.88rem}input,textarea,select{display:block;width:100%;margin-top:5px;border:1px solid #555a5c;background:#17191b;color:var(--ink);border-radius:5px;padding:8px 10px}textarea{min-height:44px}.wide{grid-column:1/-1}input[type=range]{accent-color:var(--hot);max-width:480px}.charts{grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:16px}.charts .card{min-width:0;margin:0}svg{display:block;width:100%;height:auto}.breakdown{display:flex;align-items:center;gap:30px;flex-wrap:wrap}.breakdown svg{max-width:200px}.legend{flex:1;min-width:200px}.legend div{display:flex;gap:8px;align-items:center}.legend .swatch{width:12px;height:12px;flex:none}.legend b{margin-left:auto}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:.91rem}td,th{text-align:left;padding:9px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted)}td{overflow-wrap:anywhere}td.num{white-space:nowrap;font-variant-numeric:tabular-nums}.warning,#error{color:#ffb88a}.eyebrow{font-size:.77rem;letter-spacing:.15em;font-weight:700;color:var(--hot);text-transform:uppercase}.printonly{display:none}#error:empty{display:none}h1,p,dd{overflow-wrap:anywhere}
+@page{size:A4;margin:13mm}@media print{:root{color-scheme:light;--bg:white;--panel:white;--ink:#111;--line:#bbb;--muted:#444;--hot:#984313}body{font-size:10pt}main,header{padding:0;max-width:none}.noprint,button,form,#error{display:none!important}.printonly{display:block}.card{padding:10px;margin:9px 0;break-inside:avoid}.charts{display:block}.charts .card{margin:9px 0}.charts svg{height:44mm}.stats{grid-template-columns:repeat(3,1fr)}.stats strong{font-size:20pt}.secondary{margin-bottom:10px}.warning{color:#73370c}.tablewrap{overflow:visible}.history{break-before:page}tr{break-inside:avoid}thead{display:table-header-group}td,th{padding:4px;font-size:8pt}h1{font-size:28pt}.breakdown svg{width:34mm}.legend{font-size:9pt}}
+</style>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%232a0f45'/%3E%3Cstop offset='1' stop-color='%230f0820'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Cg stroke='%237a52ff' stroke-opacity='.4' stroke-width='6' fill='none'%3E%3Cpath d='M40 418H472M20 462H492M256 384V512M176 384L110 512M336 384L402 512'/%3E%3C/g%3E%3Cpath d='M128 356A64 64 0 0 1 146 232A108 108 0 0 1 342 194A86 86 0 0 1 386 356Z' fill='%231c0f36' stroke='%233ff2ff' stroke-width='20' stroke-linejoin='round'/%3E%3Cpath d='M202 306h112q10 0 10-10v-18q0-10-10-10h-16l-18-26q-3-4-8-4h-28q-5 0-8 4l-18 26h-16q-10 0-10 10v18q0 10 10 10z' fill='%23ff2bd6'/%3E%3Cpath d='M228 264l14-18h12v18zM262 264v-18h12l14 18z' fill='%231c0f36'/%3E%3Cg fill='%231c0f36' stroke='%23ff2bd6' stroke-width='8'%3E%3Ccircle cx='226' cy='306' r='17'/%3E%3Ccircle cx='290' cy='306' r='17'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="manifest" href="kfzkosten.webmanifest">
+<link rel="apple-touch-icon" href="symbole/kfzkosten-180.png">
+<meta name="apple-mobile-web-app-title" content="Kfz-Kosten">
+<style>
+.fw-zurueck{display:inline-block;margin:6px 10px;padding:3px 11px;font:600 13px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#2a0f45;background:#f1e9ff;border:1px solid #7a52ff;border-radius:999px;text-decoration:none;position:relative;z-index:50}
+.fw-zurueck:hover{background:#ffffff}
+.fw-zurueck:focus-visible{outline:2px solid #7a52ff;outline-offset:2px}
+.fw-zurueck[hidden]{display:none}
+@media print{.fw-zurueck{display:none}}
+</style>
+</head>
+<body>
+<a id="fw-zurueck" class="fw-zurueck" href="/sonstiges/" hidden>← FamilienWölkchen</a>
+<header><strong class="brand">KfZ-Kostenkalkulator</strong><div class="actions noprint" id="toolbar" hidden><small id="status" role="status"></small><button id="switch">Datei wechseln</button><button id="print">PDF / Drucken</button><button class="primary" id="save">Speichern</button></div></header>
+<main><div role="alert" id="error"></div><section id="home" class="welcome"><div class="eyebrow">Fahrzeugkosten</div><h1>KfZ-Kostenkalkulator</h1><p class="muted">Öffne deine Fahrzeugdatei oder erfasse ein neues Fahrzeug. Deine Daten bleiben in diesem Browserfenster. Mit „Speichern“ lädst du eine JSON-Datei herunter.</p><div class="actions"><button id="open" class="primary">JSON-Datei öffnen</button><button id="new">Fahrzeug anlegen</button></div></section><input id="file" type="file" accept=".json,application/json" hidden>
+<section class="card" id="setup" hidden><h2 id="setupTitle">Fahrzeug anlegen</h2><form id="vehicleForm"><div class="fields" id="vf"></div><div class="actions"><button class="primary">Übernehmen</button><button type="button" class="cancel">Abbrechen</button></div></form></section>
+<div id="dash" hidden><div class="eyebrow">Fahrzeugübersicht</div><h1 id="car"></h1><p class="muted" id="asof"></p><div id="primary" class="stats"></div><div id="secondary" class="secondary"></div><button id="editVehicle">Fahrzeugdaten bearbeiten</button></div>
+<section id="entryPanel" class="card noprint" hidden><h2 id="entryTitle">Eintrag erfassen</h2><form id="entryForm"><div class="fields" id="ef"></div><div class="actions"><button class="primary" id="entrySubmit">Eintrag übernehmen</button><button type="button" id="entryCancel" hidden>Abbrechen</button></div></form></section>
+<div id="report" hidden><section class="card"><h2>Fahrzeugwert</h2><p id="basis"></p><button id="valuation">Bewertung ändern</button><div class="noprint"><label for="slider">Restwert am Bewertungsdatum simulieren</label><input id="slider" type="range" min="0" step="1"><div class="actions"><output id="scenario"></output><button id="reset">Zurücksetzen</button></div></div><p id="valueInfo"></p></section>
+<div class="charts"><section class="card"><h2>Kilometer pro Monat</h2><div id="distancePlot"></div></section><section class="card"><h2>Rollierende Jahreskosten</h2><div id="costPlot"></div><small>Ausgaben und Wertverlust der letzten zwölf Kalendermonate, im laufenden Monat bis zum Stichtag. Zu Beginn zählt die bisherige Nutzungszeit.</small></section></div>
+<section class="card"><h2>Anteile an den Nutzungskosten</h2><div class="breakdown" id="pie"></div></section><section class="printonly"><h2>Monatswerte der Schaubilder</h2><table><thead><tr><th>Monat</th><th>Fahrleistung</th><th>Rollierende Jahreskosten</th></tr></thead><tbody id="monthTable"></tbody></table></section><section class="history"><h2 id="historyTitle">Historie</h2><p class="muted" id="flags"></p><div class="tablewrap"><table><thead><tr><th>Datum</th><th>km-Stand</th><th>Betrag</th><th>Kostenart</th><th>Anmerkung / Status</th><th class="noprint">Ändern</th></tr></thead><tbody id="history"></tbody></table></div></section></div></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const categories=['Tanken','Steuer','Versicherung','Reifen','HU/AU','Service','Waschanlage','Reparatur','Zubehör','Sonstiges'];
+const palette=['#ee975c','#cb5946','#c9a452','#739c9d','#bd86aa','#889f69','#8a92bb','#cf7962','#ad9a81','#8cbad3','#ab825f'];
+const fmt=(n,d=0)=>n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
+const eur=c=>fmt(c/100,2)+' €', DAY=86400000, day=s=>Date.parse(s+'T00:00:00Z')/DAY;
+const pretty=s=>validDate(s)?s.split('-').reverse().join('.'):'';
+const validDate=s=>typeof s==='string' && /^(19|20|21)\d\d-\d\d-\d\d$/.test(s) && Number.isFinite(day(s)) && new Date(day(s)*DAY).toISOString().slice(0,10)===s;
+const integer=(n,max)=>Number.isSafeInteger(n)&&n>=0&&n<=max;
+const textOk=(s,max)=>typeof s==='string'&&s.length<=max;
+const object=o=>o!==null&&typeof o==='object'&&!Array.isArray(o);
+const blank=x=>x===undefined||x===null||x==='';
+const element=(tag,txt)=>{const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;return e};
+function issue(s){$('error').textContent=s;if(s)$('error').scrollIntoView({block:'center'})}
+function field(parent,id,title,kind,max){
+ const label=element('label',title), input=element(kind==='note'?'textarea':kind==='category'?'select':'input');input.id=id;
+ if(kind==='category')for(const c of ['',...categories]){const opt=element('option',c||'Bitte wählen');opt.value=c;input.append(opt)}
+ else {input.maxLength=max||20;if(kind==='date')input.placeholder='TT.MM.JJJJ';if(kind==='money')input.inputMode='decimal';if(kind==='km')input.inputMode='numeric'}
+ if(kind==='note')label.className='wide';label.append(input);$(parent).append(label)
+}
+for(const [id,title,kind,max] of [['name','Fahrzeugname','text',150],['start','Erste Nutzung','date'],['km','Kilometerstand bei erster Nutzung','km'],['price','Kaufpreis (€)','money'],['valued','Bewertungsdatum','date'],['value','Restwert am Bewertungsdatum (€)','money']]){
+ field('vf','v'+id,title,kind,max);$('v'+id).required=true}
+for(const [id,title,kind,max] of [['date','Datum *','date'],['km','Kilometerstand','km'],['cents','Betrag (€)','money'],['category','Kostenart bei Betrag','category'],['note','Anmerkung','note',2000]])field('ef','e'+id,title,kind,max);
+$('edate').required=true;
+const isoInput=s=>s.trim().split('.').reverse().join('-');
+function numberInput(s,money){
+ s=s.trim();if(!s)return null;
+ if(!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(s)||(!money&&s.includes(',')))return NaN;
+ const [units,fraction='']=s.replaceAll('.','').split(',');return money?Number(units)*100+Number(fraction.padEnd(2,'0')):Number(units)
+}
+function vehicleError(v){
+ if(!textOk(v.name,150)||!v.name.trim())return 'Bitte den Fahrzeugnamen ergänzen.';
+ if(!validDate(v.start))return 'Bitte den Nutzungsbeginn als TT.MM.JJJJ eingeben (1900–2199).';
+ if(!integer(v.km,99999999))return 'Bitte einen gültigen Startkilometerstand ergänzen.';
+ if(!integer(v.price,99999999999))return 'Bitte den Kaufpreis in Euro und Cent ergänzen.';
+ if(!validDate(v.valued)||v.valued<=v.start)return 'Das Bewertungsdatum muss nach dem Nutzungsbeginn liegen.';
+ if(!integer(v.value,v.price))return 'Der Restwert muss zwischen null und dem Kaufpreis liegen.';return ''
+}
+function entryError(e,v){
+ if(!validDate(e.date)||e.date<v.start)return 'Bitte ein gültiges Datum ab Nutzungsbeginn eingeben.';
+ if(e.km!=null&&!integer(e.km,99999999))return 'Bitte den Kilometerstand als ganze Zahl eingeben.';
+ if(e.cents!=null&&!integer(e.cents,99999999999))return 'Bitte einen gültigen positiven Betrag oder null eingeben.';
+ if(!textOk(e.note,2000))return 'Die Anmerkung darf höchstens 2.000 Zeichen enthalten.';
+ if(e.cents==null&&!e.note.trim())return 'Bitte einen Betrag oder eine Anmerkung ergänzen.';
+ if(e.cents!=null&&!categories.includes(e.category))return 'Bitte dem Betrag eine Kostenart zuordnen.';
+ if(e.category!==null&&!categories.includes(e.category))return 'Bitte eine gültige Kostenart wählen.';return ''
+}
+let db=null,pending=null,dirty=false,editing=-1,repair=-1,simulation=null,model=null;
+function panels(...ids){for(const id of ['home','setup','dash','entryPanel','report','toolbar'])$(id).hidden=!ids.includes(id)}
+function vehicleForm(v,title){
+ panels('setup');$('setupTitle').textContent=title;
+ for(const k of ['name','start','km','price','valued','value']){
+ const x=v[k];$('v'+k).value=blank(x)?'':k==='valued'||k==='start'?pretty(x):k==='price'||k==='value'?integer(x,99999999999)?fmt(x/100,2):'':typeof x==='string'||typeof x==='number'?String(x):''}
+}
+function entryForm(e={}){
+ for(const k of ['date','km','cents','category','note']){
+ const x=e[k];$('e'+k).value=blank(x)?'':k==='date'?pretty(x):k==='cents'?integer(x,99999999999)?fmt(x/100,2):'':typeof x==='string'||typeof x==='number'?String(x):''}
+ $('entryTitle').textContent=repair>=0?'Eintrag '+(repair+1)+' vervollständigen':editing>=0?'Eintrag bearbeiten':'Eintrag erfassen';
+ $('entryCancel').hidden=editing<0&&repair<0;
+}
+function imported(obj){
+ if(!object(obj)||obj.version!==1||!Array.isArray(obj.entries)||obj.entries.length>10000||(!blank(obj.vehicle)&&!object(obj.vehicle)))throw Error('Erwartet wird eine Fahrzeugdatei der Version 1 mit höchstens 10.000 Einträgen.');
+ const v=obj.vehicle||{},vehicle={};for(const k of ['name','start','km','price','valued','value'])vehicle[k]=v[k]??null;
+ const entries=obj.entries.map((e,i)=>{if(!object(e))throw Error('Eintrag '+(i+1)+' hat kein lesbares Objektformat.');
+ return {date:e.date??null,km:e.km??null,cents:e.cents??null,category:e.category??null,note:e.note??''}});
+ return {version:1,vehicle,entries}
+}
+function continueImport(from=0){
+ const msg=vehicleError(pending.data.vehicle);if(msg){vehicleForm(pending.data.vehicle,'Fahrzeugdaten vervollständigen');issue(msg);return}
+ for(let i=from;i<pending.data.entries.length;i++){const err=entryError(pending.data.entries[i],pending.data.vehicle);if(err){repair=i;panels('entryPanel');entryForm(pending.data.entries[i]);issue(err);return}}
+ db=pending.data;dirty=pending.changed;pending=null;repair=-1;editing=-1;simulation=null;issue('');entryForm();render();
+}
+function cancel(){pending=null;repair=-1;editing=-1;issue('');entryForm();if(db)render();else panels('home')}
+$('switch').onclick=()=>{if(dirty&&!confirm('Nicht exportierte Änderungen verwerfen?'))return;db=null;dirty=false;cancel()};
+$('open').onclick=()=>$('file').click();
+$('file').onchange=async()=>{const f=$('file').files[0];$('file').value='';if(!f)return;try{
+ if(f.size>32*1024*1024)throw Error('Die Datei überschreitet 32 MiB.');
+ const data=imported(JSON.parse(await f.text()));pending={data,changed:false};continueImport()
+ }catch(err){pending=null;issue(err instanceof SyntaxError?'Die Datei enthält kein gültiges JSON.':err.message)}};
+$('new').onclick=()=>{issue('');pending={data:{version:1,vehicle:{},entries:[]},changed:true};vehicleForm({},'Fahrzeug anlegen')};
+$('editVehicle').onclick=()=>{issue('');vehicleForm(db.vehicle,'Fahrzeugdaten bearbeiten')};
+$('valuation').onclick=()=>{$('editVehicle').click();$('vvalued').focus()};
+document.querySelector('.cancel').onclick=cancel;$('entryCancel').onclick=cancel;
+$('vehicleForm').onsubmit=event=>{event.preventDefault();const v={name:$('vname').value.trim(),start:isoInput($('vstart').value),km:numberInput($('vkm').value,false),price:numberInput($('vprice').value,true),valued:isoInput($('vvalued').value),value:numberInput($('vvalue').value,true)};
+ const err=vehicleError(v);if(err)return issue(err);
+ if(pending){pending.data.vehicle=v;pending.changed=true;issue('');continueImport();return}
+ if(db.entries.some(e=>e.date<v.start))return issue('Der Nutzungsbeginn liegt nach einem vorhandenen Eintrag.');
+ db.vehicle=v;dirty=true;simulation=null;issue('');render()};
+$('entryForm').onsubmit=event=>{event.preventDefault();const e={date:isoInput($('edate').value),km:numberInput($('ekm').value,false),cents:numberInput($('ecents').value,true),category:$('ecategory').value||null,note:$('enote').value.trim()};
+ const err=entryError(e,(pending?.data||db).vehicle);if(err)return issue(err);
+ if(repair>=0){pending.data.entries[repair]=e;pending.changed=true;const next=repair+1;repair=-1;continueImport(next);return}
+ if(editing>=0)db.entries[editing]=e;else {if(db.entries.length>=10000)return issue('Die Datei enthält bereits 10.000 Einträge.');db.entries.push(e)}
+ dirty=true;editing=-1;issue('');entryForm();render()};
+$('save').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)+'\n'],{type:'application/json'}));const a=element('a');a.href=url;a.download=(db.vehicle.name.replace(/[^\p{L}\p{N}-]+/gu,'-').slice(0,90)||'Fahrzeug')+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);dirty=false;statusText()};
+function statusText(){$('status').textContent=dirty?'● Änderungen seit letztem Export':'Keine offenen Änderungen'}
+window.addEventListener('beforeunload',e=>{if(dirty||pending?.changed){e.preventDefault();e.returnValue=''}});
+window.addEventListener('beforeprint',()=>{if(!model)return;
+ const rows=document.createDocumentFragment();for(const m of model.months){const row=element('tr');for(const txt of [monthLabel(m.m),fmt(m.km,2)+' km',eur(m.cost*100)])row.append(element('td',txt));rows.append(row)}$('monthTable').replaceChildren(rows)});
+$('print').onclick=()=>window.print();
+// Longest nondecreasing subsequence. Sorting readings within a day gives an unambiguous end-of-day reading.
+function readings(data){
+ const rows=data.entries.map((e,i)=>({d:day(e.date),km:e.km,i})).filter(p=>p.km!==null).sort((a,b)=>a.d-b.d||a.km-b.km||a.i-b.i);
+ const tails=[],prev=new Map(),ignored=new Set(rows.map(p=>p.i));
+ for(const p of rows){if(p.km<data.vehicle.km)continue;
+ let lo=0,hi=tails.length;while(lo<hi){const mid=(lo+hi)>>1;if(tails[mid].km<=p.km)lo=mid+1;else hi=mid}
+ prev.set(p,lo?tails[lo-1]:null);tails[lo]=p}
+ const points=[];for(let p=tails.at(-1);p;p=prev.get(p)){points.push(p);ignored.delete(p.i)}
+ points.reverse();points.unshift({d:day(data.vehicle.start),km:data.vehicle.km});return {points,ignored}
+}
+function monthId(d){const t=new Date(d*DAY);return t.getUTCFullYear()*12+t.getUTCMonth()}
+const monthStart=m=>Date.UTC(Math.floor(m/12),m%12,1)/DAY;
+const monthLabel=m=>String(m%12+1).padStart(2,'0')+'/'+String(Math.floor(m/12)).slice(-2);
+function calculate(data,override){
+ const v=data.vehicle,{points,ignored}=readings(data),last=points.at(-1),start=points[0].d,end=last.d;
+ const value=override??v.value,rate=(v.price-value)/(day(v.valued)-start),residual=d=>Math.max(0,v.price-rate*Math.max(0,d-start));
+ const first=monthId(start),final=monthId(end),months=Array.from({length:final-first+1},(_,i)=>({m:first+i,km:0,spent:0}));
+ for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],dist=b.km-a.km;
+ if(a.d===b.d){months[monthId(b.d)-first].km+=dist;continue}
+ for(let d=a.d+1;d<=b.d;){const m=monthId(d),until=Math.min(b.d+1,monthStart(m+1));months[m-first].km+=dist*(until-d)/(b.d-a.d);d=until}}
+ const totals=new Map(categories.map(c=>[c,0]));let expenses=0;
+ for(const e of data.entries){const d=day(e.date);if(d>end||e.cents==null)continue;expenses+=e.cents;totals.set(e.category,totals.get(e.category)+e.cents);months[monthId(d)-first].spent+=e.cents}
+ let rolling=0;for(let i=0;i<months.length;i++){const m=months[i];rolling+=m.spent;if(i>=12)rolling-=months[i-12].spent;
+ m.cost=(rolling+residual(Math.max(start,monthStart(m.m-11)-1))-residual(Math.min(end,monthStart(m.m+1)-1)))/100}
+ const rest=residual(end),loss=v.price-rest;
+ return {end,start,months,ignored,last:last.km,dist:last.km-v.km,rest,loss,totals,expenses,net:expenses+loss,gross:expenses+v.price}
+}
+const ns='http://www.w3.org/2000/svg';
+function vector(tag,attrs={},txt){const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));if(txt!==undefined)el.textContent=txt;return el}
+function plot(id,months,key,unit,color){
+ const svg=vector('svg',{viewBox:'0 0 540 225',role:'img','aria-label':$(id).previousElementSibling.textContent});
+ const left=64,right=515,top=18,bottom=188,max=Math.max(1,...months.map(m=>m[key])),stepBase=10**Math.floor(Math.log10(max/4)),step=[1,2,2.5,5,10].map(v=>v*stepBase).find(v=>v>=max/4),scale=step*Math.ceil(max/step);
+ function label(x,y,s,anchor){svg.append(vector('text',{x,y,fill:'currentColor','text-anchor':anchor,'font-size':13},s))}
+ for(let tick=0;tick<=Math.round(scale/step);tick++){const v=tick*step,y=bottom-(bottom-top)*v/scale;svg.append(vector('line',{x1:left,x2:right,y1:y,y2:y,stroke:'#777','stroke-opacity':.4}));label(left-6,y+4,fmt(v,step<1?2:0),'end')}
+ label(left,13,unit,'start');const x=i=>left+(right-left)*(i+.5)/months.length,y=v=>bottom-(bottom-top)*v/scale;
+ let line='';for(const [i,m] of months.entries()){if(key==='km'){const w=(right-left)/months.length*.82;svg.append(vector('rect',{x:x(i)-w/2,y:y(m.km),width:w,height:bottom-y(m.km),fill:color}))}
+ else line+=(i?' L':'M')+x(i)+' '+y(m.cost);
+ if(months.length===1||[0,1,2,3,4].some(k=>i===Math.round(k*(months.length-1)/4)))label(x(i),212,monthLabel(m.m),'middle')}
+ if(key==='cost'){svg.append(vector('path',{d:line,fill:'none',stroke:color,'stroke-width':3}));if(months.length===1)svg.append(vector('circle',{cx:x(0),cy:y(months[0].cost),r:3,fill:color}))}
+ $(id).replaceChildren(svg)
+}
+function pie(model){
+ const svg=vector('svg',{viewBox:'0 0 200 200',role:'img','aria-label':'Kostenanteile gemäß Legende'}),legend=element('div');legend.className='legend';let pos=0;
+ const parts=[['Abschreibung',model.loss],...model.totals];
+ for(const [i,[name,c]] of parts.entries()){if(!c)continue;const share=c/model.net,ang=pos*2*Math.PI-Math.PI/2,end=ang+share*2*Math.PI;
+ if(share>=1)svg.append(vector('circle',{cx:100,cy:100,r:90,fill:palette[i]}));else svg.append(vector('path',{d:'M100 100 L'+(100+90*Math.cos(ang))+' '+(100+90*Math.sin(ang))+' A90 90 0 '+(share>.5?1:0)+' 1 '+(100+90*Math.cos(end))+' '+(100+90*Math.sin(end))+' Z',fill:palette[i]}));
+ pos+=share;const row=element('div'),dot=vector('svg',{viewBox:'0 0 12 12',width:12,height:12});dot.setAttribute('class','swatch');dot.append(vector('circle',{cx:6,cy:6,r:5,fill:palette[i]}));row.append(dot,element('span',name),element('b',eur(c)+' · '+fmt(share*100,1)+' %'));legend.append(row)}
+ if(!model.net)legend.append(element('p','Noch keine Nutzungskosten.'));$('pie').replaceChildren(svg,legend)
+}
+function metrics(id,pairs){$(id).replaceChildren(...pairs.map(([label,val])=>{const box=element('div');box.append(element('small',label),element('strong',val));return box}))}
+function updateValues(){
+ const v=db.vehicle,m=model=calculate(db,simulation),days=m.end-m.start,years=days/365.2425,ref=new Date(m.end*DAY),begin=new Date(m.start*DAY);
+ let whole=monthId(m.end)-monthId(m.start);const lastDay=new Date((monthStart(monthId(m.end)+1)-1)*DAY).getUTCDate();
+ if(ref.getUTCDate()<Math.min(begin.getUTCDate(),lastDay))whole--;
+ metrics('primary',[['Kosten pro Kilometer',m.dist?eur(m.net/m.dist):'–'],['Kosten pro Monat',days?eur(m.net/(years*12)):'–'],['Kilometer pro Jahr',days?fmt(m.dist/years)+' km':'–']]);
+ metrics('secondary',[['Nutzungsdauer',Math.floor(whole/12)+' J. '+whole%12+' Mon.'],['Gefahrene Kilometer',fmt(m.dist)+' km'],['Gesamtausgaben (brutto)',eur(m.gross)],['Nutzungskosten (netto)',eur(m.net)]]);
+ $('basis').textContent='Kaufpreis '+eur(v.price)+' am '+pretty(v.start)+' bei '+fmt(v.km)+' km · Bewertung '+eur(v.value)+' am '+pretty(v.valued)+'.';
+ $('asof').textContent='Stand '+pretty(new Date(m.end*DAY).toISOString().slice(0,10))+' · Kilometerstand '+fmt(m.last)+' km';
+ $('slider').max=Math.ceil(v.price/100000);$('slider').value=Math.round((simulation??v.value)/100000);
+ $('scenario').textContent=(simulation===null?'Bewertung: ':'Simulation: ')+eur(simulation??v.value);
+ $('valueInfo').textContent=(simulation===null?'':'Simulation mit '+eur(simulation)+' am '+pretty(v.valued)+' · ')+'Fahrzeugwert am Stichtag '+eur(m.rest)+' · Wertverlust '+eur(m.loss)+' · Erfasste Ausgaben bis zum Stichtag '+eur(m.expenses)+'.'+(m.end>day(v.valued)?' Bewertung fortgeschrieben. Bitte den Restwert aktualisieren.':'');
+ plot('distancePlot',m.months,'km','km','#e99960');plot('costPlot',m.months,'cost','€','#e67f68');pie(m)
+}
+$('slider').oninput=()=>{simulation=Math.min(db.vehicle.price,Number($('slider').value)*100000);updateValues()};$('reset').onclick=()=>{simulation=null;updateValues()};
+function render(){
+ panels('toolbar','dash','entryPanel','report');statusText();$('car').textContent=db.vehicle.name;updateValues();
+ const rows=db.entries.map((e,i)=>({e,i})).sort((a,b)=>b.e.date.localeCompare(a.e.date)||b.i-a.i),body=document.createDocumentFragment();let waiting=0;
+ for(const {e,i} of rows){const row=element('tr');for(const txt of [pretty(e.date),e.km===null?'–':fmt(e.km),e.cents===null?'–':eur(e.cents),e.category||'–']){const cell=element('td',txt);cell.className='num';row.append(cell)}
+ const note=element('td',e.note),status=model.ignored.has(i)?'Kilometerstand für Fahrleistung ausgelassen.':'';
+ if(day(e.date)>model.end)waiting++;const flag=[status,day(e.date)>model.end?'Nach Stichtag – vorgemerkt.':''].filter(Boolean).join(' ');
+ if(flag){const tag=element('div',flag);tag.className='warning';note.append(tag)}
+ const cell=element('td'),btn=element('button','✎');cell.className='noprint';btn.setAttribute('aria-label','Eintrag vom '+pretty(e.date)+' bearbeiten');btn.dataset.index=i;cell.append(btn);row.append(note,cell);body.append(row)}
+ $('history').replaceChildren(body);$('historyTitle').textContent='Historie · '+rows.length+' Einträge';
+ $('flags').textContent=waiting+' Einträge nach Stichtag · '+model.ignored.size+' auffällige Kilometerstände. Deren Beträge zählen bis einschließlich Stichtag.';
+}
+$('history').onclick=event=>{const button=event.target.closest('button[data-index]');if(!button)return;editing=Number(button.dataset.index);entryForm(db.entries[editing]);$('edate').focus();$('entryPanel').scrollIntoView({block:'center'})};
+</script>
+<script>
+/* FamilienWölkchen: Rückweg und Installation als App (SPEC.md 10.1). Lokal geöffnet (file://) geschieht nichts. */
+(function () {
+  var p = location.protocol;
+  if (p !== 'https:' && p !== 'http:') return;
+  var a = document.getElementById('fw-zurueck');
+  if (a) a.hidden = false;
+  if (p !== 'https:' || !('serviceWorker' in navigator)) return;
+  var u = 'sw.js';
+  try {
+    if (window.trustedTypes && trustedTypes.createPolicy) {
+      u = trustedTypes.createPolicy('fw-werkzeug', {createScriptURL: function (x) {
+        if (x !== 'sw.js') throw new TypeError('nur sw.js');
+        return x;
+      }}).createScriptURL(u);
+    }
+  } catch (e) {}
+  try {
+    navigator.serviceWorker.register(u, {scope: location.pathname}).catch(function () {});
+  } catch (e) {}
+})();
+</script>
+</body></html>

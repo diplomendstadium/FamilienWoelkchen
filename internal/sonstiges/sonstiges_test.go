@@ -15,12 +15,14 @@ import (
 // Namen, Symbole und Installation als App (SPEC.md 10.1). Jede Änderung an
 // ihnen ist eine bewusste Entscheidung und muss diese Prüfsummen mit anpassen.
 var pruefsummen = map[string]string{
-	"AudioTeppich.html":   "beea62f33c9443bea8cac4806d402fc7dbbce0f3deeac7e293c2390bff0cf031",
-	"einhornball.html":    "b931e0a95c52be772a081335c2cffb045ce8a020d9ec469f090d77c8e366255e",
-	"einmaleins.html":     "b6da49c8e1b6dd8a392f7f2804b78fcd6075ea95df298c842d65ea6006e21ed3",
-	"erdkundig.html":      "fb5cc787a5230e2fff082f6ff9896a289bf4aeea5049ef290736a3a38bead521",
-	"proxy.php":           "25ce67e43212eb9b3d5ad6587047979e508601c1f668b3b8150e6aa79b8fed19",
-	"Zaehlerstaende.html": "33c968fbc73dddbc311ff3b0abdabac5ef6190e553f2bf75c9e0b19fc83c5c7e",
+	"AudioTeppich.html":    "e2b84cda24de3a44c8507c5eea7e5deeedf149e5984600dbacee5574963b82df",
+	"CookieCollector.html": "6950430cd328626076ee2271bed96e5862eacb275d2f1cf2f73eb7c9e95ce4d4",
+	"einhornball.html":     "592630647f022f191a2b468ea8d5031af1af4432feeb091845c8bb256e86b0ab",
+	"einmaleins.html":      "3188a16d5c79e7925a1d455d9394098af5cef1b46ae8f3b161245db7c6bdcc86",
+	"erdkundig.html":       "6db0bc45b5b687924e3ecb156c6bf4ba6df67281abcea7de96fc2d0af46500b6",
+	"Kfz-Kosten.html":      "9f9abf22198e3dd32c4a67a15a554dbb5d88c325e14bd67645178ece048a4fe2",
+	"proxy.php":            "25ce67e43212eb9b3d5ad6587047979e508601c1f668b3b8150e6aa79b8fed19",
+	"Zaehlerstaende.html":  "33ac2683d0410c7f3572ae0c94c939a6dc8864e8922871a2de439986861b2bb0",
 }
 
 func TestDateienUnveraendert(t *testing.T) {
@@ -46,8 +48,8 @@ func TestDateienUnveraendert(t *testing.T) {
 
 func TestListeZeigtAufVorhandeneDateien(t *testing.T) {
 	d, _ := Dateien()
-	if len(Liste) != 5 {
-		t.Fatalf("%d Einträge, erwartet 5", len(Liste))
+	if len(Liste) != 7 {
+		t.Fatalf("%d Einträge, erwartet 7", len(Liste))
 	}
 	for _, w := range Liste {
 		if _, ok := d[w.Datei]; !ok {
@@ -131,7 +133,8 @@ func TestWerkzeugeAlsApp(t *testing.T) {
 			"<title>" + w.AppName() + "</title>",
 			`<link rel="manifest" href="` + w.Manifestdatei() + `">`,
 			`<link rel="apple-touch-icon" href="symbole/` + w.Kennung + `-180.png">`,
-			`<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,`,
+			// Im Attribut nur einfache Anführungszeichen und %23 statt #, sonst endet href vorzeitig.
+			`<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E`,
 			`<a id="fw-zurueck" class="fw-zurueck" href="/sonstiges/" hidden>← FamilienWölkchen</a>`,
 			`navigator.serviceWorker.register(u, {scope: location.pathname})`,
 			`if (p !== 'https:' && p !== 'http:') return;`,
@@ -142,6 +145,9 @@ func TestWerkzeugeAlsApp(t *testing.T) {
 		}
 		if strings.Count(b, `rel="icon"`) != 1 {
 			t.Errorf("%s: genau ein Favicon erwartet", w.Datei)
+		}
+		if m := regexp.MustCompile(`<link rel="icon" type="image/svg\+xml" href="([^"]*)">`).FindStringSubmatch(b); m == nil || strings.ContainsAny(m[1], "#<>") {
+			t.Errorf("%s: Favicon-Adresse nicht vollständig maskiert", w.Datei)
 		}
 		var m struct {
 			ID, Name, ShortName, StartURL, Scope, Display string
@@ -198,14 +204,22 @@ func TestKeineVersionsnummern(t *testing.T) {
 	}
 }
 
-// Zählerstände lädt keine Datendatei vom Server; der Stand liegt im Browser.
-func TestZaehlerstaendeOhneAutomatischenAbruf(t *testing.T) {
+// Zählerstände lädt keine Datendatei vom Server und hält den Stand wie
+// Kfz-Kosten nur in der Datei, die der Nutzer öffnet oder speichert; zuerst
+// kommt die Auswahl der Datei (SPEC.md 10.1). Einen früher im Browser
+// gespeicherten Stand bietet es nur noch zur Übernahme an.
+func TestZaehlerstaendeNurMitDatei(t *testing.T) {
 	d, _ := Dateien()
 	b := string(d["Zaehlerstaende.html"])
 	if strings.Contains(b, "fetch(") || strings.Contains(b, "automatisch geladen") || strings.Contains(b, "0.Archiv") {
 		t.Error("Zählerstände ruft noch eine Datendatei ab oder erwähnt das")
 	}
-	if !strings.Contains(b, "localStorage.setItem(STORE") {
-		t.Error("Zählerstände speichert den Stand nicht im Browser")
+	if strings.Contains(b, "localStorage.setItem") {
+		t.Error("Zählerstände speichert noch im Browser")
+	}
+	for _, soll := range []string{`<section id="home" class="welcome">`, `<div id="app" hidden>`, `id="home-open"`, `id="new"`, "localStorage.removeItem(STORE)"} {
+		if !strings.Contains(b, soll) {
+			t.Errorf("Zählerstände: %q fehlt", soll)
+		}
 	}
 }

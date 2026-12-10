@@ -46,6 +46,17 @@ ZEICHEN = {
     # Zählerblitz.
     "zaehlerstaende": f'<path d="M272 232l-50 62h38l-14 46 52-68h-38z" fill="{GELB}" '
                       f'stroke="{GELB}" stroke-width="8" stroke-linejoin="round"/>',
+    # Angebissener Keks mit Schokostückchen.
+    "cookiecollector": f'<circle cx="258" cy="286" r="54" fill="{GELB}"/>'
+                       '<circle cx="306" cy="246" r="22" fill="#1c0f36"/>'
+                       f'<g fill="{GRUND_OBEN}"><circle cx="236" cy="266" r="9"/><circle cx="270" cy="270" r="7"/>'
+                       '<circle cx="258" cy="304" r="9"/><circle cx="228" cy="300" r="7"/><circle cx="290" cy="300" r="8"/></g>',
+    # Auto von der Seite.
+    "kfzkosten": f'<path d="M202 306h112q10 0 10-10v-18q0-10-10-10h-16l-18-26q-3-4-8-4h-28q-5 0-8 4l-18 26h-16'
+                 f'q-10 0-10 10v18q0 10 10 10z" fill="{MAGENTA}"/>'
+                 '<path d="M228 264l14-18h12v18zM262 264v-18h12l14 18z" fill="#1c0f36"/>'
+                 f'<g fill="#1c0f36" stroke="{MAGENTA}" stroke-width="8"><circle cx="226" cy="306" r="17"/>'
+                 '<circle cx="290" cy="306" r="17"/></g>',
 }
 
 

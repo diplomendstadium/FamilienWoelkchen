@@ -403,7 +403,7 @@ func TestStartseite(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := string(b)
-	for _, want := range []string{"AudioTeppich", "EinhornBall", "1x1-Trainer", "Erdkundig", "Zählerstände",
+	for _, want := range []string{"AudioTeppich", "CookieCollector", "EinhornBall", "1x1-Trainer", "Erdkundig", "Kfz-Kosten", "Zählerstände",
 		`href="/werkzeuge/AudioTeppich.html"`, VPNHinweis, "Zurück zur Startseite", `<footer class="fuss">`} {
 		if !strings.Contains(s, want) {
 			t.Errorf("Sonstiges ohne %q", want)
