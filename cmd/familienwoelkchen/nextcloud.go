@@ -9,7 +9,6 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
@@ -179,22 +178,16 @@ wirklich von dieser Person kommt.
 // GB; danach müssen weiterhin alle übrigen Bereiche des Plattenplans Platz
 // haben (SPEC.md 10.3).
 func volumeVergroessern(stdout, stderr io.Writer) int {
-	var s syscall.Statfs_t
-	if err := syscall.Statfs(nextcloud.StateDir, &s); err != nil {
-		fmt.Fprintln(stderr, err)
-		return 1
-	}
-	b, err := nextcloud.LeseBelegung(nextcloud.VolumeImage)
+	v, err := nextcloud.Vergroesserbar(preflight.FreiNachNextcloud())
 	if err != nil {
 		fmt.Fprintln(stderr, "Nextcloud-Volume nicht lesbar:", err)
 		return 1
 	}
-	p, err := nextcloud.Waehlbar(s.Bavail*uint64(s.Bsize), preflight.FreiNachNextcloud(), nextcloud.GB)
-	if err != nil {
-		fmt.Fprintf(stdout, "Keine Vergrößerung möglich: Auf der Festplatte müssen %s für die übrigen Bereiche frei bleiben (%v).\n",
-			nextcloud.GBText(preflight.FreiNachNextcloud()), err)
+	if v.Grund != "" {
+		fmt.Fprintln(stdout, "Keine Vergrößerung möglich:", v.Grund)
 		return 1
 	}
+	b, p := v, v.Wahl
 	fmt.Fprintf(stdout, `Nextcloud-Volume jetzt:                          %s
 Freier Platz auf der Festplatte:                 %s
 Mindestens frei für alle übrigen Bereiche:       %s

@@ -57,6 +57,8 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /etherpad", s.etherpadSeite)
 	m.HandleFunc("POST /etherpad/aktion", s.etherpadAktion)
 	m.HandleFunc("POST /etherpad/abwaehlen", s.etherpadAbwaehlen)
+	m.HandleFunc("POST /etherpad/waehlen", s.etherpadWaehlen)
+	m.HandleFunc("POST /nextcloud/vergroessern", s.nextcloudVergroessern)
 	m.HandleFunc("POST /dns-filter", s.dnsFilterWaehlen)
 	m.HandleFunc("POST /tor", s.torWaehlen)
 	m.HandleFunc("POST /impressum", s.impressumSetzen)

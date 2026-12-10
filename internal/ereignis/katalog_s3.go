@@ -21,6 +21,11 @@ var DiagnoseDienste = map[string]string{
 // JobArten sind die Jobarten (Parameter der Jobereignisse).
 var JobArten = map[string]string{
 	"selbsttest": "Selbsttest", "update": "Update", "backup": "Sicherung", "restore": "Wiederherstellung", "erscheinungsbild": "Erscheinungsbild",
+	"wartung": "Wartung", "update-sofort": "Update", "update-netz": "Update mit Firewall-/SSH-Änderung",
+	"lueckenabgleich": "Lückenabgleich", "integritaet": "Integritätsprüfung", "reputation": "Reputationsprüfung",
+	"sicherung-klein": "Kleine Sicherung", "sicherung-voll": "Vollbackup",
+	"etherpad-abwahl": "Etherpad abwählen", "etherpad-anwahl": "Etherpad wieder wählen",
+	"nextcloud-vergroessern": "Nextcloud-Speicher vergrößern",
 }
 
 // PlattenGrund nennt den Auslöser einer Schutzstufe.

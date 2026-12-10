@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"syscall"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/volume"
@@ -132,3 +133,34 @@ func VolumeFrei() (frei, gesamt uint64, err error) { return Daten.Frei() }
 
 // Eingehaengt meldet, ob das Volume eingehängt ist.
 func Eingehaengt() bool { return Daten.Eingehaengt() }
+
+// Vergroesserung beschreibt, wie weit das Volume jetzt wachsen kann
+// (SPEC.md 10.3): Adminbereich, Auftrag und Root-Befehl rechnen gleich.
+type Vergroesserung struct {
+	Groesse uint64 // jetzige Volumegröße
+	Wahl    Platzwahl
+	// Grund erklärt, warum keine Vergrößerung möglich ist (sonst leer).
+	Grund string
+}
+
+// Vergroesserbar misst den freien Platz der Festplatte und die Volumedatei;
+// restMin ist preflight.FreiNachNextcloud (der Aufrufer reicht ihn herein,
+// damit dieses Paket die Vorprüfung nicht kennen muss).
+func Vergroesserbar(restMin uint64) (Vergroesserung, error) {
+	var v Vergroesserung
+	var s syscall.Statfs_t
+	if err := syscall.Statfs(StateDir, &s); err != nil {
+		return v, err
+	}
+	b, err := LeseBelegung(VolumeImage)
+	if err != nil {
+		return v, err
+	}
+	v.Groesse = b.Groesse
+	v.Wahl, err = Waehlbar(s.Bavail*uint64(s.Bsize), restMin, GB)
+	if err != nil {
+		v.Grund = fmt.Sprintf("Auf der Festplatte müssen %s für die übrigen Bereiche frei bleiben; frei sind %s. Vergrößere zuerst die Festplatte beim Serveranbieter.",
+			GBText(restMin), GBText(v.Wahl.Frei))
+	}
+	return v, nil
+}

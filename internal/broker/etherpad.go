@@ -105,6 +105,11 @@ func epVolumePruefen(ctx context.Context) (map[string]any, error) {
 func epStatus(ctx context.Context) (map[string]any, error) {
 	out := map[string]any{"installiert": etherpad.Installiert()}
 	if !etherpad.Installiert() {
+		// Wiederwahl aus dem Adminbereich (SPEC.md 3.3.1): letzter Auftrag
+		// samt Befunden der Vorprüfung.
+		if a := letzterAuftrag(ctx, "etherpad-anwahl"); a != nil {
+			out["anwahl"] = a
+		}
 		return out, nil
 	}
 	out["dienst"] = UnitZustand(ctx, etherpad.Unit)

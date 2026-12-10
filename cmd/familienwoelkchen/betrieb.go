@@ -279,6 +279,10 @@ func ausfuehren(ctx context.Context, l *laufzeit, j job.Job) bool {
 		abschluss(etherpadAbwahlAusfuehren(jctx, l, j))
 	case "erscheinungsbild":
 		abschluss(erscheinungsbildAusfuehren(jctx, l, j))
+	case "etherpad-anwahl":
+		abschluss(etherpadAnwahlAusfuehren(jctx, l, j, beat))
+	case "nextcloud-vergroessern":
+		abschluss(nextcloudVergroessernAusfuehren(jctx, l, j))
 	default:
 		abschluss(job.Failed, "JOB_ART_UNBEKANNT", "")
 	}

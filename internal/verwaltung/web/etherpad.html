@@ -1,6 +1,17 @@
 {{define "inhalt"}}<h1>Etherpad</h1>
 {{with .Daten}}{{if .BrokerFehler}}<p class="meldung warnung">Der Systembroker ist nicht erreichbar; der Zustand von Etherpad ist gerade nicht abrufbar.</p>
 {{else if not .Installiert}}<p class="meldung">Etherpad ist auf diesem Server nicht gewählt.</p>
+{{with .Anwahl}}{{if .Text}}<p><span class="zustand {{.Klasse}}">{{.Text}}</span></p>
+{{if .Befunde}}<ul>{{range .Befunde}}<li>{{.}}</li>{{end}}</ul>{{end}}{{end}}{{end}}
+{{if not .Anwahl.Laeuft}}<div class="karte">
+<h2>Etherpad wieder wählen</h2>
+<p>Etherpad bietet öffentliche Pads unter <code>pad.{{.Domain}}</code>. Es braucht etwa 300 MiB Arbeitsspeicher und einen eigenen Speicherbereich; der Padbestand beginnt leer.</p>
+<p>Vorher beim Domainanbieter für <code>pad.{{.Domain}}</code> dieselben Einträge (A, bei IPv6 auch AAAA) setzen wie für <code>cloud.{{.Domain}}</code>. Die Einrichtung prüft zuerst alles und ändert nichts, wenn etwas fehlt; dann steht hier, was zu tun ist. Firewall und SSH bleiben unverändert.</p>
+<form method="post" action="/etherpad/waehlen"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+<label><input type="checkbox" name="dns" value="ja" required> Der DNS-Eintrag für pad.{{.Domain}} ist gesetzt.</label>
+<button type="submit">Etherpad wählen</button>
+</form>
+</div>{{end}}
 {{else}}
 <div class="karte">
 <p>Öffentliche Pads unter <a href="{{.Adresse}}">{{.Adresse}}</a>.</p>
@@ -37,7 +48,7 @@
 
 {{if not .NichtErreichbar}}<div class="karte">
 <h2>Etherpad abwählen</h2>
-<p>Abwählen spart Arbeitsspeicher. Dabei werden <strong>alle {{.Pads}} Pads</strong> samt Revisionen, Autorenbezügen und Zählern endgültig aus dem laufenden Bestand gelöscht; danach wird Etherpad gestoppt und <code>pad.</code> nicht mehr ausgeliefert. Erstelle vorher eine Sicherung, wenn du die Pads behalten willst. Wieder wählen geht als root auf dem Server mit <code>sudo familienwoelkchen install --mit-etherpad</code>; es beginnt mit leerem Bestand.</p>
+<p>Abwählen spart Arbeitsspeicher. Dabei werden <strong>alle {{.Pads}} Pads</strong> samt Revisionen, Autorenbezügen und Zählern endgültig aus dem laufenden Bestand gelöscht; danach wird Etherpad gestoppt und <code>pad.</code> nicht mehr ausgeliefert. Erstelle vorher eine Sicherung, wenn du die Pads behalten willst. Wieder wählen geht später hier im Adminbereich; es beginnt mit leerem Bestand.</p>
 <form method="post" action="/etherpad/abwaehlen"><input type="hidden" name="csrf" value="{{$.CSRF}}">
 <label><input type="checkbox" name="verstanden" value="ja" required> Ich habe verstanden, dass alle Pads gelöscht werden.</label>
 <button class="gefahr" type="submit">Etherpad abwählen</button>

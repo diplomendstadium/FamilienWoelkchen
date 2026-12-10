@@ -118,6 +118,7 @@ func ncStatus(ctx context.Context) (map[string]any, error) {
 	if frei, gesamt, err := nextcloud.VolumeFrei(); err == nil {
 		out["frei"], out["gesamt"] = frei, gesamt
 	}
+	vergroesserungStatus(ctx, out)
 	var p NextcloudPruefung
 	if v := setting(ctx, SchluesselPruefung); v != "" && json.Unmarshal([]byte(v), &p) == nil {
 		out["pruefung"] = p

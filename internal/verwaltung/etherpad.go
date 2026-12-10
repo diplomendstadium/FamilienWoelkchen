@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
 )
 
 type epTop struct {
@@ -40,6 +41,9 @@ type etherpadDaten struct {
 	SucheFehler                                string
 	Treffer                                    *epTreffer
 	NichtGefunden                              bool
+	// Anwahl ist der letzte Auftrag „Etherpad wieder wählen“; Domain für den Hinweis.
+	Anwahl auftragAnzeige
+	Domain string
 }
 
 func monatText(m string) string {
@@ -63,7 +67,7 @@ func (s *Server) padLink(name string) string {
 }
 
 func (s *Server) etherpadDaten(ctx context.Context) etherpadDaten {
-	d := etherpadDaten{Adresse: "https://pad." + s.cfg.Domain + "/"}
+	d := etherpadDaten{Adresse: "https://pad." + s.cfg.Domain + "/", Domain: s.cfg.Domain}
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 	r, err := s.cfg.Broker(ctx, "etherpad.status", nil)
@@ -80,6 +84,7 @@ func (s *Server) etherpadDaten(ctx context.Context) etherpadDaten {
 		Stufe       int                  `json:"stufe"`
 		Fehler      string               `json:"fehler"`
 		Uebersicht  *etherpad.Uebersicht `json:"uebersicht"`
+		Anwahl      *job.Job             `json:"anwahl"`
 	}
 	if json.Unmarshal(b, &roh) != nil {
 		d.BrokerFehler = true
@@ -87,6 +92,7 @@ func (s *Server) etherpadDaten(ctx context.Context) etherpadDaten {
 	}
 	d.Installiert = roh.Installiert
 	if !roh.Installiert {
+		d.Anwahl = anwahlAnzeige(roh.Anwahl, s.cfg.Domain)
 		return d
 	}
 	mib := func(x uint64) string { return fmt.Sprintf("%d MiB", x>>20) }
@@ -140,7 +146,11 @@ func (s *Server) etherpadSeite(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	s.render(w, http.StatusOK, "etherpad", "Etherpad", ss, "", d)
+	refresh := 0
+	if d.Anwahl.Laeuft {
+		refresh = 5
+	}
+	s.renderRefresh(w, http.StatusOK, "etherpad", "Etherpad", ss, "", d, refresh)
 }
 
 func (s *Server) padSuchen(ctx context.Context, name string) (*epTreffer, bool) {

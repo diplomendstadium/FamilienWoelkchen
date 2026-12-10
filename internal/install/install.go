@@ -97,6 +97,11 @@ type Options struct {
 	// Schritt „Firewall und SSH“ verlangt dann wie bei der Installation die
 	// Bestätigung aus einer zweiten SSH-Verbindung (B-S8-6).
 	NetzBestaetigen bool
+	// OhneNetzaenderung bricht vor jeder Änderung mit ExitUpdateNetz ab, wenn
+	// der Aufruf Firewall oder SSH ändern würde. Der Jobausführer setzt es für
+	// Änderungen aus dem Adminbereich (etwa Etherpad wieder wählen), weil dort
+	// niemand eine zweite SSH-Verbindung öffnen kann (SPEC.md 3.3.1, 9.4).
+	OhneNetzaenderung bool
 	// NextcloudGB ist die Größe des Nextcloud-Volumes in GB; 0 = interaktiv
 	// fragen (ohne Terminal: Empfehlung).
 	NextcloudGB int
@@ -161,8 +166,9 @@ func Run(ctx context.Context, opt Options) int {
 		fmt.Fprintln(in.out, "--aktualisieren setzt eine vollständige Installation und --release-dir voraus.")
 		return ExitUsage
 	}
-	if opt.Update {
-		// Updates laufen im Jobausführer (MemoryHigh=192M, kein Swap). Ohne
+	if opt.Update || opt.OhneNetzaenderung {
+		// Updates und Aufträge aus dem Adminbereich laufen im Jobausführer
+		// (MemoryHigh=192M, kein Swap). Ohne
 		// eigene Grenze räumt Go erst beim doppelten Heap auf; über MemoryHigh
 		// drosselt der Kernel den Prozess dann bis zum Stillstand.
 		debug.SetMemoryLimit(UpdateSpeichergrenze)
@@ -220,11 +226,16 @@ Es wurde nichts verändert.`)
 	if code := in.waehleNextcloud(); code != 0 {
 		return code
 	}
-	if opt.Update {
+	if opt.Update || opt.OhneNetzaenderung {
 		// Vor jeder Änderung: Ein Update, das Firewall oder SSH ändert, braucht
 		// die Bestätigung aus einer zweiten SSH-Sitzung und läuft daher nicht
-		// unbeaufsichtigt (SPEC.md 9.4, 18.4).
+		// unbeaufsichtigt (SPEC.md 9.4, 18.4); ebenso Änderungen aus dem
+		// Adminbereich.
 		if aendert, err := in.netzAenderung(ctx); err != nil || aendert && !opt.NetzBestaetigen {
+			if !opt.Update {
+				fmt.Fprintln(in.out, "Diese Änderung würde Firewall oder SSH ändern und läuft deshalb nicht aus dem Adminbereich. Im Terminal „sudo familienwoelkchen install“ ausführen.")
+				return ExitUpdateNetz
+			}
 			fmt.Fprintln(in.out, "Dieses Update ändert Firewall oder SSH und wird deshalb nicht automatisch installiert.")
 			fmt.Fprintln(in.out, "Im Terminal „sudo familienwoelkchen update --netz-bestaetigen“ ausführen und die Änderung aus einer zweiten SSH-Verbindung bestätigen.")
 			return ExitUpdateNetz

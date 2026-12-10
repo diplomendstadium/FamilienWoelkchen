@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/platte"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
 )
@@ -377,5 +379,58 @@ func TestErscheinungsbildOps(t *testing.T) {
 	// Zweite Wahl vor dem Ende: derselbe Auftrag übernimmt sie.
 	if r := call(t, "fw-admin", "erscheinungsbild.setzen", map[string]string{"bild": "hell"}); !r.OK {
 		t.Fatal(r)
+	}
+}
+
+// T54: Vergrößern des Nextcloud-Volumes aus dem Adminbereich – nur fw-admin
+// und root, nur ganze GB im erlaubten Rahmen, ein Auftrag zur Zeit.
+func TestNextcloudVergroessernOp(t *testing.T) {
+	betriebUmgebung(t)
+	altI, altV := ncInstalliert, Vergroesserbar
+	t.Cleanup(func() { ncInstalliert, Vergroesserbar = altI, altV })
+	ncInstalliert = func() bool { return true }
+	grund := ""
+	Vergroesserbar = func() (nextcloud.Vergroesserung, error) {
+		w, err := nextcloud.Waehlbar(60*nextcloud.GB, 25*nextcloud.GB, nextcloud.GB)
+		return nextcloud.Vergroesserung{Groesse: 20 * nextcloud.GB, Wahl: w, Grund: grund}, err
+	}
+	for _, c := range []struct {
+		caller string
+		args   any
+		code   string
+	}{
+		{"fw-mail", map[string]int{"gb": 5}, CodeForbidden},
+		{"fw-monitor", map[string]int{"gb": 5}, CodeForbidden},
+		{"fw-admin", map[string]int{"gb": 0}, CodeBadRequest},
+		{"fw-admin", map[string]int{"gb": 36}, CodeBadRequest},
+		{"fw-admin", map[string]any{"gb": "5"}, CodeBadRequest},
+		{"fw-admin", map[string]any{"gb": 5, "pfad": "/"}, CodeBadRequest},
+	} {
+		if r := call(t, c.caller, "nextcloud.vergroessern", c.args); r.OK || r.Code != c.code {
+			t.Errorf("%s %v: %+v", c.caller, c.args, r)
+		}
+	}
+	r := call(t, "fw-admin", "nextcloud.vergroessern", map[string]int{"gb": 5})
+	if !r.OK {
+		t.Fatal(r)
+	}
+	gemerkt := setting(context.Background(), SchluesselVergroessern)
+	if um, _ := strconv.ParseUint(gemerkt, 10, 64); um > 5*nextcloud.GB || um+(1<<20) <= 5*nextcloud.GB {
+		t.Errorf("gemerkte Größe %q", gemerkt)
+	}
+	js, _ := jobs()
+	if j, err := js.Letzter(context.Background(), "nextcloud-vergroessern"); err != nil || j.Zustand != "queued" || j.Herkunft != "admin" {
+		t.Fatalf("Auftrag: %+v %v", j, err)
+	}
+	// Zweiter Auftrag, solange der erste wartet: abgelehnt, Wahl unverändert.
+	if r := call(t, "fw-admin", "nextcloud.vergroessern", map[string]int{"gb": 2}); r.OK {
+		t.Error("zweiter Auftrag angenommen")
+	}
+	if v := setting(context.Background(), SchluesselVergroessern); v != gemerkt {
+		t.Errorf("abgelehnter Auftrag änderte die Wahl: %q", v)
+	}
+	grund = "kein Platz"
+	if r := call(t, "fw-admin", "nextcloud.vergroessern", map[string]int{"gb": 1}); r.OK {
+		t.Error("ohne Platz angenommen")
 	}
 }

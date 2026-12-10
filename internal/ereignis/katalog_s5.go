@@ -45,6 +45,12 @@ var katalogS5 = map[string]Def{
 		Erklaerung: "Etherpad wurde im Adminbereich abgewählt. Alle Pads wurden aus dem laufenden Bestand gelöscht und der Dienst gestoppt.",
 		Abhilfe:    "Nichts zu tun, wenn du das selbst warst. Reaktivieren beginnt mit leerem Padbestand.",
 	},
+	"ETHERPAD_GEWAEHLT": {
+		Schwere: Hinweis, Komponenten: []string{"etherpad"},
+		Titel:      "Etherpad wieder gewählt",
+		Erklaerung: "Etherpad wurde im Adminbereich wieder gewählt und ist unter pad. erreichbar. Der Padbestand beginnt leer.",
+		Abhilfe:    "Nichts zu tun, wenn du das selbst warst.",
+	},
 }
 
 func init() {

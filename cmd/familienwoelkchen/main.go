@@ -146,6 +146,7 @@ func installCmd(args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&o.FingerprintOK, "fingerprint-bestaetigt", "", "Fingerprint des Vertrauensankers nach eigenem Abgleich (nur mit --nicht-interaktiv)")
 	fs.BoolVar(&o.Update, "aktualisieren", false, "höhere geprüfte Freigabe aus --release-dir übernehmen (Updateweg; dieselben Prüfungen)")
 	fs.BoolVar(&o.NetzBestaetigen, "netz-bestaetigen", false, "mit --aktualisieren: Firewall-/SSH-Änderung zulassen und aus einer zweiten SSH-Sitzung bestätigen")
+	fs.BoolVar(&o.OhneNetzaenderung, "ohne-netzaenderung", false, "vor jeder Änderung abbrechen, falls Firewall oder SSH geändert würden (Aufträge aus dem Adminbereich)")
 	fs.IntVar(&o.NextcloudGB, "nextcloud-gb", 0, "Größe des Nextcloud-Volumes in GB (ohne Angabe: Rückfrage mit Empfehlung)")
 	fs.IntVar(&o.ZugangsdatenFD, "zugangsdaten-fd", 0, "Dateideskriptor für die einmalige Ausgabe der Initialpasswörter ohne Terminal (etwa 3 mit 3>datei)")
 	var laborFile string

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/ereignis"
 )
 
 func store(t *testing.T) *Store {
@@ -211,6 +212,16 @@ func TestDiensteUnterbrochen(t *testing.T) {
 	for _, art := range []string{"wartung", "update-sofort", "update-netz", "etherpad-abwahl"} {
 		if !Arten[art].DiensteUnterbrochen {
 			t.Errorf("%s hält Dienste an, ist aber nicht gekennzeichnet", art)
+		}
+	}
+}
+
+// Jede Jobart braucht einen Namen für JOB_FEHLGESCHLAGEN, sonst fehlt der
+// Auftrag in der Meldung.
+func TestJobArtenImKatalog(t *testing.T) {
+	for k := range Arten {
+		if _, ok := ereignis.JobArten[k]; !ok {
+			t.Errorf("ereignis.JobArten kennt %q nicht", k)
 		}
 	}
 }

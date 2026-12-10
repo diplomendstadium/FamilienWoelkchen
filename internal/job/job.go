@@ -105,6 +105,10 @@ var Arten = map[string]Art{
 		Schritte: []string{"Größe prüfen und Platz reservieren", "Komponenten sichern", "Verschlüsseln und bereitstellen"}},
 	"sicherung-voll": {Name: "Vollbackup", Komponente: "system", Exklusiv: true, EigenerDienst: true,
 		Schritte: []string{"Auf den Browser warten", "Schreibzugriffe sperren und Stand sichern", "Größe bestimmen", "Verschlüsselt übertragen"}},
+	"etherpad-anwahl": {Name: "Etherpad wieder wählen", Komponente: "etherpad", Exklusiv: true, DiensteUnterbrochen: true,
+		Schritte: []string{"Vorprüfung und Einrichtung", "Ergebnis prüfen"}},
+	"nextcloud-vergroessern": {Name: "Nextcloud-Speicher vergrößern", Komponente: "nextcloud", Exklusiv: true,
+		Schritte: []string{"Platz prüfen", "Speicher vergrößern"}},
 	"erscheinungsbild": {Name: "Erscheinungsbild umstellen", Komponente: "system",
 		Schritte: []string{"Stylesheet der Seiten schreiben", "Erscheinungsbild von Nextcloud setzen"}},
 	"etherpad-abwahl": {Name: "Etherpad abwählen", Komponente: "etherpad", Exklusiv: true, DiensteUnterbrochen: true,
@@ -186,6 +190,14 @@ func scan(r interface{ Scan(...any) error }) (Job, error) {
 // Art (oder bei exklusiven Arten ein beliebiger exklusiver Job), wird dessen
 // ID mit ErrBelegt geliefert.
 func (s *Store) Anlegen(ctx context.Context, art, herkunft string) (int64, error) {
+	return s.AnlegenMit(ctx, art, herkunft, "", "")
+}
+
+// AnlegenMit legt einen Job an und schreibt in derselben Transaktion eine
+// Einstellung (leerer Schlüssel: keine). So gilt eine Eingabe des Auftrags
+// genau dann, wenn er angelegt wurde; ein abgelehnter zweiter Auftrag ändert
+// sie nicht.
+func (s *Store) AnlegenMit(ctx context.Context, art, herkunft, schluessel, wert string) (int64, error) {
 	a, ok := Arten[art]
 	if !ok {
 		return 0, ErrUnbekannt
@@ -225,6 +237,12 @@ func (s *Store) Anlegen(ctx context.Context, art, herkunft string) (int64, error
 		return 0, err
 	}
 	id, _ := res.LastInsertId()
+	if schluessel != "" {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO setting (key, value, updated_at) VALUES (?, ?, ?)
+			ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, schluessel, wert, s.now()); err != nil {
+			return 0, err
+		}
+	}
 	// Höchstens 200 beendete Jobs aufbewahren, höchstens 90 Tage.
 	if _, err := tx.ExecContext(ctx, `DELETE FROM job WHERE state IN ('succeeded','failed','cancelled','rolled_back') AND
 		(finished_at < ? OR id NOT IN (SELECT id FROM job ORDER BY id DESC LIMIT 200))`, s.now()-90*86400); err != nil {

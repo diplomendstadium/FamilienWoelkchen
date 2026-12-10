@@ -11,6 +11,9 @@ import (
 	"fmt"
 	"net/http"
 	"time"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 )
 
 type ncRegel struct {
@@ -26,6 +29,11 @@ type nextcloudDaten struct {
 	PruefZeit                 string
 	PruefFehler               bool
 	Regeln                    []ncRegel
+	// Vergrößern (SPEC.md 10.3): jetzige Größe, Spielraum und letzter Auftrag.
+	VMoeglich                      bool
+	VGroesse, VFrei, VRest, VGrund string
+	VMaxGB, VEmpfohlenGB           int
+	VAuftrag                       auftragAnzeige
 }
 
 func (s *Server) nextcloudDaten(ctx context.Context) nextcloudDaten {
@@ -52,7 +60,16 @@ func (s *Server) nextcloudDaten(ctx context.Context) nextcloudDaten {
 			Zeit   int64  `json:"zeit"`
 			Fehler string `json:"fehler"`
 		} `json:"pruefung"`
-		Regeln []struct {
+		Vergroesserung *struct {
+			Groesse     uint64 `json:"groesse"`
+			Frei        uint64 `json:"frei"`
+			RestMin     uint64 `json:"rest_min"`
+			MaxGB       int    `json:"max_gb"`
+			EmpfohlenGB int    `json:"empfohlen_gb"`
+			Grund       string `json:"grund"`
+		} `json:"vergroesserung"`
+		VAuftrag *job.Job `json:"vergroesserung_auftrag"`
+		Regeln   []struct {
 			Regel    string `json:"regel"`
 			OK       bool   `json:"ok"`
 			Geprueft bool   `json:"geprueft"`
@@ -83,6 +100,15 @@ func (s *Server) nextcloudDaten(ctx context.Context) nextcloudDaten {
 	default:
 		d.SperreKlasse, d.SperreText = "gut", "Normalbetrieb."
 	}
+	if v := roh.Vergroesserung; v != nil {
+		d.VGroesse, d.VFrei, d.VRest, d.VGrund = nextcloud.GBText(v.Groesse), nextcloud.GBText(v.Frei), nextcloud.GBText(v.RestMin), v.Grund
+		d.VMaxGB, d.VEmpfohlenGB = v.MaxGB, v.EmpfohlenGB
+		d.VMoeglich = v.Grund == "" && v.MaxGB >= 1
+	}
+	d.VAuftrag = vergroesserungAnzeige(roh.VAuftrag)
+	if d.VAuftrag.Laeuft {
+		d.VMoeglich = false
+	}
 	if roh.Pruefung != nil {
 		d.PruefZeit, d.PruefFehler = datum(roh.Pruefung.Zeit), roh.Pruefung.Fehler != ""
 	}
@@ -108,5 +134,9 @@ func (s *Server) nextcloudSeite(w http.ResponseWriter, r *http.Request) {
 	}
 	d := s.nextcloudDaten(r.Context())
 	d.Adresse = "https://cloud." + s.cfg.Domain + "/"
-	s.render(w, http.StatusOK, "nextcloud", "Nextcloud", ss, "", d)
+	refresh := 0
+	if d.VAuftrag.Laeuft {
+		refresh = 5
+	}
+	s.renderRefresh(w, http.StatusOK, "nextcloud", "Nextcloud", ss, "", d, refresh)
 }

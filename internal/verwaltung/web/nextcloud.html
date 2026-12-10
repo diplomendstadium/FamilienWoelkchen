@@ -8,6 +8,21 @@
 <p><span class="zustand {{.VolumeKlasse}}">Speicher: {{.VolumeText}}</span></p>
 </div>
 
+<h2 id="speicher">Speicher vergrößern</h2>
+{{with .VAuftrag}}{{if .Text}}<p><span class="zustand {{.Klasse}}">{{.Text}}</span></p>{{end}}{{end}}
+{{if .VMoeglich}}<div class="karte">
+<p>Nextcloud hat einen fest reservierten Bereich von <strong>{{.VGroesse}}</strong>. Auf der Festplatte sind {{.VFrei}} frei; davon bleiben mindestens {{.VRest}} für Mail, Sicherungen, Updates und die übrigen Bereiche. Möglich sind 1 bis {{.VMaxGB}} GB zusätzlich, empfohlen {{.VEmpfohlenGB}} GB.</p>
+<p>Nextcloud bleibt beim Vergrößern nutzbar. <strong>Verkleinern ist später nicht möglich.</strong> Wer mehr braucht, vergrößert zuerst die Festplatte beim Serveranbieter und danach hier.</p>
+<form method="post" action="/nextcloud/vergroessern"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+<label for="gb">Um wie viele GB vergrößern?</label>
+<input type="number" id="gb" name="gb" min="1" max="{{.VMaxGB}}" step="1" value="{{.VEmpfohlenGB}}" required>
+<label><input type="checkbox" name="verstanden" value="ja" required> Ich habe verstanden, dass sich der Speicher nicht wieder verkleinern lässt.</label>
+<button type="submit">Speicher vergrößern</button>
+</form>
+</div>
+{{else if .VGrund}}<p class="leise">Jetzt {{.VGroesse}}. {{.VGrund}}</p>
+{{else if not .VAuftrag.Laeuft}}<p class="leise">Die Größe ist gerade nicht abrufbar.</p>{{end}}
+
 <h2>Schutzregeln</h2>
 <p class="leise">Diese Regeln setzt FamilienWölkchen fest; sie lassen sich in Nextcloud nicht abschwächen. Der tägliche Selbsttest prüft sie{{if .PruefZeit}}, zuletzt am {{.PruefZeit}}{{end}}.{{if .PruefFehler}} Die letzte Prüfung konnte Nextcloud nicht lesen.{{end}}</p>
 <table><thead><tr><th scope="col">Regel</th><th scope="col">Zustand</th></tr></thead>
@@ -23,7 +38,7 @@
 <li><strong>Kein Papierkorb, keine Versionen:</strong> Gelöschte Dateien sind sofort weg. Regelmäßige Sicherungen sind deshalb wichtig.</li>
 <li><strong>Keine Push-Benachrichtigungen</strong> auf Mobilgeräten: Der dafür nötige fremde Push-Dienst ist abgeschaltet, ebenso alle übrigen Außenkontakte von Nextcloud.</li>
 <li><strong>Keine zusätzliche Verschlüsselung</strong> der gespeicherten Dateien: Die Schlüssel lägen auf demselben Server und schützten nicht gegen Root oder den Anbieter. Übertragungen sind verschlüsselt, Sicherungen ebenfalls.</li>
-<li><strong>Speicher voll:</strong> Nextcloud hat einen festen Bereich. Ist er voll, lehnt Nextcloud neue Dateien ab; vorhandene bleiben lesbar. Nach dem Vergrößern der Festplatte beim Anbieter: <code>sudo familienwoelkchen nextcloud volume-vergroessern</code>.</li>
+<li><strong>Speicher voll:</strong> Nextcloud hat einen festen Bereich. Ist er voll, lehnt Nextcloud neue Dateien ab; vorhandene bleiben lesbar. Nach dem Vergrößern der Festplatte beim Anbieter oben unter „Speicher vergrößern“ mehr Platz zuweisen.</li>
 </ul>
 </div>
 {{end}}{{end}}{{end}}
