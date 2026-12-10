@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
 )
 
@@ -34,5 +35,34 @@ func TestVorpruefungsBefunde(t *testing.T) {
 	}
 	if n := len(vorpruefungsBefunde(strings.Repeat(b.String(), 30))); n > 40 {
 		t.Errorf("%d Zeilen", n)
+	}
+}
+
+func TestAbbruchBefunde(t *testing.T) {
+	aus := "Schritt 12\n\nDie Einrichtung wurde im Schritt „Etherpad“ beendet.\n  Ursache: Node.js fehlt\n  So behebst du das:\n    1. Den Aufruf wiederholen.\nDie Installation ist als unvollständig markiert. Nach der Korrektur …\n"
+	got := abbruchBefunde(aus)
+	want := []string{"Die Einrichtung wurde im Schritt „Etherpad“ beendet.", "Ursache: Node.js fehlt", "So behebst du das:", "1. Den Aufruf wiederholen."}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("%q", got)
+	}
+}
+
+func TestAnwahlMoeglich(t *testing.T) {
+	st := &install.State{Phase: install.PhaseComplete}
+	if !anwahlMoeglich(st) {
+		t.Fatal("fertige Installation")
+	}
+	st = &install.State{Phase: install.PhaseIncomplete, Steps: map[string]string{"netz": "erledigt", "zugaenge": "erledigt", "pakete": "fehlgeschlagen"}}
+	st.Inputs.Etherpad = true
+	if !anwahlMoeglich(st) {
+		t.Fatal("abgebrochene Wiederwahl: Wiederholung muss gehen")
+	}
+	st.Steps["zugaenge"] = ""
+	if anwahlMoeglich(st) {
+		t.Fatal("Erstinstallation nie fertig geworden")
+	}
+	st = &install.State{Phase: install.PhaseIncomplete, Steps: map[string]string{"netz": "erledigt", "zugaenge": "erledigt"}}
+	if anwahlMoeglich(st) {
+		t.Fatal("Etherpad nicht gewählt")
 	}
 }

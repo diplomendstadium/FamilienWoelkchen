@@ -303,7 +303,9 @@ func init() {
 				}
 				// Während einer Installation oder Wiederholung starten Dienste
 				// planmäßig neu oder existieren noch nicht: keine Ausfallmeldung.
-				if phase() != "fertig" {
+				// Eine abgebrochene Installation schweigt nicht auf Dauer: Nur
+				// solange der Installer seinen Zustand noch schreibt, gilt das.
+				if installationLaeuft() {
 					return map[string]any{"ausgefallen": []string{}, "uebersprungen": "installation"}, nil
 				}
 				st, err := events()

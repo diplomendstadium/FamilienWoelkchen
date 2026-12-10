@@ -92,11 +92,41 @@ func vorpruefungsBefunde(ausgabe string) []string {
 	return l
 }
 
+// anwahlMoeglich: Die Installation ist fertig, oder eine frühere Wiederwahl
+// brach ab (Etherpad gewählt, Netz und Zugänge waren schon eingerichtet); dann
+// wiederholt die Wahl den Installer, der dort fortsetzt.
+func anwahlMoeglich(st *install.State) bool {
+	if st.Phase == install.PhaseComplete {
+		return true
+	}
+	return st.Inputs.Etherpad && st.Steps["netz"] == "erledigt" && st.Steps["zugaenge"] == "erledigt"
+}
+
+// abbruchBefunde liest aus der Ausgabe eines abgebrochenen Installers Schritt,
+// Ursache und Abhilfe (install.failStep); höchstens 20 Zeilen.
+func abbruchBefunde(ausgabe string) []string {
+	var l []string
+	drin := false
+	for _, z := range strings.Split(ausgabe, "\n") {
+		t := strings.TrimSpace(z)
+		switch {
+		case strings.HasPrefix(t, "Die Einrichtung wurde im Schritt"):
+			drin = true
+		case strings.HasPrefix(t, "Die Installation ist als unvollständig markiert"):
+			drin = false
+		}
+		if drin && t != "" && len(l) < 20 {
+			l = append(l, t)
+		}
+	}
+	return l
+}
+
 func etherpadAnwahlAusfuehren(ctx context.Context, l *laufzeit, j job.Job, beat func()) (string, string, string) {
 	schritt := func(i int) { l.js.Fortschritt(ctx, j.ID, i, 0) }
 	schritt(0)
 	st, err := install.LoadState()
-	if err != nil || st == nil || st.Phase != install.PhaseComplete {
+	if err != nil || st == nil || !anwahlMoeglich(st) {
 		return job.Failed, "INSTALLATION_UNVOLLSTAENDIG", ""
 	}
 	if st.Inputs.Etherpad && etherpad.Installiert() {
@@ -114,7 +144,8 @@ func etherpadAnwahlAusfuehren(ctx context.Context, l *laufzeit, j job.Job, beat 
 	case install.ExitUpdateNetz:
 		return job.Failed, "ETHERPAD_NETZAENDERUNG", ""
 	default:
-		return job.Failed, "ETHERPAD_ANWAHL_FEHLER", ""
+		b, _ := json.Marshal(AnwahlErgebnis{Befunde: abbruchBefunde(ausgabe)})
+		return job.Failed, "ETHERPAD_ANWAHL_FEHLER", string(b)
 	}
 	schritt(1)
 	st, err = install.LoadState()

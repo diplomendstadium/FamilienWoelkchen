@@ -99,8 +99,15 @@ func TestBetriebAblauf(t *testing.T) {
 	}
 	// Während einer Installation keine Ausfallmeldungen.
 	os.WriteFile(InstallState, []byte(`{"phase":"unvollstaendig"}`), 0o600)
+	os.Chtimes(InstallState, now.Add(-29*time.Minute), now.Add(-29*time.Minute))
 	if r := call(t, "fw-monitor", "dienste.pruefen", nil); !r.OK || len(r.Daten.(map[string]any)["ausgefallen"].([]string)) != 0 {
 		t.Fatal(r)
+	}
+	// Eine abgebrochene Installation (Zustand länger nicht geschrieben) schweigt
+	// nicht auf Dauer: Ausfälle werden wieder vermerkt.
+	os.Chtimes(InstallState, now.Add(-31*time.Minute), now.Add(-31*time.Minute))
+	if r := call(t, "fw-monitor", "dienste.pruefen", nil); !r.OK || len(r.Daten.(map[string]any)["ausgefallen"].([]string)) == 0 {
+		t.Fatal("abgebrochene Installation:", r)
 	}
 	os.WriteFile(InstallState, []byte(`{"phase":"fertig","eingaben":{"domain":"familie.test"}}`), 0o600)
 	if r := call(t, "fw-monitor", "dienste.pruefen", nil); !r.OK {

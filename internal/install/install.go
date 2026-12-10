@@ -199,7 +199,9 @@ Es wurde nichts verändert.`)
 		Installed: in.st != nil && in.st.Steps["zeit"] == "erledigt", Update: opt.Update,
 		EigeneMail: in.st != nil && in.st.Steps["mail"] == "erledigt",
 	}
-	if in.st != nil && !in.st.Inputs.Etherpad && !in.opt.NoEtherpad {
+	// pad. ist neu, solange Etherpad nicht fertig eingerichtet ist: Auch nach
+	// einer abgebrochenen Wiederwahl gibt es dafür noch kein Zertifikat.
+	if in.st != nil && !in.opt.NoEtherpad && (!in.st.Inputs.Etherpad || in.st.Steps["etherpad"] != "erledigt") {
 		pin.NeueNamen = []string{"pad." + in.opt.Domain}
 	}
 	if in.st != nil && in.st.Version != "" {
@@ -821,8 +823,14 @@ func (in *installer) stepPackages(ctx context.Context) error {
 		return err
 	}
 	before := installedPackages(ctx)
+	// Node.js gehört nur mit Etherpad dazu; wird Etherpad nachträglich gewählt,
+	// fehlt es, obwohl alle Grundpakete schon da sind.
+	pakete := append([]string{}, basePackages...)
+	if in.st.Inputs.Etherpad {
+		pakete = append(pakete, "nodejs")
+	}
 	missing := false
-	for _, p := range basePackages {
+	for _, p := range pakete {
 		missing = missing || !before[p]
 	}
 	if !missing {
@@ -846,10 +854,6 @@ func (in *installer) stepPackages(ctx context.Context) error {
 	in.disp.Activity("Paketlisten aktualisieren")
 	if err := in.run(ctx, "apt-get", "-q", "update"); err != nil {
 		return failStep(ExitStep, "Paketlisten nicht ladbar", "Verbindung zu den Debian-Spiegeln und zu dl.cloudsmith.io (Caddy) und deb.nodesource.com (Node.js) prüfen und erneut aufrufen.")
-	}
-	pakete := append([]string{}, basePackages...)
-	if in.st.Inputs.Etherpad {
-		pakete = append(pakete, "nodejs")
 	}
 	// Postfix ohne eigene Grundkonfiguration installieren (main.cf schreibt stepMail).
 	if _, err := sysx.Output(ctx, sysx.Cmd{Prog: "debconf-set-selections", Stdin: strings.NewReader(mailDebconf), Timeout: time.Minute}); err != nil {

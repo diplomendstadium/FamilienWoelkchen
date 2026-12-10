@@ -40,6 +40,23 @@ func uptimeLesen(s string) (time.Duration, error) {
 	return time.Duration(sek * float64(time.Second)), nil
 }
 
+// Installationsfrist: Der Installer schreibt seinen Zustand nach jedem
+// Schritt; ist er länger nicht mehr geschrieben worden, läuft keiner mehr.
+const Installationsfrist = 30 * time.Minute
+
+// installationLaeuft meldet eine laufende Installation oder Wiederholung:
+// Phase nicht fertig und Zustand innerhalb der Installationsfrist geschrieben.
+func installationLaeuft() bool {
+	if phase() == "fertig" {
+		return false
+	}
+	fi, err := os.Stat(InstallState)
+	if err != nil {
+		return true // noch kein Zustand: Erstinstallation am Anfang
+	}
+	return Now().Sub(fi.ModTime()) < Installationsfrist
+}
+
 // ruhegrund nennt, warum ein Ausfall gerade nicht vermerkt wird, sonst "".
 func ruhegrund(ctx context.Context) string {
 	if l, err := Laufzeit(); err == nil && l < Startfrist {

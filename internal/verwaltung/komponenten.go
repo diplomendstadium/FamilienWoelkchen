@@ -44,7 +44,13 @@ func anwahlAnzeige(j *job.Job, domain string) auftragAnzeige {
 	case j.Fehlercode == "ETHERPAD_NETZAENDERUNG":
 		a.Klasse, a.Text = "schlecht", "Die Einrichtung würde Firewall oder SSH ändern und lief deshalb nicht. Abhilfe: im Terminal sudo familienwoelkchen install --mit-etherpad ausführen."
 	default:
-		a.Klasse, a.Text = "schlecht", "Die Einrichtung ist fehlgeschlagen (Code "+j.Fehlercode+"). Abhilfe: im Terminal sudo familienwoelkchen install --mit-etherpad ausführen; es zeigt die Ursache."
+		a.Klasse, a.Text = "schlecht", "Die Einrichtung ist fehlgeschlagen (Code "+j.Fehlercode+"). Nach der Abhilfe kannst du Etherpad hier erneut wählen; im Terminal zeigt sudo familienwoelkchen install --mit-etherpad alle Einzelheiten."
+		var e struct {
+			Befunde []string `json:"befunde"`
+		}
+		if jsonLesen(j.Ergebnis, &e) {
+			a.Befunde = e.Befunde
+		}
 	}
 	return a
 }
