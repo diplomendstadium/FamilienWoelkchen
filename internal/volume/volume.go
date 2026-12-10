@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -147,8 +148,68 @@ func (v Volume) Vergroessern(ctx context.Context, um uint64) error {
 	if _, err := sysx.Output(ctx, sysx.Cmd{Prog: "losetup", Args: []string{"--set-capacity", dev}, Timeout: time.Minute}); err != nil {
 		return err
 	}
-	_, err = sysx.Output(ctx, sysx.Cmd{Prog: "resize2fs", Args: []string{dev}, Timeout: 30 * time.Minute})
-	return err
+	if _, err := sysx.Output(ctx, sysx.Cmd{Prog: "resize2fs", Args: []string{dev}, Timeout: 30 * time.Minute}); err != nil {
+		return err
+	}
+	return v.nachVergroesserung(ctx, dev, neu)
+}
+
+// NullungsFrist begrenzt das Warten auf die Nullung neuer Inode-Tabellen.
+var NullungsFrist = 15 * time.Minute
+
+// nachVergroesserung wartet, bis der Kernel (ext4lazyinit) die Inode-Tabellen
+// der neuen Blockgruppen genullt hat, und belegt danach nach. Das Loop-Gerät
+// setzt diese Nullung als Punch-Hole in der Volumedatei um; ohne Nachbelegen
+// fehlten Teile der Reservierung, und die stündliche Prüfung meldete danach
+// fälschlich „nicht mehr vollständig belegt“ (Befund auf echtem Server v1.5:
+// 14,6 MB nach 1 GB Vergrößerung).
+func (v Volume) nachVergroesserung(ctx context.Context, dev string, groesse uint64) error {
+	ende := time.Now().Add(NullungsFrist)
+	for {
+		out, err := sysx.Output(ctx, sysx.Cmd{Prog: "dumpe2fs", Args: []string{dev}, Timeout: time.Minute, MaxOutput: 16 << 20})
+		if err != nil {
+			return err
+		}
+		gruppen, offen := itabellenOffen(string(out))
+		if gruppen == 0 {
+			return errors.New("dumpe2fs nennt keine Blockgruppen")
+		}
+		if offen == 0 {
+			break
+		}
+		if time.Now().After(ende) {
+			// Ohne fertige Nullung trotzdem nachbelegen; was danach noch frei
+			// wird, belegt die stündliche Prüfung nach.
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(2 * time.Second):
+		}
+	}
+	if _, err := sysx.Output(ctx, sysx.Cmd{Prog: "fallocate", Args: []string{"--keep-size", "-l", fmt.Sprint(groesse), v.Image}, Timeout: 10 * time.Minute}); err != nil {
+		return fmt.Errorf("Volume nach dem Vergrößern nicht nachbelegbar: %w", err)
+	}
+	if b, err := LeseBelegung(v.Image); err != nil || !b.Vollstaendig() {
+		return errors.New("Volume nach dem Vergrößern nicht vollständig belegt")
+	}
+	return nil
+}
+
+// itabellenOffen zählt in der Ausgabe von dumpe2fs die Blockgruppen und die,
+// deren Inode-Tabelle noch nicht genullt ist (ohne Kennzeichen ITABLE_ZEROED).
+func itabellenOffen(dump string) (gruppen, offen int) {
+	for _, z := range strings.Split(dump, "\n") {
+		if !strings.HasPrefix(z, "Group ") || !strings.Contains(z, "(Blocks ") {
+			continue
+		}
+		gruppen++
+		if !strings.Contains(z, "ITABLE_ZEROED") {
+			offen++
+		}
+	}
+	return gruppen, offen
 }
 
 func (v Volume) loopGeraet(ctx context.Context) (string, error) {

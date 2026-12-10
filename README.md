@@ -1,6 +1,6 @@
 # FamilienWölkchen ☁️
 
-Stand: 9. Dezember 2026, Version v1.4. Lizenz: eigener Code [MIT](LICENSE); das
+Stand: 10. Dezember 2026, Version v1.5. Lizenz: eigener Code [MIT](LICENSE); das
 ausgelieferte Programm steht als Ganzes unter GPL-3.0, weil es den Listenparser AdGuard
 urlfilter (GPL-3.0) enthält (Einzelheiten in [DEPENDENCIES.md](DEPENDENCIES.md)).
 
@@ -53,7 +53,11 @@ FamilienWölkchen bietet:
   verschwinden die Adressen samt allen Mails von selbst. Thunderbird richtet die
   Postfächer allein aus Adresse und Passwort ein.
 - **Drei Verwaltungsseiten** für Betrieb, E-Mail und VPN, die zeigen, ob alles
-  läuft, und Sicherungen erstellen. Bei Problemen schickt der Server eine Mail.
+  läuft, und Sicherungen erstellen. Nach der Installation erledigst du dort alles
+  per Mausklick, auch Etherpad wieder einschalten, mehr Speicher für Nextcloud und
+  das Aussehen: bunte „Neon-Werkstatt“, „Schlicht hell“ oder „Schlicht dunkel“. Bei
+  Problemen schickt der Server eine Mail; während Updates und Wartung, wenn Dienste
+  planmäßig kurz stehen, bleibt sie aus.
   Updates spielt der Server jede Nacht selbst ein; neue FamilienWölkchen-Versionen
   erst nach einer kurzen Wartezeit von standardmäßig drei Tagen. Eine tägliche
   Integritätsprüfung sucht nach Anzeichen eines Einbruchs und meldet sie. Die
@@ -93,13 +97,19 @@ Werbung, Tauschbörsen oder Spam ist ebenfalls nicht möglich.
 <img src="docs/bilder/admin-uebersicht.png" width="49%" alt="Übersicht des Adminbereichs mit CPU-, RAM- und Festplattenanzeige">
 </p>
 
-Alle Bilder stammen aus der Laborinstallation der Abnahme (Domain `familie.test`).
-
 ## Teil 2: Für Betreiber – Installation und Nutzung
 
-Diese Anleitung gilt für v1.4. Du brauchst:
+> ⚠️ **Nur Server mit x86-Prozessor (Intel oder AMD, „amd64“/„x86_64“).** Server mit
+> ARM-Prozessor (bei Hetzner etwa die CAX-Reihe, „Ampere“, „arm64“/„aarch64“)
+> funktionieren **nicht**: Das Startskript bricht gleich zu Beginn ab. Achte
+> beim Mieten auf den Prozessortyp; ein bestehender ARM-Server lässt sich beim Anbieter
+> meist nicht auf x86 umstellen, sondern muss neu angelegt werden. Ob dein Server
+> passt, zeigt `uname -m`: Es muss `x86_64` erscheinen.
 
-- einen frisch installierten Server mit Debian 13 (amd64), der nur für
+Diese Anleitung gilt für v1.5. Du brauchst:
+
+- einen frisch installierten Server mit Debian 13 für x86-Prozessoren (amd64, kein
+  ARM), der nur für
   FamilienWölkchen genutzt wird, als vollwertige virtuelle Maschine mit etwa
   zwei CPU-Kernen, 4 GB Arbeitsspeicher und 40 GB Speicherplatz (mindestens etwa
   25 GB; dann bleibt für Nextcloud nur wenig Platz) sowie öffentlicher IPv4; mit 2 GB
@@ -107,7 +117,8 @@ Diese Anleitung gilt für v1.4. Du brauchst:
 - eine eigene Domain; die Namen `DEINE-DOMAIN`, `www`, `cloud`, `pad`, `mail`, `vpn`
   und `admin` (jeweils `.DEINE-DOMAIN`) zeigen mit einem A-Eintrag auf die IPv4 des
   Servers, bei IPv6 zusätzlich mit AAAA-Einträgen, dazu `v6check.DEINE-DOMAIN` nur mit
-  AAAA; ohne Etherpad entfällt `pad`;
+  AAAA; ohne Etherpad entfällt `pad` (alle Einträge zum Abschreiben stehen unten unter
+  „DNS-Einträge zum Abschreiben“);
 - Port 25 für E-Mail, eingehend und ausgehend (bei manchen Anbietern muss er erst
   freigeschaltet werden); fehlt er, läuft die Installation trotzdem, Mailempfang
   und -versand bleiben aber ausgeschaltet, bis er funktioniert; außerdem sind die
@@ -128,11 +139,11 @@ mkdir -p /root/familienwoelkchen && cd /root/familienwoelkchen
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.4/familienwoelkchen-install.sh
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.5/familienwoelkchen-install.sh
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.4/familienwoelkchen-install.sh.sig
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.5/familienwoelkchen-install.sh.sig
 ```
 
 Der öffentliche Schlüssel des Herausgebers lautet:
@@ -213,6 +224,111 @@ einen Eintrag geändert, sieht „DNS jetzt prüfen“ den neuen Stand sofort, s
 DNS-Anbieter ihn ausliefert; der Server vergisst dafür vorher seine zwischengespeicherte
 Antwort.
 
+### DNS-Einträge zum Abschreiben
+
+Keine Sorge, du musst dafür nichts über DNS wissen: Schreib die Werte einfach ab. Die
+Tabellen sind wie die DNS-Verwaltung bei Netcup aufgebaut (Host, Typ, Ziel); andere
+Anbieter heißen die Spalten ähnlich, etwa „Name“, „Art“ und „Wert“. Als Host trägst du
+nur den vorderen Teil ein, `@` steht für die Domain selbst. Stimmt etwas nicht,
+sagen dir die Vorprüfung des Installers und später die Domainprüfung in der
+Mailverwaltung (`mail.DEINE-DOMAIN`, Seite der Domain, „DNS jetzt prüfen“) genau,
+welcher Eintrag fehlt oder falsch ist und was dort stehen muss. Die Mailverwaltung
+zeigt die Werte für jede Domain fertig zum Kopieren an, auch die langen.
+
+**Erst eintragen, dann ausprobieren.** Wurde ein Name wie `mail.DEINE-DOMAIN`
+schon einmal abgefragt, bevor sein Eintrag existierte (etwa von einem Browser oder
+Mailprogramm), merken sich Router und Internetanbieter die Antwort „gibt es nicht“;
+bei Netcup bis zu einen Tag. Dann findet zum Beispiel Thunderbird die Einstellungen,
+kann sich aber „nicht mit dem Server verbinden“, obwohl alles richtig eingetragen
+ist und die Domainprüfung grün zeigt. Abhilfe: den Router neu starten, am Rechner
+vorübergehend einen öffentlichen DNS-Server eintragen oder bis zum nächsten Tag
+warten.
+
+**Zur Installation – Hauptdomain** (die Domain, die du dem Installer gibst).
+`IPV4` und `IPV6` sind die Adressen deines Servers, `HAUPTDOMAIN` deine Domain:
+
+| Host | Typ | Ziel | Wann |
+|---|---|---|---|
+| `@` | A | `IPV4` | immer |
+| `www` | A | `IPV4` | immer |
+| `cloud` | A | `IPV4` | immer |
+| `mail` | A | `IPV4` | immer |
+| `vpn` | A | `IPV4` | immer |
+| `admin` | A | `IPV4` | immer |
+| `pad` | A | `IPV4` | nur mit Etherpad |
+| `@`, `www`, `cloud`, `mail`, `vpn`, `admin` (und `pad`) | AAAA | `IPV6` | nur mit IPv6, je Name ein Eintrag |
+| `v6check` | AAAA | `IPV6` | nur mit IPv6; hier **kein** A-Eintrag |
+| `@` | MX | `mail.HAUPTDOMAIN` mit Priorität `10` | für Mail |
+| `@` | TXT | `v=spf1 a:mail.HAUPTDOMAIN -all` | für Mail |
+| `_dmarc` | TXT | `v=DMARC1; p=reject; adkim=s; aspf=s` | für Mail |
+| `fw1._domainkey` | TXT | Schlüssel aus der Mailverwaltung (beginnt mit `v=DKIM1; k=rsa; p=`) | nach der Installation |
+
+Dazu kommt der **Reverse-DNS (PTR)**, den du nicht in der DNS-Verwaltung der Domain,
+sondern in der Serververwaltung deines Anbieters setzt (bei Netcup im
+Server Control Panel beim jeweiligen Server): IPv4 (und mit IPv6 auch die IPv6)
+→ `mail.HAUPTDOMAIN`. Bestehende Einträge für dieselben Hosts (etwa ein A-Eintrag
+`@` auf eine Parkseite des Anbieters oder ein fremder MX) löschst du.
+
+**Zur Installation – weitere Domains** (Maildomains, die du später in der
+Mailverwaltung hinzufügst). Sie brauchen keine A- oder AAAA-Einträge und keinen
+eigenen PTR. `DOMAIN` ist die weitere Domain; `TOKEN` und den DKIM-Schlüssel zeigt die
+Mailverwaltung, sobald du die Domain dort angelegt hast:
+
+| Host | Typ | Ziel | Wann |
+|---|---|---|---|
+| `_familienwoelkchen` | TXT | `familienwoelkchen-nachweis=TOKEN` | immer (Nachweis, dass dir die Domain gehört; darf danach bleiben) |
+| `@` | MX | `mail.HAUPTDOMAIN` mit Priorität `10` | immer |
+| `@` | TXT | `v=spf1 a:mail.HAUPTDOMAIN -all` | immer |
+| `_dmarc` | TXT | `v=DMARC1; p=reject; adkim=s; aspf=s` | immer |
+| `fw1._domainkey` | TXT | Schlüssel aus der Mailverwaltung | immer |
+| `autoconfig` | CNAME | `mail.HAUPTDOMAIN` | freiwillig, damit Thunderbird die Einstellungen selbst findet |
+
+**Nach der Einrichtung – Beispiel Hauptdomain.** So sieht es fertig aus für die
+Hauptdomain `beispielfamilie.example` mit IPv6, Server `203.0.113.10` und `2001:db8::10`
+(Beispielnamen und -adressen, die es absichtlich nicht gibt; der DKIM-Schlüssel ist
+gekürzt):
+
+| Host | Typ | Ziel |
+|---|---|---|
+| `@` | A | `203.0.113.10` |
+| `www` | A | `203.0.113.10` |
+| `cloud` | A | `203.0.113.10` |
+| `pad` | A | `203.0.113.10` |
+| `mail` | A | `203.0.113.10` |
+| `vpn` | A | `203.0.113.10` |
+| `admin` | A | `203.0.113.10` |
+| `@` | AAAA | `2001:db8::10` |
+| `www` | AAAA | `2001:db8::10` |
+| `cloud` | AAAA | `2001:db8::10` |
+| `pad` | AAAA | `2001:db8::10` |
+| `mail` | AAAA | `2001:db8::10` |
+| `vpn` | AAAA | `2001:db8::10` |
+| `admin` | AAAA | `2001:db8::10` |
+| `v6check` | AAAA | `2001:db8::10` |
+| `@` | MX | `mail.beispielfamilie.example` (Priorität `10`) |
+| `@` | TXT | `v=spf1 a:mail.beispielfamilie.example -all` |
+| `_dmarc` | TXT | `v=DMARC1; p=reject; adkim=s; aspf=s` |
+| `fw1._domainkey` | TXT | `v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA…` |
+
+PTR beim Anbieter: `203.0.113.10` → `mail.beispielfamilie.example`, `2001:db8::10` →
+`mail.beispielfamilie.example`.
+
+**Nach der Einrichtung – Beispiel weitere Domain** `oma-und-opa.example`, die Mail über
+denselben Server verschickt:
+
+| Host | Typ | Ziel |
+|---|---|---|
+| `_familienwoelkchen` | TXT | `familienwoelkchen-nachweis=3q8ZkT…` (Wert aus der Mailverwaltung) |
+| `@` | MX | `mail.beispielfamilie.example` (Priorität `10`) |
+| `@` | TXT | `v=spf1 a:mail.beispielfamilie.example -all` |
+| `_dmarc` | TXT | `v=DMARC1; p=reject; adkim=s; aspf=s` |
+| `fw1._domainkey` | TXT | `v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA…` (eigener Schlüssel dieser Domain) |
+| `autoconfig` | CNAME | `mail.beispielfamilie.example` |
+
+Neue Einträge brauchen meist einige Minuten, bei manchen Anbietern auch länger, bis
+sie überall sichtbar sind. Die Vorprüfung kannst du beliebig oft
+wiederholen; sie verändert nichts.
+
 **Neuinstallation auf derselben Domain.** Installierst du FamilienWölkchen auf einem
 frischen Server neu und stellst keine Sicherung mit Mail wieder her, erzeugt der Server
 für jede Maildomain einen **neuen DKIM-Schlüssel**. Ersetze dann beim DNS-Anbieter den
@@ -222,6 +338,21 @@ DKIM-Prüfung bei den Empfängern, und deine Mails landen im Spam oder werden
 abgelehnt. Die Mailverwaltung zeigt das als falschen DKIM-Eintrag an. Hat der neue
 Server eine andere IP-Adresse, passe auch A-, AAAA- und PTR-Einträge an.
 
+**IPv6 nachträglich ein- oder ausschalten.** Hast du ohne IPv6 installiert und willst
+es später nutzen (oder umgekehrt), trage zuerst die AAAA-Einträge ein (siehe
+„DNS-Einträge zum Abschreiben“; zum Ausschalten entfernst du sie) und setze den PTR
+der IPv6. Dann im Terminal:
+
+```bash
+sudo familienwoelkchen install --ipv6 ja
+```
+
+Der Installer erklärt, was sich ändert, prüft die Einträge, bevor er etwas umstellt,
+und fragt nach. Weil dabei Firewall und SSH umgestellt werden, bestätigst du wie bei
+der Installation aus einem zweiten Terminal mit
+`sudo familienwoelkchen install --ssh-bestaetigen`. Mit `--ipv6 nein` schaltest du
+IPv6 wieder aus.
+
 ### Startseite und „Sonstiges“
 
 Unter `DEINE-DOMAIN` steht eine schlichte Startseite mit Links zu allen Bereichen.
@@ -229,7 +360,7 @@ Oben neben dem Namen zeigt ein Punkt, ob das Gerät gerade über das eigene VPN 
 grün mit „Eigenes VPN aktiv“, sonst rot mit „Ohne eigenes VPN“; ein Klick darauf
 erklärt es. Geräte im Tor-Modus sehen Rot, weil ihre Verbindungen über das Tor-Netz
 kommen und der Server sie nicht von fremden unterscheiden kann. Unten stehen drei
-Knöpfe nebeneinander: **Impressum**, die installierte Version (etwa „v1.4“) und
+Knöpfe nebeneinander: **Impressum**, die installierte Version (etwa „v1.5“) und
 **Quelltext/GitHub**. „Sonstiges“ führt zu kleinen Spielen und
 Werkzeugen, die ganz im Browser laufen: AudioTeppich (ein endloser Klangteppich aus
 Podcast-Gemurmel), EinhornBall (Partyspiel für bis zu zehn Spieler), 1x1-Trainer,
@@ -312,9 +443,11 @@ die Webseite gibt es dafür bewusst nicht.
 
 ### Nextcloud (Dateien und Notizen)
 
-Nextcloud läuft unter `cloud.DEINE-DOMAIN` und trägt Namen, Farben, Neon-Hintergrund
-und Wölkchen-Logo von FamilienWölkchen; jedes Konto kann in den persönlichen
-Einstellungen unter „Design“ trotzdem ein eigenes Aussehen wählen. Die Installation
+Nextcloud läuft unter `cloud.DEINE-DOMAIN` und trägt Namen, Farben, Hintergrund
+und Wölkchen-Logo im gewählten Erscheinungsbild von FamilienWölkchen. In der
+Neon-Werkstatt kann jedes Konto in den persönlichen Einstellungen unter „Design“ ein
+eigenes Aussehen wählen; bei „Schlicht hell“ und „Schlicht dunkel“ ist die
+Darstellung für alle fest hell bzw. dunkel. Die Installation
 zeigt das Startpasswort
 für das Konto **hausmeister** zusammen mit den Verwaltungspasswörtern einmal an. Bei
 der ersten Anmeldung richtest du den zweiten Faktor (TOTP) ein und bekommst
@@ -344,11 +477,11 @@ unter „Konten“ neu.
   Ohne Terminal gibst du die Größe mit `--nextcloud-gb N` an, sonst gilt die
   Empfehlung. Der Platz ist fest reserviert. Ist er voll, nimmt Nextcloud keine neuen
   Dateien an; vorhandene bleiben lesbar. Vergrößern geht später (auch nach dem
-  Vergrößern der Festplatte beim Anbieter), Verkleinern nicht:
-
-  ```bash
-  sudo familienwoelkchen nextcloud volume-vergroessern
-  ```
+  Vergrößern der Festplatte beim Anbieter), Verkleinern nicht: im Adminbereich unter
+  „Nextcloud“ → „Speicher vergrößern“. Die Seite zeigt, wie viel frei ist, wie viel
+  frei bleiben muss und was sie empfiehlt; du gibst die Zahl der GB ein, bestätigst
+  mit Passwort und Code, und der Speicher wächst im laufenden Betrieb. Im Terminal
+  geht dasselbe mit `sudo familienwoelkchen nextcloud volume-vergroessern`.
 
 - **Zweiter Faktor eines Familienmitglieds verloren?** Nur als Root auf dem Server;
   das Passwort bleibt, bei der nächsten Anmeldung wird der Faktor neu eingerichtet:
@@ -389,13 +522,13 @@ gibt es das Pad noch nicht, wird es angelegt.
   endgültig löschen; beides verlangt eine frische Bestätigung mit Passwort und Code.
   Dort siehst du auch die Zahl der Pads und die fünf meistaufgerufenen des
   Vormonats.
-- **Abwählen:** Im Adminbereich unter „Etherpad“. Dabei werden alle Pads gelöscht;
-  vorher eine Sicherung erstellen, wenn du sie behalten willst. Wieder wählen geht als
-  root mit:
-
-  ```bash
-  sudo familienwoelkchen install --mit-etherpad
-  ```
+- **Ab- und wieder wählen:** Im Adminbereich unter „Etherpad“. Beim Abwählen werden
+  alle Pads gelöscht; vorher eine Sicherung erstellen, wenn du sie behalten willst.
+  Zum Wiederwählen setzt du zuerst den DNS-Eintrag `pad` (A, bei IPv6 auch AAAA, siehe
+  „DNS-Einträge zum Abschreiben“), setzt das Häkchen dafür und bestätigst mit Passwort
+  und Code. Der Server prüft den Eintrag, holt das Zertifikat und richtet Etherpad ein;
+  das dauert einige Minuten. Fehlt etwas, zeigt die Seite genau, was, und verändert
+  nichts.
 
 Kleine Sicherungen enthalten alle Pads. Etherpad wird mit FamilienWölkchen
 ausgeliefert; Sicherheitsupdates für Etherpad kommen deshalb mit neuen
@@ -434,6 +567,27 @@ Prozessor und Arbeitsspeicher der letzten sieben Tage und die aktuelle
 Plattenbelegung, darunter Festplattenschutz, Selbsttest, Updates, Lückenabgleich,
 den Zustand der Dienste und die Ereignisse der letzten 90 Tage mit einem Vorschlag,
 was zu tun ist. Erledigte Ereignisse kannst du als behoben markieren.
+
+**Erscheinungsbild.** Auf der Übersicht des Adminbereichs wählst du unter
+„Erscheinungsbild“, wie alle Seiten und Nextcloud aussehen: **Neon-Werkstatt** (bunt,
+Standard nach der Installation, so wie auf den Bildern oben), **Schlicht hell**
+(warmweiß mit Petrol) oder **Schlicht dunkel** (dunkelgrau mit Bernstein). Die
+schlichten Fassungen verzichten auf Verläufe, Leuchteffekte und Bewegung und sind auf
+gute Lesbarkeit ausgelegt. Die Wahl gilt nach einigen Sekunden für alle Besucher und
+bleibt bei Updates erhalten.
+
+**Keine Fehlalarme bei Wartung.** Hält ein Update, die Wartung oder das Wiederwählen
+von Etherpad Dienste planmäßig kurz an, oder ist der Server gerade erst gestartet,
+meldet die Dienstprüfung keinen Ausfall. Läuft ein Dienst zehn Minuten danach noch
+immer nicht, bekommst du wie gewohnt eine Mail.
+
+**Was nur im Terminal geht.** Alles andere erledigst du in den Verwaltungsbereichen.
+Bewusst nur als root im Terminal gehen: das Notfall-Zurücksetzen von Zugängen und
+zweiten Faktoren (`account-reset`, `nextcloud faktor-zuruecksetzen`), die Bestätigung
+einer Firewall- oder SSH-Umstellung aus einer zweiten SSH-Verbindung, die
+Wiederherstellung auf einem neuen Server, IPv6 nachträglich ein- oder ausschalten und
+die Live-Diagnose. Diese Wege brauchen entweder einen Beweis, dass du noch per SSH
+hineinkommst, oder sie dürfen aus Sicherheitsgründen keinen Webzugang haben.
 
 **Festplatte.** Bleiben weniger als 4 GiB frei, schützt sich der Server stufenweise
 (D1 bis D4): Zuerst nimmt er keine neuen Dateien mehr an, im Notfall stoppt er
@@ -501,7 +655,7 @@ Schwachstellendatenbank osv.dev nach, ob seine FamilienWölkchen-Bestandteile be
 Sicherheitslücken haben. Dabei erfährt osv.dev, welche Versionen auf deinem Server
 laufen, aber nichts über Nutzer oder Inhalte. Der Abgleich lässt sich abschalten;
 dann steht dort „nicht geprüft“. Ein Fehler beim Abgleich ist nie eine Entwarnung.
-In v1.4 meldet er zwei Pakete aus dem Etherpad-Bündel als betroffen,
+In v1.5 meldet er zwei Pakete aus dem Etherpad-Bündel als betroffen,
 `@azure/msal-node` und `basic-ftp`. Beide werden im Betrieb nicht geladen: Etherpad
 nutzt keine Azure-Datenbank und keinen Proxy, hat kein Netz nach außen, und die
 behobenen Versionen liegen jenseits der Hauptversion, die die verwendenden Pakete

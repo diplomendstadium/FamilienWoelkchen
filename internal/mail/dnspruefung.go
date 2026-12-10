@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"regexp"
 	"strings"
 
 	"github.com/miekg/dns"
@@ -215,7 +216,7 @@ func (p *DNSPruefer) Pruefen(ctx context.Context, d Domain) DNSErgebnis {
 		ist, err := p.txt(ctx, d.Name)
 		var spf []string
 		for _, t := range ist {
-			if lt := strings.ToLower(t); lt == "v=spf1" || strings.HasPrefix(lt, "v=spf1 ") {
+			if lt := strings.ToLower(strings.TrimSpace(t)); lt == "v=spf1" || strings.HasPrefix(lt, "v=spf1 ") {
 				spf = append(spf, t)
 			}
 		}
@@ -225,6 +226,10 @@ func (p *DNSPruefer) Pruefen(ctx context.Context, d Domain) DNSErgebnis {
 			x.Zustand = DNSFehlt
 		case 1:
 			x.Zustand, x.Text = p.spfBewerten(spf[0])
+			if lt := strings.ToLower(spf[0]); lt != "v=spf1" && !strings.HasPrefix(lt, "v=spf1 ") {
+				// RFC 7208 4.5: Empfänger erkennen den Eintrag sonst nicht.
+				x.Zustand, x.Text = DNSFalsch, "Der Eintrag muss genau mit „v=spf1“ beginnen; das Leerzeichen davor entfernen."
+			}
 		default:
 			x.Zustand, x.Text = DNSFalsch, "Mehrere SPF-Einträge sind ungültig; zu einem zusammenfassen."
 		}
@@ -273,6 +278,11 @@ func (p *DNSPruefer) Pruefen(ctx context.Context, d Domain) DNSErgebnis {
 				x.Zustand, x.Text = DNSHinweis, "p=quarantine reicht; p=reject schützt besser vor gefälschten Absendern."
 			default:
 				x.Zustand, x.Text = DNSFalsch, "Ohne p=reject oder p=quarantine schützt DMARC nicht."
+			}
+			if !dmarcBeginnRichtig(dm[0]) {
+				// RFC 7489 6.6.3: Empfänger verwerfen Einträge, die nicht mit
+				// v=DMARC1 beginnen; der Schutz wäre unbemerkt weg.
+				x.Zustand, x.Text = DNSFalsch, "Der Eintrag muss genau mit „v=DMARC1;“ beginnen; Empfänger verwerfen ihn sonst. Leerzeichen oder Zeichen davor entfernen."
 			}
 		default:
 			x.Zustand, x.Text = DNSFalsch, "Mehrere DMARC-Einträge sind ungültig."
@@ -495,6 +505,12 @@ func (p *DNSPruefer) spfBewerten(t string) (string, string) {
 		return DNSFalsch, "Der Eintrag muss mit „-all“ enden."
 	}
 }
+
+// dmarcBeginnRichtig: RFC 7489 6.4 – der Eintrag beginnt mit dem Versionstag
+// (nur Leerraum um das Gleichheitszeichen ist erlaubt, nicht davor).
+var dmarcBeginn = regexp.MustCompile(`^v[ \t]*=[ \t]*DMARC1[ \t]*(;|$)`)
+
+func dmarcBeginnRichtig(t string) bool { return dmarcBeginn.MatchString(t) }
 
 // tags zerlegt „k=v; k=v“ (DKIM, DMARC).
 func tags(t string) map[string]string {

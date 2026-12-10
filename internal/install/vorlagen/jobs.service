@@ -20,8 +20,13 @@ PrivateTmp=yes
 KeyringMode=private
 LockPersonality=yes
 RestrictRealtime=yes
-MemoryHigh=192M
-MemoryMax=256M
+# Paketinstallationen (Debian-Updates, Node.js für Etherpad) laufen in dieser
+# Einheit: dpkg-deb entpackt und schreibt über den Seitencache, der hier
+# mitzählt. Mit 192M/256M blieb das Entpacken von Node.js neben Installer
+# (85 MB) und Jobausführer im Drosseln stecken und endete im OOM-Kill mit
+# halb installiertem Paket (Laborbefund v1.5).
+MemoryHigh=448M
+MemoryMax=640M
 TasksMax=64
 TimeoutStopSec=60
 

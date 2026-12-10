@@ -128,7 +128,7 @@ type installer struct {
 
 // Run führt Vorprüfung und Installation aus und liefert den Exitcode.
 // UpdateSpeichergrenze ist die weiche Go-Speichergrenze des Installers im
-// Updateweg, deutlich unter MemoryHigh des Jobausführers (192M), der selbst
+// Updateweg, deutlich unter MemoryHigh des Jobausführers (448M, bis v1.4 192M), der selbst
 // etwa 35 MB belegt.
 const UpdateSpeichergrenze = 96 << 20
 
@@ -170,7 +170,7 @@ func Run(ctx context.Context, opt Options) int {
 	}
 	if opt.Update || opt.OhneNetzaenderung {
 		// Updates und Aufträge aus dem Adminbereich laufen im Jobausführer
-		// (MemoryHigh=192M, kein Swap). Ohne
+		// (MemoryHigh 448M, bis v1.4 192M; kein Swap). Ohne
 		// eigene Grenze räumt Go erst beim doppelten Heap auf; über MemoryHigh
 		// drosselt der Kernel den Prozess dann bis zum Stillstand.
 		debug.SetMemoryLimit(UpdateSpeichergrenze)
@@ -199,9 +199,7 @@ Es wurde nichts verändert.`)
 		Installed: in.st != nil && in.st.Steps["zeit"] == "erledigt", Update: opt.Update,
 		EigeneMail: in.st != nil && in.st.Steps["mail"] == "erledigt",
 	}
-	// pad. ist neu, solange Etherpad nicht fertig eingerichtet ist: Auch nach
-	// einer abgebrochenen Wiederwahl gibt es dafür noch kein Zertifikat.
-	if in.st != nil && !in.opt.NoEtherpad && (!in.st.Inputs.Etherpad || in.st.Steps["etherpad"] != "erledigt") {
+	if padNeu(in.st, in.opt) {
 		pin.NeueNamen = []string{"pad." + in.opt.Domain}
 	}
 	if in.st != nil && in.st.Version != "" {
@@ -430,7 +428,7 @@ func (in *installer) confirmFingerprint() int {
 var installSteps = []progress.Step{
 	{Name: "Freigabe übernehmen", Max: time.Minute},
 	{Name: "Paketquellen festlegen", Max: time.Minute},
-	{Name: "Pakete installieren", Max: 10 * time.Minute, WaitHint: "Die Dauer hängt von den Debian-Spiegeln ab; Abwarten ist sinnvoll, solange sich die Anzeige bewegt."},
+	{Name: "Pakete installieren", Max: PaketMax, WaitHint: "Die Dauer hängt von den Debian-Spiegeln ab; Abwarten ist sinnvoll, solange sich die Anzeige bewegt."},
 	{Name: "Rohlogs abschalten", Max: time.Minute},
 	{Name: "Lokaler Resolver", Max: time.Minute},
 	{Name: "Zeit über NTS", Max: 3 * time.Minute},
@@ -553,9 +551,19 @@ func (in *installer) initState() error {
 }
 
 func (in *installer) run(ctx context.Context, prog string, args ...string) error {
-	_, err := sysx.Output(ctx, sysx.Cmd{Prog: prog, Args: args, Timeout: 10 * time.Minute, Beat: in.disp.Heartbeat})
+	return in.runMax(ctx, 10*time.Minute, prog, args...)
+}
+
+func (in *installer) runMax(ctx context.Context, max time.Duration, prog string, args ...string) error {
+	_, err := sysx.Output(ctx, sysx.Cmd{Prog: prog, Args: args, Timeout: max, Beat: in.disp.Heartbeat})
 	return err
 }
+
+// PaketMax begrenzt dpkg und die Paketinstallation. Ein abgebrochenes dpkg
+// hinterlässt halb installierte Pakete; das ist schlimmer als Warten auf
+// eine langsame Platte (Laborbefund v1.5: Node.js entpackte auf einer
+// ausgelasteten virtuellen Platte länger als zehn Minuten).
+const PaketMax = 40 * time.Minute
 
 // --- Schritt 1: Freigabe übernehmen ------------------------------------
 
@@ -649,7 +657,7 @@ func kopiereOhneSymlink(src, dst string, uid, gid int) error {
 		return errors.New("keine reguläre Datei")
 	}
 	// Gestreamt: Das Etherpad-Bündel allein hat über 60 MB, und Updates laufen
-	// im Jobausführer mit MemoryHigh=192M ohne Swap.
+	// im Jobausführer, bis v1.4 mit MemoryHigh=192M ohne Swap.
 	_, err = sysx.WriteReaderAtomic(dst, io.LimitReader(f, 512<<20), 0o600, uid, gid)
 	return err
 }
@@ -813,6 +821,21 @@ func installedPackages(ctx context.Context) map[string]bool {
 	return m
 }
 
+// etherpadEingerichtet ist austauschbar für Tests.
+var etherpadEingerichtet = etherpad.Installiert
+
+// padNeu: pad. hat noch kein Zertifikat, solange Etherpad nicht eingerichtet
+// ist (Markierung des Etherpad-Schritts) oder der spätere HTTPS-Schritt, der
+// das Zertifikat holt, nicht erledigt ist – etwa nach einer abgebrochenen
+// Wiederwahl. Der Schrittstatus „etherpad“ allein genügt nicht, weil eine
+// Installation ohne Etherpad ihn ebenfalls als erledigt führt.
+func padNeu(st *State, opt Options) bool {
+	if st == nil || opt.NoEtherpad {
+		return false
+	}
+	return !st.Inputs.Etherpad || !etherpadEingerichtet() || st.Steps["https"] != "erledigt"
+}
+
 func (in *installer) stepPackages(ctx context.Context) error {
 	// Debians eigene Tor-Instanz (mit SOCKS-Port) darf nie laufen; maskiert,
 	// bevor das Paket sie bei Installation oder Update starten kann.
@@ -859,10 +882,19 @@ func (in *installer) stepPackages(ctx context.Context) error {
 	if _, err := sysx.Output(ctx, sysx.Cmd{Prog: "debconf-set-selections", Stdin: strings.NewReader(mailDebconf), Timeout: time.Minute}); err != nil {
 		return err
 	}
+	// Eine unterbrochene Paketinstallation (Stromausfall, Zeitgrenze) zuerst
+	// abschließen; sonst verweigert apt jede weitere Installation mit „dpkg was
+	// interrupted“. Ohne offene Arbeit tut dpkg hier nichts.
+	in.disp.Activity("Unterbrochene Paketinstallation abschließen")
+	if err := in.runMax(ctx, PaketMax, "dpkg", "--configure", "-a", "--force-confold"); err != nil {
+		return failStep(ExitStep, "Unterbrochene Paketinstallation nicht abschließbar: "+err.Error(),
+			"Den Aufruf wiederholen; bleibt der Fehler, „sudo dpkg --configure -a“ von Hand ausführen und die Meldung ansehen.")
+	}
 	in.disp.Activity("Pakete installieren: " + strings.Join(pakete, ", "))
 	args := append([]string{"-q", "-y", "--no-install-recommends", "-o", "Dpkg::Options::=--force-confold", "install"}, pakete...)
-	if err := in.run(ctx, "apt-get", args...); err != nil {
-		return failStep(ExitStep, "Paketinstallation fehlgeschlagen: "+err.Error(), "Den Aufruf wiederholen; apt setzt unterbrochene Installationen fort.")
+	if err := in.runMax(ctx, PaketMax, "apt-get", args...); err != nil {
+		return failStep(ExitStep, "Paketinstallation fehlgeschlagen: "+err.Error(),
+			"Den Aufruf wiederholen; der Installer schließt eine unterbrochene Paketinstallation dabei selbst ab.")
 	}
 	after := installedPackages(ctx)
 	for p := range after {

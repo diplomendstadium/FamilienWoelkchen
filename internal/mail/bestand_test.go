@@ -356,6 +356,33 @@ func TestDNSPruefung(t *testing.T) {
 		t.Errorf("Zustände: %v", zust)
 	}
 
+	// Leerzeichen vor v=DMARC1 oder v=spf1 (häufiger Abschreibfehler im
+	// DNS-Formular): Empfänger verwerfen solche Einträge, die Prüfung darf sie
+	// nicht als in Ordnung zeigen.
+	z2 := testDNS{}
+	for k, v := range z {
+		z2[k] = v
+	}
+	z2["_dmarc.example.org. TXT"] = testAntwort{rr: []string{txt("_dmarc.example.org.", " "+DMARCSoll)}}
+	z2["example.org. TXT"] = testAntwort{rr: []string{txt("example.org.", " v=spf1 a:mail.example.org -all")}}
+	p2 := &DNSPruefer{DNS: z2.abfrage, Haupt: "example.org", IPv4: "203.0.113.5"}
+	e2 := p2.Pruefen(ctx, haupt)
+	zust2 := map[string]string{}
+	for _, x := range e2.Eintraege {
+		zust2[x.Art] = x.Zustand
+	}
+	if e2.OK || zust2["DMARC"] != DNSFalsch || zust2["SPF"] != DNSFalsch {
+		t.Errorf("Leerzeichen am Anfang: %v", zust2)
+	}
+	for _, c := range []struct {
+		t  string
+		ok bool
+	}{{DMARCSoll, true}, {"v = DMARC1; p=reject", true}, {"v=DMARC1", true}, {" v=DMARC1; p=reject", false}, {"p=reject; v=DMARC1", false}, {"v=dmarc1; p=reject", false}} {
+		if dmarcBeginnRichtig(c.t) != c.ok {
+			t.Errorf("dmarcBeginnRichtig(%q) != %v", c.t, c.ok)
+		}
+	}
+
 	// Speichern: Nachweis verifiziert die Domain; ein vorübergehender
 	// Fehler ändert den Annahmestatus nicht.
 	d := &Dienst{K: Konfig{Domain: "example.org", IPv4: "203.0.113.5"}, S: s, DNS: z.abfrage}

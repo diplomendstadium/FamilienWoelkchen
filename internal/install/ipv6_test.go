@@ -65,3 +65,34 @@ func TestIPv6Umschalten(t *testing.T) {
 		t.Errorf("gleiche Wahl als Wechsel: %d", code)
 	}
 }
+
+// T54: pad. gilt in der Vorprüfung als neu, bis Etherpad eingerichtet und sein
+// Zertifikat geholt ist – auch nach einer Installation ohne Etherpad, die den
+// Schritt „etherpad“ als erledigt führt, und nach einer abgebrochenen Wiederwahl.
+func TestPadNeu(t *testing.T) {
+	alt := etherpadEingerichtet
+	t.Cleanup(func() { etherpadEingerichtet = alt })
+	fertig := map[string]string{"etherpad": "erledigt", "https": "erledigt"}
+	mit := &State{Steps: fertig}
+	mit.Inputs.Etherpad = true
+	ohne := &State{Steps: fertig}
+	for _, c := range []struct {
+		name         string
+		st           *State
+		opt          Options
+		eingerichtet bool
+		neu          bool
+	}{
+		{"Erstinstallation", nil, Options{}, false, false},
+		{"bisher ohne Etherpad", ohne, Options{}, false, true},
+		{"abgebrochene Wiederwahl", mit, Options{}, false, true},
+		{"eingerichtet", mit, Options{}, true, false},
+		{"Abwahl", mit, Options{NoEtherpad: true}, false, false},
+		{"HTTPS-Schritt offen", &State{Steps: map[string]string{"etherpad": "erledigt", "https": "fehlgeschlagen"}, Inputs: mit.Inputs}, Options{}, true, true},
+	} {
+		etherpadEingerichtet = func() bool { return c.eingerichtet }
+		if got := padNeu(c.st, c.opt); got != c.neu {
+			t.Errorf("%s: padNeu = %v, erwartet %v", c.name, got, c.neu)
+		}
+	}
+}

@@ -1,0 +1,157 @@
+Laborabnahme v1.5 – Ergebnis (10. Dezember 2026)
+Geprüfter Programmstand: der Freigabecommit dieser Datei (Testbuilds v1.5 und
+Labor-v1.6 aus diesem Stand, v1.4 aus dem Tag v1.4). Nach dem Bau der Testbuilds
+änderten sich nur Prüfskript und Dokumentation.
+
+Teil 1 (frische Installation und alle neuen Funktionen) im letzten Lauf bis 18:48 Uhr:
+53 Prüfungen, 0 Fehler. Teil 2 (Update v1.4 → v1.5 im Terminal) im Lauf davor
+mit demselben Testbuild: 8 Prüfungen, 0 Fehler. In jenem Lauf scheiterte in
+Teil 1 nur eine Prüfung am Prüfskript: Die Etherpad-Einrichtung war so schnell, dass
+die Ruhe nach dem Systemstart noch galt („systemstart“ statt „wartung“); das Skript
+wartet dieses Fenster jetzt ab.
+
+Vorläufe fanden zwei Produktfehler, beide behoben und in diesem Ergebnis geprüft:
+- Etherpad wieder wählen über den Auftrag hing beim Entpacken von Node.js und endete
+  nach elf Minuten im OOM-Kill: Der Jobausführer war auf MemoryHigh=192M und
+  MemoryMax=256M begrenzt, dpkg-deb und der Seitencache zählen dort mit. Jetzt
+  448M/640M. Das halb installierte Paket blockierte jede Wiederholung mit „dpkg was
+  interrupted“; der Installer schließt eine unterbrochene Paketinstallation jetzt
+  selbst ab (dpkg --configure -a).
+- Nach dem Vergrößern des Nextcloud-Speichers fehlten Teile der Reservierung, weil
+  der Kernel die neuen Inode-Tabellen im Hintergrund nullt (auf einem echten Server
+  gefunden); der Auftrag wartet darauf und belegt nach.
+Ein früherer Lauf fand außerdem eine Wettlaufsituation beim allerersten Öffnen der
+Betriebsdatenbank (Migration doppelt); behoben in internal/sqlitex, Unit-Test
+internal/betriebdb/parallel_test.go.
+
+== Teil 1: frische Installation v1.5 ohne Etherpad und ohne IPv6
+VM v15-ziel läuft (SSH-Port 2251, Labor-IP 198.51.100.10)
+Installation 1 in v15-ziel beendet mit Exitcode 0
+OK      Installation v1.5: Exitcode 0
+OK      nach der Installation: acht Dienstprofile erzwingend geladen
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+OK      nach der Installation: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+OK      Fußleiste zeigt v1.5
+== Erscheinungsbilder (10.1, 10.2, T53)
+OK      nach der Installation gewählt: Neon-Werkstatt
+  Startseite neon, Verwaltung neon, Nextcloud neon
+OK      Neon-Werkstatt auf Startseite, Verwaltung und Nextcloud (Hintergrundbild, freie Wahl hell/dunkel)
+OK      Nextcloud-Theme mit Akzent #7a52ff
+OK      unbekanntes Erscheinungsbild und Zusatzfeld abgelehnt
+  Auftrag: succeeded - nach 32 s
+  Startseite hell, Verwaltung hell, Nextcloud hell
+OK      Schlicht hell auf Startseite, Verwaltung und Nextcloud (einfarbig, hell erzwungen)
+OK      Nextcloud-Theme mit Akzent #0e6655
+OK      Favicon der hellen Fassung als PNG
+  Startseite dunkel, Verwaltung dunkel, Nextcloud dunkel
+OK      zwei Wahlen kurz nacheinander: die letzte (Schlicht dunkel) gilt überall
+OK      Nextcloud-Theme mit Akzent #e3b766
+== Etherpad wieder wählen aus dem Adminbereich (3.3.1, T54)
+OK      Etherpad nach der Installation nicht gewählt
+  ohne DNS-Eintrag: failed ETHERPAD_VORPRUEFUNG
+  Ergebnis: {"befunde":["[FEHLER] A-Eintrag pad.familie.test (Code PF_DNS_FEHLT)","Beobachtet: Name existiert nicht (NXDOMAIN)","Erforderlich: pad.familie.test A → 198.51.100.10 (nur diese Adresse)","So behebst du das:","1. Im DNS-Konto deiner Domain einen A-Eintrag „pad.familie.test“ mit dem 
+OK      fehlender DNS-Eintrag: Vorprüfung scheitert, Befund nennt pad.familie.test
+OK      nichts verändert: Etherpad nicht eingerichtet, Installation vollständig
+OK      Status für den Adminbereich nennt den letzten Auftrag
+  Abbruch in der Einrichtung: failed ETHERPAD_ANWAHL_FEHLER
+  Ergebnis: {"befunde":["Die Einrichtung wurde im Schritt „Pakete installieren“ beendet.","Ursache: Paketinstallation fehlgeschlagen: apt-get endete mit Code 100: E: Package 'nodejs' has no installation candidate","So behebst du das:","1. Den Aufruf wiederholen; der Installer schließt eine unte
+OK      Abbruch: Auftrag scheitert, Ursache steht im Ergebnis für die Etherpad-Seite
+  apt meldet unterbrochenes dpkg: 1
+  Ausfallprüfung während des Auftrags: übersprungen wegen installation
+  mit DNS-Eintrag: succeeded - nach 63 s
+OK      erneute Wahl nach dem Abbruch (dpkg unterbrochen): Etherpad über den Auftrag eingerichtet, Installation vollständig
+OK      unterbrochene Paketinstallation vom Installer abgeschlossen
+OK      pad.familie.test antwortet (200), Startseite im gewählten Erscheinungsbild
+OK      Ereignis ETHERPAD_GEWAEHLT vermerkt
+  DIENST_AUSGEFALLEN seit Beginn: keine
+OK      keine Ausfallmeldung während der Einrichtung (16.4, T52)
+== Ruhezeit nach dem Auftrag und Gegenprobe (16.4, T52)
+  direkt nach dem Auftrag: {'ausgefallen': [], 'uebersprungen': 'wartung'}
+OK      gestoppter Dienst in der Ruhezeit nicht als Ausfall vermerkt
+  nach der Ruhezeit: {'ausgefallen': ['chrony']}
+OK      Gegenprobe: nach der Ruhezeit wird derselbe Ausfall vermerkt
+OK      nach dem Neustart des Dienstes als behoben vermerkt
+== Nextcloud-Speicher vergrößern aus dem Adminbereich (10.3, T54)
+  jetzt 17999855616 Bytes, möglich bis 6 GB, Empfehlung 1 GB
+OK      mehr als möglich abgelehnt
+OK      Auftrag angenommen, zweiter gleichzeitiger abgelehnt
+  Auftrag: succeeded -, Ergebnis {"vorher":17999855616,"nachher":19999490048}
+  Volume 17999855616 → 19999490048 Bytes, Dateisystem 19506040832 Bytes
+OK      Volume und Dateisystem um 2 GB gewachsen
+OK      nach dem Vergrößern (und eine Minute später) vollständig belegt
+OK      Nextcloud lief weiter, keine Ausfallmeldung
+== Lückenabgleich der Pakete gegen osv.dev
+  Auftrag: succeeded -
+  Ergebnis: {"zustand": "geprueft", "betroffen": 2, "bestandteile": 618}
+== IPv6 nachträglich im Terminal (3.3.2, T55)
+  lo               UNKNOWN        ::1/128 
+  ens3             UP             fe80::5054:ff:fe12:3456/64 
+  ens4             UP             2001:db8:100::10/64 fe80::5054:ff:fefa:640a/64 
+  wg-fw            UNKNOWN        fdc8:86ba:b82c:1::1/64 
+  default via 2001:db8:100::2 dev ens4 proto static metric 1024 pref medium
+OK      ohne Terminal abgelehnt (Exitcode 2)
+    [FEHLER] AAAA-Eintrag familie.test (Code PF_DNS_FEHLT)
+    [FEHLER] AAAA-Eintrag www.familie.test (Code PF_DNS_FEHLT)
+    [FEHLER] AAAA-Eintrag cloud.familie.test (Code PF_DNS_FEHLT)
+    [FEHLER] AAAA-Eintrag mail.familie.test (Code PF_DNS_FEHLT)
+OK      ohne AAAA-Einträge: Vorprüfung scheitert und nennt den Wiederholungsbefehl
+    [WARNUNG] Reverse-DNS 198.51.100.10 (Code PF_PTR)
+    [WARNUNG] Reverse-DNS 2001:db8:100::10 (Code PF_PTR)
+OK      mit AAAA-Einträgen: Vorprüfung bestanden
+  Bestätigung aus zweiter SSH-Verbindung: ja
+OK      IPv6 eingeschaltet (Hinweis, Rückfrage, Bestätigung; Exitcode 0)
+  sshd AddressFamily any, Postfix all, Nextcloud über IPv6: {"installed":true,"maintenance":false,"needsDbUpgrade":false, Verwaltung über IPv6: 200
+OK      SSH, Mail und Webdienste über IPv6 erreichbar
+OK      Installationszustand: IPv6 aktiv mit 2001:db8:100::10
+OK      keine Ausfallmeldung während des Umschaltens
+OK      mit IPv6: acht Dienstprofile erzwingend geladen
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+OK      mit IPv6: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Bestätigung aus zweiter SSH-Verbindung: ja
+  sshd AddressFamily inet, Postfix ipv4, Nextcloud über IPv6: 000
+OK      IPv6 wieder ausgeschaltet: nur noch IPv4
+OK      Startseite und Erscheinungsbild nach dem Umschalten unverändert
+  Keine Auffälligkeiten gefunden.
+OK      vor dem Update: Integritätsprüfung ohne Befund
+OK      AppArmor hat nichts verweigert
+== Update v1.5 → v1.6 über den Job des Adminbereichs (18.4, 16.4)
+Running as unit: fw-freigaben.service; invocation ID: 5ae6ae7a180f438183dacb19dee05d1d
+  {"ok":true,"code":"OK","meldung":"erledigt","daten":{"bereits_laufend":false,"id":14}}
+  Dauer bis v1.6 läuft: 1503 s (Neustart: nein)
+OK      Update über den Job des Adminbereichs auf v1.6
+  DIENST_AUSGEFALLEN seit Beginn des Updates: keine
+OK      keine Ausfallmeldung während Update und Neustart (16.4, T52)
+OK      Erscheinungsbild nach dem Update beibehalten (dunkel, Nextcloud dunkel, Pad dunkel)
+OK      vergrößerter Speicher und Etherpad nach dem Update erhalten
+  Startseite neon, Verwaltung neon, Nextcloud neon
+OK      zurück zur Neon-Werkstatt: Hintergrundbild und freie Wahl in Nextcloud wieder da
+OK      nach dem Update auf v1.6: acht Dienstprofile erzwingend geladen
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+OK      nach dem Update auf v1.6: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      nach dem Update auf v1.6: Integritätsprüfung ohne Befund
+OK      nach dem Update: AppArmor hat nichts verweigert
+
+
+== Teil 2: v1.4 → v1.5 im Terminal
+VM v15-ziel läuft (SSH-Port 2251, Labor-IP 198.51.100.10)
+Installation 2 in v15-ziel beendet mit Exitcode 0
+OK      Installation v1.4: Exitcode 0
+Running as unit: fw-freigaben.service; invocation ID: 59d45cf1454f48e4886f4ab69b4f6489
+  Erfolgreich abgeschlossen nach 1:00: erfolgreich
+  FamilienWölkchen: installiert v1.5 
+  Debian-Updates: keine (0 Pakete) 
+  Dauer des Updates: 60 s
+OK      Update v1.4 → v1.5 (höchstens 20 Minuten)
+OK      nach dem Update: Neon-Werkstatt gewählt und ausgeliefert
+OK      Verwaltung lädt das Stylesheet von Caddy (no-cache)
+  DIENST_AUSGEFALLEN während des Updates: keine (vor v1.5 prüft noch der Broker von v1.4; siehe Release-Notes)
+OK      v1.4 → v1.5: acht Dienstprofile erzwingend geladen
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+OK      v1.4 → v1.5: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      v1.4 → v1.5: Integritätsprüfung ohne Befund
+OK      v1.4 → v1.5: AppArmor hat nichts verweigert
+
+
+Abnahme v1.5 (Teile 1 2): 61 Prüfungen, 0 Fehler

@@ -135,7 +135,7 @@ if [ "$CHECK_ONLY" -eq 1 ]; then
 fi
 
 # 3. Erst jetzt den Installer aus der geprüften Nutzlast starten.
-[ "$(uname -m)" = x86_64 ] || fail "nur amd64 wird unterstützt" "Einen amd64-Server verwenden." 9
+[ "$(uname -m)" = x86_64 ] || fail "nur Server mit x86-Prozessor (amd64/x86_64) werden unterstützt, dieser meldet $(uname -m); ARM-Server (arm64/aarch64) gehen nicht" "Einen Server mit Intel- oder AMD-Prozessor verwenden; ARM-Server lassen sich beim Anbieter meist nicht umstellen und müssen neu angelegt werden." 9
 [ "$(id -u)" -eq 0 ] || fail "Installation nur als root möglich" "Mit sudo -i root werden und erneut starten." 9
 mkdir "$STAGE/program"
 tar -xzf "$STAGE/release/$FW_PROGRAM" -C "$STAGE/program" --no-same-owner ||

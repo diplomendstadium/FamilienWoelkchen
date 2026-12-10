@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// Updates laufen im Jobausführer mit MemoryHigh=192M ohne Swap. Wer dort große
+// Updates laufen im Jobausführer der installierten Version, bis v1.4 mit MemoryHigh=192M ohne Swap. Wer dort große
 // Freigabedateien ganz in den Speicher liest, wird vom Kernel bis zum
 // Stillstand gedrosselt (Laborabnahme v1.2, v1.0 → v1.2). Die Freigabe wird
 // daher gestreamt kopiert.

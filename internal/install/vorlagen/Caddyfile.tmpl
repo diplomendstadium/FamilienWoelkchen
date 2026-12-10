@@ -208,6 +208,16 @@ https://{{.Cloud}} {
 		not header Content-Type *
 	}
 	request_header @fw_ohne_typ Content-Type application/octet-stream
+	# Sicherheitskopfzeilen, die Nextcloud hinter Apache per .htaccess setzt.
+	# modHeadersAvailable (unten) sagt Nextcloud, dass der Webserver sie setzt;
+	# „?“ setzt sie nur, wo Nextcloud selbst keinen Wert liefert.
+	header {
+		?X-Content-Type-Options "nosniff"
+		?Referrer-Policy "no-referrer"
+		?X-Frame-Options "SAMEORIGIN"
+		?X-Permitted-Cross-Domain-Policies "none"
+		?X-Robots-Tag "noindex, nofollow"
+	}
 	redir /.well-known/carddav /remote.php/dav 301
 	redir /.well-known/caldav /remote.php/dav 301
 	redir /.well-known/webfinger /index.php/.well-known/webfinger 301
@@ -224,6 +234,10 @@ https://{{.Cloud}} {
 		import {{.CloudSperre}}
 		@fw_verboten path /.htaccess /.user.ini /data/* /config/* /db_structure* /.xml /README /3rdparty/* /lib/* /templates/* /occ /console.php /build/* /tests/* /autotest* /issue* /indie* /db_*
 		respond @fw_verboten 404
+		# Föderation ist aus (SPEC.md 10.2): Die Schnittstellen lehnen Freigaben
+		# ab; auch Erkennung und Endpunkte von OCM antworten nicht nach außen.
+		@fw_foederation path /ocm-provider /ocm-provider/* /ocs-provider /ocs-provider/* /.well-known/ocm /ocm /ocm/* /index.php/ocm /index.php/ocm/* /index.php/.well-known/ocm
+		respond @fw_foederation 404
 		root * {{.CloudCode}}
 		php_fastcgi unix/{{.CloudSocket}} {
 			env front_controller_active true

@@ -1,6 +1,6 @@
 # FamilienWölkchen – Produktspezifikation
 
-Aktuelle Softwareversion: **v1.4**. Stand: 9. Dezember 2026.
+Aktuelle Softwareversion: **v1.5**. Stand: 10. Dezember 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 
@@ -15,10 +15,14 @@ App (10.1), Ausgang über einen VPN-Anbieter (12.5), Cache-Leerung bei „DNS je
 prüfen“ (15.1), Empfangsvermerk (15.2) und die Anzeige während eines Updates (18.4)
 in [docs/v1.3/labor](docs/v1.3/labor), für Anzeige „Eigenes VPN“ und Fußleiste
 (10.1), Erscheinungsbild von Nextcloud (10.2), mehrere VPN-Anbieter (12.5), Liste L8
-(13.1) und getrennte Versandgrenzen (15.3) in [docs/v1.4/labor](docs/v1.4/labor);
+(13.1) und getrennte Versandgrenzen (15.3) in [docs/v1.4/labor](docs/v1.4/labor), für
+wählbare Erscheinungsbilder (10.1, 10.2), Etherpad-Wiederwahl und Speichervergrößerung
+in der Verwaltung (3.3.1, 10.3), IPv6 nachträglich (3.3.2) und die Ruhezeiten der
+Ausfallmeldung (16.4) in [docs/v1.5/labor](docs/v1.5/labor), dazu die Abnahme auf
+zwei echten Servern in [docs/v1.5/echtserver.md](docs/v1.5/echtserver.md);
 das Freigabeformat beschreibt
 [docs/freigabeformat.md](docs/freigabeformat.md). Geprüft wird lokal in virtuellen
-Maschinen (22.3).
+Maschinen und, wenn der Herausgeber sie bereitstellt, auf echten Servern (22.3).
 
 ## 0. Kernregeln
 
@@ -52,6 +56,13 @@ Abhängigkeiten (gilt für jede neue Version):
   die bisherige Version, und Begründung und Folgen stehen in den Release-Notes und im
   Bericht an den Herausgeber (Abschnitt 5.4).
 
+Bedienung:
+
+- Nach der Erstinstallation ist alles, was der Betreiber an einer laufenden Instanz
+  tut, über die grafische Verwaltung bedienbar (MUSS). Ausnahmen gibt es nur nach der
+  festen Liste in Abschnitt 3.3.2; neue Funktionen erhalten ihren Weg in der
+  Verwaltung, ein Root-Befehl allein genügt nicht.
+
 Sicherheit und Datenschutz:
 
 - Keine eigenen Kryptografieprotokolle, TOTP-Implementierungen, SMTP-Server oder
@@ -79,6 +90,10 @@ Arbeitsweise:
   beginnt erst nach Zustimmung des Herausgebers (Abschnitt 22.1).
 - SPEC.md, PROMPT.md und README.md beschreiben ausschließlich die aktuelle Fassung
   (Abschnitt 24.1).
+- Jede Version endet mit dem festen Abschluss aus Abschnitt 22.6 (Aufräumen
+  bereitgestellter Dateien, SPEC.md, PROMPT.md und README nachführen, Freigabe auf
+  GitHub vorbereiten, Signier- und Freigabebefehle für den Herausgeber); der
+  Herausgeber muss ihn nicht eigens beauftragen.
 
 ## 1. Zweck, Geltung und Begriffe
 
@@ -117,7 +132,7 @@ Wartungszeitpunkte verwenden Europe/Berlin einschließlich Sommerzeit.
 
 | ID | Vorgabe |
 |---|---|
-| E01 | Debian 13 amd64 auf einer vollwertigen VM bei einem beliebigen Anbieter; Standardprofil ungefähr zwei vCPU, 4 GB RAM und 40 GB Festplatte; reduziertes Profil mit 2 GB RAM und der gemessenen Komponentenauswahl (Abschnitte 3.3.1, 20); öffentliche IPv4 Pflicht, IPv6 optional; Referenz- und Testplattform ist Hetzner, Standort Deutschland |
+| E01 | Debian 13 amd64 (x86-Prozessor; ARM/arm64 wird nicht unterstützt, README und Startskript sagen das ausdrücklich) auf einer vollwertigen VM bei einem beliebigen Anbieter; Standardprofil ungefähr zwei vCPU, 4 GB RAM und 40 GB Festplatte; reduziertes Profil mit 2 GB RAM und der gemessenen Komponentenauswahl (Abschnitte 3.3.1, 20); öffentliche IPv4 Pflicht, IPv6 optional; Referenz- und Testplattform ist Hetzner, Standort Deutschland |
 | E02 | Ungefähr drei Nextcloud-Nutzer und 20 GB Dateien; eine verwaltende Person |
 | E03 | admin., mail. und vpn. sind öffentlich per HTTPS erreichbar |
 | E04 | Für diese drei Verwaltungsoberflächen sind getrennte Passwörter und verpflichtendes TOTP vorgeschrieben |
@@ -170,6 +185,10 @@ Abhilfe, der Mailserver wird installiert, Mailempfang und -versand bleiben aber
 inaktiv, bis beide Richtungen nachgewiesen sind (Abschnitte 9.2, 15.1). Fehlende DNS-Voraussetzungen gewählter
 Komponenten dürfen nicht durch Weglassen umgangen werden; der Mailserver ist nicht
 abwählbar (Abschnitt 3.3).
+
+Hauptdomain und SSH-Port bleiben nach der Erstinstallation fest. Die IPv6-Wahl lässt
+sich später nur im Terminal umschalten (Abschnitt 3.3.2); eine Wiederholung ohne
+`--ipv6` übernimmt die gespeicherte Wahl.
 
 Maildomains, Postfächer und Backup-Empfänger werden im Installer oder im
 geschützten grafischen Einrichtungsablauf konfiguriert. Eine Maildomain nimmt
@@ -267,14 +286,62 @@ Livebestand gelöscht, bevor der Dienst stoppt; vorhandene Backups behalten ihre
 Fristen (Abschnitt 17). Reaktivieren beginnt mit leerem Padbestand. Vorprüfung, Selbsttest, Backup und
 Updates berücksichtigen nur gewählte Komponenten. Reaktivieren startet die
 betroffenen Vorprüfungen (etwa DNS für pad.) erneut. Etherpad wird im Adminpanel
-abgewählt; die Wiederanwahl braucht Vorprüfung von pad. (DNS, Zertifikat),
-Paketinstallation und Caddy-Konfiguration und erfolgt deshalb als Root mit
-`sudo familienwoelkchen install --mit-etherpad`; das Adminpanel nennt diesen Befehl.
+ab- und wieder gewählt. Die Wiederwahl verlangt das Häkchen „Der DNS-Eintrag für
+pad. ist gesetzt“ und eine frische Bestätigung und läuft als Auftrag
+`etherpad-anwahl` des Jobausführers: Er ruft den installierten Installer ohne
+Rückfragen mit `install --mit-etherpad --nicht-interaktiv --ohne-netzaenderung` auf,
+also mit Vorprüfung von pad. (DNS, Zertifikat), Volume, Etherpad und
+Caddy-Konfiguration; fehlt Node.js, installiert der Paketschritt es nach. Scheitert
+die Vorprüfung, ist nichts verändert; die Etherpad-Seite zeigt die nicht bestandenen
+Punkte mit Beobachtung und Abhilfe. Bricht die Einrichtung danach ab, zeigt die
+Seite Schritt, Ursache und Abhilfe aus der Installerausgabe; die Installation ist
+dann als unvollständig markiert, und eine erneute Wahl im Adminbereich setzt sie
+fort (zugelassen, solange Etherpad gewählt ist und Netz und Zugänge eingerichtet
+sind). `pad.` gilt für die Zertifikatsprüfung der Vorprüfung als neuer Name, bis
+der Schritt Etherpad erledigt ist. Würde
+die Wiederwahl Firewall oder SSH ändern, bricht sie vor jeder Änderung ab und nennt
+den Weg im Terminal (`sudo familienwoelkchen install --mit-etherpad`), der als
+Ausweichweg bestehen bleibt. Während des Auftrags läuft keine Ausfallmeldung
+(Abschnitt 16.4); nach Erfolg steht `ETHERPAD_GEWAEHLT` in der Fehlerübersicht.
 Die DNS-Filterlisten werden im Adminpanel mit ausdrücklichem Häkchen und frischer
 Bestätigung abgewählt und ohne erneute Bestätigung wieder gewählt; solange sie
 abgewählt sind, bleibt ein Hinweis in der Fehlerübersicht offen.
 Sicherheitsregeln einer
 Komponente gelten unverändert, solange sie gewählt ist.
+
+#### 3.3.2 Bedienung über die Verwaltung und feste Ausnahmen
+
+Nach der Erstinstallation muss alles, was der Betreiber an einer laufenden Instanz
+tut, über die grafische Verwaltung gehen: Komponenten wählen und abwählen,
+Erscheinungsbild, Impressum, Maildomains, Postfächer und Aliase, VPN-Geräte und
+-Anbieter, Sicherungen, Updates, Speicher vergrößern, Fehlerübersicht und
+Benachrichtigungen. Neue Funktionen erhalten ihren Weg in der Verwaltung; ein
+Root-Befehl allein genügt nicht. Root-Befehle für dieselben Aufgaben (etwa
+`install --mit-etherpad`, `nextcloud volume-vergroessern`) dürfen als Ausweichweg
+bestehen bleiben. Ausnahmen sind ausschließlich:
+
+| Ausnahme | Grund | Weg im Terminal |
+|---|---|---|
+| Notfall-Zurücksetzen eines Verwaltungszugangs, des Nextcloud-Kontos hausmeister oder des zweiten Faktors eines Nextcloud-Kontos | Ein Webweg wäre ein Umweg um Passwort und TOTP (Abschnitt 7.3) | `account-reset`, `nextcloud faktor-zuruecksetzen` |
+| Bestätigung einer Firewall- oder SSH-Änderung | Nur eine zweite, neue SSH-Verbindung zeigt, dass der Zugang weiter funktioniert (Abschnitt 9.4) | `install --ssh-bestaetigen`, `update --netz-bestaetigen` |
+| Wiederherstellung auf einem neuen Server | Dort gibt es noch keine Verwaltung (Abschnitt 17.5) | `restore --archiv` |
+| IPv6 nachträglich ein- oder ausschalten | Ändert Firewall und SSH und verlangt deshalb die Bestätigung aus einer zweiten SSH-Verbindung | `install --ipv6 ja` bzw. `nein` |
+| Live-Diagnose von Rohausgaben | Rohausgaben dürfen keinen Webweg haben (Abschnitte 8.2, A39) | `diagnose` |
+
+**IPv6 umschalten.** `sudo familienwoelkchen install --ipv6 ja` (oder `nein`) auf
+einer bestehenden Installation schaltet IPv6 um. Das geht nur im Terminal mit
+Rückfrage; mit `--nicht-interaktiv` (außer zusammen mit `--check`), `--aktualisieren`
+oder `--ohne-netzaenderung` lehnt der Installer ab, ohne etwas zu verändern. Vorher
+nennt er die nötigen DNS-Änderungen: zum Einschalten AAAA-Einträge für alle Namen
+(Hauptdomain, www, cloud, mail, vpn, admin, pad falls gewählt), `v6check.` nur mit
+AAAA und den PTR der IPv6 auf mail.HAUPTDOMAIN; zum Ausschalten das Entfernen aller
+AAAA-Einträge. Die Vorprüfung prüft das mit der neuen Wahl, bevor etwas verändert
+wird, und nennt bei einem Fehler `familienwoelkchen install --check --ipv6 ja` als
+Wiederholungsbefehl. Danach richtet die Installation alle Dienste mit der neuen Wahl
+neu ein (Resolver, Caddy, Postfix, Dovecot, VPN, DNS-Filter, Firewall, SSH); die
+Firewall-/SSH-Änderung wird aus einer zweiten SSH-Verbindung bestätigt und sonst nach
+der Frist zurückgenommen. Die VPN-Seite der Verwaltung nennt den Befehl, solange der
+Server ohne IPv6 läuft.
 
 ### 3.4 Verbindliche Implementierungsregeln
 
@@ -334,7 +401,7 @@ Komponente gelten unverändert, solange sie gewählt ist.
 | A21 | TLS für Mailinhalte (IMAP/Submission nur mit TLS, ausgehend immer verschlüsselt, Zertifikatsprüfung für DANE-/MTA-STS-Ziele), begrenzte temporäre Warteschlange und Postfachzugang per IMAP mit servererzeugten Zugangsdaten | S8, T19 |
 | A22 | Verschlüsselter Vollbackup-Stream und ausgewählte kleine Backups mit 48-Stunden-Löschung | S3/S9, T20 |
 | A23 | Geprüfte Wiederherstellung auf frischem Server mit den dort neu eingerichteten Verwaltungszugängen; abgelaufene Pads, Absenderzuordnungen und Geräte bleiben gesperrt | S9, T21 |
-| A24 | Deutsch, Europe/Berlin, schlichter Dark Mode und keine externen Browserressourcen | S2–S9, T22 |
+| A24 | Deutsch, Europe/Berlin, wählbares Erscheinungsbild (Neon-Werkstatt als Standard, Schlicht hell, Schlicht dunkel) und keine externen Browserressourcen | S2–S9, T22, T53 |
 | A25 | CPU-/RAM-Mittelwerte über sieben Tage, aktueller Plattenfüllstand, Statusblöcke und 90-Tage-Fehlerübersicht | S2/S3, T23 |
 | A26 | Täglicher konfigurierter Reputationscheck mit ehrlichen Ergebnissen einschließlich unbekannt/Fehler | S3/S8, T24 |
 | A27 | Zweiteiliges deutsches README (einfache Projektbeschreibung, ausführliche Betreiberanleitung), vollständige Optionen, Versionen/Lizenzen; SPEC.md, PROMPT.md und README.md nach jeder Änderung ausschließlich in aktueller Fassung ohne nachgezeichneten Verlauf | Alle Stufen, T25 |
@@ -360,6 +427,10 @@ Komponente gelten unverändert, solange sie gewählt ist.
 | A47 | „DNS jetzt prüfen“ erkennt gerade geänderte Einträge einer Maildomain sofort | S8, T49 |
 | A48 | Startseite zeigt, ob das Gerät über das eigene VPN verbunden ist, und öffentlich die installierte Version | S2, T50 |
 | A49 | Nextcloud erscheint im Stil der übrigen Seiten (Name, Farben, Hintergrund, Logo, Favicon) allein über das mitgelieferte Theming | S4, T51 |
+| A50 | Nach der Erstinstallation ist eine laufende Instanz vollständig über die grafische Verwaltung bedienbar, einschließlich Etherpad-Wiederwahl und Speichervergrößerung; Ausnahmen nur nach der festen Liste in Abschnitt 3.3.2 | S2–S9, T54 |
+| A51 | Keine Ausfallmeldung für Dienste, die Wartung, Update oder Systemstart planmäßig anhalten, ohne echte Ausfälle danach zu verschweigen | S3, T52 |
+| A52 | Erscheinungsbild im Adminbereich wählbar: Neon-Werkstatt (Standard), Schlicht hell und Schlicht dunkel für alle eigenen Seiten und Nextcloud | S2/S4, T53 |
+| A53 | IPv6 lässt sich nachträglich im Terminal ein- und ausschalten, mit Vorprüfung der DNS-Einträge und Bestätigung der Firewall-/SSH-Änderung | S1, T55 |
 
 ## 5. Architektur und Komponentenwahl
 
@@ -383,7 +454,7 @@ Nur getrennte Benutzernamen reichen als Isolation nicht aus.
 | DNS und Zeit des Hosts | unbound aus Debian als lokaler rekursiver DNSSEC-validierender Resolver; chrony mit NTS | Nur Konfiguration und Statusprüfung (Abschnitt 6.1); kein eigener Resolver |
 | Tor | Gepflegtes Tor-Paket, isolierter TransPort-/SOCKS-Pfad, Tors DNSPort für DNS der Tor-Peers | Firewall und Einbindung; keine Änderung des Tor-Protokolls |
 | Sicherung | age und Standardarchivformat, etablierte Bibliotheken | Auswahl, konsistente Erzeugung und Wiederherstellung |
-| Persistenz eigener Dienste | Separate SQLite-Datenbanken mit geeignetem gepflegtem Treiber | Versionierte Schemata und Transaktionen; keine gemeinsame Alles-Datenbank |
+| Persistenz eigener Dienste | Separate SQLite-Datenbanken mit geeignetem gepflegtem Treiber | Versionierte Schemata und Transaktionen; keine gemeinsame Alles-Datenbank. Mehrere Dienste öffnen dieselbe Datenbank gleichzeitig: Öffnen wiederholt bei `SQLITE_BUSY` (der Wechsel in den WAL-Modus wartet nicht auf busy_timeout), und Anlegen samt aller Migrationen läuft in einer einzigen `BEGIN IMMEDIATE`-Transaktion, die die Schemaversion erst darin liest |
 | Privilegierte Aktionen | Kleiner lokaler Systembroker plus eingeschränkte Fachadapter | Feste Operationsliste; keine allgemeine Kommandoausführung |
 
 Die Auswahl von dnsproxy/urlfilter ist eine zu validierende Integrationsentscheidung
@@ -793,7 +864,12 @@ TLS mindestens 1.2, moderne sichere Konfiguration, TLS 1.3 bevorzugt. Hostnamen
 validieren, unbekannte Hosts ablehnen, Zertifikate automatisch erneuern und
 rechtzeitig vor Ablauf warnen. HSTS nach erfolgreicher Erstprüfung aktivieren;
 kein automatischer öffentlicher Preload-Antrag. www und die Hauptdomain müssen
-beide eine gültig verschlüsselte Antwort liefern.
+beide eine gültig verschlüsselte Antwort liefern. Vor Nextcloud setzt Caddy die Kopfzeilen, die Nextcloud
+hinter Apache aus seiner `.htaccess` bekäme (`X-Content-Type-Options: nosniff`,
+`Referrer-Policy: no-referrer`, `X-Frame-Options: SAMEORIGIN`,
+`X-Permitted-Cross-Domain-Policies: none`, `X-Robots-Tag: noindex, nofollow`), jeweils
+nur, wenn Nextcloud sie nicht selbst sendet, und meldet Nextcloud
+`modHeadersAvailable`.
 
 Lokale Unix-Sockets sind keine unverschlüsselte Netzwerkverbindung. Lokale
 Loopback-Verbindungen sind nur innerhalb derselben dokumentierten Sicherheitsdomäne
@@ -1291,7 +1367,11 @@ standardmäßig 9 Minuten und ist mit `--ssh-bestaetigungsfrist` zwischen 2 und 
 Minuten einstellbar. Ohne Bestätigung nimmt ein systemd-Timer die Änderung zurück,
 auch wenn der Installer nicht mehr läuft. Abgebrochene
 Installation reparierbar und erneut ausführbar halten; vorhandene Schlüssel,
-Passwörter und Daten nicht überschreiben.
+Passwörter und Daten nicht überschreiben. Der Paketschritt schließt vor
+`apt-get install` eine unterbrochene Paketinstallation mit
+`dpkg --configure -a --force-confold` ab (sonst verweigert apt jede Wiederholung mit
+„dpkg was interrupted“) und gibt dpkg und apt je bis zu 40 Minuten: Ein Abbruch
+mitten im Entpacken ist schlimmer als Warten auf eine langsame Platte.
 
 Nur unvermeidbare Informationen interaktiv erfragen; sichere Werte selbst
 ermitteln. Im Terminal gilt die Fortschrittsanzeige nach Abschnitt 9.6.
@@ -1384,7 +1464,7 @@ Geheimnisse oder fremden Clientadressen.
 Schlichte Übersicht unter Hauptdomain und www mit Links zu den aktivierten
 Komponenten und danach „Sonstiges“. Oben neben dem Namen steht die Anzeige „Eigenes VPN“,
 unten eine Fußleiste mit drei gleich gestalteten Knöpfen: „Impressum“, die
-installierte Versionsnummer (etwa „v1.4“) und „Quelltext/GitHub“ auf das Repository
+installierte Versionsnummer (etwa „v1.5“) und „Quelltext/GitHub“ auf das Repository
 (neuer Tab). Die Versionsnummer ist bewusst öffentlich, damit Familienmitglieder
 sehen, ob ihr Wölkchen aktuell ist. Keine öffentliche Anzeige von Auslastung,
 Nutzern, Padlisten oder internen Fehlern. Hinweistext in einfacher Sprache:
@@ -1480,15 +1560,34 @@ belastet den Server nicht. Auf der Unterseite steht bei AudioTeppich deshalb der
 Hinweis „Ohne eigenes VPN (und im Tor-Modus) klappen nur Podcasts, deren Server den
 direkten Abruf erlauben; für alle anderen brauchst du das eigene VPN.“
 
-**Oberfläche „Neon-Werkstatt“.** Startseite, Sonstiges, die drei
-Verwaltungsbereiche und die Etherpad-Startseite teilen ein Stylesheet:
-Synthwave-Gitter auf dunklem Violett, Neon in Cyan, Magenta und Giftgrün,
-Messingnieten an Flächen und Zahnräder an Marke und Überschriften. Nur
-Systemschriften und CSS, keine Bilder, Webfonts oder fremden Ressourcen;
-Textkontrast mindestens 4,5:1; Animationen (Zahnrad, Cursor, kurzer Glitch) nur ohne
-„Bewegung reduzieren“; Erzwungene-Farben- und Druckansicht ohne Effekte. Der
-Etherpad-Editor selbst behält sein eigenes Aussehen; Nextcloud erhält über sein
-eigenes Theming Name, Farben, Hintergrund und Logo im selben Stil (Abschnitt 10.2).
+**Erscheinungsbild.** Startseite, Sonstiges, Impressum, die drei
+Verwaltungsbereiche und die Etherpad-Startseite teilen ein Stylesheet `/stil.css`.
+Der Betreiber wählt es im Adminbereich auf der Übersicht unter „Erscheinungsbild“
+(Einstellung `erscheinungsbild`, frische Bestätigung nicht nötig, CSRF wie überall);
+es gilt für alle Besucher und für Nextcloud (Abschnitt 10.2):
+
+| Erscheinungsbild | Aussehen |
+|---|---|
+| Neon-Werkstatt (Standard nach der Installation und für die Bildschirmfotos im README) | Synthwave-Gitter auf dunklem Violett, Neon in Cyan, Magenta und Giftgrün, Messingnieten an Flächen und Zahnräder an Marke und Überschriften; Animationen (Zahnrad, Cursor, kurzer Glitch) nur ohne „Bewegung reduzieren“ |
+| Schlicht hell („Leinen“) | einfarbig warmweiß `#f7f5f0`, weiße Flächen, dunkle Schrift `#2b2722`, Akzent Petrol `#0e6655` |
+| Schlicht dunkel („Schiefer“) | einfarbig dunkelgrau `#1c1a17`, Flächen `#25221e`, helle Schrift `#ece5d8`, Akzent Bernstein `#e3b766` |
+
+Die beiden schlichten Fassungen sind auf Lesbarkeit ausgelegt: einfarbige
+Hintergründe ohne Verläufe, Schatten, Animationen, Übergänge oder Muster, dieselben
+Klassen wie die Neon-Werkstatt (ein Test prüft beides) und bedeutungstragende
+Zeichen (✓, !, ✗, ←, ↗) auch ohne Farbe. Für alle drei gilt: nur Systemschriften und
+CSS, keine Bilder, Webfonts oder fremden Ressourcen; Textkontrast mindestens 4,5:1,
+Ränder von Eingabefeldern mindestens 3:1 (Test); Erzwungene-Farben- und Druckansicht
+ohne Effekte. Die Wahl startet einen Auftrag `erscheinungsbild`: Er schreibt
+`stil.css` ins Verzeichnis der Startseite (für die Hauptdomain, die
+Verwaltungsdomains und `pad./fw-start/`) und setzt das Erscheinungsbild von
+Nextcloud. Caddy liefert `stil.css` auf allen diesen Namen mit
+`Cache-Control: no-cache` aus, damit ein Wechsel ohne Leeren des Browsercaches
+sichtbar wird. Wählt der Betreiber erneut, während der Auftrag läuft, übernimmt der
+laufende Auftrag die neue Wahl; es gilt immer die zuletzt gespeicherte. Installation,
+Reparatur und Updates übernehmen die gespeicherte Wahl; eine unbekannte oder leere
+Einstellung gilt als Neon-Werkstatt. Der Etherpad-Editor selbst behält sein eigenes
+Aussehen.
 
 **Spendenbitte.** Die Übersicht des Adminbereichs zeigt oben gut sichtbar:
 „Auch Server-Hausmeister brauchen Kaffee. Wenn dir dein Wölkchen gefällt, halte es
@@ -1579,22 +1678,27 @@ vom Papierkorb. Falls später zugeschaltet, nur mit festem Budget und angepasste
 Spezifikation. Vorschaudateien, Chunks und temporäre Uploadreste haben feste Grenzen
 und Aufräumfristen. Keine großen Video-/Office-Vorschaugeneratoren im Standardprofil.
 
-**Erscheinungsbild.** Nextcloud erscheint im Stil der übrigen Seiten, gesetzt allein
-mit dem mitgelieferten Theming über `occ theming:config`, ohne zusätzliche App:
-Name „FamilienWölkchen“, Slogan „Die eigene Wolke der Familie“, Akzentfarbe
-`#7a52ff`, Hintergrundfarbe `#0f0820`, Adresse der Startseite als Link, ein
-Neon-Hintergrundbild (Synthwave-Himmel mit Sonne, Gitter und Wölkchen, SVG) als
-Standard für Anmeldeseite und Dashboard, das Wölkchen als Logo und Kopfleistenlogo
-(SVG) und als Favicon (PNG mit 256 Pixeln, weil Nextcloud SVG-Favicons nur mit
-Imagick annimmt, das nicht installiert ist). Die Bilder liegen eingebettet im
-Programm; `tools/nextcloud-thema.py` erzeugt sie reproduzierbar, ein Test verbietet
-darin Skripte und Bezüge nach außen. Der Installer setzt das Erscheinungsbild nach
-der Härtung bei jeder Installation, Reparatur und jedem Update, aber nur, wenn sich
-der Stand geändert hat (Prüfsumme in der App-Konfiguration `theming`, Schlüssel
-`familienwoelkchen_stand`). Schlägt das fehl, bricht der Schritt nicht ab: Das
+**Erscheinungsbild.** Nextcloud erscheint im gewählten Erscheinungsbild der übrigen
+Seiten (Abschnitt 10.1), gesetzt allein mit dem mitgelieferten Theming über
+`occ theming:config`, ohne zusätzliche App: Name „FamilienWölkchen“, Slogan „Die
+eigene Wolke der Familie“, Adresse der Startseite als Link und je Erscheinungsbild:
+
+| Erscheinungsbild | Akzent | Hintergrund | Bilder | Darstellung |
+|---|---|---|---|---|
+| Neon-Werkstatt | `#7a52ff` | `#0f0820` mit Neon-Hintergrundbild (Synthwave-Himmel mit Sonne, Gitter und Wölkchen, SVG) für Anmeldeseite und Dashboard | Wölkchen als Logo und Kopfleistenlogo (SVG), Favicon (PNG) | Nutzer wählen hell, dunkel und eigenen Hintergrund selbst |
+| Schlicht hell | `#0e6655` | einfarbig `#f7f5f0` (`background backgroundColor`) | Wölkchen in Petrol | hell erzwungen (`enforce_theme light`) |
+| Schlicht dunkel | `#e3b766` | einfarbig `#1c1a17` | Wölkchen in Bernstein | dunkel erzwungen (`enforce_theme dark`) |
+
+Favicons sind PNG mit 256 Pixeln, weil Nextcloud SVG-Favicons nur mit Imagick
+annimmt, das nicht installiert ist. Die Bilder liegen eingebettet im Programm;
+`tools/nextcloud-thema.py` erzeugt sie reproduzierbar, ein Test verbietet darin
+Skripte und Bezüge nach außen. Der Installer und der Auftrag `erscheinungsbild`
+setzen das Erscheinungsbild nach der Härtung, aber nur, wenn sich der Stand geändert
+hat (Prüfsumme über Werte, Bilder und Darstellung in der App-Konfiguration
+`theming`, Schlüssel `familienwoelkchen_stand`). Zurück zur Neon-Werkstatt entfernt
+`enforce_theme` wieder. Schlägt das Setzen fehl, bricht der Schritt nicht ab: Das
 Aussehen ist keine Schutzfunktion; ein Hinweis erscheint, und der nächste Aufruf
-versucht es erneut. Nutzer behalten Nextclouds eigene Darstellungswahl (hell, dunkel,
-eigener Hintergrund); ein dunkles Design wird nicht erzwungen.
+versucht es erneut.
 
 Caddy begrenzt Anfragekörper vom Typ Formular (`application/x-www-form-urlencoded`,
 `multipart/form-data` ohne Dateiupload) und JSON an Nextcloud auf 16 MB, weil
@@ -1638,8 +1742,18 @@ Terminal gilt `--nextcloud-gb N` oder die Empfehlung. Die Wahl wird im
 Installationszustand gespeichert; reicht der Platz dafür beim Anlegen des Volumes
 nicht mehr, bricht der Schritt mit Hilfe ab. Besteht das Volume, fragt eine
 Wiederholung nicht erneut. Nach einer Vergrößerung der Festplatte beim Anbieter
-erweitert der Root-Befehl `familienwoelkchen nextcloud volume-vergroessern` das
-Budget um eine gewählte Zahl von GB, mit derselben Anzeige und demselben Mindestrest.
+erweitert der Betreiber das Budget im Adminbereich auf der Seite „Nextcloud“ unter
+„Speicher vergrößern“ um eine ganze Zahl von GB: Die Seite zeigt jetzige Größe,
+freien Platz, Mindestrest, Höchstwert und Empfehlung (dieselbe Rechnung wie bei der
+Installation, Untergrenze 1 GB) und verlangt das Häkchen „Verkleinern ist später
+nicht möglich“ und eine frische Bestätigung. Der Broker prüft die Zahl gegen den
+Höchstwert und legt den Auftrag `nextcloud-vergroessern` zusammen mit der gewählten
+Größe in einer Transaktion an; ein zweiter Auftrag, solange einer wartet oder läuft,
+wird abgelehnt. Der Jobausführer rechnet vor dem Vergrößern neu (seit der Wahl kann
+Platz verbraucht sein) und erweitert Datei, Loop-Gerät und Dateisystem im laufenden
+Betrieb; Nextcloud bleibt nutzbar. Die Seite zeigt den laufenden und den letzten
+Auftrag. Der Root-Befehl `familienwoelkchen nextcloud volume-vergroessern` macht
+dasselbe im Terminal.
 Zusätzlich gemeinsame Familienquote und sinnvolle Einzelkontingente anbieten.
 
 Ein überprüftes hartes Dateisystembudget oder vorab reserviertes begrenztes Volume
@@ -1652,7 +1766,13 @@ fstrim-Lauf das Volume nicht; ein Trim würde die Belegung freigeben (in S0
 nachgewiesen). Der Selbsttest vergleicht stündlich die belegten Blöcke mit der
 Dateigröße, belegt Fehlendes mit `fallocate` nach und meldet einen Fehler, wenn das
 nicht gelingt. Kein eigenes Werkzeug ruft `fstrim -a` auf. Vergrößern im Betrieb
-geht mit `fallocate` und `resize2fs`, Verkleinern nicht. Ein sparsames Image oder
+geht mit `fallocate`, `losetup --set-capacity` und `resize2fs`, Verkleinern nicht.
+Danach nullt der Kernel (ext4lazyinit) die Inode-Tabellen der neuen Blockgruppen im
+Hintergrund, und das Loop-Gerät macht daraus Löcher in der Volumedatei. Der
+Vergrößerungsauftrag wartet deshalb, bis `dumpe2fs` für alle Gruppen
+`ITABLE_ZEROED` meldet (höchstens 15 Minuten), belegt mit `fallocate --keep-size`
+nach und verlangt erst dann die vollständige Belegung; sonst käme eine Stunde später
+eine falsche Warnung `NEXTCLOUD_VOLUME_NACHBELEGT`. Ein sparsames Image oder
 Polling allein reserviert keinen Platz.
 Keine automatische Neuformatierung des Root-Dateisystems.
 
@@ -1722,7 +1842,11 @@ aktiv; abgeschaltet wird über die `files_sharing`-Werte
 `outgoing_server2server_share_enabled`, `incoming_server2server_share_enabled`,
 `outgoing_server2server_group_share_enabled`,
 `incoming_server2server_group_share_enabled`, `lookupServerEnabled` und
-`lookupServerUploadEnabled` (alle `no`) sowie die deaktivierte App `federation`. In S0
+`lookupServerUploadEnabled` (alle `no`) sowie die deaktivierte App `federation`.
+Zusätzlich antwortet Caddy auf die Föderationsschnittstellen mit 404
+(`/ocm-provider`, `/ocs-provider`, `/.well-known/ocm`, `/ocm`, `/index.php/ocm` und
+`/index.php/.well-known/ocm` samt Unterpfaden), damit sie auch Erkennung und
+öffentlichen Schlüssel nicht preisgeben. In S0
 nachgewiesen: ausgehend 403, eingehende OCM-Freigaben 503, nichts gespeichert.
 
 **Keine zusätzliche ruhende Verschlüsselung.** Das Profil enthält keine
@@ -2329,7 +2453,17 @@ eingetragene Domains auf; der Broker selbst kennt die Domainliste nicht und lehn
 alles ab, was keine Maildomain sein kann (keine gültige Domain, nur ein Label,
 lokale oder reservierte Zonen wie `localhost`, `.local`, `.arpa`, `.onion`). So erkennt der Server gerade geänderte Einträge sofort, auch wenn
 er vorher eine ältere oder negative Antwort zwischengespeichert hatte. Automatische
-Prüfungen nutzen den normalen Cache.
+Prüfungen nutzen den normalen Cache. Die Prüfung ist so streng wie die Empfänger:
+Ein SPF-Eintrag muss genau mit `v=spf1` beginnen, ein DMARC-Eintrag genau mit
+`v=DMARC1;` (RFC 7489: Leerraum nur um das Gleichheitszeichen). Ein Leerzeichen oder
+Zeichen davor ist ein häufiger Abschreibfehler; Empfänger verwerfen den Eintrag dann,
+also gilt er als falsch, mit genau diesem Hinweis.
+
+Die Anleitung weist darauf hin, Einträge erst einzutragen und dann auszuprobieren:
+Ein vorher abgefragter, noch nicht vorhandener Name bleibt in Router und
+Anbieter-Resolver als „gibt es nicht“ gespeichert, bei Netcup (SOA-Minimum 86400)
+bis zu einen Tag. Das README nennt die Abhilfe (Router neu starten, vorübergehend
+einen öffentlichen DNS-Server eintragen oder warten).
 
 Vor Aktivierung einer weiteren Domain Domainkontrolle über einen zufälligen
 TXT-Nachweis oder ein gleichwertiges standardkonformes Verfahren prüfen.
@@ -2857,6 +2991,19 @@ Ist ein Mailweg gestört, etwa weil Port 25 für die externe Adresse noch nicht
 nachgewiesen ist oder das Sammelpostfach sein Kontingent erreicht hat, zeigt das
 Adminpanel das dauerhaft an; es gibt keinen Ausweichkanal über fremde Dienste.
 
+**Ruhezeiten der Ausfallmeldung.** Die minütliche Dienstprüfung vermerkt
+`DIENST_AUSGEFALLEN` (und löst damit eine Mail aus) nicht, wenn ein Dienst planmäßig
+angehalten ist: während einer laufenden Installation oder Wiederholung (Phase nicht
+fertig und Installationszustand in den letzten 30 Minuten geschrieben; eine
+abgebrochene Installation schweigt also nicht auf Dauer), solange ein Auftrag
+läuft, der Dienste anhält (Wartung, Update, Update mit Netzänderung, Etherpad ab-
+oder wieder wählen; Herzschlag innerhalb der letzten zehn Minuten), zehn Minuten nach
+dessen Ende und in den ersten zehn Minuten nach dem Systemstart. Laufende Dienste
+gelten auch dann als behoben. Nach der Ruhezeit wird ein weiterhin gestoppter Dienst
+wie jeder Ausfall vermerkt; die Ruhezeit verschweigt also nur planmäßige
+Unterbrechungen. Unerwartete Neustarts meldet unabhängig davon die
+Integritätsprüfung (Abschnitt 16.5).
+
 ### 16.5 Integritätsprüfung und unerwartete Neustarts
 
 Eine eigene Prüfung sucht nach bekannten Anzeichen einer Kompromittierung
@@ -3235,11 +3382,18 @@ automatische Wartungslauf nicht erneut; eine höhere Freigabe oder die manuelle
 Sofortinstallation versucht es wieder.
 
 Der Installer der neuen Freigabe läuft beim U1-Update im Jobausführer der
-installierten Version und damit unter deren Speichergrenze (`MemoryHigh=192M`,
-`MemoryMax=256M`, kein Swap). Über `MemoryHigh` wird ein Prozess nicht beendet,
-sondern gedrosselt, im schlimmsten Fall bis zum Stillstand. Deshalb liest der
-Installer große Dateien (Freigabedateien, Programm- und Etherpad-Archiv) nur
-gestreamt und setzt im Updateweg eine weiche Go-Speichergrenze von 96 MiB. Die
+installierten Version und damit unter deren Speichergrenze (ab v1.5
+`MemoryHigh=448M`, `MemoryMax=640M`; bis v1.4 `192M`/`256M`; kein Swap). Über
+`MemoryHigh` wird ein Prozess nicht beendet, sondern gedrosselt, im schlimmsten Fall
+bis zum Stillstand. Deshalb liest der Installer große Dateien (Freigabedateien,
+Programm- und Etherpad-Archiv) nur gestreamt und setzt im Updateweg und bei Aufträgen
+aus dem Adminbereich eine weiche Go-Speichergrenze von 96 MiB. In derselben Einheit
+laufen Paketinstallationen (U2 mit `apt-get dist-upgrade`, Node.js bei der
+Etherpad-Wiederwahl); dpkg-deb und der Seitencache der entpackten Dateien zählen dort
+mit. Mit 192M/256M blieb das Entpacken von Node.js (294 MB) neben Installer und
+Jobausführer im Drosseln stecken und endete nach elf Minuten im OOM-Kill mit halb
+installiertem Paket (Laborbefund v1.5); daher die höheren Grenzen. Der Jobausführer
+belegt sie nur während eines Auftrags. Die
 Laborabnahme begrenzt jedes Update auf 20 Minuten (v1.2: der v1.2-Installer
 hing zuvor im v1.0-Jobausführer, weil er das Etherpad-Bündel ganz einlas).
 Die Vorprüfung einer bestehenden Installation wartet bis zu 150 Sekunden auf
@@ -3612,7 +3766,7 @@ fragt er auch innerhalb einer Stufe gezielt beim Herausgeber nach.
 |---|---|---|
 | S0 – Machbarkeit und Freigabematrix | Konkrete Upstream-Versionen/Lizenzen, Gesamtlizenz und Lizenzpflichten je ausgeliefertem Programm; Sicherheits-/Datenplan; geprüfte SSHSIG-Freigabe, Komponentenrahmen und Bezugsweg je externer Komponente, Versionsparser, Releasewerkzeuge mit Testbuild-Prüfung; Hooks, Speicherverfahren und Ressourcenmessung | Nachweise für SSHSIG-Prüfung, Testbuild-Trennung, Komponentenrahmen und Upstream-Authentifizierung je Bezugsweg, große vX.Y-Werte, Nextcloud-Erstwechsel/Passwortspeicherung/getrennte Linkpasswortlänge/Außenkontakte, DNS-Zähler ohne Querylogs, Tor-DNS, Mail-Zustellstatus, Absenderkorrektur per Milter vor der DKIM-Signatur, Postfachpasswortverfahren unter Dovecot, Sperrlisten-Nutzungsbedingungen, sechs Listen, RAM-Bedarf für 4 GB und 2 GB und hartes Plattenbudget |
 | S1 – Sicherer Basishost | Verbindliche Vorprüfung, Startskript, Installer, SSH, Firewall, HTTPS, lokaler Resolver und NTS, Dienstkonten, Broker, Rohlogvermeidung und Autostart | Falsches DNS, fehlende Werkzeuge/Ressourcen und nicht prüfbare öffentliche Pfade verursachen Abbruch vor dauerhaften Änderungen; Port-25-Problem erzeugt nur Warnung; erfolgreiche Installation, Wiederholung, Sandbox-Negativtests und Reboot |
-| S2 – Eigene Verwaltung | Drei getrennte Anmeldedomänen, Erstwechsel, TOTP/Codes, Root-Notfallbefehl, sichere Sitzungen, Loginschutz mit /64-Bündelung und VPN-Kontingent, Dark-Mode-Grundoberfläche, Startseite und typisierte Ereignisse | Parallele Codeverwendung, Sitzungs-/CSRF-/Objektrechte, Sperrzustände und Notfallzurücksetzung geprüft; keine zweite Oberfläche umgeht den Faktor einer anderen |
+| S2 – Eigene Verwaltung | Drei getrennte Anmeldedomänen, Erstwechsel, TOTP/Codes, Root-Notfallbefehl, sichere Sitzungen, Loginschutz mit /64-Bündelung und VPN-Kontingent, Grundoberfläche mit wählbarem Erscheinungsbild, Startseite und typisierte Ereignisse | Parallele Codeverwendung, Sitzungs-/CSRF-/Objektrechte, Sperrzustände und Notfallzurücksetzung geprüft; keine zweite Oberfläche umgeht den Faktor einer anderen |
 | S3 – Betrieb und Sicherungsgrundlage | Jobengine, Speicherautomat, Metriken, Selbsttests, Benachrichtigungen, Live-Diagnose, tägliche Updatepipeline für signierte U1-Updates mit Verzögerung und rahmengebundene U2-Updates, Lückenabgleich, kleine Backups, Backup-Erinnerung und Restoregrundlage | SSH-Signatur-/Hash-/Versionsfehler blockieren U1, Upstream-Signatur-/Quellen-/Rahmenfehler blockieren U2; Verzögerungsregeln; ENOSPC-, Inoden-, Update-, Reboot- und Backupabbrüche; kleiner frischer Restore |
 | S4 – Nextcloud | Konten, Notes, TOTP-Pflicht, Freigaberegeln, Föderation aus, kein Mailversand, abgeschaltete Außenkontakte, keine reversible Passwortkopie/Client-IP-Daten, Papierkorb aus, harte Speichergrenze | Web und WebDAV/API bis Erstwechsel und TOTP-Einrichtung gesperrt; Freigabe- und Föderationsregeln auch per API durchgesetzt; 20-GB-Dateiprofil, parallele Uploads und kleine freie Reserve getestet; komponentenspezifischer Backup-/Updateadapter |
 | S5 – Etherpad | Öffentlicher Editor und Startseite, Erklärungstext, Fristplugin mit 24-Stunden-Frist für unbearbeitete Pads, Sperren/Löschen durch den Admin, Abwahl mit Löschung, Zähler, Limits | Gleichzeitige Bearbeitung; Monats-/Sommerzeit-/Ablauftests; abgelaufene und gesperrte offene Pads gesperrt; vollständige Revisionenbereinigung und Backupintegration |
@@ -3639,19 +3793,45 @@ Tests aus Abschnitt 23):
 
 ### 22.3 Testumgebung und Handgriffe des Herausgebers
 
-Entwickelt und geprüft wird ausschließlich lokal, ohne Testserver und Testdomains im
-Internet: Unit- und Integrationstests (`go test ./...`) und
+Entwickelt und geprüft wird grundsätzlich lokal: Unit- und Integrationstests (`go test ./...`) und
 lokale KVM-VMs mit den Eckwerten der Referenz (Abschnitt 20.2), einer Infrastruktur-VM
 mit DNSSEC-signierter Testzone `familie.test`, Pebble als Labor-Zertifizierungsstelle,
 lokalen Mailgegenstellen und einem lokalen Freigabeserver für Updatepfade, alles mit
 Testbuilds (Abschnitt 5.7). Die Skripte liegen in `docs/s1/labor` (Grundaufbau) und
-`docs/v1.1/labor` bis `docs/v1.4/labor` (Abnahmen v1.1 bis v1.4). Was sich so nicht prüfen lässt, wird offen
+`docs/v1.1/labor` bis `docs/v1.5/labor` (Abnahmen v1.1 bis v1.5). Was sich so nicht prüfen lässt, wird offen
 benannt und nicht als geprüft ausgegeben: Zustellung an fremde Mailserver und deren
 Spamfilter, Reverse-DNS beim Hoster, Let's Encrypt selbst, Port-25-Sperren und
 Eigenheiten bestimmter Hoster. Diese realen Wege sind mit v1.0 auf einem echten
 Server bei Hetzner mit Port-25-Freigabe, Testdomain und externem Testpostfach
 nachgewiesen (Stufenberichte S8 und S9); Werte jener Testumgebung stehen nie im
 Repository.
+
+**Abnahme auf echten Servern.** Stellt der Herausgeber für eine Version echte Server
+mit eigenen Domains bereit (für v1.5 zwei vServer), ergänzt diese Abnahme die
+Laborabnahme, ersetzt sie aber nicht: Zerstörende Tests, Tests mit verstellter Uhr
+und Fehlerinjektion an Daten bleiben im Labor. Ausnahme ist der VPN-Ausgang über
+kommerzielle Anbieter, den das Labor nicht echt nachbilden kann: Trägt der
+Herausgeber in der Verwaltung echte Anbieterverbindungen ein (die Zugänge sieht und
+nutzt der Agent nicht), prüft der Agent dort Verteilung, Störungen einzelner und
+aller Verbindungen, Tor-Störungen, Moduswechsel und den Wechsel nach zwei Stunden mit
+einem Testgerät in einem eigenen Netz-Namensraum und zählt dabei jedes Paket, das am
+Tunnel vorbei ins Internet ginge. Auf den echten Servern liegt der Schwerpunkt
+auf dem Schutz der Nutzerdaten und dem Schutz des Servers vor Angriffen aus dem
+Internet (Prüfung von außen und vom jeweils anderen Server) sowie auf allen
+Mailwegen: Versand in beide Richtungen zwischen den Servern und mit einem externen
+Postfach, bei dem der Herausgeber hilft. Regeln:
+
+- Der Agent erzeugt für die Abnahme einen eigenen SSH-Schlüssel; der Herausgeber
+  hinterlegt dessen öffentlichen Teil für root. Der private Teil bleibt außerhalb des
+  Repositorys und wird nach der Abnahme gelöscht.
+- DNS- und PTR-Einträge setzt der Herausgeber beim Anbieter selbst, nach den Tabellen
+  im README. Zugangsdaten zu Anbieter- oder Domainkonten erhält der Agent nie.
+- Domains, Adressen, Schlüssel und Zugangsdaten dieser Server stehen nie im
+  Repository, auch nicht in Berichten; Berichte nennen sie nur „Server A“ und
+  „Server B“.
+- Installiert wird zuerst ein Testbuild (Abschnitt 5.7); nach der Veröffentlichung
+  folgt auf Wunsch die signierte Vorversion mit Update auf die signierte neue Version.
+- Vor einem produktiven Einsatz werden die Server neu installiert.
 
 Der Entwickleragent erhält keine API-Tokens, Passwörter oder Kontozugänge des
 Herausgebers. Signieren und Veröffentlichen bleiben Handgriffe des Herausgebers
@@ -3705,6 +3885,28 @@ Abhängigkeiten aktualisiert, gilt die verkürzte Abnahme nur, wenn diese
 Aktualisierung nichts geändert hat. Den Zeitplan nach 22.4 legt der Entwickleragent auch
 für die verkürzte Abnahme vor.
 
+### 22.6 Abschluss jeder Version
+
+Jede Version endet mit diesem Abschluss, ohne dass der Herausgeber ihn eigens
+beauftragt:
+
+1. **Vor Beginn:** Unklarheiten klärt der Agent, bevor er anfängt, und schlägt dafür
+   jeweils mehrere Optionen mit seiner Empfehlung vor.
+2. **Aufräumen:** Hat der Herausgeber für die Version Dateien in die
+   Entwicklungsumgebung kopiert, die inzwischen eingearbeitet und nicht mehr nötig
+   sind, löscht der Agent sie. Hat er keine bereitgestellt, entfällt der Schritt.
+3. **SPEC.md und PROMPT.md:** Alle Änderungen und Entscheidungen der Version werden
+   eingearbeitet, so dass beide den abschließend implementierten Stand der neuesten
+   Version beschreiben und als Vorlage für eine neue, eigenständige Entwicklung
+   taugen. Überholtes aus älteren Versionen wird gestrichen oder ersetzt
+   (Abschnitt 24.1).
+4. **README:** Das README für GitHub wird an die neue Version angepasst.
+5. **GitHub:** Der Agent stellt die Version so weit fertig, wie es ohne den
+   Herausgeber geht: Commits, Push auf `main`, Release-Notes, Abnahmeberichte und
+   die vorbereitete Freigabe nach Abschnitt 26.1.
+6. **Signieren und Freigeben:** Zum Schluss legt er die fertig ausgefüllten Befehle
+   zum Signieren und Freigeben nach Abschnitt 26.2 mit der Freigabe-Commit-ID vor.
+
 ## 23. Verbindlicher Testkatalog
 
 | ID | Test und erwartetes Verhalten |
@@ -3730,7 +3932,7 @@ für die verkürzte Abnahme vor.
 | T19 | Eingehend DATA vor TLS und ausgehend unverschlüsseltes Ziel blockiert, Absender erhält Nichtzustellnachricht; DANE- und MTA-STS-Ziel mit ungültigem Zertifikat werden nicht beliefert, übrige Ziele verschlüsselt ohne Zertifikatsprüfung mit korrekter Statusanzeige; IMAP nur auf 993 und Submission nur auf 465 mit TLS, keine Anmeldung ohne TLS, Ports 143/110/587 geschlossen; Postfachpasswort nur einmal angezeigt, Neuerzeugung beendet bestehende Sitzungen; Passwortraten begrenzt ohne persistente IP-Daten; volles Kontingent lehnt neue Mails während SMTP vorübergehend ab, nie Annahme mit späterem Verlust; Kontingentänderung je Postfach und Prüfung gegen den Plattenplan; verzögerte/abgebrochene finale SMTP-Bestätigung, Queuegrenze und 48-Stunden-Ablauf geprüft; Erfolgssummen nicht bei jedem Retry erhöht |
 | T20 | Kleine Sicherung läuft exakt ab; Fullstream mit der Datenmenge der Referenz (Abschnitt 20.2) mit konstantem RAM-/Diskbudget; Abbruch/Timeout hebt Schreibsperren sicher auf; Entschlüsselung und Integritätsprüfung mit gesichertem Eigentümerschlüssel; Backup-Erinnerung erscheint nach eingestellter Frist und verschwindet nach vollständig ausgeliefertem Vollbackup, ein abgebrochener Stream zählt nicht |
 | T21 | Frischer Restore aller Komponenten und bewusster Teilrestore; falscher Schlüssel, falsche Version, Archivbombe und Traversal zurückgewiesen; abgelaufene Daten/Peers nie öffentlich; nach Vorfall keine stille alte Berechtigung; die Verwaltungszugänge der frischen Installation gelten nach dem Restore, Sicherungen enthalten keine Zugangsdaten von admin/mail/vpn; Backup einer Instanz mit altem Release-Schlüssel lässt sich auf einer Neuinstallation mit neuem Schlüssel wiederherstellen, ohne dass der alte Schlüssel übernommen wird |
-| T22 | Browsernetzprüfung lädt ausschließlich eigene Assets; deutsche Texte/Datum/Berlin, responsive dunkle Oberfläche, Tastaturbedienung, ausreichender Kontrast und verständliche Farben/Zahlen |
+| T22 | Browsernetzprüfung lädt ausschließlich eigene Assets; deutsche Texte/Datum/Berlin, responsive Oberfläche in allen drei Erscheinungsbildern, Tastaturbedienung, ausreichender Kontrast und verständliche Farben/Zahlen |
 | T23 | CPU-/RAM-Gewichtung, fehlende Messtage, aktuelle Platte und 90-Tage-Ereignisdeduplizierung einschließlich vieler Wiederholungen; keine erfundene historische Abdeckung |
 | T24 | Listentreffer, echter Nichttreffer, Timeout, Zugangs-/Lizenz-/Resolverfehler getrennt; unerreichbare Quelle ergibt niemals grüne Entwarnung |
 | T25 | Frische README-Installation ohne Insiderwissen; alle Optionen und Abhängigkeiten nachvollziehbar; ausführbare Dokumentationsbeispiele enthalten keine echten Secrets; erster README-Teil ohne Fachbegriffe verständlich; SPEC.md, PROMPT.md und README.md entsprechen dem Release und enthalten nach Abschnitt 24.1 keine überholten oder als Verlauf nachgezeichneten Aussagen |
@@ -3755,11 +3957,15 @@ für die verkürzte Abnahme vor.
 | T44 | `prepare` bricht ab, wenn es frühere Freigaben gibt und der Updatepfad fehlt oder die neueste ausschließt; eine v1.0-Instanz lehnt eine Freigabe ohne Pfad ab (`U1_FREIGABE_ABGELEHNT/pfad`) und aktualisiert danach auf v1.2; v1.1 aktualisiert auf v1.2; jedes Update in höchstens 20 Minuten, das Kopieren einer großen Freigabedatei belegt kaum Speicher (`TestCopyNoFollowStreamt`) |
 | T45 | Jedes Werkzeug ohne externe Skripte, Stile, Schriften und Bilder (Test); lokal per `file://` vollständig nutzbar ohne Fehlermeldung; je Werkzeug ein Manifest mit Name „FamilienWölkchen · NAME“, Kurzname, eigenem Geltungsbereich und Symbolen in 192 und 512 Pixeln, ausgeliefert als `application/manifest+json`; in Chromium als App installierbar; Service Worker hält das Werkzeug ohne Netz nutzbar und liefert nach Änderung den neuen Stand, sobald Netz besteht; Link „← FamilienWölkchen“ online sichtbar, lokal ausgeblendet; keine Versionsnummern; Zählerstände ohne automatischen Abruf einer Datendatei und mit gespeichertem Stand nach Neustart des Browsers; Impressum: Knopf in der Fußleiste von Startseite und Sonstiges, Standardtext bei leerem Feld, Betreibertext nach Speichern, Reparatur und Update unverändert, eingegebenes HTML erscheint als Text, Text über 4000 Zeichen abgelehnt, Hinweis im Adminbereich nur bei leerem Feld |
 | T46 | Mail an einen Alias ohne Postfach: Vermerk mit Datum, Uhrzeit (Europe/Berlin, Sommer- und Winterzeit per Unit-Test mit eingestellter Uhr) und Adresse oben im Klartext und in der Kopfzeile; zwei Aliase in einer Mail: beide genannt; gemischte Empfänger mit Alias-Postfach und Bcc: Alias-Postfach erhält die Mail unverändert, kein Vermerk nennt eine fremde Adresse; signierte und verschlüsselte Mail nur mit Kopfzeile, S/MIME- und OpenPGP-Signatur bleiben gültig; Benachrichtigung des Servers ohne Vermerk; Klartext-, HTML- und Mail mit Anhängen bleiben in Thunderbird vollständig lesbar; Zustellschritt gestoppt: Mails bleiben in der Warteschlange und werden nach dem Start zugestellt; Kontingentablehnung von Dovecot kommt bei Postfix unverändert an; große Mail bis zur Größengrenze ohne übermäßigen Speicher; ein von außen gesetztes ORCPT auf Port 25 wird abgelehnt, ein ORCPT, das nicht ins Sammelpostfach führt, ergibt keinen Vermerk |
-| T47 | Labor mit Anbieter-VM und zwei hinterlegten Verbindungen: Anbieter-Gerät erreicht das Internet nur über seine zugewiesene Verbindung und DNS nur über deren DNS-Server durch den Tunnel (Beobachtung am äußeren Interface); Geräte verteilen sich zufällig auf beide Verbindungen; Verbindung gestoppt oder Endpunkt blockiert: ihre Geräte weichen innerhalb von drei Minuten plus einem Abgleich auf die andere aus, ohne direkten Weg dazwischen; beide gestört, Schnittstelle `wg-fw-anbN`, Routingregel, Route oder Tabelle `inet familienwoelkchen-anbieter` entfernt, Firewall neu geladen, Neustart, Wiederherstellung, Moduswechsel normal↔anbieter mit bestehenden Verbindungen, IPv6 mit und ohne IPv6 beim Anbieter: kein direkter Nutzdaten-, DNS- oder IPv6-Weg; Übernahme einer gespeicherten Einzelverbindung als Verbindung 1 und Abbau von `wg-fw-anb` und Tabelle 51821 beim Update; elfte Verbindung und doppelte Konfiguration abgelehnt; Dienste des Servers und Podcast-Abruf bleiben erreichbar; Sperrlisten und Torrent-Regeln wirken; Konfiguration mit unzulässigen Schlüsseln abgelehnt; private Schlüssel in keiner Status-API und keinem Protokoll; normale und Tor-Geräte unbeeinflusst; zufällige Erstzuweisung, Ausweichen, Wechsel nach zwei Stunden nur im Ruhezustand, Übernahme der Zuweisung aus dem Kernel, Warnung nach zehn Minuten ohne Handshake, Ereignis je Verbindung mit Benachrichtigung nach einer Stunde (Unit-Tests mit eingestellter Uhr und festem Zufall); Regelpaare und Verbindungswechsel im unprivilegierten Netz-Namensraum geprüft (Unit-Test); echte Verbindungen zu Mullvad und IVPN werden nur als ungeprüft benannt, solange kein Konto zur Verfügung steht |
+| T47 | Labor mit Anbieter-VM und zwei hinterlegten Verbindungen: Anbieter-Gerät erreicht das Internet nur über seine zugewiesene Verbindung und DNS nur über deren DNS-Server durch den Tunnel (Beobachtung am äußeren Interface); Geräte verteilen sich zufällig auf beide Verbindungen; Verbindung gestoppt oder Endpunkt blockiert: ihre Geräte weichen innerhalb von drei Minuten plus einem Abgleich auf die andere aus, ohne direkten Weg dazwischen; beide gestört, Schnittstelle `wg-fw-anbN`, Routingregel, Route oder Tabelle `inet familienwoelkchen-anbieter` entfernt, Firewall neu geladen, Neustart, Wiederherstellung, Moduswechsel normal↔anbieter mit bestehenden Verbindungen, IPv6 mit und ohne IPv6 beim Anbieter: kein direkter Nutzdaten-, DNS- oder IPv6-Weg; Übernahme einer gespeicherten Einzelverbindung als Verbindung 1 und Abbau von `wg-fw-anb` und Tabelle 51821 beim Update; elfte Verbindung und doppelte Konfiguration abgelehnt; Dienste des Servers und Podcast-Abruf bleiben erreichbar; Sperrlisten und Torrent-Regeln wirken; Konfiguration mit unzulässigen Schlüsseln abgelehnt; private Schlüssel in keiner Status-API und keinem Protokoll; normale und Tor-Geräte unbeeinflusst; zufällige Erstzuweisung, Ausweichen, Wechsel nach zwei Stunden nur im Ruhezustand, Übernahme der Zuweisung aus dem Kernel, Warnung nach zehn Minuten ohne Handshake, Ereignis je Verbindung mit Benachrichtigung nach einer Stunde (Unit-Tests mit eingestellter Uhr und festem Zufall); Regelpaare und Verbindungswechsel im unprivilegierten Netz-Namensraum geprüft (Unit-Test); mit vier echten kommerziellen Verbindungen auf einem echten Server geprüft (Abschnitt 22.3, v1.5): Verteilung, Ausweichen, alle gestört, Regeln gelöscht, Tor gestört, Moduswechsel und Wechsel im Ruhezustand ohne ein einziges direktes Paket |
 | T48 | Update aus dem Adminbereich mit Checkpoint und anschließendem Neustart: die Seite zeigt durchgehend Stand oder erwartete Unterbrechung, die Verwaltungsdomains zeigen während der angehaltenen Verwaltung die Wartungsseite mit Schritt und ohne Version, nach dem Ende erscheint das Ergebnis ohne Handgriff oder, wenn die Verwaltung neu gestartet wurde, nach dem Hinweis auf die neue Anmeldung; ohne Skript lädt sich die Seite selbst neu |
 | T49 | „DNS jetzt prüfen“ erkennt einen geänderten Eintrag sofort, obwohl vorher eine andere oder negative Antwort im Cache lag; nur der Maildienst darf den Cache leeren lassen, nur vor „DNS jetzt prüfen“ und nur für eingetragene Domains; der Broker lehnt ungültige, einstufige, lokale und reservierte Namen ab; scheitert das Leeren, läuft die Prüfung trotzdem; `unbound-control` ist nur über `/run/unbound.ctl` erreichbar (keine Netzadresse), Mitglied der Gruppe unbound ist nur der Broker |
 | T50 | Startseite, Sonstiges und Impressum aus dem VPN (normales und Anbieter-Gerät) mit grüner Anzeige „Eigenes VPN aktiv“, von außen und im Tor-Modus mit roter Anzeige und Erklärung; `index.vpn.html` von außen 404; beide Fassungen mit `Cache-Control: no-store`; Anzeige ohne Skript und nicht allein über Farbe; Fußleiste mit drei gleich gestalteten Knöpfen, Versionsnummer gleich der installierten Version; Quelltext-Link öffnet einen neuen Tab |
-| T51 | Nach Installation zeigen Anmeldeseite und Dashboard von Nextcloud Name „FamilienWölkchen“, Slogan, Akzentfarbe, Neon-Hintergrund, Wölkchen-Logo und Favicon (PNG); ohne zusätzliche App; zweite Installation oder Reparatur ruft occ für das Erscheinungsbild nicht erneut auf (Stand unverändert); Fehler beim Setzen bricht die Installation nicht ab; eingebettete Bilder ohne Skripte und Bezüge nach außen (Unit-Test); Nutzer können eigenes Design und Hintergrund weiter wählen |
+| T51 | Nach Installation zeigen Anmeldeseite und Dashboard von Nextcloud Name „FamilienWölkchen“, Slogan, Akzentfarbe, Neon-Hintergrund, Wölkchen-Logo und Favicon (PNG); ohne zusätzliche App; zweite Installation oder Reparatur ruft occ für das Erscheinungsbild nicht erneut auf (Stand unverändert); Fehler beim Setzen bricht die Installation nicht ab; eingebettete Bilder ohne Skripte und Bezüge nach außen (Unit-Test); in der Neon-Werkstatt können Nutzer eigenes Design und Hintergrund weiter wählen |
+| T52 | Während eines Auftrags, der Dienste anhält, bis zehn Minuten nach seinem Ende und in den ersten zehn Minuten nach dem Systemstart vermerkt die Dienstprüfung keinen Ausfall und meldet „übersprungen“ mit Grund (Unit-Test mit eingestellter Uhr; Labor: Etherpad-Wiederwahl und Update mit Neustart ohne `DIENST_AUSGEFALLEN`); Gegenprobe: nach der Ruhezeit wird ein gestoppter Dienst vermerkt und nach dem Start als behoben geführt; ein laufender Dienst gilt auch in der Ruhezeit als behoben; eine abgebrochene Installation, deren Zustand seit mehr als 30 Minuten nicht geschrieben wurde, unterdrückt keine Ausfälle mehr (Unit-Test) |
+| T53 | Erscheinungsbild im Adminbereich wählbar (CSRF, nur bekannte Werte, kein Zusatzfeld, im Mailbereich nicht vorhanden); nach der Wahl liefern Startseite, Verwaltung und Etherpad-Startseite das gewählte Stylesheet mit `Cache-Control: no-cache`, Nextcloud Akzent, Hintergrund, Logo, Favicon und erzwungene Darstellung der Tabelle in 10.2; zwei Wahlen kurz nacheinander: die letzte gilt; zurück zur Neon-Werkstatt entfernt `enforce_theme`; Wahl bleibt über Updates erhalten; schlichte Fassungen ohne Verläufe, Schatten, Animationen und Übergänge, mit denselben Klassen wie die Neon-Werkstatt und Kontrast nach WCAG (Unit-Tests) |
+| T54 | Etherpad wieder wählen aus dem Adminbereich: ohne Häkchen und ohne frische Bestätigung kein Auftrag; fehlender DNS-Eintrag für pad.: Auftrag scheitert in der Vorprüfung, nichts verändert, Befunde mit Abhilfe auf der Etherpad-Seite; Abbruch mitten in der Einrichtung (Labor: Node.js per apt-Pin gesperrt): Ursache auf der Etherpad-Seite, erneute Wahl nach der Behebung setzt fort und meldet die Installation vollständig; nach einer Installation ohne Etherpad wird Node.js nachinstalliert; mit Eintrag: Etherpad unter pad. erreichbar im gewählten Erscheinungsbild, `ETHERPAD_GEWAEHLT` vermerkt, keine Ausfallmeldung; eine nötige Firewall-/SSH-Änderung bricht vor jeder Änderung ab. Speicher vergrößern: nur ganze GB bis zum Höchstwert, nur fw-admin und root, Häkchen und frische Bestätigung, zweiter Auftrag abgelehnt ohne die erste Wahl zu ändern; Volume und Dateisystem wachsen im laufenden Betrieb, Nextcloud bleibt erreichbar; laufender und letzter Auftrag werden angezeigt |
+| T55 | `install --ipv6 ja` auf einer Installation ohne IPv6: mit `--nicht-interaktiv`, `--aktualisieren` oder `--ohne-netzaenderung` abgelehnt, „nein“ auf die Rückfrage ändert nichts; ohne AAAA-Einträge scheitert die Vorprüfung mit Wiederholungsbefehl `install --check --ipv6 ja`; mit Einträgen: Hinweis, Rückfrage, Bestätigung aus zweiter SSH-Verbindung, danach SSH (`AddressFamily any`), Postfix (`inet_protocols all`), Nextcloud und Verwaltung über IPv6 erreichbar, Installationszustand mit IPv6-Adresse; `install --ipv6 nein` nach Entfernen der AAAA-Einträge stellt reines IPv4 wieder her; keine Ausfallmeldung währenddessen |
 
 Datenschutztests können nur die untersuchten Pfade und Versionen nachweisen;
 zusätzlich sind Konfiguration und Datenmodell zu prüfen. Ein einfaches Suchen nach
@@ -3924,7 +4130,7 @@ Artefakte werden nicht überschrieben. Gibt es frühere Freigaben (lokale oder
 entfernte Tags vX.Y unterhalb der neuen Version), bricht `prepare` ab, wenn
 `update_from_minimum_version` in `release/release-policy.json` fehlt, ungültig ist
 oder über der neuesten früheren Freigabe liegt: Ohne Updatepfad lehnen laufende
-Instanzen die Freigabe ab (so geschehen bei v1.1; v1.2 bis v1.4 erlauben Updates ab v1.0).
+Instanzen die Freigabe ab (so geschehen bei v1.1; v1.2 bis v1.5 erlauben Updates ab v1.0).
 
 `prepare` erzeugt außerdem ausschließlich für lokale Prüfungen
 `allowed_signers.release` für Prinzipal/Namespace familienwoelkchen-release,
@@ -3954,7 +4160,7 @@ eingerichtetem GitHub-Schreibzugang. Sie erzeugt keine neuen Signierschlüssel.
 ```bash
 set -euo pipefail
 
-FW_VERSION='v1.4'
+FW_VERSION='v1.5'
 FW_SIGNING_KEY='/ABSOLUTER/PFAD/ZUM/SSH-SIGNIERSCHLUESSEL'
 FW_SIGNING_PUBLIC_KEY="${FW_SIGNING_KEY}.pub"
 FW_RELEASE_DIR="dist/${FW_VERSION}"
@@ -4088,12 +4294,13 @@ Update-Vertrauensanker aus den Release-Assets übernommen.
 
 ### 26.3 Abschlussprüfung und Wiederholung
 
-Die Abnahme hat zwei Teile, beide lokal (Abschnitt 22.3):
+Die Abnahme hat zwei Teile, beide lokal (Abschnitt 22.3); stellt der Herausgeber
+echte Server bereit, kommt die Abnahme auf echten Servern nach Abschnitt 22.3 hinzu:
 
 1. **Funktion, vor dem Signieren:** Ein Testbuild des freizugebenden Programmstands
    (spätere Commits bis zur Freigabe ändern nur Dokumente) besteht die Laborabnahme
-   der Version (für v1.4
-   `docs/v1.4/labor/abnahme.sh`): frische Installation in einer KVM-VM mit
+   der Version (für v1.5
+   `docs/v1.5/labor/abnahme.sh`): frische Installation in einer KVM-VM mit
    Labor-CA, alle Prüfungen der Version, Update von der vorigen Version und die
    Integritätsprüfung nach Installation und Update ohne Befund. Für ein reines
    Werkzeug-Update gilt stattdessen die verkürzte Abnahme nach Abschnitt 22.5.

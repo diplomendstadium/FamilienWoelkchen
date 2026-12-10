@@ -152,6 +152,16 @@ func TestTemplates(t *testing.T) {
 			t.Errorf("Caddyfile ohne %q", want)
 		}
 	}
+	// Nextcloud (SPEC.md 10.2): Sicherheitskopfzeilen kommen vom Webserver, weil
+	// modHeadersAvailable Nextcloud sagt, dass er sie setzt; Föderation ist
+	// auch in Erkennung und Endpunkten von außen nicht erreichbar.
+	for _, want := range []string{"env modHeadersAvailable true", `?X-Content-Type-Options "nosniff"`, `?Referrer-Policy "no-referrer"`,
+		`?X-Frame-Options "SAMEORIGIN"`, `?X-Permitted-Cross-Domain-Policies "none"`, `?X-Robots-Tag "noindex, nofollow"`,
+		"/.well-known/ocm /ocm /ocm/*", "/ocm-provider/*", "/index.php/ocm/*", "respond @fw_foederation 404"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("Caddyfile ohne %q", want)
+		}
+	}
 	// Erscheinungsbild (SPEC.md 10.1, T53): ein Stylesheet von der Platte für
 	// Hauptdomain, Verwaltung und Etherpad-Startseite, nie zwischengespeichert.
 	if strings.Count(s, "handle /stil.css {\n\t\timport stil\n\t}") != 3 || !strings.Contains(s, "(stil) {") ||
