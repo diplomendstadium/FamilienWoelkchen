@@ -63,10 +63,7 @@ def hintergrund() -> str:
         teile.append(f'<rect x="{mitte - r}" y="{y}" width="{2 * r}" height="{dicke}" fill="#3a1050"/>')
         y += 26
         dicke += 3
-    # Wolke über der Sonne, leuchtend.
-    teile.append(f'<g transform="translate({mitte - 283} {horizont - 625}) scale(1.1)">'
-                 f'<path d="{WOLKE}" fill="{AKZENT}" fill-opacity=".12" stroke="{AKZENT}" stroke-opacity=".35" stroke-width="34" stroke-linejoin="round"/>'
-                 f'<path d="{WOLKE}" fill="{FLAECHE}" fill-opacity=".88" stroke="{AKZENT}" stroke-width="12" stroke-linejoin="round"/></g>')
+    # Keine Wolke über der Sonne: Das Wölkchen zeigt Nextcloud schon als Logo.
     # Boden mit perspektivischem Gitter.
     teile.append(f'<rect y="{horizont}" width="{b}" height="{h - horizont}" fill="url(#boden)"/>')
     linien = []
