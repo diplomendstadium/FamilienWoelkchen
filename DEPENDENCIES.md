@@ -1,6 +1,6 @@
 # Abhängigkeiten von FamilienWölkchen
 
-Stand: 10. Dezember 2026, Version v1.5.
+Stand: 10. Dezember 2026, Version v1.6.
 Diese Liste erfasst jede direkte und transitive Abhängigkeit mit genauer Version,
 Zweck, Herkunft und SPDX-Lizenz (SPEC.md Abschnitt 5.4). Die maschinenlesbare
 Fassung ist die `sbom.json` jeder Freigabe; `release/go-licenses.json` ordnet jedem
@@ -18,7 +18,7 @@ Die Auswahl beruht auf der Recherche in
 | `familienwoelkchen-install.sh` (Startskript) | eigener Code | MIT | umgesetzt |
 | DNS-Filterdienst (Unterbefehl `dns-filter` von `familienwoelkchen`) | eigener Code, dnsproxy (Apache-2.0), urlfilter (GPL-3.0) | Teil des Programmarchivs, also GPL-3.0-only wie dieses | umgesetzt (S6) |
 | Mail-Milter und Empfangsvermerk (Absenderkorrektur, DKIM, SPF, DMARC, LMTP zum Sammelpostfach, Unterbefehl von `familienwoelkchen`) | eigener Code, go-milter (BSD-2-Clause), go-msgauth (MIT), spf (MIT), go-smtp (MIT) | Teil des Programmarchivs, also GPL-3.0-only wie dieses | umgesetzt (S8) |
-| Etherpad-Komponente (gebündelt, `familienwoelkchen-vX.Y-etherpad-linux-amd64.tar.gz`) | Etherpad 3.3.24 (Apache-2.0) mit 581 npm-Paketversionen für linux-x64, darunter `languages4translatewiki` (GPL-2.0-or-later), und das eigene Plugin `ep_familienwoelkchen` (MIT) | GPL-3.0-or-later für die Komponente als Ganzes | umgesetzt (S5) |
+| Etherpad-Komponente (gebündelt, `familienwoelkchen-vX.Y-etherpad-linux-amd64.tar.gz`) | Etherpad 3.3.25 (Apache-2.0) mit 581 npm-Paketversionen für linux-x64, darunter `languages4translatewiki` (GPL-2.0-or-later), und das eigene Plugin `ep_familienwoelkchen` (MIT) | GPL-3.0-or-later für die Komponente als Ganzes | umgesetzt (S5) |
 
 ## Einkompilierte Go-Module
 
@@ -37,7 +37,7 @@ Programmarchivs):
 | `github.com/pquerna/otp` | v1.5.0 | TOTP nach RFC 6238 (Codeerzeugung, otpauth-URI, QR-Bild); Pflegezustand in S2 geprüft: letzte Sicherheitskorrektur Dezember 2024, nicht archiviert, keine OSV-Meldung | https://proxy.golang.org/ | Apache-2.0 (mit NOTICE) |
 | `github.com/boombuler/barcode` | v1.1.1 | QR-Code-Erzeugung für `pquerna/otp` (lokal, kein Fremddienst) | https://proxy.golang.org/ | MIT |
 | `modernc.org/sqlite` | v1.64.0 | SQLite ohne cgo für Verwaltungs- und Ereignisdatenbanken | https://proxy.golang.org/ | BSD-3-Clause AND blessing (SQLite gemeinfrei) |
-| `modernc.org/libc` | v1.83.0 | C-Laufzeit für `modernc.org/sqlite` (enthält Teile von musl, go-netdb, nixpkgs) | https://proxy.golang.org/ | BSD-3-Clause AND MIT |
+| `modernc.org/libc` | v1.83.1 | C-Laufzeit für `modernc.org/sqlite` (enthält Teile von musl, go-netdb, nixpkgs) | https://proxy.golang.org/ | BSD-3-Clause AND MIT |
 | `modernc.org/mathutil` | v1.7.1 | von `modernc.org/libc` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
 | `modernc.org/memory` | v1.13.1 | Speicherverwaltung von `modernc.org/libc` | https://proxy.golang.org/ | BSD-3-Clause |
 | `github.com/dustin/go-humanize` | v1.1.0 | von `modernc.org/libc` genutzt | https://proxy.golang.org/ | MIT |
@@ -54,7 +54,7 @@ Programmarchivs):
 | `github.com/quic-go/quic-go` | v0.66.0 | von `dnsproxy` genutzt (HTTP/3, DoQ; FamilienWölkchen nutzt nur DoH über HTTP/2) | https://proxy.golang.org/ | MIT |
 | `github.com/quic-go/qpack` | v0.6.0 | von `quic-go` genutzt | https://proxy.golang.org/ | MIT |
 | `github.com/robfig/cron/v3` | v3.0.1 | von `golibs` genutzt (Zeitpläne) | https://proxy.golang.org/ | MIT |
-| `golang.org/x/exp` | v0.0.0-20261206190424-7640f1e0f9bf | von `golibs` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
+| `golang.org/x/exp` | v0.0.0-20261210151726-b1bff2ab1152 | von `golibs` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
 | `golang.org/x/text` | v0.45.0 | von `x/net` und `golibs` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
 | `gonum.org/v1/gonum` | v0.17.0 | von `dnsproxy` genutzt (gewichtete Upstreamwahl; hier ohne Wirkung, weil der DNS-Filter genau einen Upstream mit eigener fester Rangfolge übergibt) | https://proxy.golang.org/ | BSD-3-Clause |
 | `github.com/c2h5oh/datasize` | v0.0.0-20231215233829-aa82cc1e6500 | von `dnsproxy` genutzt (Größenangaben) | https://proxy.golang.org/ | MIT |
@@ -68,7 +68,7 @@ Programmarchivs):
 
 Nur beim Bauen oder für Tests aufgelöst, nicht einkompiliert: `golang.org/x/mod`,
 `golang.org/x/tools`, `golang.org/x/term`, `github.com/mattn/go-isatty` v0.0.24,
-`github.com/ncruces/go-strftime` v1.2.0 (BSD-3-Clause bzw. MIT) sowie `c2sp.org/CCTV/age`
+`github.com/ncruces/go-strftime` v1.2.1 (BSD-3-Clause bzw. MIT) sowie `c2sp.org/CCTV/age`
 (nur Testvektoren der age-eigenen Tests, in `go.sum` verzeichnet).
 
 Nicht übernommen: `golang.zx2c4.com/wireguard/wgctrl`. Der WireGuard-Adapter steuert die
@@ -127,14 +127,14 @@ OSI-anerkannt), rspamd 3.12.1 (Inhaltsfilter), Caddy 2.6.2 und Node.js 20.19
 
 | Komponente | Version | Quelle | Prüfung | Rahmen | SPDX-Lizenz |
 |---|---|---|---|---|---|
-| Nextcloud-Server (mit `twofactor_totp` 17.1.0) | 35.0.3 | `https://download.nextcloud.com/server/releases/` | OpenPGP-Signatur, Schlüssel `28806A878AE423A28372792ED75899B9A724937A`, dazu Nextclouds Code-Integritätsprüfung | 35, ab 35.0.3 | AGPL-3.0-or-later |
-| Nextcloud Notes | 6.1.1 | Nextcloud App Store | X.509-Codesignierung, Wurzel `FF038235477D48DB67DA20962958F7F9F0739B3C568AF49B7C6DAA0D9D410EA0` (SHA-256) | 6, ab 6.1.1 | AGPL-3.0-or-later |
+| Nextcloud-Server (mit `twofactor_totp` 17.1.0) | 35.0.4 | `https://download.nextcloud.com/server/releases/` | OpenPGP-Signatur, Schlüssel `28806A878AE423A28372792ED75899B9A724937A`, dazu Nextclouds Code-Integritätsprüfung | 35, ab 35.0.3 | AGPL-3.0-or-later |
+| Nextcloud Notes | 6.1.2 | Nextcloud App Store | X.509-Codesignierung, Wurzel `FF038235477D48DB67DA20962958F7F9F0739B3C568AF49B7C6DAA0D9D410EA0` (SHA-256) | 6, ab 6.1.1 | AGPL-3.0-or-later |
 
 ### Gebündelte Fremdkomponenten (U1)
 
 | Komponente | Version | Herkunft | SPDX-Lizenz | Anmerkung |
 |---|---|---|---|---|
-| Etherpad | 3.3.24 | https://github.com/ether/etherpad-lite/tree/v3.3.24 , Abhängigkeiten aus https://registry.npmjs.org/ laut `pnpm-lock.yaml` mit eigenen Overrides (`etherpad/abhaengigkeiten/`) | Apache-2.0; Komponente als Ganzes GPL-3.0-or-later | 581 installierte Paketversionen (linux-x64; die S0-Liste [docs/s0/etherpad-3.3.22-npm-lizenzen.json](docs/s0/etherpad-3.3.22-npm-lizenzen.json) enthält alle Plattformvarianten des Lockfiles); neu gegenüber S0 nur `search-insights` 2.17.3 (MIT, Abhängigkeit der gesperrten API-Dokumentation, zur Laufzeit nicht erreichbar), `@radix-ui/env-check` 0.0.2 (MIT) und `argparse` 3.0.4 (PSF-2.0, freizügig und GPL-kompatibel; daneben weiter 2.0.1); die Overrides heben 12 Pakete auf Versionen ohne bekannte Lücken an (Lizenzen unverändert, neu `content-type` 2.1.0, MIT; entfallen `base64id`, `chownr`, `minizlib`, `yallist`, `@isaacs/fs-minipass`), siehe [docs/s8/etherpad-npm-luecken.md](docs/s8/etherpad-npm-luecken.md). Liste je Freigabe in `familienwoelkchen/npm-pakete.json` im Bündel und in der SBOM; Bau und Pin über `tools/release etherpad` und `release/etherpad.json`; Sicherheitsupdates nur über neue Freigaben |
+| Etherpad | 3.3.25 | https://github.com/ether/etherpad-lite/tree/v3.3.25 , Abhängigkeiten aus https://registry.npmjs.org/ laut `pnpm-lock.yaml` mit eigenen Overrides (`etherpad/abhaengigkeiten/`) | Apache-2.0; Komponente als Ganzes GPL-3.0-or-later | 581 installierte Paketversionen (linux-x64; die S0-Liste [docs/s0/etherpad-3.3.22-npm-lizenzen.json](docs/s0/etherpad-3.3.22-npm-lizenzen.json) enthält alle Plattformvarianten des Lockfiles); neu gegenüber S0 nur `search-insights` 2.17.3 (MIT, Abhängigkeit der gesperrten API-Dokumentation, zur Laufzeit nicht erreichbar), `@radix-ui/env-check` 0.0.2 (MIT) und `argparse` 3.0.4 (PSF-2.0, freizügig und GPL-kompatibel; daneben weiter 2.0.1); die Overrides heben 12 Pakete auf Versionen ohne bekannte Lücken an (Lizenzen unverändert, neu `content-type` 2.1.0, MIT; entfallen `base64id`, `chownr`, `minizlib`, `yallist`, `@isaacs/fs-minipass`), siehe [docs/s8/etherpad-npm-luecken.md](docs/s8/etherpad-npm-luecken.md). Liste je Freigabe in `familienwoelkchen/npm-pakete.json` im Bündel und in der SBOM; Bau und Pin über `tools/release etherpad` und `release/etherpad.json`; Sicherheitsupdates nur über neue Freigaben |
 
 ### Eingebettete Browser-Werkzeuge (Startseite, „Sonstiges“)
 
@@ -143,7 +143,7 @@ Programm eingebettet und werden unter `/werkzeuge/` ausgeliefert (SPEC.md 10.1).
 
 | Bestandteil | Herkunft | SPDX-Lizenz | Anmerkung |
 |---|---|---|---|
-| AudioTeppich, EinhornBall, 1x1-Trainer, Erdkundig, Zählerstände (HTML/JavaScript) und `proxy.php` | Herausgeber | MIT | eigene Werke des Herausgebers |
+| AudioTeppich, CookieCollector, EinhornBall, 1x1-Trainer, Erdkundig, Kfz-Kosten, Zählerstände (HTML/JavaScript) und `proxy.php` | Herausgeber | MIT | eigene Werke des Herausgebers |
 | lamejs (in AudioTeppich, Skriptblock `lame-src`; Kodierer meldet LAME 3.98.4) | https://github.com/zhuker/lamejs | LGPL-3.0-only | unverändert eingebettet, austauschbar; Hinweis und LGPL-Text in `internal/sonstiges/lizenzen` und in `THIRD_PARTY_NOTICES.txt` des Programmarchivs |
 
 ## Eingebettete Daten

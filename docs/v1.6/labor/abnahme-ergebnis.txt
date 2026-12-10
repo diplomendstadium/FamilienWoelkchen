@@ -1,0 +1,57 @@
+Laborabnahme v1.6 – Ergebnis (10. Dezember 2026)
+Geprüfter Programmstand: der Freigabecommit dieser Datei (Testbuild v1.6 aus diesem
+Stand, v1.5 aus dem Tag v1.5). Nach dem Bau der Testbuilds änderten sich nur
+Prüfskript und Dokumentation; das Etherpad-Bündel des Testbuilds ist byte-gleich mit
+dem aus dem Commit reproduzierten (Pin in release/etherpad.json).
+Komponenten im Lauf: Nextcloud 35.0.4, Notizen 6.1.2, twofactor_totp 17.1.0,
+Etherpad 3.3.25.
+
+Nach dem Lauf wurde nur die Etherpad-Zeile des Skripts geschärft: Sie las auch das für
+die Rücknahme behaltene v1.5-Verzeichnis mit (Ausgabe „3.3.24 3.3.25“) und liest jetzt
+nur den aktiven Stand (`aktuell`, nachgeprüft: 3.3.25). Der Lückenabgleich meldet wie
+in v1.5 `@azure/msal-node` 5.3.1 (GHSA-xcx6-jx8p-x3h5) und `basic-ftp` 5.3.1
+(GHSA-5pm8-86m8-9m6r, GHSA-c475-qrg2-pj4r, GHSA-r4jh-29pc-gfqr), begründet in
+docs/s8/etherpad-npm-luecken.md. Der Selbsttest meldet nur das Mail-DNS der
+Laborzone, die keine MX-, SPF-, DKIM- und DMARC-Einträge hat.
+
+== Installation v1.5 (Testbuild des Tags) mit Etherpad
+VM v16-ziel läuft (SSH-Port 2261, Labor-IP 198.51.100.10)
+Installation 1 in v16-ziel beendet mit Exitcode 0
+OK      Installation v1.5: Exitcode 0
+  Etherpad vor dem Update: 3.3.24 
+OK      v1.5: Nextcloud-Hintergrund noch mit Wolke über der Sonne
+== Update v1.5 → v1.6 im Terminal
+  Erfolgreich abgeschlossen nach 1:05: erfolgreich
+  FamilienWölkchen: installiert v1.6 
+  Debian-Updates: keine (0 Pakete) 
+  Dauer des Updates: 66 s
+OK      Update v1.5 → v1.6 im Terminal
+OK      Fußleiste der Startseite zeigt v1.6
+== Nextcloud-Hintergrund ohne Wolke (10.2)
+OK      Hintergrund nach dem Update neu gesetzt: Sonne ohne Wolke, gleich internal/nextcloud/thema/hintergrund.svg
+OK      Neon-Werkstatt in Nextcloud weiter gesetzt
+== Werkzeuge unter /werkzeuge/ und Seite Sonstiges (10.1, T39, T45)
+OK      Sonstiges listet sieben Werkzeuge
+OK      alle Werkzeuge byte-genau wie im Repository
+  cookiecollector: Manifest application/manifest+json, Symbol 200 image/png
+  kfzkosten: Manifest application/manifest+json, Symbol 200 image/png
+  zaehlerstaende: Manifest application/manifest+json, Symbol 200 image/png
+OK      Manifeste als application/manifest+json, Symbole vorhanden
+OK      eigene CSP unter /werkzeuge/
+== Etherpad (11, Abhängigkeiten)
+  Etherpad nach dem Update: 3.3.24 3.3.25 , pad.familie.test: 200
+OK      Etherpad 3.3.25 läuft unter pad.familie.test
+== Lückenabgleich der Pakete gegen osv.dev
+  Auftrag: succeeded -
+  Ergebnis: {"zustand": "geprueft", "betroffen": 2, "bestandteile": 618}
+  DIENST_AUSGEFALLEN seit Beginn des Updates: keine
+OK      keine Ausfallmeldung während des Updates
+OK      nach dem Update auf v1.6: acht Dienstprofile erzwingend geladen
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+OK      nach dem Update auf v1.6: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      nach dem Update auf v1.6: Integritätsprüfung ohne Befund
+OK      nach dem Update auf v1.6: AppArmor hat nichts verweigert
+
+Abnahme v1.6: 16 Prüfungen, 0 Fehler
+rc=0

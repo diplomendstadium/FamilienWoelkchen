@@ -1,8 +1,9 @@
 # FamilienWölkchen ☁️
 
-Stand: 10. Dezember 2026, Version v1.5. Lizenz: eigener Code [MIT](LICENSE); das
+Stand: 10. Dezember 2026, Version v1.6. Lizenz: eigener Code [MIT](LICENSE); das
 ausgelieferte Programm steht als Ganzes unter GPL-3.0, weil es den Listenparser AdGuard
 urlfilter (GPL-3.0) enthält (Einzelheiten in [DEPENDENCIES.md](DEPENDENCIES.md)).
+Was sich von Version zu Version geändert hat, steht in [CHANGELOG.md](CHANGELOG.md).
 
 > ☕ **Auch Server-Hausmeister brauchen Kaffee.** FamilienWölkchen ist kostenlos, werbefrei
 > und bleibt es. Wenn dir dein Wölkchen gefällt, halte es mit einer kleinen Spende auf
@@ -106,7 +107,7 @@ Werbung, Tauschbörsen oder Spam ist ebenfalls nicht möglich.
 > meist nicht auf x86 umstellen, sondern muss neu angelegt werden. Ob dein Server
 > passt, zeigt `uname -m`: Es muss `x86_64` erscheinen.
 
-Diese Anleitung gilt für v1.5. Du brauchst:
+Diese Anleitung gilt für v1.6. Du brauchst:
 
 - einen frisch installierten Server mit Debian 13 für x86-Prozessoren (amd64, kein
   ARM), der nur für
@@ -139,11 +140,11 @@ mkdir -p /root/familienwoelkchen && cd /root/familienwoelkchen
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.5/familienwoelkchen-install.sh
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.6/familienwoelkchen-install.sh
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.5/familienwoelkchen-install.sh.sig
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.6/familienwoelkchen-install.sh.sig
 ```
 
 Der öffentliche Schlüssel des Herausgebers lautet:
@@ -360,12 +361,16 @@ Oben neben dem Namen zeigt ein Punkt, ob das Gerät gerade über das eigene VPN 
 grün mit „Eigenes VPN aktiv“, sonst rot mit „Ohne eigenes VPN“; ein Klick darauf
 erklärt es. Geräte im Tor-Modus sehen Rot, weil ihre Verbindungen über das Tor-Netz
 kommen und der Server sie nicht von fremden unterscheiden kann. Unten stehen drei
-Knöpfe nebeneinander: **Impressum**, die installierte Version (etwa „v1.5“) und
+Knöpfe nebeneinander: **Impressum**, die installierte Version (etwa „v1.6“) und
 **Quelltext/GitHub**. „Sonstiges“ führt zu kleinen Spielen und
 Werkzeugen, die ganz im Browser laufen: AudioTeppich (ein endloser Klangteppich aus
-Podcast-Gemurmel), EinhornBall (Partyspiel für bis zu zehn Spieler), 1x1-Trainer,
-Erdkundig (Bundesländer, Hauptstädte und Länder) und Zählerstände (Strom, Wasser und
-Gas). Was man dort eingibt, bleibt auf dem eigenen Gerät. Jedes Werkzeug lässt sich
+Podcast-Gemurmel), CookieCollector (öffnet per Klick zufällige bekannte Seiten, damit
+ein Browser ohne Cookies nicht auffällt), EinhornBall (Partyspiel für bis zu zehn
+Spieler), 1x1-Trainer, Erdkundig (Bundesländer, Hauptstädte und Länder), Kfz-Kosten
+(Kosten pro Kilometer und Monat samt Wertverlust) und Zählerstände (Strom, Wasser und
+Gas). Was man dort eingibt, bleibt auf dem eigenen Gerät. Kfz-Kosten und Zählerstände
+fragen zuerst nach deiner JSON-Datei oder beginnen eine neue; gespeichert wird nur in
+diese Datei, nicht im Browser. Jedes Werkzeug lässt sich
 im Browser als App installieren („Zum Startbildschirm hinzufügen“) und erscheint dann
 als „FamilienWölkchen · NAME“ mit eigenem Symbol; es funktioniert danach auch ohne
 Netz. Jedes Werkzeug ist eine einzelne HTML-Datei, die man auch herunterladen und
@@ -451,7 +456,11 @@ Darstellung für alle fest hell bzw. dunkel. Die Installation
 zeigt das Startpasswort
 für das Konto **hausmeister** zusammen mit den Verwaltungspasswörtern einmal an. Bei
 der ersten Anmeldung richtest du den zweiten Faktor (TOTP) ein und bekommst
-Wiederherstellungscodes. Das Startpasswort darfst du weiter nutzen; ein Wechsel wird
+Wiederherstellungscodes. Gleich danach fragt Nextcloud zur Anmeldung noch einmal
+nach einem Code. Den eben zur Einrichtung eingegebenen Code nimmt es nicht ein
+zweites Mal an (Schutz gegen wiederverwendete Codes); warte, bis die
+Authenticator-App den nächsten Code zeigt (höchstens 30 Sekunden), und gib diesen
+ein. Das gilt für jedes neue Konto. Das Startpasswort darfst du weiter nutzen; ein Wechsel wird
 empfohlen: In Nextcloud oben rechts auf das Profilbild, dann „Persönliche
 Einstellungen“ → „Sicherheit“ → „Passwort“. Dort wechselt jedes Familienkonto auch
 sein eigenes Passwort; vergessene Passwörter von Familienkonten setzt hausmeister
@@ -655,7 +664,7 @@ Schwachstellendatenbank osv.dev nach, ob seine FamilienWölkchen-Bestandteile be
 Sicherheitslücken haben. Dabei erfährt osv.dev, welche Versionen auf deinem Server
 laufen, aber nichts über Nutzer oder Inhalte. Der Abgleich lässt sich abschalten;
 dann steht dort „nicht geprüft“. Ein Fehler beim Abgleich ist nie eine Entwarnung.
-In v1.5 meldet er zwei Pakete aus dem Etherpad-Bündel als betroffen,
+In v1.6 meldet er zwei Pakete aus dem Etherpad-Bündel als betroffen,
 `@azure/msal-node` und `basic-ftp`. Beide werden im Betrieb nicht geladen: Etherpad
 nutzt keine Azure-Datenbank und keinen Proxy, hat kein Netz nach außen, und die
 behobenen Versionen liegen jenseits der Hauptversion, die die verwendenden Pakete

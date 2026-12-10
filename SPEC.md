@@ -1,6 +1,6 @@
 # FamilienWölkchen – Produktspezifikation
 
-Aktuelle Softwareversion: **v1.5**. Stand: 10. Dezember 2026.
+Aktuelle Softwareversion: **v1.6**. Stand: 10. Dezember 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 
@@ -19,7 +19,9 @@ in [docs/v1.3/labor](docs/v1.3/labor), für Anzeige „Eigenes VPN“ und Fußle
 wählbare Erscheinungsbilder (10.1, 10.2), Etherpad-Wiederwahl und Speichervergrößerung
 in der Verwaltung (3.3.1, 10.3), IPv6 nachträglich (3.3.2) und die Ruhezeiten der
 Ausfallmeldung (16.4) in [docs/v1.5/labor](docs/v1.5/labor), dazu die Abnahme auf
-zwei echten Servern in [docs/v1.5/echtserver.md](docs/v1.5/echtserver.md);
+zwei echten Servern in [docs/v1.5/echtserver.md](docs/v1.5/echtserver.md), für die
+Werkzeuge CookieCollector und Kfz-Kosten, Zählerstände mit Dateiauswahl (10.1) und den
+Nextcloud-Hintergrund (10.2) in [docs/v1.6/labor](docs/v1.6/labor);
 das Freigabeformat beschreibt
 [docs/freigabeformat.md](docs/freigabeformat.md). Geprüft wird lokal in virtuellen
 Maschinen und, wenn der Herausgeber sie bereitstellt, auf echten Servern (22.3).
@@ -1464,7 +1466,7 @@ Geheimnisse oder fremden Clientadressen.
 Schlichte Übersicht unter Hauptdomain und www mit Links zu den aktivierten
 Komponenten und danach „Sonstiges“. Oben neben dem Namen steht die Anzeige „Eigenes VPN“,
 unten eine Fußleiste mit drei gleich gestalteten Knöpfen: „Impressum“, die
-installierte Versionsnummer (etwa „v1.5“) und „Quelltext/GitHub“ auf das Repository
+installierte Versionsnummer (etwa „v1.6“) und „Quelltext/GitHub“ auf das Repository
 (neuer Tab). Die Versionsnummer ist bewusst öffentlich, damit Familienmitglieder
 sehen, ob ihr Wölkchen aktuell ist. Keine öffentliche Anzeige von Auslastung,
 Nutzern, Padlisten oder internen Fehlern. Hinweistext in einfacher Sprache:
@@ -1486,8 +1488,8 @@ Ein- und Ausschalten des VPN sofort stimmt. Die Anzeige vermittelt den Zustand
 nicht allein über Farbe (Text neben dem Punkt).
 
 **Sonstiges.** Die Unterseite `/sonstiges/` hat dieselbe Gestalt wie die Startseite
-und listet fünf Browser-Werkzeuge des Herausgebers: AudioTeppich, EinhornBall,
-1x1-Trainer, Erdkundig und Zählerstände. Ihre Dateien liegen im Repository
+und listet sieben Browser-Werkzeuge des Herausgebers: AudioTeppich, CookieCollector,
+EinhornBall, 1x1-Trainer, Erdkundig, Kfz-Kosten und Zählerstände. Ihre Dateien liegen im Repository
 (`internal/sonstiges/werkzeuge`, ein Test sichert die Prüfsummen) und werden unter
 `/werkzeuge/` ausgeliefert. Für jedes Werkzeug gilt verbindlich:
 
@@ -1510,27 +1512,39 @@ und listet fünf Browser-Werkzeuge des Herausgebers: AudioTeppich, EinhornBall,
   „FamilienWölkchen · NAME“, Kurzname auf dem Startbildschirm nur „NAME“, weil
   Handys längere Namen abschneiden. Alle Symbole zeigen dasselbe Neon-Wölkchen auf
   dunklem Violett mit einem Zeichen je Werkzeug (AudioTeppich Schallwelle,
-  EinhornBall Ball, 1x1-Trainer Malzeichen, Erdkundig Globus, Zählerstände
-  Zählerblitz). Das Favicon ist als SVG in die HTML-Datei eingebettet; als PNG
+  CookieCollector angebissener Keks, EinhornBall Ball, 1x1-Trainer Malzeichen,
+  Erdkundig Globus, Kfz-Kosten Auto, Zählerstände Zählerblitz). Das Favicon ist als
+  SVG-Daten-URL in die HTML-Datei eingebettet, mit einfachen Anführungszeichen und
+  `%23` statt `#`, damit das Attribut vollständig bleibt (ein Test prüft das); als PNG
   liefert der Server das Symbol für Apple-Geräte (180 Pixel) und die
   Manifestsymbole (192 und 512 Pixel) unter `/werkzeuge/symbole/`. Das Skript
   `tools/werkzeug-symbole.py` erzeugt alle Symbole aus derselben Vorlage.
-- Oben steht ein kleiner Link „← FamilienWölkchen“ zur Seite `/sonstiges/`; lokal
-  geöffnet ist er ausgeblendet.
+- Oben steht ein kleiner Link „← FamilienWölkchen“ zur Seite `/sonstiges/`, so
+  schmal wie sein Text, auch wenn die Seite ein Flex-Layout hat; lokal geöffnet ist
+  er ausgeblendet.
 - Die Werkzeuge tragen keine eigenen Versionsnummern; sie sind Teil der jeweiligen
   FamilienWölkchen-Version.
 - Sie nennen keine früheren Domains und keinen Kontakt (ein Test verbietet beides),
   ihre Namen kommen ohne Domainendung aus, und ihr Fenster „Impressum“ enthält nur
   Haftungs- und Lizenzhinweise.
-- Sie speichern nur im Browser des Nutzers. Zählerstände hält den zuletzt
-  geöffneten oder erfassten Stand im Browser und zeigt ihn beim nächsten Start;
-  Dateien dienen der Sicherung und dem Austausch. Kein Werkzeug ruft Nutzdaten
-  automatisch vom Server ab.
+- Sie speichern nur auf dem Gerät des Nutzers. Kfz-Kosten und Zählerstände zeigen
+  beim Start zuerst die Wahl „JSON-Datei öffnen“ oder „Fahrzeug anlegen“ bzw. „Neu
+  beginnen“ und erst danach die eigentliche Seite. Ihre Daten stehen nur im
+  geöffneten Fenster und in der Datei, die der Nutzer öffnet oder speichert; der
+  Browser bewahrt nichts auf, und vor dem Schließen mit ungesicherten Änderungen
+  fragt die Seite nach. Findet Zählerstände noch einen im Browser gespeicherten Stand
+  (Schlüssel `fw-zaehlerstaende`), bietet es ihn auf dem Startbildschirm zur
+  Übernahme an und entfernt ihn erst, nachdem er als Datei gespeichert ist. Kein
+  Werkzeug ruft Nutzdaten automatisch vom Server ab.
+- CookieCollector öffnet je Klick genau eine zufällige Seite aus seiner Liste in einem
+  neuen Tab, ohne Wiederholung, bevor alle Seiten dran waren; von allein öffnet es
+  nichts. Die Liste enthält keine Seiten, die eine Standard-Sperrliste des DNS-Filters
+  (Abschnitt 13.1) sperrt.
 
 Mechanik und Aussehen sind sonst unverändert; das Sicherungsformat von Erdkundig
-behält seine Kennung, damit ältere Sicherungen lesbar bleiben. Erdkundig bringt eine
-eigene CSP mit Prüfsummen seiner Inline-Blöcke mit; ein Test prüft, dass sie zum
-Inhalt passen. Für `/werkzeuge/` gilt eine eigene CSP, weil die Werkzeuge
+behält seine Kennung, damit ältere Sicherungen lesbar bleiben. Erdkundig und
+Kfz-Kosten bringen eine eigene CSP mit Prüfsummen ihrer Inline-Blöcke mit; ein Test
+prüft, dass sie zum Inhalt passen. Für `/werkzeuge/` gilt eine eigene CSP, weil die Werkzeuge
 Inline-Skripte, `new Function` (AudioTeppich), Blob-Worker und bei AudioTeppich
 fremde Podcast-Inhalte brauchen: `script-src 'self' 'unsafe-inline' 'unsafe-eval'
 blob:`, `worker-src 'self' blob:`, `manifest-src 'self'`, `img-src`/`media-src`
@@ -1685,7 +1699,7 @@ eigene Wolke der Familie“, Adresse der Startseite als Link und je Erscheinungs
 
 | Erscheinungsbild | Akzent | Hintergrund | Bilder | Darstellung |
 |---|---|---|---|---|
-| Neon-Werkstatt | `#7a52ff` | `#0f0820` mit Neon-Hintergrundbild (Synthwave-Himmel mit Sonne, Gitter und Wölkchen, SVG) für Anmeldeseite und Dashboard | Wölkchen als Logo und Kopfleistenlogo (SVG), Favicon (PNG) | Nutzer wählen hell, dunkel und eigenen Hintergrund selbst |
+| Neon-Werkstatt | `#7a52ff` | `#0f0820` mit Neon-Hintergrundbild (Synthwave-Himmel mit Sonne und Gitter, ohne eigenes Wölkchen, weil Nextcloud das Logo darüber zeigt, SVG) für Anmeldeseite und Dashboard | Wölkchen als Logo und Kopfleistenlogo (SVG), Favicon (PNG) | Nutzer wählen hell, dunkel und eigenen Hintergrund selbst |
 | Schlicht hell | `#0e6655` | einfarbig `#f7f5f0` (`background backgroundColor`) | Wölkchen in Petrol | hell erzwungen (`enforce_theme light`) |
 | Schlicht dunkel | `#e3b766` | einfarbig `#1c1a17` | Wölkchen in Bernstein | dunkel erzwungen (`enforce_theme dark`) |
 
@@ -3798,7 +3812,7 @@ lokale KVM-VMs mit den Eckwerten der Referenz (Abschnitt 20.2), einer Infrastruk
 mit DNSSEC-signierter Testzone `familie.test`, Pebble als Labor-Zertifizierungsstelle,
 lokalen Mailgegenstellen und einem lokalen Freigabeserver für Updatepfade, alles mit
 Testbuilds (Abschnitt 5.7). Die Skripte liegen in `docs/s1/labor` (Grundaufbau) und
-`docs/v1.1/labor` bis `docs/v1.5/labor` (Abnahmen v1.1 bis v1.5). Was sich so nicht prüfen lässt, wird offen
+`docs/v1.1/labor` bis `docs/v1.6/labor` (Abnahmen v1.1 bis v1.6). Was sich so nicht prüfen lässt, wird offen
 benannt und nicht als geprüft ausgegeben: Zustellung an fremde Mailserver und deren
 Spamfilter, Reverse-DNS beim Hoster, Let's Encrypt selbst, Port-25-Sperren und
 Eigenheiten bestimmter Hoster. Diese realen Wege sind mit v1.0 auf einem echten
@@ -3949,13 +3963,13 @@ beauftragt:
 | T36 | Lückenabgleich mit osv.dev überträgt nur Ökosystem, Name und Version; Treffer, Nichttreffer, Zeitüberschreitung und Fehlerantwort getrennt; Fehler nie als Entwarnung; Fund erzeugt Handlungsbedarf und Benachrichtigung; abgeschalteter Abgleich zeigt „nicht geprüft“ |
 | T37 | Testadressen-Block mit 1 und 50 Adressen: Adressen aus den Namenslisten in allen Schreibweisen, keine Kollision mit bestehenden, gesperrten oder reservierten Adressen (auch bei mehreren hundert erzeugten Adressen), Passphrasen aus fünf Wörtern der eingebauten Wortliste; Kontingentsumme gegen den Plattenplan geprüft; Liste genau einmal angezeigt, druckbar mit Ablaufdatum unter jeder Adresse; Anmeldung und Versand per IMAP/Submission bis zum Ablaufdatum, ab 00:00 Uhr des Folgetags gesperrt, danach Postfächer samt Mails gelöscht und Adressen als gesperrte Aliase (Mails nicht im Catchall, keine Sperr-Bounces); Sommerzeitwechsel am Ablaufdatum; Blockanzeige mit Summen statt Einzeladressen; Neuerzeugung, Sofortlöschung und Entfernen der gesperrten Aliase nur mit frischer Bestätigung; Sicherung und Wiederherstellung mit Ablaufdatum |
 | T38 | Thunderbird (aktuelles ESR) richtet ein Postfach der Hauptdomain und einer weiteren Domain mit eingetragenem autoconfig-Namen allein aus Adresse und Passwort ein (IMAP 993 und SMTP 465 mit SSL/TLS); ohne autoconfig-Eintrag führt die manuelle Anleitung aus README und Mailoberfläche zum Ziel; Autoconfig-Antwort für alle Adressen gleich, `emailaddress` nicht protokolliert; Zertifikat für autoconfig.DOMAIN erst nach bestandener DNS-Prüfung |
-| T39 | Startseite mit „Sonstiges“, Anzeige „Eigenes VPN“ oben neben dem Namen und Fußleiste aus „Impressum“, Versionsnummer und „Quelltext/GitHub“ (T50); die fünf Werkzeuge byte-genau wie im Repository, ohne frühere Domains und Kontakt; eigene CSP nur unter `/werkzeuge/`, Startseite unverändert streng; andere PHP-Dateien 404; Podcast-Abruf von außen 403 mit Hinweis und ohne Quelltext, aus dem VPN (auch von Anbieter-Geräten) erfolgreich, Ziele im eigenen Netz abgewiesen; Pool läuft als `fw-podcast` |
+| T39 | Startseite mit „Sonstiges“, Anzeige „Eigenes VPN“ oben neben dem Namen und Fußleiste aus „Impressum“, Versionsnummer und „Quelltext/GitHub“ (T50); die sieben Werkzeuge byte-genau wie im Repository, ohne frühere Domains und Kontakt; eigene CSP nur unter `/werkzeuge/`, Startseite unverändert streng; andere PHP-Dateien 404; Podcast-Abruf von außen 403 mit Hinweis und ohne Quelltext, aus dem VPN (auch von Anbieter-Geräten) erfolgreich, Ziele im eigenen Netz abgewiesen; Pool läuft als `fw-podcast` |
 | T40 | Postfach über 50 Prozent erhält eine Warnmail mit Belegung, Mailzahl, Obergrenze und Erklärung, im selben Monat keine zweite, auch nicht nach Neustart des Maildienstes; ab 90 Prozent täglich; volles Postfach erhält die Warnung am Kontingent vorbei; Sammelpostfach nie; nicht vor 08:00 Uhr |
 | T41 | Installation entfernt einen vorhandenen QEMU-Gastagenten, maskiert ihn und schaltet cloud-init ab; Selbsttest meldet das als in Ordnung; Integritätsprüfung nach frischer Installation und nach Update ohne Befund; simulierter Einbruch (fremde SUID-Datei, zweites UID-0-Konto, fremder SSH-Schlüssel) ergibt die festen Befunde und `INTEGRITAET_AENDERUNG/ssh`; nach Bereinigung lösen sich die festen Befunde von selbst; Neustart ohne Update erzeugt `SYSTEM_NEUSTART_UNERWARTET`, Neustart nach Updates nicht |
 | T42 | Frische Installation und Update laden acht AppArmor-Profile erzwingend; DNS-Filter, Maildienst, Monitor, Protokolldienst, VPN-Dienst und die drei Verwaltungen laufen darunter, der Broker nicht; Profile sind mit `apparmor_parser` übersetzbar, erlauben kein fremdes Programm und keine Schreibzugriffe unter `/usr`; über Installation, Anmeldung, VPN-Gerät, Podcast-Abruf, Warnweg, Integritätsprüfung und Neustart verweigert AppArmor nichts; Selbsttest meldet die Profile als in Ordnung |
 | T43 | Anmeldeseiten von Admin, Mail und VPN ohne Namensfeld, mit unsichtbarem hausmeister für Passwortmanager; falsches Passwort ohne Namen 401; Initialpasswort ohne Namensfeld führt zum Erstwechsel |
 | T44 | `prepare` bricht ab, wenn es frühere Freigaben gibt und der Updatepfad fehlt oder die neueste ausschließt; eine v1.0-Instanz lehnt eine Freigabe ohne Pfad ab (`U1_FREIGABE_ABGELEHNT/pfad`) und aktualisiert danach auf v1.2; v1.1 aktualisiert auf v1.2; jedes Update in höchstens 20 Minuten, das Kopieren einer großen Freigabedatei belegt kaum Speicher (`TestCopyNoFollowStreamt`) |
-| T45 | Jedes Werkzeug ohne externe Skripte, Stile, Schriften und Bilder (Test); lokal per `file://` vollständig nutzbar ohne Fehlermeldung; je Werkzeug ein Manifest mit Name „FamilienWölkchen · NAME“, Kurzname, eigenem Geltungsbereich und Symbolen in 192 und 512 Pixeln, ausgeliefert als `application/manifest+json`; in Chromium als App installierbar; Service Worker hält das Werkzeug ohne Netz nutzbar und liefert nach Änderung den neuen Stand, sobald Netz besteht; Link „← FamilienWölkchen“ online sichtbar, lokal ausgeblendet; keine Versionsnummern; Zählerstände ohne automatischen Abruf einer Datendatei und mit gespeichertem Stand nach Neustart des Browsers; Impressum: Knopf in der Fußleiste von Startseite und Sonstiges, Standardtext bei leerem Feld, Betreibertext nach Speichern, Reparatur und Update unverändert, eingegebenes HTML erscheint als Text, Text über 4000 Zeichen abgelehnt, Hinweis im Adminbereich nur bei leerem Feld |
+| T45 | Jedes Werkzeug ohne externe Skripte, Stile, Schriften und Bilder (Test); lokal per `file://` vollständig nutzbar ohne Fehlermeldung; je Werkzeug ein Manifest mit Name „FamilienWölkchen · NAME“, Kurzname, eigenem Geltungsbereich und Symbolen in 192 und 512 Pixeln, ausgeliefert als `application/manifest+json`; in Chromium als App installierbar; Service Worker hält das Werkzeug ohne Netz nutzbar und liefert nach Änderung den neuen Stand, sobald Netz besteht; Link „← FamilienWölkchen“ online sichtbar, lokal ausgeblendet; keine Versionsnummern; Kfz-Kosten und Zählerstände zeigen zuerst nur „JSON-Datei öffnen“ und „Neu beginnen“ bzw. „Fahrzeug anlegen“, laden keine Datendatei automatisch und schreiben nichts in den Browserspeicher; ein früher im Browser gespeicherter Zählerstand lässt sich übernehmen und verschwindet erst nach dem Speichern als Datei; Favicon-Daten-URL vollständig (Test); Impressum: Knopf in der Fußleiste von Startseite und Sonstiges, Standardtext bei leerem Feld, Betreibertext nach Speichern, Reparatur und Update unverändert, eingegebenes HTML erscheint als Text, Text über 4000 Zeichen abgelehnt, Hinweis im Adminbereich nur bei leerem Feld |
 | T46 | Mail an einen Alias ohne Postfach: Vermerk mit Datum, Uhrzeit (Europe/Berlin, Sommer- und Winterzeit per Unit-Test mit eingestellter Uhr) und Adresse oben im Klartext und in der Kopfzeile; zwei Aliase in einer Mail: beide genannt; gemischte Empfänger mit Alias-Postfach und Bcc: Alias-Postfach erhält die Mail unverändert, kein Vermerk nennt eine fremde Adresse; signierte und verschlüsselte Mail nur mit Kopfzeile, S/MIME- und OpenPGP-Signatur bleiben gültig; Benachrichtigung des Servers ohne Vermerk; Klartext-, HTML- und Mail mit Anhängen bleiben in Thunderbird vollständig lesbar; Zustellschritt gestoppt: Mails bleiben in der Warteschlange und werden nach dem Start zugestellt; Kontingentablehnung von Dovecot kommt bei Postfix unverändert an; große Mail bis zur Größengrenze ohne übermäßigen Speicher; ein von außen gesetztes ORCPT auf Port 25 wird abgelehnt, ein ORCPT, das nicht ins Sammelpostfach führt, ergibt keinen Vermerk |
 | T47 | Labor mit Anbieter-VM und zwei hinterlegten Verbindungen: Anbieter-Gerät erreicht das Internet nur über seine zugewiesene Verbindung und DNS nur über deren DNS-Server durch den Tunnel (Beobachtung am äußeren Interface); Geräte verteilen sich zufällig auf beide Verbindungen; Verbindung gestoppt oder Endpunkt blockiert: ihre Geräte weichen innerhalb von drei Minuten plus einem Abgleich auf die andere aus, ohne direkten Weg dazwischen; beide gestört, Schnittstelle `wg-fw-anbN`, Routingregel, Route oder Tabelle `inet familienwoelkchen-anbieter` entfernt, Firewall neu geladen, Neustart, Wiederherstellung, Moduswechsel normal↔anbieter mit bestehenden Verbindungen, IPv6 mit und ohne IPv6 beim Anbieter: kein direkter Nutzdaten-, DNS- oder IPv6-Weg; Übernahme einer gespeicherten Einzelverbindung als Verbindung 1 und Abbau von `wg-fw-anb` und Tabelle 51821 beim Update; elfte Verbindung und doppelte Konfiguration abgelehnt; Dienste des Servers und Podcast-Abruf bleiben erreichbar; Sperrlisten und Torrent-Regeln wirken; Konfiguration mit unzulässigen Schlüsseln abgelehnt; private Schlüssel in keiner Status-API und keinem Protokoll; normale und Tor-Geräte unbeeinflusst; zufällige Erstzuweisung, Ausweichen, Wechsel nach zwei Stunden nur im Ruhezustand, Übernahme der Zuweisung aus dem Kernel, Warnung nach zehn Minuten ohne Handshake, Ereignis je Verbindung mit Benachrichtigung nach einer Stunde (Unit-Tests mit eingestellter Uhr und festem Zufall); Regelpaare und Verbindungswechsel im unprivilegierten Netz-Namensraum geprüft (Unit-Test); mit vier echten kommerziellen Verbindungen auf einem echten Server geprüft (Abschnitt 22.3, v1.5): Verteilung, Ausweichen, alle gestört, Regeln gelöscht, Tor gestört, Moduswechsel und Wechsel im Ruhezustand ohne ein einziges direktes Paket |
 | T48 | Update aus dem Adminbereich mit Checkpoint und anschließendem Neustart: die Seite zeigt durchgehend Stand oder erwartete Unterbrechung, die Verwaltungsdomains zeigen während der angehaltenen Verwaltung die Wartungsseite mit Schritt und ohne Version, nach dem Ende erscheint das Ergebnis ohne Handgriff oder, wenn die Verwaltung neu gestartet wurde, nach dem Hinweis auf die neue Anmeldung; ohne Skript lädt sich die Seite selbst neu |
@@ -4002,7 +4016,7 @@ Entwickleragent nennt die konkrete vX.Y, Commit-ID, Dateinamen und lokalen
 Signierschlüsselpfade; private Schlüsseldaten werden nicht angefordert oder
 veröffentlicht. Diese Befehle und die Updateanleitung legt er erst vor, wenn die
 Version vollständig fertig ist: Code, Tests, lokale Abnahme (22.3), SPEC.md,
-PROMPT.md, README.md und Release-Notes committet und gepusht. Die erste fertige
+PROMPT.md, README.md, Release-Notes und CHANGELOG.md committet und gepusht. Die erste fertige
 Softwarefreigabe hieß v1.0.
 
 Die Hardwareunterstützung, einzelne Sicherheitsnachweise und rechtliche
@@ -4030,7 +4044,10 @@ Versionsvergleiche, durchgestrichenen oder als „alt“ markierten Passagen und
 Formulierungen wie „früher“, „neu“, „nicht mehr“ oder „geändert gegenüber“, sofern
 sie sich auf frühere Fassungen dieser Dokumente oder des Plans beziehen. Die
 Entwicklungsgeschichte liegt allein in der Git-Versionsgeschichte, den
-Commit-Nachrichten und den Releaseinformationen.
+Commit-Nachrichten und den Releaseinformationen: `release-notes/vX.Y.md` je Version
+ausführlich mit Prüfnachweisen und `CHANGELOG.md` als Übersicht aller Versionen,
+neueste oben, je Version mit „Neu“, „Geändert“, „Behoben“, „Geprüft“ und einem
+Abschnitt „Hinweise für Betreiber“.
 
 Kein Verlauf in diesem Sinne ist aktuelles Produktverhalten, das ältere Zustände
 betrifft, etwa Upgradepfade, Rückstufungsschutz oder die Wiederherstellung älterer
@@ -4130,7 +4147,7 @@ Artefakte werden nicht überschrieben. Gibt es frühere Freigaben (lokale oder
 entfernte Tags vX.Y unterhalb der neuen Version), bricht `prepare` ab, wenn
 `update_from_minimum_version` in `release/release-policy.json` fehlt, ungültig ist
 oder über der neuesten früheren Freigabe liegt: Ohne Updatepfad lehnen laufende
-Instanzen die Freigabe ab (so geschehen bei v1.1; v1.2 bis v1.5 erlauben Updates ab v1.0).
+Instanzen die Freigabe ab (so geschehen bei v1.1; v1.2 bis v1.6 erlauben Updates ab v1.0).
 
 `prepare` erzeugt außerdem ausschließlich für lokale Prüfungen
 `allowed_signers.release` für Prinzipal/Namespace familienwoelkchen-release,
@@ -4160,7 +4177,7 @@ eingerichtetem GitHub-Schreibzugang. Sie erzeugt keine neuen Signierschlüssel.
 ```bash
 set -euo pipefail
 
-FW_VERSION='v1.5'
+FW_VERSION='v1.6'
 FW_SIGNING_KEY='/ABSOLUTER/PFAD/ZUM/SSH-SIGNIERSCHLUESSEL'
 FW_SIGNING_PUBLIC_KEY="${FW_SIGNING_KEY}.pub"
 FW_RELEASE_DIR="dist/${FW_VERSION}"
@@ -4299,8 +4316,8 @@ echte Server bereit, kommt die Abnahme auf echten Servern nach Abschnitt 22.3 hi
 
 1. **Funktion, vor dem Signieren:** Ein Testbuild des freizugebenden Programmstands
    (spätere Commits bis zur Freigabe ändern nur Dokumente) besteht die Laborabnahme
-   der Version (für v1.5
-   `docs/v1.5/labor/abnahme.sh`): frische Installation in einer KVM-VM mit
+   der Version (für v1.6
+   `docs/v1.6/labor/abnahme.sh`): frische Installation in einer KVM-VM mit
    Labor-CA, alle Prüfungen der Version, Update von der vorigen Version und die
    Integritätsprüfung nach Installation und Update ohne Befund. Für ein reines
    Werkzeug-Update gilt stattdessen die verkürzte Abnahme nach Abschnitt 22.5.
