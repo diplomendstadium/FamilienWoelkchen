@@ -64,3 +64,4 @@ das Labornetz nicht erreicht:
 Die fehlende `stil.css` liefert in Produktion Caddy aus.
 
 Ergebnis: [abnahme-ergebnis.txt](abnahme-ergebnis.txt) (80 Prüfungen, eine Abweichung war ein Fehler des Prüfskripts; die vorherigen Läufe und ihre Befunde stehen dort ebenfalls).
+Abnahme der veröffentlichten Dateien (SPEC.md 26.3, Teil 2): [abnahme-veroeffentlicht.txt](abnahme-veroeffentlicht.txt).
