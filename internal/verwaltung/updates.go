@@ -11,9 +11,12 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/ereignis"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 )
 
 type updatesRoh struct {
@@ -41,7 +44,12 @@ type updatesRoh struct {
 		Zeit       int64  `json:"zeit"`
 		Obergrenze bool   `json:"obergrenze"`
 	} `json:"termin"`
-	U2 *struct {
+	Nextcloud *struct {
+		Zeit     int64                    `json:"zeit"`
+		Ergebnis nextcloud.UpdateErgebnis `json:"ergebnis"`
+	} `json:"nextcloud"`
+	NextcloudGesperrt string `json:"nextcloud_gesperrt"`
+	U2                *struct {
 		Zeit     int64 `json:"zeit"`
 		Ergebnis struct {
 			Zustand string   `json:"zustand"`
@@ -88,6 +96,9 @@ type updatesDaten struct {
 	Uhrzeit        string
 	U2             string
 	U2Klasse       string
+	NC             string
+	NCKlasse       string
+	NCGesperrt     string
 	U2Befunde      []string
 	LetzterLauf    string
 	LetzterKlasse  string
@@ -116,6 +127,36 @@ var u1Text = map[string]string{
 	"keine": "keine neue Freigabe", "geplant": "geplant", "installiert": "erfolgreich installiert",
 	"zurueckgestellt": "zurückgestellt", "zurueckgenommen": "fehlgeschlagen, auf den vorherigen Stand zurückgenommen",
 	"offen": "fehlgeschlagen, Rücknahme nicht vollständig", "fehler": "fehlgeschlagen",
+}
+
+var ncZustand = map[string]string{
+	"keine": "aktuell", "installiert": "aktualisiert", "zurueckgestellt": "zurückgestellt",
+	"zurueckgenommen": "fehlgeschlagen, auf den vorherigen Stand zurückgenommen",
+	"offen":           "fehlgeschlagen, Rücknahme nicht vollständig", "fehler": "fehlgeschlagen",
+}
+
+// ncText beschreibt ein Nextcloud-Update (Versionen, Zustand, Grund oder Schritt).
+func ncText(n nextcloud.UpdateErgebnis) string {
+	t := ncZustand[n.Zustand]
+	switch {
+	case n.Zustand == "keine" && n.Von != "":
+		t += " (" + n.Von + ")"
+	case n.Nach != "" && n.Nach != n.Von:
+		t += " (" + n.Von + " → " + n.Nach + ")"
+	case n.Von != "":
+		t += " (" + n.Von + ")"
+	}
+	if n.Notizen != "" && n.Zustand != "keine" {
+		t += ", Notizen " + n.Notizen
+	}
+	g := n.Schritt
+	if g == "" {
+		g = n.Grund
+	}
+	if x := ereignis.NCGrund[g]; x != "" {
+		t += ": " + x
+	}
+	return t
 }
 
 var u2Text = map[string]string{
@@ -189,6 +230,18 @@ func (s *Server) updatesDaten(ctx context.Context) (updatesDaten, int) {
 	} else {
 		d.U2, d.U2Klasse = "noch kein Wartungslauf", "warn"
 	}
+	if n := u.Nextcloud; n != nil {
+		d.NC, d.NCKlasse = datum(n.Zeit)+": "+ncText(n.Ergebnis), map[string]string{"keine": "gut", "installiert": "gut", "zurueckgestellt": "warn"}[n.Ergebnis.Zustand]
+		if d.NCKlasse == "" {
+			d.NCKlasse = "schlecht"
+		}
+	}
+	if srv, notes, ok := strings.Cut(u.NextcloudGesperrt, "/"); ok && srv != "" {
+		d.NCGesperrt = "Nextcloud " + srv
+		if notes != "" {
+			d.NCGesperrt += " mit Notizen " + notes
+		}
+	}
 	// Letzter abgeschlossener oder laufender Updateauftrag.
 	var letzter *job.Job
 	for _, j := range []*job.Job{u.JobWartung, u.JobSofort} {
@@ -213,8 +266,9 @@ func (s *Server) updatesDaten(ctx context.Context) (updatesDaten, int) {
 			refresh = 5
 		} else {
 			var e struct {
-				U1       struct{ Zustand, Version, Grund string }
-				Neustart bool
+				U1        struct{ Zustand, Version, Grund string }
+				Nextcloud nextcloud.UpdateErgebnis
+				Neustart  bool
 			}
 			json.Unmarshal([]byte(letzter.Ergebnis), &e)
 			// Hinweis auf den Neustart nur kurz nach dem Lauf.
@@ -225,6 +279,9 @@ func (s *Server) updatesDaten(ctx context.Context) (updatesDaten, int) {
 				if e.U1.Version != "" && e.U1.Zustand != "keine" {
 					d.LetzterLauf += " (" + e.U1.Version + ")"
 				}
+			}
+			if z := e.Nextcloud.Zustand; z != "" && z != "keine" {
+				d.LetzterLauf += "; Nextcloud: " + ncText(e.Nextcloud)
 			}
 			if letzter.Fehlercode != "" {
 				d.LetzterLauf += " – Code " + letzter.Fehlercode
@@ -326,7 +383,7 @@ func (s *Server) adminSensibel(w http.ResponseWriter, r *http.Request, felder ..
 	}
 	if !s.frisch(ss) {
 		ss.Hinweis = "Bitte zuerst mit Passwort und Code bestätigen; danach unter „Updates“ die Aktion erneut auslösen."
-		redirect(w, r, "/bestaetigen")
+		s.zurBestaetigung(w, r, ss)
 		return nil, nil, false
 	}
 	return ss, f, true
@@ -400,7 +457,7 @@ func (s *Server) updatesLuecke(w http.ResponseWriter, r *http.Request) {
 	// Abschalten schwächt die Überwachung: nur mit frischer Bestätigung.
 	if f["an"] == "nein" && !s.frisch(ss) {
 		ss.Hinweis = "Bitte zuerst mit Passwort und Code bestätigen; danach unter „Updates“ die Aktion erneut auslösen."
-		redirect(w, r, "/bestaetigen")
+		s.zurBestaetigung(w, r, ss)
 		return
 	}
 	if _, ok := s.brokerOK(r.Context(), "luecke.aktiv", map[string]bool{"an": f["an"] == "ja"}); ok {

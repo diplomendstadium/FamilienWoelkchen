@@ -73,6 +73,12 @@ func init() {
 					u2 = json.RawMessage(v)
 				}
 				out["u2"] = u2
+				var nc json.RawMessage
+				if v := betriebdb.Einstellung(ctx, db, "nextcloud.letzter", ""); v != "" && json.Valid([]byte(v)) {
+					nc = json.RawMessage(v)
+				}
+				out["nextcloud"] = nc
+				out["nextcloud_gesperrt"] = betriebdb.Einstellung(ctx, db, "nextcloud.gesperrt", "")
 				es, t, err := luecke.Lesen(ctx, db)
 				if err == nil {
 					out["luecke"] = map[string]any{"ergebnisse": es, "geprueft": unix(t)}

@@ -136,7 +136,7 @@ func TestMailOberflaeche(t *testing.T) {
 		t.Fatal("Zugang ohne Häkchen ersetzt")
 	}
 	wantRedirect(t, c.post("/postfaecher/2", "aktion", "zugang", "verstanden", "ersetzen"), "/bestaetigen")
-	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/konto")
+	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/postfaecher/2")
 	*aufrufe = nil
 	b = c.post("/postfaecher/2", "aktion", "zugang", "verstanden", "ersetzen").Body.String()
 	m2 := regexp.MustCompile(`<code class="geheim">([A-Za-z0-9]{32})</code>`).FindStringSubmatch(b)
@@ -162,7 +162,7 @@ func TestMailOberflaeche(t *testing.T) {
 
 	// Postfach entfernen: Häkchen, frische Bestätigung, dann Broker.
 	wantRedirect(t, c.post("/postfaecher/2", "aktion", "entfernen", "verstanden", "ja"), "/bestaetigen")
-	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/konto")
+	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/postfaecher/2")
 	*aufrufe = nil
 	wantRedirect(t, c.post("/postfaecher/2", "aktion", "entfernen", "verstanden", "ja"), "/")
 	if strings.Join(*aufrufe, ",") != "mail.sitzungen.beenden,mail.postfach.loeschen" {
@@ -258,7 +258,7 @@ func TestMailTestblock(t *testing.T) {
 	u.uhr.add(10 * time.Minute)
 	wantRedirect(t, c.post("/testbloecke/1", "aktion", "zugang"), "/testbloecke/1")
 	wantRedirect(t, c.post("/testbloecke/1", "aktion", "zugang", "verstanden", "ersetzen"), "/bestaetigen")
-	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/konto")
+	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/testbloecke/1")
 	b = c.post("/testbloecke/1", "aktion", "zugang", "verstanden", "ersetzen").Body.String()
 	if !strings.Contains(b, "Alle bisherigen Passwörter des Blocks sind ungültig") || strings.Contains(b, pw[0][1]) {
 		t.Fatalf("neu:\n%s", b)

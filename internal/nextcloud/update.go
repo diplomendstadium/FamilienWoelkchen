@@ -31,6 +31,35 @@ type UpdateErgebnis struct {
 	Von     string `json:"von,omitempty"`
 	Nach    string `json:"nach,omitempty"`
 	Notizen string `json:"notizen,omitempty"`
+	// Schritt nennt den gescheiterten Schritt (Allowlistwert von
+	// ereignis.NCSchritt), damit eine Rücknahme nachvollziehbar bleibt.
+	Schritt string `json:"schritt,omitempty"`
+}
+
+// Ziel kennzeichnet die angestrebte Kombination aus Server- und Notizenversion;
+// eine zurückgenommene Kombination versucht der Wartungslauf nicht erneut.
+func (e UpdateErgebnis) Ziel() string {
+	n := e.Nach
+	if n == "" {
+		n = e.Von
+	}
+	return n + "/" + e.Notizen
+}
+
+// schrittFehler ist ein Fehler beim Umschalten mit sicherem Schrittcode.
+type schrittFehler struct {
+	schritt string
+	err     error
+}
+
+func (f schrittFehler) Error() string { return f.schritt + ": " + f.err.Error() }
+func (f schrittFehler) Unwrap() error { return f.err }
+
+func beiSchritt(schritt string, err error) error {
+	if err == nil {
+		return nil
+	}
+	return schrittFehler{schritt, err}
 }
 
 // Updater aktualisiert Server und Notizen-App innerhalb des Rahmens.
@@ -43,6 +72,12 @@ type Updater struct {
 	Reservieren func(ctx context.Context, bytes uint64) (func(), error)
 	// HTTPPruefen prüft Nextcloud über das Frontend (im Test ersetzbar).
 	HTTPPruefen func(ctx context.Context) error
+	// Gesperrt ist das Ziel (UpdateErgebnis.Ziel) eines zurückgenommenen
+	// Updates. Der automatische Lauf versucht es nicht erneut (SPEC.md 18.3);
+	// eine neuere Version oder die manuelle Sofortinstallation schon.
+	Gesperrt string
+	// Sofort ist die manuelle Sofortinstallation; sie übergeht Gesperrt.
+	Sofort bool
 }
 
 // UpdateReserve ist der Platzbedarf eines Updates.
@@ -102,11 +137,11 @@ func (u Updater) Aktualisieren(ctx context.Context) UpdateErgebnis {
 	}
 	srv, apps, kSrv, kNotes, err := u.quellen()
 	if err != nil {
-		return UpdateErgebnis{Zustand: "fehler", Grund: "quelle", Von: e.Von}
+		return UpdateErgebnis{Zustand: "fehler", Grund: "rahmen", Von: e.Von}
 	}
 	vs, err := u.Bezug.ServerVersionen(ctx, srv.BaseURI)
 	if err != nil {
-		return UpdateErgebnis{Zustand: "fehler", Grund: "quelle", Von: e.Von}
+		return UpdateErgebnis{Zustand: "fehler", Grund: "quelle", Von: e.Von, Schritt: "versionsliste"}
 	}
 	if !ImRahmen(e.Von, kSrv.AllowedMajorVersions, "0") {
 		// Laufende Hauptversion nicht mehr im Rahmen: nicht automatisch wechseln.
@@ -120,17 +155,26 @@ func (u Updater) Aktualisieren(ctx context.Context) UpdateErgebnis {
 	// Notizen-App passend zur Zielversion des Servers.
 	liste, err := u.Bezug.LadeAppListe(ctx, apps.BaseURI, serverZiel)
 	if err != nil {
-		return UpdateErgebnis{Zustand: "fehler", Grund: "quelle", Von: e.Von}
+		return UpdateErgebnis{Zustand: "fehler", Grund: "quelle", Von: e.Von, Nach: ziel, Schritt: "appliste"}
 	}
 	rel, cert, err := WaehleApp(liste, "notes", kNotes.AllowedMajorVersions, kNotes.MinimumVersion)
 	notesNeu := err == nil && VersionVergleichen(rel.Version, AppVersion("notes")) > 0
 	if ziel == "" && !notesNeu {
 		return e
 	}
+	e.Nach, e.Notizen = ziel, AppVersion("notes")
+	if notesNeu {
+		e.Notizen = rel.Version
+	}
+	if u.gesperrt(e) {
+		e.Zustand, e.Grund = "zurueckgestellt", "gesperrt"
+		return e
+	}
 	if u.Reservieren != nil {
 		frei, err := u.Reservieren(ctx, UpdateReserve)
 		if err != nil {
-			return UpdateErgebnis{Zustand: "zurueckgestellt", Grund: "platz", Von: e.Von}
+			e.Zustand, e.Grund = "zurueckgestellt", "platz"
+			return e
 		}
 		defer frei()
 	}
@@ -138,15 +182,18 @@ func (u Updater) Aktualisieren(ctx context.Context) UpdateErgebnis {
 	if ziel != "" {
 		archiv, sig, err := u.Bezug.LadeServer(ctx, srv.BaseURI, ziel)
 		if err != nil {
-			return UpdateErgebnis{Zustand: "fehler", Grund: "quelle", Von: e.Von, Nach: ziel}
+			e.Zustand, e.Grund, e.Schritt = "fehler", "quelle", "download"
+			return e
 		}
 		defer os.Remove(archiv)
 		defer os.Remove(sig)
 		if err := PruefeServer(ctx, archiv, sig, Schluessel, srv.SigningKeyFingerprints); err != nil {
-			return UpdateErgebnis{Zustand: "fehler", Grund: "signatur", Von: e.Von, Nach: ziel}
+			e.Zustand, e.Grund, e.Schritt = "fehler", "signatur", "signatur"
+			return e
 		}
 		if code, err = EntpackeServer(ctx, archiv, ziel, u.Occ.Beat); err != nil {
-			return UpdateErgebnis{Zustand: "fehler", Grund: "signatur", Von: e.Von, Nach: ziel}
+			e.Zustand, e.Grund, e.Schritt = "fehler", "signatur", "entpacken"
+			return e
 		}
 	}
 	var notesArchiv []byte
@@ -165,18 +212,27 @@ func (u Updater) Aktualisieren(ctx context.Context) UpdateErgebnis {
 				err = PruefeAppSignatur(c, notesArchiv, rel.Signature)
 			}
 			if err != nil {
-				return UpdateErgebnis{Zustand: "fehler", Grund: "signatur", Von: e.Von, Nach: ziel}
+				e.Zustand, e.Grund, e.Schritt = "fehler", "signatur", "app"
+				return e
 			}
 		}
 	}
-	e.Nach, e.Notizen = ziel, rel.Version
 	// Checkpoint: Wartungsmodus, Dump, Konfiguration, App.
 	if err := u.checkpoint(ctx); err != nil {
+		// Nichts umgeschaltet: Wartungsmodus aus und den angehaltenen Cron
+		// wieder starten (sonst liefe Nextcloud ohne Hintergrundaufgaben).
 		u.Occ.Ausfuehren(context.Background(), "maintenance:mode", "--off")
+		Steuerung{}.systemctl(context.Background(), "start", CronUnit)
+		e.Schritt = "checkpoint"
 		e.Zustand, e.Grund = "zurueckgestellt", "checkpoint"
 		return e
 	}
-	if err := u.umschalten(ctx, ziel, notesArchiv, rel.Version); err != nil {
+	if err := u.umschalten(ctx, ziel, notesArchiv, e.Notizen); err != nil {
+		e.Schritt = "umschalten"
+		var sf schrittFehler
+		if errors.As(err, &sf) {
+			e.Schritt = sf.schritt
+		}
 		if rerr := u.zuruecknehmen(context.Background(), e.Von); rerr != nil {
 			e.Zustand, e.Grund = "offen", "offen"
 			return e
@@ -228,54 +284,54 @@ func DumpInDatei(ctx context.Context, pfad string) error {
 
 func (u Updater) umschalten(ctx context.Context, ziel string, notes []byte, notesVersion string) error {
 	if err := kopieren(filepath.Join(ConfigDir, "config.php"), filepath.Join(CheckpointDir, "config.php")); err != nil {
-		return err
+		return beiSchritt("sicherung", err)
 	}
 	if _, err := os.Stat(filepath.Join(AppsDir, "notes")); err == nil {
 		if _, err := sysx.Output(ctx, sysx.Cmd{Prog: "cp", Args: []string{"-a", filepath.Join(AppsDir, "notes"), filepath.Join(CheckpointDir, "notes")}, Timeout: 5 * time.Minute}); err != nil {
-			return err
+			return beiSchritt("sicherung", err)
 		}
 	}
 	if err := (Steuerung{}).systemctl(ctx, "stop", PHPUnit); err != nil {
-		return err
+		return beiSchritt("dienst", err)
 	}
 	if ziel != "" {
 		if err := Aktivieren(ziel); err != nil {
-			return err
+			return beiSchritt("aktivieren", err)
 		}
 	}
 	if notes != nil {
 		if err := EntpackeApp(notes, "notes", notesVersion); err != nil {
-			return err
+			return beiSchritt("app", err)
 		}
 	}
 	if _, err := u.Occ.Ausfuehren(ctx, "upgrade"); err != nil {
-		return err
+		return beiSchritt("upgrade", err)
 	}
 	if out, err := u.Occ.Ausfuehren(ctx, "integrity:check-core", "--output=json"); err != nil || len(strings.TrimSpace(string(jsonTeil(out)))) > 2 {
-		return errors.New("Integritätsprüfung von Nextcloud fehlgeschlagen")
+		return beiSchritt("integritaet", errors.New("Integritätsprüfung von Nextcloud fehlgeschlagen"))
 	}
 	domain, err := Adapter{Occ: u.Occ}.domain(ctx)
 	if err != nil {
-		return err
+		return beiSchritt("haertung", err)
 	}
 	if err := u.Occ.Anwenden(ctx, domain); err != nil {
-		return err
+		return beiSchritt("haertung", err)
 	}
 	u.Occ.Ausfuehren(ctx, "app:enable", "notes")
 	u.Occ.Ausfuehren(ctx, "maintenance:mode", "--off")
 	if err := (Steuerung{}).systemctl(ctx, "start", PHPUnit); err != nil {
-		return err
+		return beiSchritt("dienst", err)
 	}
 	s, err := u.Occ.LeseStatus(ctx)
 	if err != nil || !s.Installiert || s.Wartung || s.DBUpgrade {
-		return errors.New("Nextcloud nach dem Update nicht betriebsbereit")
+		return beiSchritt("status", errors.New("Nextcloud nach dem Update nicht betriebsbereit"))
 	}
 	if ab, err := u.Occ.Pruefen(ctx, domain); err != nil || len(ab) > 0 {
-		return errors.New("Härtung nach dem Update nicht im Sollzustand")
+		return beiSchritt("haertung", errors.New("Härtung nach dem Update nicht im Sollzustand"))
 	}
 	if u.HTTPPruefen != nil {
 		if err := u.HTTPPruefen(ctx); err != nil {
-			return err
+			return beiSchritt("http", err)
 		}
 	}
 	Steuerung{}.systemctl(ctx, "start", CronUnit)
@@ -354,4 +410,11 @@ func Aufraeumen(now time.Time) {
 			os.RemoveAll(filepath.Join(CodeRoot, n))
 		}
 	}
+}
+
+// gesperrt meldet, ob der automatische Lauf genau dieses Ziel nach einer
+// Rücknahme auslässt. Eine neuere Server- oder Notizen-Version ergibt ein
+// anderes Ziel und wird wieder versucht, die Sofortinstallation immer.
+func (u Updater) gesperrt(e UpdateErgebnis) bool {
+	return !u.Sofort && u.Gesperrt != "" && e.Ziel() == u.Gesperrt
 }

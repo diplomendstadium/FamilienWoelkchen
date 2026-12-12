@@ -213,7 +213,7 @@ func (s *Server) mailPruefungBeenden(w http.ResponseWriter, r *http.Request) {
 	}
 	if !s.frisch(ss) {
 		ss.Hinweis = "Bitte zuerst mit Passwort und Code bestätigen; danach „Mail freigeben“ erneut auslösen."
-		redirect(w, r, "/bestaetigen")
+		s.zurBestaetigung(w, r, ss)
 		return
 	}
 	if err := s.lokal(r.Context(), mail.Socket, "pruefung.beenden", nil, nil); err != nil {
@@ -348,7 +348,7 @@ func (s *Server) mailDomainAktion(w http.ResponseWriter, r *http.Request) {
 		}
 		if !s.frisch(ss) {
 			ss.Hinweis = "Bitte zuerst mit Passwort und Code bestätigen; danach das Entfernen erneut auslösen."
-			redirect(w, r, "/bestaetigen")
+			s.zurBestaetigung(w, r, ss)
 			return
 		}
 		if err = s.lokal(r.Context(), mail.Socket, "domain.entfernen", map[string]int64{"id": id}, nil); err == nil {
@@ -500,7 +500,7 @@ func (s *Server) mailPostfachAktion(w http.ResponseWriter, r *http.Request) {
 		// (SPEC.md 15.2): Das Ersetzen beendet bestehende Sitzungen.
 		if f["verstanden"] == "ersetzen" && !s.frisch(ss) {
 			ss.Hinweis = "Bitte zuerst mit Passwort und Code bestätigen; danach „Zugangsdaten neu erzeugen“ erneut auslösen."
-			redirect(w, r, "/bestaetigen")
+			s.zurBestaetigung(w, r, ss)
 			return
 		}
 		var p struct {
@@ -532,7 +532,7 @@ func (s *Server) mailPostfachAktion(w http.ResponseWriter, r *http.Request) {
 		}
 		if !s.frisch(ss) {
 			ss.Hinweis = "Bitte zuerst mit Passwort und Code bestätigen; danach das Entfernen erneut auslösen."
-			redirect(w, r, "/bestaetigen")
+			s.zurBestaetigung(w, r, ss)
 			return
 		}
 		if err = s.lokal(r.Context(), mail.Socket, "postfach.entfernen", map[string]int64{"id": id}, nil); err == nil {

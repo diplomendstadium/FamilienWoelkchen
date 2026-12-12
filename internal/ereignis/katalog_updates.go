@@ -19,7 +19,33 @@ var UpdateGrund = map[string]string{
 	"zeit": "Systemuhr noch nicht über NTS synchronisiert (etwa kurz nach einem Neustart)",
 }
 
+// NCGrund nennt Grund oder gescheiterten Schritt eines Nextcloud-Updates.
+var NCGrund = map[string]string{
+	"versionsliste": "Versionsliste von download.nextcloud.com nicht abrufbar", "appliste": "App-Liste von apps.nextcloud.com nicht abrufbar",
+	"download": "Download des Nextcloud-Archivs abgebrochen", "signatur": "Signatur des Nextcloud-Archivs ungültig",
+	"entpacken": "Nextcloud-Archiv nicht entpackbar", "app": "Notizen-App nicht authentisch", "rahmen": "Komponentenrahmen ohne Nextcloud-Quellen",
+	"sicherung": "Sicherung vor dem Umschalten nicht möglich", "dienst": "PHP-Dienst ließ sich nicht steuern",
+	"aktivieren": "Umschalten auf die neue Version nicht möglich", "upgrade": "Nextcloud-Upgrade (occ upgrade) meldet einen Fehler",
+	"integritaet": "Integritätsprüfung der neuen Version meldet Abweichungen", "haertung": "Härtung nach dem Update nicht im Sollzustand",
+	"status": "Nextcloud nach dem Update nicht betriebsbereit", "http": "Nextcloud antwortet nach dem Update nicht",
+	"umschalten": "Umschalten auf die neue Version fehlgeschlagen", "offen": "Rücknahme nicht vollständig möglich",
+	"platz": "nicht genug freier Platz", "hauptversion": "Hauptversion außerhalb des Komponentenrahmens",
+	"checkpoint": "Wartungscheckpoint nicht möglich", "gesperrt": "diese Version wurde schon einmal zurückgenommen",
+}
+
 var katalogUpdates = map[string]Def{
+	"NC_UPDATE_FEHLGESCHLAGEN": {
+		Schwere: Problem, Komponenten: []string{"nextcloud"}, Params: NCGrund, Art: "update",
+		Titel:      "Nextcloud-Update fehlgeschlagen",
+		Erklaerung: "Das automatische Update von Nextcloud oder der Notizen-App ist gescheitert. Nach einem Fehler beim Umschalten wurden Programm, Datenbank und Einstellungen auf den vorherigen Stand zurückgesetzt; Nextcloud läuft mit der bisherigen Version weiter. Debian-Updates sind davon nicht betroffen.",
+		Abhilfe:    "Im Adminbereich unter „Updates“ stehen Versionen und der gescheiterte Schritt. Eine zurückgenommene Version versucht der nächtliche Lauf nicht erneut; eine neuere Nextcloud-Version oder „Jetzt prüfen und installieren“ schon. Bei „Rücknahme nicht vollständig möglich“ im Terminal „sudo familienwoelkchen install“ ausführen.",
+	},
+	"NC_UPDATE_ZURUECKGESTELLT": {
+		Schwere: Warnung, Komponenten: []string{"nextcloud"}, Params: NCGrund, Art: "update",
+		Titel:      "Nextcloud-Update zurückgestellt",
+		Erklaerung: "Eine neuere Nextcloud- oder Notizen-Version wurde nicht installiert. Nextcloud läuft mit der bisherigen Version weiter.",
+		Abhilfe:    "Den genannten Grund beheben. Eine schon einmal zurückgenommene Version installiert „Jetzt prüfen und installieren“ im Adminbereich unter „Updates“ oder „sudo familienwoelkchen update“ im Terminal.",
+	},
 	"U1_FREIGABE_GEFUNDEN": {
 		Schwere: Hinweis, Komponenten: []string{"system"}, Art: "freigabe",
 		Titel:      "Neue FamilienWölkchen-Freigabe gefunden",

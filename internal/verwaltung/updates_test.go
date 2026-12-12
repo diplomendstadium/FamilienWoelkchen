@@ -64,7 +64,7 @@ func TestUpdatesSeite(t *testing.T) {
 	}
 	wantRedirect(t, c.do("POST", "/updates/luecke", url.Values{"csrf": {c.csrf("/updates")}, "an": {"ja"}}), "/updates")
 	// Nach frischer Bestätigung: Sofortinstallation startet den festen Auftrag.
-	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/konto")
+	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/updates")
 	wantRedirect(t, c.do("POST", "/updates/sofort", url.Values{"csrf": {c.csrf("/updates")}}), "/updates")
 	gestartet := false
 	for i, op := range u.br.ops {

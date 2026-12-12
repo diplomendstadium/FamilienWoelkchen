@@ -14,6 +14,7 @@ import (
 
 	"filippo.io/age"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/abkuerzung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/impressum"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/version"
@@ -229,5 +230,40 @@ func TestImpressumInBetriebssicherung(t *testing.T) {
 	kaputt := map[string][]byte{"einstellungen.json": ds[0].Daten, "impressum.txt": []byte("a\x1bb")}
 	if err := b.Wiederherstellen(ctx, kaputt); err == nil {
 		t.Fatal("Steuerzeichen im Impressum angenommen")
+	}
+}
+
+// Die Domain-Abkürzungen gehören zur Betriebssicherung (SPEC.md 6.2); nach
+// der Wiederherstellung wird ihre Prüfung angestoßen.
+func TestAbkuerzungenInBetriebssicherung(t *testing.T) {
+	ctx := context.Background()
+	db, _ := betriebdb.Open(filepath.Join(t.TempDir(), "a.db"))
+	defer db.Close()
+	liste := `[{"domain":"abd.de","www":true,"ziel":"werkzeug:einmaleins"}]`
+	betriebdb.SetzeEinstellung(ctx, db, abkuerzung.Schluessel, liste, time.Now())
+	betriebdb.SetzeEinstellung(ctx, db, abkuerzung.SchluesselPruefung, `{"abd.de":{"zustand":"aktiv","www":true}}`, time.Now())
+	ds, err := Betrieb{DB: db}.Sichern(ctx)
+	if err != nil || len(ds) != 2 || ds[1].Name != "abkuerzungen.json" || string(ds[1].Daten) != liste {
+		t.Fatalf("%+v %v", ds, err)
+	}
+	ziel, _ := betriebdb.Open(filepath.Join(t.TempDir(), "b.db"))
+	defer ziel.Close()
+	angestossen := false
+	b := Betrieb{DB: ziel, NachAbkuerzungen: func() error { angestossen = true; return nil }}
+	dateien := map[string][]byte{ds[0].Name: ds[0].Daten, ds[1].Name: ds[1].Daten}
+	if err := b.Wiederherstellen(ctx, dateien); err != nil {
+		t.Fatal(err)
+	}
+	if betriebdb.Einstellung(ctx, ziel, abkuerzung.Schluessel, "") != liste || !angestossen {
+		t.Fatal("Abkürzungen nicht wiederhergestellt")
+	}
+	// Das Prüfergebnis ist Zustand und wird nicht gesichert.
+	if betriebdb.Einstellung(ctx, ziel, abkuerzung.SchluesselPruefung, "") != "" {
+		t.Fatal("Prüfergebnis übernommen")
+	}
+	for _, boese := range []string{`[{"domain":"x.de {\n}","ziel":"start"}]`, `[{"domain":"abd.de","ziel":"admin"}]`, `kein json`} {
+		if err := b.Wiederherstellen(ctx, map[string][]byte{ds[0].Name: ds[0].Daten, "abkuerzungen.json": []byte(boese)}); err == nil {
+			t.Errorf("%q angenommen", boese)
+		}
 	}
 }

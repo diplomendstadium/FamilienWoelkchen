@@ -38,7 +38,7 @@ func TestSicherungsseite(t *testing.T) {
 	// Schlüssel erzeugen und Herunterladen nur mit frischer Bestätigung.
 	wantRedirect(t, c.do("POST", "/sicherung/schluessel", url.Values{"csrf": {c.csrf("/sicherung")}}), "/bestaetigen")
 	wantRedirect(t, c.do("POST", "/sicherung/herunterladen", url.Values{"csrf": {c.csrf("/sicherung")}, "id": {"4"}}), "/bestaetigen")
-	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/konto")
+	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/sicherung")
 	w := c.do("POST", "/sicherung/schluessel", url.Values{"csrf": {c.csrf("/sicherung")}})
 	if w.Code != 200 || !strings.Contains(w.Body.String(), "AGE-SECRET-KEY-1") || w.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("%d %s", w.Code, w.Header())
@@ -93,7 +93,7 @@ func TestVollbackupDownload(t *testing.T) {
 		}
 	}
 	wantRedirect(t, c.do("POST", "/sicherung/voll", url.Values{"csrf": {c.csrf("/sicherung")}, "nextcloud": {"an"}}), "/bestaetigen")
-	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/konto")
+	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/sicherung")
 
 	type dienst struct {
 		kopf   string

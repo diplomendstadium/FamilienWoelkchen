@@ -91,7 +91,7 @@ func (s *Server) etherpadWaehlen(w http.ResponseWriter, r *http.Request) {
 	}
 	if !s.frisch(ss) {
 		ss.Hinweis = "Bitte zuerst mit Passwort und Code bestätigen; danach Etherpad erneut wählen."
-		redirect(w, r, "/bestaetigen")
+		s.zurBestaetigung(w, r, ss)
 		return
 	}
 	if _, ok := s.brokerOK(r.Context(), "job.starten", map[string]string{"art": "etherpad-anwahl"}); !ok {
@@ -121,7 +121,7 @@ func (s *Server) nextcloudVergroessern(w http.ResponseWriter, r *http.Request) {
 		ss.Hinweis = fmt.Sprintf("Bitte eine ganze Zahl von 1 bis %d GB angeben.", d.VMaxGB)
 	case !s.frisch(ss):
 		ss.Hinweis = "Bitte zuerst mit Passwort und Code bestätigen; danach die Vergrößerung erneut auslösen."
-		redirect(w, r, "/bestaetigen")
+		s.zurBestaetigung(w, r, ss)
 		return
 	default:
 		if _, ok := s.brokerOK(r.Context(), "nextcloud.vergroessern", map[string]int{"gb": gb}); !ok {

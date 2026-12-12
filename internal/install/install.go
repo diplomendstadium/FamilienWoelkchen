@@ -1298,6 +1298,7 @@ func (in *installer) caddyfile(hsts bool) ([]byte, error) {
 		"CloudCode": nextcloud.CodeLink, "CloudSocket": nextcloud.PHPSocket,
 		"Pad": "", "PadStart": PadStartDir, "PadSocket": etherpad.Socket, "PadSperre": etherpad.CaddySperre,
 		"AutoconfigDir": mail.AutoconfigDir, "AutoconfigDatei": mail.AutoconfigDatei, "AutoconfigHosts": mail.AutoconfigHosts,
+		"Abkuerzungen": AbkuerzungenDatei,
 	}
 	if in.st.Inputs.Etherpad {
 		data["Pad"] = "pad." + d
@@ -1345,6 +1346,9 @@ func (in *installer) stepHTTPS(ctx context.Context) error {
 		if _, err := put(mail.AutoconfigHosts, []byte(mail.AutoconfigLeer), 0o644); err != nil {
 			return err
 		}
+	}
+	if err := abkuerzungenAnlegen(); err != nil {
+		return err
 	}
 	cf, err := in.caddyfile(in.st.HSTS)
 	if err != nil {

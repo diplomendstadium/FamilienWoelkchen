@@ -62,7 +62,7 @@ func (s *Server) torWaehlen(w http.ResponseWriter, r *http.Request) {
 		}
 		if !s.frisch(ss) {
 			ss.Hinweis = "Bitte zuerst mit Passwort und Code bestätigen; danach das Abwählen erneut auslösen."
-			redirect(w, r, "/bestaetigen")
+			s.zurBestaetigung(w, r, ss)
 			return
 		}
 	}

@@ -220,7 +220,11 @@ type installStand struct {
 	Phase    string `json:"phase"`
 	Version  string `json:"version"`
 	Eingaben struct {
-		Domain string `json:"domain"`
+		Domain   string `json:"domain"`
+		IPv4     string `json:"ipv4"`
+		IPv6     string `json:"ipv6"`
+		UseIPv6  bool   `json:"ipv6_aktiv"`
+		Etherpad bool   `json:"etherpad"`
 	} `json:"eingaben"`
 }
 

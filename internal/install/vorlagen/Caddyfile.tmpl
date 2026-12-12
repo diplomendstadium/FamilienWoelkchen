@@ -291,3 +291,8 @@ https://{{.Pad}} {
 	respond "Dieser Dienst folgt mit den nächsten Entwicklungsstufen." 200
 }
 {{end}}
+
+# Domain-Abkürzungen (SPEC.md 6.2): weitere Domains des Betreibers leiten auf
+# eine Seite dieses Servers weiter. Die Datei schreibt der Jobausführer nur
+# mit Namen, deren DNS-Einträge nachweislich auf diesen Server zeigen.
+import {{.Abkuerzungen}}

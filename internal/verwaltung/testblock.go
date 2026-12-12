@@ -181,7 +181,7 @@ func (s *Server) mailTestblockAktion(w http.ResponseWriter, r *http.Request) {
 			return false
 		}
 		ss.Hinweis = "Bitte zuerst mit Passwort und Code bestätigen; danach „" + was + "“ erneut auslösen."
-		redirect(w, r, "/bestaetigen")
+		s.zurBestaetigung(w, r, ss)
 		return true
 	}
 	var err error

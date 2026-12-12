@@ -67,6 +67,7 @@ type Sitzung struct {
 	SeedSeit    time.Time  // Beginn des Ersetzens
 	CodesZeigen []string   // einmalige Anzeige der Wiederherstellungscodes
 	Hinweis     string     // einmalige Statusmeldung
+	Zurueck     string     // Seite, auf die die Passwortbestätigung zurückführt
 }
 
 type sitzungen struct {
@@ -121,6 +122,7 @@ func (s *sitzungen) wechsel(old *Sitzung, version int64, st Stufe) (string, *Sit
 		ns.FrischBis = old.FrischBis
 	}
 	ns.CodesZeigen = old.CodesZeigen
+	ns.Zurueck = old.Zurueck
 	s.mu.Unlock()
 	return tok, ns
 }

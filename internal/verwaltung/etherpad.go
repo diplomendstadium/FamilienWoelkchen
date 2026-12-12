@@ -191,7 +191,7 @@ func (s *Server) etherpadAbwaehlen(w http.ResponseWriter, r *http.Request) {
 	}
 	if !s.frisch(ss) {
 		ss.Hinweis = "Bitte zuerst mit Passwort und Code bestätigen; danach die Abwahl erneut auslösen."
-		redirect(w, r, "/bestaetigen")
+		s.zurBestaetigung(w, r, ss)
 		return
 	}
 	if _, ok := s.brokerOK(r.Context(), "job.starten", map[string]string{"art": "etherpad-abwahl"}); !ok {
@@ -218,7 +218,7 @@ func (s *Server) etherpadAktion(w http.ResponseWriter, r *http.Request) {
 	zurueck := "/etherpad?suche=" + url.QueryEscape(name)
 	if !s.frisch(ss) {
 		ss.Hinweis = "Bitte zuerst mit Passwort und Code bestätigen; danach das Pad erneut suchen und die Aktion auslösen."
-		redirect(w, r, "/bestaetigen")
+		s.zurBestaetigung(w, r, ss)
 		return
 	}
 	m, ok := s.brokerOK(r.Context(), "etherpad.aktion", map[string]string{"aktion": aktion, "name": name})
@@ -259,7 +259,7 @@ func (s *Server) dnsFilterWaehlen(w http.ResponseWriter, r *http.Request) {
 		}
 		if !s.frisch(ss) {
 			ss.Hinweis = "Bitte zuerst mit Passwort und Code bestätigen; danach das Abwählen erneut auslösen."
-			redirect(w, r, "/bestaetigen")
+			s.zurBestaetigung(w, r, ss)
 			return
 		}
 	}

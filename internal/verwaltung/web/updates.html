@@ -42,6 +42,10 @@
 <p><span class="zustand {{.U2Klasse}}">Letzter Lauf {{.U2}}</span></p>
 {{if .U2Befunde}}<p>Zurückgestellt, weil:</p><ul>{{range .U2Befunde}}<li><code>{{.}}</code></li>{{end}}</ul>{{end}}
 <p class="leise">Debian-Updates kommen direkt von Debian (signiert) und werden im täglichen Wartungslauf ohne Wartezeit installiert. Pakete aus fremden Quellen, Paketentfernungen und neue Hauptversionen außerhalb des Komponentenrahmens werden zurückgestellt.</p>
+<h2>Nextcloud</h2>
+{{if .NC}}<p><span class="zustand {{.NCKlasse}}">Letzter Lauf {{.NC}}</span></p>{{else}}<p><span class="zustand warn">noch kein Wartungslauf</span></p>{{end}}
+{{if .NCGesperrt}}<p>Das Update auf {{.NCGesperrt}} wurde nach einem Fehler zurückgenommen. Der nächtliche Lauf versucht es nicht erneut; eine neuere Version oder „Jetzt prüfen und installieren“ schon.</p>{{end}}
+<p class="leise">Nextcloud und die Notizen-App kommen direkt von Nextcloud (signiert) und werden im täglichen Wartungslauf ohne Wartezeit aktualisiert, nur innerhalb der erlaubten Hauptversion. Scheitert ein Update, setzt der Lauf Programm, Datenbank und Einstellungen auf den vorherigen Stand zurück.</p>
 </div>
 
 <div class="karte">

@@ -30,6 +30,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/labor"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/metrik"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/progress"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/protokoll"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/selbsttest"
@@ -283,6 +284,8 @@ func ausfuehren(ctx context.Context, l *laufzeit, j job.Job) bool {
 		abschluss(etherpadAnwahlAusfuehren(jctx, l, j, beat))
 	case "nextcloud-vergroessern":
 		abschluss(nextcloudVergroessernAusfuehren(jctx, l, j))
+	case "abkuerzungen":
+		abschluss(abkuerzungenAusfuehren(jctx, l, j))
 	default:
 		abschluss(job.Failed, "JOB_ART_UNBEKANNT", "")
 	}
@@ -416,11 +419,15 @@ func updateCmd(args []string, stdout, stderr io.Writer) int {
 			Pakete  int
 			Grund   string
 		}
-		Neustart bool
+		Nextcloud nextcloud.UpdateErgebnis
+		Neustart  bool
 	}
 	json.Unmarshal([]byte(j.Ergebnis), &e)
 	fmt.Fprintf(stdout, "FamilienWölkchen: %s %s %s\n", e.U1.Zustand, e.U1.Version, e.U1.Grund)
 	fmt.Fprintf(stdout, "Debian-Updates: %s (%d Pakete) %s\n", e.U2.Zustand, e.U2.Pakete, e.U2.Grund)
+	if z := e.Nextcloud.Zustand; z != "" {
+		fmt.Fprintf(stdout, "Nextcloud: %s\n", nextcloudZeile(e.Nextcloud))
+	}
 	if e.Neustart {
 		fmt.Fprintln(stdout, "Der Server startet in einer Minute einmal neu, damit die Updates wirksam werden.")
 	}
@@ -624,4 +631,23 @@ func etherpadAbwahlAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (stri
 	}
 	l.ev.Record(ctx, "ETHERPAD_ABGEWAEHLT", "etherpad")
 	return job.Succeeded, "", ""
+}
+
+// nextcloudZeile fasst ein Nextcloud-Update für das Terminal zusammen.
+func nextcloudZeile(n nextcloud.UpdateErgebnis) string {
+	t := n.Zustand
+	if n.Nach != "" && n.Zustand != "keine" {
+		t += " " + n.Von + " → " + n.Nach
+	} else if n.Von != "" {
+		t += " " + n.Von
+	}
+	if n.Notizen != "" && n.Zustand != "keine" {
+		t += ", Notizen " + n.Notizen
+	}
+	if g := n.Schritt; g != "" {
+		t += " – " + ereignis.NCGrund[g]
+	} else if g := n.Grund; g != "" {
+		t += " – " + ereignis.NCGrund[g]
+	}
+	return t
 }

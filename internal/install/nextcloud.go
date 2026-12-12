@@ -79,6 +79,11 @@ func (in *installer) stepNextcloud(ctx context.Context) error {
 			return err
 		}
 	}
+	// Vorhandenen Programmcode und Apps für Nextcloud lesbar machen: Bis v1.6
+	// entpackte der Jobausführer Updates mit seiner umask 0077 (Befund v1.7).
+	if err := nextcloud.CodeRechteReparieren(ctx); err != nil {
+		return err
+	}
 	in.disp.Activity("Datenvolume anlegen")
 	if err := in.ncVolume(ctx); err != nil {
 		return err

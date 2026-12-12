@@ -20,6 +20,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -387,5 +388,50 @@ func TestSichererPfadUndTar(t *testing.T) {
 	}
 	if !ausgelassen("appdata_x/preview/1/2.png") || !ausgelassen("anna/uploads/web-1/00001") || ausgelassen("anna/files/uploads/x") {
 		t.Fatal("Auslassungen")
+	}
+}
+
+// Der Jobausführer läuft mit UMask=0077; entpackte Apps müssen trotzdem für
+// fw-nextcloud lesbar sein (Befund v1.7: unlesbarer Code ließ jedes
+// automatische Nextcloud-Update scheitern).
+func TestEntpackenUnabhaengigVonUmask(t *testing.T) {
+	alt := syscall.Umask(0o077)
+	defer syscall.Umask(alt)
+	d := filepath.Join(t.TempDir(), "app")
+	a := tgz(t, map[string]string{"notes/appinfo/info.xml": "<id>notes</id>", "notes/js/tief/a.js": "x"})
+	if err := entpackeTarGz(a, "notes", d); err != nil {
+		t.Fatal(err)
+	}
+	for p, w := range map[string]os.FileMode{"appinfo": 0o755, "js/tief": 0o755, "js/tief/a.js": 0o644, "appinfo/info.xml": 0o644} {
+		st, err := os.Stat(filepath.Join(d, p))
+		if err != nil || st.Mode().Perm() != w {
+			t.Errorf("%s: %v %v, erwartet %v", p, st.Mode().Perm(), err, w)
+		}
+	}
+}
+
+func TestGesperrtesZiel(t *testing.T) {
+	e := UpdateErgebnis{Von: "35.0.3", Nach: "35.0.4", Notizen: "6.1.2"}
+	if e.Ziel() != "35.0.4/6.1.2" {
+		t.Fatal(e.Ziel())
+	}
+	nurApp := UpdateErgebnis{Von: "35.0.4", Notizen: "6.1.3"}
+	if nurApp.Ziel() != "35.0.4/6.1.3" {
+		t.Fatal(nurApp.Ziel())
+	}
+	for _, f := range []struct {
+		u    Updater
+		e    UpdateErgebnis
+		will bool
+	}{
+		{Updater{Gesperrt: "35.0.4/6.1.2"}, e, true},
+		{Updater{Gesperrt: "35.0.4/6.1.2", Sofort: true}, e, false},
+		{Updater{Gesperrt: "35.0.4/6.1.2"}, UpdateErgebnis{Von: "35.0.3", Nach: "35.0.5", Notizen: "6.1.2"}, false},
+		{Updater{Gesperrt: "35.0.4/6.1.2"}, UpdateErgebnis{Von: "35.0.3", Nach: "35.0.4", Notizen: "6.1.3"}, false},
+		{Updater{}, e, false},
+	} {
+		if g := f.u.gesperrt(f.e); g != f.will {
+			t.Errorf("%+v %+v: %v", f.u, f.e, g)
+		}
 	}
 }

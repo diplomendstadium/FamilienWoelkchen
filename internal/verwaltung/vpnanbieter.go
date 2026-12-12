@@ -103,7 +103,7 @@ func (s *Server) vpnAnbieterAktion(w http.ResponseWriter, r *http.Request) {
 	vorhanden := len(u.Anbieter) > 0 || u.AnbieterFehler != ""
 	if vorhanden && !s.frisch(ss) {
 		ss.Hinweis = "Bitte zuerst mit Passwort und Code bestätigen; danach die Änderung an den Anbieter-Verbindungen erneut auslösen."
-		redirect(w, r, "/bestaetigen")
+		s.zurBestaetigung(w, r, ss)
 		return
 	}
 	nr := 0

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -61,6 +62,8 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /nextcloud/vergroessern", s.nextcloudVergroessern)
 	m.HandleFunc("POST /dns-filter", s.dnsFilterWaehlen)
 	m.HandleFunc("POST /tor", s.torWaehlen)
+	m.HandleFunc("GET /abkuerzungen", s.abkuerzungSeite)
+	m.HandleFunc("POST /abkuerzungen", s.abkuerzungAktion)
 	m.HandleFunc("POST /impressum", s.impressumSetzen)
 	m.HandleFunc("POST /erscheinungsbild", s.erscheinungsbildSetzen)
 	m.HandleFunc("POST /sicherung/schluessel", s.sicherungSchluessel)
@@ -485,7 +488,7 @@ func (s *Server) totpSitzung(w http.ResponseWriter, r *http.Request, post bool) 
 	if ss.Stufe == StufeVoll && s.cfg.Now().Sub(ss.SeedSeit) > ersetzenFrist {
 		ss.NeuerSeed, ss.Ersetzen = "", false
 		ss.Hinweis = "Das Ersetzen des Faktors ist abgelaufen. Bitte erneut bestätigen und neu beginnen."
-		redirect(w, r, "/bestaetigen")
+		s.zurBestaetigung(w, r, ss)
 		return nil, nil, nil, false
 	}
 	if ss.NeuerSeed == "" {
@@ -664,7 +667,7 @@ func (s *Server) sensibel(w http.ResponseWriter, r *http.Request) (*Sitzung, *ko
 	}
 	if !s.frisch(ss) {
 		ss.Hinweis = "Bitte zuerst mit Passwort und Code bestätigen; danach die Aktion erneut auslösen."
-		redirect(w, r, "/bestaetigen")
+		s.zurBestaetigung(w, r, ss)
 		return nil, nil, false
 	}
 	return ss, cred, true
@@ -761,9 +764,48 @@ func (s *Server) bestaetigen(w http.ResponseWriter, r *http.Request) {
 	s.lim.Result(d.Klasse, Benutzer, true)
 	tok, ns := s.sz.wechsel(ss, cred.Version, StufeVoll)
 	ns.FrischBis = s.cfg.Now().Add(FrischDauer)
-	ns.Hinweis = "Bestätigt. Sensible Änderungen sind jetzt fünf Minuten lang möglich."
+	ziel := ns.Zurueck
+	ns.Zurueck = ""
+	if ziel == "" {
+		ziel = "/konto"
+		ns.Hinweis = "Bestätigt. Sensible Änderungen sind jetzt fünf Minuten lang möglich."
+	} else {
+		ns.Hinweis = "Bestätigt. Sensible Änderungen sind jetzt fünf Minuten lang möglich; löse die Aktion jetzt erneut aus."
+	}
 	s.setCookie(w, tok)
-	redirect(w, r, "/konto")
+	redirect(w, r, ziel)
+}
+
+// zurBestaetigung leitet zur Passwortbestätigung und merkt sich die Seite, von
+// der die Aktion kam, damit die Bestätigung dorthin zurückführt statt nach
+// „Konto und Sicherheit“. Die Aktion selbst wird nicht wiederholt.
+func (s *Server) zurBestaetigung(w http.ResponseWriter, r *http.Request, ss *Sitzung) {
+	ss.Zurueck = s.seiteFuer(r.URL.Path)
+	redirect(w, r, "/bestaetigen")
+}
+
+// seiteFuer liefert die nächste aufrufbare Seite zu einem Aktionspfad: den
+// Pfad selbst, wenn es ihn als Seite gibt, sonst den nächsthöheren (etwa
+// /sicherung/erstellen → /sicherung, /tor → /). Nur eigene Routen, nie die
+// Bestätigung selbst.
+func (s *Server) seiteFuer(p string) string {
+	for strings.HasPrefix(p, "/") && len(p) <= 200 {
+		if p != "/bestaetigen" && !strings.HasPrefix(p, "//") && !strings.ContainsAny(p, "\\?#") {
+			req := &http.Request{Method: http.MethodGet, URL: &url.URL{Path: p}}
+			if _, muster := s.mux.Handler(req); strings.HasPrefix(muster, "GET ") && !strings.HasSuffix(muster, ".js") && !strings.HasSuffix(muster, ".png") && !strings.HasPrefix(muster, "GET /api/") {
+				return p
+			}
+		}
+		if p == "/" {
+			break
+		}
+		i := strings.LastIndex(strings.TrimSuffix(p, "/"), "/")
+		p = p[:i+1]
+		if len(p) > 1 {
+			p = strings.TrimSuffix(p, "/")
+		}
+	}
+	return ""
 }
 
 // --- Schnittstelle /api/v1 (lesend) ---------------------------------------

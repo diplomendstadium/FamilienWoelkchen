@@ -441,3 +441,58 @@ func TestNextcloudVergroessernOp(t *testing.T) {
 		t.Error("ohne Platz angenommen")
 	}
 }
+
+// Domain-Abkürzungen (SPEC.md 6.2): nur Admin und root, jeder Eintrag wird
+// erneut geprüft, jede Änderung startet die DNS-Prüfung als Auftrag.
+func TestAbkuerzungOps(t *testing.T) {
+	betriebUmgebung(t)
+	os.WriteFile(InstallState, []byte(`{"phase":"fertig","eingaben":{"domain":"familie.test","ipv4":"198.51.100.10","ipv6":"2001:db8::10","ipv6_aktiv":false,"etherpad":false}}`), 0o600)
+	lesen := func() map[string]any {
+		r := call(t, "fw-admin", "abkuerzung.lesen", nil)
+		var d map[string]any
+		b, _ := json.Marshal(r.Daten)
+		if !r.OK || json.Unmarshal(b, &d) != nil {
+			t.Fatalf("%+v", r)
+		}
+		return d
+	}
+	if d := lesen(); d["ipv4"] != "198.51.100.10" || d["ipv6"] != "" || len(d["liste"].([]any)) != 0 {
+		t.Fatalf("%+v", d)
+	}
+	for _, c := range []struct {
+		caller string
+		args   any
+	}{
+		{"fw-mail", map[string]any{"aktion": "pruefen"}},
+		{"fw-admin", map[string]any{"aktion": "hinzufuegen", "domain": "ABD.de", "ziel": "start"}},
+		{"fw-admin", map[string]any{"aktion": "hinzufuegen", "domain": "cloud.familie.test", "ziel": "start"}},
+		{"fw-admin", map[string]any{"aktion": "hinzufuegen", "domain": "abd.de", "ziel": "nextcloud"}},
+		{"fw-admin", map[string]any{"aktion": "hinzufuegen", "domain": "abd.de", "ziel": "pad:Einkauf"}}, // Etherpad abgewählt
+		{"fw-admin", map[string]any{"aktion": "entfernen", "domain": "gibtsnicht.de"}},
+		{"fw-admin", map[string]any{"aktion": "alles"}},
+	} {
+		if r := call(t, c.caller, "abkuerzung.setzen", c.args); r.OK {
+			t.Errorf("%s %v angenommen", c.caller, c.args)
+		}
+	}
+	if r := call(t, "fw-admin", "abkuerzung.setzen", map[string]any{"aktion": "hinzufuegen", "domain": "abd.de", "www": true, "ziel": "werkzeug:einmaleins"}); !r.OK {
+		t.Fatal(r)
+	}
+	if r := call(t, "fw-admin", "abkuerzung.setzen", map[string]any{"aktion": "hinzufuegen", "domain": "www.abd.de", "ziel": "start"}); r.OK {
+		t.Fatal("doppelter Name angenommen")
+	}
+	d := lesen()
+	if l := d["liste"].([]any); len(l) != 1 || d["pruefung"].(map[string]any)["abd.de"].(map[string]any)["zustand"] != "neu" {
+		t.Fatalf("%+v", d)
+	}
+	js, _ := jobs()
+	if j, err := js.Letzter(context.Background(), "abkuerzungen"); err != nil || j.Zustand != "queued" {
+		t.Fatalf("kein Auftrag: %+v %v", j, err)
+	}
+	if r := call(t, "root", "abkuerzung.setzen", map[string]any{"aktion": "entfernen", "domain": "abd.de"}); !r.OK {
+		t.Fatal(r)
+	}
+	if l := lesen()["liste"].([]any); len(l) != 0 {
+		t.Fatal(l)
+	}
+}

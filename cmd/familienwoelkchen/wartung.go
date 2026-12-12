@@ -77,6 +77,8 @@ const (
 	keyVerzoegerung  = "u1.verzoegerung_tage"
 	keyFehlgeschl    = "u1.fehlgeschlagen"
 	keyU2Letzter     = "u2.letzter"
+	keyNCLetzter     = "nextcloud.letzter"
+	keyNCGesperrt    = "nextcloud.gesperrt"
 	keyNeustart      = "wartung.neustart"
 	keyLueckeAktiv   = "luecke.aktiv"
 	keyLueckeTag     = "luecke.letzter_tag"
@@ -127,6 +129,7 @@ func zeitplan(ctx context.Context, l *laufzeit, now time.Time) {
 	}
 	reputationPlanen(ctx, l, now, tag, minute)
 	integritaetPlanen(ctx, l, now, tag, minute)
+	abkuerzungenPlanen(ctx, l, now, tag, minute)
 	// Täglicher Selbsttest nach Wartung und Lückenabgleich; er prüft unter
 	// anderem die Nextcloud-Härtung (SPEC.md 10.4, 16.2).
 	if minute >= selbsttestMinute && betriebdb.Einstellung(ctx, l.db, keySelbsttestTag, "") != tag {
@@ -320,12 +323,39 @@ func wartungAusfuehren(ctx context.Context, l *laufzeit, j job.Job, sofort bool,
 
 	// Nextcloud-Server und Notizen-App (U2 über die Upstream-Signaturen,
 	// SPEC.md 18.3) mit eigenem Checkpoint und Rückweg.
-	e.Nextcloud = nextcloudAktualisieren(ctx, m, res, beat)
+	// Eigene Ereigniscodes, damit ein Debian-Lauf Nextcloud-Probleme weder
+	// verdeckt noch aufhebt. Eine zurückgenommene Version wird nur manuell
+	// oder mit einer neueren Version erneut versucht (SPEC.md 18.3).
+	gesperrt := betriebdb.Einstellung(ctx, l.db, keyNCGesperrt, "")
+	e.Nextcloud = nextcloudAktualisieren(ctx, m, res, beat, gesperrt, sofort)
 	switch e.Nextcloud.Zustand {
+	case "keine", "installiert":
+		l.ev.Resolve(ctx, "NC_UPDATE_FEHLGESCHLAGEN", "nextcloud")
+		l.ev.Resolve(ctx, "NC_UPDATE_ZURUECKGESTELLT", "nextcloud")
+		if gesperrt != "" {
+			betriebdb.SetzeEinstellung(ctx, l.db, keyNCGesperrt, "", time.Now())
+		}
 	case "zurueckgestellt":
-		l.ev.RecordParam(ctx, "U2_UPDATE_ZURUECKGESTELLT", "system", e.Nextcloud.Grund)
-	case "fehler", "zurueckgenommen", "offen":
-		l.ev.RecordParam(ctx, "U2_UPDATE_FEHLGESCHLAGEN", "system", e.Nextcloud.Grund)
+		if e.Nextcloud.Grund != "gesperrt" {
+			l.ev.RecordParam(ctx, "NC_UPDATE_ZURUECKGESTELLT", "nextcloud", e.Nextcloud.Grund)
+		}
+	case "zurueckgenommen", "offen":
+		betriebdb.SetzeEinstellung(ctx, l.db, keyNCGesperrt, e.Nextcloud.Ziel(), time.Now())
+		l.ev.Resolve(ctx, "NC_UPDATE_ZURUECKGESTELLT", "nextcloud")
+		grund := e.Nextcloud.Schritt
+		if e.Nextcloud.Zustand == "offen" || grund == "" {
+			grund = e.Nextcloud.Grund
+		}
+		l.ev.RecordParam(ctx, "NC_UPDATE_FEHLGESCHLAGEN", "nextcloud", grund)
+	case "fehler":
+		grund := e.Nextcloud.Schritt
+		if grund == "" {
+			grund = e.Nextcloud.Grund
+		}
+		l.ev.RecordParam(ctx, "NC_UPDATE_FEHLGESCHLAGEN", "nextcloud", grund)
+	}
+	if b, err := json.Marshal(e.Nextcloud); err == nil {
+		betriebdb.SetzeEinstellung(ctx, l.db, keyNCLetzter, fmt.Sprintf(`{"zeit":%d,"ergebnis":%s}`, time.Now().Unix(), b), time.Now())
 	}
 
 	// Funktion der Dienste nach Updates.
@@ -351,11 +381,11 @@ func wartungAusfuehren(ctx context.Context, l *laufzeit, j job.Job, sofort bool,
 
 // nextcloudAktualisieren führt das Nextcloud-Update mit Platzreservierung aus.
 // Ab Festplattenschutzstufe D1 wird nichts begonnen (SPEC.md 19.2).
-func nextcloudAktualisieren(ctx context.Context, m *manifest.Manifest, res *platte.Reservierungen, beat func()) nextcloud.UpdateErgebnis {
+func nextcloudAktualisieren(ctx context.Context, m *manifest.Manifest, res *platte.Reservierungen, beat func(), gesperrt string, sofort bool) nextcloud.UpdateErgebnis {
 	if !nextcloud.Installiert() {
 		return nextcloud.UpdateErgebnis{Zustand: "keine"}
 	}
-	u := nextcloud.Updater{Occ: nextcloud.Occ{Beat: beat}, Bezug: nextcloud.Bezug{Beat: beat}, Frame: m.ComponentFrame,
+	u := nextcloud.Updater{Occ: nextcloud.Occ{Beat: beat}, Bezug: nextcloud.Bezug{Beat: beat}, Frame: m.ComponentFrame, Gesperrt: gesperrt, Sofort: sofort,
 		Reservieren: func(ctx context.Context, b uint64) (func(), error) {
 			id, err := res.Reservieren(ctx, "nextcloud-update", b, 2*time.Hour)
 			if err != nil {

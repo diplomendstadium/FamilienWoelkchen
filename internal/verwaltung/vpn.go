@@ -665,7 +665,7 @@ func (s *Server) vpnGeraetAktion(w http.ResponseWriter, r *http.Request) {
 		}
 		if !s.frisch(ss) {
 			ss.Hinweis = "Bitte zuerst mit Passwort und Code bestätigen; danach das Löschen erneut auslösen."
-			redirect(w, r, "/bestaetigen")
+			s.zurBestaetigung(w, r, ss)
 			return
 		}
 		err = s.lokal(r.Context(), vpn.Socket, "loeschen", map[string]string{"id": id}, nil)
@@ -695,7 +695,7 @@ func (s *Server) vpnFreigeben(w http.ResponseWriter, r *http.Request) {
 	}
 	if !s.frisch(ss) {
 		ss.Hinweis = "Bitte zuerst mit Passwort und Code bestätigen; danach die Freigabe erneut auslösen."
-		redirect(w, r, "/bestaetigen")
+		s.zurBestaetigung(w, r, ss)
 		return
 	}
 	if err := s.lokal(r.Context(), vpn.Socket, "freigeben", nil, nil); err != nil {

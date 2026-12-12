@@ -20,9 +20,9 @@ var pruefsummen = map[string]string{
 	"einhornball.html":     "592630647f022f191a2b468ea8d5031af1af4432feeb091845c8bb256e86b0ab",
 	"einmaleins.html":      "3188a16d5c79e7925a1d455d9394098af5cef1b46ae8f3b161245db7c6bdcc86",
 	"erdkundig.html":       "6db0bc45b5b687924e3ecb156c6bf4ba6df67281abcea7de96fc2d0af46500b6",
-	"Kfz-Kosten.html":      "9f9abf22198e3dd32c4a67a15a554dbb5d88c325e14bd67645178ece048a4fe2",
+	"Kfz-Kosten.html":      "f0efc282bcf71af695e39c6b9dc63550ac650d72c4e7a430781adde14733acc1",
 	"proxy.php":            "25ce67e43212eb9b3d5ad6587047979e508601c1f668b3b8150e6aa79b8fed19",
-	"Zaehlerstaende.html":  "33ac2683d0410c7f3572ae0c94c939a6dc8864e8922871a2de439986861b2bb0",
+	"Zaehlerstaende.html":  "ee9d045ad67f806e4b88b70f3bdcb2610b15e353dd15a92d554f195f1751798f",
 }
 
 func TestDateienUnveraendert(t *testing.T) {

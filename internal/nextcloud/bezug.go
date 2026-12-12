@@ -230,11 +230,12 @@ func PruefeServer(ctx context.Context, archiv, sig, schluessel string, fingerpri
 }
 
 // EntpackeServer entpackt ein geprüftes Archiv nach CodeRoot/<version>
-// (root-eigen, für Nextcloud nur lesbar). Vorhandenes bleibt unverändert.
+// (root-eigen, für Nextcloud nur lesbar). Ein vorhandenes Verzeichnis wird
+// weiterverwendet, aber seine Rechte werden wie bei einem neuen gesetzt.
 func EntpackeServer(ctx context.Context, archiv, v string, beat sysx.Beat) (string, error) {
 	ziel := filepath.Join(CodeRoot, v)
 	if st, err := os.Stat(filepath.Join(ziel, "occ")); err == nil && st.Mode().IsRegular() {
-		return ziel, nil
+		return ziel, CodeRechte(ctx, ziel)
 	}
 	if err := os.MkdirAll(CodeRoot, 0o755); err != nil {
 		return "", err
@@ -253,13 +254,30 @@ func EntpackeServer(ctx context.Context, archiv, v string, beat sysx.Beat) (stri
 		os.RemoveAll(tmp)
 		return "", fmt.Errorf("%w: occ fehlt im Archiv", ErrInhalt)
 	}
-	// Nur root darf schreiben; Konfiguration liegt außerhalb (NEXTCLOUD_CONFIG_DIR).
-	sysx.Output(ctx, sysx.Cmd{Prog: "chown", Args: []string{"-R", "root:root", tmp}, Timeout: 5 * time.Minute})
-	sysx.Output(ctx, sysx.Cmd{Prog: "chmod", Args: []string{"-R", "go-w", tmp}, Timeout: 5 * time.Minute})
+	if err := CodeRechte(ctx, tmp); err != nil {
+		os.RemoveAll(tmp)
+		return "", err
+	}
 	if err := os.Rename(tmp, ziel); err != nil {
 		return "", err
 	}
 	return ziel, nil
+}
+
+// CodeRechte macht Programmcode root-eigen und für Nextcloud nur lesbar
+// (Verzeichnisse 0755, Dateien 0644, ausführbare 0755). Ausdrücklich, weil
+// tar mit --no-same-permissions der umask folgt: Der Jobausführer läuft mit
+// UMask=0077, und so entpackter Code war für fw-nextcloud unlesbar; jedes
+// automatische Nextcloud-Update scheiterte deshalb an „occ upgrade“ und wurde
+// zurückgenommen (Befund v1.7). Konfiguration liegt außerhalb.
+func CodeRechte(ctx context.Context, dir string) error {
+	if _, err := sysx.Output(ctx, sysx.Cmd{Prog: "chown", Args: []string{"-R", "--no-dereference", "root:root", dir}, Timeout: 5 * time.Minute}); err != nil {
+		return fmt.Errorf("Rechte des Nextcloud-Programmcodes: %w", err)
+	}
+	if _, err := sysx.Output(ctx, sysx.Cmd{Prog: "chmod", Args: []string{"-R", "u+rwX,go+rX,go-w", dir}, Timeout: 5 * time.Minute}); err != nil {
+		return fmt.Errorf("Rechte des Nextcloud-Programmcodes: %w", err)
+	}
+	return nil
 }
 
 // Aktivieren lässt „aktuell“ atomar auf eine Programmversion zeigen.
@@ -448,6 +466,55 @@ func EntpackeApp(archiv []byte, appID, v string) error {
 	return nil
 }
 
+// CodeRechteReparieren setzt die Rechte aller vorhandenen Versionen unter
+// CodeRoot (wie CodeRechte) und macht die Apps unter AppsDir lesbar. Halb
+// entpackte Verzeichnisse (*.neu) bleiben unberührt.
+func CodeRechteReparieren(ctx context.Context) error {
+	for _, w := range []struct {
+		dir  string
+		code bool
+	}{{CodeRoot, true}, {AppsDir, false}} {
+		es, err := os.ReadDir(w.dir)
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			return err
+		}
+		for _, e := range es {
+			if !e.IsDir() || strings.HasSuffix(e.Name(), ".neu") {
+				continue
+			}
+			p := filepath.Join(w.dir, e.Name())
+			if w.code {
+				err = CodeRechte(ctx, p)
+			} else {
+				_, err = sysx.Output(ctx, sysx.Cmd{Prog: "chmod", Args: []string{"-R", "u+rwX,go+rX,go-w", p}, Timeout: 5 * time.Minute})
+			}
+			if err != nil {
+				return fmt.Errorf("Rechte von %s: %w", p, err)
+			}
+		}
+	}
+	return nil
+}
+
+// mkdirLesbar legt Verzeichnisse bis dir mit 0755 an, unabhängig von der
+// umask (Apps müssen für fw-nextcloud lesbar sein).
+func mkdirLesbar(wurzel, dir string) error {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	for d := dir; ; d = filepath.Dir(d) {
+		if err := os.Chmod(d, 0o755); err != nil {
+			return err
+		}
+		if d == wurzel || len(d) <= len(wurzel) {
+			return nil
+		}
+	}
+}
+
 func entpackeTarGz(archiv []byte, appID, ziel string) error {
 	gz, err := gzip.NewReader(bytes.NewReader(archiv))
 	if err != nil {
@@ -474,7 +541,7 @@ func entpackeTarGz(archiv []byte, appID, ziel string) error {
 		dst := filepath.Join(ziel, filepath.FromSlash(rel))
 		switch h.Typeflag {
 		case tar.TypeDir:
-			if err := os.MkdirAll(dst, 0o755); err != nil {
+			if err := mkdirLesbar(ziel, dst); err != nil {
 				return err
 			}
 		case tar.TypeReg:
@@ -482,7 +549,7 @@ func entpackeTarGz(archiv []byte, appID, ziel string) error {
 			if h.Size < 0 || summe > maxAppEntpackt {
 				return fmt.Errorf("%w: Archiv entpackt zu groß", ErrInhalt)
 			}
-			if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			if err := mkdirLesbar(ziel, filepath.Dir(dst)); err != nil {
 				return err
 			}
 			mode := os.FileMode(0o644)
@@ -494,6 +561,10 @@ func entpackeTarGz(archiv []byte, appID, ziel string) error {
 				return fmt.Errorf("%w: doppelte oder unzulässige Datei", ErrInhalt)
 			}
 			_, err = io.Copy(f, io.LimitReader(tr, h.Size))
+			if err == nil {
+				// Unabhängig von der umask des Aufrufers (Jobausführer: 0077).
+				err = f.Chmod(mode)
+			}
 			if cerr := f.Close(); err == nil {
 				err = cerr
 			}

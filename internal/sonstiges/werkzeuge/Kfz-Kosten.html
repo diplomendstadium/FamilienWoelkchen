@@ -1,17 +1,18 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PpcMExBwF6+ft9sNqplAcNps5SEuSSaU/F9lTjfVo1A=' 'sha256-/XKhvMKsTq8zcW9YQIPVIpRQbo4b8Vuoe5pl0uG019I='; style-src 'sha256-fxNoAcrOrgsiTB9cafVdEgPKrvGEgF9fxOMrm+IWTQ4=' 'sha256-Rt6tdfxUkFHrDphBJVPvJYWhPZiXmCF/QbIMNmzfx9k='; img-src data: 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-LyINsKcABV8eBxveMY3mHvUJwcalhsQEQLjlJrfudro=' 'sha256-/XKhvMKsTq8zcW9YQIPVIpRQbo4b8Vuoe5pl0uG019I='; style-src 'sha256-oup3yOfYT6gIUKPfdLwnZ+Kxy1f1B2xOs5aDwVlAYwY=' 'sha256-Rt6tdfxUkFHrDphBJVPvJYWhPZiXmCF/QbIMNmzfx9k='; img-src data: 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>FamilienWölkchen · Kfz-Kosten</title>
 <!-- Wartung, auch bei späterer KI-Überarbeitung: Diese Beschreibung, die Validierung und die CSP-Prüfsummen stets mit der Implementierung aktualisieren.
 Eine statische Datei, alle Daten nur im Arbeitsspeicher, keine Netzverbindung, keine externen Ressourcen.
 JSON ist Fremdeingabe: Größe und Typen begrenzen, Schema prüfen, Eingaben nur als Text ausgeben.
 Eurobeträge in JSON sind ganzzahlige Cent, Daten ISO-Kalendertage. Download ist der einzige Speicherweg.
 Stichtag = jüngster plausibler Kilometerstand. Ausgaben bis einschließlich Stichtag zählen.
-Plausibilisierung erhält Rohdaten. Tagesstrecken werden gleichmäßig auf Kalenderintervalle verteilt.
+Plausibilisierung erhält Rohdaten. Tagesstrecken werden gleichmäßig auf Kalenderintervalle verteilt; das Schaubild glättet sie gaußsch (Sigma 45 Tage) bei gleicher Gesamtstrecke.
+Rollierende Jahreskosten erst bei mehr als 14 Monaten, die ersten zwölf Monate ausgeblendet. Zeitachsen mit Jahreslinien, ab drei Kalenderjahren nur Jahreszahlen.
 Wertverlust linear ab Nutzungsbeginn, Untergrenze null; Simulation bleibt temporär. Druck enthält sämtliche Rohdaten. -->
 <style>
-:root{color-scheme:dark;--bg:#151719;--panel:#202326;--line:#414548;--ink:#f7f4ed;--muted:#c0c1bc;--hot:#ffab69;--red:#fa826a}*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main,header{max-width:1180px;margin:auto;padding:20px clamp(16px,4vw,48px)}header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);gap:12px;flex-wrap:wrap}strong.brand{letter-spacing:.03em}.brand:before{content:'◩';color:var(--hot);margin-right:.7em}button,input,textarea,select{font:inherit}button{background:#303438;color:var(--ink);border:1px solid #52575a;border-radius:7px;padding:8px 14px;cursor:pointer}button:hover{border-color:var(--hot)}button.primary{background:var(--hot);border-color:var(--hot);color:#281b13;font-weight:650}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #ffbc87;outline-offset:2px}h1{font-size:clamp(35px,5vw,66px);letter-spacing:-.055em;line-height:1.04;margin:16px 0}h2{font-size:22px;letter-spacing:-.035em;margin:0 0 14px}p{margin:8px 0 16px}.muted,small,label{color:var(--muted)}.welcome{margin:10vh auto;max-width:760px;padding:clamp(24px,5vw,56px);background:var(--panel);border-top:4px solid var(--hot);border-radius:8px}.welcome h1{max-width:650px}.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:clamp(16px,2.4vw,28px);margin:18px 0}.stats,.fields,.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px}.stats>div{border-top:2px solid var(--hot);background:var(--panel);padding:17px;border-radius:4px}.stats strong{font-size:clamp(24px,3vw,39px);display:block;letter-spacing:-.05em}.secondary{display:flex;flex-wrap:wrap;gap:12px 30px;margin:17px 0 30px}.secondary strong{display:block}.fields{margin-bottom:16px}label{display:block;font-size:.88rem}input,textarea,select{display:block;width:100%;margin-top:5px;border:1px solid #555a5c;background:#17191b;color:var(--ink);border-radius:5px;padding:8px 10px}textarea{min-height:44px}.wide{grid-column:1/-1}input[type=range]{accent-color:var(--hot);max-width:480px}.charts{grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:16px}.charts .card{min-width:0;margin:0}svg{display:block;width:100%;height:auto}.breakdown{display:flex;align-items:center;gap:30px;flex-wrap:wrap}.breakdown svg{max-width:200px}.legend{flex:1;min-width:200px}.legend div{display:flex;gap:8px;align-items:center}.legend .swatch{width:12px;height:12px;flex:none}.legend b{margin-left:auto}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:.91rem}td,th{text-align:left;padding:9px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted)}td{overflow-wrap:anywhere}td.num{white-space:nowrap;font-variant-numeric:tabular-nums}.warning,#error{color:#ffb88a}.eyebrow{font-size:.77rem;letter-spacing:.15em;font-weight:700;color:var(--hot);text-transform:uppercase}.printonly{display:none}#error:empty{display:none}h1,p,dd{overflow-wrap:anywhere}
-@page{size:A4;margin:13mm}@media print{:root{color-scheme:light;--bg:white;--panel:white;--ink:#111;--line:#bbb;--muted:#444;--hot:#984313}body{font-size:10pt}main,header{padding:0;max-width:none}.noprint,button,form,#error{display:none!important}.printonly{display:block}.card{padding:10px;margin:9px 0;break-inside:avoid}.charts{display:block}.charts .card{margin:9px 0}.charts svg{height:44mm}.stats{grid-template-columns:repeat(3,1fr)}.stats strong{font-size:20pt}.secondary{margin-bottom:10px}.warning{color:#73370c}.tablewrap{overflow:visible}.history{break-before:page}tr{break-inside:avoid}thead{display:table-header-group}td,th{padding:4px;font-size:8pt}h1{font-size:28pt}.breakdown svg{width:34mm}.legend{font-size:9pt}}
+:root{color-scheme:dark;--bg:#151719;--panel:#202326;--line:#414548;--ink:#f7f4ed;--muted:#c0c1bc;--hot:#ffab69;--red:#fa826a}*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main,header{max-width:1180px;margin:auto;padding:20px clamp(16px,4vw,48px)}header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);gap:12px;flex-wrap:wrap}strong.brand{letter-spacing:.03em}.brand:before{content:'◩';color:var(--hot);margin-right:.7em}button,input,textarea,select{font:inherit}button{background:#303438;color:var(--ink);border:1px solid #52575a;border-radius:7px;padding:8px 14px;cursor:pointer}button:hover{border-color:var(--hot)}button.primary{background:var(--hot);border-color:var(--hot);color:#281b13;font-weight:650}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #ffbc87;outline-offset:2px}h1{font-size:clamp(35px,5vw,66px);letter-spacing:-.055em;line-height:1.04;margin:16px 0}h2{font-size:22px;letter-spacing:-.035em;margin:0 0 14px}p{margin:8px 0 16px}.muted,small,label{color:var(--muted)}.welcome{margin:10vh auto;max-width:760px;padding:clamp(24px,5vw,56px);background:var(--panel);border-top:4px solid var(--hot);border-radius:8px}.welcome h1{max-width:650px}.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:clamp(16px,2.4vw,28px);margin:18px 0}.stats,.fields,.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px}.stats>div{border-top:2px solid var(--hot);background:var(--panel);padding:17px;border-radius:4px}.stats strong{font-size:clamp(24px,3vw,39px);display:block;letter-spacing:-.05em}.secondary{display:flex;flex-wrap:wrap;gap:12px 30px;margin:17px 0 30px}.secondary strong{display:block}.fields{margin-bottom:16px}label{display:block;font-size:.88rem}input,textarea,select{display:block;width:100%;margin-top:5px;border:1px solid #555a5c;background:#17191b;color:var(--ink);border-radius:5px;padding:8px 10px}textarea{min-height:44px}.wide{grid-column:1/-1}input[type=range]{accent-color:var(--hot);max-width:480px}.charts{grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:16px}.charts .card{min-width:0;margin:0}svg{display:block;width:100%;height:auto}.breakdown{display:flex;align-items:center;gap:30px;flex-wrap:wrap}.breakdown svg{max-width:200px}.legend{flex:1;min-width:200px}.legend div{display:flex;gap:8px;align-items:center}.legend .swatch{width:12px;height:12px;flex:none}.legend b{margin-left:auto}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:.91rem}td,th{text-align:left;padding:9px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted)}td{overflow-wrap:anywhere}td.num{white-space:nowrap;font-variant-numeric:tabular-nums}.warning,#error{color:#ffb88a}.eyebrow{font-size:.77rem;letter-spacing:.15em;font-weight:700;color:var(--hot);text-transform:uppercase}.printonly{display:none}#error:empty{display:none}h1,p,dd{overflow-wrap:anywhere}a.btn{display:inline-block;background:#303438;color:var(--ink);border:1px solid #52575a;border-radius:7px;padding:8px 14px;text-decoration:none}a.btn:hover{border-color:var(--hot)}a.btn:focus-visible{outline:3px solid #ffbc87;outline-offset:2px}dialog{max-width:min(720px,92vw);max-height:86vh;overflow:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-top:4px solid var(--hot);border-radius:8px;padding:clamp(18px,3vw,32px)}dialog::backdrop{background:#000a}dialog h2{margin-top:0}dialog h3{font-size:17px;margin:18px 0 4px}dialog p,dialog li{color:var(--ink)}dialog ul{padding-left:20px;margin:6px 0 12px}.plotnote{display:block;margin-top:6px}.pending{min-height:120px;display:flex;align-items:center;color:var(--muted)}
+@page{size:A4;margin:13mm}@media print{dialog{display:none!important}:root{color-scheme:light;--bg:white;--panel:white;--ink:#111;--line:#bbb;--muted:#444;--hot:#984313}body{font-size:10pt}main,header{padding:0;max-width:none}.noprint,button,form,#error{display:none!important}.printonly{display:block}.card{padding:10px;margin:9px 0;break-inside:avoid}.charts{display:block}.charts .card{margin:9px 0}.charts svg{height:44mm}.stats{grid-template-columns:repeat(3,1fr)}.stats strong{font-size:20pt}.secondary{margin-bottom:10px}.warning{color:#73370c}.tablewrap{overflow:visible}.history{break-before:page}tr{break-inside:avoid}thead{display:table-header-group}td,th{padding:4px;font-size:8pt}h1{font-size:28pt}.breakdown svg{width:34mm}.legend{font-size:9pt}}
 </style>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%232a0f45'/%3E%3Cstop offset='1' stop-color='%230f0820'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Cg stroke='%237a52ff' stroke-opacity='.4' stroke-width='6' fill='none'%3E%3Cpath d='M40 418H472M20 462H492M256 384V512M176 384L110 512M336 384L402 512'/%3E%3C/g%3E%3Cpath d='M128 356A64 64 0 0 1 146 232A108 108 0 0 1 342 194A86 86 0 0 1 386 356Z' fill='%231c0f36' stroke='%233ff2ff' stroke-width='20' stroke-linejoin='round'/%3E%3Cpath d='M202 306h112q10 0 10-10v-18q0-10-10-10h-16l-18-26q-3-4-8-4h-28q-5 0-8 4l-18 26h-16q-10 0-10 10v18q0 10 10 10z' fill='%23ff2bd6'/%3E%3Cpath d='M228 264l14-18h12v18zM262 264v-18h12l14 18z' fill='%231c0f36'/%3E%3Cg fill='%231c0f36' stroke='%23ff2bd6' stroke-width='8'%3E%3Ccircle cx='226' cy='306' r='17'/%3E%3Ccircle cx='290' cy='306' r='17'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="manifest" href="kfzkosten.webmanifest">
@@ -27,14 +28,26 @@ Wertverlust linear ab Nutzungsbeginn, Untergrenze null; Simulation bleibt tempor
 </head>
 <body>
 <a id="fw-zurueck" class="fw-zurueck" href="/sonstiges/" hidden>← FamilienWölkchen</a>
-<header><strong class="brand">KfZ-Kostenkalkulator</strong><div class="actions noprint" id="toolbar" hidden><small id="status" role="status"></small><button id="switch">Datei wechseln</button><button id="print">PDF / Drucken</button><button class="primary" id="save">Speichern</button></div></header>
+<header><strong class="brand">KfZ-Kostenkalkulator</strong><div class="actions noprint"><button id="helpOpen" type="button">Hilfe</button><a class="btn" href="https://ko-fi.com/posteulen" target="_blank" rel="noopener noreferrer" aria-label="Spenden (öffnet einen neuen Tab)">Spenden</a></div><div class="actions noprint" id="toolbar" hidden><small id="status" role="status"></small><button id="switch">Datei wechseln</button><button id="print">PDF / Drucken</button><button class="primary" id="save">Speichern</button></div></header>
 <main><div role="alert" id="error"></div><section id="home" class="welcome"><div class="eyebrow">Fahrzeugkosten</div><h1>KfZ-Kostenkalkulator</h1><p class="muted">Öffne deine Fahrzeugdatei oder erfasse ein neues Fahrzeug. Deine Daten bleiben in diesem Browserfenster. Mit „Speichern“ lädst du eine JSON-Datei herunter.</p><div class="actions"><button id="open" class="primary">JSON-Datei öffnen</button><button id="new">Fahrzeug anlegen</button></div></section><input id="file" type="file" accept=".json,application/json" hidden>
 <section class="card" id="setup" hidden><h2 id="setupTitle">Fahrzeug anlegen</h2><form id="vehicleForm"><div class="fields" id="vf"></div><div class="actions"><button class="primary">Übernehmen</button><button type="button" class="cancel">Abbrechen</button></div></form></section>
 <div id="dash" hidden><div class="eyebrow">Fahrzeugübersicht</div><h1 id="car"></h1><p class="muted" id="asof"></p><div id="primary" class="stats"></div><div id="secondary" class="secondary"></div><button id="editVehicle">Fahrzeugdaten bearbeiten</button></div>
 <section id="entryPanel" class="card noprint" hidden><h2 id="entryTitle">Eintrag erfassen</h2><form id="entryForm"><div class="fields" id="ef"></div><div class="actions"><button class="primary" id="entrySubmit">Eintrag übernehmen</button><button type="button" id="entryCancel" hidden>Abbrechen</button></div></form></section>
 <div id="report" hidden><section class="card"><h2>Fahrzeugwert</h2><p id="basis"></p><button id="valuation">Bewertung ändern</button><div class="noprint"><label for="slider">Restwert am Bewertungsdatum simulieren</label><input id="slider" type="range" min="0" step="1"><div class="actions"><output id="scenario"></output><button id="reset">Zurücksetzen</button></div></div><p id="valueInfo"></p></section>
-<div class="charts"><section class="card"><h2>Kilometer pro Monat</h2><div id="distancePlot"></div></section><section class="card"><h2>Rollierende Jahreskosten</h2><div id="costPlot"></div><small>Ausgaben und Wertverlust der letzten zwölf Kalendermonate, im laufenden Monat bis zum Stichtag. Zu Beginn zählt die bisherige Nutzungszeit.</small></section></div>
-<section class="card"><h2>Anteile an den Nutzungskosten</h2><div class="breakdown" id="pie"></div></section><section class="printonly"><h2>Monatswerte der Schaubilder</h2><table><thead><tr><th>Monat</th><th>Fahrleistung</th><th>Rollierende Jahreskosten</th></tr></thead><tbody id="monthTable"></tbody></table></section><section class="history"><h2 id="historyTitle">Historie</h2><p class="muted" id="flags"></p><div class="tablewrap"><table><thead><tr><th>Datum</th><th>km-Stand</th><th>Betrag</th><th>Kostenart</th><th>Anmerkung / Status</th><th class="noprint">Ändern</th></tr></thead><tbody id="history"></tbody></table></div></section></div></main>
+<div class="charts"><section class="card"><h2>Kilometer pro Monat</h2><div id="distancePlot"></div><small class="plotnote">Geglättet, um den Trend zu zeigen: Die Strecke zwischen zwei Kilometerständen wird auf die Tage verteilt und über rund drei Monate gemittelt.</small></section><section class="card"><h2>Rollierende Jahreskosten</h2><div id="costPlot"></div><small class="plotnote" id="costNote">Ausgaben und Wertverlust der jeweils letzten zwölf Kalendermonate, im laufenden Monat bis zum Stichtag. Die ersten zwölf Monate sind ausgeblendet, weil sie noch kein volles Jahr umfassen.</small></section></div>
+<section class="card"><h2>Anteile an den Nutzungskosten</h2><div class="breakdown" id="pie"></div></section><section class="printonly"><h2>Monatswerte der Schaubilder</h2><table><thead><tr><th>Monat</th><th>Fahrleistung</th><th>Fahrleistung geglättet</th><th>Rollierende Jahreskosten</th></tr></thead><tbody id="monthTable"></tbody></table></section><section class="history"><h2 id="historyTitle">Historie</h2><p class="muted" id="flags"></p><div class="tablewrap"><table><thead><tr><th>Datum</th><th>km-Stand</th><th>Betrag</th><th>Kostenart</th><th>Anmerkung / Status</th><th class="noprint">Ändern</th></tr></thead><tbody id="history"></tbody></table></div></section></div></main>
+<dialog id="help" aria-labelledby="helpTitle"><h2 id="helpTitle" tabindex="-1" autofocus>So funktioniert der Kfz-Kostenkalkulator</h2>
+<p>Das Programm rechnet aus, was dein Auto wirklich kostet: pro Kilometer, pro Monat und im Jahr. Dazu zählen alle Ausgaben, die du einträgst, und der Wertverlust des Autos.</p>
+<h3>1. Fahrzeug anlegen</h3><p>Trage den Namen, den Tag der ersten Nutzung, den Kilometerstand an diesem Tag und den Kaufpreis ein. Dazu kommt eine Schätzung, was das Auto an einem bestimmten Tag noch wert ist (Restwert am Bewertungsdatum). Daraus berechnet das Programm einen gleichmäßigen Wertverlust pro Tag.</p>
+<h3>2. Einträge erfassen</h3><p>Jeder Eintrag hat ein Datum und dazu einen Kilometerstand, einen Betrag oder beides. Am einfachsten notierst du beim Tanken den Kilometerstand und den Betrag. Werkstatt, Versicherung, Steuer und Ähnliches trägst du mit Betrag und Kostenart ein; eine Anmerkung ist freiwillig.</p>
+<h3>3. Stichtag</h3><p>Gerechnet wird bis zum jüngsten Kilometerstand, dem Stichtag. Spätere Beträge sind vorgemerkt und zählen, sobald ein neuerer Kilometerstand dazukommt. Ein Kilometerstand, der nicht zu den anderen passt (etwa ein Tippfehler), wird für die Fahrleistung ausgelassen und in der Historie markiert.</p>
+<h3>4. Ergebnisse</h3><ul><li><b>Kosten pro Kilometer und pro Monat</b>: alle Ausgaben plus Wertverlust, geteilt durch die gefahrenen Kilometer oder die Nutzungsdauer.</li>
+<li><b>Kilometer pro Monat</b>: wie viel du fährst, geglättet über rund drei Monate. Die Kurve zeigt den Trend, nicht die genaue Strecke eines einzelnen Monats.</li>
+<li><b>Rollierende Jahreskosten</b>: was das Auto in den jeweils letzten zwölf Monaten gekostet hat. Das Schaubild erscheint, sobald Daten aus mehr als 14 Monaten vorliegen; die ersten zwölf Monate bleiben ausgeblendet.</li>
+<li><b>Anteile</b>: wofür das Geld ausgegeben wurde, einschließlich Wertverlust.</li></ul>
+<h3>5. Restwert ausprobieren</h3><p>Mit dem Schieberegler siehst du, wie sich ein anderer Restwert auswirkt. Das ist nur eine Simulation; gespeichert wird sie nicht. Eine neue Schätzung trägst du unter „Bewertung ändern“ ein.</p>
+<h3>6. Speichern und Drucken</h3><p>Deine Daten bleiben nur in diesem Browserfenster. Mit „Speichern“ lädst du eine JSON-Datei herunter; beim nächsten Mal öffnest du sie wieder. „PDF / Drucken“ erstellt einen Bericht mit allen Einträgen.</p>
+<div class="actions"><button id="helpClose" class="primary" type="button">Schließen</button></div></dialog>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -133,8 +146,9 @@ $('save').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(db
 function statusText(){$('status').textContent=dirty?'● Änderungen seit letztem Export':'Keine offenen Änderungen'}
 window.addEventListener('beforeunload',e=>{if(dirty||pending?.changed){e.preventDefault();e.returnValue=''}});
 window.addEventListener('beforeprint',()=>{if(!model)return;
- const rows=document.createDocumentFragment();for(const m of model.months){const row=element('tr');for(const txt of [monthLabel(m.m),fmt(m.km,2)+' km',eur(m.cost*100)])row.append(element('td',txt));rows.append(row)}$('monthTable').replaceChildren(rows)});
+ const rows=document.createDocumentFragment();for(const m of model.months){const row=element('tr');for(const txt of [monthLabel(m.m),fmt(m.km,2)+' km',fmt(m.smooth,0)+' km',m.cost===null?'–':eur(m.cost*100)])row.append(element('td',txt));rows.append(row)}$('monthTable').replaceChildren(rows)});
 $('print').onclick=()=>window.print();
+$('helpOpen').onclick=()=>$('help').showModal();$('helpClose').onclick=()=>$('help').close();
 // Longest nondecreasing subsequence. Sorting readings within a day gives an unambiguous end-of-day reading.
 function readings(data){
  const rows=data.entries.map((e,i)=>({d:day(e.date),km:e.km,i})).filter(p=>p.km!==null).sort((a,b)=>a.d-b.d||a.km-b.km||a.i-b.i);
@@ -147,34 +161,68 @@ function readings(data){
 }
 function monthId(d){const t=new Date(d*DAY);return t.getUTCFullYear()*12+t.getUTCMonth()}
 const monthStart=m=>Date.UTC(Math.floor(m/12),m%12,1)/DAY;
+const MONTH=365.2425/12,SIGMA=45,ROLLING_MONTHS=14;
+// Gaußsche Glättung (Sigma 45 Tage, rund drei Monate Fensterbreite), an den Rändern
+// über die vorhandenen Tage normiert; danach auf die tatsächliche Gesamtstrecke skaliert.
+function smoothed(raw){
+ const n=raw.length,r=Math.ceil(3*SIGMA),w=Array.from({length:r+1},(_,k)=>Math.exp(-k*k/(2*SIGMA*SIGMA))),out=new Float64Array(n);let total=0,sum=0;
+ for(let i=0;i<n;i++){let a=0,z=0;for(let k=-r;k<=r;k++){const j=i+k;if(j<0||j>=n)continue;const g=w[Math.abs(k)];a+=g*raw[j];z+=g}out[i]=a/z;sum+=out[i];total+=raw[i]}
+ if(sum>0)for(let i=0;i<n;i++)out[i]*=total/sum;return out
+}
 const monthLabel=m=>String(m%12+1).padStart(2,'0')+'/'+String(Math.floor(m/12)).slice(-2);
 function calculate(data,override){
  const v=data.vehicle,{points,ignored}=readings(data),last=points.at(-1),start=points[0].d,end=last.d;
  const value=override??v.value,rate=(v.price-value)/(day(v.valued)-start),residual=d=>Math.max(0,v.price-rate*Math.max(0,d-start));
- const first=monthId(start),final=monthId(end),months=Array.from({length:final-first+1},(_,i)=>({m:first+i,km:0,spent:0}));
+ const first=monthId(start),final=monthId(end),months=Array.from({length:final-first+1},(_,i)=>({m:first+i,km:0,spent:0,smooth:0}));
+ // Tagesstrecken: Strecke zwischen zwei Ständen gleichmäßig auf die Tage verteilt.
+ const daily=new Float64Array(end-start+1);
  for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],dist=b.km-a.km;
- if(a.d===b.d){months[monthId(b.d)-first].km+=dist;continue}
- for(let d=a.d+1;d<=b.d;){const m=monthId(d),until=Math.min(b.d+1,monthStart(m+1));months[m-first].km+=dist*(until-d)/(b.d-a.d);d=until}}
+ if(a.d===b.d){daily[b.d-start]+=dist;continue}
+ for(let d=a.d+1;d<=b.d;d++)daily[d-start]+=dist/(b.d-a.d)}
+ for(let i=0;i<daily.length;i++)months[monthId(start+i)-first].km+=daily[i];
+ const smooth=smoothed(daily),days=new Map();
+ for(let i=0;i<smooth.length;i++){const k=monthId(start+i)-first;months[k].smooth+=smooth[i];days.set(k,(days.get(k)||0)+1)}
+ for(const [k,n] of days)months[k].smooth=months[k].smooth/n*MONTH;
  const totals=new Map(categories.map(c=>[c,0]));let expenses=0;
  for(const e of data.entries){const d=day(e.date);if(d>end||e.cents==null)continue;expenses+=e.cents;totals.set(e.category,totals.get(e.category)+e.cents);months[monthId(d)-first].spent+=e.cents}
  let rolling=0;for(let i=0;i<months.length;i++){const m=months[i];rolling+=m.spent;if(i>=12)rolling-=months[i-12].spent;
  m.cost=(rolling+residual(Math.max(start,monthStart(m.m-11)-1))-residual(Math.min(end,monthStart(m.m+1)-1)))/100}
+ // Rollierende Jahreskosten erst ab mehr als 14 Monaten, ohne die ersten zwölf.
+ const rollingFrom=monthStart(first+ROLLING_MONTHS);
+ for(let i=0;i<Math.min(12,months.length);i++)months[i].cost=null;
  const rest=residual(end),loss=v.price-rest;
- return {end,start,months,ignored,last:last.km,dist:last.km-v.km,rest,loss,totals,expenses,net:expenses+loss,gross:expenses+v.price}
+ return {end,start,months,daily,smooth,rollingFrom,rollingReady:months.length>ROLLING_MONTHS,ignored,last:last.km,dist:last.km-v.km,rest,loss,totals,expenses,net:expenses+loss,gross:expenses+v.price}
 }
 const ns='http://www.w3.org/2000/svg';
 function vector(tag,attrs={},txt){const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));if(txt!==undefined)el.textContent=txt;return el}
-function plot(id,months,key,unit,color){
+// Zeitachse in Tagen; Jahresgrenzen gestrichelt. Ab drei Kalenderjahren nur Jahreszahlen,
+// sonst Monate in einem gleichmäßigen Raster (jeden, jeden dritten, sechsten oder zwölften).
+function plot(id,pts,d0,d1,unit,color,area){
  const svg=vector('svg',{viewBox:'0 0 540 225',role:'img','aria-label':$(id).previousElementSibling.textContent});
- const left=64,right=515,top=18,bottom=188,max=Math.max(1,...months.map(m=>m[key])),stepBase=10**Math.floor(Math.log10(max/4)),step=[1,2,2.5,5,10].map(v=>v*stepBase).find(v=>v>=max/4),scale=step*Math.ceil(max/step);
+ const left=64,right=515,top=18,bottom=188,max=Math.max(1,...pts.map(p=>p[1])),stepBase=10**Math.floor(Math.log10(max/4)),step=[1,2,2.5,5,10].map(v=>v*stepBase).find(v=>v>=max/4),scale=step*Math.ceil(max/step);
  function label(x,y,s,anchor){svg.append(vector('text',{x,y,fill:'currentColor','text-anchor':anchor,'font-size':13},s))}
  for(let tick=0;tick<=Math.round(scale/step);tick++){const v=tick*step,y=bottom-(bottom-top)*v/scale;svg.append(vector('line',{x1:left,x2:right,y1:y,y2:y,stroke:'#777','stroke-opacity':.4}));label(left-6,y+4,fmt(v,step<1?2:0),'end')}
- label(left,13,unit,'start');const x=i=>left+(right-left)*(i+.5)/months.length,y=v=>bottom-(bottom-top)*v/scale;
- let line='';for(const [i,m] of months.entries()){if(key==='km'){const w=(right-left)/months.length*.82;svg.append(vector('rect',{x:x(i)-w/2,y:y(m.km),width:w,height:bottom-y(m.km),fill:color}))}
- else line+=(i?' L':'M')+x(i)+' '+y(m.cost);
- if(months.length===1||[0,1,2,3,4].some(k=>i===Math.round(k*(months.length-1)/4)))label(x(i),212,monthLabel(m.m),'middle')}
- if(key==='cost'){svg.append(vector('path',{d:line,fill:'none',stroke:color,'stroke-width':3}));if(months.length===1)svg.append(vector('circle',{cx:x(0),cy:y(months[0].cost),r:3,fill:color}))}
+ label(left,13,unit,'start');const span=Math.max(1,d1-d0),x=d=>left+(right-left)*(Math.min(d1,Math.max(d0,d))-d0)/span,y=v=>bottom-(bottom-top)*v/scale;
+ const m0=monthId(d0),m1=monthId(Math.max(d0,d1-1)),y0=Math.floor(m0/12),y1=Math.floor(m1/12);
+ for(let yr=y0+1;yr<=y1;yr++){const xx=x(monthStart(yr*12));svg.append(vector('line',{x1:xx,x2:xx,y1:top,y2:bottom,stroke:'currentColor','stroke-opacity':.5,'stroke-dasharray':'4 4'}))}
+ if(y1-y0+1>=3){for(let yr=y0;yr<=y1;yr++){const a=x(monthStart(yr*12)),b=x(monthStart(yr*12+12));if(b-a>=30)label((a+b)/2,212,String(yr),'middle')}}
+ else{const n=m1-m0+1,every=[1,3,6,12].find(k=>(right-left)*k/n>=50)||12;
+ let last=-1e9;for(let m=m0;m<=m1;m++){const c=(x(monthStart(m))+x(monthStart(m+1)))/2;if((m%every===0||n===1)&&c-last>=46){label(c,212,monthLabel(m),'middle');last=c}}}
+ if(pts.length===1)svg.append(vector('circle',{cx:x(pts[0][0]),cy:y(pts[0][1]),r:3,fill:color}));
+ else if(pts.length){const line=pts.map((p,i)=>(i?'L':'M')+x(p[0]).toFixed(1)+' '+y(p[1]).toFixed(1)).join(' ');
+ if(area)svg.append(vector('path',{d:line+' L'+x(pts.at(-1)[0]).toFixed(1)+' '+bottom+' L'+x(pts[0][0]).toFixed(1)+' '+bottom+' Z',fill:color,'fill-opacity':.3}));
+ svg.append(vector('path',{d:line,fill:'none',stroke:color,'stroke-width':3,'stroke-linejoin':'round'}))}
  $(id).replaceChildren(svg)
+}
+function distancePlot(m){
+ const n=m.smooth.length,every=Math.max(1,Math.ceil(n/300)),pts=[];
+ for(let i=0;i<n;i+=every)pts.push([m.start+i+.5,m.smooth[i]*MONTH]);if((n-1)%every)pts.push([m.end+.5,m.smooth[n-1]*MONTH]);
+ plot('distancePlot',pts,m.start,m.end+1,'km','#e99960',true)
+}
+function costPlot(m){
+ if(!m.rollingReady){const p=element('p','Verfügbar ab '+pretty(new Date(m.rollingFrom*DAY).toISOString().slice(0,10))+': Sobald Kilometerstände aus mehr als 14 Monaten vorliegen, erscheint hier der Verlauf. Vorher wären die Werte zu niedrig, weil noch kein volles Jahr zählt.');p.className='pending';$('costPlot').replaceChildren(p);$('costNote').hidden=true;return}
+ $('costNote').hidden=false;const shown=m.months.slice(12);
+ plot('costPlot',shown.map(x=>[(monthStart(x.m)+Math.min(m.end+1,monthStart(x.m+1)))/2,x.cost]),monthStart(shown[0].m),Math.min(m.end+1,monthStart(shown.at(-1).m+1)),'€','#e67f68',false)
 }
 function pie(model){
  const svg=vector('svg',{viewBox:'0 0 200 200',role:'img','aria-label':'Kostenanteile gemäß Legende'}),legend=element('div');legend.className='legend';let pos=0;
@@ -196,7 +244,7 @@ function updateValues(){
  $('slider').max=Math.ceil(v.price/100000);$('slider').value=Math.round((simulation??v.value)/100000);
  $('scenario').textContent=(simulation===null?'Bewertung: ':'Simulation: ')+eur(simulation??v.value);
  $('valueInfo').textContent=(simulation===null?'':'Simulation mit '+eur(simulation)+' am '+pretty(v.valued)+' · ')+'Fahrzeugwert am Stichtag '+eur(m.rest)+' · Wertverlust '+eur(m.loss)+' · Erfasste Ausgaben bis zum Stichtag '+eur(m.expenses)+'.'+(m.end>day(v.valued)?' Bewertung fortgeschrieben. Bitte den Restwert aktualisieren.':'');
- plot('distancePlot',m.months,'km','km','#e99960');plot('costPlot',m.months,'cost','€','#e67f68');pie(m)
+ distancePlot(m);costPlot(m);pie(m)
 }
 $('slider').oninput=()=>{simulation=Math.min(db.vehicle.price,Number($('slider').value)*100000);updateValues()};$('reset').onclick=()=>{simulation=null;updateValues()};
 function render(){

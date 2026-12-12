@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/abkuerzung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/impressum"
 )
@@ -64,11 +65,14 @@ type Betrieb struct {
 	// NachImpressum schreibt nach einer Wiederherstellung die Seite
 	// /impressum/ neu (SPEC.md 10.1); nil lässt sie unverändert.
 	NachImpressum func(text string) error
+	// NachAbkuerzungen stößt nach einer Wiederherstellung die Prüfung der
+	// Domain-Abkürzungen an (SPEC.md 6.2); nil lässt sie unverändert.
+	NachAbkuerzungen func() error
 }
 
 func (Betrieb) Name() string { return "betrieb" }
 func (Betrieb) Titel() string {
-	return "Betriebseinstellungen (Updates, Wartung, Benachrichtigungen, Erinnerung, Impressum)"
+	return "Betriebseinstellungen (Updates, Wartung, Benachrichtigungen, Erinnerung, Impressum, Domain-Abkürzungen)"
 }
 func (Betrieb) Schema() int { return 1 }
 
@@ -101,17 +105,25 @@ func (b Betrieb) Sichern(ctx context.Context) ([]Datei, error) {
 	if t := betriebdb.Einstellung(ctx, b.DB, impressum.Schluessel, ""); t != "" {
 		ds = append(ds, Datei{Name: "impressum.txt", Daten: []byte(t)})
 	}
+	if l := abkuerzung.Laden(betriebdb.Einstellung(ctx, b.DB, abkuerzung.Schluessel, "")); len(l) > 0 {
+		ds = append(ds, Datei{Name: "abkuerzungen.json", Daten: []byte(abkuerzung.Text(l))})
+	}
 	return ds, nil
 }
 
-// lese prüft einstellungen.json und das optionale impressum.txt; der
-// Impressumtext steht unter impressum.Schluessel im Ergebnis.
+// lese prüft einstellungen.json und die optionalen Dateien impressum.txt
+// und abkuerzungen.json; Impressumtext und Abkürzungen stehen unter ihren
+// Schlüsseln im Ergebnis.
 func (b Betrieb) lese(dateien map[string][]byte) (map[string]string, error) {
 	j, ok := dateien["einstellungen.json"]
 	t, mitImpressum := dateien["impressum.txt"]
+	ab, mitAbkuerzungen := dateien["abkuerzungen.json"]
 	want := 1
 	if mitImpressum {
-		want = 2
+		want++
+	}
+	if mitAbkuerzungen {
+		want++
 	}
 	if !ok || len(dateien) != want {
 		return nil, ErrInhalt
@@ -134,6 +146,16 @@ func (b Betrieb) lese(dateien map[string][]byte) (map[string]string, error) {
 			m = map[string]string{}
 		}
 		m[impressum.Schluessel] = text
+	}
+	if mitAbkuerzungen {
+		var l []abkuerzung.Eintrag
+		if err := json.Unmarshal(ab, &l); err != nil || abkuerzung.Pruefen(l) != nil {
+			return nil, fmt.Errorf("%w (Domain-Abkürzungen)", ErrInhalt)
+		}
+		if m == nil {
+			m = map[string]string{}
+		}
+		m[abkuerzung.Schluessel] = abkuerzung.Text(l)
 	}
 	return m, nil
 }
@@ -161,7 +183,12 @@ func (b Betrieb) Wiederherstellen(ctx context.Context, dateien map[string][]byte
 		}
 	}
 	if t, ok := m[impressum.Schluessel]; ok && b.NachImpressum != nil {
-		return b.NachImpressum(t)
+		if err := b.NachImpressum(t); err != nil {
+			return err
+		}
+	}
+	if _, ok := m[abkuerzung.Schluessel]; ok && b.NachAbkuerzungen != nil {
+		return b.NachAbkuerzungen()
 	}
 	return nil
 }

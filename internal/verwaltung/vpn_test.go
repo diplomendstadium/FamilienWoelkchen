@@ -221,7 +221,7 @@ func TestVPNGeraete(t *testing.T) {
 		t.Fatalf("Widerruf nicht wirksam: %v", wg.peers)
 	}
 	wantRedirect(t, c.post("/geraete/"+id, "aktion", "loeschen", "verstanden", "ja"), "/bestaetigen")
-	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/konto")
+	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/geraete/"+id)
 	wantRedirect(t, c.post("/geraete/"+id, "aktion", "loeschen", "verstanden", "ja"), "/")
 	if w := c.do("GET", "/geraete/"+id, nil); w.Code != 404 {
 		t.Errorf("gelöschtes Gerät: %d", w.Code)
@@ -300,7 +300,7 @@ func TestVPNFreigabeNachWiederherstellung(t *testing.T) {
 	if wg.st.LiesPruefung(ctx, "fd12:3456:789a::/48") == nil {
 		t.Fatal("ohne frische Bestätigung freigegeben")
 	}
-	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/konto")
+	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/")
 	wantRedirect(t, c.post("/freigeben", "verstanden", "ja"), "/")
 	if wg.st.LiesPruefung(ctx, "fd12:3456:789a::/48") != nil {
 		t.Fatal("Prüfzustand nicht beendet")
@@ -497,7 +497,7 @@ func TestVPNAnbieter(t *testing.T) {
 	konfig2 := strings.Replace(konfig, "vpn.example.net", "vpn2.example.net", 1)
 	wantRedirect(t, c.post("/anbieter", "aktion", "speichern", "konfig", konfig2), "/bestaetigen")
 	wantRedirect(t, c.post("/anbieter", "aktion", "entfernen", "nr", "1", "verstanden", "ja"), "/bestaetigen")
-	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/konto")
+	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/anbieter")
 	wantRedirect(t, c.post("/anbieter", "aktion", "speichern", "konfig", konfig2), "/anbieter")
 	b = c.do("GET", "/anbieter", nil).Body.String()
 	for _, w := range []string{"<h2>Verbindung 2</h2>", "vpn2.example.net:51820", "Weitere Verbindung hinterlegen", "Verbindung 2 ersetzen", "wechseln auf eine der übrigen"} {

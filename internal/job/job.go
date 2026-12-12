@@ -111,6 +111,8 @@ var Arten = map[string]Art{
 		Schritte: []string{"Platz prüfen", "Speicher vergrößern"}},
 	"erscheinungsbild": {Name: "Erscheinungsbild umstellen", Komponente: "system",
 		Schritte: []string{"Stylesheet der Seiten schreiben", "Erscheinungsbild von Nextcloud setzen"}},
+	"abkuerzungen": {Name: "Domain-Abkürzungen prüfen", Komponente: "system",
+		Schritte: []string{"DNS-Einträge prüfen", "Weiterleitungen einrichten"}},
 	"etherpad-abwahl": {Name: "Etherpad abwählen", Komponente: "etherpad", Exklusiv: true, DiensteUnterbrochen: true,
 		Schritte: []string{"Alle Pads aus dem Livebestand löschen", "Dienst und Datenvolume entfernen", "Konfiguration ohne pad. schreiben"}},
 }

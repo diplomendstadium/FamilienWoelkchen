@@ -769,3 +769,19 @@ func TestReferrerPolicyErlaubtOrigin(t *testing.T) {
 		t.Fatalf("Referrer-Policy %q, erwartet same-origin", got)
 	}
 }
+
+// Nach der Passwortbestätigung führt der Weg zur Seite zurück, von der die
+// sensible Aktion kam, nie zu einer reinen Aktion oder einer fremden Adresse.
+func TestSeiteFuerBestaetigung(t *testing.T) {
+	s := &Server{}
+	s.routes()
+	for von, nach := range map[string]string{
+		"/sicherung/herunterladen": "/sicherung", "/tor": "/", "/geraete/abc": "/geraete/abc",
+		"/updates/luecke": "/updates", "/konto/faktor-entfernen": "/konto", "/bestaetigen": "/",
+		"//boese.example/x": "/", "https://boese.example/": "",
+	} {
+		if got := s.seiteFuer(von); got != nach {
+			t.Errorf("seiteFuer(%q) = %q, erwartet %q", von, got, nach)
+		}
+	}
+}

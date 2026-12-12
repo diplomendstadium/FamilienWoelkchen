@@ -49,7 +49,7 @@ func TestEtherpadSeite(t *testing.T) {
 			t.Fatal("Aktion ohne Bestätigung ausgeführt")
 		}
 	}
-	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/konto")
+	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/etherpad")
 	v.Set("csrf", c.csrf("/etherpad"))
 	wantRedirect(t, c.do("POST", "/etherpad/aktion", v), "/etherpad")
 	if op := u.br.ops[len(u.br.ops)-1]; op != "etherpad.aktion" {
@@ -102,7 +102,7 @@ func TestDNSFilterWahl(t *testing.T) {
 	if gesendet() != 0 {
 		t.Fatal("ohne Bestätigung abgewählt")
 	}
-	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/konto")
+	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/")
 	wantRedirect(t, c.post("/dns-filter", "aktiv", "nein", "verstanden", "ja"), "/")
 	if gesendet() != 1 || u.br.args[len(u.br.args)-1].(map[string]bool)["aktiv"] {
 		t.Fatal("Abwahl nicht gesendet", u.br.args)
@@ -148,7 +148,7 @@ func TestTorWahl(t *testing.T) {
 	if gesendet() != 0 {
 		t.Fatal("ohne Bestätigung abgewählt")
 	}
-	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/konto")
+	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/")
 	wantRedirect(t, c.post("/tor", "aktiv", "nein", "verstanden", "ja"), "/")
 	if gesendet() != 1 || u.br.args[len(u.br.args)-1].(map[string]bool)["aktiv"] {
 		t.Fatal("Abwahl nicht gesendet", u.br.args)

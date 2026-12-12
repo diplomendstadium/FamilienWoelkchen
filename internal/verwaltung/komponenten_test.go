@@ -42,7 +42,7 @@ func TestEtherpadWiederWaehlen(t *testing.T) {
 	if w := c.do("POST", "/etherpad/waehlen", url.Values{"dns": {"ja"}}); w.Code < 400 {
 		t.Errorf("ohne CSRF: %d", w.Code)
 	}
-	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/konto")
+	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/etherpad")
 	wantRedirect(t, c.do("POST", "/etherpad/waehlen", url.Values{"csrf": {c.csrf("/etherpad")}, "dns": {"ja"}}), "/etherpad")
 	if a, ok := letzteOp(u, "job.starten"); !ok || a.(map[string]string)["art"] != "etherpad-anwahl" {
 		t.Fatalf("Auftrag %v", a)
@@ -111,7 +111,7 @@ func TestNextcloudVergroessern(t *testing.T) {
 	if a, ok := letzteOp(u, "nextcloud.vergroessern"); ok {
 		t.Fatalf("Vergrößerung ohne gültige Eingabe gestartet: %v", a)
 	}
-	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/konto")
+	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/nextcloud")
 	if r := post("gb", "5", "verstanden", "ja"); r.Header.Get("Location") != "/nextcloud#speicher" {
 		t.Errorf("Weiterleitung %s", r.Header.Get("Location"))
 	}

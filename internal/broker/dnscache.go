@@ -2,7 +2,8 @@ package broker
 
 // Cache des lokalen Resolvers leeren (SPEC.md 6.1, 15.1): Vor „DNS jetzt
 // prüfen“ bittet der Maildienst den Broker, die Einträge einer eingetragenen
-// Maildomain samt Unternamen aus unbound zu entfernen. Der Broker spricht
+// Maildomain samt Unternamen aus unbound zu entfernen; ebenso der
+// Jobausführer vor der Prüfung einer Domain-Abkürzung. Der Broker spricht
 // dafür das Steuerprotokoll von unbound direkt über den lokalen Socket
 // /run/unbound.ctl (Gruppe unbound, broker.service); eine Netzadresse hat die
 // Steuerung nicht. unbound-control selbst scheidet aus: Es fragt beim Start

@@ -1,0 +1,71 @@
+{{define "inhalt"}}<h1>Domain-Abkürzung</h1>
+{{with .Daten}}{{if .BrokerFehler}}<p class="meldung fehler" role="alert">Der Systembroker ist gerade nicht erreichbar; die Liste kann nicht angezeigt werden.</p>{{end}}
+{{if .Fehler}}<p class="meldung fehler" role="alert">{{.Fehler}}</p>{{end}}
+<p>Mit einer Domain-Abkürzung führt eine weitere Domain, die dir gehört, direkt zu einer Seite dieses Servers. Wer etwa <code>abd.de</code> im Browser eingibt, landet beim 1x1-Trainer unter <code>https://{{.Domain}}/werkzeuge/einmaleins.html</code>; eine andere Domain kann zu einem bestimmten Pad führen. Die Abkürzung leitet nur weiter: Adresse, Anmeldung und Inhalte bleiben dieselben wie bisher.</p>
+<p>Du brauchst das nicht. Es ist eine Spielerei für Domains, die du ohnehin besitzt.</p>
+{{if not .Frisch}}<p class="meldung hinweis">Hinzufügen und Entfernen verlangen eine frische Bestätigung. <a class="knopf zweit" href="/bestaetigen">Mit Passwort und Code bestätigen</a></p>{{end}}
+
+<div class="karte">
+<h2>So richtest du die Domain ein</h2>
+<p>Trage beim Anbieter der Domain diese DNS-Einträge ein. Es genügt der Name ohne <code>www</code>; die Zeile mit <code>www</code> brauchst du nur, wenn du unten „auch mit www“ wählst.</p>
+<table>
+<thead><tr><th scope="col">Name</th><th scope="col">Typ</th><th scope="col">Wert</th></tr></thead>
+<tbody>
+<tr><td><code>@</code> (die Domain selbst, etwa <code>abd.de</code>)</td><td>A</td><td><code>{{if .IPv4}}{{.IPv4}}{{else}}IPv4-Adresse dieses Servers{{end}}</code></td></tr>
+{{if .IPv6}}<tr><td><code>@</code></td><td>AAAA</td><td><code>{{.IPv6}}</code></td></tr>{{end}}
+<tr><td><code>www</code> (nur mit „auch mit www“)</td><td>A</td><td><code>{{if .IPv4}}{{.IPv4}}{{else}}IPv4-Adresse dieses Servers{{end}}</code></td></tr>
+{{if .IPv6}}<tr><td><code>www</code> (nur mit „auch mit www“)</td><td>AAAA</td><td><code>{{.IPv6}}</code></td></tr>{{end}}
+</tbody></table>
+<ul>
+{{if .IPv6}}<li>Die AAAA-Einträge sind freiwillig. Gibt es welche, müssen sie genau auf die IPv6-Adresse oben zeigen.</li>
+{{else}}<li><strong>Kein AAAA-Eintrag:</strong> Dieser Server nutzt kein IPv6. Ein vorhandener AAAA-Eintrag (etwa eine Parkseite des Anbieters) muss gelöscht werden, sonst landen manche Besucher woanders und es gibt kein Zertifikat.</li>{{end}}
+<li>Andere A-Einträge für dieselben Namen (etwa von einer Parkseite) müssen ebenfalls weg.</li>
+<li>Ein CNAME statt A geht auch, wenn er auf <code>{{.Domain}}</code> zeigt. Für die Domain selbst erlauben viele Anbieter keinen CNAME.</li>
+<li>Einträge für Mail (MX) und andere Unternamen bleiben unberührt.</li>
+<li>Änderungen brauchen beim Anbieter oft einige Minuten, selten bis zu einem Tag.</li>
+</ul>
+<p>Danach trägst du die Domain unten ein. Der Server prüft die Einträge selbst; erst wenn sie passen, holt er das Zertifikat (über Port 443, wie für alle seine Namen) und leitet weiter. Er prüft sie außerdem täglich und schaltet eine Abkürzung ab, deren Einträge nicht mehr auf ihn zeigen.</p>
+</div>
+
+{{if .Liste}}<div class="karte">
+<h2>Eingetragene Abkürzungen</h2>
+{{range .Liste}}<h3><code>{{.E.Domain}}</code>{{if .E.WWW}} und <code>www.{{.E.Domain}}</code>{{end}}</h3>
+<p><span class="zustand {{.Klasse}}">{{.Zustand}}</span></p>
+<table><tbody>
+<tr><th scope="row">Ziel</th><td>{{.ZielText}}: <code>{{.ZielURL}}</code></td></tr>
+<tr><th scope="row">Zuletzt geprüft</th><td>{{.Geprueft}}</td></tr>
+</tbody></table>
+{{if .Befund}}<ul>{{range .Befund}}<li>{{.}}</li>{{end}}</ul>{{end}}
+{{if $.Daten.Frisch}}<form method="post" action="/abkuerzungen">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="entfernen"><input type="hidden" name="domain" value="{{.E.Domain}}">
+<button class="zweit" type="submit">{{.E.Domain}} entfernen</button>
+</form>{{end}}
+{{end}}
+<form method="post" action="/abkuerzungen">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="pruefen">
+<button class="zweit" type="submit">Jetzt prüfen</button>
+</form>
+</div>{{end}}
+
+<div class="karte">
+<h2>Abkürzung hinzufügen</h2>
+{{if .Voll}}<p>Es sind bereits so viele Abkürzungen eingetragen, wie möglich sind. Entferne zuerst eine.</p>
+{{else if not .Frisch}}<p>Bitte zuerst mit Passwort und Code bestätigen.</p>
+{{else}}<form method="post" action="/abkuerzungen">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="hinzufuegen">
+<label for="domain">Domain</label>
+<input id="domain" name="domain" type="text" maxlength="253" required autocomplete="off" spellcheck="false" placeholder="abd.de" value="{{.Eingabe.Domain}}">
+<p><label><input type="checkbox" name="www" value="ja"{{if .Eingabe.WWW}} checked{{end}}> auch mit www (etwa <code>www.abd.de</code>)</label></p>
+<label for="ziel">Ziel</label>
+<select id="ziel" name="ziel" required>
+{{range .Ziele}}<option value="{{.Wert}}"{{if eq $.Daten.ZielWahl .Wert}} selected{{end}}>{{.Name}}</option>
+{{end}}{{if .Etherpad}}<option value="pad"{{if eq .ZielWahl "pad"}} selected{{end}}>Ein bestimmtes Pad</option>{{end}}
+</select>
+{{if .Etherpad}}<label for="pad">Name des Pads (nur für das Ziel „Ein bestimmtes Pad“)</label>
+<input id="pad" name="pad" type="text" maxlength="50" autocomplete="off" spellcheck="false" placeholder="Einkaufsliste" value="{{.PadName}}">
+<p class="leise klein">Der Name ist der letzte Teil der Pad-Adresse, etwa <code>Einkaufsliste</code> in <code>https://pad.{{.Domain}}/p/Einkaufsliste</code>. Erlaubt sind Buchstaben ohne Umlaute, Ziffern, Punkt, Binde- und Unterstrich. Wer die Abkürzung kennt, findet das Pad.</p>{{end}}
+<button type="submit">Hinzufügen und prüfen</button>
+</form>
+<p class="leise klein">Nicht möglich sind Namen von {{.Domain}} selbst. Nextcloud, Mail, VPN und Verwaltung sind als Ziel ausgeschlossen.</p>{{end}}
+</div>
+{{end}}{{end}}
