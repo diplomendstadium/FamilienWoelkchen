@@ -325,7 +325,7 @@ func init() {
 				aus := []string{}
 				for _, u := range FixedUnits {
 					p := unitParam[u]
-					if ncAbsichtlichGestoppt(u) || epAbsichtlichGestoppt(u) || torAbsichtlichGestoppt(u) || mailAbsichtlichGestoppt(u) || vollbackupGesperrt(u) {
+					if ncAbsichtlichGestoppt(u) || epAbsichtlichGestoppt(u) || torAbsichtlichGestoppt(u) || lernenAbsichtlichGestoppt(u) || mailAbsichtlichGestoppt(u) || vollbackupGesperrt(u) {
 						st.ResolveParam(ctx, "DIENST_AUSGEFALLEN", "system", p)
 						continue
 					}

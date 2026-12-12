@@ -1,0 +1,100 @@
+{{define "inhalt"}}<h1>Lernspiele</h1>
+{{with .Daten}}{{if .BrokerFehler}}<p class="meldung fehler" role="alert">Der Systembroker ist nicht erreichbar; der Zustand der Lernspiele ist gerade nicht abrufbar.</p>
+{{else}}
+{{with .Auftrag}}{{if .Text}}<p><span class="zustand {{.Klasse}}">{{.Text}}</span></p>{{end}}{{end}}
+<p>Der 1x1-Trainer und Erdkundig laufen unter <a href="{{.Adresse}}">{{.Adresse}}</a>. Ohne Konto spielt man wie bisher nur im Browser. Mit Konto speichert dieser Server die Spielstände, und angemeldete Spieler sehen die Bestenliste aller Konten. Ein Konto gibt es nur mit einem Einladungscode von dir.</p>
+{{if not .Frisch}}<p class="meldung hinweis">Neue Codes, Löschen, neues Passwort und die Abwahl verlangen eine frische Bestätigung. <a class="knopf zweit" href="/bestaetigen">Mit Passwort und Code bestätigen</a></p>{{end}}
+
+{{if not .Gewaehlt}}<div class="karte">
+<h2>Lernspiele wählen</h2>
+<p>Die Lernspiele sind auf diesem Server nicht gewählt. Gewählt brauchen sie etwa 30 MiB Arbeitsspeicher, kurzzeitig mehr beim Anmelden.</p>
+<p>Vorher beim Domainanbieter den DNS-Eintrag für <code>{{.Host}}</code> setzen (siehe unten). Bis er stimmt, bleiben die Lernspiele unerreichbar; alle anderen Dienste laufen normal weiter.</p>
+<form method="post" action="/lernen"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="waehlen">
+<button type="submit">Lernspiele wählen</button>
+</form>
+</div>{{end}}
+
+<div class="karte">
+<h2>Erreichbarkeit</h2>
+{{if .Gewaehlt}}<p>{{if .DienstText}}<span class="zustand {{.DienstKlasse}}">{{.DienstText}}</span> {{end}}
+{{if .Aktiv}}<span class="zustand gut">{{.Host}} ist eingerichtet</span>{{if .Zertifikat}} <span class="zustand gut">Zertifikat gültig</span>{{else}} <span class="zustand warn">Zertifikat noch nicht bestätigt</span>{{end}}
+{{else}}<span class="zustand warn">wartet auf den DNS-Eintrag</span>{{end}}</p>{{end}}
+<p>Für <code>{{.Host}}</code> braucht es beim Domainanbieter diese Einträge (wie für <code>cloud.{{.Domain}}</code>):</p>
+<table>
+<thead><tr><th scope="col">Name</th><th scope="col">Typ</th><th scope="col">Wert</th></tr></thead>
+<tbody>
+<tr><td><code>lernen</code></td><td>A</td><td><code>{{if .IPv4}}{{.IPv4}}{{else}}IPv4-Adresse dieses Servers{{end}}</code></td></tr>
+{{if .IPv6}}<tr><td><code>lernen</code></td><td>AAAA</td><td><code>{{.IPv6}}</code></td></tr>{{else}}<tr><td><code>lernen</code></td><td>AAAA</td><td>keiner (dieser Server nutzt kein IPv6)</td></tr>{{end}}
+</tbody></table>
+{{if .Geprueft}}<p class="leise">Zuletzt geprüft: {{.Geprueft}}.</p>{{end}}
+{{if .Befund}}<ul>{{range .Befund}}<li>{{.}}</li>{{end}}</ul>{{end}}
+{{if and .Gewaehlt (not .Auftrag.Laeuft)}}<form method="post" action="/lernen"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="pruefen">
+<button class="zweit" type="submit">Jetzt prüfen</button>
+</form>
+<p class="leise">Solange der Eintrag fehlt, prüft der Server einmal täglich selbst. Sobald er stimmt, holt Caddy das Zertifikat und leitet die früheren Adressen unter <code>/werkzeuge/</code> hierher weiter.</p>{{end}}
+</div>
+
+{{if .Gewaehlt}}{{if .DienstFehler}}<p class="meldung warnung">Der Dienst der Lernspiele ist gerade nicht erreichbar; Statistik, Codes und Konten lassen sich nicht anzeigen. Abhilfe: den Selbsttest ansehen.</p>
+{{else}}
+<div class="karte">
+<h2>Statistik</h2>
+<p>{{.Konten}} Konten{{if ne .Deaktiviert "0"}}, davon {{.Deaktiviert}} selbst gelöscht (wiederherstellbar bis 24 Stunden danach){{end}}.</p>
+<table>
+<thead><tr><th scope="col"></th>{{range .Zeitraeume}}<th scope="col">{{.}}</th>{{end}}</tr></thead>
+<tbody>
+{{range .Statistik}}<tr><th scope="row" colspan="{{$.Daten.StatSpalten}}">{{.Name}}</th></tr>
+<tr><td>Aktive Konten</td>{{range .Aktive}}<td>{{.}}</td>{{end}}</tr>
+<tr><td>Gelöste Aufgaben</td>{{range .Antworten}}<td>{{.}}</td>{{end}}</tr>
+<tr><td>Aufgaben je Konto und Spieltag</td>{{range .JeKontoUndTag}}<td>{{.}}</td>{{end}}</tr>
+{{end}}</tbody></table>
+<p class="leise">Nur Summen, keine Angaben zu einzelnen Konten. Werte unter 5 bleiben verborgen. Aktiv ist ein Konto, das im Zeitraum mindestens eine Aufgabe gelöst hat.</p>
+</div>
+
+<div class="karte" id="codes">
+<h2>Einladungscodes</h2>
+<p>Ein Code gilt acht Wochen und einmal. Du erhältst die Codes als Textdatei zum Ausdrucken und Zerschneiden: je Code ein Zettel mit Adresse, Code, Ablaufdatum, Kontaktadresse und kurzer Anleitung. Die Codes werden nur dieses eine Mal angezeigt; der Server speichert nur einen Prüfwert. Welches Konto mit welchem Code entstand, merkt er sich nicht.</p>
+<form method="post" action="/lernen/stapel"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="anlegen">
+<label for="bezeichnung">Bezeichnung des Stapels (nur für dich, etwa „Klasse 3b“)</label>
+<input type="text" id="bezeichnung" name="bezeichnung" maxlength="40" required autocomplete="off">
+<label for="anzahl">Anzahl (1 bis {{.StapelMax}})</label>
+<input type="number" id="anzahl" name="anzahl" min="1" max="{{.StapelMax}}" value="30" required>
+<button type="submit">Codes erzeugen und herunterladen</button>
+</form>
+{{if .Stapel}}<table>
+<thead><tr><th scope="col">Stapel</th><th scope="col">Erstellt</th><th scope="col">Gültig bis</th><th scope="col">Codes</th><th scope="col">Zustand</th><th scope="col"></th></tr></thead>
+<tbody>{{range .Stapel}}<tr><td>{{.Bezeichnung}}</td><td>{{.Erstellt}}</td><td>{{.GueltigBis}}</td><td>{{.Anzahl}}</td><td><span class="zustand {{.Klasse}}">{{.Zustand}}</span></td>
+<td>{{if .Widerrufbar}}<form method="post" action="/lernen/stapel"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="widerrufen"><input type="hidden" name="id" value="{{.ID}}"><button class="zweit" type="submit">Widerrufen</button></form>{{end}}</td></tr>
+{{end}}</tbody></table>
+<p class="leise">„Codes“ ist die Zahl bei der Erstellung. Widerrufen macht alle unbenutzten Codes des Stapels ungültig; schon angelegte Konten bleiben. Abgelaufene und widerrufene Stapel verschwinden nach einiger Zeit aus der Liste.</p>{{end}}
+</div>
+
+<div class="karte" id="konten">
+<h2>Konten</h2>
+{{if .KontoList}}<table>
+<thead><tr><th scope="col">Benutzername</th><th scope="col">Angelegt</th><th scope="col">Zustand</th><th scope="col">Neues Passwort</th><th scope="col"></th></tr></thead>
+<tbody>{{range .KontoList}}<tr><td>{{.Name}}</td><td>{{.Monat}}</td><td>{{if .Deaktiviert}}<span class="zustand warn">selbst gelöscht</span>{{else}}<span class="zustand gut">aktiv</span>{{end}}</td>
+<td><form method="post" action="/lernen/konto"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="passwort"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="name" value="{{.Name}}">
+<label class="unsichtbar" for="pw-{{.ID}}">Neues Passwort für {{.Name}}</label><input type="text" id="pw-{{.ID}}" name="passwort" minlength="6" maxlength="128" autocomplete="off" spellcheck="false" required>
+<button class="zweit" type="submit">Setzen</button></form></td>
+<td><form method="post" action="/lernen/konto"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="loeschen"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="name" value="{{.Name}}">
+<button class="gefahr" type="submit">Sofort löschen</button></form></td></tr>
+{{end}}</tbody></table>
+<p class="leise">Sofort löschen entfernt das Konto mit allen Spielständen endgültig; es verschwindet aus den Bestenlisten und der Name wird frei. Ein neues Passwort beendet alle Anmeldungen des Kontos; teile es dem Kind selbst mit. Konten ohne gespielten Tag in beiden Spielen werden nach zwölf Monaten gelöscht.</p>
+{{else}}<p class="leise">Noch keine Konten.</p>{{end}}
+</div>
+{{end}}
+
+<div class="karte">
+<h2>Kontaktadressen</h2>
+<p>Die Hilfe der Spiele nennt <code>{{.Kontakt1x1}}</code> und <code>{{.KontaktErd}}</code> für Einladungscodes und Fragen. Beide sind Aliase der Hauptdomain und landen in der Sammeladresse; in der Mailverwaltung kannst du sie sperren.</p>
+</div>
+
+{{if not .Auftrag.Laeuft}}<div class="karte">
+<h2>Lernspiele abwählen</h2>
+<p>Abwählen schaltet die Lernspiele ab. Dabei werden <strong>alle Konten, Spielstände und Einladungscodes</strong> endgültig gelöscht; vorhandene Sicherungen enthalten sie bis zu ihrem Ablauf. Spielstände ohne Konto in den Browsern der Kinder bleiben unberührt. Wieder wählen geht später hier; es beginnt ohne Konten.</p>
+<form method="post" action="/lernen"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="abwaehlen">
+<label><input type="checkbox" name="verstanden" value="ja" required> Ich habe verstanden, dass alle Konten gelöscht werden.</label>
+<button class="gefahr" type="submit">Lernspiele abwählen</button>
+</form>
+</div>{{end}}{{end}}
+{{end}}{{end}}{{end}}

@@ -102,7 +102,11 @@ func lernenPflicht(st *State, opt Options) bool {
 func lernenDateienAnlegen() error {
 	for _, f := range []struct{ pfad, leer string }{{LernenCaddyHost, lernen.CaddyHostLeer}, {LernenCaddyUmleitung, lernen.CaddyUmleitungLeer}} {
 		if _, err := os.Stat(f.pfad); errors.Is(err, os.ErrNotExist) {
+			// Caddy liest die Dateien; der Jobausführer läuft mit UMask 0077.
 			if err := os.MkdirAll(filepath.Dir(f.pfad), 0o755); err != nil {
+				return err
+			}
+			if err := os.Chmod(filepath.Dir(f.pfad), 0o755); err != nil {
 				return err
 			}
 			if _, err := put(f.pfad, []byte(f.leer), 0o644); err != nil {

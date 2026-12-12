@@ -286,6 +286,12 @@ func ausfuehren(ctx context.Context, l *laufzeit, j job.Job) bool {
 		abschluss(nextcloudVergroessernAusfuehren(jctx, l, j))
 	case "abkuerzungen":
 		abschluss(abkuerzungenAusfuehren(jctx, l, j))
+	case "lernen-pruefen":
+		abschluss(lernenPruefenAusfuehren(jctx, l, j))
+	case "lernen-anwahl":
+		abschluss(lernenAnwahlAusfuehren(jctx, l, j))
+	case "lernen-abwahl":
+		abschluss(lernenAbwahlAusfuehren(jctx, l, j))
 	default:
 		abschluss(job.Failed, "JOB_ART_UNBEKANNT", "")
 	}

@@ -52,7 +52,7 @@ var abkuerzungZustand = map[string][2]string{
 	abkuerzung.Neu:     {"wird geprüft", "warn"},
 	abkuerzung.Aktiv:   {"aktiv: leitet weiter", "gut"},
 	abkuerzung.DNS:     {"DNS zeigt noch nicht auf diesen Server", "warn"},
-	abkuerzung.ZielWeg: {"Ziel nicht verfügbar (Etherpad ist abgewählt)", "schlecht"},
+	abkuerzung.ZielWeg: {"Ziel nicht verfügbar (Etherpad abgewählt oder Lernspiele nicht aktiv)", "schlecht"},
 }
 
 func (s *Server) abkuerzungLesen(ctx context.Context) (abkuerzungRoh, bool) {
