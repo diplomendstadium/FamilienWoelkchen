@@ -117,9 +117,9 @@ var Arten = map[string]Art{
 		Schritte: []string{"Alle Pads aus dem Livebestand löschen", "Dienst und Datenvolume entfernen", "Konfiguration ohne pad. schreiben"}},
 	"lernen-pruefen": {Name: "Lernspiele prüfen", Komponente: "lernen",
 		Schritte: []string{"DNS von lernen. prüfen", "HTTPS-Frontend und Startseite schreiben", "Zertifikat prüfen"}},
-	"lernen-anwahl": {Name: "Lernspiele wählen", Komponente: "lernen", Exklusiv: true,
+	"lernen-anwahl": {Name: "Lernspiele wählen", Komponente: "lernen", Exklusiv: true, DiensteUnterbrochen: true,
 		Schritte: []string{"Dienst starten", "DNS prüfen und HTTPS-Frontend schreiben"}},
-	"lernen-abwahl": {Name: "Lernspiele abwählen", Komponente: "lernen", Exklusiv: true,
+	"lernen-abwahl": {Name: "Lernspiele abwählen", Komponente: "lernen", Exklusiv: true, DiensteUnterbrochen: true,
 		Schritte: []string{"Weiterleitung beenden", "Dienst stoppen", "Konten, Spielstände und Codes löschen"}},
 }
 
