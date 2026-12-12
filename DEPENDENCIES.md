@@ -31,7 +31,7 @@ Programmarchivs):
 |---|---|---|---|---|
 | Go-Standardbibliothek (`stdlib`) | 1.27.5 | Laufzeit, JSON, tar/gzip, TLS, SHA-256, HTTP-Server, Vorlagen | https://go.dev/ (offizielle Toolchain, E-B5) | BSD-3-Clause |
 | `github.com/miekg/dns` | v1.1.74 | DNS-Nachrichten der Vorprüfung (A/AAAA/CNAME, CAA, PTR, DNSSEC-Status) | https://proxy.golang.org/ | BSD-3-Clause |
-| `golang.org/x/crypto` | v0.61.0 | ACME-Client (`acme`) der Vorprüfung; Argon2id (`argon2`) für Verwaltungspasswörter; XChaCha20-Poly1305 (`chacha20poly1305`) für TOTP-Seeds | https://proxy.golang.org/ | BSD-3-Clause |
+| `golang.org/x/crypto` | v0.61.0 | ACME-Client (`acme`) der Vorprüfung; Argon2id (`argon2`) für Verwaltungspasswörter und Konten der Lernspiele; XChaCha20-Poly1305 (`chacha20poly1305`) für TOTP-Seeds | https://proxy.golang.org/ | BSD-3-Clause |
 | `golang.org/x/net` | v0.65.0 | von `miekg/dns` genutzt (IPv4/IPv6-Socketoptionen); `publicsuffix` für die organisatorische Domain bei DMARC (S8) | https://proxy.golang.org/ | BSD-3-Clause |
 | `golang.org/x/sys` | v0.51.0 | Terminal, `statfs`/`fallocate`, Systemaufrufe | https://proxy.golang.org/ | BSD-3-Clause |
 | `github.com/pquerna/otp` | v1.5.0 | TOTP nach RFC 6238 (Codeerzeugung, otpauth-URI, QR-Bild); Pflegezustand in S2 geprüft: letzte Sicherheitskorrektur Dezember 2024, nicht archiviert, keine OSV-Meldung | https://proxy.golang.org/ | Apache-2.0 (mit NOTICE) |
@@ -143,8 +143,19 @@ Programm eingebettet und werden unter `/werkzeuge/` ausgeliefert (SPEC.md 10.1).
 
 | Bestandteil | Herkunft | SPDX-Lizenz | Anmerkung |
 |---|---|---|---|
-| AudioTeppich, CookieCollector, EinhornBall, 1x1-Trainer, Erdkundig, Kfz-Kosten, Zählerstände (HTML/JavaScript) und `proxy.php` | Herausgeber | MIT | eigene Werke des Herausgebers |
+| AudioTeppich, CookieCollector, EinhornBall, Kfz-Kosten, Zählerstände (HTML/JavaScript) und `proxy.php` | Herausgeber | MIT | eigene Werke des Herausgebers |
 | lamejs (in AudioTeppich, Skriptblock `lame-src`; Kodierer meldet LAME 3.98.4) | https://github.com/zhuker/lamejs | LGPL-3.0-only | unverändert eingebettet, austauschbar; Hinweis und LGPL-Text in `internal/sonstiges/lizenzen` und in `THIRD_PARTY_NOTICES.txt` des Programmarchivs |
+
+### Lernspiele (`lernen.`)
+
+Die Seiten liegen in `internal/lernen/web`, sind in das Programm eingebettet und
+werden vom Dienst der Lernspiele unter `lernen.` ausgeliefert (SPEC.md 10.5); der
+Dienst ersetzt darin nur Platzhalter für die Domain.
+
+| Bestandteil | Herkunft | SPDX-Lizenz | Anmerkung |
+|---|---|---|---|
+| 1x1-Trainer und Erdkundig (HTML/JavaScript) mit Symbolen | Herausgeber | MIT | eigene Werke des Herausgebers; für Konten und Bestenlisten in v1.8 erweitert |
+| Sperrliste der Benutzernamen (`internal/lernen/sperrliste.go`) | eigene Zusammenstellung | MIT | fest im Programm, keine externe Liste |
 
 ## Eingebettete Daten
 

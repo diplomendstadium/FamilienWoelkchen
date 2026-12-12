@@ -1,6 +1,6 @@
 # FamilienWölkchen – Produktspezifikation
 
-Aktuelle Softwareversion: **v1.7**. Stand: 12. Dezember 2026.
+Aktuelle Softwareversion: **v1.8**. Stand: 12. Dezember 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 
@@ -23,7 +23,9 @@ zwei echten Servern in [docs/v1.5/echtserver.md](docs/v1.5/echtserver.md), für 
 Werkzeuge CookieCollector und Kfz-Kosten, Zählerstände mit Dateiauswahl (10.1) und den
 Nextcloud-Hintergrund (10.2) in [docs/v1.6/labor](docs/v1.6/labor), für die
 Domain-Abkürzung (6.2), Nextcloud-Updates mit eigenem Checkpoint und Rechten des
-Programmcodes (18.3) und das Update v1.6 → v1.7 in [docs/v1.7/labor](docs/v1.7/labor);
+Programmcodes (18.3) und das Update v1.6 → v1.7 in [docs/v1.7/labor](docs/v1.7/labor),
+für die Lernspiele (10.5), den nach Geräten getrennten DNS-Weg im Tor-Modus (14) und
+das Update v1.7 → v1.8 in [docs/v1.8/labor](docs/v1.8/labor);
 das Freigabeformat beschreibt
 [docs/freigabeformat.md](docs/freigabeformat.md). Geprüft wird lokal in virtuellen
 Maschinen und, wenn der Herausgeber sie bereitstellt, auf echten Servern (22.3).
@@ -258,7 +260,8 @@ keinen speziell für Anonymität konfigurierten Browser.
 
 ### 3.3 Umfang des ersten Gesamtprofils
 
-Enthalten sind Startseite, Nextcloud mit Notizen, Etherpad, Mailserver mit
+Enthalten sind Startseite, Nextcloud mit Notizen, Etherpad, die Lernspiele
+1x1-Trainer und Erdkundig mit Konten für Kinder, Mailserver mit
 Aliasen, Sammelpostfach und Alias-Postfächern (IMAP und Submission), WireGuard mit
 DNS-Filter, Tor-Modus und Ausgang über einen VPN-Anbieter, Verwaltung, Statistiken, Selbsttests, Updates, Sicherung
 und Wiederherstellung. Keine zusätzliche Office-Suite, Videokonferenzplattform,
@@ -281,6 +284,7 @@ Komponenten bewusst abwählen, etwa um Arbeitsspeicher zu sparen:
 | Etherpad | Wählbar, Standard an | Erst nach ausdrücklicher Bestätigung; alle Pads werden aus dem Livebestand gelöscht; Dienst gestoppt und deaktiviert; pad. muss nicht im DNS stehen und wird nicht ausgeliefert |
 | DNS-Filterlisten | Wählbar, Standard an | Keine Sperrlisten geladen; der verschlüsselte DNS-Weiterleiter für VPN-Peers bleibt aktiv, ohne unverschlüsselten Fallback |
 | Tor-Modus | Wählbar, Standard an | Tor-Dienst gestoppt; Peers im Tor-Modus bleiben gesperrt, bis sie auf normal umgestellt werden oder Tor wieder aktiv ist; nie stilles Umschalten auf direkten Verkehr |
+| Lernspiele (1x1-Trainer, Erdkundig; Abschnitt 10.5) | Wählbar, Standard an | Erst nach ausdrücklicher Bestätigung; alle Konten, Spielstände und Einladungscodes werden gelöscht; Dienst gestoppt und deaktiviert; lernen. muss nicht im DNS stehen und wird nicht ausgeliefert; die früheren Adressen unter `/werkzeuge/` leiten nicht mehr weiter |
 
 Regeln: Abwählen ist immer eine bewusste, angezeigte Entscheidung des Betreibers,
 nie eine automatische Einsparung. Adminpanel und Startseite zeigen nur gewählte
@@ -312,6 +316,16 @@ Ausweichweg bestehen bleibt. Während des Auftrags läuft keine Ausfallmeldung
 Die DNS-Filterlisten werden im Adminpanel mit ausdrücklichem Häkchen und frischer
 Bestätigung abgewählt und ohne erneute Bestätigung wieder gewählt; solange sie
 abgewählt sind, bleibt ein Hinweis in der Fehlerübersicht offen.
+Die Lernspiele werden bei der Erstinstallation mit `--ohne-lernspiele` abgewählt,
+danach nur noch im Adminpanel (Reiter „Lernspiele“); auf einer eingerichteten
+Installation lehnt der Installer `--ohne-lernspiele` ab und verweist auf den
+Adminbereich. Die Abwahl verlangt das Häkchen „Ich habe verstanden, dass alle
+Konten gelöscht werden“ und eine frische Bestätigung und läuft als Auftrag
+`lernen-abwahl`: Zuerst enden Host und Weiterleitungen in Caddy, dann stoppt der
+Dienst, dann wird seine Datenbank gelöscht (`LERNEN_ABGEWAEHLT` bleibt als Hinweis
+offen). Die Wiederwahl braucht keine frische Bestätigung und läuft als Auftrag
+`lernen-anwahl`; sie beginnt ohne Konten. Anders als bei Etherpad hält ein fehlender
+DNS-Eintrag für lernen. weder Wiederwahl noch Update auf (Abschnitt 10.5).
 Sicherheitsregeln einer
 Komponente gelten unverändert, solange sie gewählt ist.
 
@@ -339,7 +353,7 @@ einer bestehenden Installation schaltet IPv6 um. Das geht nur im Terminal mit
 Rückfrage; mit `--nicht-interaktiv` (außer zusammen mit `--check`), `--aktualisieren`
 oder `--ohne-netzaenderung` lehnt der Installer ab, ohne etwas zu verändern. Vorher
 nennt er die nötigen DNS-Änderungen: zum Einschalten AAAA-Einträge für alle Namen
-(Hauptdomain, www, cloud, mail, vpn, admin, pad falls gewählt), `v6check.` nur mit
+(Hauptdomain, www, cloud, mail, vpn, admin, pad falls gewählt, lernen falls aktiv), `v6check.` nur mit
 AAAA und den PTR der IPv6 auf mail.HAUPTDOMAIN; zum Ausschalten das Entfernen aller
 AAAA-Einträge. Die Vorprüfung prüft das mit der neuen Wahl, bevor etwas verändert
 wird, und nennt bei einem Fehler `familienwoelkchen install --check --ipv6 ja` als
@@ -437,6 +451,8 @@ Server ohne IPv6 läuft.
 | A51 | Keine Ausfallmeldung für Dienste, die Wartung, Update oder Systemstart planmäßig anhalten, ohne echte Ausfälle danach zu verschweigen | S3, T52 |
 | A52 | Erscheinungsbild im Adminbereich wählbar: Neon-Werkstatt (Standard), Schlicht hell und Schlicht dunkel für alle eigenen Seiten und Nextcloud | S2/S4, T53 |
 | A53 | IPv6 lässt sich nachträglich im Terminal ein- und ausschalten, mit Vorprüfung der DNS-Einträge und Bestätigung der Firewall-/SSH-Änderung | S1, T55 |
+| A54 | Im Tor-Modus gehen die DNS-Anfragen jedes Geräts über einen eigenen Tor-Kreis (eigene Loopback-Absenderadresse); ein Tor-Prozess, gemeinsamer Cache | v1.8, T58 |
+| A55 | Lernspiele 1x1-Trainer und Erdkundig unter lernen. als wählbare Komponente: ohne Konto lokal, mit Konto (Einladungscode) gemeinsame Spielstände und Bestenlisten nur für Angemeldete; Adminreiter mit Codes, Konten und Summenstatistik; in Sicherungen; Kontaktadressen 1x1@ und erdkundig@ | v1.8, T59–T61 |
 
 ## 5. Architektur und Komponentenwahl
 
@@ -482,7 +498,7 @@ nachgebaut.
 
 Mindestens getrennte Sicherheitsdomänen: TLS-Frontend, Adminoberfläche,
 Mailoberfläche, Mailverarbeitung/MTA, Postfachdienst (IMAP und Postfachdaten), VPN-Oberfläche, VPN-Konfigurationsadapter,
-DNS, Tor, Nextcloud/PHP, Nextcloud-Datenbank, Etherpad, Überwachung und Systembroker.
+DNS, Tor, Nextcloud/PHP, Nextcloud-Datenbank, Etherpad, Lernspiele, Überwachung und Systembroker.
 Eigene Accounts können als konkrete Implementation anders benannt werden;
 Identität, Dateirechte und tatsächliche Berechtigungen müssen dokumentiert sein.
 
@@ -513,8 +529,8 @@ nachgewiesener Kompatibilität im erzwungenen Modus einzusetzen.
 
 **AppArmor (ab v1.2).** Die unprivilegierten eigenen Go-Dienste laufen zusätzlich
 zu ihrer systemd-Sandbox unter je einem benannten AppArmor-Profil im erzwingenden
-Modus: DNS-Filter, Maildienst, Monitor, Protokolldienst, VPN-Dienst und die drei
-Verwaltungen (admin, mail, vpn), zusammen acht Profile
+Modus: DNS-Filter, Lernspiele, Maildienst, Monitor, Protokolldienst, VPN-Dienst und die drei
+Verwaltungen (admin, mail, vpn), zusammen neun Profile
 `familienwoelkchen-<dienst>` in `/etc/apparmor.d`. Jedes Profil erlaubt nur das
 eigene Programm (lesen und ausführen; einzig der VPN-Dienst startet zusätzlich `ip`,
 `wg` und `nft`, die unter seinem Profil weiterlaufen), die eigenen
@@ -839,6 +855,7 @@ Abschnitt 5.6 aus. Fehlt ein benötigtes Werkzeug, bricht das Skript mit Hinweis
 | cloud.domain.tld | Nextcloud | Native Konten mit Passwort und verpflichtendem TOTP; hausmeister als Gruppenadmin der Familienkonten, kein Nextcloud-Administrator |
 | pad.domain.tld | Etherpad-Startseite (nur bei gewähltem Etherpad) | Keine |
 | pad.domain.tld/p/padname | Öffentliches Pad | Keine |
+| lernen.domain.tld | Lernspiele 1x1-Trainer und Erdkundig (nur bei gewählten Lernspielen, sobald der DNS-Eintrag stimmt; Abschnitt 10.5) | Ohne Konto spielbar; Konten der Kinder mit Benutzername und Passwort, angelegt mit Einladungscode |
 | mail.domain.tld | Mailverwaltung; MX-, IMAP- und Submission-Hostname; Domain der internen Adressen (Abschnitt 15.1) | Eigenes Passwort und TOTP für das Web; servererzeugte Postfachzugangsdaten für IMAP und Submission |
 | vpn.domain.tld | Geräte, DNS und Anleitungen; WireGuard-Endpunkt | Eigenes Passwort und TOTP für das Web; Geräteschlüssel für den Tunnel |
 | admin.domain.tld | Betrieb und Selbsttests | Eigenes Passwort und TOTP |
@@ -925,7 +942,7 @@ Vorprüfung und Selbsttest. Weicht die Systemuhr vor der Installation mehr als
 
 Eine Domain-Abkürzung lässt eine weitere Domain des Betreibers auf eine Seite
 dieses Servers weiterleiten, etwa `abd.de` auf den 1x1-Trainer unter
-`https://domain.tld/werkzeuge/einmaleins.html` oder eine andere Domain auf ein
+`https://lernen.domain.tld/einmaleins.html` oder eine andere Domain auf ein
 bestimmtes Pad unter `https://pad.domain.tld/p/NAME`. Die Abkürzung leitet nur
 weiter (HTTP 302, ohne HSTS, mit `Referrer-Policy: no-referrer` und
 `X-Robots-Tag: noindex`); sie liefert selbst keine Inhalte und ändert keine
@@ -936,8 +953,11 @@ Anmeldung. Nötig ist sie nicht: Ohne Eintrag gibt es keine Abkürzung.
   DNS-Einträge mit den Adressen des Servers: A für die Domain und optional `www`;
   AAAA nur mit IPv6 und dann genau auf die IPv6-Adresse des Servers; ohne IPv6 darf
   es keinen AAAA-Eintrag geben.
-- Ziele sind nur Startseite, Seite „Sonstiges“, eines der Werkzeuge und bei
-  gewähltem Etherpad ein Pad mit gültigem Namen. Nextcloud, Mail, VPN und die
+- Ziele sind nur Startseite, Seite „Sonstiges“, eines der Werkzeuge, bei aktiven
+  Lernspielen deren Übersicht oder eines der beiden Spiele und bei gewähltem
+  Etherpad ein Pad mit gültigem Namen. Gespeicherte Ziele der früheren Adressen
+  (`werkzeug:einmaleins`, `werkzeug:erdkundig`) werden beim Lesen auf die
+  Lernspiele umgeschrieben. Nextcloud, Mail, VPN und die
   Verwaltung sind als Ziel ausgeschlossen; Namen der Hauptdomain und ihrer
   Unternamen sowie doppelte Namen werden abgelehnt. Höchstens 20 Abkürzungen,
   je mit optionaler `www`-Variante.
@@ -953,8 +973,9 @@ Anmeldung. Nötig ist sie nicht: Ohne Eintrag gibt es keine Abkürzung.
   eigenen Namen über TLS-ALPN-01 auf Port 443.
 - Zeigt eine aktive Abkürzung nicht mehr auf den Server, verliert sie ihre
   Weiterleitung, damit Caddy keine aussichtslosen Zertifikatsanfragen stellt
-  (Ereignis `ABKUERZUNG_DNS`). Fällt das Ziel weg (Etherpad abgewählt), bleibt sie
-  ohne Weiterleitung eingetragen.
+  (Ereignis `ABKUERZUNG_DNS`). Fällt das Ziel weg (Etherpad abgewählt,
+  Lernspiele nicht aktiv), bleibt sie ohne Weiterleitung eingetragen; ändert sich
+  die Erreichbarkeit der Lernspiele, startet der Auftrag „abkuerzungen“ von selbst.
 - Die Liste gehört zur Betriebssicherung (`abkuerzungen.json`, Abschnitt 17); das
   Prüfergebnis nicht. Nach einer Wiederherstellung läuft die Prüfung erneut.
 
@@ -1159,10 +1180,14 @@ Clients. Das Profil enthält deshalb keine.
 | User-Agent/Fingerprint | Nicht für Statistik speichern; keine Fingerprinterzeugung | Nicht persistent speichern; einzige Ausnahme sind die Nextcloud-Gerätenamen |
 | Nextcloud-Gerätenamen | Von Nextcloud aus User-Agent oder Clientkennung gebildeter Name eines Sitzungstokens oder App-Passworts, nur für die Anzeige „Geräte & Sitzungen“; keine Auswertung oder Statistik | Solange das Token besteht; Nextcloud-Logs bleiben nach Abschnitt 8.2 gefiltert |
 | Konten | Passwortprüfwerte, Faktorstatus, geschützte Seeds, Codeprüfwerte, notwendige Sperr-/Replaywerte | Bis Kontoentfernung; Ersetzung atomar |
-| Sitzungen/Limiter | Zufällige Tokens/Prüfwerte und begrenzte Versuchszähler | RAM bis Ablauf; keine Sicherung |
+| Sitzungen/Limiter | Zufällige Tokens/Prüfwerte und begrenzte Versuchszähler; Sitzungen der Lernspiele nur als Prüfwert des Tokens | RAM bis Ablauf (Lernspiele: zwölf Stunden ab der letzten Interaktion); keine Sicherung |
 | Nextcloud | Nutzerdateien, Konten und erforderliche Metadaten | Bis Nutzerlöschung bzw. Dateilöschung; Backupausnahme beachten |
 | Pads | Inhalte, für Etherpad nötige Revisionen und pseudonyme Autoren, Anlage, letzte echte Änderung, Sperrstatus | Zwei Kalendermonate nach letzter Bearbeitung; ohne echte Inhaltsänderung nach der Neuanlage 24 Stunden nach Anlage; sofort bei Admin-Löschung |
 | Padaufrufe | Nur padbezogene Monatszähler, keine Besucheridentität | Laufender und vorheriger Kalendermonat; bei Padlöschung entfernen |
+| Konten der Lernspiele | Frei gewählter Benutzername und seine Grundform, Passwortprüfwert, Erstellungszeit, Zeitpunkt einer Selbstlöschung; keine Adressen, keine Verbindung zum benutzten Einladungscode | Selbst gelöscht: 24 Stunden deaktiviert, dann gelöscht; ohne gespielten Tag in beiden Apps zwölf Monate nach dem letzten gespielten Tag (ohne gespielten Tag nach der Erstellung); sofort bei Löschung durch den Admin oder Abwahl der Lernspiele |
+| Spielstände der Lernspiele | Stand je Aufgabe oder Frage (beantwortet, richtig, falsch, zuletzt richtig), Abzeichen und Kronen, Zahl der Antworten je Konto, App und Kalendertag; keine Zeitpunkte einzelner Antworten | Mit dem Konto; Kalendertage mit weniger als zehn Antworten 13 Monate |
+| Einladungscodes | Stapel mit Bezeichnung, Erstellung, Ablauf, Anzahl, Widerruf; je Code nur ein HMAC-Prüfwert, verbrauchte Codes werden entfernt | Bis zum Ablauf nach acht Wochen oder zum Widerruf (entfernt im nächsten stündlichen Pflegelauf) |
+| Statistik der Lernspiele | Nur aus den Tageszahlen berechnete Summen (Konten, aktive Konten, gelöste Aufgaben, Aufgaben je Konto und Spieltag für 7 Tage, 4 Wochen, 12 Monate); Werte unter 5 verborgen | Nicht gespeichert; bei jedem Aufruf berechnet |
 | Maildomains/Aliase | Domain, Alias, Herkunft, Postfachzuordnung, Sperrstatus, Erstellung, letzte angenommene Mail und Summenzähler | Solange konfiguriert; keine Einzelmailliste |
 | Postfächer | Gespeicherte Mails samt ihren Headern, Ordner und die für IMAP nötigen Indizes; Kontingent, Versandgrenze und Standardabsender | Mails bis zur Löschung durch den Nutzer bzw. bis zur bestätigten Entfernung des Postfachs; Backupausnahme beachten |
 | Testadressen-Blöcke | Blockname, Domain, Adressen, Ablaufdatum, Kontingent, Versandgrenze und Summen; Postfächer und Zugangsdaten wie bei Alias-Postfächern, Passphrasen nur als Prüfwert | Postfächer, Mails und Zugangsdaten bis zum Ablaufdatum (gelöscht spätestens im nächsten stündlichen Bereinigungslauf danach) oder bis zur bestätigten Löschung; die Adressen danach als gesperrte Aliase, bis der Betreiber sie bestätigt entfernt |
@@ -1335,7 +1360,7 @@ Die eigentliche Installation startet ohne erfolgreiche vollständige Vorprüfung
 | Werkzeuge und Zeit | Erforderliche Bootstrap-/SSH-Signatur-/Netzprüfwerkzeuge vorhanden; über NTS synchronisierte Uhr (Abschnitt 6.1), Abbruch bei mehr als 1 Sekunde Abweichung der Systemuhr von der NTS-Zeit; funktionierender lokaler validierender Resolver, gültige CA-Basis und kein unsicherer TLS-Zwangsfallback |
 | Releasevertrauen | Fest enthaltener Herausgeberschlüssel stimmt exakt mit Abschnitt 5.6 überein (Fingerprint `SHA256:DK6nxysu5WxUkUOh95H7zuizbvoKmk6ZGF+idXa1Mmo`), gültige SSHSIG-Freigabe und vollständige unveränderte Installationsartefakte |
 | Administration | Verwendbarer vorhandener administrativer SSH-Public-Key; bestehender Zugriff bleibt erhalten; keine notwendige fremde Installation wird überschrieben |
-| Domain | Hauptdomain und www., cloud., mail., vpn., admin. sowie pad. bei gewähltem Etherpad lösen über A auf die öffentliche IPv4 des Zielservers auf; mit aktiviertem IPv6 zusätzlich über AAAA auf dessen IPv6, ohne IPv6 existiert für diese Namen kein AAAA |
+| Domain | Hauptdomain und www., cloud., mail., vpn., admin. sowie pad. bei gewähltem Etherpad und lernen. bei gewählten Lernspielen lösen über A auf die öffentliche IPv4 des Zielservers auf; mit aktiviertem IPv6 zusätzlich über AAAA auf dessen IPv6, ohne IPv6 existiert für diese Namen kein AAAA. lernen. prüft die Vorprüfung nur bei der Erstinstallation; danach (Update, Wiederholung) hält ein fehlender Eintrag nichts auf (Abschnitt 10.5) |
 | DNS-Sonderfälle | CNAME-Ketten begrenzt korrekt auflösen; falsche, zusätzliche fremde oder veraltete A-/AAAA-Ziele, NXDOMAIN, noch ausstehende Delegation und DNSSEC-Fehler führen zum Abbruch; CAA muss den vorgesehenen Zertifikatsaussteller zulassen |
 | Öffentliche Pfade | Erforderliches Routing/Firewall, freie oder eindeutig eigene Portbelegung einschließlich TCP 465 und 993 sowie externer Nachweis für TCP 443 über die Zertifikatsausstellung; WireGuard-UDP gemäß vorgesehenem Prüfdialog |
 | SMTP ausgehend (Warnung) | Tatsächliche TCP-Verbindung auf Port 25 zu mindestens zwei voneinander unabhängigen dokumentierten geeigneten SMTP-Prüfzielen; Prüfziele sind die Mailserver (MX mit niedrigster Präferenz) von posteo.de, gmx.net und mailbox.org; nachgewiesen ist Port 25, wenn über IPv4 mindestens zwei davon die SMTP-Begrüßung senden; danach nur `QUIT`, keine Mail zur bloßen Portprüfung versenden. Weil der Versand IPv4 bevorzugt (Abschnitt 15.5), wird das Ergebnis über IPv6 nur angezeigt und hält den Mailbetrieb nicht an; Prüfziele ohne Adresse der jeweiligen IP-Familie werden als „nicht prüfbar“ ausgewiesen, nicht als gescheiterte Verbindung. Ein Fehlschlag über IPv4 führt zu deutlicher Warnung statt Abbruch; Mailempfang und -versand bleiben inaktiv |
@@ -1532,9 +1557,14 @@ mit 404. Beide Fassungen tragen `Cache-Control: no-store`, damit die Anzeige bei
 Ein- und Ausschalten des VPN sofort stimmt. Die Anzeige vermittelt den Zustand
 nicht allein über Farbe (Text neben dem Punkt).
 
-**Sonstiges.** Die Unterseite `/sonstiges/` hat dieselbe Gestalt wie die Startseite
-und listet sieben Browser-Werkzeuge des Herausgebers: AudioTeppich, CookieCollector,
-EinhornBall, 1x1-Trainer, Erdkundig, Kfz-Kosten und Zählerstände. Ihre Dateien liegen im Repository
+**Sonstiges.** Die Unterseite `/sonstiges/` hat dieselbe Gestalt wie die Startseite.
+Bei aktiven Lernspielen steht dort zuerst der Link „Lernspiele“ auf
+`https://lernen.domain.tld/` (Abschnitt 10.5); danach folgen fünf Browser-Werkzeuge
+des Herausgebers: AudioTeppich, CookieCollector, EinhornBall, Kfz-Kosten und
+Zählerstände. Der 1x1-Trainer und Erdkundig gehören nicht mehr zu den Werkzeugen und
+folgen den Regeln aus Abschnitt 10.5; ihre früheren Adressen unter `/werkzeuge/`
+(Seiten, Manifeste) leiten bei aktiven Lernspielen mit 301 auf `lernen.` weiter,
+sonst antworten sie 404. Ihre Dateien liegen im Repository
 (`internal/sonstiges/werkzeuge`, ein Test sichert die Prüfsummen) und werden unter
 `/werkzeuge/` ausgeliefert. Für jedes Werkzeug gilt verbindlich:
 
@@ -1557,8 +1587,8 @@ EinhornBall, 1x1-Trainer, Erdkundig, Kfz-Kosten und Zählerstände. Ihre Dateien
   „FamilienWölkchen · NAME“, Kurzname auf dem Startbildschirm nur „NAME“, weil
   Handys längere Namen abschneiden. Alle Symbole zeigen dasselbe Neon-Wölkchen auf
   dunklem Violett mit einem Zeichen je Werkzeug (AudioTeppich Schallwelle,
-  CookieCollector angebissener Keks, EinhornBall Ball, 1x1-Trainer Malzeichen,
-  Erdkundig Globus, Kfz-Kosten Auto, Zählerstände Zählerblitz). Das Favicon ist als
+  CookieCollector angebissener Keks, EinhornBall Ball, Kfz-Kosten Auto,
+  Zählerstände Zählerblitz). Das Favicon ist als
   SVG-Daten-URL in die HTML-Datei eingebettet, mit einfachen Anführungszeichen und
   `%23` statt `#`, damit das Attribut vollständig bleibt (ein Test prüft das); als PNG
   liefert der Server das Symbol für Apple-Geräte (180 Pixel) und die
@@ -1596,9 +1626,7 @@ EinhornBall, 1x1-Trainer, Erdkundig, Kfz-Kosten und Zählerstände. Ihre Dateien
   nichts. Die Liste enthält keine Seiten, die eine Standard-Sperrliste des DNS-Filters
   (Abschnitt 13.1) sperrt.
 
-Mechanik und Aussehen sind sonst unverändert; das Sicherungsformat von Erdkundig
-behält seine Kennung, damit ältere Sicherungen lesbar bleiben. Erdkundig und
-Kfz-Kosten bringen eine eigene CSP mit Prüfsummen ihrer Inline-Blöcke mit; ein Test
+Kfz-Kosten bringt eine eigene CSP mit Prüfsummen seiner Inline-Blöcke mit; ein Test
 prüft, dass sie zum Inhalt passen. Für `/werkzeuge/` gilt eine eigene CSP, weil die Werkzeuge
 Inline-Skripte, `new Function` (AudioTeppich), Blob-Worker und bei AudioTeppich
 fremde Podcast-Inhalte brauchen: `script-src 'self' 'unsafe-inline' 'unsafe-eval'
@@ -1691,8 +1719,8 @@ einer rechtlichen Befreiung; FamilienWölkchen vergibt kein
 Rechtskonformitätsabzeichen. Ob und welche Betreiberpflichten tatsächlich bestehen,
 ist vor öffentlichem Betrieb gesondert zu klären; insbesondere ein öffentlich
 nutzbares Pad kann eine andere Einordnung erfordern als ein ausschließlich
-familiär genutzter Dienst. Einen Datenschutzhinweis fügt FamilienWölkchen nicht
-automatisch ein.
+familiär genutzter Dienst. Außer der Seite `/datenschutz/` der Lernspiele
+(Abschnitt 10.5) fügt FamilienWölkchen keinen Datenschutzhinweis automatisch ein.
 
 ### 10.2 Nextcloud-Funktionsumfang
 
@@ -1931,6 +1959,129 @@ Verschlüsselung ist bewusst nicht Teil des Profils, weil sie Browsernutzung und
 Teilen einschränkt und bei Verlust der Passphrase Daten unwiederbringlich kostet.
 Transportverschlüsselung (Abschnitt 6) und verschlüsselte Backups (Abschnitt 17)
 bleiben unberührt. Dokumentation und README erklären diese Grenze in einfacher Sprache.
+
+### 10.5 Lernspiele
+
+Die Lernspiele 1x1-Trainer und Erdkundig laufen unter `https://lernen.domain.tld/`
+(Übersicht `/`, Spiele `/einmaleins.html` und `/erdkundig.html`, Seite
+`/datenschutz/`, je Spiel ein Web-App-Manifest, ein gemeinsamer Service Worker und
+Symbole unter `/symbole/`). Sie sind eine wählbare Komponente (Abschnitt 3.3.1) mit
+eigenem Dienst `familienwoelkchen-lernen` (Konto `fw-lernen`, eigene SQLite-Datenbank,
+kein Netzwerk, Socketaktivierung, AppArmor-Profil; Abschnitt 5.2). Caddy reicht für
+`lernen.` alles an den Dienst weiter, liefert selbst nur `/stil.css` aus, begrenzt
+Anfragekörper auf 16 KiB und zeigt bei einem Ausfall des Dienstes eine kurze
+503-Seite. Die Spiele sind keine Werkzeuge im Sinn von Abschnitt 10.1: Sie haben
+einen Server, eine eigene Subdomain und eine strenge CSP. Die Startseite verlinkt sie
+nicht eigens; „Sonstiges“ nennt sie bei aktiven Lernspielen zuerst.
+
+**Erreichbar erst mit DNS.** `lernen.` braucht wie die anderen Namen einen A-Eintrag
+(mit IPv6 auch AAAA, ohne IPv6 keinen). Bei der Erstinstallation mit gewählten
+Lernspielen prüft die Vorprüfung den Namen, und der HTTPS-Schritt verlangt sein
+Zertifikat. Bei einem Update, einer Wiederholung der Installation und bei der
+Wiederwahl im Adminbereich hält ein fehlender Eintrag dagegen nichts auf: Der Dienst
+läuft, aber Caddy bedient `lernen.` erst, wenn A und AAAA über den lokalen Resolver
+auf den Server zeigen (Prüfergebnis `/etc/familienwoelkchen/lernen/pruefung.json`).
+Bis dahin bleibt `LERNEN_DNS` als Hinweis offen, der Adminbereich zeigt die nötigen
+Einträge, und der Jobausführer prüft einmal täglich (Auftrag `lernen-pruefen`, auch
+über „Jetzt prüfen“). Stimmt das DNS, schreibt der Auftrag Host und Weiterleitungen
+für Caddy, prüft das Zertifikat, schreibt Startseite und „Sonstiges“ neu und stößt
+die Prüfung der Domain-Abkürzungen an. Einmal aktiv, bleibt `lernen.` aktiv, bis der
+Betreiber die Lernspiele abwählt; ein späterer DNS-Fehler schaltet nichts ab.
+
+**Ohne Konto.** Beide Spiele lassen sich ohne Konto spielen wie bisher: Der Stand
+liegt nur im Browser (IndexedDB), „Daten sichern oder laden“ speichert ihn als Datei
+auf dem Gerät und liest ihn wieder ein, und der Service Worker hält die Seiten für den
+Betrieb ohne Netz vor. Ohne Konto gibt es keine Bestenliste. Lokal geöffnet
+(`file://`) bieten die Seiten nur das Spielen ohne Konto an. Spielstände der früheren
+Adressen unter `/werkzeuge/` werden nicht übernommen.
+
+**Konten.** Ein Konto gilt für beide Spiele; die Spielstände bleiben getrennt. Konten
+funktionieren nur online; ohne Netz spielt man ohne Konto. Ein Konto entsteht nur
+mit einem Einladungscode. Regeln:
+
+- Benutzername frei wählbar aus a–z, Ziffern, ä, ö, ü, ß, Binde- und Unterstrich,
+  3 bis 20 Zeichen, mindestens ein Buchstabe, nicht mit Binde- oder Unterstrich am
+  Anfang oder Ende. Zum Vergleich gilt eine Grundform, in der Groß- und
+  Kleinschreibung, O und 0, I, l und 1, S und 5, B und 8, ä und ae (ebenso ö, ü, ß)
+  sowie Binde- und Unterstrich zusammenfallen; zwei Namen mit derselben Grundform
+  sind derselbe Name. Eine feste Sperrliste beleidigender, diskriminierender und
+  fäkalsprachlicher Wörter (Deutsch und Englisch, Ziffern als Buchstaben gelesen)
+  sperrt eindeutige Wörter auch als Teil eines Namens, mehrdeutige nur als ganzen
+  Namen. Die Seite gibt keinen Hinweis auf echte Namen außer der Bitte, nicht den
+  eigenen zu nehmen.
+- Passwort 6 bis 128 Zeichen ohne weitere Regeln, kein zweiter Faktor. Prüfwert
+  Argon2id mit den Parametern aus Abschnitt 7.2; höchstens eine Passwortberechnung
+  gleichzeitig im ganzen System (gemeinsame Sperre).
+- Anmeldung über das Cookie `__Host-fw-lernen` (`Secure`, `HttpOnly`,
+  `SameSite=Strict`); sie gilt zwölf Stunden ab der letzten Interaktion, höchstens
+  zehn gleichzeitig je Konto. Sitzungen liegen nur im Arbeitsspeicher (als Prüfwert
+  des Tokens); ein Neustart des Dienstes und ein neues Passwort beenden sie.
+- Selbstlöschung unter „Konto“ mit Passwort: Das Konto ist sofort deaktiviert und
+  aus den Bestenlisten verschwunden, sein Name bleibt reserviert. Eine Anmeldung
+  innerhalb von 24 Stunden hebt die Löschung auf; danach löscht die stündliche Pflege
+  das Konto endgültig.
+- Konten ohne gespielten Tag in beiden Spielen seit zwölf Monaten (ohne gespielten
+  Tag: seit der Erstellung) löscht die Pflege.
+
+**Antworten und Bestenlisten.** Die Spiellogik läuft im Browser. Mit Konto meldet
+die Seite jede Antwort einzeln; der Server prüft sie gegen feste Aufgaben- und
+Fragenkennungen und Plausibilitätsgrenzen (höchstens 2 000 angenommene Antworten je
+Konto, Spiel und Kalendertag) und berechnet Stände, Abzeichen, Sterne und Kronen
+selbst. Ein Kalendertag (Europe/Berlin) mit mindestens zehn Antworten in einem Spiel
+ist dort ein Übungstag. Die Bestenliste eines Spiels sehen nur Angemeldete; sie zeigt
+alle nicht deaktivierten Konten mit mindestens einem Übungstag in diesem Spiel,
+alphabetisch, mit gelösten Aufgaben, Übungstagen, Tagen in Folge und beim
+1x1-Trainer Abzeichen und Sterne, bei Erdkundig Krone und Abzeichen; das eigene Konto
+ist hervorgehoben. Es gibt keine Rangfolge über ein Top-N.
+
+**Schutz.** Der Dienst nimmt nur Anfragen für `lernen.HAUPTDOMAIN` an. Jede Seite hat
+eine CSP ohne fremde Quellen, mit SHA-256-Prüfsummen ihrer eingebetteten Skripte und
+Stile, `object-src 'none'`, `frame-ancestors 'none'`, `form-action 'none'` und
+Trusted Types (`require-trusted-types-for 'script'`, einzige Richtlinie
+`fw-lernen`); Übersicht und Datenschutz kommen ohne Skript aus. Änderungen gehen nur
+per POST mit JSON, passendem `Origin` und dem Cookie; Körper höchstens 4 KiB, streng
+geprüft (keine unbekannten, fehlenden oder doppelten Felder). Grenzen gelten
+großzügig je Quelladresse, weil sich eine Schulklasse oft eine Adresse teilt
+(Anmeldeversuche 1 je Sekunde mit Vorrat 60, Anfragen 60 je Sekunde mit Vorrat 300),
+streng je Konto (Fehlversuche 1 je 30 Sekunden mit Vorrat 10, Antworten 2 je Sekunde
+mit Vorrat 30) und dienstweit für Anmeldungen (2 je Sekunde mit Vorrat 40). Der
+Bestand ist begrenzt (2 000 Konten, 5 000 offene Codes). Alle Datenbankanfragen sind
+parametrisiert; Datenbank und Codeschlüssel liegen getrennt und sind für keinen
+anderen Dienst lesbar.
+
+**Einladungscodes.** Der Betreiber erzeugt Codes im Adminbereich in Stapeln: Anzahl
+1 bis 500, Bezeichnung bis 40 Zeichen (nur für ihn, etwa „Klasse 3b“). Ein Code
+besteht aus zwölf Zeichen ohne verwechselbare Zeichen, angezeigt in Dreiergruppen,
+gilt acht Wochen und genau einmal. Der Server speichert je Code nur einen HMAC-
+Prüfwert; der Schlüssel liegt in `/etc/familienwoelkchen/geheim/lernen-codes.key`,
+nicht in der Datenbank und nicht in Sicherungen. Ein eingelöster Code wird gelöscht;
+welches Konto mit welchem Code entstand, ist nirgends vermerkt, und es gibt keine
+Statistik je Stapel. Die Codes erscheinen genau einmal, als Textdatei zum Ausdrucken
+und Zerschneiden: je Code ein Zettel mit Adresse, Code, Ablaufdatum, kurzer
+Anleitung und den Kontaktadressen. Ein Stapel lässt sich als Ganzes widerrufen;
+angelegte Konten bleiben. Abgelaufene und widerrufene Stapel entfernt die stündliche
+Pflege.
+
+**Adminbereich.** Der Reiter „Lernspiele“ zeigt Wahl, Dienstzustand, Erreichbarkeit
+mit Zertifikat, die nötigen DNS-Einträge mit den Adressen des Servers, den Befund der
+letzten Prüfung und „Jetzt prüfen“; dazu die Statistik, die Einladungscodes, die
+Kontenliste und die Abwahl. Die Statistik zeigt nur Summen: Konten (davon selbst
+gelöscht) und je Spiel und für beide zusammen aktive Konten, gelöste Aufgaben und
+Aufgaben je Konto und Spieltag für die letzten 7 Tage, 4 Wochen und 12 Monate;
+jeder Wert unter 5 erscheint als „unter 5“. Die Kontenliste zeigt Benutzername,
+Erstellungsmonat und Zustand; der Betreiber kann ein Konto sofort und endgültig
+löschen (Name wird frei) oder ein neues Passwort setzen. Neue Codes, Löschen, neues
+Passwort und die Abwahl verlangen eine frische Bestätigung (Abschnitt 7.4).
+Der Adminbereich erreicht den Dienst über dessen Verwaltungssocket (nur `fw-admin`),
+Wahl und Prüfung laufen über den Broker und den Jobausführer.
+
+**Kontakt und Datenschutz.** Die Hilfe beider Spiele, die Übersicht, die Seite zum
+Anlegen eines Kontos und jeder Zettel nennen `1x1@HAUPTDOMAIN` und
+`erdkundig@HAUPTDOMAIN` für Einladungscodes und Fragen (Aliase nach Abschnitt 15.1).
+Die Seite `/datenschutz/` erklärt in einfacher Sprache, was mit und ohne Konto
+gespeichert wird, wer was sieht, wie gelöscht wird und welche Rechte bestehen;
+verantwortlich ist der Betreiber mit den Angaben seines Impressums (Abschnitt 10.1),
+auf das die Fußleiste verweist.
 
 ## 11. Etherpad
 
@@ -2587,6 +2738,16 @@ Für jede Maildomain einschließlich der Hauptdomain sind postmaster@ und abuse@
 reserviert. Sie werden immer im Sammelpostfach zugestellt, können nicht gesperrt
 werden, erhalten kein eigenes Postfach und erscheinen nicht als Catchall-Alias.
 
+Die Kontaktadressen der Lernspiele `1x1@HAUPTDOMAIN` und `erdkundig@HAUPTDOMAIN`
+(Abschnitt 10.5) legt der Maildienst einmal an, wenn er nach Installation oder
+Update (ab v1.8) startet; das merkt er sich in seinem Bestand. Danach sind sie
+gewöhnliche Aliase ins Sammelpostfach (Herkunft „manuell“): Der Betreiber kann sie
+sperren, unbenutzt löschen oder ihnen ein eigenes Postfach geben, und ein späterer
+Start legt sie nicht erneut an. Die Domainseite der Mailverwaltung hebt sie deutlich
+hervor („Kontakt der Lernspiele“) und erklärt, dass Spiele und Codezettel sie nennen,
+dass Absender auch Kinder sein können und dass eine Sperre Anfragen stillschweigend
+verwirft.
+
 Catchall ist je Domain abschaltbar, Standard an. Bei aktivem Catchall legt das
 erste akzeptierte Vorkommen eines neuen Alias automatisch einen Eintrag an. Bei
 abgeschaltetem Catchall werden nur angelegte Aliase und die reservierten Adressen
@@ -2985,7 +3146,9 @@ konkreter nächster Schritt. Keine pauschale Sicherheitszertifizierung.
 Prüfungen: NTS-Zeit, lokaler Resolver und DNS, A/AAAA, Reverse-DNS/PTR, Zertifikate, erreichbare benötigte Ports einschließlich Port 25 ausgehend,
 Schlüssel-SSH-Konfiguration, Firewall einschließlich IPv6, Dienste/Autostart,
 Budgetgrenzen, Bereinigungsjobs, Updates/Versionen, Backupstatus, Nextcloud-
-Grundfunktion und Notes, Etherpad-API/Fristfunktion, Mail-DNS, IMAP, Submission
+Grundfunktion und Notes, Etherpad-API/Fristfunktion, Lernspiele (Dienst,
+Datenbank, Autostart, Speichergrenze, Erreichbarkeit von lernen.; ein fehlender
+DNS-Eintrag ist ein Hinweis), Mail-DNS, IMAP, Submission
 und TLS-Voraussetzungen, WireGuard, DNS-Fallback, Tor-Pfad und Schutz gegen
 Eingriffe über die Virtualisierung (QEMU-Gastagent fehlt, cloud-init abgeschaltet,
 Abschnitt 9.4). Wirklicher externer
@@ -3077,8 +3240,8 @@ Adminpanel das dauerhaft an; es gibt keinen Ausweichkanal über fremde Dienste.
 angehalten ist: während einer laufenden Installation oder Wiederholung (Phase nicht
 fertig und Installationszustand in den letzten 30 Minuten geschrieben; eine
 abgebrochene Installation schweigt also nicht auf Dauer), solange ein Auftrag
-läuft, der Dienste anhält (Wartung, Update, Update mit Netzänderung, Etherpad ab-
-oder wieder wählen; Herzschlag innerhalb der letzten zehn Minuten), zehn Minuten nach
+läuft, der Dienste anhält (Wartung, Update, Update mit Netzänderung, Etherpad oder
+Lernspiele ab- oder wieder wählen; Herzschlag innerhalb der letzten zehn Minuten), zehn Minuten nach
 dessen Ende und in den ersten zehn Minuten nach dem Systemstart. Laufende Dienste
 gelten auch dann als behoben. Nach der Ruhezeit wird ein weiterhin gestoppter Dienst
 wie jeder Ausfall vermerkt; die Ruhezeit verschweigt also nur planmäßige
@@ -3118,7 +3281,10 @@ Meldung aus. Jede Abweichung wird einmal als `INTEGRITAET_AENDERUNG` mit dem Ber
 (`ssh`, `konten`, `autostart`, `ports`) gemeldet und dann als neuer Stand übernommen;
 das Ereignis bleibt offen, bis der Betreiber es als behoben markiert. Installation und
 jedes U1-Update schreiben die Ausgangslage am Ende neu (Abschnitt 18.2), damit eigene
-Änderungen nicht gemeldet werden.
+Änderungen nicht gemeldet werden. Aufträge, die eine Komponente ab- oder wählen, ohne
+den Installer aufzurufen (Etherpad abwählen, Lernspiele ab- und wählen), übernehmen
+nur die Autostart-Einträge ihrer eigenen Units in die Ausgangslage; jede andere
+Änderung wird weiter gemeldet.
 
 Unerwartete Neustarts: Der Zeitplan merkt sich die Boot-Kennung des Kernels. Ist sie
 neu, startet er die Prüfung. Hat FamilienWölkchen den vorigen Start nicht selbst nach
@@ -3146,7 +3312,12 @@ Testadressen-Blöcke mit ihrem Ablaufdatum; ist ein Block bei der Wiederherstell
 abgelaufen, werden seine Postfächer sofort gelöscht und seine Adressen gesperrt
 (Abschnitt 15.7). Die Komponente Betrieb umfasst die sicheren Betriebseinstellungen
 und den Impressumtext; nach der Wiederherstellung schreibt der Broker die Seite
-`/impressum/` neu.
+`/impressum/` neu. Die Komponente Lernspiele (nur bei gewählten Lernspielen) umfasst
+deren Datenbank: Konten mit Passwortprüfwerten, Spielstände, Tageszahlen und Stapel
+mit den Prüfwerten der Einladungscodes, konsistent im laufenden Betrieb kopiert. Der
+Schlüssel der Codes gehört nicht dazu und steht als Ausschluss im Manifest; nach einer
+Wiederherstellung auf einem anderen Server gelten offene Codes deshalb nicht mehr,
+Konten schon. Anmeldungen stehen nur im Arbeitsspeicher und gehören nie dazu.
 Eine Sicherung ohne Nextcloud darf nicht als vollständige Sicherung der Nextcloud
 mit Konten und Dateien bezeichnet werden. Ausschlüsse stehen sichtbar im Manifest.
 
@@ -3297,6 +3468,10 @@ Authentifizierung. Datum und Sicherheitsstand der Sicherung dabei sichtbar nenne
 Wiederhergestellte VPN-Geräte bleiben gesperrt, bis der Betreiber sie in der
 VPN-Oberfläche nach frischer Bestätigung freigibt. Hat die Sicherung ein anderes
 Gerätenetz, übernimmt `sudo familienwoelkchen install` es vor der Freigabe.
+Enthält eine Sicherung die Lernspiele, die auf dem Zielserver nicht gewählt sind,
+bricht die Wiederherstellung vor jeder Änderung ab und bittet, sie zuerst im
+Adminbereich zu wählen. Beim Einspielen stoppen Socket und Dienst der Lernspiele, die
+Datenbank wird atomar ersetzt, und beide starten neu; alle Anmeldungen enden.
 
 Backups haben Vorrang vor Live-Löschung, aber eine schon abgelaufene Livefrist
 wird durch Restore nicht zurückgesetzt. Heruntergeladene Archive und Anbieter-
@@ -3629,6 +3804,7 @@ Begrenzung; die Summe individueller Maximalwerte ist kein Nachweis eines passend
 | Tor | ungefähr 96 MiB (S7 gemessen im Labor mit zwei Tor-Geräten: 27 MiB, Zustand 8,2 MiB auf Platte; Grenze `MemoryMax` 128 MiB, in T26 auf der Standardreferenz erneut gemessen) |
 | Mailserver (Postfix, Dovecot, DKIM/Policy, Adapter) | ungefähr 192 MiB |
 | Eigene Verwaltung, Schutzschichten und TLS | ungefähr 192 MiB (S2 gemessen: drei Verwaltungsdienste je etwa 15–17 MiB RSS, Caddy 48 MiB, Broker 13 MiB, zusammen etwa 110 MiB im Leerlauf; während einer Passwortprüfung, systemweit höchstens eine gleichzeitig, kurzzeitig etwa 175 MiB; S3 gemessen (cgroup-Speicher): zusätzlich Überwachung etwa 12 MiB und Protokollauswertung etwa 14 MiB, Broker 16 MiB, zusammen etwa 140 MiB im Leerlauf; der Jobausführer läuft nur bei Bedarf) |
+| Lernspiele (10.5) | ungefähr 32 MiB im Leerlauf, kurzzeitig etwa 64 MiB mehr während einer Passwortprüfung (Argon2id, höchstens eine gleichzeitig im System); Grenzen `GOMEMLIMIT` 112 MiB, `MemoryHigh` 144 MiB, `MemoryMax` 192 MiB; gemessen in [docs/v1.8/labor](docs/v1.8/labor) |
 | Podcast-Abruf der Werkzeuge (10.1) | im Leerlauf 0 MiB (Prozesse nur bei Bedarf, `pm = ondemand`); höchstens drei PHP-Prozesse mit je 32 MiB PHP-Speicher, Grenze `MemoryMax` 128 MiB |
 
 Nicht alle genannten Zielwerte sind beliebig gleichzeitig ausschöpfbar. Gesamt-
@@ -3759,6 +3935,7 @@ Migrationen und begrenzte Indizes. Dateipfade sind keine frei wählbaren Primär
 | Betrieb | setting, job(id, kind, component, state, progress, safe_error_code, timestamps), event(code, component, severity, first_seen, last_seen, count, resolved), metric_minute, reputation_result, vuln_result(component, ecosystem, version, state, ids, severity, checked_at), backup_manifest, last_full_backup_at, release_state(installed_version, installed_manifest_sha256, highest_authenticated_version, highest_manifest_sha256), release_candidate(version, manifest_sha256, first_authenticated_at, scheduled_at), notification(event_code, last_sent_at, recipient_state), rootgeschützter Release-Public-Key und Fingerprint |
 | Mail | domain(id, name, is_primary, accepting, catchall_enabled, verified, created_at, status), alias(id, domain_id, localpart, origin, blocked, mailbox_id, created_at, last_incoming, received_count, sent_count), mailbox(id, kind, alias_id, password_verifier, credential_version, quota_bytes, daily_send_limit, default_sender_alias_id, created_at), sender_map(message_id_verifier, alias_id, expires_at), send_counter(mailbox_id, berlin_day, count), smtp_check(direction, state, checked_at), spam_counter(kind, day, count), kurze Zustelljobs; Mailinhalte im Postfachspeicher von Dovecot |
 | VPN | peer(id, name, public_key, tunnel_addresses, mode, created_at, expires_at, revoked_at, last_handshake), traffic_hour(peer_id, hour_utc, rx_bytes, tx_bytes, quality), dns_bucket, filter_source, resolver |
+| Lernspiele | konto(id, name, grundform, pruefwert, erstellt, deaktiviert, version), tag(konto, app, tag, anzahl), ee_aufgabe(konto, aufgabe, beantwortet, richtig, falsch, zuletzt_richtig, fehlerwert), ee_stand(konto, gesamt, abzeichen, sterne), erd_frage(konto, frage, zuletzt_richtig, beantwortet, richtig), erd_stand(konto, gesamt, krone_sw, krone_silber, krone_gold), erd_abzeichen(konto, variante, tag), stapel(id, bezeichnung, erstellt, gueltig_bis, anzahl, widerrufen), code(pruefwert, stapel), schema_version |
 | Etherpadintegration | pad_meta(pad_id, created_at, last_edit_at, expires_at, locked_at), pad_month_count(pad_id, berlin_month, count); eigentliche Inhalte/Revisionen im unterstützten Etherpad-Backend |
 
 Keine persistenten Tabellen für Sessions, Rate-Limits mit öffentlichen IPs,
@@ -4050,7 +4227,7 @@ beauftragt:
 | T36 | Lückenabgleich mit osv.dev überträgt nur Ökosystem, Name und Version; Treffer, Nichttreffer, Zeitüberschreitung und Fehlerantwort getrennt; Fehler nie als Entwarnung; Fund erzeugt Handlungsbedarf und Benachrichtigung; abgeschalteter Abgleich zeigt „nicht geprüft“ |
 | T37 | Testadressen-Block mit 1 und 50 Adressen: Adressen aus den Namenslisten in allen Schreibweisen, keine Kollision mit bestehenden, gesperrten oder reservierten Adressen (auch bei mehreren hundert erzeugten Adressen), Passphrasen aus fünf Wörtern der eingebauten Wortliste; Kontingentsumme gegen den Plattenplan geprüft; Liste genau einmal angezeigt, druckbar mit Ablaufdatum unter jeder Adresse; Anmeldung und Versand per IMAP/Submission bis zum Ablaufdatum, ab 00:00 Uhr des Folgetags gesperrt, danach Postfächer samt Mails gelöscht und Adressen als gesperrte Aliase (Mails nicht im Catchall, keine Sperr-Bounces); Sommerzeitwechsel am Ablaufdatum; Blockanzeige mit Summen statt Einzeladressen; Neuerzeugung, Sofortlöschung und Entfernen der gesperrten Aliase nur mit frischer Bestätigung; Sicherung und Wiederherstellung mit Ablaufdatum |
 | T38 | Thunderbird (aktuelles ESR) richtet ein Postfach der Hauptdomain und einer weiteren Domain mit eingetragenem autoconfig-Namen allein aus Adresse und Passwort ein (IMAP 993 und SMTP 465 mit SSL/TLS); ohne autoconfig-Eintrag führt die manuelle Anleitung aus README und Mailoberfläche zum Ziel; Autoconfig-Antwort für alle Adressen gleich, `emailaddress` nicht protokolliert; Zertifikat für autoconfig.DOMAIN erst nach bestandener DNS-Prüfung |
-| T39 | Startseite mit „Sonstiges“, Anzeige „Eigenes VPN“ oben neben dem Namen und Fußleiste aus „Impressum“, Versionsnummer und „Quelltext/GitHub“ (T50); die sieben Werkzeuge byte-genau wie im Repository, ohne frühere Domains und Kontakt; eigene CSP nur unter `/werkzeuge/`, Startseite unverändert streng; andere PHP-Dateien 404; Podcast-Abruf von außen 403 mit Hinweis und ohne Quelltext, aus dem VPN (auch von Anbieter-Geräten) erfolgreich, Ziele im eigenen Netz abgewiesen; Pool läuft als `fw-podcast` |
+| T39 | Startseite mit „Sonstiges“, Anzeige „Eigenes VPN“ oben neben dem Namen und Fußleiste aus „Impressum“, Versionsnummer und „Quelltext/GitHub“ (T50); die fünf Werkzeuge byte-genau wie im Repository, ohne frühere Domains und Kontakt; eigene CSP nur unter `/werkzeuge/`, Startseite unverändert streng; andere PHP-Dateien 404; Podcast-Abruf von außen 403 mit Hinweis und ohne Quelltext, aus dem VPN (auch von Anbieter-Geräten) erfolgreich, Ziele im eigenen Netz abgewiesen; Pool läuft als `fw-podcast` |
 | T40 | Postfach über 50 Prozent erhält eine Warnmail mit Belegung, Mailzahl, Obergrenze und Erklärung, im selben Monat keine zweite, auch nicht nach Neustart des Maildienstes; ab 90 Prozent täglich; volles Postfach erhält die Warnung am Kontingent vorbei; Sammelpostfach nie; nicht vor 08:00 Uhr |
 | T41 | Installation entfernt einen vorhandenen QEMU-Gastagenten, maskiert ihn und schaltet cloud-init ab; Selbsttest meldet das als in Ordnung; Integritätsprüfung nach frischer Installation und nach Update ohne Befund; simulierter Einbruch (fremde SUID-Datei, zweites UID-0-Konto, fremder SSH-Schlüssel) ergibt die festen Befunde und `INTEGRITAET_AENDERUNG/ssh`; nach Bereinigung lösen sich die festen Befunde von selbst; Neustart ohne Update erzeugt `SYSTEM_NEUSTART_UNERWARTET`, Neustart nach Updates nicht |
 | T42 | Frische Installation und Update laden acht AppArmor-Profile erzwingend; DNS-Filter, Maildienst, Monitor, Protokolldienst, VPN-Dienst und die drei Verwaltungen laufen darunter, der Broker nicht; Profile sind mit `apparmor_parser` übersetzbar, erlauben kein fremdes Programm und keine Schreibzugriffe unter `/usr`; über Installation, Anmeldung, VPN-Gerät, Podcast-Abruf, Warnweg, Integritätsprüfung und Neustart verweigert AppArmor nichts; Selbsttest meldet die Profile als in Ordnung |
@@ -4069,6 +4246,10 @@ beauftragt:
 | T55 | `install --ipv6 ja` auf einer Installation ohne IPv6: mit `--nicht-interaktiv`, `--aktualisieren` oder `--ohne-netzaenderung` abgelehnt, „nein“ auf die Rückfrage ändert nichts; ohne AAAA-Einträge scheitert die Vorprüfung mit Wiederholungsbefehl `install --check --ipv6 ja`; mit Einträgen: Hinweis, Rückfrage, Bestätigung aus zweiter SSH-Verbindung, danach SSH (`AddressFamily any`), Postfix (`inet_protocols all`), Nextcloud und Verwaltung über IPv6 erreichbar, Installationszustand mit IPv6-Adresse; `install --ipv6 nein` nach Entfernen der AAAA-Einträge stellt reines IPv4 wieder her; keine Ausfallmeldung währenddessen |
 | T56 | Domain-Abkürzung: Hauptdomain, ihre Unternamen, doppelte Namen, IP-Adressen, Ziele außerhalb der Liste und ungültige Padnamen abgelehnt (Verwaltung und Broker); Hinzufügen und Entfernen nur mit frischer Bestätigung, „Jetzt prüfen“ ohne; DNS passend: Weiterleitung 302 auf das Ziel mit gültigem Zertifikat über TLS-ALPN-01, auch für `www`; AAAA ohne IPv6 am Server oder fehlender A-Eintrag: keine Weiterleitung, Befund mit Abhilfe; nachträglich gesetzter Eintrag wird mit „Jetzt prüfen“ aktiv; verlorener Eintrag schaltet ab und meldet `ABKUERZUNG_DNS`; ungültige Caddy-Datei: vorheriger Inhalt gilt weiter, `ABKUERZUNG_FEHLER`; Etherpad abgewählt: Pad-Ziel ohne Weiterleitung; entfernte Abkürzung leitet nicht mehr weiter; Liste in der Betriebssicherung, manipulierte Liste bei der Wiederherstellung abgelehnt |
 | T57 | Nextcloud-Update 35.0.3 → 35.0.4 im Wartungslauf: neuer Code und Apps für Nextcloud lesbar, unabhängig von der umask 0077 des Jobausführers (Unit-Test und Labor); vom alten Stand unlesbar hinterlassener Code wird bei Installation und U1-Update repariert; Ergebnis mit Versionen und gescheitertem Schritt auf der Seite „Updates“ und in `familienwoelkchen update`; eigene Ereignisse `NC_UPDATE_*`, die ein Debian-Lauf nicht aufhebt; eine zurückgenommene Kombination aus Server- und Notizen-Version versucht nur eine neuere Version oder die Sofortinstallation erneut; scheitert der Checkpoint, läuft der Cron von Nextcloud weiter |
+| T58 | Tor-Modus mit zwei Geräten: Der DNS-Filter fragt für jedes Gerät von einer eigenen Loopback-Absenderadresse `127.53.x.y` bei Tors DNSPort an (Mitschnitt auf `lo`), ein Gerät nie über die Adresse des anderen; Antworten kommen beim richtigen Gerät an; der gemeinsame Cache bleibt; ohne Tor SERVFAIL, nie direkter DNS |
+| T59 | Lernspiele: Erstinstallation mit DNS für lernen. besteht Vorprüfung und Zertifikat; Update v1.7 → v1.8 ohne DNS-Eintrag läuft durch, `LERNEN_DNS` offen, lernen. nicht ausgeliefert, alte Adressen unter `/werkzeuge/` 404; nach dem Eintrag und „Jetzt prüfen“ aktiv mit gültigem Zertifikat, 301 der alten Adressen, Link in „Sonstiges“, Abkürzungsziel `lernen:einmaleins` funktioniert; Abwahl nur mit Häkchen und frischer Bestätigung, löscht Konten und Datenbank, Wiederwahl ohne Konten; keine Integritäts- oder Ausfallmeldung durch An- und Abwahl |
+| T60 | Lernspiele-Konten: Konto nur mit gültigem, unverbrauchtem, nicht widerrufenem Code; jeder Code genau einmal; Namen mit gleicher Grundform (`Ole8`/`0LE8`) und gesperrte Wörter abgelehnt; Passwort unter 6 Zeichen abgelehnt; Bestenliste nur angemeldet und erst nach zehn Antworten an einem Tag; Selbstlöschung entfernt sofort aus der Bestenliste, Anmeldung binnen 24 Stunden stellt wieder her; Admin löscht sofort und setzt Passwort (beendet Sitzungen); Statistik zeigt Werte unter 5 nicht; Abreißliste nur einmal, mit Adresse, Code, Ablauf und Kontakt |
+| T61 | Lernspiele-Schutz: CSP der Spiele ohne `unsafe-inline` mit Trusted Types und ohne Konsolenfehler; fremder Host, fremder `Origin`, falscher Content-Type, Körper über 4 KiB, unbekannte oder doppelte JSON-Felder, unbekannte Aufgaben abgewiesen; Grenzen je Konto und Quelladresse greifen; Dienst ohne Netz und unter seinem AppArmor-Profil; Datenbank und Codeschlüssel für Caddy und Verwaltung unlesbar; Sicherung enthält die Datenbank, nicht den Schlüssel; Wiederherstellung auf Server ohne gewählte Lernspiele bricht vor jeder Änderung ab; keine IP-Adressen in der Datenbank (T06) |
 
 Datenschutztests können nur die untersuchten Pfade und Versionen nachweisen;
 zusätzlich sind Konfiguration und Datenmodell zu prüfen. Ein einfaches Suchen nach

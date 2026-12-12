@@ -1,6 +1,6 @@
 # FamilienWölkchen ☁️
 
-Stand: 12. Dezember 2026, Version v1.7. Lizenz: eigener Code [MIT](LICENSE); das
+Stand: 12. Dezember 2026, Version v1.8. Lizenz: eigener Code [MIT](LICENSE); das
 ausgelieferte Programm steht als Ganzes unter GPL-3.0, weil es den Listenparser AdGuard
 urlfilter (GPL-3.0) enthält (Einzelheiten in [DEPENDENCIES.md](DEPENDENCIES.md)).
 Was sich von Version zu Version geändert hat, steht in [CHANGELOG.md](CHANGELOG.md).
@@ -68,9 +68,16 @@ FamilienWölkchen bietet:
   erst nach einer kurzen Wartezeit von standardmäßig drei Tagen. Eine tägliche
   Integritätsprüfung sucht nach Anzeichen eines Einbruchs und meldet sie. Die
   eigenen Dienste laufen abgeschottet, zusätzlich mit AppArmor-Profilen.
+- **Lernspiele** unter `lernen.DEINE-DOMAIN`: der 1x1-Trainer und Erdkundig
+  (Bundesländer, Hauptstädte und Länder). Ohne Konto bleibt der Spielstand auf dem
+  Gerät. Mit einem Konto, das Kinder nur mit einem Einladungscode von dir anlegen
+  können, speichert der Server den Stand, man spielt auf jedem Gerät weiter und sieht
+  die Bestenliste der anderen. Codes erzeugst du im Adminbereich als Zettel zum
+  Ausdrucken und Zerschneiden.
 - **Kleine Spiele und Werkzeuge** unter „Sonstiges“ auf der Startseite: AudioTeppich,
-  EinhornBall, 1x1-Trainer, Erdkundig und Zählerstände. Sie laufen ganz im Browser,
-  lassen sich als App auf den Startbildschirm legen und funktionieren auch ohne Netz.
+  CookieCollector, EinhornBall, Kfz-Kosten und Zählerstände. Sie laufen ganz im
+  Browser, lassen sich als App auf den Startbildschirm legen und funktionieren auch
+  ohne Netz.
 
 FamilienWölkchen speichert so wenig wie möglich über seine Nutzer, zum Beispiel
 keine Listen, wer wann von wo zugegriffen hat. Es ist für den Eigengebrauch einer
@@ -112,7 +119,7 @@ Werbung, Tauschbörsen oder Spam ist ebenfalls nicht möglich.
 > meist nicht auf x86 umstellen, sondern muss neu angelegt werden. Ob dein Server
 > passt, zeigt `uname -m`: Es muss `x86_64` erscheinen.
 
-Diese Anleitung gilt für v1.7. Du brauchst:
+Diese Anleitung gilt für v1.8. Du brauchst:
 
 - einen frisch installierten Server mit Debian 13 für x86-Prozessoren (amd64, kein
   ARM), der nur für
@@ -145,11 +152,11 @@ mkdir -p /root/familienwoelkchen && cd /root/familienwoelkchen
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.7/familienwoelkchen-install.sh
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.8/familienwoelkchen-install.sh
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.7/familienwoelkchen-install.sh.sig
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.8/familienwoelkchen-install.sh.sig
 ```
 
 Der öffentliche Schlüssel des Herausgebers lautet:
@@ -202,8 +209,9 @@ sh familienwoelkchen-install.sh --domain DEINE-DOMAIN
 
 Der Installer fragt nach IPv6, der Größe des Nextcloud-Speichers (mit Empfehlung)
 und zeigt den Fingerprint noch einmal zur Bestätigung. Abwählen lassen sich
-Etherpad (`--ohne-etherpad`), der Tor-Modus (`--ohne-tor`) und die DNS-Filterlisten
-(`--ohne-dnsfilter`); `--help` nennt alle Optionen. Am Ende zeigt er die
+Etherpad (`--ohne-etherpad`), die Lernspiele (`--ohne-lernspiele`), der Tor-Modus
+(`--ohne-tor`) und die DNS-Filterlisten (`--ohne-dnsfilter`); `--help` nennt alle
+Optionen. Später wählst du das alles im Adminbereich. Am Ende zeigt er die
 Startpasswörter für admin, mail und vpn **einmalig**; schreibe sie sofort in deinen
 Passwortmanager.
 
@@ -262,7 +270,8 @@ warten.
 | `vpn` | A | `IPV4` | immer |
 | `admin` | A | `IPV4` | immer |
 | `pad` | A | `IPV4` | nur mit Etherpad |
-| `@`, `www`, `cloud`, `mail`, `vpn`, `admin` (und `pad`) | AAAA | `IPV6` | nur mit IPv6, je Name ein Eintrag |
+| `lernen` | A | `IPV4` | nur mit den Lernspielen |
+| `@`, `www`, `cloud`, `mail`, `vpn`, `admin` (und `pad`, `lernen`) | AAAA | `IPV6` | nur mit IPv6, je Name ein Eintrag |
 | `v6check` | AAAA | `IPV6` | nur mit IPv6; hier **kein** A-Eintrag |
 | `@` | MX | `mail.HAUPTDOMAIN` mit Priorität `10` | für Mail |
 | `@` | TXT | `v=spf1 a:mail.HAUPTDOMAIN -all` | für Mail |
@@ -366,14 +375,13 @@ Oben neben dem Namen zeigt ein Punkt, ob das Gerät gerade über das eigene VPN 
 grün mit „Eigenes VPN aktiv“, sonst rot mit „Ohne eigenes VPN“; ein Klick darauf
 erklärt es. Geräte im Tor-Modus sehen Rot, weil ihre Verbindungen über das Tor-Netz
 kommen und der Server sie nicht von fremden unterscheiden kann. Unten stehen drei
-Knöpfe nebeneinander: **Impressum**, die installierte Version (etwa „v1.7“) und
-**Quelltext/GitHub**. „Sonstiges“ führt zu kleinen Spielen und
-Werkzeugen, die ganz im Browser laufen: AudioTeppich (ein endloser Klangteppich aus
-Podcast-Gemurmel), CookieCollector (öffnet per Klick zufällige bekannte Seiten, damit
-ein Browser ohne Cookies nicht auffällt), EinhornBall (Partyspiel für bis zu zehn
-Spieler), 1x1-Trainer, Erdkundig (Bundesländer, Hauptstädte und Länder), Kfz-Kosten
-(Kosten pro Kilometer und Monat samt Wertverlust) und Zählerstände (Strom, Wasser und
-Gas). Was man dort eingibt, bleibt auf dem eigenen Gerät. Kfz-Kosten und Zählerstände
+Knöpfe nebeneinander: **Impressum**, die installierte Version (etwa „v1.8“) und
+**Quelltext/GitHub**. „Sonstiges“ führt zuerst zu den Lernspielen (siehe unten) und
+dann zu kleinen Spielen und Werkzeugen, die ganz im Browser laufen: AudioTeppich (ein
+endloser Klangteppich aus Podcast-Gemurmel), CookieCollector (öffnet per Klick
+zufällige bekannte Seiten, damit ein Browser ohne Cookies nicht auffällt), EinhornBall
+(Partyspiel für bis zu zehn Spieler), Kfz-Kosten (Kosten pro Kilometer und Monat samt
+Wertverlust) und Zählerstände (Strom, Wasser und Gas). Was man dort eingibt, bleibt auf dem eigenen Gerät. Kfz-Kosten und Zählerstände
 fragen zuerst nach deiner JSON-Datei oder beginnen eine neue; gespeichert wird nur in
 diese Datei, nicht im Browser. Jedes Werkzeug lässt sich
 im Browser als App installieren („Zum Startbildschirm hinzufügen“) und erscheint dann
@@ -383,8 +391,8 @@ lokal öffnen kann. Der Link „← FamilienWölkchen“ oben führt zurück.
 Kfz-Kosten erklärt sich über den Knopf „Hilfe“.
 
 **Domain-Abkürzung.** Besitzt du weitere Domains, kann jede davon direkt zu einem
-Werkzeug, zur Startseite oder zu einem bestimmten Pad führen, etwa eine kurze Domain
-zum 1x1-Trainer. Das ist eine Spielerei und ganz freiwillig. Eingerichtet wird es im
+Werkzeug, zu den Lernspielen, zur Startseite oder zu einem bestimmten Pad führen,
+etwa eine kurze Domain zum 1x1-Trainer. Das ist eine Spielerei und ganz freiwillig. Eingerichtet wird es im
 Adminbereich unter „Domain-Abkürzung“; welche DNS-Einträge du dafür beim
 Domainanbieter brauchst, zeigt dir die Seite dort in einer Tabelle.
 
@@ -406,6 +414,46 @@ eigenen Netz.
 <img src="docs/bilder/startseite-ohne-vpn.png" width="49%" alt="Startseite ohne eigenes VPN: rote Anzeige „Ohne eigenes VPN“">
 <img src="docs/bilder/sonstiges.png" width="49%" alt="Seite Sonstiges mit den Spielen und Werkzeugen">
 </p>
+
+### Lernspiele (1x1-Trainer und Erdkundig)
+
+Die beiden Lernspiele laufen unter `https://lernen.DEINE-DOMAIN/`. Dafür brauchst du
+den DNS-Eintrag `lernen` (siehe „DNS-Einträge zum Abschreiben“). Fehlt er nach dem
+Update auf v1.8 noch, läuft alles andere normal weiter; der Adminbereich zeigt dann
+unter **Lernspiele** die nötigen Einträge, und sobald sie stimmen, schalten sich die
+Spiele ein (der Server prüft täglich, oder du klickst „Jetzt prüfen“). Die früheren
+Adressen unter `/werkzeuge/` leiten dann dorthin weiter. Spielstände von früher
+übernehmen die neuen Seiten nicht; alle fangen neu an.
+
+- **Ohne Konto** spielt man wie bisher: Der Stand bleibt im Browser, „Daten sichern
+  oder laden“ speichert ihn als Datei. Eine Bestenliste gibt es ohne Konto nicht.
+- **Mit Konto** speichert der Server den Spielstand; ein Konto gilt für beide Spiele.
+  Angemeldete sehen in jedem Spiel die Bestenliste aller, die dort schon an einem Tag
+  mindestens zehn Aufgaben gelöst haben. Kinder wählen ihren Benutzernamen selbst
+  (bitte nicht den echten Namen) und ein Passwort mit mindestens sechs Zeichen. Eine
+  Anmeldung gilt zwölf Stunden ab der letzten Aktion. Konten funktionieren nur
+  online.
+- **Einladungscodes** erzeugst du im Adminbereich unter **Lernspiele**: Bezeichnung
+  (etwa „Klasse 3b“) und Anzahl (bis 500) angeben, du bekommst eine Textdatei mit
+  einem Zettel je Code zum Ausdrucken und Zerschneiden. Jeder Code gilt acht Wochen
+  und genau einmal; einen ganzen Stapel kannst du widerrufen. Die Codes siehst du nur
+  dieses eine Mal.
+- **Konten verwalten:** Die Liste zeigt Benutzername, Monat der Erstellung und
+  Zustand. Du kannst ein Konto sofort löschen oder ein neues Passwort setzen, etwa
+  wenn ein Kind seines vergessen hat. Kinder können ihr Konto selbst löschen; eine
+  Anmeldung innerhalb von 24 Stunden macht das rückgängig. Konten, mit denen ein
+  Jahr lang nicht gespielt wurde, löscht der Server von selbst.
+- **Statistik:** nur Summen über alle Konten (aktive Konten, gelöste Aufgaben,
+  Aufgaben je Konto und Tag für 7 Tage, 4 Wochen und 12 Monate); Werte unter 5
+  bleiben verborgen.
+- **Kontakt:** Die Spiele nennen `1x1@DEINE-DOMAIN` und `erdkundig@DEINE-DOMAIN`, um
+  nach Einladungscodes zu fragen. Beide Adressen landen in deinem Sammelpostfach; in
+  der Mailverwaltung sind sie deutlich markiert, und du kannst sie dort sperren.
+- **Datenschutz:** Die Seite `lernen.DEINE-DOMAIN/datenschutz/` erklärt Eltern und
+  Kindern in einfacher Sprache, was gespeichert wird. Als Verantwortlicher gilt, wer
+  im Impressum steht; passe dein Impressum deshalb an.
+- Die Lernspiele sind in den Sicherungen enthalten. Abwählen kannst du sie im
+  Adminbereich; dabei werden alle Konten und Spielstände gelöscht.
 
 ### Die drei Verwaltungsbereiche
 
@@ -751,7 +799,10 @@ Prüfzustand, bis du sie in der Mailverwaltung freigibst.
 Nach einer Wiederherstellung bleiben die VPN-Geräte aus der Sicherung gesperrt, bis
 du sie in der VPN-Verwaltung freigibst; prüfe vorher die Geräteliste. Nennt die
 Wiederherstellung ein anderes Gerätenetz, führe zuerst `sudo familienwoelkchen
-install` aus, damit die Geräte ihre Adressen behalten.
+install` aus, damit die Geräte ihre Adressen behalten. Enthält die Sicherung die
+Lernspiele, müssen sie auf dem Server gewählt sein; sonst bricht die Wiederherstellung
+ab, bevor sie etwas ändert. Offene Einladungscodes gelten nur auf dem Server, der sie
+erzeugt hat; Konten und Spielstände kommen überall mit.
 
 **VPN-Geräte.** In der VPN-Verwaltung (`vpn.DEINE-DOMAIN`) richtest du jedes Gerät
 einzeln ein: Name, auf Wunsch ein Ablaufdatum, dann zeigt die Seite einmalig einen
@@ -765,7 +816,9 @@ und die Statistik findest du in der VPN-Verwaltung unter „DNS-Filter“.
 
 **Tor-Modus.** Auf der Seite eines Geräts in der VPN-Verwaltung stellst du es auf den
 Tor-Modus um. Seine Webseiten und anderen TCP-Verbindungen gehen dann über das
-Tor-Netz, Namen werden über Tor aufgelöst; UDP (auch QUIC und viele Videoanrufe),
+Tor-Netz, Namen werden über Tor aufgelöst, für jedes Gerät über einen eigenen
+Tor-Weg, damit ein Exit-Betreiber die Anfragen verschiedener Geräte nicht verbinden
+kann; UDP (auch QUIC und viele Videoanrufe),
 Ping und IPv6 ins Internet sind für dieses Gerät gesperrt. Läuft Tor nicht, erreicht
 das Gerät nichts, statt still direkt ins Internet zu gehen. Der Tor-Modus ist
 langsamer, manche Seiten sperren Tor, und er ersetzt nicht den Tor Browser. Im

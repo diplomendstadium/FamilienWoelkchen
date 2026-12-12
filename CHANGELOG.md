@@ -4,6 +4,49 @@ Alle Versionen von FamilienWölkchen. Format: neueste Version oben. Jede Version
 einen Abschnitt **Hinweise für Betreiber**. Ausführlich mit allen Prüfnachweisen stehen
 die Versionen in [release-notes/](release-notes/).
 
+## v1.8 – 12. Dezember 2026
+
+**Neu:**
+
+- **Lernspiele unter `lernen.DOMAIN`:** 1x1-Trainer und Erdkundig ziehen aus
+  „Sonstiges“ auf eine eigene Subdomain mit eigenem Dienst und strenger CSP. Ohne Konto
+  wie bisher lokal im Browser; mit Konto speichert der Server den Spielstand, ein Konto
+  gilt für beide Spiele, Angemeldete sehen die Bestenliste (ab einem Übungstag mit
+  zehn Antworten). Konten nur mit Einladungscode.
+- **Adminreiter „Lernspiele“:** Erreichbarkeit mit DNS-Tabelle und „Jetzt prüfen“,
+  Einladungscodes in Stapeln bis 500 mit Bezeichnung (Abreißliste zum Ausdrucken, acht
+  Wochen gültig, einmal verwendbar, Stapel widerrufbar), Kontenliste mit Sofortlöschen
+  und neuem Passwort, Statistik nur in Summen ab fünf Konten, Ab- und Anwahl.
+- **Kontaktadressen** `1x1@` und `erdkundig@` der Hauptdomain, beim Update angelegt,
+  in der Mailverwaltung deutlich markiert und sperrbar.
+- **Datenschutzseite** der Lernspiele; Selbstlöschung mit 24 Stunden Bedenkzeit,
+  Löschung nach zwölf Monaten ohne Spiel.
+- Installer-Option `--ohne-lernspiele`; Lernspiele in kleiner Sicherung und
+  Vollbackup, im Selbsttest und in der Integritätsprüfung.
+
+**Geändert:**
+
+- **Tor-Modus:** Die DNS-Anfragen jedes Geräts laufen über einen eigenen Tor-Weg
+  (eigene Loopback-Absenderadresse je Gerät); ein Exit-Betreiber kann die Anfragen
+  verschiedener Geräte nicht mehr verbinden.
+- Die alten Adressen unter `/werkzeuge/` leiten auf `lernen.` weiter; Abkürzungen auf
+  den 1x1-Trainer oder Erdkundig zeigen auf die neuen Seiten.
+- **Abhängigkeiten:** `modernc.org/libc` 1.83.2, `x/text` direkt genutzt; alles
+  Übrige war aktuell.
+
+**Behoben:**
+
+- Etherpad abwählen meldete danach eine Änderung der Autostart-Einträge als möglichen
+  Einbruch.
+
+### Hinweise für Betreiber
+
+- Trage den DNS-Eintrag `lernen` (A, mit IPv6 auch AAAA) ein. Bis dahin läuft alles
+  andere normal; der Adminbereich zeigt unter „Lernspiele“, was fehlt.
+- Spielstände aus den alten Seiten werden nicht übernommen; alle fangen neu an.
+- Passe dein Impressum an: Die Datenschutzseite der Lernspiele nennt dich als
+  Verantwortlichen.
+
 ## v1.7 – 12. Dezember 2026
 
 **Behoben:**

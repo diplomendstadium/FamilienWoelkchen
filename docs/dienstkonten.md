@@ -1,4 +1,4 @@
-# Dienstkonten, Dateirechte und Berechtigungen (Stand S6)
+# Dienstkonten, Dateirechte und Berechtigungen
 
 SPEC.md 5.2 verlangt dokumentierte Identitäten, Dateirechte und tatsächliche
 Berechtigungen je Sicherheitsdomäne. Diese Datei beschreibt den aktuellen Stand und
@@ -27,6 +27,7 @@ wird mit jeder Stufe fortgeschrieben (bis S1 unter `docs/s1/dienstkonten.md`).
 | `fw-maild` | eigenes Systemkonto | Maildienst: Mailbestand (SQLite), Postfix-Tabellen (Domains, Aliase, Postfächer, Annahme, TLS-Richtlinie), Dovecots Zugangs- und Postfachdatei, Socket der Mailoberfläche, Milter für Versand und Empfang | `fw-maild`, `fw-broker` | S8 |
 | `fw-vmail` | eigenes Systemkonto, gesperrt | besitzt die Postfächer; Dovecot greift als dieses Konto zu (`first_valid_uid` = `last_valid_uid`) | `fw-vmail` | S8 |
 | `postfix`, `dovecot`, `dovenull` | Pakete `postfix`, `dovecot-core` | Postfix (SMTP, Submission, Warteschlange, Chroot wie Debian), Dovecot (IMAP, LMTP, Anmeldeprüfung) | Debian-Vorgabe | S8 |
+| `fw-lernen` | eigenes Systemkonto | Lernspiele: Konten der Kinder, Spielstände, Einladungscodes, Bestenlisten (v1.8) | Primärgruppe `fw-lernen-rpc` (Socketgruppe des Verwaltungssockets, ohne `chown`); nicht `fw-broker` | v1.8 |
 
 Die Gruppe `fw-nextcloud-web` (seit S4) enthält nur `fw-nextcloud` und `caddy` und
 öffnet ausschließlich den PHP-Socket `/run/familienwoelkchen-nextcloud/php.sock`
@@ -48,6 +49,13 @@ mit ihr als Primärgruppe, damit sein Socket ohne `chown` entsteht. Sie öffnet 
 Adapters `/run/familienwoelkchen-wg/vpn.sock` (`fw-wg:fw-wg` 0660) öffnet außer root
 nur die VPN-Oberfläche (`SupplementaryGroups=fw-wg`, Drop-in
 `familienwoelkchen-verwaltung@vpn.service.d/familienwoelkchen-vpn.conf`).
+
+Die Gruppe `fw-lernen-rpc` (seit v1.8) ist die Primärgruppe von `fw-lernen`;
+einziges weiteres Mitglied ist `fw-admin` (Adminbereich, Reiter „Lernspiele“). Sie
+öffnet nur den Verwaltungssocket `/run/familienwoelkchen-lernen/rpc.sock`; das
+Laufzeitverzeichnis ist `fw-lernen:fw-lernen-rpc` 0750, das Datenverzeichnis 0700 und
+damit für die Gruppe unerreichbar. Den Websocket der Spiele legt systemd an
+(`/run/familienwoelkchen-web/lernen.sock`, `root:caddy` 0660); nur Caddy verbindet.
 
 Die eigenen Konten sind Systemkonten ohne Heimatverzeichnis (`/nonexistent`), mit
 Shell `/usr/sbin/nologin` und gesperrtem Passwort (`usermod --lock`). Die Gruppe
@@ -257,3 +265,33 @@ der Freigabe eines Geräts im Tor-Modus, S7) (`fw-wg`, `root`); `filter.waehlen`
 
 Beide Sockets prüfen den Aufrufer per `SO_PEERCRED`, nehmen eine JSON-Zeile mit
 strengem Schema an und kennen keine Befehle, Pfade oder Schnittstellennamen.
+
+## Lernspiele (v1.8)
+
+| Pfad | Eigentümer, Modus | Inhalt |
+|---|---|---|
+| `/etc/familienwoelkchen/lernen.json` | root 0644 | Hauptdomain (keine Geheimnisse) |
+| `/etc/familienwoelkchen/lernen/wahl.json`, `pruefung.json` | root 0644 | Wahl der Lernspiele; letzte DNS- und Zertifikatsprüfung von `lernen.` (aktiv, Befund, Zeitpunkt) |
+| `/etc/familienwoelkchen/geheim/lernen-codes.key` | root 0600 | HMAC-Schlüssel der Einladungscodes (32 Byte); der Dienst erhält ihn über `LoadCredential`, nie aus einer Sicherung |
+| `/var/lib/familienwoelkchen-lernen/lernen.db` | `fw-lernen` 0600 (Verzeichnis 0700) | Konten (Name, Grundform, Passwortprüfwert, Erstellungszeit, Deaktivierung), Stände je Aufgabe oder Frage, Antworten je Konto, App und Kalendertag, Abzeichen und Kronen, Stapel mit HMAC-Prüfwerten der Codes; keine Adressen, keine Zeitpunkte einzelner Antworten, keine Verbindung zwischen Konto und Code |
+| `/etc/caddy/familienwoelkchen-lernen/host.caddy`, `umleitung.caddy` | root 0644 | Host `lernen.` und Weiterleitungen der früheren Adressen unter `/werkzeuge/`; beide leer, solange die Lernspiele nicht aktiv sind |
+
+Dienst `familienwoelkchen-lernen` (Socketaktivierung über
+`familienwoelkchen-lernen.socket`): `fw-lernen`, keine Capabilities,
+`NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`,
+`PrivateDevices`, `PrivateNetwork`, `IPAddressDeny=any`, nur `AF_UNIX`,
+`ProtectProc=invisible`, `ProcSubset=pid`, `MemoryDenyWriteExecute`,
+Systemaufruffilter `@system-service` ohne `@privileged`, `UMask=0077`,
+`GOMEMLIMIT=112MiB`, `MemoryHigh=144M`, `MemoryMax=192M`, `TasksMax=32`,
+AppArmor-Profil `familienwoelkchen-lernen` (eigene Konfiguration, Daten- und
+Laufzeitverzeichnis, Credential, Argon2-Sperre, Websocket). Sitzungen und Grenzen
+stehen nur im Arbeitsspeicher.
+
+Operationen des Verwaltungssockets (`rpc.sock`): `status`, `pruefen` (`root`,
+`fw-admin`, `fw-monitor`); `statistik`, `konten`, `konto.loeschen`,
+`konto.passwort`, `stapel`, `stapel.anlegen`, `stapel.widerrufen` (nur `fw-admin`).
+Der Socket prüft den Aufrufer per `SO_PEERCRED` und nimmt eine JSON-Zeile mit
+strengem Schema an. Brokeroperation `lernen.status` (`root`, `fw-admin`): Wahl,
+Prüfergebnis, Dienstzustand, Serveradressen und die letzten Aufträge
+`lernen-pruefen`, `lernen-anwahl`, `lernen-abwahl`; die Aufträge selbst laufen im
+Jobausführer (root).
