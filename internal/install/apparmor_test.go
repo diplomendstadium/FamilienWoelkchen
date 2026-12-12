@@ -32,6 +32,12 @@ func TestAppArmorProfileUndUnits(t *testing.T) {
 				t.Errorf("%s: %q fehlt", p.Name, muss)
 			}
 		}
+		// Dienste mit eigenem lokalrpc-Socket bestimmen das Konto des
+		// Aufrufers über /etc/passwd (direkt oder über die Nameservice-Abstraktion).
+		if slices.Contains([]string{"dns", "maild", "vpn", "lernen"}, p.Name) &&
+			!strings.Contains(txt, "/etc/passwd r,") && !strings.Contains(txt, "abstractions/nameservice") {
+			t.Errorf("%s: /etc/passwd nicht lesbar, Aufrufer nicht feststellbar", p.Name)
+		}
 		// Keine Schreibrechte auf Programm, Konfiguration außerhalb der eigenen
 		// Bereiche oder Ausführungsrechte für fremde Programme.
 		for _, z := range strings.Split(txt, "\n") {

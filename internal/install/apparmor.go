@@ -91,6 +91,9 @@ var appArmorProfile = []appArmorProfil{
 		Kommentar: "Lernspiele (SPEC.md 10.5)",
 		Regeln: []string{
 			"/etc/familienwoelkchen/lernen.json r,",
+			// Der Verwaltungssocket ordnet die UID des Aufrufers (SO_PEERCRED)
+			// einem Kontonamen zu; Go liest dafür /etc/passwd direkt.
+			"/etc/passwd r,",
 			"/var/lib/familienwoelkchen-lernen/ rw,",
 			"/var/lib/familienwoelkchen-lernen/** rwk,",
 			"/run/familienwoelkchen-lernen/ rw,",
