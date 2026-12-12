@@ -1,0 +1,187 @@
+# v1.8-Abnahme, 12. Dezember 2026, Testbuilds (docs/v1.8/labor/abnahme.sh)
+# Teil A: Lauf mit Teil ab (frische VM), Teil B: eigener Lauf (frische VM)
+
+== A: Erstinstallation v1.8 mit lernen.familie.test
+VM v18-ziel läuft (SSH-Port 2268, Labor-IP 198.51.100.10)
+Installation 1 in v18-ziel beendet mit Exitcode 0
+OK      Installation v1.8: Exitcode 0
+  familienwoelkchen-lernen.socket active enabled
+  familienwoelkchen-lernen.service active enabled
+  Prüfung: aktiv zertifikat ; offen: 
+OK      Lernspiele gewählt, Socket und Dienst aktiv, lernen. aktiv mit Zertifikat
+  fw-lernen CapEff: 0000000000000000 NoNewPrivs: 1 familienwoelkchen-lernen (enforce)
+  fw-lernen:fw-lernen-rpc 600 /var/lib/familienwoelkchen-lernen/lernen.db
+  root:root 600 /etc/familienwoelkchen/geheim/lernen-codes.key
+  1
+OK      Dienst als fw-lernen ohne Capabilities unter AppArmor, nur Loopback im Netz; Datenbank 0600, Codeschlüssel nur root
+OK      Datenbank und Codeschlüssel für Caddy, Verwaltung und Nextcloud unlesbar
+== A: Seiten, Weiterleitungen, Kontaktadressen
+  lernen/: 200
+  lernen/datenschutz/: 200
+  lernen/einmaleins.html: 200
+  lernen/erdkundig.html: 200
+  lernen/einmaleins.webmanifest: 200
+  lernen/sw.js: 200
+  lernen/stil.css: 200
+OK      Seiten der Lernspiele erreichbar
+OK      Datenschutzseite und Spiele nennen die Kontaktadressen, keine offenen Platzhalter
+  fremder Name unter dem Zertifikat: 000
+  301 https://lernen.familie.test/einmaleins.html
+  301 https://lernen.familie.test/erdkundig.html
+OK      alte Adressen unter /werkzeuge/ leiten mit 301 weiter
+OK      „Sonstiges“ verlinkt die Lernspiele
+  Aliase der Hauptdomain: 1x1 erdkundig
+OK      Kontaktadressen 1x1@ und erdkundig@ angelegt, nicht gesperrt
+== A: Einladungscodes, Konten und Bestenliste von außen
+OK      Stapel mit drei Codes angelegt (angezeigt in Dreiergruppen)
+OK      Codes nur als Prüfwert in der Datenbank (3 Einträge, kein Klartext)
+OK      Stapel über 500 Codes abgewiesen
+OK      Übersicht über HTTPS mit Labor-CA, CSP ohne fremde Quellen
+OK      1x1-Trainer mit Trusted Types und ohne unsafe-inline
+OK      ohne Cookie nicht angemeldet
+OK      Bestenliste ohne Anmeldung abgewiesen (401)
+OK      Konto labor_ole8 mit Einladungscode angelegt (200)
+OK      derselbe Code ein zweites Mal abgewiesen (400: Dieser Einladungscode ist ungültig, schon benutzt oder abgelaufen.)
+OK      Name mit gleicher Grundform (LABOR_0LE8) abgewiesen (400)
+OK      gesperrtes Wort als Teil des Namens abgewiesen (400)
+OK      Passwort mit 5 Zeichen abgewiesen (400)
+OK      unbekannter Code abgewiesen (400)
+OK      fremder Origin abgewiesen (403)
+OK      ohne Origin abgewiesen (403)
+OK      falscher Content-Type abgewiesen (400)
+OK      Körper über 4 KiB abgewiesen (400)
+OK      unbekanntes Feld abgewiesen (400)
+OK      doppeltes Feld abgewiesen (400)
+OK      unbekannte Aufgabe abgewiesen (400)
+OK      zehn Antworten angenommen (heute 10)
+OK      Spielstand des Kontos lesbar
+OK      Erdkundig nimmt eine Antwort an (200)
+OK      zweites Konto labor_zwei angelegt (200)
+OK      Bestenliste für Angemeldete: labor_ole8 (Übungstag) ja, labor_zwei (ohne) nein
+OK      Erdkundig-Bestenliste erst nach einem Übungstag dort
+  Statistik Konten: {'Wert': 0, 'Verborgen': True}
+OK      Statistik verbirgt Werte unter 5
+OK      Admin setzt ein neues Passwort
+OK      neues Passwort durch den Admin beendet die Sitzung
+OK      altes Passwort gilt nicht mehr (401)
+OK      Anmeldung mit neuem Passwort, Name in anderer Schreibweise (200)
+OK      labor_zwei löscht sein Konto selbst (200)
+OK      selbst gelöschtes Konto nicht in der Bestenliste
+OK      Selbstlöschung: Konto im Adminbereich deaktiviert
+OK      Anmeldung binnen 24 Stunden stellt labor_zwei wieder her (200)
+OK      nach der Anmeldung wieder aktiv
+OK      keine IP-Adressen in der Datenbank der Lernspiele
+== A: Kleine Sicherung mit den Lernspielen
+  succeeded - {"id":1,"art":"klein","zustand":"bereit","datei":"2bd95fdd6d226c3b28f98174d85d45a3.age","komponenten":"betrieb,etherpad,vpn,dns,lernen,mail,nextcloud","bytes":519992,"erstellt":1797098898,"laeuft_ab":
+  lernen/lernen.db
+OK      Sicherung enthält die Datenbank der Lernspiele, nicht den Codeschlüssel (Ausschluss im Manifest)
+== A: Tor-DNS je Gerät getrennt (14, T58)
+OK      Tor-Pfad des DNS-Filters antwortet (Bootstrap)
+  TransPort 10.218.0.1:9040 IsolateClientAddr
+  DNSPort 127.0.0.1:9053 IsolateClientAddr
+  Antworten: NXDOMAIN NXDOMAIN NXDOMAIN NXDOMAIN NXDOMAIN NXDOMAIN 
+  Absender von Gerät t 127.53.0.2
+  Absender von Gerät u 127.53.0.3
+OK      beide Tor-Geräte bekommen Antworten über Tor
+OK      je Gerät genau eine eigene Absenderadresse 127.53.x.y an Tors DNSPort, nie 127.0.0.1
+== A: Abwahl, Wiederherstellung und Wiederwahl
+  succeeded - 
+inactive inactive disabled disabled 1 
+  lernen.: 000, /werkzeuge/einmaleins.html: 404, offen: LERNEN_ABGEWAEHLT/
+OK      Abwahl: Dienst aus, Datenbank gelöscht, lernen. und alte Adressen nicht mehr ausgeliefert
+    – Nextcloud: Vorschaubilder, Uploadreste und Sitzungen (entstehen neu)
+  Die Sicherung enthält die Lernspiele, die auf diesem Server nicht gewählt sind. Erst im Adminbereich unter „Lernspiele“ wählen, dann erneut wiederherstellen. Es wurde nichts verändert.
+OK      Wiederherstellung mit Lernspielen auf Server ohne gewählte Lernspiele bricht vor jeder Änderung ab
+  succeeded - {"aktiv":true,"geprueft":1797098923,"zertifikat":true}
+OK      Wiederwahl: Dienst läuft, keine Konten, lernen. erreichbar
+  Lernspiele: Alle Anmeldungen sind beendet. Einladungscodes aus der Sicherung gelten nur, wenn sie auf diesem Server erzeugt wurden.
+  Mail: Der Bestand ist im Prüfzustand und nimmt nichts an, bis du ihn unter mail. freigibst. Der Port-25-Nachweis gehört zur Server-IP; erbringe ihn dort neu.
+OK      Wiederherstellung bringt Konten und Stapel zurück
+  DIENST_AUSGEFALLEN seit der Installation: keine
+OK      keine Ausfallmeldung durch Ab- und Wiederwahl
+OK      Teil A: 9 Dienstprofile erzwingend geladen (gefunden: 9)
+  [Hinweis] Freigabe – Vertrauensanker
+  [Hinweis] Domain und DNS – Reverse-DNS 198.51.100.10
+  [Hinweis] VPN – WireGuard-Tunnel
+  [Hinweis] Updates – Updates und Versionen
+  [Hinweis] Sicherung – Backupstatus
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+  [Hinweis] Mail – Port 25 ausgehend und eingehend
+  [Hinweis] Mail – Prüfzustand nach Wiederherstellung
+OK      Teil A: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      Teil A: Integritätsprüfung ohne Befund
+OK      Teil A: AppArmor hat nichts verweigert
+
+Teil A: 59 Prüfungen, 0 Fehler
+
+== B: Installation v1.7 ohne DNS-Eintrag lernen, Domain-Abkürzung auf den 1x1-Trainer
+VM v18-ziel läuft (SSH-Port 2268, Labor-IP 198.51.100.10)
+Installation 1 in v18-ziel beendet mit Exitcode 0
+OK      Installation v1.7: Exitcode 0
+  Abkürzung: succeeded
+OK      v1.7: kurz.test leitet auf den 1x1-Trainer unter /werkzeuge/
+== B: Update v1.7 → v1.8 ohne DNS-Eintrag lernen
+  Erfolgreich abgeschlossen nach 0:58: erfolgreich
+  FamilienWölkchen: installiert v1.8 
+  Debian-Updates: keine (0 Pakete) 
+  Nextcloud: keine 35.0.4
+  Dauer des Updates: 59 s
+OK      Update v1.7 → v1.8 läuft ohne DNS-Eintrag lernen durch
+  Prüfung: inaktiv ohne-zertifikat lernen.familie.test: kein A-Eintrag (erwartet 198.51.100.10); offen: 
+FEHLER  Lernspiele gewählt, warten auf DNS: LERNEN_DNS offen, Dienst bereit
+  lernen.: 000, alte Adresse: 404
+OK      ohne DNS wird lernen. nicht ausgeliefert, alte Adresse 404
+  Aliase der Hauptdomain: 1x1 erdkundig
+OK      Update legt die Kontaktadressen an
+  Abkürzungen: kurz.test→lernen:einmaleins
+OK      Ziel der Abkürzung auf lernen:einmaleins umgestellt
+  DNSPort 127.0.0.1:9053 IsolateClientAddr
+OK      Update schreibt DNSPort mit Isolation je Absenderadresse
+OK      nach dem Update ohne lernen-DNS: 9 Dienstprofile erzwingend geladen (gefunden: 9)
+  [Hinweis] Freigabe – Vertrauensanker
+  [Hinweis] Domain und DNS – Reverse-DNS 198.51.100.10
+  [Hinweis] Lernspiele – Erreichbarkeit unter lernen.familie.test
+  [Hinweis] Sicherung – Backupstatus
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+  [Hinweis] Mail – Port 25 ausgehend und eingehend
+OK      nach dem Update ohne lernen-DNS: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      nach dem Update ohne lernen-DNS: Integritätsprüfung ohne Befund
+OK      nach dem Update ohne lernen-DNS: AppArmor hat nichts verweigert
+== B: DNS-Eintrag gesetzt, „Jetzt prüfen“
+  succeeded - {"aktiv":true,"geprueft":1797101895,"zertifikat":true}
+  Prüfung: aktiv zertifikat ; offen: 
+OK      nach dem Eintrag sofort aktiv mit Zertifikat, LERNEN_DNS behoben
+OK      lernen. erreichbar, alte Adressen leiten weiter
+  Abkürzungen: succeeded
+OK      kurz.test leitet auf den 1x1-Trainer unter lernen.
+OK      nach dem Update: Konten, Antworten und Bestenliste wie bei der Erstinstallation (23 Prüfungen)
+  DIENST_AUSGEFALLEN seit Beginn des Updates: keine
+OK      keine Ausfallmeldung seit dem Update
+OK      nach der Aktivierung: 9 Dienstprofile erzwingend geladen (gefunden: 9)
+  [Hinweis] Freigabe – Vertrauensanker
+  [Hinweis] Domain und DNS – Reverse-DNS 198.51.100.10
+  [Hinweis] Sicherung – Backupstatus
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+  [Hinweis] Mail – Port 25 ausgehend und eingehend
+OK      nach der Aktivierung: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      nach der Aktivierung: Integritätsprüfung ohne Befund
+OK      nach der Aktivierung: AppArmor hat nichts verweigert
+
+
+Teil B: 21 Prüfungen, 1 Fehler
+
+Nachgeprüft (Fehler des Prüfskripts, korrigiert):
+  „LERNEN_DNS offen“ wurde 2 s nach dem Update abgefragt. Der Zeitplan legt die
+  Prüfung binnen einer Minute an: Auftrag 8 lernen-pruefen (zeitplan) erstellt
+  1797101872, LERNEN_DNS offen ab 1797101873, behoben 1797101901 nach dem Setzen
+  des DNS-Eintrags (Auftrag 10). Das Skript wartet jetzt auf den geplanten Auftrag.
+
+Frühere Läufe (behoben, siehe README):
+  1. Installation brach im Schritt „Lernspiele“ ab: AppArmor verweigerte dem
+     Dienst /etc/passwd (Aufrufer am Verwaltungssocket). Produktfehler, behoben.
+  2. Skriptfehler (Gruppe der Datenbank, Pfad der Maildatenbank, ls ohne sudo,
+     DNS-Dekodierung auf Port 9053, age-keygen 1.4 erzeugt Post-Quanten-Schlüssel)
+     und ein veraltetes Laborprofil im laufenden Jobausführer. Korrigiert.

@@ -2030,10 +2030,11 @@ Fragenkennungen und Plausibilitätsgrenzen (höchstens 2 000 angenommene Antwort
 Konto, Spiel und Kalendertag) und berechnet Stände, Abzeichen, Sterne und Kronen
 selbst. Ein Kalendertag (Europe/Berlin) mit mindestens zehn Antworten in einem Spiel
 ist dort ein Übungstag. Die Bestenliste eines Spiels sehen nur Angemeldete; sie zeigt
-alle nicht deaktivierten Konten mit mindestens einem Übungstag in diesem Spiel,
-alphabetisch, mit gelösten Aufgaben, Übungstagen, Tagen in Folge und beim
-1x1-Trainer Abzeichen und Sterne, bei Erdkundig Krone und Abzeichen; das eigene Konto
-ist hervorgehoben. Es gibt keine Rangfolge über ein Top-N.
+alle nicht deaktivierten Konten mit mindestens einem Übungstag in diesem Spiel mit
+gelösten Aufgaben, Übungstagen, Tagen in Folge und beim 1x1-Trainer Abzeichen und
+Sterne, bei Erdkundig Krone und Abzeichen. Der Server liefert die Konten
+alphabetisch; die Seite ordnet sie je Wertung mit Plätzen wie bisher, ohne
+Begrenzung auf die ersten Plätze, und hebt das eigene Konto hervor.
 
 **Schutz.** Der Dienst nimmt nur Anfragen für `lernen.HAUPTDOMAIN` an. Jede Seite hat
 eine CSP ohne fremde Quellen, mit SHA-256-Prüfsummen ihrer eingebetteten Skripte und

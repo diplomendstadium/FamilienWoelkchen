@@ -33,11 +33,18 @@ die Versionen in [release-notes/](release-notes/).
   den 1x1-Trainer oder Erdkundig zeigen auf die neuen Seiten.
 - **Abhängigkeiten:** `modernc.org/libc` 1.83.2, `x/text` direkt genutzt; alles
   Übrige war aktuell.
+- Eigener Sicherungsempfänger: Formular und Fehlermeldung nennen
+  `age-keygen -pq=false`, weil age ab 1.4 sonst Post-Quanten-Schlüssel erzeugt.
 
 **Behoben:**
 
 - Etherpad abwählen meldete danach eine Änderung der Autostart-Einträge als möglichen
   Einbruch.
+
+**Geprüft:** `tools/test`, Browserprüfung der Lernspiele, Laborabnahme in zwei frischen
+VMs (`docs/v1.8/labor`, 80 Prüfungen): Erstinstallation mit Lernspielen, Tor-DNS je
+Gerät, Sicherung, Ab- und Wiederwahl, Update v1.7 → v1.8 ohne und mit DNS-Eintrag
+`lernen`. Eine Abweichung war ein Fehler des Prüfskripts.
 
 ### Hinweise für Betreiber
 
