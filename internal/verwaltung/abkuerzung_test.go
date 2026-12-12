@@ -18,12 +18,12 @@ func TestAbkuerzungSeite(t *testing.T) {
 	seed, _ := c.einrichten(neuPW)
 	u.uhr.add(6 * time.Minute)
 	u.br.daten = map[string]any{"abkuerzung.lesen": map[string]any{
-		"liste":    []map[string]any{{"domain": "abd.de", "www": true, "ziel": "werkzeug:einmaleins"}, {"domain": "neu.example", "ziel": "pad:Einkauf"}},
+		"liste":    []map[string]any{{"domain": "abd.de", "www": true, "ziel": "lernen:einmaleins"}, {"domain": "neu.example", "ziel": "pad:Einkauf"}},
 		"pruefung": map[string]any{"abd.de": map[string]any{"zustand": "aktiv", "www": true, "geprueft": u.uhr.now().Unix()}, "neu.example": map[string]any{"zustand": "dns", "befund": []string{"neu.example: kein A-Eintrag (erwartet 198.51.100.10)"}}},
 		"ipv4":     "198.51.100.10", "ipv6": "", "etherpad": true,
 	}}
 	b := c.do("GET", "/abkuerzungen", nil).Body.String()
-	for _, want := range []string{"198.51.100.10", "Kein AAAA-Eintrag", "aktiv: leitet weiter", "werkzeuge/einmaleins.html", "kein A-Eintrag", "frische Bestätigung", `href="/abkuerzungen"`} {
+	for _, want := range []string{"198.51.100.10", "Kein AAAA-Eintrag", "aktiv: leitet weiter", "lernen.familie.test/einmaleins.html", "kein A-Eintrag", "frische Bestätigung", `href="/abkuerzungen"`} {
 		if !strings.Contains(b, want) {
 			t.Errorf("fehlt %q", want)
 		}

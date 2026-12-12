@@ -1,7 +1,7 @@
 {{define "inhalt"}}<h1>Domain-Abkürzung</h1>
 {{with .Daten}}{{if .BrokerFehler}}<p class="meldung fehler" role="alert">Der Systembroker ist gerade nicht erreichbar; die Liste kann nicht angezeigt werden.</p>{{end}}
 {{if .Fehler}}<p class="meldung fehler" role="alert">{{.Fehler}}</p>{{end}}
-<p>Mit einer Domain-Abkürzung führt eine weitere Domain, die dir gehört, direkt zu einer Seite dieses Servers. Wer etwa <code>abd.de</code> im Browser eingibt, landet beim 1x1-Trainer unter <code>https://{{.Domain}}/werkzeuge/einmaleins.html</code>; eine andere Domain kann zu einem bestimmten Pad führen. Die Abkürzung leitet nur weiter: Adresse, Anmeldung und Inhalte bleiben dieselben wie bisher.</p>
+<p>Mit einer Domain-Abkürzung führt eine weitere Domain, die dir gehört, direkt zu einer Seite dieses Servers. Wer etwa <code>abd.de</code> im Browser eingibt, landet beim 1x1-Trainer unter <code>https://lernen.{{.Domain}}/einmaleins.html</code>; eine andere Domain kann zu einem bestimmten Pad führen. Die Abkürzung leitet nur weiter: Adresse, Anmeldung und Inhalte bleiben dieselben wie bisher.</p>
 <p>Du brauchst das nicht. Es ist eine Spielerei für Domains, die du ohnehin besitzt.</p>
 {{if not .Frisch}}<p class="meldung hinweis">Hinzufügen und Entfernen verlangen eine frische Bestätigung. <a class="knopf zweit" href="/bestaetigen">Mit Passwort und Code bestätigen</a></p>{{end}}
 

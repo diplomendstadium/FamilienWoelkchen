@@ -80,6 +80,9 @@
 # Seiten „Sonstiges“ und „Impressum“ und die Werkzeuge des Herausgebers.
 {{.Startseite}} {
 	import gemeinsam
+	# Frühere Adressen der Lernspiele (bis v1.7): Weiterleitung zu
+	# lernen.HAUPTDOMAIN, solange die Lernspiele aktiv sind (SPEC.md 10.5).
+	import {{.LernenUmleitung}}
 	handle /.well-known/autoconfig/mail/{{.AutoconfigDatei}} {
 		import statisch_kopf
 		root * {{.AutoconfigDir}}
@@ -284,6 +287,11 @@ https://{{.Pad}} {
 	}
 }
 {{end}}
+
+# Lernspiele (SPEC.md 10.5) über den Unix-Socket von fw-lernen. Die Datei
+# schreiben Installer und Jobausführer erst, wenn das DNS von lernen.
+# nachweislich auf diesen Server zeigt; sonst steht dort nur ein Kommentar.
+import {{.LernenHost}}
 {{- if .Platzhalter}}
 # Dienste späterer Stufen.
 {{.Platzhalter}} {

@@ -98,6 +98,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return dnsFilterCmd(stderr)
 	case "mail-dienst":
 		return mailDienstCmd(stderr)
+	case "lernen-dienst":
+		return lernenDienstCmd(stderr)
 	case "mail-zertifikat":
 		return mailZertifikatCmd(stdout, stderr)
 	case "mail-postfach":
@@ -138,6 +140,7 @@ func installCmd(args []string, stdout, stderr io.Writer) int {
 	fs.BoolVar(&o.MitEtherpad, "mit-etherpad", false, "früher abgewähltes Etherpad wieder wählen (mit Vorprüfung von pad.)")
 	fs.BoolVar(&o.NoDNSFilter, "ohne-dnsfilter", false, "DNS-Filterlisten abwählen")
 	fs.BoolVar(&o.NoTor, "ohne-tor", false, "Tor-Modus abwählen")
+	fs.BoolVar(&o.NoLernspiele, "ohne-lernspiele", false, "Lernspiele bei der Erstinstallation abwählen (danach im Adminbereich)")
 	fs.IntVar(&o.SSHPort, "ssh-port", 0, "SSH-Port (Standard: der aktuelle Port)")
 	fs.StringVar(&o.Contact, "zertifikatskontakt", "", "Mailadresse für Let's Encrypt (optional)")
 	fs.StringVar(&o.ReleaseDir, "release-dir", "", "Verzeichnis der geprüften Freigabe (setzt das Startskript)")

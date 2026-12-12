@@ -87,6 +87,19 @@ var appArmorProfile = []appArmorProfil{
 			"/run/familienwoelkchen-dns/ rw,",
 			"/run/familienwoelkchen-dns/** rw,",
 		}},
+	{Name: "lernen", Unit: "familienwoelkchen-lernen.service",
+		Kommentar: "Lernspiele (SPEC.md 10.5)",
+		Regeln: []string{
+			"/etc/familienwoelkchen/lernen.json r,",
+			"/var/lib/familienwoelkchen-lernen/ rw,",
+			"/var/lib/familienwoelkchen-lernen/** rwk,",
+			"/run/familienwoelkchen-lernen/ rw,",
+			"/run/familienwoelkchen-lernen/** rw,",
+			"/run/credentials/familienwoelkchen-lernen.service/ r,",
+			"/run/credentials/familienwoelkchen-lernen.service/* r,",
+			"/run/familienwoelkchen-argon2.lock rwk,",
+			"/run/familienwoelkchen-web/lernen.sock rw,",
+		}},
 	{Name: "maild", Unit: "familienwoelkchen-maild.service", Netz: true, Nameserv: true,
 		Kommentar: "Maildienst (SPEC.md 15)",
 		Regeln: []string{
@@ -159,6 +172,8 @@ func verwaltungProfil(dienst string) appArmorProfil {
 			"/run/familienwoelkchen-web/" + dienst + ".sock rw,",
 		}}
 	switch dienst {
+	case "admin":
+		p.Regeln = append(p.Regeln, "/run/familienwoelkchen-lernen/rpc.sock rw,")
 	case "mail":
 		p.Regeln = append(p.Regeln, "/run/familienwoelkchen-maild/mail.sock rw,")
 	case "vpn":

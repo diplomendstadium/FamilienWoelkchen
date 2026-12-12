@@ -17,22 +17,37 @@ import (
 
 // Feste Namen und Pfade.
 const (
-	SystemKonto    = "fw-lernen"
-	Unit           = "familienwoelkchen-lernen.service"
-	StateDir       = "/var/lib/familienwoelkchen-lernen"
-	DBPfad         = StateDir + "/lernen.db"
-	SchluesselPfad = StateDir + "/codeschluessel"
-	RunDir         = "/run/familienwoelkchen-lernen"
-	// WebSocket erreicht nur Caddy (Gruppe fw-lernen-web).
-	WebSocket = RunDir + "/web.sock"
-	WebGruppe = "fw-lernen-web"
-	// RPCSocket erreichen Adminbereich, Broker und Jobausführer.
+	SystemKonto = "fw-lernen"
+	Unit        = "familienwoelkchen-lernen.service"
+	SocketUnit  = "familienwoelkchen-lernen.socket"
+	StateDir    = "/var/lib/familienwoelkchen-lernen"
+	DBPfad      = StateDir + "/lernen.db"
+	// SchluesselPfad ist der HMAC-Schlüssel der Einladungscodes (nur root
+	// liest; der Dienst erhält ihn über LoadCredential). Er liegt getrennt
+	// von der Datenbank und gehört nicht in die Sicherung: Ohne ihn sind
+	// offene Codes nach einer Wiederherstellung auf neuem Server ungültig.
+	SchluesselPfad = "/etc/familienwoelkchen/geheim/lernen-codes.key"
+	// SchluesselCredential ist der Name unter $CREDENTIALS_DIRECTORY.
+	SchluesselCredential = "codeschluessel"
+	RunDir               = "/run/familienwoelkchen-lernen"
+	// WebSocket legt systemd an (lernen.socket); nur Caddy darf verbinden.
+	WebSocket = "/run/familienwoelkchen-web/lernen.sock"
+	// RPCSocket erreichen root (Broker, Jobausführer) und die Gruppe
+	// RPCGruppe (Adminbereich); jede Operation prüft zusätzlich das Konto.
 	RPCSocket = RunDir + "/rpc.sock"
-	// WahlDir enthält die Wahl der Komponente (Broker schreibt).
-	WahlDir  = "/etc/familienwoelkchen/lernen"
-	WahlPfad = WahlDir + "/wahl.json"
+	RPCGruppe = "fw-lernen-rpc"
+	// WahlDir enthält Wahl und DNS-Prüfung der Komponente (nur root schreibt).
+	WahlDir      = "/etc/familienwoelkchen/lernen"
+	WahlPfad     = WahlDir + "/wahl.json"
+	PruefungPfad = WahlDir + "/pruefung.json"
 	// KonfigPfad nennt die Hauptdomain (Installer schreibt).
 	KonfigPfad = "/etc/familienwoelkchen/lernen.json"
+	// CaddyDir enthält die vom Installer und Jobausführer geschriebenen
+	// Caddy-Dateien: den Host lernen.HAUPTDOMAIN und die Weiterleitungen
+	// der früheren Adressen unter /werkzeuge/.
+	CaddyDir       = "/etc/caddy/familienwoelkchen-lernen"
+	CaddyHost      = CaddyDir + "/host.caddy"
+	CaddyUmleitung = CaddyDir + "/umleitung.caddy"
 	// Unterdomain ist der Name der Lernspiele unter der Hauptdomain.
 	Unterdomain = "lernen"
 )
@@ -83,12 +98,15 @@ const (
 // Apps in fester Reihenfolge.
 var Apps = []string{AppEinmaleins, AppErdkundig}
 
-// AppName ist der Anzeigename einer App.
+// AppName ist der Anzeigename einer App (leer für Unbekanntes).
 func AppName(app string) string {
-	if app == AppErdkundig {
+	switch app {
+	case AppEinmaleins:
+		return "1x1-Trainer"
+	case AppErdkundig:
 		return "Erdkundig"
 	}
-	return "1x1-Trainer"
+	return ""
 }
 
 // Berlin ist die Zeitzone für Kalendertage (SPEC.md 1).

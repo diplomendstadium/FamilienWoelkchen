@@ -475,7 +475,7 @@ func TestAbkuerzungOps(t *testing.T) {
 			t.Errorf("%s %v angenommen", c.caller, c.args)
 		}
 	}
-	if r := call(t, "fw-admin", "abkuerzung.setzen", map[string]any{"aktion": "hinzufuegen", "domain": "abd.de", "www": true, "ziel": "werkzeug:einmaleins"}); !r.OK {
+	if r := call(t, "fw-admin", "abkuerzung.setzen", map[string]any{"aktion": "hinzufuegen", "domain": "abd.de", "www": true, "ziel": "lernen:einmaleins"}); !r.OK {
 		t.Fatal(r)
 	}
 	if r := call(t, "fw-admin", "abkuerzung.setzen", map[string]any{"aktion": "hinzufuegen", "domain": "www.abd.de", "ziel": "start"}); r.OK {

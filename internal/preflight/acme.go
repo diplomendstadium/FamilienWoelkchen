@@ -222,7 +222,7 @@ func acmeFailure(err error) string {
 
 // checkHTTPS weist die Erreichbarkeit von TCP 443 extern nach.
 func (p *runner) checkHTTPS(ctx context.Context) {
-	names := Hostnames(p.in.Domain, p.in.Etherpad)
+	names := Hostnames(p.in.Domain, p.in.Etherpad, p.in.Lernen)
 	listen := []netip.Addr{p.facts.IPv4}
 	if p.in.IPv6 == "ja" {
 		names = append(names, "v6check."+p.in.Domain)

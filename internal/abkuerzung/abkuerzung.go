@@ -1,6 +1,8 @@
 // Package abkuerzung sind die Domain-Abkürzungen (SPEC.md 6.2): eine weitere
 // Domain des Betreibers leitet per HTTPS auf eine Seite dieses Servers weiter,
 // etwa abd.de auf den 1x1-Trainer oder beispiel.de auf ein bestimmtes Pad.
+// Ziele der Lernspiele (lernen:…) gelten nur, solange die Lernspiele aktiv
+// sind; das prüft der Jobausführer.
 // Die Verwaltung speichert die Liste über den Broker in der Betriebsdatenbank
 // (Schluessel); der Jobausführer prüft die DNS-Einträge über den lokalen
 // Resolver, legt das Ergebnis getrennt ab (SchluesselPruefung), schreibt die
@@ -23,6 +25,7 @@ import (
 
 	"golang.org/x/net/idna"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/lernen"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sonstiges"
 )
 
@@ -53,7 +56,7 @@ const (
 type Eintrag struct {
 	Domain string `json:"domain"`
 	WWW    bool   `json:"www"`
-	Ziel   string `json:"ziel"` // start, sonstiges, werkzeug:KENNUNG, pad:NAME
+	Ziel   string `json:"ziel"` // start, sonstiges, werkzeug:KENNUNG, lernen, lernen:APP, pad:NAME
 }
 
 // Pruefung ist das Ergebnis der letzten DNS-Prüfung einer Domain.
@@ -137,13 +140,29 @@ func Konflikt(liste []Eintrag, neu Eintrag, haupt string) error {
 // Ziel ist ein wählbares Ziel für die Verwaltung.
 type Ziel struct{ Wert, Name string }
 
-// Ziele liefert die festen Ziele (Startseite, Sonstiges, Werkzeuge).
+// Ziele liefert die festen Ziele (Startseite, Sonstiges, Werkzeuge, Lernspiele).
 func Ziele() []Ziel {
 	z := []Ziel{{"start", "Startseite"}, {"sonstiges", "Seite „Sonstiges“"}}
 	for _, w := range sonstiges.Liste {
 		z = append(z, Ziel{"werkzeug:" + w.Kennung, "Werkzeug " + w.Name})
 	}
+	z = append(z, Ziel{"lernen", "Lernspiele (Übersicht)"})
+	for _, a := range lernen.Apps {
+		z = append(z, Ziel{"lernen:" + a, "Lernspiel " + lernen.AppName(a)})
+	}
 	return z
+}
+
+// IstLernziel: Das Ziel liegt unter lernen.HAUPTDOMAIN.
+func IstLernziel(z string) bool {
+	return z == "lernen" || strings.HasPrefix(z, "lernen:")
+}
+
+// altesZiel bildet Ziele früherer Fassungen ab: Bis v1.7 lagen die
+// Lernspiele unter den Werkzeugen (SPEC.md 10.5).
+var altesZiel = map[string]string{
+	"werkzeug:" + lernen.AppEinmaleins: "lernen:" + lernen.AppEinmaleins,
+	"werkzeug:" + lernen.AppErdkundig:  "lernen:" + lernen.AppErdkundig,
 }
 
 // PruefeZiel verlangt ein festes Ziel oder ein Pad mit gültigem Namen (nur
@@ -189,6 +208,14 @@ func ZielURL(z, haupt string) string {
 		return "https://" + haupt + "/"
 	case "sonstiges":
 		return "https://" + haupt + "/sonstiges/"
+	case "lernen":
+		return "https://" + lernen.Unterdomain + "." + haupt + "/"
+	}
+	if a, ok := strings.CutPrefix(z, "lernen:"); ok {
+		if lernen.AppName(a) != "" {
+			return "https://" + lernen.Unterdomain + "." + haupt + "/" + a + ".html"
+		}
+		return "https://" + haupt + "/"
 	}
 	k := strings.TrimPrefix(z, "werkzeug:")
 	for _, w := range sonstiges.Liste {
@@ -200,10 +227,16 @@ func ZielURL(z, haupt string) string {
 }
 
 // Laden liest die gespeicherte Liste; Unlesbares ergibt eine leere Liste.
+// Ziele früherer Fassungen werden dabei umgeschrieben.
 func Laden(s string) []Eintrag {
 	var l []Eintrag
 	if s == "" || json.Unmarshal([]byte(s), &l) != nil {
 		return nil
+	}
+	for i := range l {
+		if neu, ok := altesZiel[l[i].Ziel]; ok {
+			l[i].Ziel = neu
+		}
 	}
 	return l
 }

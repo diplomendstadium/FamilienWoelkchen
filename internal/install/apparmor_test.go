@@ -15,14 +15,15 @@ func TestAppArmorProfileUndUnits(t *testing.T) {
 	units := map[string]string{
 		"dns.service": "dns", "maild.service": "maild", "monitor.service": "monitor",
 		"protokoll.service": "protokoll", "vpn.service": "vpn", "verwaltung@.service": "verwaltung-%i",
+		"lernen.service": "lernen",
 	}
 	for f, name := range units {
 		if !strings.Contains(string(file(f)), "\nAppArmorProfile="+AppArmorPrefix+name+"\n") {
 			t.Errorf("%s: AppArmorProfile=%s%s fehlt", f, AppArmorPrefix, name)
 		}
 	}
-	if n := len(AppArmorUnits()); n != 8 {
-		t.Fatalf("%d Profile, erwartet 8", n)
+	if n := len(AppArmorUnits()); n != 9 {
+		t.Fatalf("%d Profile, erwartet 9", n)
 	}
 	for _, p := range alleAppArmorProfile() {
 		txt := p.text()

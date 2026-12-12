@@ -27,6 +27,7 @@ import (
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/labor"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/lernen"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/platte"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/pruefbericht"
@@ -321,7 +322,7 @@ func (r *runner) zertifikate(ctx context.Context) {
 	}
 	min := -1
 	var fehler []string
-	for _, n := range preflight.Hostnames(r.st.Inputs.Domain, r.st.Inputs.Etherpad) {
+	for _, n := range preflight.Hostnames(r.st.Inputs.Domain, r.st.Inputs.Etherpad, lernen.Aktiv()) {
 		r.fp.Herzschlag()
 		d := &tls.Dialer{NetDialer: &net.Dialer{Timeout: 10 * time.Second}, Config: &tls.Config{ServerName: n, RootCAs: pool, MinVersion: tls.VersionTLS12}}
 		c, err := d.DialContext(ctx, "tcp", netip.AddrPortFrom(addr, 443).String())

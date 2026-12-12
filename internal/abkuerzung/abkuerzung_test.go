@@ -42,10 +42,10 @@ func TestKonflikt(t *testing.T) {
 }
 
 func TestZiele(t *testing.T) {
-	if PruefeZiel("werkzeug:einmaleins", false) != nil || PruefeZiel("start", false) != nil {
+	if PruefeZiel("lernen:einmaleins", false) != nil || PruefeZiel("lernen", false) != nil || PruefeZiel("start", false) != nil || PruefeZiel("werkzeug:kfzkosten", false) != nil {
 		t.Fatal("feste Ziele")
 	}
-	for _, f := range []string{"", "werkzeug:gibtsnicht", "nextcloud", "admin", "pad:../x", "pad:a b", "pad:" + strings.Repeat("a", 51)} {
+	for _, f := range []string{"", "werkzeug:gibtsnicht", "werkzeug:einmaleins", "lernen:gibtsnicht", "nextcloud", "admin", "pad:../x", "pad:a b", "pad:" + strings.Repeat("a", 51)} {
 		if PruefeZiel(f, true) == nil {
 			t.Errorf("%q angenommen", f)
 		}
@@ -54,10 +54,12 @@ func TestZiele(t *testing.T) {
 		t.Fatal("Pad nur mit Etherpad")
 	}
 	for z, will := range map[string]string{
-		"werkzeug:einmaleins": "https://familie.example/werkzeuge/einmaleins.html",
-		"pad:Ein-kauf_1":      "https://pad.familie.example/p/Ein-kauf_1",
-		"start":               "https://familie.example/",
-		"sonstiges":           "https://familie.example/sonstiges/",
+		"lernen:einmaleins": "https://lernen.familie.example/einmaleins.html",
+		"lernen:erdkundig":  "https://lernen.familie.example/erdkundig.html",
+		"lernen":            "https://lernen.familie.example/",
+		"pad:Ein-kauf_1":    "https://pad.familie.example/p/Ein-kauf_1",
+		"start":             "https://familie.example/",
+		"sonstiges":         "https://familie.example/sonstiges/",
 	} {
 		if g := ZielURL(z, "familie.example"); g != will {
 			t.Errorf("%s: %s", z, g)
@@ -67,7 +69,7 @@ func TestZiele(t *testing.T) {
 
 func TestCaddyText(t *testing.T) {
 	l := []Eintrag{
-		{Domain: "abd.de", WWW: true, Ziel: "werkzeug:einmaleins"},
+		{Domain: "abd.de", WWW: true, Ziel: "lernen:einmaleins"},
 		{Domain: "pad.example", Ziel: "pad:Einkauf"},
 		{Domain: "neu.example", Ziel: "start"},
 		{Domain: "www.example", Ziel: "start"},
@@ -78,7 +80,7 @@ func TestCaddyText(t *testing.T) {
 		"www.example": {Zustand: Aktiv, WWW: true}, // mit anderem www geprüft
 	}
 	c := CaddyText(l, p, "familie.example", true)
-	if !strings.Contains(c, "https://abd.de, https://www.abd.de {") || !strings.Contains(c, `redir "https://familie.example/werkzeuge/einmaleins.html" 302`) {
+	if !strings.Contains(c, "https://abd.de, https://www.abd.de {") || !strings.Contains(c, `redir "https://lernen.familie.example/einmaleins.html" 302`) {
 		t.Fatal(c)
 	}
 	if !strings.Contains(c, `redir "https://pad.familie.example/p/Einkauf" 302`) {
@@ -160,5 +162,20 @@ func TestDNSPruefen(t *testing.T) {
 	}
 	if b := DNSPruefen(ctx, r, Eintrag{Domain: "leer.de", WWW: true}, "198.51.100.10", ""); len(b) != 2 {
 		t.Fatal(b)
+	}
+}
+
+// Bis v1.7 lagen die Lernspiele unter den Werkzeugen; gespeicherte Ziele
+// werden beim Laden umgeschrieben (SPEC.md 10.5).
+func TestAlteZiele(t *testing.T) {
+	l := Laden(`[{"domain":"abd.de","www":true,"ziel":"werkzeug:einmaleins"},{"domain":"erd.de","www":false,"ziel":"werkzeug:erdkundig"},{"domain":"kfz.de","www":false,"ziel":"werkzeug:kfzkosten"}]`)
+	if len(l) != 3 || l[0].Ziel != "lernen:einmaleins" || l[1].Ziel != "lernen:erdkundig" || l[2].Ziel != "werkzeug:kfzkosten" {
+		t.Fatalf("%+v", l)
+	}
+	if err := Pruefen(l); err != nil {
+		t.Fatal(err)
+	}
+	if !IstLernziel("lernen") || !IstLernziel("lernen:erdkundig") || IstLernziel("werkzeug:kfzkosten") || IstLernziel("start") {
+		t.Fatal("IstLernziel")
 	}
 }

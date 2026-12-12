@@ -17,6 +17,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/lernen"
 )
 
 const keyAbkuerzungTag = "abkuerzungen.tag"
@@ -33,6 +34,9 @@ var (
 	abkuerzungCacheLeeren = func(ctx context.Context, d string) error {
 		return brokerOp(ctx, "dns.cache_leeren", map[string]string{"domain": d})
 	}
+	// abkuerzungLernenAktiv: Ziele unter lernen. gelten nur bei aktiven
+	// Lernspielen (im Test ersetzbar).
+	abkuerzungLernenAktiv = lernen.Aktiv
 )
 
 func abkuerzungenAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (string, string, string) {
@@ -50,6 +54,7 @@ func abkuerzungenAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (string
 		roh := betriebdb.Einstellung(ctx, l.db, abkuerzung.Schluessel, "")
 		liste := abkuerzung.Laden(roh)
 		vorher := abkuerzung.LadePruefung(betriebdb.Einstellung(ctx, l.db, abkuerzung.SchluesselPruefung, ""))
+		lernenAktiv := abkuerzungLernenAktiv()
 		l.js.Fortschritt(ctx, j.ID, 0, 0)
 		neu := map[string]abkuerzung.Pruefung{}
 		verloren := false
@@ -65,7 +70,7 @@ func abkuerzungenAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (string
 			cancel()
 			p := abkuerzung.Pruefung{Zustand: abkuerzung.Aktiv, WWW: e.WWW, Geprueft: time.Now().Unix(), Befund: befund}
 			switch {
-			case abkuerzung.PruefeZiel(e.Ziel, st.Inputs.Etherpad) != nil:
+			case abkuerzung.PruefeZiel(e.Ziel, st.Inputs.Etherpad) != nil, abkuerzung.IstLernziel(e.Ziel) && !lernenAktiv:
 				p.Zustand = abkuerzung.ZielWeg
 			case len(befund) > 0:
 				p.Zustand = abkuerzung.DNS

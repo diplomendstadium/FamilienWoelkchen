@@ -25,10 +25,12 @@ import (
 
 // Inputs sind die Einrichtungseingaben (SPEC.md 2.2).
 type Inputs struct {
-	Domain     string
-	IPv4       string // optional, nur bei mehreren öffentlichen IPv4
-	IPv6       string // "ja", "nein" oder "" (nur ohne öffentliche IPv6 zulässig)
-	Etherpad   bool
+	Domain   string
+	IPv4     string // optional, nur bei mehreren öffentlichen IPv4
+	IPv6     string // "ja", "nein" oder "" (nur ohne öffentliche IPv6 zulässig)
+	Etherpad bool
+	// Lernen: Erstinstallation mit Lernspielen (lernen.DOMAIN wird geprüft).
+	Lernen     bool
 	SSHPort    int
 	ReleaseDir string // geprüfte Freigabe (Startskript) oder installierte Freigabe
 	// Installed: Prüfung einer bestehenden Installation (familienwoelkchen
@@ -306,7 +308,7 @@ func (p *runner) checkTrust(ctx context.Context) {
 // checkInstalledCerts prüft bei einer bestehenden Installation, dass jeder
 // Name ein gültiges Zertifikat ausliefert (Nachweis über die Ausstellung).
 func (p *runner) checkInstalledCerts(ctx context.Context) {
-	names := Hostnames(p.in.Domain, p.in.Etherpad)
+	names := Hostnames(p.in.Domain, p.in.Etherpad, p.in.Lernen)
 	var bad []string
 	for _, n := range names {
 		if slices.Contains(p.in.NeueNamen, n) {

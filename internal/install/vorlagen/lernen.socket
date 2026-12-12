@@ -1,0 +1,16 @@
+# FamilienWölkchen – Socket der Lernspiele (SPEC.md 10.5). systemd legt ihn
+# an; nur Caddy (Gruppe caddy) und root dürfen verbinden. Der Dienst selbst
+# hat keinen Netzwerkzugang.
+[Unit]
+Description=FamilienWölkchen Lernspiele (Socket)
+
+[Socket]
+ListenStream=/run/familienwoelkchen-web/lernen.sock
+SocketUser=root
+SocketGroup=caddy
+SocketMode=0660
+DirectoryMode=0755
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

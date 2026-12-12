@@ -33,6 +33,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/integritaet"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/labor"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/lernen"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lokalrpc"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/manifest"
@@ -71,9 +72,12 @@ type Options struct {
 	NoEtherpad bool
 	// MitEtherpad wählt ein früher abgewähltes Etherpad wieder (SPEC.md 3.3.1);
 	// die Vorprüfung prüft dann auch pad. erneut.
-	MitEtherpad     bool
-	NoDNSFilter     bool
-	NoTor           bool
+	MitEtherpad bool
+	NoDNSFilter bool
+	NoTor       bool
+	// NoLernspiele wählt die Lernspiele bei der Erstinstallation ab (danach
+	// im Adminbereich, SPEC.md 3.3.1).
+	NoLernspiele    bool
 	SSHPort         int
 	Contact         string
 	ReleaseDir      string
@@ -124,6 +128,8 @@ type installer struct {
 	phpGeaendert bool
 	// caddyNeustart: Caddy braucht neue Gruppen (Socketzugang) und startet neu.
 	caddyNeustart bool
+	// adminNeueGruppe: fw-admin ist neu in der Socketgruppe der Lernspiele.
+	adminNeueGruppe bool
 }
 
 // Run führt Vorprüfung und Installation aus und liefert den Exitcode.
@@ -195,7 +201,7 @@ Es wurde nichts verändert.`)
 	}
 	pin := preflight.Inputs{
 		Domain: in.opt.Domain, IPv4: in.opt.IPv4, IPv6: in.opt.IPv6, Etherpad: !in.opt.NoEtherpad,
-		SSHPort: in.opt.SSHPort, ReleaseDir: in.opt.ReleaseDir,
+		Lernen: lernenPflicht(in.st, in.opt), SSHPort: in.opt.SSHPort, ReleaseDir: in.opt.ReleaseDir,
 		Installed: in.st != nil && in.st.Steps["zeit"] == "erledigt", Update: opt.Update,
 		EigeneMail: in.st != nil && in.st.Steps["mail"] == "erledigt",
 	}
@@ -260,6 +266,9 @@ func (in *installer) recheckCommand() string {
 	if in.opt.NoEtherpad {
 		args = append(args, "--ohne-etherpad")
 	}
+	if in.opt.NoLernspiele {
+		args = append(args, "--ohne-lernspiele")
+	}
 	return strings.Join(args, " ")
 }
 
@@ -301,6 +310,10 @@ func (in *installer) resolveInputs() int {
 		o.NoEtherpad = o.NoEtherpad || (!si.Etherpad && !o.MitEtherpad)
 		if o.NoEtherpad && si.Etherpad {
 			fmt.Fprintln(in.out, "Etherpad wird im Adminbereich unter „Etherpad“ abgewählt (mit Löschung aller Pads), nicht über --ohne-etherpad.")
+			return ExitUsage
+		}
+		if o.NoLernspiele && s.Steps["https"] == "erledigt" {
+			fmt.Fprintln(in.out, "Die Lernspiele werden im Adminbereich unter „Lernspiele“ abgewählt (mit Löschung aller Konten und Spielstände), nicht über --ohne-lernspiele.")
 			return ExitUsage
 		}
 		o.NoDNSFilter = o.NoDNSFilter || !si.DNSFilter
@@ -438,6 +451,7 @@ var installSteps = []progress.Step{
 	{Name: "Betrieb und Überwachung", Max: time.Minute},
 	{Name: "Nextcloud", Max: 15 * time.Minute, WaitHint: "Download, Signaturprüfung, Datenvolume und Einrichtung von Nextcloud dauern einige Minuten."},
 	{Name: "Etherpad", Max: 5 * time.Minute, WaitHint: "Entpacken, Datenvolume und erster Start von Etherpad dauern einige Minuten."},
+	{Name: "Lernspiele", Max: 2 * time.Minute},
 	{Name: "Firewall und SSH", Max: 10 * time.Minute, WaitHint: "Hier wartet der Installer auf deine Bestätigung aus einer zweiten SSH-Verbindung."},
 	{Name: "VPN und DNS-Filter", Max: 2 * time.Minute},
 	{Name: "HTTPS-Zertifikate", Max: 7 * time.Minute, WaitHint: "Let's Encrypt stellt die Zertifikate nacheinander aus; Abwarten ist sinnvoll."},
@@ -475,7 +489,7 @@ func (in *installer) install(ctx context.Context) int {
 		{"freigabe", in.stepRelease}, {"paketquellen", in.stepSources}, {"pakete", in.stepPackages},
 		{"rohlogs", in.stepLogs}, {"resolver", in.stepResolver}, {"zeit", in.stepTime},
 		{"dienstkonten", in.stepAccounts}, {"broker", in.stepBroker}, {"verwaltung", in.stepVerwaltung},
-		{"betrieb", in.stepBetrieb}, {"nextcloud", in.stepNextcloud}, {"etherpad", in.stepEtherpad}, {"netz", in.stepNetwork}, {"vpn", in.stepVPN}, {"https", in.stepHTTPS}, {"mail", in.stepMail}, {"zugaenge", in.stepZugaenge}, {"abschluss", in.stepFinish},
+		{"betrieb", in.stepBetrieb}, {"nextcloud", in.stepNextcloud}, {"etherpad", in.stepEtherpad}, {"lernen", in.stepLernen}, {"netz", in.stepNetwork}, {"vpn", in.stepVPN}, {"https", in.stepHTTPS}, {"mail", in.stepMail}, {"zugaenge", in.stepZugaenge}, {"abschluss", in.stepFinish},
 	}
 	for i, s := range steps {
 		in.disp.Begin(i, installSteps[i].Name)
@@ -1299,6 +1313,7 @@ func (in *installer) caddyfile(hsts bool) ([]byte, error) {
 		"Pad": "", "PadStart": PadStartDir, "PadSocket": etherpad.Socket, "PadSperre": etherpad.CaddySperre,
 		"AutoconfigDir": mail.AutoconfigDir, "AutoconfigDatei": mail.AutoconfigDatei, "AutoconfigHosts": mail.AutoconfigHosts,
 		"Abkuerzungen": AbkuerzungenDatei,
+		"LernenHost":   LernenCaddyHost, "LernenUmleitung": LernenCaddyUmleitung,
 	}
 	if in.st.Inputs.Etherpad {
 		data["Pad"] = "pad." + d
@@ -1350,6 +1365,9 @@ func (in *installer) stepHTTPS(ctx context.Context) error {
 	if err := abkuerzungenAnlegen(); err != nil {
 		return err
 	}
+	if err := lernenDateienAnlegen(); err != nil {
+		return err
+	}
 	cf, err := in.caddyfile(in.st.HSTS)
 	if err != nil {
 		return err
@@ -1372,7 +1390,8 @@ func (in *installer) stepHTTPS(ctx context.Context) error {
 	if err := in.run(ctx, "systemctl", verb, "caddy.service"); err != nil {
 		return err
 	}
-	names := preflight.Hostnames(in.st.Inputs.Domain, in.st.Inputs.Etherpad)
+	lernenNoetig := lernenPflicht(in.st, in.opt)
+	names := preflight.Hostnames(in.st.Inputs.Domain, in.st.Inputs.Etherpad, lernenNoetig)
 	addr, _ := netip.ParseAddr(in.st.Inputs.IPv4)
 	in.disp.Activity("Zertifikate über TLS-ALPN-01 anfordern")
 	deadline := time.Now().Add(in.opt.CertTimeout)
@@ -1418,6 +1437,16 @@ func (in *installer) stepHTTPS(ctx context.Context) error {
 		if err := in.run(ctx, "systemctl", "reload", "caddy.service"); err != nil {
 			return err
 		}
+	}
+	// Lernspiele nach einem Update: Ihr Zertifikat hält das Update nie auf;
+	// fehlt es, zeigt der Adminbereich den Befund.
+	if lernen.LiesPruefung(LernenPruefungPfad).Aktiv {
+		frist := time.Minute
+		if lernenNoetig {
+			frist = 0
+		}
+		in.disp.Activity("Zertifikat der Lernspiele prüfen")
+		LernenZertifikatPruefen(ctx, in.st, frist)
 	}
 	return in.verifyHTTPS(ctx, addr, names)
 }

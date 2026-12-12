@@ -7,10 +7,12 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/buildinfo"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/lernen"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/verwaltung"
+	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
@@ -398,19 +400,37 @@ func TestStartseite(t *testing.T) {
 		!strings.Contains(aussen, "Im Tor-Modus siehst du hier ebenfalls Rot") || strings.Contains(aussen, "vpn-status gut") {
 		t.Error("Fassung von außen nicht rot oder ohne Tor-Hinweis")
 	}
-	b, err := renderStart(startSeite{Titel: "Sonstiges", Unterseite: true, Links: sonstigesLinks(), MitFuss: true})
-	if err != nil {
-		t.Fatal(err)
+	// Lernspiele erscheinen auf „Sonstiges“ nur aktiv (gewählt und DNS geprüft).
+	dir := t.TempDir()
+	LernenWahlPfad, LernenPruefungPfad = filepath.Join(dir, "wahl.json"), filepath.Join(dir, "pruefung.json")
+	defer func() { LernenWahlPfad, LernenPruefungPfad = lernen.WahlPfad, lernen.PruefungPfad }()
+	sonst := func() string {
+		b, err := renderStart(startSeite{Titel: "Sonstiges", Unterseite: true, Links: sonstigesLinks("familie.example"), MitFuss: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
 	}
-	s := string(b)
-	for _, want := range []string{"AudioTeppich", "CookieCollector", "EinhornBall", "1x1-Trainer", "Erdkundig", "Kfz-Kosten", "Zählerstände",
-		`href="/werkzeuge/AudioTeppich.html"`, VPNHinweis, "Zurück zur Startseite", `<footer class="fuss">`} {
+	if strings.Contains(sonst(), "Lernspiele") {
+		t.Error("Lernspiele ohne geprüftes DNS verlinkt")
+	}
+	lernen.SchreibePruefung(LernenPruefungPfad, lernen.Pruefung{Aktiv: true})
+	s := sonst()
+	for _, want := range []string{"AudioTeppich", "CookieCollector", "EinhornBall", "Kfz-Kosten", "Zählerstände",
+		`href="/werkzeuge/AudioTeppich.html"`, `href="https://lernen.familie.example/"`, VPNHinweis, "Zurück zur Startseite", `<footer class="fuss">`} {
 		if !strings.Contains(s, want) {
 			t.Errorf("Sonstiges ohne %q", want)
 		}
 	}
+	if strings.Contains(s, "/werkzeuge/einmaleins") || strings.Contains(s, "/werkzeuge/erdkundig") {
+		t.Error("Lernspiele noch unter den Werkzeugen")
+	}
 	if strings.Count(s, VPNHinweis) != 1 {
 		t.Error("VPN-Hinweis nur bei AudioTeppich")
+	}
+	lernen.SchreibeWahl(LernenWahlPfad, false)
+	if strings.Contains(sonst(), "Lernspiele") {
+		t.Error("abgewählte Lernspiele verlinkt")
 	}
 }
 

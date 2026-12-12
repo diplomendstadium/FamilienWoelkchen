@@ -40,7 +40,11 @@ func TestAbkuerzungenAuftrag(t *testing.T) {
 	l := &laufzeit{db: db, js: &job.Store{DB: db}, ev: ereignis.New(db, nil)}
 	ctx := context.Background()
 	alt := []any{abkuerzungAufloeser, abkuerzungSchreiben, abkuerzungCacheLeeren, abkuerzungInstallation}
+	altLernen := abkuerzungLernenAktiv
+	lernenAktiv := true
+	abkuerzungLernenAktiv = func() bool { return lernenAktiv }
 	defer func() {
+		abkuerzungLernenAktiv = altLernen
 		abkuerzungAufloeser = alt[0].(abkuerzung.Aufloeser)
 		abkuerzungSchreiben = alt[1].(func(context.Context, string) (bool, error))
 		abkuerzungCacheLeeren = alt[2].(func(context.Context, string) error)
@@ -113,6 +117,17 @@ func TestAbkuerzungenAuftrag(t *testing.T) {
 	lauf()
 	p = abkuerzung.LadePruefung(betriebdb.Einstellung(ctx, db, abkuerzung.SchluesselPruefung, ""))
 	if strings.Contains(caddy, "park.de") || p["park.de"].Zustand != abkuerzung.ZielWeg {
+		t.Fatalf("%+v\n%s", p, caddy)
+	}
+	// Das alte Ziel „werkzeug:einmaleins“ führt jetzt zu lernen.; ohne
+	// aktive Lernspiele entfällt es.
+	if !strings.Contains(caddy, `redir "https://lernen.familie.test/einmaleins.html" 302`) {
+		t.Fatalf("Lernziel:\n%s", caddy)
+	}
+	lernenAktiv = false
+	lauf()
+	p = abkuerzung.LadePruefung(betriebdb.Einstellung(ctx, db, abkuerzung.SchluesselPruefung, ""))
+	if strings.Contains(caddy, "abd.de") || p["abd.de"].Zustand != abkuerzung.ZielWeg {
 		t.Fatalf("%+v\n%s", p, caddy)
 	}
 }

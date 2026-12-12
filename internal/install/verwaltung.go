@@ -16,6 +16,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/buildinfo"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/konto"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/labor"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/lernen"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/releasekey"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sonstiges"
@@ -224,9 +225,13 @@ func startLinks(domain string, pad bool) []startLink {
 // VPNHinweis steht bei Werkzeugen, die ihren Proxy nur aus dem VPN erreichen.
 const VPNHinweis = "Ohne eigenes VPN (und im Tor-Modus) klappen nur Podcasts, deren Server den direkten Abruf erlauben; für alle anderen brauchst du das eigene VPN."
 
-// sonstigesLinks ist die Liste der Seite „Sonstiges“.
-func sonstigesLinks() []startLink {
+// sonstigesLinks ist die Liste der Seite „Sonstiges“; die Lernspiele
+// erscheinen nur, wenn sie aktiv sind (SPEC.md 10.5).
+func sonstigesLinks(domain string) []startLink {
 	var l []startLink
+	if lernen.LiesWahl(LernenWahlPfad) && lernen.LiesPruefung(LernenPruefungPfad).Aktiv {
+		l = append(l, startLink{"https://" + lernen.Host(domain) + "/", "Lernspiele", "1x1-Trainer und Erdkundig, mit oder ohne Konto", ""})
+	}
 	for _, w := range sonstiges.Liste {
 		h := ""
 		if w.NurVPN {
@@ -280,7 +285,7 @@ func writeStartseite(domain string, pad bool) (bool, error) {
 		{StartseiteDir, startSeite{Titel: "Willkommen", Text: startHinweis, Links: startLinks(domain, pad), MitFuss: true}},
 		{filepath.Join(StartseiteDir, "sonstiges"), startSeite{Titel: "Sonstiges", Unterseite: true, MitFuss: true,
 			Text:  "Spiele und kleine Werkzeuge, die ganz im Browser laufen. Was du dort eingibst, bleibt auf deinem Gerät.",
-			Links: sonstigesLinks()}},
+			Links: sonstigesLinks(domain)}},
 		{filepath.Dir(ImpressumDatei), impressumSeite(impressum)},
 	} {
 		d, err := seitenDateien(x.dir, x.seite)

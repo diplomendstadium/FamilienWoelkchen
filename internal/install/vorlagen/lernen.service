@@ -1,0 +1,61 @@
+# FamilienWölkchen – Lernspiele (SPEC.md 5.2, 10.5). Eigenes Dienstkonto
+# fw-lernen mit eigener SQLite-Datenbank, kein Netzwerk außer dem von systemd
+# übergebenen Websocket und dem eigenen Verwaltungssocket. Primärgruppe ist
+# die Socketgruppe des Verwaltungssockets (Adminbereich); die Daten liegen in
+# einem 0700-Verzeichnis und bleiben für die Gruppe unerreichbar.
+[Unit]
+Description=FamilienWölkchen Lernspiele
+Requires=familienwoelkchen-lernen.socket
+After=familienwoelkchen-lernen.socket
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/familienwoelkchen lernen-dienst
+User=fw-lernen
+Group=fw-lernen-rpc
+UMask=0077
+StateDirectory=familienwoelkchen-lernen
+StateDirectoryMode=0700
+RuntimeDirectory=familienwoelkchen-lernen
+RuntimeDirectoryMode=0750
+LoadCredential=codeschluessel:/etc/familienwoelkchen/geheim/lernen-codes.key
+# Eine Passwortprüfung (Argon2id, 64 MiB) gleichzeitig, dazu Sitzungen und
+# Grenzen im Speicher.
+Environment=GOMEMLIMIT=112MiB
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+AppArmorProfile=familienwoelkchen-lernen
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+IPAddressDeny=any
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+DevicePolicy=closed
+MemoryHigh=144M
+MemoryMax=192M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

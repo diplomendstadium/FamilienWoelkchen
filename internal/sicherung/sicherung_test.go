@@ -239,7 +239,7 @@ func TestAbkuerzungenInBetriebssicherung(t *testing.T) {
 	ctx := context.Background()
 	db, _ := betriebdb.Open(filepath.Join(t.TempDir(), "a.db"))
 	defer db.Close()
-	liste := `[{"domain":"abd.de","www":true,"ziel":"werkzeug:einmaleins"}]`
+	liste := `[{"domain":"abd.de","www":true,"ziel":"lernen:einmaleins"}]`
 	betriebdb.SetzeEinstellung(ctx, db, abkuerzung.Schluessel, liste, time.Now())
 	betriebdb.SetzeEinstellung(ctx, db, abkuerzung.SchluesselPruefung, `{"abd.de":{"zustand":"aktiv","www":true}}`, time.Now())
 	ds, err := Betrieb{DB: db}.Sichern(ctx)
