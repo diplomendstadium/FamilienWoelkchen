@@ -97,6 +97,8 @@ func WahlText(gewaehlt bool) []byte {
 //   - TransPort auf der Tunneladresse; IsolateClientAddr (Standard) gibt
 //     jedem Gerät eigene Circuits (SPEC.md 14: je Gerät ein isolierter Pfad).
 //   - DNSPort nur auf Loopback; die Firewall lässt dort nur den DNS-Filter zu.
+//     IsolateClientAddr trennt die Circuits je Gerät: Der Filter fragt für
+//     jedes Gerät von einer eigenen Loopback-Adresse aus (127.53.x.y).
 //   - ClientOnly, keine Relay- oder Exitfunktion (SPEC.md 3.3).
 //   - Log nur auf stdout (journald ohne Speicherung, SPEC.md 8.2),
 //     SafeLogging verbirgt Adressen in Meldungen.
@@ -109,7 +111,7 @@ func Torrc(a4 netip.Addr) (string, error) {
 	b.WriteString("# Installer; Änderungen von Hand werden überschrieben.\n")
 	b.WriteString("SocksPort 0\nControlPort 0\n")
 	fmt.Fprintf(&b, "TransPort %s:%d IsolateClientAddr\n", a4, TransPort)
-	fmt.Fprintf(&b, "DNSPort %s:%d\n", DNSAdresse, DNSPort)
+	fmt.Fprintf(&b, "DNSPort %s:%d IsolateClientAddr\n", DNSAdresse, DNSPort)
 	fmt.Fprintf(&b, "DataDirectory %s\n", StateDir)
 	b.WriteString("ClientOnly 1\nExitRelay 0\n")
 	b.WriteString("ClientRejectInternalAddresses 1\n")

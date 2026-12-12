@@ -560,7 +560,14 @@ func TestTorPfad(t *testing.T) {
 	u := &uhr{t: time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)}
 	d.Now = u.Now
 	torUp := &testUp{}
-	d.tor = NeuerTorPfadMit(torUp, u.Now)
+	var quellenMu sync.Mutex
+	var quellen []string
+	d.tor = NeuerTorPfadMit(func(ctx context.Context, q netip.Addr, m *dns.Msg) (*dns.Msg, error) {
+		quellenMu.Lock()
+		quellen = append(quellen, q.String())
+		quellenMu.Unlock()
+		return torUp.Exchange(ctx, m)
+	}, u.Now)
 	gewaehlt := true
 	d.TorGewaehlt = func() bool { return gewaehlt }
 	var gemeldet, behoben []string
@@ -576,13 +583,14 @@ func TestTorPfad(t *testing.T) {
 		return px
 	}
 	pxNormal, pxTor := neu(wechsel{d}), neu(d.tor)
-	anfrage := func(px *proxy.Proxy, name string) *dns.Msg {
-		dctx := &proxy.DNSContext{Proto: proxy.ProtoUDP, Req: frage(name), Addr: netip.MustParseAddrPort("10.218.0.5:40000")}
+	anfrageVon := func(px *proxy.Proxy, name, von string) *dns.Msg {
+		dctx := &proxy.DNSContext{Proto: proxy.ProtoUDP, Req: frage(name), Addr: netip.MustParseAddrPort(von)}
 		if err := d.Handler(ctx, px, dctx); err != nil {
 			t.Fatal(err)
 		}
 		return dctx.Res
 	}
+	anfrage := func(px *proxy.Proxy, name string) *dns.Msg { return anfrageVon(px, name, "10.218.0.5:40000") }
 	if r := anfrage(pxTor, "ads.werbung.example"); r.Rcode != dns.RcodeNameError || torUp.zahl() != 0 {
 		t.Fatalf("Sperrliste im Tor-Pfad: %s", dns.RcodeToString[r.Rcode])
 	}
@@ -597,6 +605,19 @@ func TestTorPfad(t *testing.T) {
 	anfrage(pxTor, "example.org")
 	if torUp.zahl() != 1 {
 		t.Fatal("Tor-Cache nicht genutzt")
+	}
+	// Trennung je Gerät: Jedes Gerät fragt Tor von seiner eigenen
+	// Loopback-Adresse aus, IPv4 und IPv6 desselben Geräts von derselben.
+	anfrageVon(pxTor, "zwei.example.org", "10.218.0.6:40000")
+	anfrageVon(pxTor, "drei.example.org", "[fd12:3456:789a:1::5]:40000")
+	quellenMu.Lock()
+	if strings.Join(quellen, " ") != "127.53.0.5 127.53.0.6 127.53.0.5" {
+		t.Fatalf("Absender je Gerät: %v", quellen)
+	}
+	quellenMu.Unlock()
+	// Ohne Gerätezuordnung wird Tor nie gefragt.
+	if _, err := d.tor.Exchange(ctx, frage("ohne.example.org")); err == nil {
+		t.Fatal("Tor-Anfrage ohne Gerät angenommen")
 	}
 	// Tor aus: SERVFAIL, kein Rückfall auf DoH.
 	torUp.setze(true)
@@ -627,9 +648,60 @@ func TestTorPfad(t *testing.T) {
 		t.Fatal("Prüfung trotz Abwahl")
 	}
 	// Eine leere Antwort (etwa NOTIMP für MX) ist keine erfolgreiche Prüfung.
-	leer := NeuerTorPfadMit(antwortUp{rcode: dns.RcodeNotImplemented}, u.Now)
+	if quellen[len(quellen)-1] != "127.0.0.1" {
+		t.Fatalf("Prüfanfrage von %s statt von 127.0.0.1", quellen[len(quellen)-1])
+	}
+	leer := NeuerTorPfadMit(TorFrageVon(antwortUp{rcode: dns.RcodeNotImplemented}), u.Now)
 	if err := leer.Pruefen(ctx); err == nil {
 		t.Fatal("NOTIMP als erreichbar gewertet")
+	}
+}
+
+// Der echte UDP-Weg fragt tatsächlich von der Adresse des Geräts aus; Tor
+// sieht so je Gerät einen eigenen Client (IsolateClientAddr).
+func TestTorPfadUDPAbsender(t *testing.T) {
+	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	var gesehen []string
+	srv := &dns.Server{PacketConn: pc, Handler: dns.HandlerFunc(func(w dns.ResponseWriter, m *dns.Msg) {
+		mu.Lock()
+		gesehen = append(gesehen, netip.MustParseAddrPort(w.RemoteAddr().String()).Addr().String())
+		mu.Unlock()
+		r := new(dns.Msg).SetReply(m)
+		r.Answer = append(r.Answer, &dns.A{Hdr: dns.RR_Header{Name: m.Question[0].Name, Rrtype: dns.TypeA, Class: dns.ClassINET, Ttl: 60},
+			A: net.IPv4(192, 0, 2, 7)})
+		w.WriteMsg(r)
+	})}
+	go srv.ActivateAndServe()
+	defer srv.Shutdown()
+	tp, err := NeuerTorPfad("udp://"+pc.LocalAddr().String(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	for _, idx := range []int{5, 300} {
+		if r, err := tp.Exchange(mitTorQuelle(ctx, TorQuelle(idx)), frage("example.org")); err != nil || len(r.Answer) != 1 {
+			t.Fatalf("Index %d: %v %v", idx, r, err)
+		}
+	}
+	if err := tp.Pruefen(ctx); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if strings.Join(gesehen, " ") != "127.53.0.5 127.53.1.44 127.0.0.1" {
+		t.Fatalf("Absender: %v", gesehen)
+	}
+	for _, a := range []string{"udp://192.0.2.1:53", "tcp://127.0.0.1:9053", "127.0.0.1:9053"} {
+		if _, err := NeuerTorPfad(a, nil); err == nil {
+			t.Fatalf("%s angenommen", a)
+		}
+	}
+	if TorQuelle(1).IsValid() || TorQuelle(0x10000).IsValid() {
+		t.Fatal("ungültiger Index ergibt eine Adresse")
 	}
 }
 

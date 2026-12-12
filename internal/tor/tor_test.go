@@ -14,7 +14,7 @@ func TestTorrc(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"SocksPort 0\n", "ControlPort 0\n", "TransPort 10.218.0.1:9040 IsolateClientAddr\n",
-		"DNSPort 127.0.0.1:9053\n", "ClientOnly 1\n", "ExitRelay 0\n", "Log notice stdout\n", "SafeLogging 1\n"} {
+		"DNSPort 127.0.0.1:9053 IsolateClientAddr\n", "ClientOnly 1\n", "ExitRelay 0\n", "Log notice stdout\n", "SafeLogging 1\n"} {
 		if !strings.Contains(rc, want) {
 			t.Errorf("torrc ohne %q", want)
 		}

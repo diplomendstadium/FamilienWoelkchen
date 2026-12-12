@@ -2476,10 +2476,22 @@ Sperrlisten; sein einziger Upstream ist Tors DNSPort auf einer lokalen Adresse, 
 Fallback und ohne Bootstrap über das Netz. Tor löst darüber nur A- und AAAA-Anfragen
 auf; andere Typen wie MX, TXT oder HTTPS werden mit einem DNS-Fehler beantwortet und
 als Fehler gezählt. Browser fallen dann auf A/AAAA zurück. Ist Tor gestoppt, antwortet
-der Filter mit SERVFAIL (in S0 nachgewiesen). Die TCP-Ströme jedes Tor-Peers laufen
-über eigene Circuits (Isolation nach Clientadresse); DNS-Anfragen aller Tor-Peers
-gehen dagegen über den gemeinsamen DNSPort und Cache des Servers. Ein Exit sieht so
-Namen mehrerer Geräte, aber keine Geräteadressen; die Anleitungen erklären das.
+der Filter mit SERVFAIL (in S0 nachgewiesen).
+
+Getrennt wird je Gerät gegenüber den Betreibern von Tor-Exits; die übrigen Geräte
+derselben Instanz gelten nicht als Gegner. Ein einziger Tor-Prozess genügt dafür,
+ein eigener Prozess je Gerät brächte nur eigene Einstiegsknoten, die ohnehin nur
+die Adresse des Servers sehen. Die TCP-Ströme jedes Tor-Peers laufen über eigene
+Circuits (`IsolateClientAddr` am TransPort, Isolation nach Tunneladresse). Auch
+DNS ist je Gerät getrennt: Der DNS-Filter fragt Tors DNSPort (`IsolateClientAddr`)
+für jedes Gerät von einer eigenen Loopback-Absenderadresse aus (`127.53.x.y` aus
+dem Index der Tunneladresse; IPv4 und IPv6 desselben Geräts ergeben dieselbe
+Adresse), die Prüfanfrage des Tor-Pfads von `127.0.0.1`. Eine Anfrage ohne
+Gerätezuordnung geht nie an Tor. Ein Exit sieht so auf einem Circuit nur Namen
+eines einzigen Geräts. Der Cache des Tor-Lauschers bleibt gemeinsam: Er kann
+anderen Geräten derselben Instanz verraten, dass ein Name kürzlich gefragt wurde,
+schützt aber vor zusätzlichen Anfragen an Exits. Eine Trennung nach Zieladresse
+innerhalb eines Geräts (`IsolateDestAddr`) gibt es nicht. Die Anleitungen erklären das.
 
 Direktes Forwarding von Tor-Peer-Adressen auf das öffentliche Interface ist für
 IPv4 und IPv6 verboten. Nur der isolierte Tor-Prozess darf seine notwendigen

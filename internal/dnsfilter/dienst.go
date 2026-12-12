@@ -356,7 +356,8 @@ func (d *Dienst) Handler(ctx context.Context, p *proxy.Proxy, dctx *proxy.DNSCon
 		}
 		return nil
 	}
-	err := p.Resolve(ctx, dctx)
+	// Für den Tor-Upstream: eigene Absenderadresse je Gerät (SPEC.md 14).
+	err := p.Resolve(mitTorQuelle(ctx, TorQuelle(d.geraeteIndex(src))), dctx)
 	switch {
 	case err != nil || dctx.Res == nil:
 		d.z.Zaehle(src, Fehler)
@@ -374,6 +375,19 @@ func (d *Dienst) Handler(ctx context.Context, p *proxy.Proxy, dctx *proxy.DNSCon
 		d.z.Zaehle(src, Fehler)
 	}
 	return nil
+}
+
+// geraeteIndex liefert den Index einer Tunneladresse (0: keine Geräteadresse).
+// IPv4 und IPv6 desselben Geräts haben denselben Index.
+func (d *Dienst) geraeteIndex(a netip.Addr) int {
+	switch {
+	case a.Is4() && d.n4.Contains(a):
+		return int(a.As4()[3])
+	case a.Is6() && d.n6.Contains(a):
+		b := a.As16()
+		return int(b[14])<<8 | int(b[15])
+	}
+	return 0
 }
 
 func ausCache(dctx *proxy.DNSContext) bool {

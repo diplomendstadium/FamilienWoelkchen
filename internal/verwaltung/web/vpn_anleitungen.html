@@ -97,7 +97,7 @@
 <li><strong>Was geht:</strong> Webseiten und andere TCP-Verbindungen. Namen löst der DNS-Filter über Tor auf, mit denselben Sperrlisten.</li>
 <li><strong>Was gesperrt ist:</strong> UDP (auch QUIC, viele Videoanrufe und Spiele), ICMP (Ping) und IPv6 ins Internet. Browser weichen bei QUIC von selbst auf TCP aus. Die klassischen BitTorrent-Ports bleiben gesperrt.</li>
 <li><strong>Geschlossen bei Störungen:</strong> Läuft Tor nicht, ist der Tor-Modus abgewählt oder eine Umstellung nicht abgeschlossen, erreicht das Gerät nichts. Es fällt nie still auf direkten Verkehr zurück.</li>
-<li><strong>Grenzen:</strong> Der Tor-Modus ist langsamer, und manche Seiten sperren Tor. Er ersetzt nicht den Tor Browser: Apps und Browser verraten sich weiter über Konten, Cookies und Fingerabdrücke. Der Ausgangsknoten sieht unverschlüsselten Verkehr; Inhalte schützt nur HTTPS. Jedes Gerät hat eigene Tor-Verbindungen; DNS-Anfragen aller Tor-Geräte teilen sich die Verbindungen des Servers.</li>
+<li><strong>Grenzen:</strong> Der Tor-Modus ist langsamer, und manche Seiten sperren Tor. Er ersetzt nicht den Tor Browser: Apps und Browser verraten sich weiter über Konten, Cookies und Fingerabdrücke. Der Ausgangsknoten sieht unverschlüsselten Verkehr; Inhalte schützt nur HTTPS. Jedes Gerät hat eigene Tor-Verbindungen, auch für seine DNS-Anfragen: Ein Ausgangsknoten sieht nie Namen mehrerer Geräte auf einer Verbindung. Die Antworten merkt sich der Server eine Weile für alle Tor-Geräte gemeinsam; andere Geräte dieses Wölkchens könnten daran höchstens erkennen, dass ein Name kürzlich gefragt wurde.</li>
 <li><strong>Prüfen:</strong> <code>https://check.torproject.org</code> meldet im Tor-Modus „Congratulations“.</li>
 </ul>
 
