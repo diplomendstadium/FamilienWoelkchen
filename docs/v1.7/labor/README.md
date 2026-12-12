@@ -52,4 +52,4 @@ Webserver geprüft, die Verwaltungsseite „Domain-Abkürzung“ als gerenderte 
 `internal/sonstiges` prüft Prüfsummen und CSP-Hashes, `internal/verwaltung` die Seite
 mit Eingaben, frischer Bestätigung und Rücksprung.
 
-Ergebnis des Laufs: [abnahme-ergebnis.txt](abnahme-ergebnis.txt).
+Ergebnis des Laufs: [abnahme-ergebnis.txt](abnahme-ergebnis.txt). Abnahme der veröffentlichten Dateien (SPEC.md 26.3, Teil 2): [abnahme-veroeffentlicht.txt](abnahme-veroeffentlicht.txt).
