@@ -115,8 +115,19 @@ func TestMailOberflaeche(t *testing.T) {
 		t.Errorf("Alias:\n%s", b)
 	}
 
+	// Kontaktadressen der Lernspiele mit deutlichem Hinweis.
+	if b := c.do("GET", "/domains/1", nil).Body.String(); !strings.Contains(b, "Kontaktadressen der Lernspiele") ||
+		!strings.Contains(b, "<code>1x1@familie.test</code> und <code>erdkundig@familie.test</code>") {
+		t.Errorf("Lernspiele-Hinweis fehlt:\n%s", b)
+	}
+	anna, err := d.S.AliasAdresse(context.Background(), "anna", "familie.test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	annaID := strconv.FormatInt(anna.ID, 10)
+
 	// Postfach anlegen: Passwort genau einmal in der Antwort.
-	w = c.post("/postfaecher/neu", "alias", "1", "domain", "1", "kontingent", "500", "grenze", "20")
+	w = c.post("/postfaecher/neu", "alias", annaID, "domain", "1", "kontingent", "500", "grenze", "20")
 	b = w.Body.String()
 	m := regexp.MustCompile(`<code class="geheim">([A-Za-z0-9]{32})</code>`).FindStringSubmatch(b)
 	if w.Code != 200 || m == nil || w.Header().Get("Cache-Control") != "no-store" {
@@ -185,7 +196,7 @@ func TestMailOberflaeche(t *testing.T) {
 	}
 
 	// Alias sperren und Sammelpostfach-Standardabsender.
-	wantRedirect(t, c.post("/domains/1", "aktion", "sperren", "alias", "1"), "/domains/1")
+	wantRedirect(t, c.post("/domains/1", "aktion", "sperren", "alias", annaID), "/domains/1")
 	if b := c.do("GET", "/domains/1", nil).Body.String(); !strings.Contains(b, "gesperrt") || !strings.Contains(b, "Entsperren") {
 		t.Error("Sperre nicht angezeigt")
 	}

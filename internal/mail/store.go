@@ -10,6 +10,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -259,12 +260,46 @@ func (s *Store) Einrichten(ctx context.Context) error {
 	}
 	// Nur einfügen, wenn es fehlt: Auch ein ignoriertes INSERT verbraucht
 	// eine AUTOINCREMENT-Nummer.
-	if err := s.DB.QueryRowContext(ctx, `SELECT count(*) FROM mailbox WHERE kind = 'sammel'`).Scan(&n); err != nil || n > 0 {
+	if err := s.DB.QueryRowContext(ctx, `SELECT count(*) FROM mailbox WHERE kind = 'sammel'`).Scan(&n); err != nil {
 		return err
 	}
-	_, err := s.DB.ExecContext(ctx, `INSERT INTO mailbox (kind, login, quota_bytes, daily_send_limit, created_at)
-		VALUES ('sammel', ?, ?, ?, ?)`, s.SammelLogin(), StandardKontingent, StandardVersandgrenze, s.jetzt())
-	return err
+	if n == 0 {
+		if _, err := s.DB.ExecContext(ctx, `INSERT INTO mailbox (kind, login, quota_bytes, daily_send_limit, created_at)
+			VALUES ('sammel', ?, ?, ?, ?)`, s.SammelLogin(), StandardKontingent, StandardVersandgrenze, s.jetzt()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// LernAliase sind die Kontaktadressen der Lernspiele unter der Hauptdomain
+// (SPEC.md 10.5, 15.1). Sie sind gewöhnliche Aliase ins Sammelpostfach.
+var LernAliase = []string{"1x1", "erdkundig"}
+
+// keyLernAliase merkt sich, dass die Aliase einmal angelegt wurden: Sperrt
+// oder löscht der Admin sie später, bleibt es dabei.
+// Der Maildienst ruft LernAliaseEinrichten beim Start nach Einrichten auf.
+const keyLernAliase = "lernaliase_angelegt"
+
+func (s *Store) LernAliaseEinrichten(ctx context.Context) error {
+	if s.Einstellung(ctx, keyLernAliase, "") != "" {
+		return nil
+	}
+	d, err := s.DomainName(ctx, s.Haupt)
+	if err != nil {
+		return err
+	}
+	for _, l := range LernAliase {
+		if _, err := s.AliasAnlegen(ctx, d.ID, l, "manuell"); err != nil && !errors.Is(err, ErrAliasVorhanden) && !errors.Is(err, ErrAliasGrenze) {
+			return err
+		}
+	}
+	return s.EinstellungSetzen(ctx, keyLernAliase, "1")
+}
+
+// IstLernAlias meldet, ob a eine Kontaktadresse der Lernspiele ist.
+func (s *Store) IstLernAlias(a Alias) bool {
+	return a.Domain == s.Haupt && slices.Contains(LernAliase, a.Lokalteil)
 }
 
 // DomainAnlegen legt eine weitere Domain an; sie nimmt erst nach TXT-Nachweis

@@ -249,7 +249,7 @@ type dnsZeile struct {
 type aliasZeile struct {
 	ID                                            int64
 	Anzeige, Herkunft, Erstellt, Letzte, Ein, Aus string
-	Gesperrt, Loeschbar, Reserviert               bool
+	Gesperrt, Loeschbar, Reserviert, Lernspiele   bool
 	PostfachID                                    int64
 }
 
@@ -287,6 +287,7 @@ func (s *Server) mailDomain(w http.ResponseWriter, r *http.Request) {
 		Aktiv              bool
 		Angenommen, Versen string
 		Unvollstaendig     bool
+		Lernspiele         []string
 	}{D: ds.Domain, V: ds.TestblockStandard, Aktiv: ds.Domain.Status == mail.StatusAktiv, Status: st[0], Klasse: st[1], Host: ds.Host, Geprueft: alterText(now, ds.Domain.DNSGeprueft),
 		Angenommen: zahlText(ds.Domain.Angenommen), Versen: zahlText(ds.Domain.Versendet)}
 	if ds.Domain.DNS != nil {
@@ -300,7 +301,10 @@ func (s *Server) mailDomain(w http.ResponseWriter, r *http.Request) {
 	for _, a := range ds.Aliase {
 		d.Aliase = append(d.Aliase, aliasZeile{ID: a.ID, Anzeige: a.Anzeige, Herkunft: herkunftText[a.Herkunft], Erstellt: tagText(a.Angelegt),
 			Letzte: alterText(now, a.LetzteEin), Ein: zahlText(a.Angenommen), Aus: zahlText(a.Versendet), Gesperrt: a.Gesperrt,
-			Loeschbar: a.Loeschbar, PostfachID: a.PostfachID})
+			Loeschbar: a.Loeschbar, PostfachID: a.PostfachID, Lernspiele: a.Lernspiele})
+		if a.Lernspiele {
+			d.Lernspiele = append(d.Lernspiele, a.Anzeige)
+		}
 	}
 	for _, b := range ds.Bloecke {
 		d.Bloecke = append(d.Bloecke, blockZeileAus(b))

@@ -114,6 +114,9 @@ func (d *Dienst) Vorbereiten(ctx context.Context) error {
 	if err := d.S.Einrichten(ctx); err != nil {
 		return err
 	}
+	if err := d.S.LernAliaseEinrichten(ctx); err != nil {
+		return err
+	}
 	return d.Aktualisieren(ctx)
 }
 
@@ -366,6 +369,9 @@ type AliasAnsicht struct {
 	Angenommen int64  `json:"angenommen"`
 	Versendet  int64  `json:"versendet"`
 	Loeschbar  bool   `json:"loeschbar"`
+	// Lernspiele: Kontaktadresse der Lernspiele (1x1@, erdkundig@ der
+	// Hauptdomain); die Mailverwaltung weist deutlich darauf hin.
+	Lernspiele bool `json:"lernspiele"`
 }
 
 func aliasAnsicht(a Alias) AliasAnsicht {
@@ -990,7 +996,9 @@ func (d *Dienst) domainSeite(ctx context.Context, id int64) (DomainSeite, error)
 		s.Domain.Angenommen += a.Angenommen
 		s.Domain.Versendet += a.Versendet
 		if a.BlockID == 0 {
-			s.Aliase = append(s.Aliase, aliasAnsicht(a))
+			v := aliasAnsicht(a)
+			v.Lernspiele = d.S.IstLernAlias(a)
+			s.Aliase = append(s.Aliase, v)
 		}
 	}
 	if s.Bloecke, err = d.testbloeckeAnsicht(ctx, id); err != nil {

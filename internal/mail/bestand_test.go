@@ -564,3 +564,32 @@ func TestOps(t *testing.T) {
 		t.Errorf("D4: %v", err)
 	}
 }
+
+func TestLernAliase(t *testing.T) {
+	ctx := context.Background()
+	s := testStore(t)
+	if err := s.LernAliaseEinrichten(ctx); err != nil {
+		t.Fatal(err)
+	}
+	a, err := s.AliasAdresse(ctx, "1x1", "example.org")
+	if err != nil || !s.IstLernAlias(a) || a.Gesperrt || a.PostfachID != 0 {
+		t.Fatalf("1x1@: %+v %v", a, err)
+	}
+	e, err := s.AliasAdresse(ctx, "erdkundig", "example.org")
+	if err != nil || !s.IstLernAlias(e) {
+		t.Fatalf("erdkundig@: %+v %v", e, err)
+	}
+	// Einmal angelegt, legt ein späterer Start gelöschte Aliase nicht neu an.
+	if err := s.AliasLoeschen(ctx, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.LernAliaseEinrichten(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AliasAdresse(ctx, "1x1", "example.org"); !errors.Is(err, ErrNichtGefunden) {
+		t.Errorf("gelöschter Alias kam zurück: %v", err)
+	}
+	if s.IstLernAlias(Alias{Domain: "andere.org", Lokalteil: "1x1"}) {
+		t.Error("1x1@ einer anderen Domain gilt als Lernalias")
+	}
+}

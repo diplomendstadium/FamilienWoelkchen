@@ -35,10 +35,14 @@
 <p class="leise klein">Erlaubt sind Buchstaben a–z, Ziffern und . _ + -. Groß- und Kleinschreibung zählen nicht; Punkte und Plus-Anteile schon („a.b“ und „ab“ sind verschiedene Aliase). postmaster@ und abuse@ sind reserviert und landen immer im Sammelpostfach.</p>
 <p><button type="submit">Alias anlegen</button></p>
 </form>
+{{if .Lernspiele}}<div class="meldung hinweis" id="lernspiele">
+<p><strong>Kontaktadressen der Lernspiele:</strong> {{range $i, $a := .Lernspiele}}{{if $i}} und {{end}}<code>{{$a}}</code>{{end}}.</p>
+<p>Die Hilfe des 1x1-Trainers und von Erdkundig nennt diese Adressen, ebenso jeder Zettel mit Einladungscodes. Über sie fragen Eltern und Kinder nach einem Einladungscode oder melden sich bei Fragen; Absender können also auch Kinder sein. Die Mails landen im Sammelpostfach. Gesperrt verwirft der Server sie stillschweigend; wer schreibt, erfährt davon nichts. Mehr dazu unter <a href="/lernen">Lernspiele</a>.</p>
+</div>{{end}}
 {{if or .Aliase .Bloecke}}<table>
 <thead><tr><th scope="col">Alias</th><th scope="col">Herkunft</th><th scope="col">Letzte Mail</th><th scope="col">Angenommen / versendet</th><th scope="col">Postfach</th><th scope="col">Aktion</th></tr></thead>
 <tbody>{{range .Aliase}}<tr>
-<td>{{.Anzeige}}{{if .Gesperrt}}<br><span class="zustand schlecht">gesperrt</span>{{end}}<br><span class="leise klein">seit {{.Erstellt}}</span></td>
+<td>{{.Anzeige}}{{if .Lernspiele}}<br><span class="zustand warn">Kontakt der Lernspiele</span>{{end}}{{if .Gesperrt}}<br><span class="zustand schlecht">gesperrt</span>{{end}}<br><span class="leise klein">seit {{.Erstellt}}</span></td>
 <td>{{.Herkunft}}</td>
 <td>{{.Letzte}}</td>
 <td>{{.Ein}} / {{.Aus}}</td>

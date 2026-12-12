@@ -153,7 +153,8 @@ func TestTestblock(t *testing.T) {
 	}
 	var ds DomainSeite
 	aufruf(t, d, "domain", map[string]int64{"id": h.ID}, &ds)
-	if len(ds.Aliase) != 1 || ds.Aliase[0].Adresse != "anna@example.org" || len(ds.Bloecke) != 1 || ds.TestblockStandard.KontingentMB != 50 {
+	// Neben anna@ die beiden Kontaktadressen der Lernspiele.
+	if len(ds.Aliase) != 3 || ds.Aliase[1].Adresse != "anna@example.org" || len(ds.Bloecke) != 1 || ds.TestblockStandard.KontingentMB != 50 {
 		t.Fatalf("Domainseite: %+v", ds)
 	}
 	id := z.ID
@@ -324,7 +325,7 @@ func TestTestblockAliasgrenze(t *testing.T) {
 	ctx := context.Background()
 	d, _, _ := blockDienst(t)
 	h, _ := d.S.DomainName(ctx, "example.org")
-	for i := 0; i < MaxAliaseJeDomain-2; i++ {
+	for i := 0; i < MaxAliaseJeDomain-2-len(LernAliase); i++ {
 		if _, err := d.S.DB.ExecContext(ctx, `INSERT INTO alias (domain_id, localpart, origin, created_at) VALUES (?, ?, 'manuell', 0)`, h.ID, "x"+itoa(int64(i))); err != nil {
 			t.Fatal(err)
 		}
