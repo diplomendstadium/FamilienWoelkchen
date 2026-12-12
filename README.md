@@ -1,6 +1,6 @@
 # FamilienWölkchen ☁️
 
-Stand: 10. Dezember 2026, Version v1.6. Lizenz: eigener Code [MIT](LICENSE); das
+Stand: 12. Dezember 2026, Version v1.7. Lizenz: eigener Code [MIT](LICENSE); das
 ausgelieferte Programm steht als Ganzes unter GPL-3.0, weil es den Listenparser AdGuard
 urlfilter (GPL-3.0) enthält (Einzelheiten in [DEPENDENCIES.md](DEPENDENCIES.md)).
 Was sich von Version zu Version geändert hat, steht in [CHANGELOG.md](CHANGELOG.md).
@@ -9,6 +9,11 @@ Was sich von Version zu Version geändert hat, steht in [CHANGELOG.md](CHANGELOG
 > und bleibt es. Wenn dir dein Wölkchen gefällt, halte es mit einer kleinen Spende auf
 > **[ko-fi.com/posteulen](https://ko-fi.com/posteulen)** frei und in Bewegung – davon wird
 > es weiterentwickelt. Versprochen: Das Geld fließt in Code, nicht in Werbebanner.
+
+> 🧘 **Keine Angst vor den vielen Einstellungen.** FamilienWölkchen ist direkt nach der
+> Installation fertig eingerichtet und sicher benutzbar. Du musst nichts weiter
+> konfigurieren. Alles, was in dieser Anleitung und im Adminbereich an Wahlmöglichkeiten
+> auftaucht, ist ein Angebot für später, keine Pflicht.
 
 ## Teil 1: Worum geht es?
 
@@ -107,7 +112,7 @@ Werbung, Tauschbörsen oder Spam ist ebenfalls nicht möglich.
 > meist nicht auf x86 umstellen, sondern muss neu angelegt werden. Ob dein Server
 > passt, zeigt `uname -m`: Es muss `x86_64` erscheinen.
 
-Diese Anleitung gilt für v1.6. Du brauchst:
+Diese Anleitung gilt für v1.7. Du brauchst:
 
 - einen frisch installierten Server mit Debian 13 für x86-Prozessoren (amd64, kein
   ARM), der nur für
@@ -140,11 +145,11 @@ mkdir -p /root/familienwoelkchen && cd /root/familienwoelkchen
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.6/familienwoelkchen-install.sh
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.7/familienwoelkchen-install.sh
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.6/familienwoelkchen-install.sh.sig
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.7/familienwoelkchen-install.sh.sig
 ```
 
 Der öffentliche Schlüssel des Herausgebers lautet:
@@ -361,7 +366,7 @@ Oben neben dem Namen zeigt ein Punkt, ob das Gerät gerade über das eigene VPN 
 grün mit „Eigenes VPN aktiv“, sonst rot mit „Ohne eigenes VPN“; ein Klick darauf
 erklärt es. Geräte im Tor-Modus sehen Rot, weil ihre Verbindungen über das Tor-Netz
 kommen und der Server sie nicht von fremden unterscheiden kann. Unten stehen drei
-Knöpfe nebeneinander: **Impressum**, die installierte Version (etwa „v1.6“) und
+Knöpfe nebeneinander: **Impressum**, die installierte Version (etwa „v1.7“) und
 **Quelltext/GitHub**. „Sonstiges“ führt zu kleinen Spielen und
 Werkzeugen, die ganz im Browser laufen: AudioTeppich (ein endloser Klangteppich aus
 Podcast-Gemurmel), CookieCollector (öffnet per Klick zufällige bekannte Seiten, damit
@@ -375,6 +380,13 @@ im Browser als App installieren („Zum Startbildschirm hinzufügen“) und ersc
 als „FamilienWölkchen · NAME“ mit eigenem Symbol; es funktioniert danach auch ohne
 Netz. Jedes Werkzeug ist eine einzelne HTML-Datei, die man auch herunterladen und
 lokal öffnen kann. Der Link „← FamilienWölkchen“ oben führt zurück.
+Kfz-Kosten erklärt sich über den Knopf „Hilfe“.
+
+**Domain-Abkürzung.** Besitzt du weitere Domains, kann jede davon direkt zu einem
+Werkzeug, zur Startseite oder zu einem bestimmten Pad führen, etwa eine kurze Domain
+zum 1x1-Trainer. Das ist eine Spielerei und ganz freiwillig. Eingerichtet wird es im
+Adminbereich unter „Domain-Abkürzung“; welche DNS-Einträge du dafür beim
+Domainanbieter brauchst, zeigt dir die Seite dort in einer Tabelle.
 
 Der Knopf **Impressum** steht in der Fußleiste der Startseite und von „Sonstiges“.
 Solange du nichts eingetragen hast, zeigt er einen allgemeinen Text: privates Projekt
@@ -645,8 +657,11 @@ im selben Lauf ohne Wartezeit, aber nur aus den erlaubten Paketquellen. Ändert 
 Update die Firewall oder SSH, installiert er es nicht unbeaufsichtigt; dann im
 Terminal `sudo familienwoelkchen install --release-dir PFAD` ausführen und wie bei der
 Installation aus einer zweiten SSH-Verbindung bestätigen. Lief drei Tage lang kein Debian-Update erfolgreich durch,
-meldet der Server das als Problem. Sofort installieren kannst du im Adminbereich unter
-„Updates“ oder mit:
+meldet der Server das als Problem. Nextcloud und die Notizen-App aktualisiert er im
+selben Lauf mit eigenem Rückweg; die Seite „Updates“ zeigt das Ergebnis getrennt. Wurde
+ein Nextcloud-Update zurückgenommen, versucht er dieselbe Version nachts nicht noch
+einmal, sondern erst eine neuere oder wenn du selbst sofort installierst. Sofort
+installieren kannst du im Adminbereich unter „Updates“ oder mit:
 
 ```bash
 sudo familienwoelkchen update

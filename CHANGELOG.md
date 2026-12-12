@@ -4,6 +4,54 @@ Alle Versionen von FamilienWölkchen. Format: neueste Version oben. Jede Version
 einen Abschnitt **Hinweise für Betreiber**. Ausführlich mit allen Prüfnachweisen stehen
 die Versionen in [release-notes/](release-notes/).
 
+## v1.7 – 12. Dezember 2026
+
+**Behoben:**
+
+- **Automatische Nextcloud-Updates** scheiterten und wurden zurückgenommen: Der
+  Wartungslauf entpackte neuen Nextcloud-Code mit der umask 0077 des Jobausführers,
+  Nextcloud konnte ihn nicht lesen. Der Updater setzt die Rechte jetzt ausdrücklich;
+  Installation und Update reparieren vorhandenen Code.
+- **Warnmails zu Nextcloud-Updates** liefen unter dem Code der Debian-Updates (etwa
+  „Paket aus nicht erlaubter Quelle“) und verschwanden mit dem nächsten Debian-Lauf.
+  Jetzt eigene Ereignisse mit dem gescheiterten Schritt.
+- Cron von Nextcloud lief nach einem gescheiterten Checkpoint nicht weiter.
+
+**Neu:**
+
+- **Domain-Abkürzung:** weitere eigene Domains leiten auf ein Werkzeug, die
+  Startseite, „Sonstiges“ oder ein Pad weiter. Neuer Menüpunkt im Adminbereich mit
+  DNS-Tabelle, eigener DNS-Prüfung, täglicher Nachprüfung; Teil der Sicherung.
+- Nextcloud-Ergebnis auf der Seite „Updates“ und in `familienwoelkchen update`.
+- **Hilfe in Kfz-Kosten**, Spendenlink in Kfz-Kosten und Zählerstände.
+
+**Geändert:**
+
+- Eine zurückgenommene Nextcloud-Version versucht der nächtliche Lauf nicht erneut;
+  eine neuere Version oder die Sofortinstallation schon.
+- Kfz-Kosten: geglättete Fahrleistung, rollierende Jahreskosten erst ab mehr als 14
+  Monaten Daten (ohne die ersten zwölf Monate), Jahreslinien und gleichmäßige
+  Beschriftung.
+- Nach der Bestätigung mit Passwort und Code zurück zur Ausgangsseite.
+- README: Hinweis, dass nach der Installation nichts eingestellt werden muss.
+- **Abhängigkeiten:** Etherpad 3.3.26 (Sicherheitsrelease: Chatnachrichten werden
+  geprüft), `modernc.org/memory` 1.13.2, `x/exp`; Komponentenrahmen ab Nextcloud 35.0.4
+  und Notizen 6.1.2.
+
+**Geprüft:** `tools/test`, Browserprüfung von Kfz-Kosten und Zählerstände,
+Laborabnahme mit dem Ausgangsstand der betroffenen Instanz (v1.6, Nextcloud 35.0.3)
+über das Update auf v1.7 bis Nextcloud 35.0.4, Domain-Abkürzung mit Pebble
+(`docs/v1.7/labor`, 24 Prüfungen; eine Abweichung war ein Fehler des Prüfskripts).
+
+### Hinweise für Betreiber
+
+- Der Wartungslauf, der v1.7 installiert, führt noch den Nextcloud-Schritt von v1.6
+  aus; nach der Reparatur durch v1.7 installiert er Nextcloud 35.0.4 meist gleich mit.
+  Muss auch die Notizen-App neu entpackt werden, kann er ein letztes Mal warnen; dann
+  folgt Nextcloud 35.0.4 in der nächsten Nacht oder mit „Jetzt prüfen und
+  installieren“.
+- Alte Warnungen zu Nextcloud kannst du im Adminbereich als behoben markieren.
+
 ## v1.6 – 10. Dezember 2026
 
 **Neu:**

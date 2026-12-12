@@ -1,6 +1,6 @@
 # FamilienWölkchen – Produktspezifikation
 
-Aktuelle Softwareversion: **v1.6**. Stand: 10. Dezember 2026.
+Aktuelle Softwareversion: **v1.7**. Stand: 12. Dezember 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 
@@ -21,7 +21,9 @@ in der Verwaltung (3.3.1, 10.3), IPv6 nachträglich (3.3.2) und die Ruhezeiten d
 Ausfallmeldung (16.4) in [docs/v1.5/labor](docs/v1.5/labor), dazu die Abnahme auf
 zwei echten Servern in [docs/v1.5/echtserver.md](docs/v1.5/echtserver.md), für die
 Werkzeuge CookieCollector und Kfz-Kosten, Zählerstände mit Dateiauswahl (10.1) und den
-Nextcloud-Hintergrund (10.2) in [docs/v1.6/labor](docs/v1.6/labor);
+Nextcloud-Hintergrund (10.2) in [docs/v1.6/labor](docs/v1.6/labor), für die
+Domain-Abkürzung (6.2), Nextcloud-Updates mit eigenem Checkpoint und Rechten des
+Programmcodes (18.3) und das Update v1.6 → v1.7 in [docs/v1.7/labor](docs/v1.7/labor);
 das Freigabeformat beschreibt
 [docs/freigabeformat.md](docs/freigabeformat.md). Geprüft wird lokal in virtuellen
 Maschinen und, wenn der Herausgeber sie bereitstellt, auf echten Servern (22.3).
@@ -90,6 +92,8 @@ Arbeitsweise:
   zuerst als Vorschlag mit Optionen vor (Abschnitt 22.1).
 - Nach jeder Stufe hält er an und legt einen Stufenbericht vor; die nächste Stufe
   beginnt erst nach Zustimmung des Herausgebers (Abschnitt 22.1).
+- Nachrichten des Herausgebers unterbrechen laufende Arbeit nur auf ausdrücklichen
+  Wunsch; sonst wird der begonnene Schritt erst beendet (Abschnitt 22.1).
 - SPEC.md, PROMPT.md und README.md beschreiben ausschließlich die aktuelle Fassung
   (Abschnitt 24.1).
 - Jede Version endet mit dem festen Abschluss aus Abschnitt 22.6 (Aufräumen
@@ -902,7 +906,8 @@ erzeugt keine Statistik mit Domainnamen. `unbound-control` ist nur über den lok
 Unix-Socket `/run/unbound.ctl` erreichbar (Debian-Voreinstellung, Besitzer und Gruppe
 unbound, Rechte 0660), nie über eine Netzadresse. Außer unbound selbst gehört nur der
 Broker der Gruppe unbound an; er verwendet den Socket nur, um für „DNS jetzt prüfen“
-den Cache einer Maildomain zu leeren (Abschnitt 15.1). Dafür spricht er das
+den Cache einer Maildomain zu leeren (Abschnitt 15.1) und, im Auftrag des
+Jobausführers, vor der Prüfung einer Domain-Abkürzung (Abschnitt 6.2). Dafür spricht er das
 Steuerprotokoll von unbound selbst über den Socket (`flush_zone`, `flush_negative`);
 `unbound-control` startet er nicht, weil es beim Start die Netzschnittstellen über
 Netlink abfragt und die Sandbox des Brokers nur Unix-Sockets erlaubt. Fällt unbound aus, gibt es keinen Ausweichweg
@@ -915,6 +920,43 @@ und `time.cloudflare.com` (Cloudflare), jeweils mit der Option `nts`.
 Unauthentisiertes NTP ist kein Ausweichweg; eine nicht synchronisierte Uhr melden
 Vorprüfung und Selbsttest. Weicht die Systemuhr vor der Installation mehr als
 1 Sekunde von der NTS-Zeit ab, bricht die Vorprüfung ab.
+
+### 6.2 Domain-Abkürzung
+
+Eine Domain-Abkürzung lässt eine weitere Domain des Betreibers auf eine Seite
+dieses Servers weiterleiten, etwa `abd.de` auf den 1x1-Trainer unter
+`https://domain.tld/werkzeuge/einmaleins.html` oder eine andere Domain auf ein
+bestimmtes Pad unter `https://pad.domain.tld/p/NAME`. Die Abkürzung leitet nur
+weiter (HTTP 302, ohne HSTS, mit `Referrer-Policy: no-referrer` und
+`X-Robots-Tag: noindex`); sie liefert selbst keine Inhalte und ändert keine
+Anmeldung. Nötig ist sie nicht: Ohne Eintrag gibt es keine Abkürzung.
+
+- Eingerichtet wird sie im Adminbereich unter dem eigenen Menüpunkt
+  „Domain-Abkürzung“. Erst dort, nicht im README, erklärt eine Tabelle die nötigen
+  DNS-Einträge mit den Adressen des Servers: A für die Domain und optional `www`;
+  AAAA nur mit IPv6 und dann genau auf die IPv6-Adresse des Servers; ohne IPv6 darf
+  es keinen AAAA-Eintrag geben.
+- Ziele sind nur Startseite, Seite „Sonstiges“, eines der Werkzeuge und bei
+  gewähltem Etherpad ein Pad mit gültigem Namen. Nextcloud, Mail, VPN und die
+  Verwaltung sind als Ziel ausgeschlossen; Namen der Hauptdomain und ihrer
+  Unternamen sowie doppelte Namen werden abgelehnt. Höchstens 20 Abkürzungen,
+  je mit optionaler `www`-Variante.
+- Hinzufügen und Entfernen verlangen eine frische Bestätigung (Abschnitt 7.4);
+  „Jetzt prüfen“ nicht. Der Broker prüft jeden Eintrag erneut und speichert die
+  Liste in der Betriebsdatenbank.
+- Jede Änderung, „Jetzt prüfen“ und eine tägliche Prüfung starten den Auftrag
+  „abkuerzungen“. Er leert die Namen im Cache von unbound (Abschnitt 6.1), fragt A
+  und AAAA über den lokalen validierenden Resolver ab und schreibt nur Einträge,
+  deren DNS auf den Server zeigt, in die von Caddy importierte Datei. Danach prüft
+  er das Caddyfile und lädt Caddy neu; scheitert das, gilt wieder der vorige
+  Inhalt (Ereignis `ABKUERZUNG_FEHLER`). Caddy holt das Zertifikat wie für die
+  eigenen Namen über TLS-ALPN-01 auf Port 443.
+- Zeigt eine aktive Abkürzung nicht mehr auf den Server, verliert sie ihre
+  Weiterleitung, damit Caddy keine aussichtslosen Zertifikatsanfragen stellt
+  (Ereignis `ABKUERZUNG_DNS`). Fällt das Ziel weg (Etherpad abgewählt), bleibt sie
+  ohne Weiterleitung eingetragen.
+- Die Liste gehört zur Betriebssicherung (`abkuerzungen.json`, Abschnitt 17); das
+  Prüfergebnis nicht. Nach einer Wiederherstellung läuft die Prüfung erneut.
 
 ## 7. Anmeldung, Passwörter, TOTP und Sitzungen
 
@@ -1049,7 +1091,10 @@ gegen Traversal, Headerinjection, SSRF, DNS-Rebinding und übergroße Eingaben s
 Neuer Backup-Empfänger, Export, Restore, Faktoränderung, endgültige Löschungen,
 Sperren oder Löschen eines Pads, Abwählen einer Komponente und vergleichbar
 sensible Vorgänge erfordern eine höchstens fünf Minuten alte
-erneute Passwort- und Faktorbestätigung. Passwortänderung sperrt bisherige Sitzungen.
+erneute Passwort- und Faktorbestätigung. Fehlt sie, leitet die Aktion zur Seite
+„Bestätigen“ und nach erfolgreicher Bestätigung zurück auf die Seite, von der die
+Aktion kam (nur eigene Seiten derselben Verwaltung, sonst „Konto und Sicherheit“);
+dort löst der Betreiber die Aktion erneut aus. Passwortänderung sperrt bisherige Sitzungen.
 Keine frei editierbaren Cronjobs, Firewallregeln, Paketquellen oder Shellfelder.
 
 ### 7.5 Ratenbegrenzung und Client-Rechenaufgaben
@@ -1466,7 +1511,7 @@ Geheimnisse oder fremden Clientadressen.
 Schlichte Übersicht unter Hauptdomain und www mit Links zu den aktivierten
 Komponenten und danach „Sonstiges“. Oben neben dem Namen steht die Anzeige „Eigenes VPN“,
 unten eine Fußleiste mit drei gleich gestalteten Knöpfen: „Impressum“, die
-installierte Versionsnummer (etwa „v1.6“) und „Quelltext/GitHub“ auf das Repository
+installierte Versionsnummer (etwa „v1.7“) und „Quelltext/GitHub“ auf das Repository
 (neuer Tab). Die Versionsnummer ist bewusst öffentlich, damit Familienmitglieder
 sehen, ob ihr Wölkchen aktuell ist. Keine öffentliche Anzeige von Auslastung,
 Nutzern, Padlisten oder internen Fehlern. Hinweistext in einfacher Sprache:
@@ -1536,6 +1581,16 @@ EinhornBall, 1x1-Trainer, Erdkundig, Kfz-Kosten und Zählerstände. Ihre Dateien
   (Schlüssel `fw-zaehlerstaende`), bietet es ihn auf dem Startbildschirm zur
   Übernahme an und entfernt ihn erst, nachdem er als Datei gespeichert ist. Kein
   Werkzeug ruft Nutzdaten automatisch vom Server ab.
+- Kfz-Kosten erklärt sich über den Knopf „Hilfe“ in einfachen Worten (Fahrzeug,
+  Einträge, Stichtag, Ergebnisse, Restwert, Speichern und Drucken). Die Fahrleistung
+  je Monat ist mit einem Gauß-Filter (Standardabweichung 45 Tage) geglättet, um den
+  Trend zu zeigen. Die rollierenden Jahreskosten erscheinen erst, wenn die Daten mehr
+  als 14 Monate umfassen; vorher nennt die Seite das Datum, ab dem sie verfügbar
+  sind. Ihre Grafik lässt die ersten zwölf Monate weg. Beide Grafiken zeigen
+  Jahreswechsel als gestrichelte Linien und beschriften Jahre, wenn die Daten
+  mindestens drei Kalenderjahre berühren, sonst Monate in gleichmäßigem Raster.
+- Kfz-Kosten und Zählerstände tragen oben einen Link „Spenden“ zu
+  ko-fi.com/posteulen (neuer Tab, nicht im Druck).
 - CookieCollector öffnet je Klick genau eine zufällige Seite aus seiner Liste in einem
   neuen Tab, ohne Wiederholung, bevor alle Seiten dran waren; von allein öffnet es
   nichts. Die Liste enthält keine Seiten, die eine Standard-Sperrliste des DNS-Filters
@@ -1607,8 +1662,8 @@ Aussehen.
 „Auch Server-Hausmeister brauchen Kaffee. Wenn dir dein Wölkchen gefällt, halte es
 mit einer kleinen Spende auf ko-fi.com/posteulen frei und in Bewegung. Davon wird
 FamilienWölkchen weiterentwickelt und bleibt für alle kostenlos.“ Dieselbe Bitte
-steht im README und im Etherpad-Starttext (11.1); Mail- und VPN-Verwaltung bleiben
-ohne.
+steht im README und im Etherpad-Starttext (11.1), als Link „Spenden“ in Kfz-Kosten
+und Zählerstände; Mail- und VPN-Verwaltung bleiben ohne.
 
 **Impressum.** In der Fußleiste der Startseite und der Seite „Sonstiges“ steht der
 Knopf „Impressum“ zur Seite `/impressum/` in derselben Gestalt. Ihren Text
@@ -3358,6 +3413,20 @@ eine externe Komponente nach dem Update mit der installierten U1-Version nicht
 mehr funktionsfähig, wird sie geordnet in den sicheren Zustand versetzt und das
 Problem mit Abhilfe gemeldet.
 
+Nextcloud-Server und Notizen-App aktualisiert der Wartungslauf mit eigenem
+Checkpoint (Wartungsmodus, Datenbankauszug, Notizen-App) und Rückweg. Neuer
+Programmcode liegt root-eigen unter `/opt/familienwoelkchen-nextcloud/VERSION`
+und ist für Nextcloud nur lesbar: Verzeichnisse 0755, Dateien 0644, unabhängig von
+der umask des Jobausführers (0077). Installation und U1-Update setzen diese Rechte
+auch für vorhandene Versionen und Apps. Nextcloud-Updates melden eigene Ereignisse
+(`NC_UPDATE_FEHLGESCHLAGEN`, `NC_UPDATE_ZURUECKGESTELLT`) mit dem gescheiterten
+Schritt; ein erfolgreicher Debian-Lauf hebt sie nicht auf. Die Seite „Updates“ des
+Adminbereichs und `familienwoelkchen update` zeigen das Ergebnis getrennt von den
+Debian-Updates. Eine zurückgenommene Kombination aus Server- und Notizen-Version
+versucht der nächtliche Lauf nicht erneut; eine neuere Version oder die manuelle
+Sofortinstallation („Jetzt prüfen und installieren“, `familienwoelkchen update`)
+versucht es wieder.
+
 ### 18.4 Ablauf ab 04:00 Uhr
 
 Ein einzelner persistenter Wartungsplan in Europe/Berlin für U1 und U2. Keine
@@ -3774,6 +3843,12 @@ Routineentscheidungen innerhalb dieser Vorgaben trifft der Entwickleragent selbs
 Bei fehlenden unverzichtbaren Eingaben oder einer notwendigen Produktentscheidung
 fragt er auch innerhalb einer Stufe gezielt beim Herausgeber nach.
 
+Nachrichten des Herausgebers während laufender Arbeit unterbrechen diese nur, wenn
+er das ausdrücklich verlangt. Sonst führt der Entwickleragent den begonnenen Schritt
+(etwa einen Laborlauf, Build oder Test) zu Ende und wendet sich danach den neuen
+Ideen und Fragen zu; eine Frage nach dem Stand beantwortet er kurz, ohne laufende
+Arbeit abzubrechen.
+
 ### 22.2 Stufen
 
 | Stufe | Abgegrenztes Ergebnis | Eintritt/Abnahme |
@@ -3812,7 +3887,7 @@ lokale KVM-VMs mit den Eckwerten der Referenz (Abschnitt 20.2), einer Infrastruk
 mit DNSSEC-signierter Testzone `familie.test`, Pebble als Labor-Zertifizierungsstelle,
 lokalen Mailgegenstellen und einem lokalen Freigabeserver für Updatepfade, alles mit
 Testbuilds (Abschnitt 5.7). Die Skripte liegen in `docs/s1/labor` (Grundaufbau) und
-`docs/v1.1/labor` bis `docs/v1.6/labor` (Abnahmen v1.1 bis v1.6). Was sich so nicht prüfen lässt, wird offen
+`docs/v1.1/labor` bis `docs/v1.7/labor` (Abnahmen v1.1 bis v1.7). Was sich so nicht prüfen lässt, wird offen
 benannt und nicht als geprüft ausgegeben: Zustellung an fremde Mailserver und deren
 Spamfilter, Reverse-DNS beim Hoster, Let's Encrypt selbst, Port-25-Sperren und
 Eigenheiten bestimmter Hoster. Diese realen Wege sind mit v1.0 auf einem echten
@@ -3980,6 +4055,8 @@ beauftragt:
 | T53 | Erscheinungsbild im Adminbereich wählbar (CSRF, nur bekannte Werte, kein Zusatzfeld, im Mailbereich nicht vorhanden); nach der Wahl liefern Startseite, Verwaltung und Etherpad-Startseite das gewählte Stylesheet mit `Cache-Control: no-cache`, Nextcloud Akzent, Hintergrund, Logo, Favicon und erzwungene Darstellung der Tabelle in 10.2; zwei Wahlen kurz nacheinander: die letzte gilt; zurück zur Neon-Werkstatt entfernt `enforce_theme`; Wahl bleibt über Updates erhalten; schlichte Fassungen ohne Verläufe, Schatten, Animationen und Übergänge, mit denselben Klassen wie die Neon-Werkstatt und Kontrast nach WCAG (Unit-Tests) |
 | T54 | Etherpad wieder wählen aus dem Adminbereich: ohne Häkchen und ohne frische Bestätigung kein Auftrag; fehlender DNS-Eintrag für pad.: Auftrag scheitert in der Vorprüfung, nichts verändert, Befunde mit Abhilfe auf der Etherpad-Seite; Abbruch mitten in der Einrichtung (Labor: Node.js per apt-Pin gesperrt): Ursache auf der Etherpad-Seite, erneute Wahl nach der Behebung setzt fort und meldet die Installation vollständig; nach einer Installation ohne Etherpad wird Node.js nachinstalliert; mit Eintrag: Etherpad unter pad. erreichbar im gewählten Erscheinungsbild, `ETHERPAD_GEWAEHLT` vermerkt, keine Ausfallmeldung; eine nötige Firewall-/SSH-Änderung bricht vor jeder Änderung ab. Speicher vergrößern: nur ganze GB bis zum Höchstwert, nur fw-admin und root, Häkchen und frische Bestätigung, zweiter Auftrag abgelehnt ohne die erste Wahl zu ändern; Volume und Dateisystem wachsen im laufenden Betrieb, Nextcloud bleibt erreichbar; laufender und letzter Auftrag werden angezeigt |
 | T55 | `install --ipv6 ja` auf einer Installation ohne IPv6: mit `--nicht-interaktiv`, `--aktualisieren` oder `--ohne-netzaenderung` abgelehnt, „nein“ auf die Rückfrage ändert nichts; ohne AAAA-Einträge scheitert die Vorprüfung mit Wiederholungsbefehl `install --check --ipv6 ja`; mit Einträgen: Hinweis, Rückfrage, Bestätigung aus zweiter SSH-Verbindung, danach SSH (`AddressFamily any`), Postfix (`inet_protocols all`), Nextcloud und Verwaltung über IPv6 erreichbar, Installationszustand mit IPv6-Adresse; `install --ipv6 nein` nach Entfernen der AAAA-Einträge stellt reines IPv4 wieder her; keine Ausfallmeldung währenddessen |
+| T56 | Domain-Abkürzung: Hauptdomain, ihre Unternamen, doppelte Namen, IP-Adressen, Ziele außerhalb der Liste und ungültige Padnamen abgelehnt (Verwaltung und Broker); Hinzufügen und Entfernen nur mit frischer Bestätigung, „Jetzt prüfen“ ohne; DNS passend: Weiterleitung 302 auf das Ziel mit gültigem Zertifikat über TLS-ALPN-01, auch für `www`; AAAA ohne IPv6 am Server oder fehlender A-Eintrag: keine Weiterleitung, Befund mit Abhilfe; nachträglich gesetzter Eintrag wird mit „Jetzt prüfen“ aktiv; verlorener Eintrag schaltet ab und meldet `ABKUERZUNG_DNS`; ungültige Caddy-Datei: vorheriger Inhalt gilt weiter, `ABKUERZUNG_FEHLER`; Etherpad abgewählt: Pad-Ziel ohne Weiterleitung; entfernte Abkürzung leitet nicht mehr weiter; Liste in der Betriebssicherung, manipulierte Liste bei der Wiederherstellung abgelehnt |
+| T57 | Nextcloud-Update 35.0.3 → 35.0.4 im Wartungslauf: neuer Code und Apps für Nextcloud lesbar, unabhängig von der umask 0077 des Jobausführers (Unit-Test und Labor); vom alten Stand unlesbar hinterlassener Code wird bei Installation und U1-Update repariert; Ergebnis mit Versionen und gescheitertem Schritt auf der Seite „Updates“ und in `familienwoelkchen update`; eigene Ereignisse `NC_UPDATE_*`, die ein Debian-Lauf nicht aufhebt; eine zurückgenommene Kombination aus Server- und Notizen-Version versucht nur eine neuere Version oder die Sofortinstallation erneut; scheitert der Checkpoint, läuft der Cron von Nextcloud weiter |
 
 Datenschutztests können nur die untersuchten Pfade und Versionen nachweisen;
 zusätzlich sind Konfiguration und Datenmodell zu prüfen. Ein einfaches Suchen nach
@@ -4000,7 +4077,9 @@ ersten Login, TOTP, Root-Notfallbefehl, täglichen Betrieb, Benachrichtigungen,
 U1-Verzögerung, Signaturstatus, Lückenabgleich mit osv.dev, Integritätsprüfung,
 Sicherung und Restore sowie den Schutz gegen Zugriffe beim Serveranbieter mit der
 LUKS-Anleitung für Hetzner (Abschnitt 9.4). Ganz oben steht augenzwinkernd, aber gut
-sichtbar die Spendenbitte mit ko-fi.com/posteulen (Abschnitt 10.1). Alle Optionen, Defaults und Auswirkungen
+sichtbar die Spendenbitte mit ko-fi.com/posteulen (Abschnitt 10.1), gleich danach der
+Hinweis, dass FamilienWölkchen nach der Installation ohne weitere Einstellungen
+benutzbar ist und alle Wahlmöglichkeiten Angebote für später sind. Alle Optionen, Defaults und Auswirkungen
 aus einer mit der Implementierung synchron gehaltenen Liste dokumentieren.
 Solange es keine installierbare Freigabe gibt, sagt der zweite Teil das klar.
 
@@ -4147,7 +4226,7 @@ Artefakte werden nicht überschrieben. Gibt es frühere Freigaben (lokale oder
 entfernte Tags vX.Y unterhalb der neuen Version), bricht `prepare` ab, wenn
 `update_from_minimum_version` in `release/release-policy.json` fehlt, ungültig ist
 oder über der neuesten früheren Freigabe liegt: Ohne Updatepfad lehnen laufende
-Instanzen die Freigabe ab (so geschehen bei v1.1; v1.2 bis v1.6 erlauben Updates ab v1.0).
+Instanzen die Freigabe ab (so geschehen bei v1.1; v1.2 bis v1.7 erlauben Updates ab v1.0).
 
 `prepare` erzeugt außerdem ausschließlich für lokale Prüfungen
 `allowed_signers.release` für Prinzipal/Namespace familienwoelkchen-release,
@@ -4177,7 +4256,7 @@ eingerichtetem GitHub-Schreibzugang. Sie erzeugt keine neuen Signierschlüssel.
 ```bash
 set -euo pipefail
 
-FW_VERSION='v1.6'
+FW_VERSION='v1.7'
 FW_SIGNING_KEY='/ABSOLUTER/PFAD/ZUM/SSH-SIGNIERSCHLUESSEL'
 FW_SIGNING_PUBLIC_KEY="${FW_SIGNING_KEY}.pub"
 FW_RELEASE_DIR="dist/${FW_VERSION}"
@@ -4316,8 +4395,8 @@ echte Server bereit, kommt die Abnahme auf echten Servern nach Abschnitt 22.3 hi
 
 1. **Funktion, vor dem Signieren:** Ein Testbuild des freizugebenden Programmstands
    (spätere Commits bis zur Freigabe ändern nur Dokumente) besteht die Laborabnahme
-   der Version (für v1.6
-   `docs/v1.6/labor/abnahme.sh`): frische Installation in einer KVM-VM mit
+   der Version (für v1.7
+   `docs/v1.7/labor/abnahme.sh`): frische Installation in einer KVM-VM mit
    Labor-CA, alle Prüfungen der Version, Update von der vorigen Version und die
    Integritätsprüfung nach Installation und Update ohne Befund. Für ein reines
    Werkzeug-Update gilt stattdessen die verkürzte Abnahme nach Abschnitt 22.5.

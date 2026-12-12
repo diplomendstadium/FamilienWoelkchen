@@ -1,0 +1,89 @@
+Laborabnahme v1.7 – Ergebnis (12. Dezember 2026)
+Geprüfter Programmstand: der Freigabecommit dieser Datei (Testbuild v1.7 aus diesem
+Stand, v1.6 aus dem Tag v1.6 mit dem Laborpatch v1.6-nextcloud-35.0.3.patch, beide mit
+demselben Testschlüssel). Nach dem Bau der Testbuilds änderten sich nur Prüfskript und
+Dokumentation; das Etherpad-Bündel des Testbuilds ist byte-gleich mit dem aus dem
+Commit reproduzierten (Pin in release/etherpad.json).
+Komponenten im Lauf: Nextcloud 35.0.3 → 35.0.4, Notizen 6.1.2, Etherpad 3.3.26.
+
+Befund der Produktivinstanz nachgestellt: Unter v1.6 entpackt der Wartungslauf
+(Jobausführer mit UMask=0077) Nextcloud 35.0.4 mit Rechten 0700, `occ upgrade`
+scheitert, der Rückweg setzt 35.0.3 wieder ein, und das Ereignis läuft als
+U2_UPDATE_FEHLGESCHLAGEN/zurueckgenommen.
+
+Im Update-Lauf auf v1.7 repariert der Installer v1.7 die Rechte des vorhandenen
+35.0.4-Codes. Der Nextcloud-Schritt desselben Laufs, noch vom v1.6-Programm
+ausgeführt, findet den Code dann lesbar vor und installiert 35.0.4 (die Notizen-App
+war schon auf 6.1.2 und musste nicht neu entpackt werden). Ein zweiter Lauf war
+deshalb nicht nötig; das Ergebnis dieses Laufs steht noch im v1.6-Format, daher zeigt
+`status.updates` keinen Nextcloud-Eintrag.
+
+Die eine als FEHLER gezählte Prüfung („Nextcloud 35.0.4 aktiv, Wartungsmodus aus“) ist
+ein Fehler des Prüfskripts: Es verglich das Ziel des Links `aktuell` mit einem
+absoluten Pfad, der Link ist aber relativ (`aktuell -> 35.0.4`). Nach dem Lauf
+nachgeprüft: `occ status` zeigt 35.0.4.3, `maintenance: false`, `needsDbUpgrade:
+false`; `readlink -f` liefert /opt/familienwoelkchen-nextcloud/35.0.4. Das Skript
+nutzt jetzt `readlink -f`. Der Selbsttest meldet nur das Mail-DNS der Laborzone, die
+keine MX-, SPF-, DKIM- und DMARC-Einträge hat.
+
+== Installation v1.6 mit Nextcloud 35.0.3 (Laborpatch) und Etherpad
+VM v17-ziel läuft (SSH-Port 2263, Labor-IP 198.51.100.10)
+Installation 1 in v17-ziel beendet mit Exitcode 0
+OK      Installation v1.6: Exitcode 0, Nextcloud 35.0.3
+== Nextcloud-Update unter v1.6 (Befund der Produktivinstanz)
+  Erfolgreich abgeschlossen nach 1:52: erfolgreich
+  FamilienWölkchen:   
+  Debian-Updates:  (0 Pakete) 
+  Ergebnis: {"u1":{"zustand":"keine"},"u2":{"zustand":"keine","pakete":0},"nextcloud":{"zustand":"zurueckgenommen","grund":"zurueckgenommen","von":"35.0.3","nach":"35.0.4","notizen":"6.1.2"},"neustart":false}
+  aktuell -> 35.0.3, Rechte 35.0.4: 700, offen: U2_UPDATE_FEHLGESCHLAGEN/zurueckgenommen
+OK      v1.6 nimmt das Nextcloud-Update zurück; Code 35.0.4 für Nextcloud unlesbar (Ursache nachgestellt)
+== Update v1.6 → v1.7 im Terminal
+  Erfolgreich abgeschlossen nach 2:09: erfolgreich
+  FamilienWölkchen: installiert v1.7 
+  Debian-Updates: keine (0 Pakete) 
+  Ergebnis: {"u1":{"zustand":"installiert","version":"v1.7","termin":1797335790,"neu":["v1.7"]},"u2":{"zustand":"keine","pakete":0},"nextcloud":{"zustand":"installiert","von":"35.0.3","nach":"35.0.4","notizen":"6.1.2"},"neustart":false}
+  Dauer des Updates: 129 s
+OK      Update v1.6 → v1.7 im Terminal
+  Nextcloud nach dem Lauf: 35.0.4, Rechte 35.0.4: 755 (Nextcloud-Schritt dieses Laufs führt noch v1.6 aus)
+OK      Installer v1.7 repariert die Rechte des vorhandenen Codes
+OK      Fußleiste der Startseite zeigt v1.7
+== Nextcloud-Update 35.0.3 → 35.0.4 mit v1.7 (18.3)
+FEHLER  Nextcloud 35.0.4 aktiv, Wartungsmodus aus
+OK      Notizen-App 6.1.2 aktiv (gefunden: 6.1.2)
+OK      Nextcloud antwortet, Cron-Timer läuft
+  status.updates: None gesperrt: ''
+  offene NC-Ereignisse: keine
+OK      keine offenen Nextcloud-Updateereignisse
+OK      Code und Apps für Nextcloud lesbar
+== Domain-Abkürzung (6.2)
+OK      Name der Hauptdomain abgelehnt
+  Auftrag: succeeded -
+   kurz.test aktiv 
+   ohne6.kurz.test dns ohne6.kurz.test: AAAA-Eintrag 2001:db8::99 bitte löschen (der Server nutzt kein IPv6)
+   spaeter.kurz.test dns spaeter.kurz.test: kein A-Eintrag (erwartet 198.51.100.10)
+OK      DNS-Prüfung: passend aktiv, AAAA ohne IPv6 und fehlender A-Eintrag erkannt
+  kurz.test: 302 https://familie.test/werkzeuge/einmaleins.html
+  www.kurz.test: 302 https://familie.test/werkzeuge/einmaleins.html
+OK      kurz.test und www.kurz.test leiten mit Pebble-Zertifikat auf den 1x1-Trainer
+OK      ohne6.kurz.test ohne Weiterleitung (Antwort: 000)
+  Auftrag: succeeded -
+OK      nachträglich gesetzter DNS-Eintrag: spaeter.kurz.test leitet auf die Startseite
+  Auftrag: succeeded -
+OK      entfernte Abkürzung leitet nicht mehr weiter (Antwort: 000)
+OK      eigene Namen unverändert erreichbar
+== Werkzeuge (10.1)
+OK      alle Werkzeuge byte-genau wie im Repository (Kfz-Kosten, Zählerstände geändert)
+== Etherpad (11, Abhängigkeiten)
+  Etherpad nach dem Update: 3.3.26, pad.familie.test: 200
+OK      Etherpad 3.3.26 läuft unter pad.familie.test
+  DIENST_AUSGEFALLEN seit Beginn des Updates: keine
+OK      keine Ausfallmeldung seit dem Update
+OK      nach dem Update auf v1.7: acht Dienstprofile erzwingend geladen
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+OK      nach dem Update auf v1.7: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      nach dem Update auf v1.7: Integritätsprüfung ohne Befund
+OK      nach dem Update auf v1.7: AppArmor hat nichts verweigert
+
+Abnahme v1.7: 24 Prüfungen, 1 Fehler
+rc=1

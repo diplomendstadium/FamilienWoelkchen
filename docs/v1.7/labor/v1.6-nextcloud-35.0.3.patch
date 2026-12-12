@@ -1,0 +1,20 @@
+diff --git a/internal/install/nextcloud.go b/internal/install/nextcloud.go
+index c3c9993..4e5acd5 100644
+--- a/internal/install/nextcloud.go
++++ b/internal/install/nextcloud.go
+@@ -266,7 +266,14 @@ func (in *installer) ncServer(ctx context.Context, srv componentframe.Download)
+ 	if err != nil {
+ 		return failStep(ExitStep, "Nextcloud-Releasequelle nicht erreichbar: "+err.Error(), "Verbindung zu download.nextcloud.com prüfen und den Aufruf wiederholen.")
+ 	}
+-	v, err := nextcloud.NeuesteImRahmen(vs, k.AllowedMajorVersions, k.MinimumVersion)
++	// Nur Labor v1.7: Ausgangsstand eines Servers mit Nextcloud 35.0.3.
++	var bis []string
++	for _, x := range vs {
++		if nextcloud.VersionVergleichen(x, "35.0.3") <= 0 {
++			bis = append(bis, x)
++		}
++	}
++	v, err := nextcloud.NeuesteImRahmen(bis, k.AllowedMajorVersions, k.MinimumVersion)
+ 	if err != nil {
+ 		return failStep(ExitStep, err.Error(), "Eine neuere FamilienWölkchen-Freigabe abwarten.")
+ 	}
