@@ -15,7 +15,7 @@
 <p class="leise">Sicherungen werden mit age an diesen öffentlichen Schlüssel verschlüsselt. Der Server kennt nur ihn; entschlüsseln kann nur, wer den privaten Schlüssel hat. Ändern verlangt eine frische Bestätigung mit Passwort und Code.</p>
 <form method="post" action="/sicherung/schluessel"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit">{{if .EmpfaengerGesetzt}}Neuen Schlüssel erzeugen{{else}}Schlüssel erzeugen{{end}}</button></form>
 <form method="post" action="/sicherung/empfaenger"><input type="hidden" name="csrf" value="{{$.CSRF}}">
-<label for="empfaenger">Oder eigenen age-Empfänger eintragen (age1…)</label>
+<label for="empfaenger">Oder eigenen age-Empfänger eintragen (age1…, klassischer X25519-Schlüssel; mit age ab Version 1.4 erzeugen mit <code>age-keygen -pq=false</code>)</label>
 <input type="text" id="empfaenger" name="empfaenger" autocomplete="off" spellcheck="false" maxlength="100">
 <button class="zweit" type="submit">Empfänger speichern</button></form>
 </div>

@@ -200,7 +200,7 @@ func (s *Server) sicherungEmpfaenger(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := sicherung.ParseEmpfaenger(f["empfaenger"]); err != nil {
-		s.fehler(w, r, http.StatusBadRequest, "Das ist kein age-Empfänger (beginnt mit age1).")
+		s.fehler(w, r, http.StatusBadRequest, "Das ist kein klassischer age-Empfänger (age1…, höchstens 100 Zeichen). Post-Quanten-Schlüssel (age1pq1…) werden nicht unterstützt; mit age ab Version 1.4 einen Schlüssel mit „age-keygen -pq=false“ erzeugen.")
 		return
 	}
 	if _, ok := s.brokerOK(r.Context(), "sicherung.empfaenger", map[string]string{"empfaenger": f["empfaenger"]}); ok {
