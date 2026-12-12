@@ -90,6 +90,11 @@ var (
 	lernenAbwaehlen    = install.LernenAbwaehlen
 	lernenGewaehlt     = lernen.Gewaehlt
 	lernenVorher       = func() lernen.Pruefung { return lernen.LiesPruefung(lernen.PruefungPfad) }
+	// lernenCacheLeeren entfernt alte Antworten für lernen. aus unbound, damit
+	// ein gerade gesetzter DNS-Eintrag sofort zählt (wie bei den Abkürzungen).
+	lernenCacheLeeren = func(ctx context.Context, domain string) error {
+		return brokerOp(ctx, "dns.cache_leeren", map[string]string{"domain": lernen.Host(domain)})
+	}
 )
 
 // lernenEreignisse hält LERNEN_DNS offen, solange die gewählten Lernspiele
@@ -122,6 +127,7 @@ func lernenPruefenAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (strin
 	}
 	vorher := lernenVorher().Aktiv
 	l.js.Fortschritt(ctx, j.ID, 0, 0)
+	lernenCacheLeeren(ctx, st.Inputs.Domain)
 	p, err := lernenAnwenden(ctx, st, true)
 	if err != nil {
 		l.ev.Record(ctx, "LERNEN_FEHLER", "lernen")
@@ -143,6 +149,7 @@ func lernenAnwahlAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (string
 		return job.Failed, "LERNEN_FEHLER", ""
 	}
 	vorher := lernenVorher().Aktiv
+	lernenCacheLeeren(ctx, st.Inputs.Domain)
 	p, err := lernenAnwaehlen(ctx, st, func(i int) { l.js.Fortschritt(ctx, j.ID, i, 0) })
 	if err != nil {
 		l.ev.Record(ctx, "LERNEN_FEHLER", "lernen")

@@ -1983,7 +1983,8 @@ läuft, aber Caddy bedient `lernen.` erst, wenn A und AAAA über den lokalen Res
 auf den Server zeigen (Prüfergebnis `/etc/familienwoelkchen/lernen/pruefung.json`).
 Bis dahin bleibt `LERNEN_DNS` als Hinweis offen, der Adminbereich zeigt die nötigen
 Einträge, und der Jobausführer prüft einmal täglich (Auftrag `lernen-pruefen`, auch
-über „Jetzt prüfen“). Stimmt das DNS, schreibt der Auftrag Host und Weiterleitungen
+über „Jetzt prüfen“); vorher entfernt er die zwischengespeicherte Antwort des lokalen
+Resolvers, damit ein gerade gesetzter Eintrag sofort zählt. Stimmt das DNS, schreibt der Auftrag Host und Weiterleitungen
 für Caddy, prüft das Zertifikat, schreibt Startseite und „Sonstiges“ neu und stößt
 die Prüfung der Domain-Abkürzungen an. Einmal aktiv, bleibt `lernen.` aktiv, bis der
 Betreiber die Lernspiele abwählt; ein späterer DNS-Fehler schaltet nichts ab.

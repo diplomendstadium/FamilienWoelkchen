@@ -24,7 +24,7 @@ func TestLernenAuftraege(t *testing.T) {
 	defer db.Close()
 	l := &laufzeit{db: db, js: &job.Store{DB: db}, ev: ereignis.New(db, nil)}
 	ctx := context.Background()
-	alt := []any{lernenInstallation, lernenAnwenden, lernenZertifikat, lernenAnwaehlen, lernenAbwaehlen, lernenGewaehlt, lernenVorher}
+	alt := []any{lernenInstallation, lernenAnwenden, lernenZertifikat, lernenAnwaehlen, lernenAbwaehlen, lernenGewaehlt, lernenVorher, lernenCacheLeeren}
 	defer func() {
 		lernenInstallation = alt[0].(func() (*install.State, error))
 		lernenAnwenden = alt[1].(func(context.Context, *install.State, bool) (lernen.Pruefung, error))
@@ -33,7 +33,10 @@ func TestLernenAuftraege(t *testing.T) {
 		lernenAbwaehlen = alt[4].(func(context.Context, *install.State, func(int)) error)
 		lernenGewaehlt = alt[5].(func() bool)
 		lernenVorher = alt[6].(func() lernen.Pruefung)
+		lernenCacheLeeren = alt[7].(func(context.Context, string) error)
 	}()
+	var geleert []string
+	lernenCacheLeeren = func(_ context.Context, d string) error { geleert = append(geleert, d); return nil }
 	st := &install.State{}
 	st.Inputs.Domain = "familie.test"
 	lernenInstallation = func() (*install.State, error) { return st, nil }
@@ -78,6 +81,9 @@ func TestLernenAuftraege(t *testing.T) {
 	// Gewählt, DNS fehlt: Hinweis offen, keine Abkürzungsprüfung.
 	if pruefen() != job.Succeeded || offen("LERNEN_DNS") != 1 || abkuerzungsAuftraege() != 0 || zertifikat != 0 {
 		t.Fatalf("ohne DNS: dns=%d abk=%d zert=%d", offen("LERNEN_DNS"), abkuerzungsAuftraege(), zertifikat)
+	}
+	if len(geleert) != 1 || geleert[0] != "familie.test" {
+		t.Fatalf("Cache vor der Prüfung nicht geleert: %v", geleert)
 	}
 	// Tägliche Nachprüfung: einmal je Tag, solange das DNS fehlt.
 	now := time.Date(2026, 12, 12, 4, 0, 0, 0, time.UTC)
@@ -126,5 +132,8 @@ func TestLernenAuftraege(t *testing.T) {
 	z, _, _ = lernenAnwahlAusfuehren(ctx, l, job.Job{ID: 3, Art: "lernen-anwahl"})
 	if z != job.Succeeded || !gewaehlt || offen("LERNEN_ABGEWAEHLT") != 0 || offen("LERNEN_GEWAEHLT") != 1 || offen("LERNEN_DNS") != 1 {
 		t.Fatalf("Anwahl: %s abgew=%d gew=%d dns=%d", z, offen("LERNEN_ABGEWAEHLT"), offen("LERNEN_GEWAEHLT"), offen("LERNEN_DNS"))
+	}
+	if geleert[len(geleert)-1] != "familie.test" || len(geleert) < 3 {
+		t.Fatalf("Cache vor der Anwahl nicht geleert: %v", geleert)
 	}
 }
