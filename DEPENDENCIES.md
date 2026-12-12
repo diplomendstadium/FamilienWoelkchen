@@ -37,7 +37,7 @@ Programmarchivs):
 | `github.com/pquerna/otp` | v1.5.0 | TOTP nach RFC 6238 (Codeerzeugung, otpauth-URI, QR-Bild); Pflegezustand in S2 geprüft: letzte Sicherheitskorrektur Dezember 2024, nicht archiviert, keine OSV-Meldung | https://proxy.golang.org/ | Apache-2.0 (mit NOTICE) |
 | `github.com/boombuler/barcode` | v1.1.1 | QR-Code-Erzeugung für `pquerna/otp` (lokal, kein Fremddienst) | https://proxy.golang.org/ | MIT |
 | `modernc.org/sqlite` | v1.64.0 | SQLite ohne cgo für Verwaltungs- und Ereignisdatenbanken | https://proxy.golang.org/ | BSD-3-Clause AND blessing (SQLite gemeinfrei) |
-| `modernc.org/libc` | v1.83.1 | C-Laufzeit für `modernc.org/sqlite` (enthält Teile von musl, go-netdb, nixpkgs) | https://proxy.golang.org/ | BSD-3-Clause AND MIT |
+| `modernc.org/libc` | v1.83.2 | C-Laufzeit für `modernc.org/sqlite` (enthält Teile von musl, go-netdb, nixpkgs) | https://proxy.golang.org/ | BSD-3-Clause AND MIT |
 | `modernc.org/mathutil` | v1.7.1 | von `modernc.org/libc` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
 | `modernc.org/memory` | v1.13.2 | Speicherverwaltung von `modernc.org/libc` | https://proxy.golang.org/ | BSD-3-Clause |
 | `github.com/dustin/go-humanize` | v1.1.0 | von `modernc.org/libc` genutzt | https://proxy.golang.org/ | MIT |
@@ -55,7 +55,7 @@ Programmarchivs):
 | `github.com/quic-go/qpack` | v0.6.0 | von `quic-go` genutzt | https://proxy.golang.org/ | MIT |
 | `github.com/robfig/cron/v3` | v3.0.1 | von `golibs` genutzt (Zeitpläne) | https://proxy.golang.org/ | MIT |
 | `golang.org/x/exp` | v0.0.0-20261211212107-2c960c75c82f | von `golibs` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
-| `golang.org/x/text` | v0.45.0 | von `x/net` und `golibs` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
+| `golang.org/x/text` | v0.45.0 | Unicode-Normalisierung und Sortierung der Benutzernamen der Lernspiele; außerdem von `x/net` und `golibs` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
 | `gonum.org/v1/gonum` | v0.17.0 | von `dnsproxy` genutzt (gewichtete Upstreamwahl; hier ohne Wirkung, weil der DNS-Filter genau einen Upstream mit eigener fester Rangfolge übergibt) | https://proxy.golang.org/ | BSD-3-Clause |
 | `github.com/c2h5oh/datasize` | v0.0.0-20231215233829-aa82cc1e6500 | von `dnsproxy` genutzt (Größenangaben) | https://proxy.golang.org/ | MIT |
 | `golang.org/x/sync` | v0.25.0 | von `dnsproxy` genutzt (`singleflight`) | https://proxy.golang.org/ | BSD-3-Clause |
