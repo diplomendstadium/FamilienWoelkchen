@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""tools/werkzeug-symbole.py – Symbole der Werkzeuge unter „Sonstiges“ (SPEC.md 10.1).
+"""tools/werkzeug-symbole.py – Symbole der Werkzeuge und Lernspiele (SPEC.md 10.1, 10.5).
 
-Alle Werkzeuge teilen dasselbe Neon-Wölkchen auf dunklem Violett; nur das Zeichen
-in der Wolke unterscheidet sie. Das Skript schreibt je Werkzeug
+Alle Werkzeuge und Lernspiele teilen dasselbe Neon-Wölkchen auf dunklem Violett;
+nur das Zeichen in der Wolke unterscheidet sie. Das Skript schreibt je Werkzeug
 
   internal/sonstiges/symbole/NAME.svg       (Favicon, abgerundet)
   internal/sonstiges/symbole/NAME-180.png   (Apple-Startbildschirm, randlos)
   internal/sonstiges/symbole/NAME-192.png   (Manifest)
   internal/sonstiges/symbole/NAME-512.png   (Manifest)
+
+und für die Lernspiele (1x1-Trainer, Erdkundig und ihre Startseite) dieselben
+Dateien unter internal/lernen/web/symbole/.
 
 Die PNG-Dateien rendert ein lokales Chromium im Headless-Modus. Aufruf aus dem
 Repository-Wurzelverzeichnis: python3 -I tools/werkzeug-symbole.py
@@ -19,7 +22,10 @@ import subprocess
 import sys
 import tempfile
 
-ZIEL = pathlib.Path(__file__).resolve().parent.parent / "internal" / "sonstiges" / "symbole"
+WURZEL = pathlib.Path(__file__).resolve().parent.parent / "internal"
+ZIEL = WURZEL / "sonstiges" / "symbole"
+ZIEL_LERNEN = WURZEL / "lernen" / "web" / "symbole"
+LERNSPIELE = {"einmaleins", "erdkundig", "lernspiele"}
 
 GRUND_OBEN, GRUND_UNTEN = "#2a0f45", "#0f0820"
 RAND, AKZENT, MAGENTA, GIFT, GELB = "#7a52ff", "#3ff2ff", "#ff2bd6", "#b6ff3b", "#ffd36b"
@@ -43,6 +49,10 @@ ZEICHEN = {
     "erdkundig": f'<g fill="none" stroke="{GIFT}" stroke-width="12">'
                  '<circle cx="258" cy="284" r="56"/><ellipse cx="258" cy="284" rx="24" ry="56"/>'
                  '<path d="M202 284h112M210 256h96M210 312h96"/></g>',
+    # Lernspiele: aufgeschlagenes Buch.
+    "lernspiele": f'<g fill="none" stroke="{GIFT}" stroke-width="12" stroke-linejoin="round">'
+                  '<path d="M258 256c-18-14-42-18-62-16v74c20-2 44 2 62 16c18-14 42-18 62-16v-74c-20-2-44 2-62 16z"/>'
+                  '<path d="M258 256v74"/></g>',
     # Zählerblitz.
     "zaehlerstaende": f'<path d="M272 232l-50 62h38l-14 46 52-68h-38z" fill="{GELB}" '
                       f'stroke="{GELB}" stroke-width="8" stroke-linejoin="round"/>',
@@ -96,12 +106,13 @@ def main() -> int:
     if not chrome:
         print("Chromium fehlt", file=sys.stderr)
         return 1
-    ZIEL.mkdir(parents=True, exist_ok=True)
-    for name, zeichen in ZEICHEN.items():
-        (ZIEL / f"{name}.svg").write_text(svg(name, True) + "\n", encoding="utf-8")
+    for name in ZEICHEN:
+        ziel = ZIEL_LERNEN if name in LERNSPIELE else ZIEL
+        ziel.mkdir(parents=True, exist_ok=True)
+        (ziel / f"{name}.svg").write_text(svg(name, True) + "\n", encoding="utf-8")
         for groesse in (180, 192, 512):
-            rendern(chrome, svg(name, False), groesse, ZIEL / f"{name}-{groesse}.png")
-    print(f"{len(ZEICHEN)} Symbole nach {os.path.relpath(ZIEL)} geschrieben")
+            rendern(chrome, svg(name, False), groesse, ziel / f"{name}-{groesse}.png")
+    print(f"{len(ZEICHEN)} Symbole nach {os.path.relpath(ZIEL)} und {os.path.relpath(ZIEL_LERNEN)} geschrieben")
     return 0
 
 
