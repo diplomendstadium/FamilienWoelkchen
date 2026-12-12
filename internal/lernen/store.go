@@ -857,3 +857,6 @@ func (s *Store) ErdStand(ctx context.Context, konto int64) (ErdStandDaten, error
 	d.Tage, err = s.tage(ctx, konto, AppErdkundig)
 	return d, err
 }
+
+// Migrationen liefert die Schemaschritte (Prüfung gesicherter Datenbanken).
+func Migrationen() []string { return migrations }

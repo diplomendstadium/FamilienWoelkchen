@@ -11,6 +11,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/dnsfilter"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
+	lernensicherung "github.com/diplomendstadium/FamilienWoelkchen/internal/lernen/sicherung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
@@ -30,6 +31,9 @@ func weitereKomponenten() []string {
 	}
 	if dnsfilter.Installiert() {
 		out = append(out, dnsfilter.Adapter{}.Titel())
+	}
+	if lernensicherung.Installiert() {
+		out = append(out, lernensicherung.Adapter{}.Titel())
 	}
 	return out
 }

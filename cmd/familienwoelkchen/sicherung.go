@@ -27,6 +27,8 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/lernen"
+	lernensicherung "github.com/diplomendstadium/FamilienWoelkchen/internal/lernen/sicherung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/platte"
@@ -58,6 +60,10 @@ func adapterListe(l *laufzeit) ([]sicherung.Adapter, []string) {
 		a = append(a, dnsfilter.Adapter{})
 	}
 	var aus []string
+	if lernensicherung.Installiert() {
+		a = append(a, lernensicherung.Adapter{})
+		aus = append(aus, lernensicherung.AusschlussSchluessel)
+	}
 	ctx := context.Background()
 	switch {
 	case !mail.Installiert():
@@ -86,8 +92,12 @@ func adapterAlle(l *laufzeit) []sicherung.Adapter {
 		}
 		return nil
 	}}, nextcloud.Adapter{}, etherpad.Adapter{},
-		vpn.Adapter{ULAUebernehmen: ulaUebernehmen}, dnsfilter.Adapter{}, mailAdapter()}
+		vpn.Adapter{ULAUebernehmen: ulaUebernehmen}, dnsfilter.Adapter{}, mailAdapter(), lernensicherung.Adapter{}}
 }
+
+// lernenGewaehltWiederherstellung meldet, ob die Lernspiele gewählt sind
+// (im Test ersetzbar).
+var lernenGewaehltWiederherstellung = lernen.Gewaehlt
 
 // mailAdapter prüft bei der Wiederherstellung die Hauptdomain der
 // Installation: Postfachnamen und DKIM gehören zu ihr.
@@ -386,6 +396,13 @@ func restoreCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, "Prüfung bestanden. Es wurde nichts verändert.")
 		return 0
 	}
+	for _, k := range m.Komponenten {
+		if k.Name == "lernen" && !lernenGewaehltWiederherstellung() {
+			verwerfen()
+			fmt.Fprintln(stderr, "Die Sicherung enthält die Lernspiele, die auf diesem Server nicht gewählt sind. Erst im Adminbereich unter „Lernspiele“ wählen, dann erneut wiederherstellen. Es wurde nichts verändert.")
+			return 1
+		}
+	}
 	fmt.Fprintln(stdout, "Die Zugänge admin, mail und vpn dieser Installation bleiben unverändert. Eine Sicherung kann ältere Einstellungen zurückbringen.")
 	if tty != nil {
 		fmt.Fprint(stdout, "Zum Wiederherstellen „wiederherstellen“ eintippen: ")
@@ -415,6 +432,9 @@ func restoreCmd(args []string, stdout, stderr io.Writer) int {
 	for _, k := range m.Komponenten {
 		if k.Name == "vpn" {
 			fmt.Fprintln(stdout, "VPN: Die wiederhergestellten Geräte bleiben gesperrt. Unter vpn. die Geräteliste prüfen (Unbekanntes widerrufen oder löschen) und sie dann freigeben.")
+		}
+		if k.Name == "lernen" {
+			fmt.Fprintln(stdout, "Lernspiele: Alle Anmeldungen sind beendet. Einladungscodes aus der Sicherung gelten nur, wenn sie auf diesem Server erzeugt wurden.")
 		}
 		if k.Name == "mail" {
 			fmt.Fprintln(stdout, "Mail: Der Bestand ist im Prüfzustand und nimmt nichts an, bis du ihn unter mail. freigibst. Der Port-25-Nachweis gehört zur Server-IP; erbringe ihn dort neu.")

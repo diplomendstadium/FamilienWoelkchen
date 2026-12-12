@@ -34,6 +34,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
+	lernensicherung "github.com/diplomendstadium/FamilienWoelkchen/internal/lernen/sicherung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
@@ -223,6 +224,10 @@ func vollLauf(ctx context.Context, l *laufzeit, a sicherung.VollAuftragDaten) st
 	}
 	if dnsfilter.Installiert() {
 		kleine = append(kleine, dnsfilter.Adapter{})
+	}
+	if lernensicherung.Installiert() {
+		kleine = append(kleine, lernensicherung.Adapter{})
+		m.Ausschluesse = append(m.Ausschluesse, lernensicherung.AusschlussSchluessel)
 	}
 	for _, ad := range kleine {
 		ds, err := ad.Sichern(ctx)

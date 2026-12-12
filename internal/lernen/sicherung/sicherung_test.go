@@ -1,0 +1,90 @@
+package sicherung
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/lernen"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/sqlitex"
+)
+
+func TestAdapter(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	key := bytes.Repeat([]byte{7}, 32)
+	st, err := lernen.Oeffnen(filepath.Join(dir, "lernen.db"), key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, codes, err := st.StapelAnlegen(ctx, "Klasse 3b", 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := st.KontoAnlegen(ctx, "mia_3b", "pw-pruefwert", codes[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := st.EEAntwort(ctx, id, "mul-3-4", 12); err != nil {
+		t.Fatal(err)
+	}
+	st.Schliessen()
+
+	a := Adapter{Datenbank: filepath.Join(dir, "lernen.db")}
+	ds, err := a.Sichern(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inhalt := map[string][]byte{ds[0].Name: ds[0].Daten}
+	k := sicherung.Komponente{Name: "lernen", Schema: 1}
+	if err := a.Pruefen(k, inhalt); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Pruefen(sicherung.Komponente{Name: "lernen", Schema: 2}, inhalt); err == nil {
+		t.Error("fremde Schemaversion angenommen")
+	}
+	if err := a.Pruefen(k, map[string][]byte{sDB: ds[0].Daten, "x": nil}); err == nil {
+		t.Error("zusätzliche Datei angenommen")
+	}
+	fremd, _ := sqlitex.Open(filepath.Join(dir, "fremd.db"))
+	sqlitex.Migrate(fremd, []string{`CREATE TABLE schema_version (version INTEGER NOT NULL); CREATE TABLE x (a TEXT);`})
+	fremd.Close()
+	fb, _ := os.ReadFile(filepath.Join(dir, "fremd.db"))
+	if err := a.Pruefen(k, map[string][]byte{sDB: fb}); err == nil {
+		t.Error("fremde Datenbank angenommen")
+	}
+
+	// Wiederherstellen mit demselben Schlüssel: Konto und zweiter Code gelten.
+	ziel := Adapter{Datenbank: filepath.Join(t.TempDir(), "lernen.db")}
+	if err := ziel.Wiederherstellen(ctx, inhalt); err != nil {
+		t.Fatal(err)
+	}
+	st2, err := lernen.Oeffnen(ziel.Datenbank, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st2.Schliessen()
+	kt, err := st2.KontoNachName(ctx, "MIA_3B")
+	if err != nil || kt == nil || kt.ID != id {
+		t.Fatalf("Konto nicht wiederhergestellt: %+v %v", kt, err)
+	}
+	if err := st2.CodeVorpruefen(ctx, codes[1]); err != nil {
+		t.Errorf("offener Code nach Wiederherstellung: %v", err)
+	}
+	// Anderer Schlüssel (neuer Server): offene Codes gelten nicht mehr.
+	ziel3 := Adapter{Datenbank: filepath.Join(t.TempDir(), "lernen.db")}
+	if err := ziel3.Wiederherstellen(ctx, inhalt); err != nil {
+		t.Fatal(err)
+	}
+	st3, err := lernen.Oeffnen(ziel3.Datenbank, bytes.Repeat([]byte{9}, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st3.Schliessen()
+	if err := st3.CodeVorpruefen(ctx, codes[1]); err == nil {
+		t.Error("Code gilt mit fremdem Schlüssel")
+	}
+}
