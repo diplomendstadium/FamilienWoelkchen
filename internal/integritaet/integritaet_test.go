@@ -173,3 +173,34 @@ func TestFreigabeUndProzesse(t *testing.T) {
 		t.Errorf("Fehlalarm: %s", s)
 	}
 }
+
+func TestUnitsAngleichen(t *testing.T) {
+	w := testWurzel(t)
+	ctx := context.Background()
+	jetzt := time.Unix(1_800_000_000, 0)
+	// Ohne Ausgangslage: nichts zu tun.
+	if err := pruefer(w, "").UnitsAngleichen("x.socket"); err != nil {
+		t.Fatal(err)
+	}
+	pruefer(w, "").Pruefen(ctx, jetzt)
+	// Ein Auftrag aktiviert eine Komponente; gleichzeitig taucht ein fremder
+	// Autostart-Eintrag auf. Nur der eigene wird übernommen.
+	os.MkdirAll(filepath.Join(w, "/etc/systemd/system/sockets.target.wants"), 0o755)
+	os.Symlink("/etc/systemd/system/familienwoelkchen-lernen.socket", filepath.Join(w, "/etc/systemd/system/sockets.target.wants/familienwoelkchen-lernen.socket"))
+	schreibe(t, w, "/etc/cron.d/fremd", "* * * * * root /tmp/x\n", 0o644)
+	if err := pruefer(w, "").UnitsAngleichen("familienwoelkchen-lernen.socket", "familienwoelkchen-lernen.service"); err != nil {
+		t.Fatal(err)
+	}
+	e, _ := pruefer(w, "").Pruefen(ctx, jetzt.Add(time.Hour))
+	if s := arten(e); strings.Contains(s, "lernen") || !strings.Contains(s, "cron.d/fremd") {
+		t.Errorf("Befunde nach Angleichen: %s", s)
+	}
+	// Abwahl: Eintrag verschwindet, keine Meldung.
+	os.Remove(filepath.Join(w, "/etc/systemd/system/sockets.target.wants/familienwoelkchen-lernen.socket"))
+	if err := pruefer(w, "").UnitsAngleichen("familienwoelkchen-lernen.socket"); err != nil {
+		t.Fatal(err)
+	}
+	if e, _ := pruefer(w, "").Pruefen(ctx, jetzt.Add(2*time.Hour)); strings.Contains(arten(e), "lernen") {
+		t.Errorf("nach Abwahl: %s", arten(e))
+	}
+}

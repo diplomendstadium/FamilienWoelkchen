@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/integritaet"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/labor"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/manifest"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
@@ -389,6 +390,9 @@ func EtherpadAbwaehlen(ctx context.Context, schritt func(int)) error {
 	if err := lauf("disable", "--now", etherpad.MountUnit); err != nil {
 		return err
 	}
+	// Nur die eigenen Autostart-Einträge in die Ausgangslage der
+	// Integritätsprüfung übernehmen (SPEC.md 16.5).
+	(&integritaet.Pruefer{}).UnitsAngleichen(etherpad.Unit, etherpad.MountUnit)
 	// Ein beim Stoppen beendeter Dienst gälte sonst als fehlgeschlagen.
 	sysx.Run(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"reset-failed", etherpad.Unit, etherpad.MountUnit}, Timeout: time.Minute})
 	if etherpad.Daten.Eingehaengt() {

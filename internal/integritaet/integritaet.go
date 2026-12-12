@@ -174,6 +174,41 @@ func (p *Pruefer) NeueBasis(jetzt time.Time) error {
 	return p.schreibeBasis(b)
 }
 
+// UnitsAngleichen übernimmt nur die Autostart-Einträge der genannten Units
+// (Dateien und Symlinks mit genau diesem Namen, etwa in *.wants) neu in die
+// Ausgangslage. Aufträge, die eine Komponente wählen oder abwählen,
+// ändern damit genau ihre eigenen Einträge, ohne andere Änderungen zu
+// übernehmen. Ohne Ausgangslage tut sie nichts.
+func (p *Pruefer) UnitsAngleichen(units ...string) error {
+	alt, err := LeseBasis(p.pfad(BasisDatei))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	betroffen := func(pf string) bool { return contains(units, filepath.Base(pf)) }
+	if alt.Dateien == nil {
+		alt.Dateien = map[string]map[string]string{}
+	}
+	m := alt.Dateien[BereichAutostart]
+	if m == nil {
+		m = map[string]string{}
+	}
+	for pf := range m {
+		if betroffen(pf) {
+			delete(m, pf)
+		}
+	}
+	for pf, h := range p.basisErfassen().Dateien[BereichAutostart] {
+		if betroffen(pf) {
+			m[pf] = h
+		}
+	}
+	alt.Dateien[BereichAutostart] = m
+	return p.schreibeBasis(alt)
+}
+
 // DpkgVerify liefert die Ausgabe von „dpkg --verify“; Exitcode 1 heißt
 // „Abweichungen gefunden“, nicht Fehler.
 func DpkgVerify(ctx context.Context) ([]byte, error) {

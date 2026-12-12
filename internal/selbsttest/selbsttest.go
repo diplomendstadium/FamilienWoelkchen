@@ -119,6 +119,7 @@ func Ausfuehren(ctx context.Context, fp Fortschritt, db *sql.DB) (Ergebnis, erro
 	fp.Schritt(2)
 	r.nextcloudPruefen(ctx)
 	r.etherpadPruefen(ctx)
+	r.lernenPruefen(ctx)
 	r.vpnPruefen(ctx)
 	r.dnsPruefen(ctx)
 	r.torPruefen(ctx)

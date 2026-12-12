@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/abkuerzung"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/integritaet"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lernen"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lokalrpc"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
@@ -336,6 +337,13 @@ func lernenCaddySchreiben(ctx context.Context, host, umleitung string, neuLaden 
 	return true, nil
 }
 
+// lernenAutostartAngleichen übernimmt die geänderten Autostart-Einträge der
+// Lernspiele in die Ausgangslage der Integritätsprüfung (SPEC.md 16.5);
+// ein Fehler bedeutet höchstens eine einmalige Meldung.
+var lernenAutostartAngleichen = func() {
+	(&integritaet.Pruefer{}).UnitsAngleichen(lernen.SocketUnit, lernen.Unit)
+}
+
 // LernenAnwaehlen wählt die Lernspiele (Auftrag „lernen-anwahl“): Dienst
 // starten, DNS prüfen, Caddy und Startseite schreiben.
 func LernenAnwaehlen(ctx context.Context, st *State, schritt func(int)) (lernen.Pruefung, error) {
@@ -346,6 +354,7 @@ func LernenAnwaehlen(ctx context.Context, st *State, schritt func(int)) (lernen.
 	if err := lernenStarten(ctx, false); err != nil {
 		return lernen.Pruefung{}, err
 	}
+	lernenAutostartAngleichen()
 	schritt(1)
 	p, err := LernenAnwenden(ctx, st, true)
 	if err != nil {
@@ -372,6 +381,7 @@ func LernenAbwaehlen(ctx context.Context, st *State, schritt func(int)) error {
 	if err := lernenStoppen(ctx); err != nil {
 		return err
 	}
+	lernenAutostartAngleichen()
 	schritt(2)
 	ents, err := os.ReadDir(lernen.StateDir)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
