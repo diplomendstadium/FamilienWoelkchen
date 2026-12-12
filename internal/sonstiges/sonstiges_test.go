@@ -18,8 +18,6 @@ var pruefsummen = map[string]string{
 	"AudioTeppich.html":    "e2b84cda24de3a44c8507c5eea7e5deeedf149e5984600dbacee5574963b82df",
 	"CookieCollector.html": "6950430cd328626076ee2271bed96e5862eacb275d2f1cf2f73eb7c9e95ce4d4",
 	"einhornball.html":     "592630647f022f191a2b468ea8d5031af1af4432feeb091845c8bb256e86b0ab",
-	"einmaleins.html":      "3188a16d5c79e7925a1d455d9394098af5cef1b46ae8f3b161245db7c6bdcc86",
-	"erdkundig.html":       "6db0bc45b5b687924e3ecb156c6bf4ba6df67281abcea7de96fc2d0af46500b6",
 	"Kfz-Kosten.html":      "f0efc282bcf71af695e39c6b9dc63550ac650d72c4e7a430781adde14733acc1",
 	"proxy.php":            "25ce67e43212eb9b3d5ad6587047979e508601c1f668b3b8150e6aa79b8fed19",
 	"Zaehlerstaende.html":  "ee9d045ad67f806e4b88b70f3bdcb2610b15e353dd15a92d554f195f1751798f",
@@ -48,8 +46,8 @@ func TestDateienUnveraendert(t *testing.T) {
 
 func TestListeZeigtAufVorhandeneDateien(t *testing.T) {
 	d, _ := Dateien()
-	if len(Liste) != 7 {
-		t.Fatalf("%d Einträge, erwartet 7", len(Liste))
+	if len(Liste) != 5 {
+		t.Fatalf("%d Einträge, erwartet 5", len(Liste))
 	}
 	for _, w := range Liste {
 		if _, ok := d[w.Datei]; !ok {
@@ -198,9 +196,6 @@ func TestKeineVersionsnummern(t *testing.T) {
 		if m := version.Find(text); m != nil {
 			t.Errorf("%s zeigt eine Versionsnummer: %q", w.Datei, m)
 		}
-	}
-	if regexp.MustCompile(`version:\s*VERSION|const VERSION`).Match(d["erdkundig.html"]) {
-		t.Error("erdkundig.html führt noch eine eigene Versionskonstante")
 	}
 }
 

@@ -151,6 +151,18 @@ p { margin: 0; }
 }
 .loading { margin-top: 1rem; color: var(--ink-soft); }
 
+/* ---------- Konto (FamilienWölkchen-Lernspiele) ---------- */
+.account h2, .guest-title { margin-bottom: .35rem; }
+.guest-title { margin-top: 1.75rem; }
+.account .profile-list { margin-top: .75rem; }
+.account-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.account-form { margin-top: .9rem; display: grid; gap: .6rem; }
+.account-form .text-input { width: 100%; }
+.account-form .field-label { margin-bottom: .2rem; }
+.score-note-top { margin-top: .35rem; font-size: .9rem; color: var(--ink-soft); }
+.banner.account-banner { background: #FBEAE8; color: #5A1610; border-color: var(--red); }
+.banner.account-banner .btn { border-color: #5A1610; color: #5A1610; background: #fff; }
+
 /* ---------- Training ---------- */
 .train-top {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem .75rem;
@@ -304,6 +316,8 @@ p { margin: 0; }
   padding: .35rem 0; border-top: 1px solid #E3E9F0;
 }
 .score-list li:first-child { border-top: none; }
+.score-list li.own .who { font-weight: 800; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.score-list li.score-empty { color: var(--ink-soft); font-size: .95rem; }
 .rank {
   width: 1.9rem; height: 1.9rem; display: grid; place-items: center;
   border: 1.5px solid var(--grid); border-radius: 3px; background: var(--paper);
@@ -403,7 +417,7 @@ dialog::backdrop { background: rgba(28, 42, 74, .5); }
 </style>
 </head>
 <body>
-<a id="fw-zurueck" class="fw-zurueck" href="/sonstiges/" hidden>← FamilienWölkchen</a>
+<a id="fw-zurueck" class="fw-zurueck" href="/" hidden>← Lernspiele</a>
 <!-- Abzeichen als eingebettete Symbole (keine externen Bilder) -->
 <svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
   <symbol id="ico-thumb" viewBox="0 0 24 24">
@@ -447,6 +461,12 @@ dialog::backdrop { background: rgba(28, 42, 74, .5); }
     <span class="masthead-name"><span class="no-calt">1x1-Trainer</span></span>
   </header>
 
+  <div class="banner account-banner" id="accountBanner" role="alert" hidden>
+    <p><strong id="accountBannerTitle">Mit Konto geht es gerade nicht weiter.</strong>
+      <span class="banner-reason" id="accountBannerText"></span></p>
+    <button type="button" class="btn small" id="accountBannerBack">Zur Übersicht</button>
+  </div>
+
   <div class="banner" id="storageBanner" role="status" hidden>
     <p>
       <strong>⚠ Fortschritt wird gerade nicht dauerhaft gespeichert.</strong>
@@ -462,6 +482,50 @@ dialog::backdrop { background: rgba(28, 42, 74, .5); }
       <h1 id="startTitle" tabindex="-1">Wer rechnet heute?</h1>
       <p class="lead">Tippe auf deinen Namen oder lege einen neuen Spieler an.</p>
       <p class="loading" id="loadingNote">Gespeicherte Spieler werden geladen …</p>
+
+      <section class="panel account" id="account" aria-labelledby="accountTitle" hidden>
+        <h2 id="accountTitle">Mit Konto spielen</h2>
+        <p class="field-help">Mit einem Konto speichert der Server deinen Spielstand. Du kannst auf jedem Gerät weiterspielen und siehst die Bestenliste. Das Konto gilt auch für Erdkundig.</p>
+        <p class="form-error" id="accountOffline" hidden>Keine Verbindung zum Server. Mit Konto spielen geht nur online – ohne Konto kannst du hier auf dem Gerät weiterspielen.</p>
+        <div id="accountIn" hidden>
+          <ul class="profile-list" id="accountList" aria-label="Dein Konto"></ul>
+          <div class="account-actions">
+            <button type="button" class="btn small" id="btnAccountMenu">Konto</button>
+            <button type="button" class="btn small" id="btnLogout">Abmelden</button>
+          </div>
+        </div>
+        <div id="accountOut" hidden>
+          <div class="account-actions">
+            <button type="button" class="btn primary" id="btnShowLogin" aria-expanded="false" aria-controls="loginForm">Anmelden</button>
+            <button type="button" class="btn" id="btnShowRegister" aria-expanded="false" aria-controls="registerForm">Konto anlegen</button>
+          </div>
+          <form class="account-form" id="loginForm" novalidate hidden>
+            <div><label class="field-label" for="loginName">Benutzername</label>
+              <input class="text-input" id="loginName" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="20" required></div>
+            <div><label class="field-label" for="loginPw">Passwort</label>
+              <input class="text-input" id="loginPw" type="password" autocomplete="current-password" maxlength="128" required></div>
+            <div><button type="submit" class="btn primary">Anmelden</button></div>
+            <p class="form-error" id="loginError" aria-live="polite"></p>
+          </form>
+          <form class="account-form" id="registerForm" novalidate hidden>
+            <div><label class="field-label" for="regName">Benutzername</label>
+              <input class="text-input" id="regName" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="20" required aria-describedby="regNameHelp">
+              <p class="field-help" id="regNameHelp">3 bis 20 Zeichen: Buchstaben (auch ä, ö, ü, ß), Ziffern, - und _. Namen, die sehr ähnlich aussehen (etwa O und 0), gibt es nur einmal.</p></div>
+            <div><label class="field-label" for="regPw">Passwort</label>
+              <input class="text-input" id="regPw" type="password" autocomplete="new-password" maxlength="128" required aria-describedby="regPwHelp">
+              <p class="field-help" id="regPwHelp">Mindestens 6 Zeichen. Merk es dir gut oder schreib es auf.</p></div>
+            <div><label class="field-label" for="regPw2">Passwort noch einmal</label>
+              <input class="text-input" id="regPw2" type="password" autocomplete="new-password" maxlength="128" required></div>
+            <div><label class="field-label" for="regCode">Einladungscode</label>
+              <input class="text-input" id="regCode" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" required aria-describedby="regCodeHelp">
+              <p class="field-help" id="regCodeHelp">Ein Konto gibt es nur mit Einladungscode. Einen Code bekommst du bei <strong class="no-calt">1x1@__FW_HAUPTDOMAIN__</strong>. Jeder Code gilt einmal.</p></div>
+            <div><button type="submit" class="btn primary">Konto anlegen</button></div>
+            <p class="form-error" id="registerError" aria-live="polite"></p>
+          </form>
+        </div>
+      </section>
+
+      <h2 class="guest-title" id="guestTitle">Ohne Konto (nur auf diesem Gerät)</h2>
       <ul class="profile-list" id="profileList" aria-label="Vorhandene Spieler"></ul>
       <p class="empty-note" id="noProfiles" hidden>Noch keine Spieler gespeichert.</p>
 
@@ -479,6 +543,8 @@ dialog::backdrop { background: rgba(28, 42, 74, .5); }
 
       <section class="scores" id="scores" aria-labelledby="scoresTitle" hidden>
         <h2 id="scoresTitle">Bestenlisten</h2>
+        <p class="score-note-top">Alle mit Konto, die hier schon einen Übungstag (mindestens 10 Aufgaben an einem Tag) haben.</p>
+        <p class="form-error" id="scoresError" aria-live="polite"></p>
         <div class="score-grid">
           <section class="score-card" aria-labelledby="scoreTasksTitle">
             <h3 id="scoreTasksTitle">Gerechnete Aufgaben</h3>
@@ -556,7 +622,7 @@ dialog::backdrop { background: rgba(28, 42, 74, .5); }
 <dialog id="dlgData" aria-labelledby="dlgDataTitle">
   <div class="dlg-body">
     <h2 id="dlgDataTitle">Daten sichern oder laden</h2>
-    <p>Eine Sicherung enthält alle Spieler und ihre Lernwerte als JSON-Datei. Damit kannst du den Fortschritt aufbewahren oder auf ein anderes Gerät bringen.</p>
+    <p>Eine Sicherung enthält alle Spieler ohne Konto auf diesem Gerät und ihre Lernwerte als JSON-Datei. Damit kannst du den Fortschritt aufbewahren oder auf ein anderes Gerät bringen. Spielstände mit Konto liegen auf dem Server und brauchen keine Sicherung.</p>
     <div class="dlg-actions">
       <button type="button" class="btn primary" id="btnExport">Sicherung herunterladen</button>
     </div>
@@ -578,6 +644,35 @@ dialog::backdrop { background: rgba(28, 42, 74, .5); }
     </div>
     <div class="dlg-foot">
       <button type="button" class="btn" id="btnDataClose">Schließen</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- =============== Dialog: Konto =============== -->
+<dialog id="dlgAccount" aria-labelledby="dlgAccountTitle">
+  <div class="dlg-body">
+    <h2 id="dlgAccountTitle" tabindex="-1">Konto</h2>
+    <h3>Passwort ändern</h3>
+    <form class="account-form" id="pwForm" novalidate>
+      <div><label class="field-label" for="pwOld">Bisheriges Passwort</label>
+        <input class="text-input" id="pwOld" type="password" autocomplete="current-password" maxlength="128" required></div>
+      <div><label class="field-label" for="pwNew">Neues Passwort (mindestens 6 Zeichen)</label>
+        <input class="text-input" id="pwNew" type="password" autocomplete="new-password" maxlength="128" required></div>
+      <div><label class="field-label" for="pwNew2">Neues Passwort noch einmal</label>
+        <input class="text-input" id="pwNew2" type="password" autocomplete="new-password" maxlength="128" required></div>
+      <div><button type="submit" class="btn primary">Passwort ändern</button></div>
+      <p class="import-msg" id="pwMsg" role="status" aria-live="polite"></p>
+    </form>
+    <h3>Konto löschen</h3>
+    <p>Dein Konto verschwindet sofort aus den Bestenlisten des 1x1-Trainers und von Erdkundig. Meldest du dich innerhalb von 24 Stunden wieder an, bleibt es erhalten. Danach wird es mit allen Spielständen gelöscht. Der Name bleibt bis dahin reserviert.</p>
+    <form class="account-form" id="delForm" novalidate>
+      <div><label class="field-label" for="delPw">Passwort zur Bestätigung</label>
+        <input class="text-input" id="delPw" type="password" autocomplete="current-password" maxlength="128" required></div>
+      <div><button type="submit" class="btn warn primary">Konto löschen</button></div>
+      <p class="import-msg" id="delMsg" role="status" aria-live="polite"></p>
+    </form>
+    <div class="dlg-foot">
+      <button type="button" class="btn" id="btnAccountClose">Schließen</button>
     </div>
   </div>
 </dialog>
@@ -604,17 +699,19 @@ dialog::backdrop { background: rgba(28, 42, 74, .5); }
     </ul>
     <h3>Bestenlisten</h3>
     <ul>
+      <li>Die Bestenlisten siehst du, wenn du mit Konto angemeldet bist. Darin stehen alle mit Konto, die im 1x1-Trainer schon einen Übungstag haben.</li>
       <li>Gerechnete Aufgaben: alle Antworten, auch die falschen.</li>
       <li>Übungstage: Tage mit mindestens 10 Aufgaben.</li>
       <li>Tage in Folge: Übungstage ohne Lücke bis heute. Ab 2 Tagen gibt es eine Flamme <span data-flame="3"></span>, ab 6 wird sie gelb <span data-flame="7"></span>, ab 11 rot-gelb <span data-flame="12"></span>. Heute noch keine 10 Aufgaben? Dann zählt die Serie bis gestern.</li>
     </ul>
-    <h3>Deine Daten</h3>
+    <h3>Mit Konto oder ohne</h3>
     <ul>
-      <li>Kein Konto, kein Tracking, keine Werbung, keine Cookies. Es wird nichts von fremden Servern nachgeladen.</li>
-      <li>Die Seite kommt von einem Webserver, der nichts speichert. Deine Spielstände werden nie verschickt – sie bleiben in diesem Browser auf diesem Gerät.</li>
-      <li>Darum hat ein anderer Browser oder ein anderes Gerät eigene Spielstände. Mit „Daten sichern oder laden“ nimmst du sie mit.</li>
-      <li>Im privaten Fenster und beim Löschen der Browserdaten gehen die Spielstände verloren (Safari räumt sie manchmal schon nach etwa einer Woche ohne Besuch auf). Also ab und zu sichern.</li>
-      <li>Spieler haben kein Passwort: Alle an diesem Gerät können jeden Spieler auswählen.</li>
+      <li><strong>Ohne Konto</strong> bleiben deine Spielstände in diesem Browser auf diesem Gerät. Ein anderer Browser oder ein anderes Gerät hat eigene Spielstände; mit „Daten sichern oder laden“ nimmst du sie mit. Im privaten Fenster und beim Löschen der Browserdaten gehen sie verloren (Safari räumt sie manchmal schon nach etwa einer Woche ohne Besuch auf). Spieler ohne Konto haben kein Passwort: Alle an diesem Gerät können sie auswählen.</li>
+      <li><strong>Mit Konto</strong> speichert der Server deinen Spielstand. Du meldest dich mit Benutzername und Passwort an und kannst auf jedem Gerät weiterspielen. Das geht nur mit Internetverbindung. Dasselbe Konto gilt auch für Erdkundig.</li>
+      <li>Ein Konto anlegen kannst du nur mit einem Einladungscode. Einladungscodes, Hilfe beim vergessenen Passwort und Antworten auf Fragen gibt es bei <strong class="no-calt">1x1@__FW_HAUPTDOMAIN__</strong>.</li>
+      <li>Nimm als Benutzernamen bitte nicht deinen echten Namen. Die Anmeldung gilt 12 Stunden ab deiner letzten Aufgabe; danach meldest du dich neu an.</li>
+      <li>Unter „Konto“ kannst du dein Passwort ändern oder dein Konto löschen. Wird mit einem Konto zwölf Monate lang weder hier noch in Erdkundig gespielt, wird es gelöscht.</li>
+      <li>Kein Tracking, keine Werbung, nichts von fremden Servern. Was der Server speichert, steht im <a class="ext-link" href="/datenschutz/">Datenschutz</a>.</li>
     </ul>
     <div class="dlg-foot">
       <button type="button" class="btn" id="btnHelpClose">Schließen</button>
@@ -627,7 +724,7 @@ dialog::backdrop { background: rgba(28, 42, 74, .5); }
   <div class="dlg-body">
     <h2 id="dlgImprintTitle" tabindex="-1" autofocus>Impressum</h2>
     <p class="no-calt">Der 1x1-Trainer ist ein privates Experiment – mit Freude gebaut, aber ohne Gewähr. Für Inhalte, Funktion, verlorene Spielstände oder sonstige Folgen der Nutzung wird keinerlei Haftung übernommen.</p>
-    <p>Die App schickt keine Spielstände an einen Server; sie bleiben in deinem Browser.</p>
+    <p>Ohne Konto bleiben die Spielstände in deinem Browser. Mit Konto speichert sie der Server dieses FamilienWölkchens; Näheres im <a class="ext-link" href="/datenschutz/">Datenschutz</a>.</p>
     <div class="dlg-foot">
       <button type="button" class="btn" id="btnImprintClose">Schließen</button>
     </div>
@@ -1615,6 +1712,94 @@ dialog::backdrop { background: rgba(28, 42, 74, .5); }
   })();
 
   /* ==================================================================
+   * Konto auf dem Server (FamilienWölkchen-Lernspiele, SPEC.md 10.5)
+   * Mit Konto liegen die Lernwerte auf dem Server; der Server bewertet jede
+   * Antwort selbst. Die Oberfläche rechnet sofort im Arbeitsspeicher weiter
+   * (wie ohne Konto) und übernimmt danach den Stand des Servers. Ohne
+   * Verbindung geht es mit Konto nicht weiter; ohne Konto spielt man auf dem
+   * Gerät.
+   * ================================================================== */
+  const KONTO_ID = 'konto';
+  const ONLINE_MOEGLICH = location.protocol === 'https:' || (location.protocol === 'http:' && location.hostname === 'localhost');
+
+  const Api = (function () {
+    function apiError(kind, message) {
+      const e = new Error(message);
+      e.name = 'ApiError';
+      e.kind = kind;
+      return e;
+    }
+    async function call(method, path, body) {
+      const opt = { method: method, credentials: 'same-origin', cache: 'no-store', redirect: 'error', headers: {} };
+      if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+      let r;
+      try { r = await fetch('/api/' + path, opt); } catch (e) {
+        throw apiError('offline', 'Keine Verbindung zum Server. Mit Konto geht es nur online weiter.');
+      }
+      let data = null;
+      try { data = await r.json(); } catch (e) { data = null; }
+      if (!r.ok) {
+        const kind = r.status === 401 ? 'auth' : (r.status === 429 ? 'limit' : 'server');
+        throw apiError(kind, (data && typeof data.fehler === 'string') ? data.fehler : 'Der Server hat die Anfrage abgelehnt.');
+      }
+      return data;
+    }
+    return { call: call };
+  })();
+
+  const Konto = { status: 'unbekannt', name: null };   // unbekannt | aus | an | offline
+
+  const Remote = (function () {
+    const stats = new Map();
+    let days = new Map();
+    let version = 0;
+    function fromServer(s) {
+      return {
+        profileId: KONTO_ID, taskId: s.aufgabe, answered: s.beantwortet, correct: s.richtig, wrong: s.falsch,
+        lastCorrect: !!s.zuletztRichtig, errorValue: typeof s.fehlerwert === 'number' ? s.fehlerwert : null,
+        lastTimeMs: null, lastAnsweredAt: null
+      };
+    }
+    function reset() { stats.clear(); days = new Map(); version += 1; }
+    function load(data) {
+      stats.clear();
+      (data.aufgaben || []).forEach(function (s) { if (TASK_BY_ID.has(s.aufgabe)) stats.set(s.aufgabe, fromServer(s)); });
+      days = new Map();
+      Object.keys(data.tage || {}).forEach(function (d) { if (isDayString(d)) days.set(d, Number(data.tage[d]) || 0); });
+      version += 1;
+    }
+    async function fetchAll() { load(await Api.call('GET', 'einmaleins/stand')); }
+    /** Wie Store.recordAnswer: sofort im Arbeitsspeicher, danach der Stand des Servers. */
+    function recordAnswer(task, given, isCorrect) {
+      stats.set(task.id, applyAnswer(stats.get(task.id), KONTO_ID, task, isCorrect, 0, null));
+      const day = localDay(new Date());
+      days.set(day, (days.get(day) || 0) + 1);
+      version += 1;
+      return Api.call('POST', 'einmaleins/antwort', { aufgabe: task.id, antwort: given }).then(function (a) {
+        stats.set(task.id, fromServer(a.stat));
+        if (Number.isInteger(a.heute)) days.set(day, a.heute);
+        version += 1;
+        return a;
+      });
+    }
+    return {
+      reset: reset, fetchAll: fetchAll, recordAnswer: recordAnswer,
+      statsMap: function () { return new Map(stats); },
+      dayCounts: function () { return new Map(days); },
+      version: function () { return version; }
+    };
+  })();
+
+  /** Weiche: Spieler ohne Konto aus dem Browser, das Konto vom Server. */
+  const Daten = {
+    statsMapFor: function (id) { return id === KONTO_ID ? Remote.statsMap() : Store.statsMapFor(id); },
+    dayCountsFor: function (id) { return id === KONTO_ID ? Remote.dayCounts() : Store.dayCountsFor(id); },
+    version: function () { return Store.version() + Remote.version(); }
+  };
+
+  function kontoProfil() { return { id: KONTO_ID, name: Konto.name, account: true }; }
+
+  /* ==================================================================
    * Oberfläche
    * ================================================================== */
   const $ = function (id) { return document.getElementById(id); };
@@ -1635,7 +1820,17 @@ dialog::backdrop { background: rgba(28, 42, 74, .5); }
     importConfirm: $('importConfirm'), importSummary: $('importSummary'),
     btnImportConfirm: $('btnImportConfirm'), btnImportCancel: $('btnImportCancel'), btnDataClose: $('btnDataClose'),
     dlgHelp: $('dlgHelp'), btnHelpClose: $('btnHelpClose'),
-    dlgImprint: $('dlgImprint'), btnImprintClose: $('btnImprintClose')
+    dlgImprint: $('dlgImprint'), btnImprintClose: $('btnImprintClose'),
+    account: $('account'), accountOffline: $('accountOffline'), accountIn: $('accountIn'), accountOut: $('accountOut'),
+    accountList: $('accountList'), btnAccountMenu: $('btnAccountMenu'), btnLogout: $('btnLogout'),
+    btnShowLogin: $('btnShowLogin'), btnShowRegister: $('btnShowRegister'),
+    loginForm: $('loginForm'), loginName: $('loginName'), loginPw: $('loginPw'), loginError: $('loginError'),
+    registerForm: $('registerForm'), regName: $('regName'), regPw: $('regPw'), regPw2: $('regPw2'), regCode: $('regCode'), registerError: $('registerError'),
+    guestTitle: $('guestTitle'), scoresError: $('scoresError'),
+    accountBanner: $('accountBanner'), accountBannerTitle: $('accountBannerTitle'), accountBannerText: $('accountBannerText'), accountBannerBack: $('accountBannerBack'),
+    dlgAccount: $('dlgAccount'), dlgAccountTitle: $('dlgAccountTitle'), btnAccountClose: $('btnAccountClose'),
+    pwForm: $('pwForm'), pwOld: $('pwOld'), pwNew: $('pwNew'), pwNew2: $('pwNew2'), pwMsg: $('pwMsg'),
+    delForm: $('delForm'), delPw: $('delPw'), delMsg: $('delMsg')
   };
 
   const fmtDate = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -1677,7 +1872,16 @@ dialog::backdrop { background: rgba(28, 42, 74, .5); }
   async function showStart() {
     abortSession();
     state.profile = null;
+    els.accountBanner.hidden = true;
     await Store.refresh();
+    if (Konto.status === 'an') {
+      try { await Remote.fetchAll(); } catch (e) {
+        if (e && e.kind === 'auth') abgemeldetLeise();
+        else if (e && e.kind === 'offline') Konto.status = 'offline';
+      }
+    } else if (Konto.status === 'offline') {
+      await kontoPruefen();
+    }
     renderProfileList();
     showScreen('start', els.startTitle);
   }
@@ -1685,10 +1889,10 @@ dialog::backdrop { background: rgba(28, 42, 74, .5); }
   /* ---------- Fortschritt (zwischengespeichert, bis sich Daten ändern) ---------- */
   const progressCache = new Map();
   function progressFor(profileId) {
-    const v = Store.version();
+    const v = Daten.version();
     const hit = progressCache.get(profileId);
     if (hit && hit.v === v) return hit.p;
-    const p = progressFromStats(Store.statsMapFor(profileId));
+    const p = progressFromStats(Daten.statsMapFor(profileId));
     progressCache.set(profileId, { v: v, p: p });
     return p;
   }
@@ -1759,9 +1963,9 @@ dialog::backdrop { background: rgba(28, 42, 74, .5); }
    * Füllt ein Element mit „Name“ und den Zeichen dahinter: höchstens ein Abzeichen
    * (schwarz-weißer oder blauer Daumen, silberne oder goldene Krone), dazu ab der goldenen Krone die Sterne.
    */
-  function fillName(el, profile) {
+  function fillName(el, profile, given) {
     el.textContent = '';
-    const p = progressFor(profile.id);
+    const p = given || progressFor(profile.id);
     el.dataset.badge = p.badge || '';
     el.dataset.stars = String(p.stars);
     const name = profile.name;
@@ -1811,7 +2015,184 @@ dialog::backdrop { background: rgba(28, 42, 74, .5); }
       li.append(btn);
       els.profileList.append(li);
     });
-    renderScores(list);
+    renderAccount();
+    renderScores();
+  }
+
+  /* ---------- Konto ---------- */
+  function profileButton(profile, sub) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn profile-btn';
+    const n = document.createElement('span');
+    n.className = 'p-name';
+    fillName(n, profile);
+    const s = document.createElement('span');
+    s.className = 'p-sub';
+    s.textContent = sub;
+    btn.append(n, s);
+    const prog = progressFor(profile.id);
+    if (prog.badge === 'gold') btn.classList.add('is-gold');
+    if (prog.complete) btn.classList.add('is-complete');
+    btn.setAttribute('aria-label', profile.name + ' – Runde starten');
+    return btn;
+  }
+
+  function renderAccount() {
+    els.account.hidden = !ONLINE_MOEGLICH;
+    if (!ONLINE_MOEGLICH) { els.guestTitle.hidden = true; return; }
+    els.accountOffline.hidden = Konto.status !== 'offline';
+    els.accountIn.hidden = Konto.status !== 'an';
+    els.accountOut.hidden = Konto.status === 'an' || Konto.status === 'unbekannt';
+    els.accountList.textContent = '';
+    if (Konto.status === 'an') {
+      const li = document.createElement('li');
+      const btn = profileButton(kontoProfil(), 'mit Konto – weiterspielen');
+      btn.id = 'btnAccountPlay';
+      li.append(btn);
+      els.accountList.append(li);
+    }
+  }
+
+  function showAccountForm(which) {
+    const login = which === 'login';
+    els.loginForm.hidden = !login;
+    els.registerForm.hidden = login;
+    els.btnShowLogin.setAttribute('aria-expanded', String(login));
+    els.btnShowRegister.setAttribute('aria-expanded', String(!login));
+    (login ? els.loginName : els.regName).focus();
+  }
+
+  function formError(el, message) { el.textContent = message || ''; }
+
+  let accountBusy = false;
+  async function accountCall(errorEl, fn) {
+    if (accountBusy) return;
+    accountBusy = true;
+    formError(errorEl, '');
+    try { await fn(); } catch (e) {
+      formError(errorEl, e && e.name === 'ApiError' ? e.message : 'Das hat nicht geklappt. Bitte versuche es noch einmal.');
+      if (e && e.kind === 'offline') { Konto.status = 'offline'; renderAccount(); }
+    } finally { accountBusy = false; }
+  }
+
+  async function nachAnmeldung(name) {
+    Konto.name = name;
+    await Remote.fetchAll();
+    Konto.status = 'an';
+    progressCache.clear();
+    renderProfileList();
+  }
+
+  function onLogin(ev) {
+    ev.preventDefault();
+    accountCall(els.loginError, async function () {
+      const name = els.loginName.value.trim();
+      if (!name || !els.loginPw.value) throw Object.assign(new Error('Bitte Benutzername und Passwort eingeben.'), { name: 'ApiError' });
+      const a = await Api.call('POST', 'anmelden', { name: name, passwort: els.loginPw.value });
+      els.loginPw.value = '';
+      els.loginForm.hidden = true;
+      await nachAnmeldung(a.name);
+      const b = document.getElementById('btnAccountPlay');
+      if (b) b.focus();
+    });
+  }
+
+  const NAME_RE = /^[A-Za-z0-9äöüÄÖÜß_-]{3,20}$/;
+  function onRegister(ev) {
+    ev.preventDefault();
+    accountCall(els.registerError, async function () {
+      const fail = function (m) { throw Object.assign(new Error(m), { name: 'ApiError' }); };
+      const name = els.regName.value.trim().normalize('NFC');
+      if (!NAME_RE.test(name)) fail('Der Benutzername braucht 3 bis 20 Zeichen: Buchstaben, Ziffern, - und _.');
+      if (Array.from(els.regPw.value).length < 6) fail('Das Passwort braucht mindestens 6 Zeichen.');
+      if (els.regPw.value !== els.regPw2.value) fail('Die beiden Passwörter sind verschieden.');
+      if (!els.regCode.value.trim()) fail('Bitte gib deinen Einladungscode ein.');
+      const a = await Api.call('POST', 'konto', { name: name, passwort: els.regPw.value, code: els.regCode.value.trim() });
+      els.regPw.value = ''; els.regPw2.value = ''; els.regCode.value = '';
+      els.registerForm.hidden = true;
+      await nachAnmeldung(a.name);
+      const b = document.getElementById('btnAccountPlay');
+      if (b) b.focus();
+    });
+  }
+
+  async function onLogout() {
+    try { await Api.call('POST', 'abmelden', {}); } catch (e) { /* Sitzung endet ohnehin nach 12 Stunden */ }
+    abgemeldet();
+  }
+
+  function abgemeldet() {
+    Konto.status = 'aus';
+    Konto.name = null;
+    Remote.reset();
+    progressCache.clear();
+    renderProfileList();
+  }
+
+  function openAccountDialog() {
+    [els.pwOld, els.pwNew, els.pwNew2, els.delPw].forEach(function (i) { i.value = ''; });
+    els.pwMsg.textContent = ''; els.delMsg.textContent = '';
+    els.dlgAccountTitle.textContent = 'Konto ' + Konto.name;
+    if (!els.dlgAccount.open) els.dlgAccount.showModal();
+  }
+
+  function dlgMsg(el, ok, text) { el.className = 'import-msg ' + (ok ? 'ok' : 'bad'); el.textContent = text; }
+
+  async function onPasswordChange(ev) {
+    ev.preventDefault();
+    if (Array.from(els.pwNew.value).length < 6) { dlgMsg(els.pwMsg, false, 'Das neue Passwort braucht mindestens 6 Zeichen.'); return; }
+    if (els.pwNew.value !== els.pwNew2.value) { dlgMsg(els.pwMsg, false, 'Die beiden neuen Passwörter sind verschieden.'); return; }
+    try {
+      await Api.call('POST', 'konto/passwort', { alt: els.pwOld.value, neu: els.pwNew.value });
+      [els.pwOld, els.pwNew, els.pwNew2].forEach(function (i) { i.value = ''; });
+      dlgMsg(els.pwMsg, true, 'Das Passwort ist geändert. Auf anderen Geräten meldest du dich neu an.');
+    } catch (e) {
+      dlgMsg(els.pwMsg, false, e && e.name === 'ApiError' ? e.message : 'Das hat nicht geklappt.');
+      if (e && e.kind === 'auth') { els.dlgAccount.close(); abgemeldet(); }
+    }
+  }
+
+  async function onDelete(ev) {
+    ev.preventDefault();
+    try {
+      await Api.call('POST', 'konto/loeschen', { passwort: els.delPw.value });
+      els.dlgAccount.close();
+      abgemeldet();
+      formError(els.loginError, '');
+    } catch (e) {
+      dlgMsg(els.delMsg, false, e && e.name === 'ApiError' ? e.message : 'Das hat nicht geklappt.');
+      if (e && e.kind === 'auth') { els.dlgAccount.close(); abgemeldet(); }
+    }
+  }
+
+  /** Fehler beim Speichern einer Antwort mit Konto. */
+  function onRemoteError(e) {
+    if (state.profile && state.profile.id !== KONTO_ID) return;
+    if (e && e.kind === 'limit') {
+      els.accountBannerTitle.textContent = 'Kurze Pause!';
+    } else {
+      els.accountBannerTitle.textContent = 'Mit Konto geht es gerade nicht weiter.';
+    }
+    els.accountBannerText.textContent = (e && e.name === 'ApiError' ? e.message : 'Die Antwort wurde nicht gespeichert.') +
+      (e && e.kind === 'auth' ? '' : ' Die letzte Antwort ist eventuell nicht gespeichert.');
+    els.accountBanner.hidden = false;
+    if (e && e.kind === 'auth') abgemeldetLeise();
+    if (e && e.kind === 'offline') Konto.status = 'offline';
+  }
+
+  function abgemeldetLeise() { Konto.status = 'aus'; Konto.name = null; Remote.reset(); progressCache.clear(); }
+
+  async function kontoPruefen() {
+    if (!ONLINE_MOEGLICH) return;
+    try {
+      const s = await Api.call('GET', 'sitzung');
+      if (s && s.angemeldet) { await nachAnmeldung(s.name); return; }
+      Konto.status = 'aus';
+    } catch (e) {
+      Konto.status = e && e.kind === 'auth' ? 'aus' : 'offline';
+    }
+    renderProfileList();
   }
 
   /* ---------- Flamme für „Tage in Folge“ ----------
@@ -1863,35 +2244,58 @@ dialog::backdrop { background: rgba(28, 42, 74, .5); }
     return wrap;
   }
 
-  /* ---------- Bestenlisten ---------- */
-  function scoreValues(profile, now) {
-    const days = qualifyingDays(Store.dayCountsFor(profile.id));
-    let tasks = 0;
-    Store.statsMapFor(profile.id).forEach(function (s) { tasks += s.answered; });
-    return { tasks: tasks, days: days.size, streak: currentStreak(days, now) };
-  }
-
-  function renderScores(profiles) {
-    els.scores.hidden = profiles.length === 0;
-    if (!profiles.length) return;
-    const now = new Date();
-    const values = profiles.map(function (p) { return { profile: p, v: scoreValues(p, now) }; });
-    const lists = [
+  /* ---------- Bestenlisten (nur mit Konto, vom Server) ---------- */
+  let scoresRequest = 0;
+  async function renderScores() {
+    const lists = [els.scoreTasks, els.scoreDays, els.scoreStreak];
+    if (Konto.status !== 'an') { els.scores.hidden = true; lists.forEach(function (ol) { ol.textContent = ''; }); return; }
+    const nr = ++scoresRequest;
+    let entries;
+    try {
+      entries = await Api.call('GET', 'einmaleins/bestenliste');
+    } catch (e) {
+      if (nr !== scoresRequest) return;
+      els.scores.hidden = false;
+      formError(els.scoresError, e && e.name === 'ApiError' ? e.message : 'Die Bestenlisten sind gerade nicht erreichbar.');
+      if (e && e.kind === 'auth') abgemeldet();
+      return;
+    }
+    if (nr !== scoresRequest || Konto.status !== 'an') return;
+    formError(els.scoresError, '');
+    els.scores.hidden = false;
+    const values = (Array.isArray(entries) ? entries : []).map(function (e, i) {
+      const badge = Object.prototype.hasOwnProperty.call(BADGES, e.abzeichen) ? e.abzeichen : null;
+      const stars = Number.isInteger(e.sterne) ? Math.max(0, Math.min(10, e.sterne)) : 0;
+      return {
+        profile: { id: 'bl' + i, name: String(e.name) },
+        prog: { badge: badge, stars: badge === 'gold' ? stars : 0, complete: stars === 10 },
+        own: !!e.eigenes,
+        v: { tasks: e.aufgaben | 0, days: e.tage | 0, streak: e.serie | 0 }
+      };
+    });
+    const cfgs = [
       [els.scoreTasks, 'tasks', ['Aufgabe', 'Aufgaben']],
       [els.scoreDays, 'days', ['Tag', 'Tage']],
       [els.scoreStreak, 'streak', ['Tag', 'Tage']]
     ];
-    lists.forEach(function (cfg) {
+    cfgs.forEach(function (cfg) {
       const ol = cfg[0];
       const field = cfg[1];
       const unit = cfg[2];
-      const ranked = rankEntries(values.map(function (x) { return { name: x.profile.name, profile: x.profile, value: x.v[field] }; }));
+      const ranked = rankEntries(values.map(function (x) { return { name: x.profile.name, x: x, value: x.v[field] }; }));
       ol.textContent = '';
+      if (!ranked.length) {
+        const li = document.createElement('li');
+        li.className = 'score-empty';
+        li.textContent = 'Noch niemand mit einem Übungstag.';
+        ol.append(li);
+        return;
+      }
       ranked.forEach(function (e) {
         const li = document.createElement('li');
-        li.dataset.profileId = e.profile.id;
         li.dataset.value = String(e.value);
         li.dataset.rank = String(e.rank);
+        if (e.x.own) li.classList.add('own');
         const rank = document.createElement('span');
         rank.className = 'rank' + (e.rank === 1 && e.value > 0 ? ' first' : '');
         rank.textContent = String(e.rank);
@@ -1900,7 +2304,7 @@ dialog::backdrop { background: rgba(28, 42, 74, .5); }
         rankSr.textContent = 'Platz ' + e.rank + ': ';
         const who = document.createElement('span');
         who.className = 'who';
-        fillName(who, e.profile);
+        fillName(who, e.x.profile, e.x.prog);
         const val = document.createElement('span');
         val.className = 'val';
         if (field === 'streak' && flameLevel(e.value) > 0) val.append(flameElement(e.value));
@@ -1951,7 +2355,8 @@ dialog::backdrop { background: rgba(28, 42, 74, .5); }
       length: randomRoundLength(Math.random),   // feste Länge dieser Runde (10–20)
       answered: 0                                // gültig beantwortete Aufgaben in dieser Runde
     };
-    Store.touchProfile(profile.id);
+    if (profile.id !== KONTO_ID) Store.touchProfile(profile.id);
+    els.accountBanner.hidden = true;
     fillName(els.trainName, profile);
     showScreen('train');
     nextTask();
@@ -2000,7 +2405,7 @@ dialog::backdrop { background: rgba(28, 42, 74, .5); }
   function nextTask() {
     const s = state.session;
     s.number += 1;
-    const stats = Store.statsMapFor(state.profile.id);
+    const stats = Daten.statsMapFor(state.profile.id);
     const chosen = chooseTask(s, stats, progressFor(state.profile.id), Math.random);
     const task = chosen.task;
     s.lastTaskId = task.id;
@@ -2133,7 +2538,8 @@ dialog::backdrop { background: rgba(28, 42, 74, .5); }
     // Die Statistik im Arbeitsspeicher wird sofort aktualisiert (vor dem ersten await),
     // daher lässt sich ein neu erreichter Fortschritt direkt danach ablesen.
     const before = progressFor(state.profile.id);
-    Store.recordAnswer(state.profile.id, cur.task, cur.isCorrect, timeMs);
+    if (state.profile.id === KONTO_ID) Remote.recordAnswer(cur.task, parsed.value, cur.isCorrect).catch(onRemoteError);
+    else Store.recordAnswer(state.profile.id, cur.task, cur.isCorrect, timeMs);
     const after = progressFor(state.profile.id);
     cur.news = progressNews(before, after);
     if (cur.news.length) fillName(els.trainName, state.profile);
@@ -2413,6 +2819,20 @@ dialog::backdrop { background: rgba(28, 42, 74, .5); }
       els.btnChooseFile.focus();
     });
 
+    els.btnShowLogin.addEventListener('click', function () { showAccountForm('login'); });
+    els.btnShowRegister.addEventListener('click', function () { showAccountForm('register'); });
+    els.loginForm.addEventListener('submit', onLogin);
+    els.registerForm.addEventListener('submit', onRegister);
+    els.btnLogout.addEventListener('click', onLogout);
+    els.btnAccountMenu.addEventListener('click', openAccountDialog);
+    els.btnAccountClose.addEventListener('click', function () { els.dlgAccount.close(); });
+    els.pwForm.addEventListener('submit', onPasswordChange);
+    els.delForm.addEventListener('submit', onDelete);
+    els.accountBannerBack.addEventListener('click', function () { state.session = null; showStart(); });
+    els.accountList.addEventListener('click', function (ev) {
+      if (ev.target.closest('button') && Konto.status === 'an') startSession(kontoProfil());
+    });
+
     Store.onChange(updateBanner);
   }
 
@@ -2427,6 +2847,7 @@ dialog::backdrop { background: rgba(28, 42, 74, .5); }
     updateBanner();
     renderProfileList();
     showScreen('start', null);
+    await kontoPruefen();
   }
 
   // Schnittstelle für automatisierte Tests (keine Funktion für Nutzer).
@@ -2446,7 +2867,7 @@ dialog::backdrop { background: rgba(28, 42, 74, .5); }
 })();
 </script>
 <script>
-/* FamilienWölkchen: Rückweg und Installation als App (SPEC.md 10.1). Lokal geöffnet (file://) geschieht nichts. */
+/* FamilienWölkchen: Rückweg und Installation als App (SPEC.md 10.5). Lokal geöffnet (file://) geschieht nichts. */
 (function () {
   var p = location.protocol;
   if (p !== 'https:' && p !== 'http:') return;
@@ -2456,7 +2877,7 @@ dialog::backdrop { background: rgba(28, 42, 74, .5); }
   var u = 'sw.js';
   try {
     if (window.trustedTypes && trustedTypes.createPolicy) {
-      u = trustedTypes.createPolicy('fw-werkzeug', {createScriptURL: function (x) {
+      u = trustedTypes.createPolicy('fw-lernen', {createScriptURL: function (x) {
         if (x !== 'sw.js') throw new TypeError('nur sw.js');
         return x;
       }}).createScriptURL(u);

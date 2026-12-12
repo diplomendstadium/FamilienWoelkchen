@@ -211,7 +211,8 @@ func cspFuer(html []byte) string {
 	}
 	return "default-src 'none'; script-src " + skripte + "; style-src 'self' " + stile +
 		"; img-src 'self' data:; font-src data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'" +
-		"; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+		"; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'" +
+		"; require-trusted-types-for 'script'; trusted-types fw-lernen"
 }
 
 // --- JSON-Schnittstelle --------------------------------------------------
@@ -685,6 +686,9 @@ func (s *Server) eeAntwort(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	if heute == UebungstagMin {
+		s.bestenlisteVergessen()
+	}
 	schreibeJSON(w, http.StatusOK, antwortEE{st, richtig, heute})
 	return nil
 }
@@ -711,6 +715,9 @@ func (s *Server) erdAntwort(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	if d.Tage[Tag(s.cfg.Now())] == UebungstagMin {
+		s.bestenlisteVergessen()
+	}
 	schreibeJSON(w, http.StatusOK, d)
 	return nil
 }
@@ -720,13 +727,14 @@ func kontoSchluessel(id int64) string {
 	return string(b)
 }
 
-// bestenliste liefert die Liste einer App; sie wird 20 Sekunden lang
-// zwischengespeichert und nur das eigene Konto markiert.
+// bestenliste liefert die Liste einer App; sie wird fünf Sekunden lang
+// zwischengespeichert (und sofort neu berechnet, wenn ein Konto seinen
+// Übungstag erreicht oder verschwindet) und nur das eigene Konto markiert.
 func (s *Server) bestenliste(ctx context.Context, app string, eigenes int64) ([]Eintrag, error) {
 	s.blMu.Lock()
 	e, ok := s.blCache[app]
 	s.blMu.Unlock()
-	if !ok || s.cfg.Now().Sub(e.zeit) > 20*time.Second {
+	if !ok || s.cfg.Now().Sub(e.zeit) > 5*time.Second {
 		l, err := s.st.Bestenliste(ctx, app, 0)
 		if err != nil {
 			return nil, err

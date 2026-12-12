@@ -2,7 +2,6 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-pEIyVFYOJz4vGndg0IDlLGcpBoEyxYdaRAqo/iC8Dcc=' 'sha256-/XKhvMKsTq8zcW9YQIPVIpRQbo4b8Vuoe5pl0uG019I='; style-src 'sha256-suC36YztHUpSqeCgWvdhZsryHnMNvKsHOi9E9LqgXxw=' 'sha256-Rt6tdfxUkFHrDphBJVPvJYWhPZiXmCF/QbIMNmzfx9k='; img-src data: 'self'; font-src data:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; require-trusted-types-for 'script'; trusted-types fw-werkzeug">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
@@ -240,6 +239,14 @@ input[type="text"] {
 .pname-text { white-space: nowrap; }
 .badges { display: inline-flex; flex-wrap: wrap; gap: 2px; vertical-align: middle; }
 .profile { max-width: 100%; flex-wrap: wrap; }
+/* Konto (FamilienWölkchen-Lernspiele) */
+.account { margin: 0 0 22px; padding: 14px 16px; border: 2px solid var(--line); border-radius: 14px; }
+.account h2 { margin-top: 0; }
+.account form { display: grid; gap: 10px; margin-top: 12px; max-width: 28em; }
+.account label { display: block; font-weight: 600; margin-bottom: 4px; }
+.account input { width: 100%; }
+.account input[type="password"] { min-height: 48px; padding: 8px 12px; border: 2px solid var(--fg); border-radius: 10px; background: var(--bg); font-size: 18px; box-sizing: border-box; }
+.board tr.own .who { font-weight: 800; text-decoration: underline; }
 
 /* Symbole */
 .ic {
@@ -551,7 +558,7 @@ dialog::backdrop { background: rgba(45, 22, 80, .5); }
 </style>
 </head>
 <body>
-<a id="fw-zurueck" class="fw-zurueck" href="/sonstiges/" hidden>← FamilienWölkchen</a>
+<a id="fw-zurueck" class="fw-zurueck" href="/" hidden>← Lernspiele</a>
 <div class="wrap">
 <header class="top">
 <h1 class="brand"><svg class="logo" viewBox="0 0 200 48" role="img" aria-label="Erdkundig" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="lga" x1="0" y1="0" x2="1" y2="0"><stop offset="0.000" stop-color="#ff8fab"/><stop offset="0.200" stop-color="#ffb86b"/><stop offset="0.400" stop-color="#ffe066"/><stop offset="0.600" stop-color="#7be0ad"/><stop offset="0.800" stop-color="#7cc8ff"/><stop offset="1.000" stop-color="#a78bfa"/></linearGradient><linearGradient id="lgh" x1="0" y1="0" x2="1" y2="1"><stop offset="0.000" stop-color="#ffd6f0"/><stop offset="0.500" stop-color="#fff3b0"/><stop offset="1.000" stop-color="#c7f9ff"/></linearGradient></defs><path d="M17.0 12.0C9.0 17.0 11.0 29.0 6.0 40.0" fill="none" stroke="#ff8fab" stroke-width="3.2" stroke-linecap="round"/><path d="M15.9 12.6C7.4 18.0 9.6 30.6 5.4 40.8" fill="none" stroke="#ffb86b" stroke-width="3.2" stroke-linecap="round"/><path d="M14.8 13.2C5.8 19.0 8.2 32.2 4.8 41.6" fill="none" stroke="#ffe066" stroke-width="3.2" stroke-linecap="round"/><path d="M13.7 13.8C4.2 20.0 6.8 33.8 4.2 42.4" fill="none" stroke="#7be0ad" stroke-width="3.2" stroke-linecap="round"/><path d="M12.6 14.4C2.6 21.0 5.4 35.4 3.6 43.2" fill="none" stroke="#7cc8ff" stroke-width="3.2" stroke-linecap="round"/><path d="M11.5 15.0C1.0 22.0 4.0 37.0 3.0 44.0" fill="none" stroke="#a78bfa" stroke-width="3.2" stroke-linecap="round"/><path class="u-head" d="M13 46C13.5 37 12.5 28 15 21C17 15.5 21 13 25.5 13.2C30 13.5 33 16.5 36.5 20.5C38.5 22.8 40.6 24.5 40.8 27.3C41 30.2 38.7 31.8 36 31.6C33.5 31.4 31.5 30.4 29 30.8C26.6 31.2 25.6 33.5 25.7 36.5C25.8 40 27 43.5 27.5 46z"/><path class="u-head" d="M20.5 14.5L19.2 7.6L24.6 12.6z"/><path class="u-horn" d="M23.2 13.6L33.6 1.8L28.2 15.6z"/><path class="u-line" d="M25.4 12.4l3.6 1.3M27.6 9.9l2.9 1.1M29.8 7.4l2.1.8" fill="none"/><path class="u-line" d="M27.2 20.6c1.2 1.4 3 1.4 4.2 0M27.6 21.6l-.9 1.2M29.3 22.3v1.4M31 21.6l.9 1.1" fill="none"/><circle class="u-ink" cx="38" cy="26.6" r=".9"/><ellipse cx="32.5" cy="26" rx="2" ry="1.3" fill="#ff8fab" opacity=".7"/><path class="u-spark" d="M42 5.4Q43.008 7.992 45.6 9Q43.008 10.008000000000001 42 12.6Q40.992 10.008000000000001 38.4 9Q40.992 7.992 42 5.4z"/><path class="u-spark" d="M6.5 3.6Q7.172 5.328 8.9 6Q7.172 6.672 6.5 8.4Q5.828 6.672 4.1 6Q5.828 5.328 6.5 3.6z"/><path d="M64.9 34.6Q62.6 34.6 61 33.9Q59.4 33.1 58.4 31.9Q57.4 30.7 56.9 29.2Q56.5 27.8 56.5 26.5Q56.5 24 57.5 22.2Q58.6 20.3 60.6 19.2Q62.5 18.2 65 18.2Q66.9 18.2 68.2 18.8Q69.6 19.4 70.5 20.4Q71.3 21.4 71.7 22.4Q72.1 23.5 72.1 24.5Q72.1 26.2 71.3 27.1Q70.4 28.1 69 28.1H62.4Q62.5 28.6 62.9 28.9Q63.3 29.3 63.9 29.5Q64.5 29.7 65.2 29.7Q65.9 29.7 66.4 29.6Q66.9 29.5 67.3 29.4Q67.7 29.3 68 29.2Q68.3 29 68.6 29Q68.9 28.9 69.1 28.9Q69.7 28.9 70.1 29.3Q70.6 29.6 71 30.4Q71.2 30.8 71.3 31.1Q71.4 31.5 71.4 31.8Q71.4 32.7 70.6 33.3Q69.9 34 68.4 34.3Q67 34.6 64.9 34.6ZM62.4 25.2H65.9Q66.3 25.2 66.5 25Q66.7 24.8 66.7 24.4Q66.7 24 66.5 23.7Q66.3 23.5 65.9 23.3Q65.5 23.2 64.9 23.2Q64.2 23.2 63.6 23.5Q63 23.8 62.7 24.2Q62.4 24.7 62.4 25.2Z M76.3 34.3Q74.9 34.3 74.3 33.9Q73.7 33.4 73.6 32.8Q73.5 32.1 73.5 31.4V21.3Q73.5 20.6 73.6 20Q73.8 19.3 74.4 18.9Q74.9 18.5 76.3 18.5Q77.7 18.5 78.3 18.9Q78.8 19.3 79 19.7Q79.1 20.2 79.1 20.4L78.6 20.2Q78.6 20.2 78.8 20Q79.1 19.7 79.6 19.3Q80.1 18.9 80.7 18.7Q81.4 18.4 82.2 18.4Q82.5 18.4 82.9 18.4Q83.3 18.5 83.8 18.6Q84.3 18.7 84.7 19Q85.1 19.2 85.4 19.6Q85.7 20 85.7 20.6Q85.7 22.2 85 23.2Q84.3 24.3 83.2 24.3Q82.7 24.3 82.4 24.3Q82.2 24.2 82.1 24.1Q81.9 24 81.8 23.9Q81.7 23.9 81.3 23.9Q80.8 23.9 80.4 24Q80.1 24.1 79.8 24.3Q79.5 24.5 79.3 24.8Q79.2 25.1 79.2 25.4V31.5Q79.2 32.2 79 32.8Q78.9 33.5 78.3 33.9Q77.7 34.3 76.3 34.3Z M93.6 34.2Q92.2 34.2 90.9 33.6Q89.6 32.9 88.6 31.8Q87.6 30.7 87 29.3Q86.4 27.9 86.4 26.3Q86.4 24.9 87 23.5Q87.6 22.1 88.6 21Q89.7 19.9 91 19.2Q92.2 18.6 93.6 18.6Q95.1 18.6 96.2 19.2Q97.3 19.8 98 20.9Q98.7 22 99 23.4Q99.4 24.8 99.4 26.3Q99.5 27.8 99.1 29.2Q98.8 30.6 98.1 31.8Q97.4 32.9 96.3 33.6Q95.2 34.2 93.6 34.2ZM94.3 28.6Q94.9 28.6 95.4 28.3Q95.9 28 96.2 27.5Q96.5 27 96.5 26.4Q96.5 25.8 96.3 25.3Q96 24.8 95.5 24.5Q95 24.2 94.3 24.2Q93.7 24.2 93.2 24.5Q92.7 24.8 92.4 25.3Q92.1 25.8 92.1 26.4Q92.1 27 92.4 27.5Q92.7 28 93.2 28.3Q93.8 28.6 94.3 28.6ZM99.4 34.2Q98.2 34.2 97.6 33.9Q97 33.5 96.7 32.7V14.3Q96.7 13.6 96.8 12.9Q96.9 12.3 97.4 11.9Q98 11.4 99.4 11.4Q100.8 11.4 101.4 11.8Q102 12.2 102.1 12.9Q102.2 13.5 102.2 14.2V31.4Q102.2 32.1 102.1 32.8Q102 33.4 101.4 33.8Q100.8 34.2 99.4 34.2Z M117.5 29.2Q118.7 30.2 118.7 31.1Q118.8 32 117.7 33.2Q116.9 34.1 116.2 34.3Q115.6 34.6 115.1 34.3Q114.5 34.1 113.7 33.3L109.8 29.8V31.5Q109.8 32.2 109.7 32.8Q109.6 33.5 109 33.9Q108.5 34.3 107 34.3Q105.6 34.3 105 33.9Q104.5 33.4 104.3 32.8Q104.2 32.1 104.2 31.5V14.2Q104.2 13.5 104.4 12.8Q104.5 12.2 105.1 11.8Q105.7 11.4 107.1 11.4Q108.5 11.4 109 11.8Q109.6 12.2 109.7 12.9Q109.8 13.5 109.8 14.2V22.8L112.5 20.2Q113.2 19.5 113.9 19.2Q114.5 19 115.2 19.2Q115.8 19.4 116.5 20.2Q117.7 21.5 117.7 22.3Q117.6 23.1 116.5 24.2L114 26.4Z M127 34.2Q125.5 34.2 124.2 33.6Q122.9 33 122 32Q121 30.9 120.5 29.5Q120 28 120 26.4V21.3Q120 20.6 120.1 20Q120.2 19.3 120.8 18.9Q121.4 18.5 122.8 18.5Q124.2 18.5 124.8 18.9Q125.3 19.3 125.5 20Q125.6 20.6 125.6 21.4V26.4Q125.6 27.1 125.9 27.6Q126.1 28.1 126.6 28.3Q127.1 28.6 127.8 28.6Q128.5 28.6 129 28.3Q129.5 28 129.8 27.6Q130.1 27.1 130.1 26.4V21.3Q130.1 20.6 130.2 19.9Q130.3 19.3 130.9 18.9Q131.5 18.5 132.9 18.5Q134.3 18.5 134.9 18.9Q135.5 19.3 135.6 20Q135.7 20.6 135.7 21.3V31.5Q135.7 32.2 135.6 32.8Q135.5 33.4 134.9 33.8Q134.3 34.2 132.9 34.2Q131.9 34.2 131.3 34Q130.7 33.8 130.5 33.4Q130.2 33.1 130.2 32.7Q130.1 32.4 130.1 32.1L130.6 32.3Q130.6 32.3 130.4 32.6Q130.2 32.9 129.7 33.2Q129.2 33.6 128.5 33.9Q127.9 34.2 127 34.2Z M140.4 34.2Q139 34.2 138.4 33.8Q137.8 33.4 137.7 32.8Q137.6 32.1 137.6 31.4V21.2Q137.6 20.5 137.7 19.9Q137.8 19.3 138.4 18.9Q139 18.5 140.4 18.5Q141.7 18.5 142.2 18.9Q142.8 19.2 143 19.6Q143.1 20.1 143.1 20.5Q143.1 20.9 143.1 21L142.9 21.2Q142.9 20.7 143.2 20.2Q143.6 19.8 144.3 19.4Q144.9 19 145.6 18.8Q146.4 18.5 147 18.5Q148.6 18.5 149.7 19.1Q150.9 19.7 151.7 20.8Q152.5 21.8 152.9 23.3Q153.3 24.7 153.3 26.4V31.5Q153.3 32.1 153.2 32.8Q153.1 33.4 152.5 33.8Q151.9 34.2 150.5 34.2Q149.1 34.2 148.5 33.8Q147.9 33.4 147.8 32.8Q147.6 32.1 147.6 31.4V26.4Q147.6 25.7 147.4 25.2Q147.1 24.7 146.6 24.4Q146.1 24.1 145.4 24.1Q144.8 24.1 144.2 24.4Q143.7 24.7 143.5 25.2Q143.2 25.7 143.2 26.4V31.5Q143.2 32.1 143 32.8Q142.9 33.4 142.4 33.8Q141.8 34.2 140.4 34.2Z M161.8 34.2Q160.4 34.2 159.1 33.6Q157.8 32.9 156.8 31.8Q155.8 30.7 155.2 29.3Q154.6 27.9 154.6 26.3Q154.6 24.9 155.2 23.5Q155.8 22.1 156.8 21Q157.9 19.9 159.2 19.2Q160.4 18.6 161.8 18.6Q163.3 18.6 164.4 19.2Q165.5 19.8 166.2 20.9Q166.9 22 167.2 23.4Q167.6 24.8 167.6 26.3Q167.7 27.8 167.3 29.2Q167 30.6 166.3 31.8Q165.6 32.9 164.5 33.6Q163.4 34.2 161.8 34.2ZM162.5 28.6Q163.1 28.6 163.6 28.3Q164.1 28 164.4 27.5Q164.7 27 164.7 26.4Q164.7 25.8 164.5 25.3Q164.2 24.8 163.7 24.5Q163.2 24.2 162.5 24.2Q161.9 24.2 161.4 24.5Q160.9 24.8 160.6 25.3Q160.3 25.8 160.3 26.4Q160.3 27 160.6 27.5Q160.9 28 161.4 28.3Q162 28.6 162.5 28.6ZM167.6 34.2Q166.4 34.2 165.8 33.9Q165.2 33.5 164.9 32.7V14.3Q164.9 13.6 165 12.9Q165.1 12.3 165.6 11.9Q166.2 11.4 167.6 11.4Q169 11.4 169.6 11.8Q170.2 12.2 170.3 12.9Q170.4 13.5 170.4 14.2V31.4Q170.4 32.1 170.3 32.8Q170.2 33.4 169.6 33.8Q169 34.2 167.6 34.2Z M175.2 34.3Q173.8 34.3 173.2 33.9Q172.7 33.4 172.5 32.8Q172.4 32.1 172.4 31.5V21.4Q172.4 20.7 172.6 20Q172.7 19.4 173.3 19Q173.9 18.6 175.3 18.6Q176.7 18.6 177.2 19Q177.8 19.4 177.9 20.1Q178 20.7 178 21.4V31.5Q178 32.2 177.9 32.8Q177.8 33.5 177.2 33.9Q176.7 34.3 175.2 34.3ZM175.2 17Q173.8 17 173.2 16.6Q172.7 16.2 172.5 15.6Q172.4 14.9 172.4 14.2Q172.4 13.5 172.6 12.9Q172.7 12.2 173.3 11.8Q173.9 11.4 175.3 11.4Q176.7 11.4 177.2 11.9Q177.8 12.3 177.9 12.9Q178 13.6 178 14.3Q178 14.9 177.9 15.6Q177.8 16.2 177.2 16.6Q176.7 17 175.2 17Z M187.3 40.8Q186.3 40.8 185.1 40.5Q184 40.2 183 39.7Q182.1 39.2 181.5 38.7Q180.9 38.1 180.9 37.5Q180.9 36.9 181.1 36.4Q181.4 35.9 181.8 35.4Q182.3 34.8 182.7 34.5Q183.1 34.2 183.6 34.2Q184.1 34.2 184.4 34.4Q184.8 34.7 185.1 34.9Q185.5 35.2 186.1 35.4Q186.6 35.6 187.4 35.6Q187.9 35.6 188.3 35.4Q188.7 35.2 189 34.9Q189.3 34.5 189.5 34Q189.7 33.5 189.7 33V20.2Q189.8 19.3 190.4 18.9Q191.1 18.5 192.4 18.5Q193.8 18.5 194.4 18.9Q194.9 19.3 195 19.9Q195.1 20.5 195.1 21.2V33.2Q195.1 35 194.4 36.4Q193.7 37.8 192.6 38.8Q191.4 39.8 190.1 40.3Q188.7 40.8 187.3 40.8ZM186.6 33.8Q185.2 33.8 184 33.2Q182.7 32.6 181.7 31.5Q180.7 30.4 180.1 29Q179.6 27.6 179.6 26.1Q179.6 24.7 180.1 23.3Q180.7 21.9 181.7 20.9Q182.7 19.8 184 19.2Q185.2 18.5 186.6 18.5Q187.9 18.5 188.8 19.1Q189.7 19.6 190.2 20.7Q190.7 21.7 190.9 23.1Q191.2 24.5 191.2 26.2Q191.2 28.6 190.8 30.3Q190.4 32 189.4 32.9Q188.4 33.8 186.6 33.8ZM187.3 28.4Q187.9 28.4 188.4 28Q188.9 27.7 189.2 27.2Q189.5 26.7 189.5 26.2Q189.5 25.6 189.2 25.1Q188.9 24.6 188.4 24.3Q187.9 24 187.3 24Q186.7 24 186.2 24.3Q185.7 24.6 185.4 25.1Q185.1 25.6 185.1 26.2Q185.1 26.7 185.4 27.2Q185.7 27.7 186.2 28Q186.7 28.4 187.3 28.4Z" fill="url(#lga)" class="logo-word"/></svg></h1>
@@ -574,6 +581,13 @@ dialog::backdrop { background: rgba(45, 22, 80, .5); }
 </div>
 </dialog>
 
+<dialog id="dlg-account" aria-labelledby="t-account">
+<div class="dlg">
+<div class="dlg-head"><h2 id="t-account">Konto</h2><button type="button" class="quiet small close">Schließen</button></div>
+<div id="account-body"></div>
+</div>
+</dialog>
+
 <dialog id="dlg-help" aria-labelledby="t-help">
 <div class="dlg">
 <div class="dlg-head"><h2 id="t-help">Hilfe</h2><button type="button" class="quiet small close">Schließen</button></div>
@@ -590,10 +604,12 @@ dialog::backdrop { background: rgba(45, 22, 80, .5); }
 <p class="help-crowns" id="help-crowns"></p>
 <p>Insgesamt gibt es <span id="help-total"></span> Fragen. Sitzt ein Viertel davon (<span id="help-bw"></span> Fragen), bekommst du eine schwarz-weiße Krone vor deinen Namen. Sitzt mehr als die Hälfte (ab <span id="help-silver"></span> Fragen), wird die Krone silbern und dein Name silbern hinterlegt. Hast du alle <span id="help-variants"></span> Abzeichen gleichzeitig, wird beides golden. Kronen behältst du für immer, auch wenn ein Abzeichen später wieder verschwindet.</p>
 <h3>Bestenliste und Flamme</h3>
-<p>In der Bestenliste stehen alle Profile auf diesem Gerät. Ein Übungstag zählt, wenn du an diesem Tag mindestens 10 Aufgaben gelöst hast. Die Flamme zeigt, wie viele Übungstage du ohne Pause geschafft hast: ab 2 Tagen schwarz-weiß, ab 4 Tagen gelb, ab 9 Tagen rot-gelb. Heute zählt mit, sobald du deine 10 Aufgaben geschafft hast.</p>
-<h3>Deine Daten</h3>
-<p>Alles wird nur in diesem Browser gespeichert. Nichts wird ins Internet geschickt. Es gibt keine Passwörter: Wer dieses Gerät benutzt, kann jedes Profil spielen. Profile lassen sich nicht löschen oder umbenennen.</p>
-<p>Mit „Daten sichern oder laden“ legst du eine Sicherungsdatei an. Damit kannst du deinen Stand aufbewahren oder auf ein anderes Gerät mitnehmen.</p>
+<p>Die Bestenliste siehst du, wenn du mit Konto angemeldet bist. Darin stehen alle mit Konto, die in Erdkundig schon einen Übungstag haben. Ein Übungstag zählt, wenn du an diesem Tag mindestens 10 Aufgaben gelöst hast. Die Flamme zeigt, wie viele Übungstage du ohne Pause geschafft hast: ab 2 Tagen schwarz-weiß, ab 4 Tagen gelb, ab 9 Tagen rot-gelb. Heute zählt mit, sobald du deine 10 Aufgaben geschafft hast.</p>
+<h3>Mit Konto oder ohne</h3>
+<p><strong>Ohne Konto</strong> wird alles nur in diesem Browser gespeichert. Es gibt keine Passwörter: Wer dieses Gerät benutzt, kann jedes Profil ohne Konto spielen. Diese Profile lassen sich nicht löschen oder umbenennen. Mit „Daten sichern oder laden“ legst du eine Sicherungsdatei an und nimmst deinen Stand auf ein anderes Gerät mit.</p>
+<p><strong>Mit Konto</strong> speichert der Server deinen Spielstand. Du meldest dich mit Benutzername und Passwort an und kannst auf jedem Gerät weiterspielen; das geht nur mit Internetverbindung. Dasselbe Konto gilt auch für den 1x1-Trainer. Nimm als Benutzernamen bitte nicht deinen echten Namen. Die Anmeldung gilt 12 Stunden ab deiner letzten Aufgabe.</p>
+<p>Ein Konto anlegen kannst du nur mit einem Einladungscode. Einladungscodes, Hilfe beim vergessenen Passwort und Antworten auf Fragen gibt es bei <strong>erdkundig@__FW_HAUPTDOMAIN__</strong>.</p>
+<p>Unter „Konto“ kannst du dein Passwort ändern oder dein Konto löschen. Wird mit einem Konto zwölf Monate lang weder hier noch im 1x1-Trainer gespielt, wird es gelöscht. Was der Server speichert, steht im <a href="/datenschutz/">Datenschutz</a>.</p>
 <h3>Ohne Internet spielen</h3>
 <p>Am Computer kannst du diese Seite speichern (Strg + S, am Mac ⌘ + S) und die Datei später ohne Internet im Browser öffnen. Die gespeicherte Datei hat eigene Spielstände. Mit einer Sicherungsdatei kannst du sie übertragen.</p>
 <h3>Mit der Tastatur</h3>
@@ -606,7 +622,7 @@ dialog::backdrop { background: rgba(45, 22, 80, .5); }
 <div class="dlg-head"><h2 id="t-imprint">Impressum</h2><button type="button" class="quiet small close">Schließen</button></div>
 <p>Erdkundig ist ein privates Experiment: nicht kommerziell, ohne Werbung und ohne Tracking.</p>
 <p>Alles hier ist ohne Gewähr. Für die Richtigkeit der Inhalte, für verlorene Spielstände und für alle anderen Folgen der Nutzung wird keinerlei Haftung übernommen.</p>
-<p>Deine Spielstände bleiben in deinem Browser und werden nicht an den Server geschickt.</p>
+<p>Ohne Konto bleiben deine Spielstände in deinem Browser. Mit Konto speichert sie der Server dieses FamilienWölkchens; Näheres im <a href="/datenschutz/">Datenschutz</a>.</p>
 <h3>Quellen</h3>
 <p class="small-print">Kartendaten: Natural Earth (gemeinfrei), Grenzen in der Darstellung aus deutscher Sicht. Verwaltungsgrenzen in Brandenburg und im Havelland sowie Küste und Inseln: © GeoBasis-DE / BKG 2019 (Daten verändert), Datenlizenz Deutschland – Namensnennung 2.0. Inselgrößen: Statistisches Bundesamt; Auswahl der Inseln nach der Wikipedia-Liste deutscher Inseln. Die Umrisse der Regionen Deutschlands sowie die Verläufe der Autobahnen, der Havel und des Nord-Ostsee-Kanals sind eigene, vereinfachte Zeichnungen – natürliche Regionen haben keine scharfen Grenzen. Ortskoordinaten: GeoNames (CC BY 4.0), Wikipedia und weitere öffentliche Verzeichnisse. Einwohnerzahlen: Vereinte Nationen, World Population Prospects 2024 (Schätzung für 2026).</p>
 <p class="small-print">Schriften: Baloo 2 © 2019 The Baloo 2 Project Authors; der Schriftzug im Logo ist aus Fredoka gezeichnet, © 2016 The Fredoka Project Authors. Beide Schriften stehen unter der SIL Open Font License 1.1. Der Lizenztext steht im Quelltext dieser Seite.</p>
@@ -1506,10 +1522,287 @@ function todayLine(p) {
   return `Heute ${n} von ${DAY_MIN} Aufgaben für deinen Übungstag gelöst.`;
 }
 
+// ================================================================ Konto (FamilienWölkchen-Lernspiele, SPEC.md 10.5)
+// Mit Konto liegt der Spielstand auf dem Server. Die Seite rechnet jede
+// Antwort sofort selbst (wie ohne Konto) und übernimmt danach den Stand, den
+// der Server berechnet hat. Ohne Verbindung geht es mit Konto nicht weiter.
+const KONTO_ID = 'konto';
+const ONLINE_MOEGLICH = location.protocol === 'https:' || (location.protocol === 'http:' && location.hostname === 'localhost');
+const ACCOUNT_NAME_RE = /^[A-Za-z0-9äöüÄÖÜß_-]{3,20}$/;
+const Konto = { status: 'unbekannt', name: null, profile: null, form: null };
+
+function apiError(kind, message) {
+  const e = new Error(message);
+  e.name = 'ApiError';
+  e.kind = kind;
+  return e;
+}
+
+async function api(method, path, body) {
+  const opt = { method, credentials: 'same-origin', cache: 'no-store', redirect: 'error', headers: {} };
+  if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+  let r;
+  try { r = await fetch('/api/' + path, opt); } catch (e) {
+    throw apiError('offline', 'Keine Verbindung zum Server. Mit Konto geht es nur online weiter.');
+  }
+  let data = null;
+  try { data = await r.json(); } catch (e) { data = null; }
+  if (!r.ok) {
+    const kind = r.status === 401 ? 'auth' : (r.status === 429 ? 'limit' : 'server');
+    throw apiError(kind, data && typeof data.fehler === 'string' ? data.fehler : 'Der Server hat die Anfrage abgelehnt.');
+  }
+  return data;
+}
+
+/* Stand vom Server als Profil: nur bekannte Fragen und Spielarten, nur ganze Zahlen. */
+function accountProfile(name, d) {
+  const p = { id: KONTO_ID, account: true, name, key: nameKey(name), created: dayKey(), total: 0, days: {}, q: {}, badges: {}, bw: null, silver: null, gold: null };
+  const int = (v) => (Number.isInteger(v) && v >= 0 ? v : 0);
+  p.total = int(d.total);
+  for (const [k, v] of Object.entries(d.days || {})) if (isDayKey(k) && int(v) > 0) p.days[k] = int(v);
+  for (const [k, v] of Object.entries(d.q || {})) {
+    if (QUESTION_IDS.has(k) && v) p.q[k] = { l: v.l === 1 ? 1 : 0, n: int(v.n), r: int(v.r) };
+  }
+  for (const [k, v] of Object.entries(d.badges || {})) if (BADGE_IDS.has(k) && isDayKey(v)) p.badges[k] = v;
+  for (const k of ['bw', 'silver', 'gold']) if (isDayKey(d[k])) p[k] = d[k];
+  return p;
+}
+
+async function loadAccount() {
+  Konto.profile = accountProfile(Konto.name, await api('GET', 'erdkundig/stand'));
+  return Konto.profile;
+}
+
+async function checkAccount() {
+  if (!ONLINE_MOEGLICH) return;
+  try {
+    const s = await api('GET', 'sitzung');
+    if (s && s.angemeldet) {
+      Konto.name = s.name;
+      await loadAccount();
+      Konto.status = 'an';
+    } else {
+      Konto.status = 'aus';
+    }
+  } catch (e) {
+    Konto.status = e && e.kind === 'auth' ? 'aus' : 'offline';
+  }
+}
+
+function loggedOut() {
+  Konto.status = 'aus';
+  Konto.name = null;
+  Konto.profile = null;
+  if (state.current && state.current.account) state.current = null;
+}
+
+/* Eine Antwort verbuchen, wie es die Seite auch ohne Konto tut. */
+function applyAnswer(p, qid, correct) {
+  const day = dayKey();
+  p.total += 1;
+  p.days[day] = (own(p.days, day) ? p.days[day] : 0) + 1;
+  const prev = own(p.q, qid) ? p.q[qid] : { n: 0, r: 0 };
+  p.q[qid] = { l: correct ? 1 : 0, n: prev.n + 1, r: prev.r + (correct ? 1 : 0) };
+  return evaluateAwards(p);
+}
+
+async function accountAnswer(qid, correct) {
+  const copy = JSON.parse(JSON.stringify(Konto.profile));
+  copy.account = true;
+  const result = applyAnswer(copy, qid, correct);
+  Konto.profile = copy;
+  const d = await api('POST', 'erdkundig/antwort', { frage: qid, richtig: correct });
+  Konto.profile = accountProfile(Konto.name, d);
+  return { profile: Konto.profile, result };
+}
+
+function accountSection() {
+  if (!ONLINE_MOEGLICH) return null;
+  const sec = el('section', { class: 'account', 'aria-labelledby': 'h-account' },
+    el('h2', { id: 'h-account', text: 'Mit Konto spielen' }),
+    el('p', { class: 'hint', text: 'Mit einem Konto speichert der Server deinen Spielstand. Du kannst auf jedem Gerät weiterspielen und siehst die Bestenliste. Das Konto gilt auch für den 1x1-Trainer.' }));
+  if (Konto.status === 'offline') {
+    sec.append(el('p', { class: 'error', role: 'alert', text: 'Keine Verbindung zum Server. Mit Konto spielen geht nur online – ohne Konto kannst du hier auf dem Gerät weiterspielen.' }),
+      el('button', { type: 'button', class: 'quiet small', onclick: async () => { await checkAccount(); renderStart(); }, text: 'Noch einmal versuchen' }));
+    return sec;
+  }
+  if (Konto.status === 'an' && Konto.profile) {
+    const p = Konto.profile;
+    const level = p.gold ? 'gold' : p.silver ? 'silver' : '';
+    sec.append(el('div', { class: 'profiles' },
+      el('button', { type: 'button', id: 'btn-account-play', class: 'profile' + (level ? ' ' + level : ''), onclick: () => selectAccount() }, nameWithBadges(p))),
+    el('div', { class: 'row' },
+      el('button', { type: 'button', class: 'quiet small', onclick: () => { renderAccountDialog(); openDialog('dlg-account'); }, text: 'Konto' }),
+      el('button', { type: 'button', class: 'quiet small', onclick: logout, text: 'Abmelden' })));
+    return sec;
+  }
+  if (Konto.status !== 'aus') return sec;
+  const err = el('p', { class: 'error', 'aria-live': 'polite' });
+  const field = (id, label, type, extra) => el('div', null,
+    el('label', { for: id, text: label }),
+    el('input', Object.assign({ id, type, spellcheck: 'false', autocapitalize: 'off' }, extra || {})));
+  const login = el('form', { novalidate: true, hidden: Konto.form !== 'login', onsubmit: (e) => { e.preventDefault(); doLogin(err); } },
+    field('acc-name', 'Benutzername', 'text', { autocomplete: 'username', maxlength: 20 }),
+    field('acc-pw', 'Passwort', 'password', { autocomplete: 'current-password', maxlength: 128 }),
+    el('div', null, el('button', { type: 'submit', class: 'primary', text: 'Anmelden' })));
+  const reg = el('form', { novalidate: true, hidden: Konto.form !== 'register', onsubmit: (e) => { e.preventDefault(); doRegister(err); } },
+    field('reg-name', 'Benutzername', 'text', { autocomplete: 'username', maxlength: 20, 'aria-describedby': 'reg-name-hint' }),
+    el('p', { id: 'reg-name-hint', class: 'hint', text: '3 bis 20 Zeichen: Buchstaben (auch ä, ö, ü, ß), Ziffern, - und _. Namen, die sehr ähnlich aussehen (etwa O und 0), gibt es nur einmal.' }),
+    field('reg-pw', 'Passwort (mindestens 6 Zeichen)', 'password', { autocomplete: 'new-password', maxlength: 128 }),
+    field('reg-pw2', 'Passwort noch einmal', 'password', { autocomplete: 'new-password', maxlength: 128 }),
+    field('reg-code', 'Einladungscode', 'text', { autocomplete: 'off', maxlength: 40, autocapitalize: 'characters', 'aria-describedby': 'reg-code-hint' }),
+    el('p', { id: 'reg-code-hint', class: 'hint' }, 'Ein Konto gibt es nur mit Einladungscode. Einen Code bekommst du bei ', el('strong', { text: 'erdkundig@__FW_HAUPTDOMAIN__' }), '. Jeder Code gilt einmal.'),
+    el('div', null, el('button', { type: 'submit', class: 'primary', text: 'Konto anlegen' })));
+  const toggle = (which) => {
+    Konto.form = which;
+    login.hidden = which !== 'login';
+    reg.hidden = which !== 'register';
+    err.textContent = '';
+    document.getElementById(which === 'login' ? 'acc-name' : 'reg-name').focus();
+  };
+  sec.append(el('div', { class: 'row' },
+    el('button', { type: 'button', class: 'primary', onclick: () => toggle('login'), text: 'Anmelden' }),
+    el('button', { type: 'button', onclick: () => toggle('register'), text: 'Konto anlegen' })),
+  login, reg, err);
+  return sec;
+}
+
+let accountBusy = false;
+async function accountAction(err, fn) {
+  if (accountBusy) return;
+  accountBusy = true;
+  err.textContent = '';
+  try { await fn(); } catch (e) {
+    err.textContent = e && e.name === 'ApiError' ? e.message : 'Das hat nicht geklappt. Bitte versuche es noch einmal.';
+    if (e && e.kind === 'offline') { Konto.status = 'offline'; }
+  } finally { accountBusy = false; }
+}
+
+function afterLogin(name) {
+  Konto.name = name;
+  Konto.form = null;
+  return loadAccount().then(() => { Konto.status = 'an'; return renderStart(); }).then(() => {
+    const b = document.getElementById('btn-account-play');
+    if (b) b.focus();
+  });
+}
+
+function doLogin(err) {
+  return accountAction(err, async () => {
+    const name = document.getElementById('acc-name').value.trim();
+    const pw = document.getElementById('acc-pw');
+    if (!name || !pw.value) throw apiError('input', 'Bitte Benutzername und Passwort eingeben.');
+    const a = await api('POST', 'anmelden', { name, passwort: pw.value });
+    pw.value = '';
+    await afterLogin(a.name);
+  });
+}
+
+function doRegister(err) {
+  return accountAction(err, async () => {
+    const v = (id) => document.getElementById(id).value;
+    const name = v('reg-name').trim().normalize('NFC');
+    if (!ACCOUNT_NAME_RE.test(name)) throw apiError('input', 'Der Benutzername braucht 3 bis 20 Zeichen: Buchstaben, Ziffern, - und _.');
+    if ([...v('reg-pw')].length < 6) throw apiError('input', 'Das Passwort braucht mindestens 6 Zeichen.');
+    if (v('reg-pw') !== v('reg-pw2')) throw apiError('input', 'Die beiden Passwörter sind verschieden.');
+    if (!v('reg-code').trim()) throw apiError('input', 'Bitte gib deinen Einladungscode ein.');
+    const a = await api('POST', 'konto', { name, passwort: v('reg-pw'), code: v('reg-code').trim() });
+    await afterLogin(a.name);
+  });
+}
+
+async function logout() {
+  try { await api('POST', 'abmelden', {}); } catch (e) { /* die Anmeldung endet ohnehin nach 12 Stunden */ }
+  loggedOut();
+  renderStart();
+}
+
+function renderAccountDialog() {
+  const body = document.getElementById('account-body');
+  document.getElementById('t-account').textContent = 'Konto ' + (Konto.name || '');
+  const msg1 = el('p', { 'aria-live': 'polite' });
+  const msg2 = el('p', { 'aria-live': 'polite' });
+  const pw = (id, label, ac) => el('div', null, el('label', { for: id, text: label }),
+    el('input', { id, type: 'password', autocomplete: ac, maxlength: 128 }));
+  const val = (id) => document.getElementById(id).value;
+  const say = (m, ok, text) => { m.className = ok ? 'hint' : 'error'; m.textContent = text; };
+  const change = el('form', { class: 'account', novalidate: true, onsubmit: async (e) => {
+    e.preventDefault();
+    if ([...val('pw-new')].length < 6) return say(msg1, false, 'Das neue Passwort braucht mindestens 6 Zeichen.');
+    if (val('pw-new') !== val('pw-new2')) return say(msg1, false, 'Die beiden neuen Passwörter sind verschieden.');
+    try {
+      await api('POST', 'konto/passwort', { alt: val('pw-old'), neu: val('pw-new') });
+      for (const id of ['pw-old', 'pw-new', 'pw-new2']) document.getElementById(id).value = '';
+      say(msg1, true, 'Das Passwort ist geändert. Auf anderen Geräten meldest du dich neu an.');
+    } catch (err) {
+      say(msg1, false, err && err.name === 'ApiError' ? err.message : 'Das hat nicht geklappt.');
+      if (err && err.kind === 'auth') { closeDialog(document.getElementById('dlg-account')); loggedOut(); renderStart(); }
+    }
+  } },
+  pw('pw-old', 'Bisheriges Passwort', 'current-password'),
+  pw('pw-new', 'Neues Passwort (mindestens 6 Zeichen)', 'new-password'),
+  pw('pw-new2', 'Neues Passwort noch einmal', 'new-password'),
+  el('div', null, el('button', { type: 'submit', class: 'primary', text: 'Passwort ändern' })), msg1);
+  const del = el('form', { class: 'account', novalidate: true, onsubmit: async (e) => {
+    e.preventDefault();
+    try {
+      await api('POST', 'konto/loeschen', { passwort: val('del-pw') });
+      closeDialog(document.getElementById('dlg-account'));
+      loggedOut();
+      renderStart();
+    } catch (err) {
+      say(msg2, false, err && err.name === 'ApiError' ? err.message : 'Das hat nicht geklappt.');
+      if (err && err.kind === 'auth') { closeDialog(document.getElementById('dlg-account')); loggedOut(); renderStart(); }
+    }
+  } },
+  el('p', { text: 'Dein Konto verschwindet sofort aus den Bestenlisten von Erdkundig und vom 1x1-Trainer. Meldest du dich innerhalb von 24 Stunden wieder an, bleibt es erhalten. Danach wird es mit allen Spielständen gelöscht. Der Name bleibt bis dahin reserviert.' }),
+  pw('del-pw', 'Passwort zur Bestätigung', 'current-password'),
+  el('div', null, el('button', { type: 'submit', text: 'Konto löschen' })), msg2);
+  body.replaceChildren(el('h3', { text: 'Passwort ändern' }), change, el('h3', { text: 'Konto löschen' }), del);
+}
+
+async function selectAccount() {
+  try {
+    await loadAccount();
+  } catch (e) {
+    if (e && e.kind === 'auth') loggedOut();
+    else if (e && e.kind === 'offline') Konto.status = 'offline';
+    return renderStart();
+  }
+  state.current = Konto.profile;
+  state.round = null;
+  renderVariants();
+}
+
+async function serverBoards() {
+  let entries;
+  try {
+    entries = await api('GET', 'erdkundig/bestenliste');
+  } catch (e) {
+    if (e && e.kind === 'auth') loggedOut();
+    return el('section', { class: 'boards-wrap' }, el('h2', { text: 'Bestenliste' }),
+      el('p', { class: 'error', text: e && e.name === 'ApiError' ? e.message : 'Die Bestenliste ist gerade nicht erreichbar.' }));
+  }
+  const rows = (Array.isArray(entries) ? entries : []).map((e) => {
+    const list = Array.isArray(e.abzeichenListe) ? e.abzeichenListe.filter((v) => BADGE_IDS.has(v)) : [];
+    const k = e.krone;
+    const p = { name: String(e.name), badges: Object.fromEntries(list.map((v) => [v, '1'])),
+      gold: k === 'gold' ? '1' : null, silver: k === 'gold' || k === 'silver' ? '1' : null, bw: k ? '1' : null };
+    return { p, own: !!e.eigenes, total: e.aufgaben | 0, days: e.tage | 0, streak: e.serie | 0 };
+  });
+  return renderBoards(rows);
+}
+
 // ================================================================ Startseite
 async function renderStart() {
   state.current = null;
   state.round = null;
+  if (Konto.status === 'an') {
+    try { await loadAccount(); } catch (e) {
+      if (e && e.kind === 'auth') loggedOut();
+      else if (e && e.kind === 'offline') Konto.status = 'offline';
+    }
+  }
   const profiles = await loadProfiles();
 
   const list = el('div', { class: 'profiles' });
@@ -1544,9 +1837,12 @@ async function renderStart() {
     hint.classList.toggle('error', !!msg);
   });
 
+  const boards = Konto.status === 'an' ? await serverBoards() : null;
   show('start',
-    el('section', { 'aria-labelledby': 'h-who' }, el('h2', { id: 'h-who', text: 'Wer spielt?' }), list, form),
-    renderBoards(profiles));
+    accountSection(),
+    el('section', { 'aria-labelledby': 'h-who' },
+      el('h2', { id: 'h-who', text: ONLINE_MOEGLICH ? 'Ohne Konto (nur auf diesem Gerät)' : 'Wer spielt?' }), list, form),
+    boards);
 }
 
 function nameProblem(name, final) {
@@ -1581,8 +1877,7 @@ async function createProfile(raw, hint) {
   selectProfile(p.id);
 }
 
-function renderBoards(profiles) {
-  const rows = profiles.map((p) => ({ p, ...statsOf(p) }));
+function renderBoards(rows) {
   const board = (title, key, note) => {
     const sorted = [...rows].sort((a, b) => b[key] - a[key] || a.p.name.localeCompare(b.p.name, 'de'));
     const tbody = el('tbody');
@@ -1591,7 +1886,7 @@ function renderBoards(profiles) {
     sorted.forEach((r, i) => {
       if (r[key] !== prev) { rank = i + 1; prev = r[key]; }
       const val = key === 'streak' && r[key] > 1 ? flame(r[key]) : String(r[key]);
-      tbody.append(el('tr', null,
+      tbody.append(el('tr', { class: r.own ? 'own' : null },
         el('td', { class: 'rank', text: rank + '.' }),
         el('td', { class: 'who' }, nameWithBadges(r.p)),
         el('td', { class: 'num' }, val)));
@@ -1603,7 +1898,7 @@ function renderBoards(profiles) {
   };
   return el('section', { class: 'boards-wrap', 'aria-labelledby': 'h-boards' },
     el('h2', { id: 'h-boards', text: 'Bestenliste' }),
-    el('p', { class: 'hint', text: `Alle Profile auf diesem Gerät. Ein Übungstag zählt ab ${DAY_MIN} gelösten Aufgaben.` }),
+    el('p', { class: 'hint', text: `Alle mit Konto, die hier schon einen Übungstag haben. Ein Übungstag zählt ab ${DAY_MIN} gelösten Aufgaben.` }),
     el('div', { class: 'boards' },
       board('Gelöste Aufgaben', 'total'),
       board('Übungstage', 'days'),
@@ -1612,6 +1907,7 @@ function renderBoards(profiles) {
 
 // ================================================================ Variantenauswahl
 async function selectProfile(id) {
+  if (id === KONTO_ID) return selectAccount();
   await loadProfiles();
   const p = state.profiles.find((x) => x.id === id);
   if (!p) return renderStart();
@@ -1839,14 +2135,9 @@ async function answer(choice, grid, feedback, next) {
   if (bar) bar.replaceWith(progressBar(r));
 
   try {
-    const { profile, result } = await Store.update(state.current.id, (p) => {
-      const day = dayKey();
-      p.total += 1;
-      p.days[day] = (own(p.days, day) ? p.days[day] : 0) + 1;
-      const prev = own(p.q, q.id) ? p.q[q.id] : { n: 0, r: 0 };
-      p.q[q.id] = { l: correct ? 1 : 0, n: prev.n + 1, r: prev.r + (correct ? 1 : 0) };
-      return evaluateAwards(p);
-    });
+    const { profile, result } = state.current.account
+      ? await accountAnswer(q.id, correct)
+      : await Store.update(state.current.id, (p) => applyAnswer(p, q.id, correct));
     if (state.round === r && profile) {
       state.current = profile;
       r.gained.push(...result);
@@ -1863,7 +2154,14 @@ async function answer(choice, grid, feedback, next) {
       }
     }
   } catch (e) {
-    feedback.append(' (Speichern hat nicht geklappt.)');
+    if (e && e.name === 'ApiError') {
+      feedback.append(' ', el('strong', { class: 'error', text: e.message + (e.kind === 'limit' ? '' : ' Die Antwort ist eventuell nicht gespeichert.') }));
+      if (e.kind === 'auth') loggedOut();
+      if (e.kind === 'offline') Konto.status = 'offline';
+      if (e.kind === 'auth' || e.kind === 'offline') r.badgeWon = true;   // Runde endet: mit Konto geht es nur online weiter
+    } else {
+      feedback.append(' (Speichern hat nicht geklappt.)');
+    }
   }
   if (state.round !== r) return;
   next.textContent = roundOver(r) ? 'Ergebnis ansehen' : 'Weiter';
@@ -1876,6 +2174,7 @@ function renderSummary() {
   const r = state.round;
   const p = state.current;
   if (!r || !p) return renderStart();
+  if (p.account && Konto.status !== 'an') { state.round = null; return renderStart(); }
   if (r.results.length === 0) {
     state.round = null;
     return renderVariants();
@@ -1978,7 +2277,7 @@ function renderBackup() {
   });
   const isApple = /apple/i.test(navigator.vendor || '');
   body.replaceChildren(...kids([
-    el('p', { text: 'Deine Spielstände sind nur in diesem Browser auf diesem Gerät gespeichert. Mit einer Sicherungsdatei kannst du sie aufbewahren oder auf ein anderes Gerät mitnehmen.' }),
+    el('p', { text: 'Profile ohne Konto sind nur in diesem Browser auf diesem Gerät gespeichert. Mit einer Sicherungsdatei kannst du sie aufbewahren oder auf ein anderes Gerät mitnehmen. Spielstände mit Konto liegen auf dem Server und brauchen keine Sicherung.' }),
     isApple ? el('p', { class: 'notice', text: 'Wichtig für iPhone, iPad und Mac: Safari löscht gespeicherte Daten manchmal, wenn du die Seite länger als eine Woche nicht öffnest. Sichere deine Daten deshalb ab und zu.' }) : null,
     el('h3', { text: 'Sichern' }),
     el('button', {
@@ -2109,6 +2408,7 @@ async function init() {
     showNotice('Speichern ist in diesem Browser gerade nicht möglich (zum Beispiel im privaten Modus). Dein Fortschritt geht verloren, sobald du die Seite schließt.');
   }
   wireDialogs();
+  await checkAccount();
   await renderStart();
   if (state.profiles.length) requestPersistence();
   document.addEventListener('visibilitychange', () => {
@@ -2122,7 +2422,7 @@ init().catch(() => showNotice('Beim Starten ist ein Fehler aufgetreten. Bitte la
 })();
 </script>
 <script>
-/* FamilienWölkchen: Rückweg und Installation als App (SPEC.md 10.1). Lokal geöffnet (file://) geschieht nichts. */
+/* FamilienWölkchen: Rückweg und Installation als App (SPEC.md 10.5). Lokal geöffnet (file://) geschieht nichts. */
 (function () {
   var p = location.protocol;
   if (p !== 'https:' && p !== 'http:') return;
@@ -2132,7 +2432,7 @@ init().catch(() => showNotice('Beim Starten ist ein Fehler aufgetreten. Bitte la
   var u = 'sw.js';
   try {
     if (window.trustedTypes && trustedTypes.createPolicy) {
-      u = trustedTypes.createPolicy('fw-werkzeug', {createScriptURL: function (x) {
+      u = trustedTypes.createPolicy('fw-lernen', {createScriptURL: function (x) {
         if (x !== 'sw.js') throw new TypeError('nur sw.js');
         return x;
       }}).createScriptURL(u);
