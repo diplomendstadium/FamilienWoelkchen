@@ -54,3 +54,6 @@ eine Anmeldung mit zweitem Faktor; deshalb prüft das Skript ihre Daten an den
 Sockets, wie die Verwaltung sie abruft.
 
 Ergebnis: [abnahme-ergebnis.txt](abnahme-ergebnis.txt).
+
+Abnahme der veröffentlichten Dateien (SPEC.md 26.3, Teil 2):
+[abnahme-veroeffentlicht.txt](abnahme-veroeffentlicht.txt).
