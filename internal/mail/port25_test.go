@@ -158,3 +158,67 @@ func slicesContains(l []string, s string) bool {
 	}
 	return false
 }
+
+// Monatssummen (SPEC.md 15.4): je Domain und Server, 21 Monate, alte Monate
+// fallen weg, die Summen einer entfernten Domain gehen mit ihr, die des
+// Servers bleiben.
+func TestVerlauf(t *testing.T) {
+	ctx := context.Background()
+	s := testStore(t)
+	h, _ := s.DomainName(ctx, "example.org")
+	s.AliasAnlegen(ctx, h.ID, "anna", "manuell")
+	w, err := s.DomainAnlegen(ctx, "zweite.test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.AliasAnlegen(ctx, w.ID, "bert", "manuell")
+	jetzt := time.Date(2026, 12, 14, 12, 0, 0, 0, berlin)
+	s.Now = func() time.Time { return jetzt }
+	// Ein alter Monat, der beim Buchen wegfallen muss.
+	s.DB.ExecContext(ctx, `INSERT INTO zaehler (name, n) VALUES ('monat|2024-11|ein|', 9), ('monat|2025-01|ein|', 4)`)
+	if _, err := s.ZustellungenBuchen(ctx, map[string]int64{"anna@example.org": 3, "bert@zweite.test": 2, "fremd@extern.test": 7}, map[string]int64{"anna@example.org": 1}); err != nil {
+		t.Fatal(err)
+	}
+	jetzt = time.Date(2026, 11, 30, 23, 30, 0, 0, berlin)
+	s.ZustellungenBuchen(ctx, map[string]int64{"bert@zweite.test": 5}, nil)
+	jetzt = time.Date(2026, 12, 14, 12, 0, 0, 0, berlin)
+	v, err := s.Verlauf(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(v.Monate) != VerlaufMonate || v.Monate[0] != "2025-04" || v.Monate[20] != "2026-12" {
+		t.Fatalf("Monate: %v", v.Monate)
+	}
+	if v.Server.Ein[20] != 5 || v.Server.Aus[20] != 1 || v.Server.Ein[19] != 5 || len(v.Domains) != 2 {
+		t.Fatalf("Server: %+v, %d Domains", v.Server, len(v.Domains))
+	}
+	for _, d := range v.Domains {
+		switch d.Name {
+		case "example.org":
+			if d.Ein[20] != 3 || d.Aus[20] != 1 || d.Ein[19] != 0 {
+				t.Errorf("%+v", d)
+			}
+		case "zweite.test":
+			if d.Ein[20] != 2 || d.Ein[19] != 5 || d.Aus[20] != 0 {
+				t.Errorf("%+v", d)
+			}
+		}
+	}
+	var alt int
+	s.DB.QueryRowContext(ctx, `SELECT count(*) FROM zaehler WHERE name = 'monat|2024-11|ein|'`).Scan(&alt)
+	var bleibt int
+	s.DB.QueryRowContext(ctx, `SELECT count(*) FROM zaehler WHERE name = 'monat|2025-01|ein|'`).Scan(&bleibt)
+	if alt != 0 || bleibt != 1 {
+		t.Errorf("Aufräumen: alt %d, bleibt %d", alt, bleibt)
+	}
+	// Domain entfernen: ihre Summen gehen, die des Servers bleiben.
+	if err := s.DomainEntfernen(ctx, w.ID); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	s.DB.QueryRowContext(ctx, `SELECT count(*) FROM zaehler WHERE name LIKE '%|zweite.test'`).Scan(&n)
+	v, _ = s.Verlauf(ctx)
+	if n != 0 || len(v.Domains) != 1 || v.Server.Ein[19] != 5 {
+		t.Errorf("nach Entfernen: %d Zähler, %+v", n, v)
+	}
+}

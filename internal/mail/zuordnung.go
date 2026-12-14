@@ -244,8 +244,9 @@ func (s *Store) Zaehler(ctx context.Context) map[string]int64 {
 }
 
 // ZustellungenBuchen addiert Zustellungen aus der Protokollauswertung zu den
-// Summen bekannter Aliase (SPEC.md 15.4). Unbekannte Adressen (fremde
-// Absender, interne Adressen, Prüfadresse) werden ohne Spur verworfen.
+// Summen bekannter Aliase und zu den Monatssummen je Domain und Server
+// (SPEC.md 15.4). Unbekannte Adressen (fremde Absender, interne Adressen,
+// Prüfadresse) werden ohne Spur verworfen.
 func (s *Store) ZustellungenBuchen(ctx context.Context, ein, aus map[string]int64) (int, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -253,13 +254,18 @@ func (s *Store) ZustellungenBuchen(ctx context.Context, ein, aus map[string]int6
 	}
 	defer tx.Rollback()
 	jetzt := s.jetzt()
+	monat := s.Now().In(berlin).Format("2006-01")
+	if err := verlaufAufraeumen(ctx, tx, s.Now()); err != nil {
+		return 0, err
+	}
 	n := 0
 	for _, x := range []struct {
-		m map[string]int64
-		q string
+		m        map[string]int64
+		richtung string
+		q        string
 	}{
-		{ein, `UPDATE alias SET received_count = received_count + ?, last_incoming = ? WHERE localpart = ? AND domain_id = (SELECT id FROM domain WHERE name = ?)`},
-		{aus, `UPDATE alias SET sent_count = sent_count + ?, last_outgoing = ? WHERE localpart = ? AND domain_id = (SELECT id FROM domain WHERE name = ?)`},
+		{ein, "ein", `UPDATE alias SET received_count = received_count + ?, last_incoming = ? WHERE localpart = ? AND domain_id = (SELECT id FROM domain WHERE name = ?)`},
+		{aus, "aus", `UPDATE alias SET sent_count = sent_count + ?, last_outgoing = ? WHERE localpart = ? AND domain_id = (SELECT id FROM domain WHERE name = ?)`},
 	} {
 		for a, k := range x.m {
 			l, d, ok := strings.Cut(strings.ToLower(a), "@")
@@ -271,6 +277,9 @@ func (s *Store) ZustellungenBuchen(ctx context.Context, ein, aus map[string]int6
 				return 0, err
 			}
 			if r, _ := res.RowsAffected(); r > 0 {
+				if err := verlaufBuchen(ctx, tx, monat, x.richtung, d, k); err != nil {
+					return 0, err
+				}
 				n++
 			}
 		}

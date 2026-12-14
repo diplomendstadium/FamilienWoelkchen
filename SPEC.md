@@ -1194,6 +1194,7 @@ Clients. Das Profil enthält deshalb keine.
 | Einladungscodes | Stapel mit Bezeichnung, Erstellung, Ablauf, Anzahl, Widerruf; je Code nur ein HMAC-Prüfwert, verbrauchte Codes werden entfernt | Bis zum Ablauf nach acht Wochen oder zum Widerruf (entfernt im nächsten stündlichen Pflegelauf) |
 | Statistik der Lernspiele | Nur aus den Tageszahlen berechnete Summen (Konten, aktive Konten, gelöste Aufgaben, Aufgaben je Konto und Spieltag für 7 Tage, 4 Wochen, 12 Monate); Werte unter 5 verborgen | Nicht gespeichert; bei jedem Aufruf berechnet |
 | Maildomains/Aliase | Domain, Alias, Herkunft, Postfachzuordnung, Sperrstatus, Erstellung, letzte angenommene Mail und Summenzähler | Solange konfiguriert; keine Einzelmailliste |
+| Mail-Monatssummen | Je Kalendermonat Zahl angenommener und versendeter Mails je Domain und für den ganzen Server; keine Adressen | 24 Monate; die Summen einer Domain gehen mit ihr, die Serversumme bleibt |
 | Postfächer | Gespeicherte Mails samt ihren Headern, Ordner und die für IMAP nötigen Indizes; Kontingent, Versandgrenze und Standardabsender | Mails bis zur Löschung durch den Nutzer bzw. bis zur bestätigten Entfernung des Postfachs; Backupausnahme beachten |
 | Testadressen-Blöcke | Blockname, Domain, Adressen, Ablaufdatum, Kontingent, Versandgrenze und Summen; Postfächer und Zugangsdaten wie bei Alias-Postfächern, Passphrasen nur als Prüfwert | Postfächer, Mails und Zugangsdaten bis zum Ablaufdatum (gelöscht spätestens im nächsten stündlichen Bereinigungslauf danach) oder bis zur bestätigten Löschung; die Adressen danach als gesperrte Aliase, bis der Betreiber sie bestätigt entfernt |
 | Postfachzugangsdaten | Prüfwert des servererzeugten Passworts und Version | Bis Neuerzeugung oder Entfernung des Postfachs; Ersetzung atomar |
@@ -2994,6 +2995,16 @@ Postfach (Sammelpostfach oder eigenes). Absteigend nach letzter Mail, danach sta
 nach Alias. Je Postfach: Belegung, Kontingent, beide Versandgrenzen und die heutigen
 Versandzahlen nach außen und innerhalb des Servers. Keine Betreff-/Message-ID-/Absender- oder Empfängerhistorie in dieser
 Übersicht und kein zusätzliches Mailarchiv außer den Postfächern selbst.
+
+Die Mailoberfläche zeigt zwei Linienschaubilder über die letzten 21 Kalendermonate
+(Europe/Berlin, der laufende Monat zuletzt): angenommene und versendete Mails, je mit
+einer breiten Linie für den ganzen Server und einer farbigen Linie je bestehender
+Domain, mit Legende und den Zahlen als aufklappbarer Tabelle. Farben und Schrift
+folgen dem gewählten Erscheinungsbild (Abschnitt 10.1); das SVG entsteht auf dem
+Server, ohne Skript und ohne Inline-Stile. Grundlage sind Monatssummen, die mit den
+Aliaszählern gebucht und 24 Monate aufbewahrt werden; sie liegen in der bestehenden
+Zählertabelle, damit ein Rückrollen auf die Vorversion möglich bleibt. Monate vor
+Version 1.9 haben keine Summen.
 
 Angenommen bedeutet abschließend in ein Postfach zugestellt. Versendet bedeutet
 abschließende Annahme durch die zuständige Gegenstelle, nicht bloße Aufnahme in die

@@ -350,7 +350,10 @@ func (s *Store) DomainEntfernen(ctx context.Context, id int64) error {
 	if n > 0 {
 		return fachFehler{fmt.Sprintf("Die Domain hat noch %d Alias-Postfächer; diese zuerst entfernen.", n)}
 	}
-	return s.aendern(ctx, `DELETE FROM domain WHERE id = ?`, id)
+	if err := s.aendern(ctx, `DELETE FROM domain WHERE id = ?`, id); err != nil {
+		return err
+	}
+	return s.verlaufDomainVergessen(ctx, d.Name)
 }
 
 // DNSSpeichern hält das Ergebnis der DNS-Prüfung fest.

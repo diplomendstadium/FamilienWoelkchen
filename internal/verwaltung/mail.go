@@ -9,6 +9,7 @@ package verwaltung
 import (
 	"context"
 	"fmt"
+	"html/template"
 	"net/http"
 	"strconv"
 	"strings"
@@ -110,6 +111,8 @@ func (s *Server) mailStart(w http.ResponseWriter, r *http.Request, ss *Sitzung) 
 		Schlange, SchlangeKlasse string
 		// PruefungSicherung ist das Datum der wiederhergestellten Sicherung.
 		PruefungSicherung string
+		// Verlauf: Schaubilder der Monatssummen (SPEC.md 15.4).
+		VerlaufEin, VerlaufAus template.HTML
 	}{}
 	if err := s.lokal(r.Context(), mail.Socket, "uebersicht", nil, &u); err != nil {
 		d.Fehler = fachText(err, mailNichtErreichbar)
@@ -134,7 +137,56 @@ func (s *Server) mailStart(w http.ResponseWriter, r *http.Request, ss *Sitzung) 
 	if u.Pruefung != nil {
 		d.PruefungSicherung = tagText(u.Pruefung.Sicherung)
 	}
+	d.VerlaufEin, d.VerlaufAus = mailVerlauf(u)
 	s.render(w, http.StatusOK, "mail", "Mail", ss, "", d)
+}
+
+// mailVerlauf zeichnet die Schaubilder „angenommen“ und „versendet“ der
+// letzten 21 Monate: der ganze Server und je bestehende Domain eine Linie.
+func mailVerlauf(u mail.Uebersicht) (ein, aus template.HTML) {
+	v := u.Verlauf
+	if len(v.Monate) == 0 {
+		return "", ""
+	}
+	anzeige := map[string]string{}
+	for _, d := range u.Domains {
+		anzeige[d.Name] = d.Anzeige
+	}
+	kurz := []string{"Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"}
+	x := make([]string, len(v.Monate))
+	achse := make([]string, len(v.Monate))
+	for i, m := range v.Monate {
+		x[i] = monatText(m)
+		if (len(v.Monate)-1-i)%4 == 0 {
+			if t, err := time.Parse("2006-01", m); err == nil {
+				achse[i] = fmt.Sprintf("%s %02d", kurz[t.Month()-1], t.Year()%100)
+			}
+		}
+	}
+	x[len(x)-1] += " (laufend)"
+	bild := func(titel string, werte func(mail.VerlaufReihe) []int64) template.HTML {
+		zahlen := func(r mail.VerlaufReihe) []float64 {
+			w := werte(r)
+			f := make([]float64, len(w))
+			for i, n := range w {
+				f[i] = float64(n)
+			}
+			return f
+		}
+		s := schaubild{Titel: titel, X: x, XAchse: achse}
+		s.Linien = append(s.Linien, linie{Name: "Ganzer Server", Werte: zahlen(v.Server), Gesamt: true})
+		for _, r := range v.Domains {
+			name := anzeige[r.Name]
+			if name == "" {
+				name = r.Name
+			}
+			s.Linien = append(s.Linien, linie{Name: name, Werte: zahlen(r)})
+		}
+		return s.HTML()
+	}
+	ein = bild("Angenommene Mails je Monat, letzte 21 Monate", func(r mail.VerlaufReihe) []int64 { return r.Ein })
+	aus = bild("Versendete Mails je Monat, letzte 21 Monate", func(r mail.VerlaufReihe) []int64 { return r.Aus })
+	return ein, aus
 }
 
 // schlangeText beschreibt die letzte Messung der Warteschlange.

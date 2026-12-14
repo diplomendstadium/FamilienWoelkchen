@@ -53,6 +53,13 @@
 <p><button type="submit">Domain anlegen</button></p>
 </form></details>
 
+{{if .VerlaufEin}}<h2>Mails der letzten 21 Monate</h2>
+<h3>Angenommen</h3>
+{{.VerlaufEin}}
+<h3>Versendet</h3>
+{{.VerlaufAus}}
+<p class="leise klein">Je Kalendermonat eine Summe für den ganzen Server und je Domain; keine Absender, Empfänger oder Inhalte. Monatssummen gibt es ab Version 1.9; die Summe des ganzen Servers bleibt, wenn eine Domain entfernt wird.</p>{{end}}
+
 <h2>Postfächer</h2>
 <table>
 <thead><tr><th scope="col">Postfach</th><th scope="col">Belegung</th><th scope="col">Versandgrenze</th></tr></thead>

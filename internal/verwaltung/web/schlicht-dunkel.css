@@ -19,4 +19,13 @@
   --schlecht: #ff8a80;
   --schlecht-hover: #ffaba3;
   --gefahr-text: #1c1a17;
+  /* Linien der Schaubilder (mindestens 3:1 auf --flaeche) */
+  --reihe-1: #56b4e9;
+  --reihe-2: #e69f00;
+  --reihe-3: #8fd694;
+  --reihe-4: #e08cc0;
+  --reihe-5: #b9a6ff;
+  --reihe-6: #f0e442;
+  --reihe-7: #5fd3c9;
+  --reihe-8: #ff8a80;
 }

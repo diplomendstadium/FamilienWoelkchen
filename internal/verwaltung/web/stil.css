@@ -21,6 +21,15 @@
   --gut: #b6ff3b;
   --warn: #ffd36b;
   --schlecht: #ff6b9a;
+  /* Linien der Schaubilder */
+  --reihe-1: #3ff2ff;
+  --reihe-2: #ff2bd6;
+  --reihe-3: #b6ff3b;
+  --reihe-4: #ffd36b;
+  --reihe-5: #ff8a3d;
+  --reihe-6: #9d8cff;
+  --reihe-7: #ff6b9a;
+  --reihe-8: #7dffc4;
   --mono: ui-monospace, "Cascadia Mono", "DejaVu Sans Mono", "Liberation Mono", monospace;
   --glimmen: 0 0 .35rem rgb(63 242 255 / .55), 0 0 1.1rem rgb(63 242 255 / .25);
   --glimmen-magenta: 0 0 .35rem rgb(255 43 214 / .6), 0 0 1.1rem rgb(255 43 214 / .3);
@@ -296,6 +305,32 @@ svg.verlauf .grundlinie { stroke: var(--rand); stroke-width: 1; }
   .geheim, code { color: #000; background: none; border: 0; }
   a { color: #000; }
 }
+
+/* Linienschaubilder (Mail-Verlauf, DNS-Filter; internal/verwaltung/schaubild.go) */
+.schaubild { margin: 0 0 1.25rem; }
+.schaubild svg { display: block; width: 100%; height: auto; background: var(--flaeche); border: 1px solid rgb(122 82 255 / .5); border-radius: .3rem; }
+.schaubild .raster { stroke: rgb(122 82 255 / .3); stroke-width: 1; }
+.schaubild .achse { fill: var(--leise); font-size: 11px; font-family: var(--mono); }
+.schaubild polyline { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.schaubild g.gesamt polyline { stroke-width: 3.5; }
+.schaubild g.strich polyline { stroke-dasharray: 6 4; }
+.schaubild circle { stroke: none; }
+.legende { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; list-style: none; margin: .5rem 0; padding: 0; font-size: .9rem; }
+.legende li { display: inline-flex; align-items: center; gap: .45rem; }
+.legende-strich { display: inline-block; width: 1.6rem; height: 0; border-top: 3px solid; }
+.legende-strich.gesamt { border-top-width: 5px; }
+.legende-strich.strich { border-top-style: dashed; }
+.schaubild-zahlen table { font-size: .9rem; }
+.tabelle-rollen { overflow-x: auto; }
+.gesamt { stroke: var(--text); fill: var(--text); border-color: var(--text); }
+.reihe-1 { stroke: var(--reihe-1); fill: var(--reihe-1); border-color: var(--reihe-1); }
+.reihe-2 { stroke: var(--reihe-2); fill: var(--reihe-2); border-color: var(--reihe-2); }
+.reihe-3 { stroke: var(--reihe-3); fill: var(--reihe-3); border-color: var(--reihe-3); }
+.reihe-4 { stroke: var(--reihe-4); fill: var(--reihe-4); border-color: var(--reihe-4); }
+.reihe-5 { stroke: var(--reihe-5); fill: var(--reihe-5); border-color: var(--reihe-5); }
+.reihe-6 { stroke: var(--reihe-6); fill: var(--reihe-6); border-color: var(--reihe-6); }
+.reihe-7 { stroke: var(--reihe-7); fill: var(--reihe-7); border-color: var(--reihe-7); }
+.reihe-8 { stroke: var(--reihe-8); fill: var(--reihe-8); border-color: var(--reihe-8); }
 
 /* Kontaktadressen maskiert (SPEC.md 10.1, internal/adressmaske) */
 .fw-adr{display:inline-flex;flex-direction:row-reverse;white-space:nowrap}

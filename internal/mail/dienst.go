@@ -453,6 +453,8 @@ type Uebersicht struct {
 	Warteschlange *Warteschlange `json:"warteschlange,omitempty"`
 	Frei          int64          `json:"frei"`
 	PlatteD4      bool           `json:"platte_d4"`
+	// Verlauf sind die Monatssummen der letzten 21 Monate (SPEC.md 15.4).
+	Verlauf Verlauf `json:"verlauf"`
 }
 
 // Fehler für die Oberfläche.
@@ -955,6 +957,9 @@ func (d *Dienst) uebersicht(ctx context.Context) (Uebersicht, error) {
 	}
 	d.belegung(ctx, u.Postfaecher)
 	if u.Bloecke, err = d.testbloeckeAnsicht(ctx, 0); err != nil {
+		return u, err
+	}
+	if u.Verlauf, err = d.S.Verlauf(ctx); err != nil {
 		return u, err
 	}
 	if f, err := d.Frei(); err == nil {

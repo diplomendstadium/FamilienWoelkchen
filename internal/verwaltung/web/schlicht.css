@@ -190,6 +190,32 @@ svg.verlauf .grundlinie { stroke: var(--rand-eingabe); stroke-width: 1; }
   a { color: #000; }
 }
 
+/* Linienschaubilder (Mail-Verlauf, DNS-Filter; internal/verwaltung/schaubild.go) */
+.schaubild { margin: 0 0 1.25rem; }
+.schaubild svg { display: block; width: 100%; height: auto; background: var(--flaeche); border: 1px solid var(--rand); border-radius: .3rem; }
+.schaubild .raster { stroke: var(--spur); stroke-width: 1; }
+.schaubild .achse { fill: var(--leise); font-size: 11px; font-family: var(--schrift); }
+.schaubild polyline { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.schaubild g.gesamt polyline { stroke-width: 3.5; }
+.schaubild g.strich polyline { stroke-dasharray: 6 4; }
+.schaubild circle { stroke: none; }
+.legende { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; list-style: none; margin: .5rem 0; padding: 0; font-size: .9rem; }
+.legende li { display: inline-flex; align-items: center; gap: .45rem; }
+.legende-strich { display: inline-block; width: 1.6rem; height: 0; border-top: 3px solid; }
+.legende-strich.gesamt { border-top-width: 5px; }
+.legende-strich.strich { border-top-style: dashed; }
+.schaubild-zahlen table { font-size: .9rem; }
+.tabelle-rollen { overflow-x: auto; }
+.gesamt { stroke: var(--text); fill: var(--text); border-color: var(--text); }
+.reihe-1 { stroke: var(--reihe-1); fill: var(--reihe-1); border-color: var(--reihe-1); }
+.reihe-2 { stroke: var(--reihe-2); fill: var(--reihe-2); border-color: var(--reihe-2); }
+.reihe-3 { stroke: var(--reihe-3); fill: var(--reihe-3); border-color: var(--reihe-3); }
+.reihe-4 { stroke: var(--reihe-4); fill: var(--reihe-4); border-color: var(--reihe-4); }
+.reihe-5 { stroke: var(--reihe-5); fill: var(--reihe-5); border-color: var(--reihe-5); }
+.reihe-6 { stroke: var(--reihe-6); fill: var(--reihe-6); border-color: var(--reihe-6); }
+.reihe-7 { stroke: var(--reihe-7); fill: var(--reihe-7); border-color: var(--reihe-7); }
+.reihe-8 { stroke: var(--reihe-8); fill: var(--reihe-8); border-color: var(--reihe-8); }
+
 /* Kontaktadressen maskiert (SPEC.md 10.1, internal/adressmaske) */
 .fw-adr{display:inline-flex;flex-direction:row-reverse;white-space:nowrap}
 .fw-adr-d::before{content:"@"}
