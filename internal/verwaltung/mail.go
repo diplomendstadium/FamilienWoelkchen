@@ -161,12 +161,17 @@ type port25Zeile struct {
 	AusGeprueft, AusText   string
 	AusGescheitert         bool
 	Pruefadresse, PruefBis string
+	// Ruhig: beide Richtungen grün, letzte Prüfung erfolgreich, keine
+	// Prüfadresse offen. Dann zeigt die Seite keine Port-25-Karte, nur die
+	// eingeklappten Prüfknöpfe.
+	Ruhig bool
 }
 
 func port25Anzeige(p mail.Port25Status, now time.Time) port25Zeile {
 	z := port25Zeile{Aus: p.AusSeit > 0, Ein: p.EinSeit > 0, AusSeit: tagText(p.AusSeit), EinSeit: tagText(p.EinSeit),
 		AusGeprueft: alterText(now, p.AusGeprueft), AusText: p.AusText, AusGescheitert: p.AusGeprueft > 0 && !p.AusZuletzt,
 		Pruefadresse: p.Pruefadresse}
+	z.Ruhig = z.Aus && z.Ein && !z.AusGescheitert && z.Pruefadresse == ""
 	if p.PruefBis > 0 {
 		z.PruefBis = time.Unix(p.PruefBis, 0).In(berlin).Format("15:04")
 	}

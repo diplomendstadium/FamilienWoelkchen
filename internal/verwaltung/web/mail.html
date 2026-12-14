@@ -10,8 +10,10 @@
 <p><button type="submit">Mail freigeben</button> <span class="leise klein">Verlangt eine frische Bestätigung mit Passwort und Code.</span></p>
 </form></div>{{end}}
 {{if .U.PlatteD4}}<p class="meldung warnung">Die Festplatte ist fast voll: Bis Platz frei ist, lassen sich keine Domains, Aliase oder Postfächer anlegen. Bestehende Postfächer empfangen weiter, solange ihr Kontingent reicht.</p>{{end}}
-<div class="karte{{if not .U.Port25}} hinweis-karte{{end}}" role="region" aria-label="Port 25">
-{{if .U.Port25}}<h2>Port 25 nachgewiesen</h2>
+{{$ruhig := and .U.Port25 .P25.Ruhig}}
+{{if $ruhig}}<details class="port25-ruhig"><summary>Port 25 erneut prüfen</summary>
+{{else}}<div class="karte{{if not .U.Port25}} hinweis-karte{{end}}" role="region" aria-label="Port 25">{{end}}
+{{if $ruhig}}{{else if .U.Port25}}<h2>Port 25 nachgewiesen</h2>
 <p>Der Server kann Mails auf Port 25 senden und empfangen.</p>
 {{else}}<h2>Port 25 noch nicht nachgewiesen</h2>
 <p>Bis der Server nachweislich Mails auf Port 25 senden und empfangen kann, lehnt er eingehende Mails an deine Domains vorübergehend ab (Absender versuchen es später erneut) und versendet nichts nach außen. Abruf per IMAP und Benachrichtigungen ins Sammelpostfach funktionieren schon.</p>{{end}}
@@ -32,7 +34,7 @@
 <p><code class="umbruch">{{.Pruefadresse}}</code></p>
 <p class="leise klein">Gültig bis {{.PruefBis}} Uhr. Der Server nimmt nur diese Adresse an, verwirft den Inhalt sofort und merkt sich nur, dass die Mail ankam. Danach diese Seite neu laden.</p>
 </div>{{end}}{{end}}
-</div>
+{{if $ruhig}}</details>{{else}}</div>{{end}}
 <p>Warteschlange: <span class="zustand {{.SchlangeKlasse}}">{{.Schlange}}</span></p>
 <h2>Domains</h2>
 <table>

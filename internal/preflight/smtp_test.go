@@ -42,7 +42,7 @@ func TestSMTPAuswerten(t *testing.T) {
 		t.Fatalf("IPv6: %+v", v6)
 	}
 	b := v6.Beobachtung("IPv6")
-	if !strings.Contains(b, "1 von 1") || !strings.Contains(b, "ohne IPv6-Adresse (nicht prüfbar): posteo.de, gmx.net") || strings.Contains(b, "gescheitert") {
+	if !strings.Contains(b, "1 von 1") || strings.Contains(b, "ohne IPv6-Adresse") || strings.Contains(b, "posteo.de") || strings.Contains(b, "gescheitert") {
 		t.Fatal(b)
 	}
 	if b := (smtpErgebnis{OhneAdresse: []string{"x"}}).Beobachtung("IPv6"); b != "kein Prüfziel hat eine IPv6-Adresse" {

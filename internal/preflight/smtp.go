@@ -112,7 +112,8 @@ type smtpErgebnis struct {
 func (e smtpErgebnis) Nachgewiesen() bool { return len(e.OK) >= smtpMinSuccess }
 
 // Beobachtung beschreibt das Ergebnis und trennt Prüfziele ohne Adresse der
-// Familie von gescheiterten Verbindungen (V-S8-1).
+// Familie von gescheiterten Verbindungen (V-S8-1). Prüfziele ohne IPv6-Adresse
+// nennt sie nicht: das liegt an den Zielen, nicht an dieser Instanz.
 func (e smtpErgebnis) Beobachtung(familie string) string {
 	geprueft := len(e.OK) + len(e.Fehlgeschlagen)
 	var teile []string
@@ -127,7 +128,7 @@ func (e smtpErgebnis) Beobachtung(familie string) string {
 	if len(e.Fehlgeschlagen) > 0 {
 		teile = append(teile, "Verbindung gescheitert: "+strings.Join(e.Fehlgeschlagen, ", "))
 	}
-	if len(e.OhneAdresse) > 0 && geprueft > 0 {
+	if len(e.OhneAdresse) > 0 && geprueft > 0 && familie != "IPv6" {
 		teile = append(teile, "ohne "+familie+"-Adresse (nicht prüfbar): "+strings.Join(e.OhneAdresse, ", "))
 	}
 	return strings.Join(teile, "; ")
@@ -185,8 +186,15 @@ func (p *runner) checkSMTP(ctx context.Context) {
 	if p.in.IPv6 == "ja" {
 		v6 := p.smtpAuswerten(ctx, targets, "IPv6", p.facts.IPv6, true, smtpGreeting)
 		p.facts.SMTP.OutV6 = len(v6.OK) > 0
-		p.hint(bMail, "Port 25 ausgehend (IPv6, nur Anzeige)",
-			v6.Beobachtung("IPv6")+". Der Versand nutzt IPv4 und IPv6 nur für Ziele ohne IPv4; dieses Ergebnis hält den Mailbetrieb nicht an")
+		// Ein Hinweis nur, wenn eine IPv6-Verbindung gescheitert ist; ohne
+		// Prüfziel mit IPv6-Adresse gibt es nichts zu sagen.
+		switch {
+		case len(v6.Fehlgeschlagen) > 0:
+			p.hint(bMail, "Port 25 ausgehend (IPv6, nur Anzeige)",
+				v6.Beobachtung("IPv6")+". Der Versand nutzt IPv4 und IPv6 nur für Ziele ohne IPv4; dieses Ergebnis hält den Mailbetrieb nicht an")
+		case len(v6.OK) > 0:
+			p.ok(bMail, "Port 25 ausgehend (IPv6)", v6.Beobachtung("IPv6"))
+		}
 	}
 	// Eingehend: lokal bindbar; den externen Nachweis liefert erst die Testmail.
 	bindOK := true

@@ -310,3 +310,21 @@ func TestSchlangeText(t *testing.T) {
 		}
 	}
 }
+
+// Die Port-25-Karte verschwindet, solange beide Richtungen grün sind.
+func TestPort25Ruhig(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	gruen := mail.Port25Status{Nachgewiesen: true, AusSeit: 1, EinSeit: 2, AusGeprueft: 3, AusZuletzt: true}
+	if !port25Anzeige(gruen, now).Ruhig {
+		t.Error("beide grün, nicht ruhig")
+	}
+	for name, p := range map[string]mail.Port25Status{
+		"ein offen":   {AusSeit: 1, AusGeprueft: 3, AusZuletzt: true},
+		"gescheitert": {AusSeit: 1, EinSeit: 2, AusGeprueft: 3},
+		"prüfadresse": {AusSeit: 1, EinSeit: 2, Pruefadresse: "pruefung-x@mail.familie.test", PruefBis: 4},
+	} {
+		if port25Anzeige(p, now).Ruhig {
+			t.Errorf("%s: ruhig", name)
+		}
+	}
+}
