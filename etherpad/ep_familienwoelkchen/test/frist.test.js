@@ -62,3 +62,23 @@ test('Berliner Kalendermonat und Vormonat', () => {
   assert.equal(f.vormonat('2027-01'), '2026-12');
   assert.equal(f.vormonat('2026-10'), '2026-09');
 });
+
+test('Rollierendes Fenster der Topliste: 28 Berliner Kalendertage', () => {
+  // 14. Dezember 2026, 00:30 MEZ ist in UTC noch der 13.
+  assert.deepEqual(f.fenster(utc('2026-12-13T23:30:00Z')), {von: '2026-11-17', bis: '2026-12-14'});
+  // Über Sommerzeitende und Jahreswechsel
+  assert.deepEqual(f.fenster(utc('2027-01-10T12:00:00Z')), {von: '2026-12-14', bis: '2027-01-10'});
+  assert.deepEqual(f.fenster(utc('2026-11-05T12:00:00Z')), {von: '2026-10-09', bis: '2026-11-05'});
+  // Schaltjahr
+  assert.equal(f.tageZurueck('2028-03-01', 1), '2028-02-29');
+  assert.equal(f.FENSTER_TAGE, 28);
+});
+
+test('Tageszähler: alte Tage fallen heraus, altes Monatsformat beginnt neu', () => {
+  const z = {t: {'2026-11-16': 9, '2026-11-17': 2, '2026-12-14': 3, 'kaputt': 4, '2026-12-01': -1, '2026-12-02': 1.5}};
+  assert.deepEqual(f.tageszaehler(z, '2026-11-17'), {'2026-11-17': 2, '2026-12-14': 3});
+  assert.equal(f.summe(f.tageszaehler(z, '2026-11-17')), 5);
+  assert.deepEqual(f.tageszaehler({m: '2026-12', n: 40, vm: '2026-11', vn: 7}, '2026-11-17'), {});
+  assert.deepEqual(f.tageszaehler(null, '2026-11-17'), {});
+  assert.deepEqual(f.tageszaehler({t: null}, '2026-11-17'), {});
+});

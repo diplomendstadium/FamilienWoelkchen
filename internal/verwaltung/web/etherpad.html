@@ -21,11 +21,12 @@
 {{else}}<p><strong>{{.Pads}}</strong> bestehende Pads (Grenze {{.Grenze}}){{if .Gesperrt}}, davon {{.Gesperrt}} gesperrt{{end}}; {{.Verbindungen}} offene Editorverbindungen.</p>{{end}}
 </div>
 
-{{if not .NichtErreichbar}}<h2>Meistaufgerufene Pads im {{.Vormonat}}</h2>
+{{if not .NichtErreichbar}}<h2>Meistaufgerufene Pads der letzten vier Wochen</h2>
+<p class="leise klein">{{.Zeitraum}}, laufend fortgeschrieben.</p>
 {{if .Top}}<table><thead><tr><th scope="col">Pad</th><th scope="col">Aufrufe</th></tr></thead><tbody>
 {{range .Top}}<tr><td><a href="{{.Link}}" rel="noreferrer">{{.Name}}</a></td><td>{{.Aufrufe}}</td></tr>{{end}}
 </tbody></table>
-{{else}}<p class="leise">Für den {{.Vormonat}} liegen keine Aufrufe vor, etwa weil der Server erst seit diesem Monat läuft.</p>{{end}}
+{{else}}<p class="leise">In diesem Zeitraum gab es noch keine Aufrufe bestehender Pads.</p>{{end}}
 <p class="leise">Ein Aufruf ist ein Öffnen des Editors; Neuladen und Bots zählen mit. Es werden keine Besucher unterschieden.</p>{{end}}
 
 <h2>Pad suchen</h2>

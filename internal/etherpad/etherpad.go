@@ -236,8 +236,10 @@ type Uebersicht struct {
 	Pads         int    `json:"pads"`
 	Gesperrt     int    `json:"gesperrt"`
 	Grenze       int    `json:"grenze"`
-	Monat        string `json:"monat"`
-	Vormonat     string `json:"vormonat"`
+	// Von und Bis sind erster und letzter Berliner Kalendertag (JJJJ-MM-TT)
+	// des rollierenden Fensters der Topliste: vier Wochen bis heute.
+	Von string `json:"von"`
+	Bis string `json:"bis"`
 	Top          []Top  `json:"top"`
 	Verbindungen int    `json:"verbindungen"`
 	Schutz       string `json:"schutz"`
@@ -257,7 +259,8 @@ type Pad struct {
 	Zuletzt      *int64 `json:"zuletzt"`
 	Ablauf       int64  `json:"ablauf"`
 	Gesperrt     *int64 `json:"gesperrt"`
-	AufrufeMonat int    `json:"aufrufeMonat"`
+	// Aufrufe28 sind die Aufrufe der letzten vier Wochen.
+	Aufrufe28 int `json:"aufrufe28"`
 }
 
 // Uebersicht liefert Zähler und Topliste.

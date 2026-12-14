@@ -416,7 +416,7 @@ Server ohne IPv6 läuft.
 | A11 | Stufenweise Speicherschutzmaßnahmen zwischen 4 und 2 GiB einschließlich sicherem Wiederanlauf | S3, T09 |
 | A12 | Nextcloud-Gruppenadmin hausmeister, Notes-App, deaktivierter Papierkorb und begrenztes Speicherwachstum | S4, T10 |
 | A13 | Öffentliche Pads unter /p/padname, automatische Neuanlage, einfacher Starttext, feste Löschfrist, 24-Stunden-Frist für unbearbeitete Pads sowie Sperren und Löschen einzelner Pads durch den Admin | S5, T11 |
-| A14 | Padanzahl und Top fünf existierende Pads nach Aufrufen im letzten Kalendermonat | S5, T12 |
+| A14 | Padanzahl und Top fünf existierende Pads nach Aufrufen der letzten vier Wochen (rollierend) | S5, T12 |
 | A15 | Nur WireGuard; benannte, widerrufbare und befristete Geräte mit 14-Tage-Traffic und letzter Verbindung | S6, T13 |
 | A16 | DNS-Filter für alle VPN-Geräte mit konfigurierbaren Listen/DoH-Servern und Summenstatistik | S6, T14 |
 | A17 | Tor-Ausleitung pro Gerät, strikte Sperre direkter Ausweichwege inklusive DNS und IPv6 | S7, T15 |
@@ -1188,7 +1188,7 @@ Clients. Das Profil enthält deshalb keine.
 | Sitzungen/Limiter | Zufällige Tokens/Prüfwerte und begrenzte Versuchszähler; Sitzungen der Lernspiele nur als Prüfwert des Tokens | RAM bis Ablauf (Lernspiele: zwölf Stunden ab der letzten Interaktion); keine Sicherung |
 | Nextcloud | Nutzerdateien, Konten und erforderliche Metadaten | Bis Nutzerlöschung bzw. Dateilöschung; Backupausnahme beachten |
 | Pads | Inhalte, für Etherpad nötige Revisionen und pseudonyme Autoren, Anlage, letzte echte Änderung, Sperrstatus | Zwei Kalendermonate nach letzter Bearbeitung; ohne echte Inhaltsänderung nach der Neuanlage 24 Stunden nach Anlage; sofort bei Admin-Löschung |
-| Padaufrufe | Nur padbezogene Monatszähler, keine Besucheridentität | Laufender und vorheriger Kalendermonat; bei Padlöschung entfernen |
+| Padaufrufe | Nur padbezogene Tageszähler, keine Besucheridentität | Die letzten 28 Kalendertage; bei Padlöschung entfernen |
 | Konten der Lernspiele | Frei gewählter Benutzername und seine Grundform, Passwortprüfwert, Erstellungszeit, Zeitpunkt einer Selbstlöschung; keine Adressen, keine Verbindung zum benutzten Einladungscode | Selbst gelöscht: 24 Stunden deaktiviert, dann gelöscht; ohne gespielten Tag in beiden Apps zwölf Monate nach dem letzten gespielten Tag (ohne gespielten Tag nach der Erstellung); sofort bei Löschung durch den Admin oder Abwahl der Lernspiele |
 | Spielstände der Lernspiele | Stand je Aufgabe oder Frage (beantwortet, richtig, falsch, zuletzt richtig), Abzeichen und Kronen, Zahl der Antworten je Konto, App und Kalendertag; keine Zeitpunkte einzelner Antworten | Mit dem Konto; Kalendertage mit weniger als zehn Antworten 13 Monate |
 | Einladungscodes | Stapel mit Bezeichnung, Erstellung, Ablauf, Anzahl, Widerruf; je Code nur ein HMAC-Prüfwert, verbrauchte Codes werden entfernt | Bis zum Ablauf nach acht Wochen oder zum Widerruf (entfernt im nächsten stündlichen Pflegelauf) |
@@ -2190,8 +2190,10 @@ erhalten. Nach Restore dürfen abgelaufene Pads niemals zwischenzeitlich öffent
 ### 11.3 Zähler und Missbrauchsgrenzen
 
 Der Admin sieht Anzahl existierender, nicht abgelaufener Pads und Links zu den bis
-zu fünf noch existierenden Pads mit den meisten Aufrufen im vorherigen
-Kalendermonat. Monat und Rangfolge beziehen sich auf Europe/Berlin; Gleichstand
+zu fünf noch existierenden Pads mit den meisten Aufrufen der letzten vier
+Wochen: ein rollierendes Fenster aus den letzten 28 Kalendertagen einschließlich
+heute, das ab dem ersten Tag nach der Installation gefüllt wird und keinen
+Monatswechsel abwartet. Tage und Rangfolge beziehen sich auf Europe/Berlin; Gleichstand
 deterministisch nach Pad-ID. Ein Aufruf ist ein erfolgreicher Editorbeitritt
 einer neuen Verbindung. Keine Behauptung eindeutiger Besucherzahlen: Reloads und
 Bots können zählen. Keine IP, kein User-Agent, keine Fingerprints oder dauerhafte
@@ -2199,7 +2201,10 @@ Besucherkennungen zur Entdoppelung verwenden.
 
 Padlöschung entfernt dessen Statistik; ein Link zu einem gelöschten Pad soll
 nicht durch die Rangliste unbeabsichtigt ein neues Pad gleichen Namens erzeugen.
-Maximal laufender und vorheriger Monatszähler. Bei fehlendem Vormonat klare Anzeige.
+Gespeichert werden je Pad nur Tageszähler der letzten 28 Tage; ältere Tage fallen
+beim nächsten Zählen weg. Die Seite nennt den Zeitraum; ohne Aufrufe darin zeigt sie
+das klar an. Zähler im Format früherer Versionen (Monatszähler) werden nicht
+übernommen; die Zählung beginnt mit dem Update neu.
 
 Anfängliche Schutzwerte für die Referenzabnahme: 1.000 Pads insgesamt, 256 KiB Text
 je Pad, begrenztes Gesamt-Datenbankbudget inklusive Revisionen, 30
@@ -4229,7 +4234,7 @@ beauftragt:
 | T09 | Alle Speicherstufen, schnelle parallele Uploads, Inodenmangel, Queue-/DB-WAL-Spitzen und Wiederanlauf prüfen; Nextcloud verbraucht nie die 4-GiB-Reserve durch eigene angenommene Writes |
 | T10 | hausmeister/Notes, sichere Erstanmeldung, Mindestlänge, deaktivierter Papierkorb und Versionen; Löschung verschwindet live, keine liegengebliebenen Uploadreste oder unbemerkten IP-Versuchstabellen |
 | T11 | Pad direkt neu öffnen, gemeinsam ändern, nur lesen, Ablauf mit Monatsende/Schaltjahr/Sommerzeit, gleichzeitig schreiben/löschen und Reboot; alle Inhalte/Revisionen entfernt, Frist nicht durch Lesen verlängert; unbearbeitetes Pad nach 24 Stunden entfernt, erste echte Änderung setzt die Zwei-Monats-Frist; Admin-Sperre wirkt sofort auch auf offene Editorverbindungen, gesperrter Name wird nicht neu angelegt, Entsperren stellt her; Admin-Löschung entfernt vollständig; beides nur mit frischer Bestätigung |
-| T12 | Monatswechsel, Nullwerte, Ranggleichstand und gelöschte Pads; korrekte Topliste ohne Besucherkennungen und ohne Links zu gelöschten Inhalten |
+| T12 | Fensterwechsel nach 28 Tagen, Nullwerte, Ranggleichstand und gelöschte Pads; korrekte Topliste ohne Besucherkennungen und ohne Links zu gelöschten Inhalten |
 | T13 | Clientkonfiguration/QR, IPv4/IPv6 sowie Server ohne IPv6 (IPv6 im Tunnel geschlossen gesperrt), Peeradressspoofing, Peer-zu-Peer, private Hostnetze, sofortiger Widerruf/Ablauf einschließlich bestehender Verbindungen und Zählerreset prüfen |
 | T14 | Alle Listenformate, unverfügbare/leere/manipulierte/zu große Quelle, atomarer Wechsel, DoH-Zertifikat-/Bootstrap-/Primär-/Fallbackfehler, Rangfolge AdGuard → Cloudflare Family → Quad9 mit Quad9 nur bei Ausfall beider vorderen und Rückkehr zum früheren Rang, Warnung in Fehlerübersicht und per Mail erst nach mehr als einer Stunde Ausfall eines Resolvers, Cachegültigkeit und alle Statistiknenner; kein persistenter Querylog |
 | T15 | Tor stoppen, Boot/reload/Moduswechsel/Conntrack/TCP/UDP/IPv6/DNS-Fehler verursachen; äußere Beobachtung zeigt keine direkten Tor-Peer-Nutzdaten; direkter DoH-Hostfallback ausgeschlossen |

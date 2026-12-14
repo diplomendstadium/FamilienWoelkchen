@@ -15,13 +15,13 @@ func TestEtherpadSeite(t *testing.T) {
 	jetzt := u.uhr.now().UnixMilli()
 	u.br.daten = map[string]any{
 		"etherpad.status": map[string]any{"installiert": true, "eingehaengt": true, "frei": 900 << 20, "gesamt": 1 << 30, "stufe": 1,
-			"uebersicht": map[string]any{"pads": 12, "gesperrt": 1, "grenze": 1000, "monat": "2026-12", "vormonat": "2026-11",
+			"uebersicht": map[string]any{"pads": 12, "gesperrt": 1, "grenze": 1000, "von": "2026-11-17", "bis": "2026-12-14",
 				"top": []map[string]any{{"pad": "einkauf", "aufrufe": 7}}, "verbindungen": 2, "schutz": "keine-neuen"}},
 		"etherpad.pad":    map[string]any{"name": "urlaub", "existiert": true, "angelegt": jetzt, "zuletzt": nil, "ablauf": jetzt + 86400000, "gesperrt": nil},
 		"etherpad.aktion": map[string]any{"gefunden": true},
 	}
 	b := c.do("GET", "/etherpad", nil).Body.String()
-	for _, want := range []string{"<strong>12</strong> bestehende Pads", "November 2026", "https://pad.familie.test/p/einkauf", "Neue Pads sind gesperrt", "Keine Liste"} {
+	for _, want := range []string{"<strong>12</strong> bestehende Pads", "Meistaufgerufene Pads der letzten vier Wochen", "17.11.2026 bis 14.12.2026", "https://pad.familie.test/p/einkauf", "Neue Pads sind gesperrt", "Keine Liste"} {
 		if !strings.Contains(b, want) {
 			t.Errorf("fehlt %q", want)
 		}

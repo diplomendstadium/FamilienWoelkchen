@@ -220,35 +220,23 @@ const schutzAktualisieren = () => {
 // --- Zähler ------------------------------------------------------------------
 
 const zaehlen = async (id) => {
-  const monat = frist.berlinMonat(Date.now());
-  const z = (await db().get(ZAHL + id)) || {m: monat, n: 0, vm: null, vn: 0};
-  if (z.m !== monat) {
-    // Nur der laufende und der vorherige Monat (SPEC.md 8.1, 11.3).
-    if (z.m === frist.vormonat(monat)) {
-      z.vm = z.m;
-      z.vn = z.n;
-    } else {
-      z.vm = null;
-      z.vn = 0;
-    }
-    z.m = monat;
-    z.n = 0;
-  }
-  z.n += 1;
-  await db().set(ZAHL + id, z);
+  const {von, bis} = frist.fenster(Date.now());
+  const t = frist.tageszaehler(await db().get(ZAHL + id), von);
+  t[bis] = (t[bis] || 0) + 1;
+  await db().set(ZAHL + id, {t});
 };
+
+// aufrufe28 liefert die Aufrufe eines Pads im rollierenden Fenster.
+const aufrufe28 = async (id, von) => frist.summe(frist.tageszaehler(await db().get(ZAHL + id), von));
 
 const uebersicht = async () => {
   const jetzt = Date.now();
-  const monat = frist.berlinMonat(jetzt);
-  const vormonat = frist.vormonat(monat);
+  const {von, bis} = frist.fenster(jetzt);
   const metas = await alleMeta();
   const lebend = metas.filter(([, m]) => !abgelaufen(m, jetzt));
   const top = [];
   for (const [id] of lebend) {
-    const z = await db().get(ZAHL + id);
-    if (z == null) continue;
-    const n = z.m === vormonat ? z.n : (z.vm === vormonat ? z.vn : 0);
+    const n = await aufrufe28(id, von);
     if (n > 0) top.push({pad: id, aufrufe: n});
   }
   top.sort((a, b) => b.aufrufe - a.aufrufe || (a.pad < b.pad ? -1 : a.pad > b.pad ? 1 : 0));
@@ -256,7 +244,7 @@ const uebersicht = async () => {
     pads: lebend.length,
     gesperrt: lebend.filter(([, m]) => m.s != null).length,
     grenze: GRENZEN.pads,
-    monat, vormonat,
+    von, bis,
     top: top.slice(0, 5),
     verbindungen: padMessageHandler.getTotalActiveUsers(),
     schutz,
@@ -350,9 +338,8 @@ const intern = async (req, res) => {
       const m = await metaLesen(id);
       const existiert = m != null && !abgelaufen(m) && await padManager.doesPadExist(id);
       if (!existiert) return res.json({name: id, existiert: false});
-      const z = await db().get(ZAHL + id);
       return res.json({name: id, existiert: true, angelegt: m.a, zuletzt: m.e, ablauf: m.x,
-        gesperrt: m.s, aufrufeMonat: z && z.m === frist.berlinMonat(Date.now()) ? z.n : 0});
+        gesperrt: m.s, aufrufe28: await aufrufe28(id, frist.fenster(Date.now()).von)});
     }
     if (req.method !== 'POST') return res.status(405).end();
     const body = await jsonBody(req);

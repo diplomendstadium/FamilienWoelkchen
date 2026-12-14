@@ -91,4 +91,41 @@ const vormonat = (m) => {
   return `${j}-${String(mo).padStart(2, '0')}`;
 };
 
-module.exports = {ZONE, UNBEARBEITET_MS, wand, zeitpunkt, zweiMonate, nachAnlage, berlinMonat, vormonat};
+// berlinTag liefert den Kalendertag in Berlin als "JJJJ-MM-TT".
+const berlinTag = (ms) => {
+  const w = wand(ms);
+  return `${w.jahr}-${String(w.monat).padStart(2, '0')}-${String(w.tag).padStart(2, '0')}`;
+};
+
+// tageZurueck liefert den Kalendertag k Tage vor "JJJJ-MM-TT".
+const tageZurueck = (tag, k) => new Date(Date.parse(tag + 'T00:00:00Z') - k * TAG).toISOString().slice(0, 10);
+
+// FENSTER_TAGE: Die Topliste zählt die Aufrufe der letzten vier Wochen,
+// heute eingeschlossen (SPEC.md 11.3).
+const FENSTER_TAGE = 28;
+
+// fenster liefert ersten und letzten Kalendertag des rollierenden Fensters.
+const fenster = (ms) => {
+  const bis = berlinTag(ms);
+  return {von: tageZurueck(bis, FENSTER_TAGE - 1), bis};
+};
+
+// tageszaehler liest die Aufrufe eines Pads je Berliner Kalendertag und
+// behält nur die Tage ab von (SPEC.md 8.1, 11.3). Ein Zähler im früheren
+// Format mit Monatssummen ({m, n, vm, vn}) lässt sich nicht auf Tage
+// verteilen und beginnt leer.
+const tageszaehler = (z, von) => {
+  const t = {};
+  if (z != null && typeof z === 'object' && z.t != null && typeof z.t === 'object') {
+    for (const [tag, n] of Object.entries(z.t)) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(tag) && tag >= von && Number.isSafeInteger(n) && n > 0) t[tag] = n;
+    }
+  }
+  return t;
+};
+
+// summe zählt die Aufrufe eines Tageszählers zusammen.
+const summe = (t) => Object.values(t).reduce((a, n) => a + n, 0);
+
+module.exports = {ZONE, UNBEARBEITET_MS, FENSTER_TAGE, wand, zeitpunkt, zweiMonate, nachAnlage, berlinMonat, vormonat,
+  berlinTag, tageZurueck, fenster, tageszaehler, summe};

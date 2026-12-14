@@ -589,8 +589,8 @@ gibt es das Pad noch nicht, wird es angelegt.
 - **Missbrauch:** Im Adminbereich unter „Etherpad“ suchst du ein Pad über seinen
   Namen oder Link und kannst es sperren (sofort unzugänglich, umkehrbar) oder
   endgültig löschen; beides verlangt eine frische Bestätigung mit Passwort und Code.
-  Dort siehst du auch die Zahl der Pads und die fünf meistaufgerufenen des
-  Vormonats.
+  Dort siehst du auch die Zahl der Pads und die fünf meistaufgerufenen der
+  letzten vier Wochen.
 - **Ab- und wieder wählen:** Im Adminbereich unter „Etherpad“. Beim Abwählen werden
   alle Pads gelöscht; vorher eine Sicherung erstellen, wenn du sie behalten willst.
   Zum Wiederwählen setzt du zuerst den DNS-Eintrag `pad` (A, bei IPv6 auch AAAA, siehe

@@ -1,7 +1,7 @@
 package verwaltung
 
-// Adminseite „Etherpad“ (SPEC.md 11.3, 11.4): Zahl der Pads, Topliste des
-// Vormonats, Suche nach exaktem Namen oder Link, Sperren, Entsperren und
+// Adminseite „Etherpad“ (SPEC.md 11.3, 11.4): Zahl der Pads, Topliste der
+// letzten vier Wochen, Suche nach exaktem Namen oder Link, Sperren, Entsperren und
 // endgültiges Löschen mit frischer Bestätigung. Eine Liste aller Pads gibt es
 // bewusst nicht.
 
@@ -33,7 +33,7 @@ type etherpadDaten struct {
 	BrokerFehler, Installiert, NichtErreichbar bool
 	Adresse                                    string
 	Pads, Grenze, Gesperrt, Verbindungen       int
-	Vormonat                                   string
+	Zeitraum                                   string
 	Top                                        []epTop
 	SchutzText, SchutzKlasse                   string
 	VolumeText, VolumeKlasse                   string
@@ -53,6 +53,15 @@ func monatText(m string) string {
 	}
 	namen := []string{"Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"}
 	return fmt.Sprintf("%s %d", namen[t.Month()-1], t.Year())
+}
+
+// kalendertagText zeigt einen Kalendertag JJJJ-MM-TT als TT.MM.JJJJ.
+func kalendertagText(t string) string {
+	d, err := time.Parse("2006-01-02", t)
+	if err != nil {
+		return t
+	}
+	return d.Format("02.01.2006")
 }
 
 func msDatum(ms int64) string {
@@ -120,7 +129,7 @@ func (s *Server) etherpadDaten(ctx context.Context) etherpadDaten {
 		return d
 	}
 	d.Pads, d.Grenze, d.Gesperrt, d.Verbindungen = u.Pads, u.Grenze, u.Gesperrt, u.Verbindungen
-	d.Vormonat = monatText(u.Vormonat)
+	d.Zeitraum = kalendertagText(u.Von) + " bis " + kalendertagText(u.Bis)
 	for _, t := range u.Top {
 		d.Top = append(d.Top, epTop{Name: t.Pad, Link: s.padLink(t.Pad), Aufrufe: t.Aufrufe})
 	}
