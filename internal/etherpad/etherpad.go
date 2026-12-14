@@ -233,13 +233,13 @@ func (c *Client) aufruf(ctx context.Context, methode, pfad string, body any, zie
 
 // Uebersicht ist die Antwort von /fw-intern/uebersicht.
 type Uebersicht struct {
-	Pads         int    `json:"pads"`
-	Gesperrt     int    `json:"gesperrt"`
-	Grenze       int    `json:"grenze"`
+	Pads     int `json:"pads"`
+	Gesperrt int `json:"gesperrt"`
+	Grenze   int `json:"grenze"`
 	// Von und Bis sind erster und letzter Berliner Kalendertag (JJJJ-MM-TT)
 	// des rollierenden Fensters der Topliste: vier Wochen bis heute.
-	Von string `json:"von"`
-	Bis string `json:"bis"`
+	Von          string `json:"von"`
+	Bis          string `json:"bis"`
 	Top          []Top  `json:"top"`
 	Verbindungen int    `json:"verbindungen"`
 	Schutz       string `json:"schutz"`
@@ -253,12 +253,12 @@ type Top struct {
 
 // Pad ist die Antwort von /fw-intern/pad.
 type Pad struct {
-	Name         string `json:"name"`
-	Existiert    bool   `json:"existiert"`
-	Angelegt     int64  `json:"angelegt"`
-	Zuletzt      *int64 `json:"zuletzt"`
-	Ablauf       int64  `json:"ablauf"`
-	Gesperrt     *int64 `json:"gesperrt"`
+	Name      string `json:"name"`
+	Existiert bool   `json:"existiert"`
+	Angelegt  int64  `json:"angelegt"`
+	Zuletzt   *int64 `json:"zuletzt"`
+	Ablauf    int64  `json:"ablauf"`
+	Gesperrt  *int64 `json:"gesperrt"`
 	// Aufrufe28 sind die Aufrufe der letzten vier Wochen.
 	Aufrufe28 int `json:"aufrufe28"`
 }
