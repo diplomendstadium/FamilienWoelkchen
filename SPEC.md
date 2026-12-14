@@ -68,6 +68,11 @@ Bedienung:
   tut, über die grafische Verwaltung bedienbar (MUSS). Ausnahmen gibt es nur nach der
   festen Liste in Abschnitt 3.3.2; neue Funktionen erhalten ihren Weg in der
   Verwaltung, ein Root-Befehl allein genügt nicht.
+- Änderungen an den Werkzeugen (Abschnitt 10.1) und Lernspielen (Abschnitt 10.5)
+  brechen nie die Kompatibilität mit vorhandenen Spiel- und Datenständen (MUSS):
+  Jede neue Fassung liest jede Datei und jeden gespeicherten Stand einer früheren
+  Fassung ohne Verlust. Ausnahmen gibt es nur, wenn der Herausgeber sie ausdrücklich
+  verlangt; sie stehen dann in den Release-Notes.
 
 Sicherheit und Datenschutz:
 
@@ -1611,14 +1616,36 @@ sonst antworten sie 404. Ihre Dateien liegen im Repository
   (Schlüssel `fw-zaehlerstaende`), bietet es ihn auf dem Startbildschirm zur
   Übernahme an und entfernt ihn erst, nachdem er als Datei gespeichert ist. Kein
   Werkzeug ruft Nutzdaten automatisch vom Server ab.
+- Alte Spiel- und Datenstände bleiben gültig (Abschnitt 0): Eine neue Fassung eines
+  Werkzeugs liest jede Datei und jeden im Browser gespeicherten Stand, den eine
+  frühere Fassung geschrieben hat, ohne Verlust, es sei denn, der Herausgeber verlangt
+  ausdrücklich etwas anderes. Ändert sich ein Dateiformat, erhält es eine neue
+  Versionsnummer; geschrieben wird die alte Versionsnummer, solange die Daten nichts
+  Neues enthalten, damit frühere Fassungen die Datei weiter öffnen. Eine frühere
+  Fassung lehnt eine neuere Version mit Erklärung ab, statt Angaben stillschweigend zu
+  verlieren.
 - Kfz-Kosten erklärt sich über den Knopf „Hilfe“ in einfachen Worten (Fahrzeug,
-  Einträge, Stichtag, Ergebnisse, Restwert, Speichern und Drucken). Die Fahrleistung
+  Einträge, Stichtag, Ergebnisse, Restwert, Speichern und Drucken). Die Kostenart für
+  Kraftstoff und Strom heißt „Tanken/Laden“; in der Datei steht weiter der Schlüssel
+  `Tanken`. Die Fahrleistung
   je Monat ist mit einem Gauß-Filter (Standardabweichung 45 Tage) geglättet, um den
-  Trend zu zeigen. Die rollierenden Jahreskosten erscheinen erst, wenn die Daten mehr
+  Trend zu zeigen. Ihre Grafik beginnt drei Kalendermonate nach der ersten Nutzung,
+  weil die Glättung am Anfang zu niedrige Werte ergibt; vorher nennt die Seite das
+  Datum, ab dem sie erscheint. Die rollierenden Jahreskosten erscheinen erst, wenn die Daten mehr
   als 14 Monate umfassen; vorher nennt die Seite das Datum, ab dem sie verfügbar
   sind. Ihre Grafik lässt die ersten zwölf Monate weg. Beide Grafiken zeigen
   Jahreswechsel als gestrichelte Linien und beschriften Jahre, wenn die Daten
   mindestens drei Kalenderjahre berühren, sonst Monate in gleichmäßigem Raster.
+- Zählerstände erfasst Werte auch über Zählertausch und Umzug hinweg: Die Ablesemaske
+  hat je Zähler (Strom, Gas, Wasser) ein Häkchen „neuer Zähler“. Die so markierte
+  Ablesung beginnt dauerhaft einen neuen Zähler; der Sprung zur vorigen Ablesung zählt
+  nicht als Verbrauch, und der Zeitraum dazwischen fehlt in Durchschnitten und
+  Ableitung. Am Tag des Wechsels darf der alte Zähler zusätzlich seinen Endstand
+  haben. Ein rückläufiger Stand ist nur mit dem Häkchen erlaubt. Die Grafiken zeigen
+  einen Zählerwechsel wie einen Jahreswechsel als senkrechte Linie, aber gestrichelt,
+  und unterbrechen dort Linie und Treppe; das Ableseprotokoll und der PDF-Bericht
+  nennen ihn. Dateien mit Zählerwechsel haben `version: 2` und das Feld `"neu": true`
+  an der ersten Ablesung des neuen Zählers; ohne Wechsel bleibt es `version: 1`.
 - Kfz-Kosten und Zählerstände tragen oben einen Link „Spenden“ zu
   ko-fi.com/posteulen (neuer Tab, nicht im Druck).
 - CookieCollector öffnet je Klick genau eine zufällige Seite aus seiner Liste in einem
