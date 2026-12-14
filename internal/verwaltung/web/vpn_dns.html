@@ -14,6 +14,14 @@
 <thead><tr><th scope="col"></th><th scope="col">Anfragen 24 h</th><th scope="col">Sperrquote 24 h</th><th scope="col">Cachequote 24 h</th><th scope="col">Anfragen 14 Tage</th><th scope="col">Sperrquote 14 Tage</th></tr></thead>
 <tbody>{{with .Gesamt24}}<tr><th scope="row">{{.Name}}</th><td>{{.Anfragen24}}</td><td>{{.Quote24}}</td><td>{{.Cache24}}</td><td>{{.Anfragen14}}</td><td>{{.Quote14}}</td></tr>{{end}}
 {{range .Geraete}}<tr><td>{{.Name}}</td><td>{{.Anfragen24}}</td><td>{{.Quote24}}</td><td>{{.Cache24}}</td><td>{{.Anfragen14}}</td><td>{{.Quote14}}</td></tr>{{end}}</tbody></table>
+{{if .Geraete}}<p class="leise klein">Geräte absteigend nach Sperrquote der letzten 14 Tage.</p>{{end}}
+{{if .Stunden48}}<h3>Alle Geräte: Anfragen je Stunde, letzte 48 Stunden</h3>
+{{.Stunden48}}
+<h3>Alle Geräte: Anfragen je Tag, letzte 14 Tage</h3>
+{{.Tage14}}
+<h3>Alle Geräte: Sperrquote und Cachequote je Tag</h3>
+{{.Quoten14}}
+<p class="leise klein">Ein Ausschlag bei „gesperrt“ zeigt meist ein Gerät oder eine App, die immer wieder dieselben gesperrten Namen anfragt; eine sinkende Cachequote nach einem Neustart ist normal, weil der Zwischenspeicher leer beginnt. Tage ohne Anfragen bleiben bei den Quoten leer.</p>{{end}}
 <details><summary>So sind die Kennzahlen definiert</summary>
 <ul>
 <li><strong>Anfragen</strong>: gültige DNS-Anfragen der Geräte an diesen Filter. Wiederholte Anfragen zählen einzeln; das ist keine Zahl von Personen oder Seitenaufrufen.</li>

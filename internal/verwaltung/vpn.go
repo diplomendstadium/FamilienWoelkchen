@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -761,6 +762,8 @@ type dnsSeite struct {
 	Luecken                    []string
 	Gespeichert                string
 	CacheMiB                   int
+	// Schaubilder „Alle Geräte“ (SPEC.md 13.3).
+	Stunden48, Tage14, Quoten14 template.HTML
 	// Tor-Pfad (SPEC.md 13.2, 14).
 	Tor dnsTor
 }
@@ -831,6 +834,13 @@ func (s *Server) vpnDNS(w http.ResponseWriter, r *http.Request) {
 	// Tunneladressen den Gerätenamen zuordnen; je Gerät IPv4 und IPv6 zusammen.
 	var geraete []vpn.GeraetAnsicht
 	s.lokal(ctx, vpn.Socket, "geraete", nil, &geraete)
+	// Geräte absteigend nach Sperrquote der 14 Tage, bei Gleichstand nach Name.
+	type zeile struct {
+		name  string
+		a, b  dnsfilter.Summen
+		quote float64
+	}
+	var zeilen []zeile
 	for _, g := range geraete {
 		var a, b dnsfilter.Summen
 		for _, adr := range g.Adressen {
@@ -839,9 +849,20 @@ func (s *Server) vpnDNS(w http.ResponseWriter, r *http.Request) {
 			b.Eingang, b.Gesperrt, b.Cache = b.Eingang+y.Eingang, b.Gesperrt+y.Gesperrt, b.Cache+y.Cache
 		}
 		if b.Eingang > 0 {
-			d.Geraete = append(d.Geraete, summenZeile(g.Name, a, b))
+			q, _ := b.Sperrquote()
+			zeilen = append(zeilen, zeile{g.Name, a, b, q})
 		}
 	}
+	sort.SliceStable(zeilen, func(i, j int) bool {
+		if zeilen[i].quote != zeilen[j].quote {
+			return zeilen[i].quote > zeilen[j].quote
+		}
+		return zeilen[i].name < zeilen[j].name
+	})
+	for _, z := range zeilen {
+		d.Geraete = append(d.Geraete, summenZeile(z.name, z.a, z.b))
+	}
+	d.Stunden48, d.Tage14, d.Quoten14 = dnsSchaubilder(st.Statistik)
 	for _, l := range st.Statistik.Luecken {
 		d.Luecken = append(d.Luecken, datum(l))
 	}

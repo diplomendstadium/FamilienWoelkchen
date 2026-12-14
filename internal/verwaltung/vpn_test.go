@@ -32,6 +32,7 @@ type fakeWG struct {
 	tor       bool
 	torFehler error
 	d         *vpn.Dienst
+	dns       *dnsfilter.Speicher
 	// Anbieter-Pfad: Ergebnis der Prüfung über den Anbieter.
 	anbFehler error
 }
@@ -111,6 +112,7 @@ func vpnUmgebung(t *testing.T) (*umgebung, *fakeWG) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { sp.DB.Close() })
+	wg.dns = sp
 	// Kein Netz im Test: jeder Listenabruf scheitert.
 	ab := &dnsfilter.Abrufer{Client: &http.Client{Transport: keinNetz{}}}
 	dd := &dnsfilter.Dienst{K: dnsfilter.Konfig{ULA: "fd12:3456:789a::/48"}, Sp: sp, Abrufer: ab, ListenDir: dir, Logf: func(string, ...any) {},
@@ -536,5 +538,46 @@ func TestVPNAnbieter(t *testing.T) {
 	}
 	if b = c.do("GET", "/", nil).Body.String(); !strings.Contains(b, "über VPN-Anbieter") || !strings.Contains(b, "nicht nachgewiesen") {
 		t.Fatalf("Übersicht:\n%s", b)
+	}
+}
+
+// DNS-Filter (SPEC.md 13.3): Schaubilder für alle Geräte, Geräte absteigend
+// nach Sperrquote der 14 Tage.
+func TestVPNDNSSchaubilderUndReihenfolge(t *testing.T) {
+	u, wg := vpnUmgebung(t)
+	c := u.client()
+	c.einrichten(neuPW)
+	u.uhr.add(6 * time.Minute)
+	for _, n := range []string{"Anton", "Berta", "Cäsar"} {
+		c.post("/geraete/neu", "name", n, "ablauf", "", "verfahren", "server", "public_key", "", "antwort", "html")
+	}
+	var geraete []vpn.GeraetAnsicht
+	if err := u.s.cfg.Lokal(context.Background(), vpn.Socket, "geraete", nil, &geraete); err != nil || len(geraete) != 3 {
+		t.Fatal(err, geraete)
+	}
+	h := wg.dns.Now().Unix() / 3600
+	// Anton 10 %, Berta 50 % (über vier Tage verteilt), Cäsar 30 %.
+	quoten := map[string][][2]int64{"Anton": {{100, 10}}, "Berta": {{10, 5}, {10, 5}, {10, 5}, {10, 5}}, "Cäsar": {{10, 3}}}
+	for _, g := range geraete {
+		for i, q := range quoten[g.Name] {
+			if _, err := wg.dns.DB.Exec(`INSERT INTO dns_bucket (addr, hour_utc, eingang, gesperrt, cache, weitergeleitet, fehler) VALUES (?, ?, ?, ?, 0, 0, 0)`,
+				g.Adressen[0], h-int64(i)*24, q[0], q[1]); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	b := c.do("GET", "/dns", nil).Body.String()
+	a, be, ca := strings.Index(b, "<td>Anton</td>"), strings.Index(b, "<td>Berta</td>"), strings.Index(b, "<td>Cäsar</td>")
+	if a < 0 || be < 0 || ca < 0 || !(be < ca && ca < a) {
+		t.Errorf("Reihenfolge Berta, Cäsar, Anton erwartet: %d %d %d", be, ca, a)
+	}
+	for _, want := range []string{"Anfragen je Stunde, letzte 48 Stunden", "Anfragen je Tag, letzte 14 Tage", "Sperrquote und Cachequote je Tag",
+		`<g class="gesamt">`, "Sperrquote, ", "heute bis jetzt", ">100 %</text>"} {
+		if !strings.Contains(b, want) {
+			t.Errorf("DNS-Seite ohne %q", want)
+		}
+	}
+	if strings.Contains(b, "style=") {
+		t.Error("Inline-Stil auf der DNS-Seite")
 	}
 }

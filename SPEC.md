@@ -2639,6 +2639,14 @@ konfigurierte Reihenfolge und weitergegebene Versuche der letzten 24 Stunden.
 Listenanzeige: letzte erfolgreiche Aktualisierung, Alter, Zahl gültiger und
 wirksamer deduplizierter Einträge, Format-/Lizenz-/Quelleninformationen.
 
+Die Kennzahlentabelle führt zuerst „Alle Geräte“, danach die Geräte absteigend nach
+Sperrquote der letzten 14 Tage (Gleichstand nach Name). Für „Alle Geräte“ zeigt die
+Seite drei Linienschaubilder im Stil der Instanz (wie Abschnitt 15.4, ohne Skript
+und Inline-Stile): Anfragen, gesperrte und aus dem Zwischenspeicher beantwortete
+Anfragen je Stunde der letzten 48 Stunden und je Kalendertag (Europe/Berlin) der
+letzten 14 Tage sowie Sperr- und Cachequote je Tag; Tage mit Nenner null bleiben
+leer. Grundlage sind ausschließlich die gespeicherten Stundensummen.
+
 DNS-Caches sind ausschließlich im RAM begrenzt; Ausgangswert 16 MiB pro
 Ausgangskontext. Keine Persistenz von Domain-Ranglisten, Antworttexten, Query-
 Zeitpunkten oder Client-Endpoint-IPs. Aggregatzähler periodisch, Standard 60 Sekunden,

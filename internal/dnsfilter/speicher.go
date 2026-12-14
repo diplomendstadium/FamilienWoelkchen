@@ -392,12 +392,19 @@ type Statistik struct {
 	// Versuche je Rang in den letzten 24 Stunden: [versuche, erfolge].
 	Versuche    map[int][2]int64 `json:"versuche"`
 	Gespeichert int64            `json:"gespeichert"`
+	// Stunden sind die Summen aller Geräte je Stunde der letzten 14 Tage
+	// (eingegangen, gesperrt, aus dem Zwischenspeicher), älteste zuerst, die
+	// laufende zuletzt; StundenAb ist der Beginn der ersten (Unixzeit). Für die
+	// Schaubilder der Adminseite (SPEC.md 13.3).
+	Stunden   [][3]int64 `json:"stunden"`
+	StundenAb int64      `json:"stunden_ab"`
 }
 
 // LiesStatistik liest die Summen der letzten 24 Stunden und 14 Tage.
 func (s *Speicher) LiesStatistik(ctx context.Context) (Statistik, error) {
 	h := stunde(s.Now())
-	st := Statistik{Adresse24: map[string]Summen{}, Adresse14: map[string]Summen{}, Versuche: map[int][2]int64{}}
+	st := Statistik{Adresse24: map[string]Summen{}, Adresse14: map[string]Summen{}, Versuche: map[int][2]int64{},
+		Stunden: make([][3]int64, StatistikStunden), StundenAb: (h - StatistikStunden + 1) * 3600}
 	rows, err := s.DB.QueryContext(ctx, `SELECT addr, hour_utc, eingang, gesperrt, cache, weitergeleitet, fehler FROM dns_bucket WHERE hour_utc > ?`, h-StatistikStunden)
 	if err != nil {
 		return st, err
@@ -414,6 +421,11 @@ func (s *Speicher) LiesStatistik(ctx context.Context) (Statistik, error) {
 		x.add(w)
 		st.Adresse14[a] = x
 		st.Gesamt14.add(w)
+		if i := hh - (h - StatistikStunden + 1); i >= 0 && i < StatistikStunden {
+			st.Stunden[i][0] += w.Eingang
+			st.Stunden[i][1] += w.Gesperrt
+			st.Stunden[i][2] += w.Cache
+		}
 		if hh > h-24 {
 			y := st.Adresse24[a]
 			y.add(w)

@@ -315,6 +315,11 @@ func TestSpeicher(t *testing.T) {
 	if s.Gesamt24.Eingang != 5 || s.Gesamt24.Fehler != 1 || s.Versuche[1] != [2]int64{1, 0} || s.Versuche[2] != [2]int64{1, 1} {
 		t.Errorf("Gesamt: %+v %v", s.Gesamt24, s.Versuche)
 	}
+	// Stundensummen aller Geräte für die Schaubilder: laufende Stunde zuletzt.
+	if len(s.Stunden) != StatistikStunden || s.Stunden[StatistikStunden-1] != [3]int64{5, 1, 1} ||
+		s.Stunden[StatistikStunden-1-48] != [3]int64{5, 5, 0} || s.StundenAb != (stunde(u.t)-StatistikStunden+1)*3600 {
+		t.Errorf("Stunden: %v … %v, ab %d", s.Stunden[StatistikStunden-49], s.Stunden[StatistikStunden-1], s.StundenAb)
+	}
 	if err := sp.AdressenEntfernen(ctx, []netip.Addr{a1}); err != nil {
 		t.Fatal(err)
 	}
