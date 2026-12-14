@@ -13,13 +13,19 @@ import (
 	"io/fs"
 	"path"
 	"strings"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/adressmaske"
 )
 
 //go:embed web/einmaleins.html web/erdkundig.html web/symbole
 var webDateien embed.FS
 
-// Platzhalter in den Spieleseiten, beim Start durch die Hauptdomain ersetzt.
-const platzhalterDomain = "__FW_HAUPTDOMAIN__"
+// Platzhalter in den Spieleseiten, beim Start durch die Hauptdomain und
+// deren ausgeschriebene Form („beispiel [punkt] de“, SPEC.md 10.5) ersetzt.
+const (
+	platzhalterDomain         = "__FW_HAUPTDOMAIN__"
+	platzhalterAusgeschrieben = "__FW_DOMAIN_AUSGESCHRIEBEN__"
+)
 
 // Spiel ist eine der beiden Apps.
 type Spiel struct {
@@ -34,10 +40,33 @@ var Spiele = []Spiel{
 
 // Kontaktadresse liefert die Kontaktadresse einer App.
 func Kontaktadresse(app, hauptdomain string) string {
+	return kontaktLokal(app) + "@" + hauptdomain
+}
+
+func kontaktLokal(app string) string {
 	if app == AppErdkundig {
-		return AliasErdkundig + "@" + hauptdomain
+		return AliasErdkundig
 	}
-	return AliasEinmaleins + "@" + hauptdomain
+	return AliasEinmaleins
+}
+
+// kontaktHTML zeigt die Kontaktadresse maskiert (SPEC.md 10.5).
+func kontaktHTML(app, hauptdomain string) template.HTML {
+	return adressmaske.HTML(kontaktLokal(app), hauptdomain)
+}
+
+// txt setzt Text und maskierte Adressen zu einem Absatz zusammen.
+func txt(teile ...any) template.HTML {
+	var b strings.Builder
+	for _, t := range teile {
+		switch v := t.(type) {
+		case template.HTML:
+			b.WriteString(string(v))
+		case string:
+			b.WriteString(template.HTMLEscapeString(v))
+		}
+	}
+	return template.HTML(b.String())
 }
 
 var seitenTpl = template.Must(template.New("seite").Parse(`<!doctype html>
@@ -74,45 +103,45 @@ type seitenLink struct{ Ziel, Name, Text string }
 
 type abschnitt struct {
 	Titel    string
-	Absaetze []string
+	Absaetze []template.HTML
 }
 
 type seitenDaten struct {
 	Titel, Domain string
 	Unterseite    bool
-	Absaetze      []string
+	Absaetze      []template.HTML
 	Links         []seitenLink
 	Abschnitte    []abschnitt
 }
 
 func datenschutz(domain string) seitenDaten {
-	k1, k2 := Kontaktadresse(AppEinmaleins, domain), Kontaktadresse(AppErdkundig, domain)
+	k1, k2 := kontaktHTML(AppEinmaleins, domain), kontaktHTML(AppErdkundig, domain)
 	return seitenDaten{Titel: "Datenschutz der Lernspiele", Domain: domain, Unterseite: true,
-		Absaetze: []string{"Diese Seite erklärt, welche Daten der 1x1-Trainer und Erdkundig verarbeiten. Die Lernspiele laufen auf diesem Server; es gibt keine Werbung, keine Tracker und keine Inhalte von fremden Servern."},
+		Absaetze: []template.HTML{"Diese Seite erklärt, welche Daten der 1x1-Trainer und Erdkundig verarbeiten. Die Lernspiele laufen auf diesem Server; es gibt keine Werbung, keine Tracker und keine Inhalte von fremden Servern."},
 		Abschnitte: []abschnitt{
-			{"Verantwortlich", []string{
-				"Verantwortlich ist, wer diesen Server betreibt; Name und Anschrift stehen im Impressum. Fragen zu den Lernspielen und zu deinem Konto beantwortet die Kontaktadresse " + k1 + " (1x1-Trainer) oder " + k2 + " (Erdkundig). Dort bekommst du auch Einladungscodes für ein Konto.",
+			{"Verantwortlich", []template.HTML{
+				txt("Verantwortlich ist, wer diesen Server betreibt; Name und Anschrift stehen im Impressum. Fragen zu den Lernspielen und zu deinem Konto beantwortet die Kontaktadresse ", k1, " für den 1x1-Trainer oder ", k2, " für Erdkundig. Dort bekommst du auch Einladungscodes für ein Konto."),
 			}},
-			{"Spielen ohne Konto", []string{
+			{"Spielen ohne Konto", []template.HTML{
 				"Ohne Konto bleibt dein Spielstand nur im Browser deines Geräts. Der Server speichert davon nichts. Löschst du die Websitedaten des Browsers, ist der Spielstand weg; mit „Daten sichern oder laden“ kannst du ihn vorher als Datei auf dem Gerät sichern.",
 			}},
-			{"Spielen mit Konto", []string{
+			{"Spielen mit Konto", []template.HTML{
 				"Ein Konto gibt es nur mit einem Einladungscode. Gespeichert werden der Benutzername, das Passwort nur als nicht umkehrbarer Prüfwert (Argon2id), der Zeitpunkt der Erstellung, je Aufgabe oder Frage, wie oft sie beantwortet wurde, wie oft richtig und ob zuletzt richtig, die Zahl der Antworten je Kalendertag und Spiel sowie Abzeichen und Kronen.",
 				"Nicht gespeichert werden echte Namen, E-Mail-Adressen, IP-Adressen und die Zeitpunkte einzelner Antworten. Wähle bitte einen Benutzernamen, der nicht dein echter Name ist. Einladungscodes speichert der Server nur als Prüfwert; ein eingelöster Code wird gelöscht und bleibt nicht mit dem Konto verbunden.",
 				"Für die Anmeldung setzt die Seite ein technisch notwendiges Cookie. Die Anmeldung gilt zwölf Stunden ab deiner letzten Aktion und liegt nur im Arbeitsspeicher des Servers.",
 			}},
-			{"Wer was sieht", []string{
+			{"Wer was sieht", []template.HTML{
 				"Angemeldete sehen die Bestenliste eines Spiels: Benutzername, Zahl der gelösten Aufgaben, Übungstage, Tage in Folge, Abzeichen und Kronen aller Konten, die in diesem Spiel mindestens einen Übungstag (zehn Antworten an einem Tag) haben. Ohne Anmeldung gibt es keine Bestenliste.",
 				"Wer den Server betreut, sieht im Adminbereich die Benutzernamen mit Erstellungsmonat und Zustand sowie Zahlen über alle Konten zusammen, und die erst ab fünf beteiligten Konten. Einzelne Spielstände oder Spielzeiten sieht dort niemand.",
 			}},
-			{"Technische Daten", []string{
+			{"Technische Daten", []template.HTML{
 				"Der Server sieht beim Aufruf die IP-Adresse deines Geräts. Er nutzt sie nur flüchtig im Arbeitsspeicher, um Missbrauch zu begrenzen, und führt keine Zugriffsprotokolle.",
 			}},
-			{"Löschen", []string{
+			{"Löschen", []template.HTML{
 				"Im Spiel kannst du dein Konto unter „Konto“ selbst löschen. Es ist dann sofort aus den Bestenlisten verschwunden und wird nach 24 Stunden endgültig gelöscht; meldest du dich vorher wieder an, bleibt es erhalten. Konten, mit denen zwölf Monate lang in keinem der beiden Spiele gespielt wurde, löscht der Server von selbst. Wer den Server betreut, kann Konten auch sofort löschen.",
 				"Die Lernspiele sind Teil der verschlüsselten Sicherungen dieses Servers. Gelöschte Konten verschwinden dort, sobald die älteren Sicherungen planmäßig ablaufen.",
 			}},
-			{"Deine Rechte", []string{
+			{"Deine Rechte", []template.HTML{
 				"Du kannst Auskunft über deine Daten verlangen, ihre Berichtigung oder Löschung, und dich bei einer Datenschutzaufsichtsbehörde beschweren. Schreib dazu an die Kontaktadresse oder an die Anschrift im Impressum.",
 			}},
 		}}
@@ -120,9 +149,9 @@ func datenschutz(domain string) seitenDaten {
 
 func uebersicht(domain string) seitenDaten {
 	d := seitenDaten{Titel: "Lernspiele", Domain: domain,
-		Absaetze: []string{
+		Absaetze: []template.HTML{
 			"Üben mit dem 1x1-Trainer und mit Erdkundig. Ohne Konto bleibt dein Spielstand auf deinem Gerät. Mit einem Konto speichert der Server ihn, du kannst auf jedem Gerät weiterspielen und siehst die Bestenliste.",
-			"Ein Konto bekommst du mit einem Einladungscode; den gibt es bei " + Kontaktadresse(AppEinmaleins, domain) + " oder " + Kontaktadresse(AppErdkundig, domain) + ".",
+			txt("Ein Konto bekommst du mit einem Einladungscode; den gibt es bei ", kontaktHTML(AppEinmaleins, domain), " oder ", kontaktHTML(AppErdkundig, domain), "."),
 		}}
 	for _, sp := range Spiele {
 		d.Links = append(d.Links, seitenLink{"/" + sp.Datei, sp.Name, sp.Text})
@@ -217,6 +246,7 @@ func SpielSeite(datei, hauptdomain string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	b = bytes.ReplaceAll(b, []byte(platzhalterAusgeschrieben), []byte(adressmaske.DomainAusgeschrieben(hauptdomain)))
 	return bytes.ReplaceAll(b, []byte(platzhalterDomain), []byte(hauptdomain)), nil
 }
 

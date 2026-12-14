@@ -697,8 +697,15 @@ func TestSeitenUndCSP(t *testing.T) {
 		if w.Code != 200 || strings.Contains(csp, "unsafe") || !strings.Contains(csp, "script-src 'sha256-") || !strings.Contains(csp, "connect-src 'self'") {
 			t.Fatalf("%s: %d %s", sp.Datei, w.Code, csp)
 		}
-		if bytes.Contains(w.Body.Bytes(), []byte(platzhalterDomain)) {
+		if bytes.Contains(w.Body.Bytes(), []byte(platzhalterDomain)) || bytes.Contains(w.Body.Bytes(), []byte(platzhalterAusgeschrieben)) {
 			t.Fatalf("%s: Platzhalter nicht ersetzt", sp.Datei)
+		}
+		// Kontaktadressen nur maskiert (SPEC.md 10.5): nie zusammenhängend
+		// im Quelltext, dafür ausgeschrieben und mit den Stilregeln.
+		lokal := map[string]string{"einmaleins.html": "1x1", "erdkundig.html": "erdkundig"}[sp.Datei]
+		if bytes.Contains(w.Body.Bytes(), []byte("@example.org")) || !bytes.Contains(w.Body.Bytes(), []byte("("+lokal+" [at] example [punkt] org)")) ||
+			!bytes.Contains(w.Body.Bytes(), []byte(`.fw-adr-d::before{content:"@"}`)) {
+			t.Fatalf("%s: Kontaktadresse nicht maskiert", sp.Datei)
 		}
 		if strings.Count(csp, "'sha256-") != bytes.Count(w.Body.Bytes(), []byte("<script>"))+bytes.Count(w.Body.Bytes(), []byte("<style>")) {
 			t.Fatalf("%s: Hashes passen nicht zu den eingebetteten Blöcken", sp.Datei)
@@ -725,8 +732,17 @@ func TestSeitenUndCSP(t *testing.T) {
 	r.Host = "lernen.example.org"
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
-	if !strings.Contains(w.Body.String(), "1x1@example.org") || !strings.Contains(w.Body.String(), "erdkundig@example.org") || !strings.Contains(w.Body.String(), "https://example.org/impressum/") {
+	if !strings.Contains(w.Body.String(), "1x1 [at] example [punkt] org") || !strings.Contains(w.Body.String(), "erdkundig [at] example [punkt] org") || !strings.Contains(w.Body.String(), "https://example.org/impressum/") {
 		t.Fatal("Datenschutz ohne Kontakt oder Impressum")
+	}
+	for _, p := range []string{"/", "/datenschutz/"} {
+		r := httptest.NewRequest("GET", p, nil)
+		r.Host = "lernen.example.org"
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if strings.Contains(w.Body.String(), "@example.org") || !strings.Contains(w.Body.String(), `<span class="fw-adr-d">example.org</span><span class="fw-adr-l">1x1</span>`) {
+			t.Fatalf("%s: Kontaktadresse nicht maskiert:\n%s", p, w.Body.String())
+		}
 	}
 }
 

@@ -544,6 +544,10 @@ dialog::backdrop { background: rgba(45, 22, 80, .5); }
 .map, .board { border: 2px solid transparent; background: linear-gradient(var(--card), var(--card)) padding-box, var(--holo-strong) border-box; }
 .foot { border-top: 2px dashed #cdb4ff; }
 .mapsvg .ring { stroke-width: 3; }
+/* Kontaktadressen maskiert (SPEC.md 10.5, internal/adressmaske) */
+.fw-adr{display:inline-flex;flex-direction:row-reverse;white-space:nowrap}
+.fw-adr-d::before{content:"@"}
+.fw-adr-aus{font-size:.85em;font-weight:normal;white-space:nowrap;opacity:.85}
 </style>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%232a0f45'/%3E%3Cstop offset='1' stop-color='%230f0820'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Cg stroke='%237a52ff' stroke-opacity='.4' stroke-width='6' fill='none'%3E%3Cpath d='M40 418H472M20 462H492M256 384V512M176 384L110 512M336 384L402 512'/%3E%3C/g%3E%3Cpath d='M128 356A64 64 0 0 1 146 232A108 108 0 0 1 342 194A86 86 0 0 1 386 356Z' fill='%231c0f36' stroke='%233ff2ff' stroke-width='20' stroke-linejoin='round'/%3E%3Cg fill='none' stroke='%23b6ff3b' stroke-width='12'%3E%3Ccircle cx='258' cy='284' r='56'/%3E%3Cellipse cx='258' cy='284' rx='24' ry='56'/%3E%3Cpath d='M202 284h112M210 256h96M210 312h96'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="manifest" href="erdkundig.webmanifest">
@@ -608,7 +612,7 @@ dialog::backdrop { background: rgba(45, 22, 80, .5); }
 <h3>Mit Konto oder ohne</h3>
 <p><strong>Ohne Konto</strong> wird alles nur in diesem Browser gespeichert. Es gibt keine Passwörter: Wer dieses Gerät benutzt, kann jedes Profil ohne Konto spielen. Diese Profile lassen sich nicht löschen oder umbenennen. Mit „Daten sichern oder laden“ legst du eine Sicherungsdatei an und nimmst deinen Stand auf ein anderes Gerät mit.</p>
 <p><strong>Mit Konto</strong> speichert der Server deinen Spielstand. Du meldest dich mit Benutzername und Passwort an und kannst auf jedem Gerät weiterspielen; das geht nur mit Internetverbindung. Dasselbe Konto gilt auch für den 1x1-Trainer. Nimm als Benutzernamen bitte nicht deinen echten Namen. Die Anmeldung gilt 12 Stunden ab deiner letzten Aufgabe.</p>
-<p>Ein Konto anlegen kannst du nur mit einem Einladungscode. Einladungscodes, Hilfe beim vergessenen Passwort und Antworten auf Fragen gibt es bei <strong>erdkundig@__FW_HAUPTDOMAIN__</strong>.</p>
+<p>Ein Konto anlegen kannst du nur mit einem Einladungscode. Einladungscodes, Hilfe beim vergessenen Passwort und Antworten auf Fragen gibt es bei <strong class="fw-adr" aria-hidden="true"><span class="fw-adr-d">__FW_HAUPTDOMAIN__</span><span class="fw-adr-l">erdkundig</span></strong> <span class="fw-adr-aus">(erdkundig [at] __FW_DOMAIN_AUSGESCHRIEBEN__)</span>.</p>
 <p>Unter „Konto“ kannst du dein Passwort ändern oder dein Konto löschen. Wird mit einem Konto zwölf Monate lang weder hier noch im 1x1-Trainer gespielt, wird es gelöscht. Was der Server speichert, steht im <a href="/datenschutz/">Datenschutz</a>.</p>
 <h3>Ohne Internet spielen</h3>
 <p>Am Computer kannst du diese Seite speichern (Strg + S, am Mac ⌘ + S) und die Datei später ohne Internet im Browser öffnen. Die gespeicherte Datei hat eigene Spielstände. Mit einer Sicherungsdatei kannst du sie übertragen.</p>
@@ -1651,7 +1655,7 @@ function accountSection() {
     field('reg-pw', 'Passwort (mindestens 6 Zeichen)', 'password', { autocomplete: 'new-password', maxlength: 128 }),
     field('reg-pw2', 'Passwort noch einmal', 'password', { autocomplete: 'new-password', maxlength: 128 }),
     field('reg-code', 'Einladungscode', 'text', { autocomplete: 'off', maxlength: 40, autocapitalize: 'characters', 'aria-describedby': 'reg-code-hint' }),
-    el('p', { id: 'reg-code-hint', class: 'hint' }, 'Ein Konto gibt es nur mit Einladungscode. Einen Code bekommst du bei ', el('strong', { text: 'erdkundig@__FW_HAUPTDOMAIN__' }), '. Jeder Code gilt einmal.'),
+    el('p', { id: 'reg-code-hint', class: 'hint' }, 'Ein Konto gibt es nur mit Einladungscode. Einen Code bekommst du bei ', el('strong', { class: 'fw-adr', 'aria-hidden': 'true' }, el('span', { class: 'fw-adr-d', text: '__FW_HAUPTDOMAIN__' }), el('span', { class: 'fw-adr-l', text: 'erdkundig' })), ' ', el('span', { class: 'fw-adr-aus', text: '(erdkundig [at] __FW_DOMAIN_AUSGESCHRIEBEN__)' }), '. Jeder Code gilt einmal.'),
     el('div', null, el('button', { type: 'submit', class: 'primary', text: 'Konto anlegen' })));
   const toggle = (which) => {
     Konto.form = which;

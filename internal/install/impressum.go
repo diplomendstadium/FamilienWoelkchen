@@ -9,9 +9,11 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"html/template"
 	"os"
 	"path/filepath"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/adressmaske"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/impressum"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
@@ -20,8 +22,18 @@ import (
 // ImpressumDatei ist die statische Seite.
 var ImpressumDatei = filepath.Join(StartseiteDir, "impressum", "index.html")
 
+// impressumSeite setzt den Text zeilenweise; Mailadressen darin erscheinen
+// maskiert, damit Adresssammler sie nicht finden (SPEC.md 10.1).
 func impressumSeite(text string) startSeite {
-	return startSeite{Titel: "Impressum", Unterseite: true, Absaetze: impressum.Absaetze(text)}
+	var absaetze [][]template.HTML
+	for _, a := range impressum.Absaetze(text) {
+		var zeilen []template.HTML
+		for _, z := range a {
+			zeilen = append(zeilen, adressmaske.Text(z))
+		}
+		absaetze = append(absaetze, zeilen)
+	}
+	return startSeite{Titel: "Impressum", Unterseite: true, Absaetze: absaetze}
 }
 
 // gespeichertesImpressum liest den Text aus dem Betriebsspeicher. Fehlt der

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/adressmaske"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/erscheinungsbild"
 )
 
@@ -121,5 +122,19 @@ func TestErscheinungsbildWaehlen(t *testing.T) {
 	mc.einrichten(neuPW)
 	if w := mc.do("POST", "/erscheinungsbild", url.Values{"csrf": {mc.csrf("/konto")}, "bild": {"hell"}}); w.Code != http.StatusNotFound {
 		t.Fatal("aus dem Mailbereich wählbar", w.Code)
+	}
+}
+
+// Maskierte Kontaktadressen (SPEC.md 10.1): Jedes Erscheinungsbild enthält
+// die Regeln aus internal/adressmaske, sonst fehlte auf Startseite und
+// Impressum das sichtbare @.
+func TestStilAdressmaske(t *testing.T) {
+	for _, bild := range []string{erscheinungsbild.Neon, erscheinungsbild.Hell, erscheinungsbild.Dunkel} {
+		css := string(Stil(bild))
+		for _, z := range strings.Split(strings.TrimSpace(adressmaske.CSS), "\n") {
+			if !strings.Contains(css, z) {
+				t.Errorf("%s: Regel %q fehlt", bild, z)
+			}
+		}
 	}
 }

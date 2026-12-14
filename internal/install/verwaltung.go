@@ -201,8 +201,9 @@ type startSeite struct {
 	// Geräte im eigenen VPN (grüne Anzeige).
 	Unterseite, MitFuss, ImVPN bool
 	Links                      []startLink
-	// Absaetze sind Textabsätze aus Zeilen (Impressum); immer als Text gesetzt.
-	Absaetze [][]string
+	// Absaetze sind Textabsätze aus Zeilen (Impressum); immer als Text
+	// gesetzt, Mailadressen darin maskiert (adressmaske.Text).
+	Absaetze [][]template.HTML
 }
 
 const startHinweis = "Dies ist eine private Cloud für den eigenen und familiären Gebrauch. Wenn du keine Einladung hast, bitten wir dich, die Seite wieder zu verlassen."

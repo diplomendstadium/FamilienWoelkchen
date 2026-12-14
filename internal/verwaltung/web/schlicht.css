@@ -189,3 +189,8 @@ svg.verlauf .grundlinie { stroke: var(--rand-eingabe); stroke-width: 1; }
   .geheim, code { color: #000; background: none; border: 0; }
   a { color: #000; }
 }
+
+/* Kontaktadressen maskiert (SPEC.md 10.1, internal/adressmaske) */
+.fw-adr{display:inline-flex;flex-direction:row-reverse;white-space:nowrap}
+.fw-adr-d::before{content:"@"}
+.fw-adr-aus{font-size:.85em;font-weight:normal;white-space:nowrap;opacity:.85}

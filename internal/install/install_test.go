@@ -436,19 +436,23 @@ func TestStartseite(t *testing.T) {
 
 // Impressum (SPEC.md 10.1): Text nur als Text, ohne Fußleiste, beide Fassungen.
 func TestImpressumSeite(t *testing.T) {
-	d, err := seitenDateien("/i", impressumSeite("<script>alert(1)</script> & Co.\nZeile zwei\n\nZweiter Absatz"))
+	d, err := seitenDateien("/i", impressumSeite("<script>alert(1)</script> & Co.\nZeile zwei\n\nZweiter Absatz\nMail: info@beispiel.de"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, b := range d {
 		s := string(b)
-		for _, want := range []string{"<h1>Impressum</h1>", "&lt;script&gt;alert(1)&lt;/script&gt; &amp; Co.<br>Zeile zwei</p>", "<p>Zweiter Absatz</p>", "Zurück zur Startseite", "vpn-status"} {
+		for _, want := range []string{"<h1>Impressum</h1>", "&lt;script&gt;alert(1)&lt;/script&gt; &amp; Co.<br>Zeile zwei</p>", "<p>Zweiter Absatz<br>Mail: ", "Zurück zur Startseite", "vpn-status"} {
 			if !strings.Contains(s, want) {
 				t.Errorf("Impressum ohne %q:\n%s", want, s)
 			}
 		}
 		if strings.Contains(s, "<script>") || strings.Contains(s, `class="knopf" href="/impressum/"`) {
 			t.Error("Impressum setzt HTML oder verweist auf sich selbst")
+		}
+		// Mailadressen erscheinen maskiert (SPEC.md 10.1).
+		if strings.Contains(s, "info@beispiel.de") || !strings.Contains(s, "info [at] beispiel [punkt] de") || !strings.Contains(s, `<span class="fw-adr-d">beispiel.de</span>`) {
+			t.Errorf("Mailadresse im Impressum nicht maskiert:\n%s", s)
 		}
 	}
 	b, _ := renderStart(impressumSeite(""))
