@@ -1,6 +1,6 @@
 # FamilienWölkchen – Produktspezifikation
 
-Aktuelle Softwareversion: **v1.8**. Stand: 12. Dezember 2026.
+Aktuelle Softwareversion: **v1.9**. Stand: 14. Dezember 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 
@@ -25,7 +25,10 @@ Nextcloud-Hintergrund (10.2) in [docs/v1.6/labor](docs/v1.6/labor), für die
 Domain-Abkürzung (6.2), Nextcloud-Updates mit eigenem Checkpoint und Rechten des
 Programmcodes (18.3) und das Update v1.6 → v1.7 in [docs/v1.7/labor](docs/v1.7/labor),
 für die Lernspiele (10.5), den nach Geräten getrennten DNS-Weg im Tor-Modus (14) und
-das Update v1.7 → v1.8 in [docs/v1.8/labor](docs/v1.8/labor);
+das Update v1.7 → v1.8 in [docs/v1.8/labor](docs/v1.8/labor), für maskierte
+Kontaktadressen (10.1), Geschwindigkeitsmessungen der VPN-Anbieter (12.5), die
+Schaubilder von DNS-Filter (13.3) und Mail (15.4), die rollierende Pad-Topliste
+(11.3) und das Update v1.8 → v1.9 in [docs/v1.9/labor](docs/v1.9/labor);
 das Freigabeformat beschreibt
 [docs/freigabeformat.md](docs/freigabeformat.md). Geprüft wird lokal in virtuellen
 Maschinen und, wenn der Herausgeber sie bereitstellt, auf echten Servern (22.3).
@@ -458,6 +461,9 @@ Server ohne IPv6 läuft.
 | A53 | IPv6 lässt sich nachträglich im Terminal ein- und ausschalten, mit Vorprüfung der DNS-Einträge und Bestätigung der Firewall-/SSH-Änderung | S1, T55 |
 | A54 | Im Tor-Modus gehen die DNS-Anfragen jedes Geräts über einen eigenen Tor-Kreis (eigene Loopback-Absenderadresse); ein Tor-Prozess, gemeinsamer Cache | v1.8, T58 |
 | A55 | Lernspiele 1x1-Trainer und Erdkundig unter lernen. als wählbare Komponente: ohne Konto lokal, mit Konto (Einladungscode) gemeinsame Spielstände und Bestenlisten nur für Angemeldete; Adminreiter mit Codes, Konten und Summenstatistik; in Sicherungen; Kontaktadressen 1x1@ und erdkundig@ | v1.8, T59–T61 |
+| A56 | Kontaktadressen auf öffentlichen Seiten maskiert (CSS-Zusammensetzung und ausgeschriebene Form) | v1.9, T62 |
+| A57 | Ab fünf gesunden VPN-Anbieter-Verbindungen Geschwindigkeitsmessungen in zufälligen Abständen, langsamstes Fünftel gemieden (außer alle über 50 Mbit/s), Mittel der letzten sieben Tage je Verbindung, Namen für Verbindungen | v1.9, T63 |
+| A58 | Schaubilder im Stil der Instanz: Mails der letzten 21 Monate (Server und je Domain), DNS-Filter für alle Geräte (48 Stunden, 14 Tage, Quoten) | v1.9, T64 |
 
 ## 5. Architektur und Komponentenwahl
 
@@ -1205,7 +1211,8 @@ Clients. Das Profil enthält deshalb keine.
 | Spamprüfung | Ergebnis von Sperrlisten-, SPF-, DKIM- und DMARC-Prüfung je Verbindung | Nur flüchtig für die Annahmeentscheidung; dauerhaft nur Summenzähler je Prüfart |
 | Temporäre Zustellkoordination | Nicht sprechende Job-IDs und Status für Wiederholungs-/Zählerkonsistenz, keine Mailhistorie | Nur nötige Verarbeitung; nach Abschluss maximal 24 Stunden |
 | VPN-Messungen | Peer-ID, letzte erfolgreiche Verbindung, stündliche Byte-Summen | Verkehr gleitend 336 Stunden; letzte Verbindung solange Peer besteht |
-| VPN-Anbieter-Verbindung | Privater Schlüssel, Tunneladressen, DNS-Server, Endpunkt, öffentlicher und gegebenenfalls gemeinsamer Schlüssel der WireGuard-Verbindung zum Anbieter; letzter Handshake | Bis der Betreiber sie entfernt oder ersetzt; Handshake nur aktuell |
+| VPN-Anbieter-Verbindung | Optionaler Name, privater Schlüssel, Tunneladressen, DNS-Server, Endpunkt, öffentlicher und gegebenenfalls gemeinsamer Schlüssel der WireGuard-Verbindung zum Anbieter; letzter Handshake | Bis der Betreiber sie entfernt oder ersetzt; Handshake nur aktuell |
+| Anbieter-Geschwindigkeit | Je Messung Zeitpunkt, Nummer der Verbindung, Datenrate und Erfolg; keine Geräte- oder Zieldaten | 7 Tage; beim Ersetzen oder Entfernen der Verbindung sofort |
 | Impressumtext | Vom Betreiber eingegebener Text der Seite `/impressum/` | Solange gesetzt |
 | DNS-Statistik | Summen pro Peer/Resolver/Zeitfenster, Cache-/Sperr-/Fehlerzähler; keine Domainnamen | Standard 14 Tage, Resolveranzeige letzte 24 Stunden |
 | DNS-Cache | DNS-Antworten ausschließlich für Funktionscache, ohne Queryhistorie | RAM, begrenzte Größe und gültige TTL |
@@ -1302,7 +1309,8 @@ Notwendige serverseitige Außenkontakte sind eine getrennte Klasse: geprüfte
 Paket-/Releasequellen, Zertifizierungsstelle, konfigurierte DoH-Dienste der VPN-Peers,
 autoritative DNS-Server über den lokalen Resolver (Abschnitt 6.1), Blocklistquellen,
 Mailgegenstellen, Tor-Einstiegsknoten, der WireGuard-Endpunkt einer vom Betreiber
-hinterlegten VPN-Anbieter-Verbindung und durch sie der DNS-Server des Anbieters
+hinterlegten VPN-Anbieter-Verbindung und durch sie der DNS-Server des Anbieters sowie
+die Testdatei von `speed.cloudflare.com` für die Geschwindigkeitsmessung
 (Abschnitt 12.5), NTS-Zeitserver, ausdrücklich ausgewählte
 Reputations- und Sperrlistendienste, osv.dev für den Lückenabgleich
 (Abschnitt 18.5) sowie der Podcast-Abruf der Werkzeuge, der nur für Geräte im eigenen
@@ -1721,10 +1729,22 @@ FamilienWölkchen weiterentwickelt und bleibt für alle kostenlos.“ Dieselbe B
 steht im README und im Etherpad-Starttext (11.1), als Link „Spenden“ in Kfz-Kosten
 und Zählerstände; Mail- und VPN-Verwaltung bleiben ohne.
 
+**Maskierte Mailadressen.** Öffentliche Seiten (Startseite und Impressum, die
+Lernspiele unter lernen. mit Übersicht, Datenschutzseite und Hilfe der Spiele) zeigen
+Kontaktadressen so, dass Menschen sie lesen, Adresssammler sie aber nicht als
+Adresse finden: Im Quelltext stehen Name und Domain in getrennten Elementen in
+umgekehrter Reihenfolge ohne `@`; die Stilvorlage setzt sie mit `@` in der richtigen
+Reihenfolge zusammen (das sichtbare Ergebnis ist für Bildschirmleser ausgeblendet).
+Daneben steht klein die ausgeschriebene Form „(name [at] domain [punkt] de)“, die auch
+Bildschirmleser vorlesen. Kein `mailto:`-Link. Die Regeln dafür enthält jedes
+Erscheinungsbild und jede Lernspielseite (`internal/adressmaske`). Seiten hinter einer
+Anmeldung und die ausgedruckten Abrisszettel der Einladungscodes bleiben unmaskiert.
+
 **Impressum.** In der Fußleiste der Startseite und der Seite „Sonstiges“ steht der
 Knopf „Impressum“ zur Seite `/impressum/` in derselben Gestalt. Ihren Text
 pflegt der Betreiber im Adminbereich (Feld „Impressum“, reiner Text bis 4000
 Zeichen, Leerzeilen trennen Absätze; die Seite gibt ihn als Text aus, nie als HTML).
+Mailadressen darin erscheinen maskiert wie unten unter „Maskierte Mailadressen“.
 Der Broker schreibt die statische Seite nach jeder Änderung neu; Installation,
 Reparatur und Updates übernehmen den gespeicherten Text. Ist das Feld leer, zeigt
 die Seite diesen Standardtext:
@@ -2107,7 +2127,8 @@ Wahl und Prüfung laufen über den Broker und den Jobausführer.
 
 **Kontakt und Datenschutz.** Die Hilfe beider Spiele, die Übersicht, die Seite zum
 Anlegen eines Kontos und jeder Zettel nennen `1x1@HAUPTDOMAIN` und
-`erdkundig@HAUPTDOMAIN` für Einladungscodes und Fragen (Aliase nach Abschnitt 15.1).
+`erdkundig@HAUPTDOMAIN` für Einladungscodes und Fragen (Aliase nach Abschnitt 15.1);
+auf den Seiten maskiert wie in Abschnitt 10.1 unter „Maskierte Mailadressen“.
 Die Seite `/datenschutz/` erklärt in einfacher Sprache, was mit und ohne Konto
 gespeichert wird, wer was sieht, wie gelöscht wird und welche Rechte bestehen;
 verantwortlich ist der Betreiber mit den Angaben seines Impressums (Abschnitt 10.1),
@@ -2364,7 +2385,11 @@ Verbindung ein Gerät nutzt, bestimmt der Server.
 
 **Hinterlegen.** Der Betreiber fügt die WireGuard-Konfiguration auf der Seite
 „VPN-Anbieter“ der VPN-Verwaltung als Text ein; jede Verbindung erhält eine feste
-Nummer 1 bis 10 und eine eigene Karte mit „Ersetzen“ und „Entfernen“. Zulässig sind
+Nummer 1 bis 10 und eine eigene Karte mit „Ersetzen“ und „Entfernen“. Beim Hinzufügen
+und Ersetzen kann der Betreiber der Verbindung einen Namen geben (optional, höchstens
+40 Zeichen aus Buchstaben, Ziffern, Leerzeichen und `-_.()'’`, etwa „Mullvad
+Frankfurt“); umbenennen geht jederzeit ohne frische Bestätigung. Karten, Geräteliste
+und Geräteseite zeigen „Verbindung N · Name“. Zulässig sind
 je Verbindung genau ein Abschnitt `[Interface]` mit `PrivateKey`, `Address` (genau
 eine IPv4-Adresse, höchstens eine IPv6-Adresse) und `DNS` (genau ein Server je
 Adressfamilie, nur IP-Adressen) sowie genau ein Abschnitt `[Peer]` mit `PublicKey`,
@@ -2406,6 +2431,10 @@ Verbindung 1 übernommen.
   Minuten, oder es hat in den letzten fünf Minuten weniger als 32 KiB übertragen
   (Zähler des Gerätetunnels). Ein Wechsel trennt bestehende Verbindungen des Geräts;
   im Ruhezustand bemerkt das niemand. Mit nur einer gesunden Verbindung bleibt es.
+- Langsame Verbindungen (Abschnitt „Geschwindigkeit“ unten) meiden neue Zuweisungen
+  und Wechsel, solange eine andere gesunde Verbindung besteht. Ein Gerät auf einer
+  langsamen Verbindung wechselt zu einer anderen zufälligen gesunden, aber wie beim
+  Zwei-Stunden-Wechsel nur, während es ruht.
 - Nach einem Neustart des WireGuard-Adapters gelten die im Kernel vorgefundenen
   Zuweisungen weiter.
 
@@ -2466,6 +2495,25 @@ weist eine feste Anfrage über deren DNS-Server (`anbieter.pruefen` mit der Numm
 höchstens 20 Sekunden) den Weg nach; scheitert sie, bleiben die Geräte dieser
 Verbindung gesperrt.
 
+**Geschwindigkeit.** Stehen mindestens fünf gesunde Verbindungen zur Verfügung, misst
+der WireGuard-Adapter nach einer zufälligen Pause von 20 bis 90 Minuten nacheinander
+über jede von ihnen die Datenrate: Er lädt von `speed.cloudflare.com` (Pfad `__down`)
+eine Testdatei, höchstens 25 MB oder 10 Sekunden je Verbindung, samt Aufbau höchstens
+25 Sekunden. Die Verbindung geht von der Hilfsadresse der Verbindung aus und damit
+nur durch deren Tunnel; der Name wird über den DNS-Server des Anbieters aufgelöst.
+Cloudflare sieht so nur die Ausgangsadresse des Anbieters, nie die des Servers oder
+eines Geräts. Bis zur nächsten Runde gilt das langsamste Fünftel (abgerundet; eine
+gescheiterte Messung zählt als 0 Mbit/s, Gleichstand nach Nummer) als langsam und
+wird gemieden (siehe Zuweisung). Liegen alle Messungen der Runde über 50 Mbit/s,
+bleiben alle Verbindungen in Gebrauch; mit weniger als fünf gesunden Verbindungen
+wird nicht gemessen und keine gemieden. Gespeichert werden je Messung nur Zeitpunkt,
+Nummer der Verbindung, Datenrate und ob sie gelang, sieben Tage lang in der
+VPN-Datenbank (Einstellung `anbieter.speedtest`, ohne Schemawechsel); Ersetzen oder
+Entfernen einer Verbindung löscht ihre Messungen. Die Seite „VPN-Anbieter“ erklärt
+das Verfahren und zeigt je Verbindung die mittlere Geschwindigkeit der letzten sieben
+Tage (Mittel der gelungenen Messungen, mit deren Zahl und der Zahl gescheiterter),
+die letzte Messung und ob die Verbindung gerade gemieden wird.
+
 **IPv6.** IPv6-Pakete eines Anbieter-Geräts gehen über den Anbieter, wenn die
 Konfiguration seiner Verbindung eine IPv6-Adresse und `::/0` enthält und der Server
 selbst einen IPv6-Ausgang hat (sonst sperrt die Firewall IPv6 im Tunnel ohnehin).
@@ -2495,7 +2543,8 @@ Verkehr dieser Geräte wie bei jeder VPN-Nutzung; FamilienWölkchen verspricht n
 Ausgangsadresse; der Wechsel nach zwei Stunden verteilt die Geräte, macht sie aber
 nicht unverknüpfbar. Fallen alle Verbindungen aus, sind diese Geräte vom Internet
 getrennt, nicht aber von den Diensten des Servers. Der Server selbst (Updates, Mail,
-Zertifikate, Tor, DoH der normalen Geräte) nutzt die Anbieter nie.
+Zertifikate, Tor, DoH der normalen Geräte) nutzt die Anbieter nie; einzige Ausnahme
+sind die Geschwindigkeitsmessungen oben.
 
 **Anleitungen.** Die Anleitungen der VPN-Verwaltung erklären Schritt für Schritt, wie
 man eine WireGuard-Konfiguration bei Mullvad VPN (Konfigurationsgenerator im Konto)
@@ -4305,6 +4354,9 @@ beauftragt:
 | T59 | Lernspiele: Erstinstallation mit DNS für lernen. besteht Vorprüfung und Zertifikat; Update v1.7 → v1.8 ohne DNS-Eintrag läuft durch, `LERNEN_DNS` offen, lernen. nicht ausgeliefert, alte Adressen unter `/werkzeuge/` 404; nach dem Eintrag und „Jetzt prüfen“ aktiv mit gültigem Zertifikat, 301 der alten Adressen, Link in „Sonstiges“, Abkürzungsziel `lernen:einmaleins` funktioniert; Abwahl nur mit Häkchen und frischer Bestätigung, löscht Konten und Datenbank, Wiederwahl ohne Konten; keine Integritäts- oder Ausfallmeldung durch An- und Abwahl |
 | T60 | Lernspiele-Konten: Konto nur mit gültigem, unverbrauchtem, nicht widerrufenem Code; jeder Code genau einmal; Namen mit gleicher Grundform (`Ole8`/`0LE8`) und gesperrte Wörter abgelehnt; Passwort unter 6 Zeichen abgelehnt; Bestenliste nur angemeldet und erst nach zehn Antworten an einem Tag; Selbstlöschung entfernt sofort aus der Bestenliste, Anmeldung binnen 24 Stunden stellt wieder her; Admin löscht sofort und setzt Passwort (beendet Sitzungen); Statistik zeigt Werte unter 5 nicht; Abreißliste nur einmal, mit Adresse, Code, Ablauf und Kontakt |
 | T61 | Lernspiele-Schutz: CSP der Spiele ohne `unsafe-inline` mit Trusted Types und ohne Konsolenfehler; fremder Host, fremder `Origin`, falscher Content-Type, Körper über 4 KiB, unbekannte oder doppelte JSON-Felder, unbekannte Aufgaben abgewiesen; Grenzen je Konto und Quelladresse greifen; Dienst ohne Netz und unter seinem AppArmor-Profil; Datenbank und Codeschlüssel für Caddy und Verwaltung unlesbar; Sicherung enthält die Datenbank, nicht den Schlüssel; Wiederherstellung auf Server ohne gewählte Lernspiele bricht vor jeder Änderung ab; keine IP-Adressen in der Datenbank (T06) |
+| T62 | Startseite, Impressum, Lernspiele-Übersicht, Datenschutz und beide Spiele enthalten keine Kontaktadresse mit `@` im Quelltext, zeigen sie aber in allen Erscheinungsbildern lesbar mit `@` und in ausgeschriebener Form; CSP der Spiele weiter ohne Konsolenfehler |
+| T63 | Anbieter-Speedtests: mit fünf oder mehr gesunden Verbindungen misst eine Runde jede über ihren eigenen Tunnel (nur die Ausgangsadresse des Anbieters bei Cloudflare), meidet das langsamste Fünftel bei neuen Zuweisungen und wechselt ruhende Geräte; alle über 50 Mbit/s oder weniger als fünf Verbindungen: keine gemieden; Ersetzen löscht die Messungen; Namen anlegen, ändern, ungültige ablehnen; Rückrollen auf v1.8 liest die Datenbank weiter |
+| T64 | Mail-Monatssummen je Domain und Server mit Aufräumen nach 24 Monaten und Entfernen mit der Domain; DNS-Schaubilder aus den Stundensummen; Geräte nach Sperrquote sortiert; alle Schaubilder ohne Skript und Inline-Stil, Farben mit mindestens 3:1 in den schlichten Erscheinungsbildern |
 
 Datenschutztests können nur die untersuchten Pfade und Versionen nachweisen;
 zusätzlich sind Konfiguration und Datenmodell zu prüfen. Ein einfaches Suchen nach

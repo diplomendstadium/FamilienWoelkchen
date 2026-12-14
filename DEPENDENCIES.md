@@ -1,6 +1,6 @@
 # Abhängigkeiten von FamilienWölkchen
 
-Stand: 12. Dezember 2026, Version v1.7.
+Stand: 14. Dezember 2026, Version v1.9.
 Diese Liste erfasst jede direkte und transitive Abhängigkeit mit genauer Version,
 Zweck, Herkunft und SPDX-Lizenz (SPEC.md Abschnitt 5.4). Die maschinenlesbare
 Fassung ist die `sbom.json` jeder Freigabe; `release/go-licenses.json` ordnet jedem
@@ -177,6 +177,7 @@ Die Instanz lädt diese Daten selbst; FamilienWölkchen liefert sie nicht aus.
 | Filterliste L6 | Block List Project porn | Unlicense |
 | Filterliste L7 | Block List Project torrent | Unlicense |
 | Mail-Sperrliste | Spamhaus ZEN | DNSBL Fair Use Policy: kostenlos für nicht-kommerzielle Nutzung, Abfrage über eigenen rekursiven Resolver |
+| Testdatei der Geschwindigkeitsmessung (VPN-Anbieter, ab fünf Verbindungen) | Cloudflare `speed.cloudflare.com/__down` | Öffentlicher Speedtest-Dienst; je Messung höchstens 25 MB, nur durch den Tunnel des Anbieters, Inhalt wird verworfen (SPEC.md 12.5) |
 
 ## Laufzeitwerkzeuge auf dem Server
 

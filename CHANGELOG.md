@@ -4,6 +4,55 @@ Alle Versionen von FamilienWölkchen. Format: neueste Version oben. Jede Version
 einen Abschnitt **Hinweise für Betreiber**. Ausführlich mit allen Prüfnachweisen stehen
 die Versionen in [release-notes/](release-notes/).
 
+## v1.9 – 14. Dezember 2026
+
+**Neu:**
+
+- **Maskierte Kontaktadressen:** Startseite, Impressum und Lernspiele zeigen
+  Mailadressen ohne `@` im Quelltext (die Stilvorlage setzt sie zusammen) und daneben
+  ausgeschrieben „(name [at] domain [punkt] de)“.
+- **Geschwindigkeit der VPN-Anbieter:** Ab fünf gesunden Verbindungen misst der Server
+  alle 20 bis 90 Minuten (zufällig) über jede eine Testdatei von Cloudflare (höchstens
+  25 MB oder 10 Sekunden). Bis zur nächsten Runde meiden neue Zuweisungen das
+  langsamste Fünftel, Geräte darauf wechseln im Ruhezustand; schaffen alle über
+  50 Mbit/s, bleiben alle in Gebrauch. Die Seite „VPN-Anbieter“ zeigt das Mittel der
+  letzten sieben Tage je Verbindung.
+- **Namen für Anbieter-Verbindungen**, beim Anlegen oder später.
+- **Mailstatistik:** Schaubilder der angenommenen und versendeten Mails der letzten
+  21 Monate, je mit einer Linie für den ganzen Server und je Domain.
+- **DNS-Filter:** Schaubilder für alle Geräte (Anfragen je Stunde über 48 Stunden, je
+  Tag über 14 Tage, Sperr- und Cachequote je Tag).
+- **Zählerstände:** Häkchen „neuer Zähler“ für Umzug oder Zählertausch; der Sprung
+  zählt nicht als Verbrauch, die Schaubilder zeigen den Wechsel gestrichelt. Alte
+  Dateien bleiben gültig.
+
+**Geändert:**
+
+- **Kfz-Kosten:** Die Kilometerkurve beginnt erst nach den ersten drei Monaten; die
+  Kategorie „Tanken“ heißt „Tanken/Laden“ (gespeichert wie bisher).
+- **Etherpad:** „Meistaufgerufene Pads“ zählt rollierend die letzten vier Wochen statt
+  des Vormonats und zeigt so ab dem ersten Tag Werte (Plugin 0.3.0).
+- **DNS-Filter:** Geräte stehen absteigend nach Sperrquote der letzten 14 Tage.
+- **Mail:** Solange Port 25 in beide Richtungen nachgewiesen ist, entfällt der
+  Port-25-Kasten; die Prüfknöpfe liegen eingeklappt darunter.
+- **Selbsttest:** Port 25 über IPv6 erzeugt nur noch einen Hinweis, wenn eine
+  Verbindung scheitert; Prüfziele ohne IPv6-Adresse werden nicht mehr aufgezählt.
+- **SPEC:** Änderungen an Werkzeugen und Lernspielen dürfen alte Spiel- und
+  Datenstände nicht unbrauchbar machen, außer der Herausgeber verlangt es ausdrücklich.
+- **Abhängigkeiten:** Go 1.27.5, alle Go-Module, Etherpad 3.3.26, Node.js 26.15.0,
+  Caddy 2.11.9, Nextcloud 35.0.4 und Notes 6.1.2 waren aktuell; das Etherpad-Bündel
+  ist wegen des Plugins neu gebaut und gepinnt.
+
+### Hinweise für Betreiber
+
+- Die Topliste der Pads beginnt mit dem Update neu zu zählen; die bisherigen
+  Monatszähler werden nicht übernommen.
+- Die Mailschaubilder füllen sich ab dem Update; frühere Monate bleiben leer.
+- Speedtests laufen nur mit fünf oder mehr Anbieter-Verbindungen. Cloudflare sieht
+  dabei nur die Ausgangsadresse des Anbieters.
+- Seiten hinter einer Anmeldung und die Abrisszettel der Einladungscodes zeigen
+  Adressen weiter unmaskiert.
+
 ## v1.8 – 12. Dezember 2026
 
 **Neu:**

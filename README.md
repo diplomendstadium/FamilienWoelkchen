@@ -1,6 +1,6 @@
 # FamilienWölkchen ☁️
 
-Stand: 12. Dezember 2026, Version v1.8. Lizenz: eigener Code [MIT](LICENSE); das
+Stand: 14. Dezember 2026, Version v1.9. Lizenz: eigener Code [MIT](LICENSE); das
 ausgelieferte Programm steht als Ganzes unter GPL-3.0, weil es den Listenparser AdGuard
 urlfilter (GPL-3.0) enthält (Einzelheiten in [DEPENDENCIES.md](DEPENDENCIES.md)).
 Was sich von Version zu Version geändert hat, steht in [CHANGELOG.md](CHANGELOG.md).
@@ -39,7 +39,8 @@ FamilienWölkchen bietet:
   Erwachseneninhalten werden dabei für alle Geräte gleich herausgefiltert. Auf Wunsch
   läuft der Verkehr eines Geräts zusätzlich über das Tor-Netz oder über einen
   kommerziellen VPN-Anbieter wie Mullvad oder IVPN, auch über bis zu zehn
-  Verbindungen, zwischen denen die Geräte wechseln. Die Startseite zeigt mit einem
+  Verbindungen, zwischen denen die Geräte wechseln; die langsamsten meidet der Server
+  dabei von selbst. Die Startseite zeigt mit einem
   grünen oder roten Punkt, ob das Gerät gerade über das eigene VPN verbunden ist.
 - **Eigene E-Mail** auf dem eigenen Server: Für jeden Onlineshop oder Dienst eine
   eigene Adresse unter den eigenen Domains, die sich bei Werbung einzeln abschalten
@@ -119,7 +120,7 @@ Werbung, Tauschbörsen oder Spam ist ebenfalls nicht möglich.
 > meist nicht auf x86 umstellen, sondern muss neu angelegt werden. Ob dein Server
 > passt, zeigt `uname -m`: Es muss `x86_64` erscheinen.
 
-Diese Anleitung gilt für v1.8. Du brauchst:
+Diese Anleitung gilt für v1.9. Du brauchst:
 
 - einen frisch installierten Server mit Debian 13 für x86-Prozessoren (amd64, kein
   ARM), der nur für
@@ -152,11 +153,11 @@ mkdir -p /root/familienwoelkchen && cd /root/familienwoelkchen
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.8/familienwoelkchen-install.sh
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.9/familienwoelkchen-install.sh
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.8/familienwoelkchen-install.sh.sig
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.9/familienwoelkchen-install.sh.sig
 ```
 
 Der öffentliche Schlüssel des Herausgebers lautet:
@@ -375,13 +376,17 @@ Oben neben dem Namen zeigt ein Punkt, ob das Gerät gerade über das eigene VPN 
 grün mit „Eigenes VPN aktiv“, sonst rot mit „Ohne eigenes VPN“; ein Klick darauf
 erklärt es. Geräte im Tor-Modus sehen Rot, weil ihre Verbindungen über das Tor-Netz
 kommen und der Server sie nicht von fremden unterscheiden kann. Unten stehen drei
-Knöpfe nebeneinander: **Impressum**, die installierte Version (etwa „v1.8“) und
+Knöpfe nebeneinander: **Impressum**, die installierte Version (etwa „v1.9“) und
 **Quelltext/GitHub**. „Sonstiges“ führt zuerst zu den Lernspielen (siehe unten) und
 dann zu kleinen Spielen und Werkzeugen, die ganz im Browser laufen: AudioTeppich (ein
 endloser Klangteppich aus Podcast-Gemurmel), CookieCollector (öffnet per Klick
 zufällige bekannte Seiten, damit ein Browser ohne Cookies nicht auffällt), EinhornBall
 (Partyspiel für bis zu zehn Spieler), Kfz-Kosten (Kosten pro Kilometer und Monat samt
-Wertverlust) und Zählerstände (Strom, Wasser und Gas). Was man dort eingibt, bleibt auf dem eigenen Gerät. Kfz-Kosten und Zählerstände
+Wertverlust; die Kilometerkurve beginnt nach drei Monaten, wenn genug Daten da sind)
+und Zählerstände (Strom, Wasser und Gas; nach einem Umzug oder Zählertausch setzt man
+beim ersten Stand des neuen Zählers das Häkchen „neuer Zähler“, dann zählt der Sprung
+nicht als Verbrauch, und die Schaubilder zeigen den Wechsel als gestrichelte Linie).
+Was man dort eingibt, bleibt auf dem eigenen Gerät. Kfz-Kosten und Zählerstände
 fragen zuerst nach deiner JSON-Datei oder beginnen eine neue; gespeichert wird nur in
 diese Datei, nicht im Browser. Jedes Werkzeug lässt sich
 im Browser als App installieren („Zum Startbildschirm hinzufügen“) und erscheint dann
@@ -418,8 +423,8 @@ eigenen Netz.
 ### Lernspiele (1x1-Trainer und Erdkundig)
 
 Die beiden Lernspiele laufen unter `https://lernen.DEINE-DOMAIN/`. Dafür brauchst du
-den DNS-Eintrag `lernen` (siehe „DNS-Einträge zum Abschreiben“). Fehlt er nach dem
-Update auf v1.8 noch, läuft alles andere normal weiter; der Adminbereich zeigt dann
+den DNS-Eintrag `lernen` (siehe „DNS-Einträge zum Abschreiben“). Fehlt er nach einem
+Update von einer Version vor 1.8 noch, läuft alles andere normal weiter; der Adminbereich zeigt dann
 unter **Lernspiele** die nötigen Einträge, und sobald sie stimmen, schalten sich die
 Spiele ein (der Server prüft täglich, oder du klickst „Jetzt prüfen“). Die früheren
 Adressen unter `/werkzeuge/` leiten dann dorthin weiter. Spielstände von früher
@@ -447,7 +452,9 @@ Adressen unter `/werkzeuge/` leiten dann dorthin weiter. Spielstände von frühe
   Aufgaben je Konto und Tag für 7 Tage, 4 Wochen und 12 Monate); Werte unter 5
   bleiben verborgen.
 - **Kontakt:** Die Spiele nennen `1x1@DEINE-DOMAIN` und `erdkundig@DEINE-DOMAIN`, um
-  nach Einladungscodes zu fragen. Beide Adressen landen in deinem Sammelpostfach; in
+  nach Einladungscodes zu fragen. Auf den Seiten stehen sie so, dass Menschen sie
+  lesen, Adresssammler sie aber nicht finden (dasselbe gilt für Mailadressen in
+  deinem Impressum). Beide Adressen landen in deinem Sammelpostfach; in
   der Mailverwaltung sind sie deutlich markiert, und du kannst sie dort sperren.
 - **Datenschutz:** Die Seite `lernen.DEINE-DOMAIN/datenschutz/` erklärt Eltern und
   Kindern in einfacher Sprache, was gespeichert wird. Als Verantwortlicher gilt, wer
@@ -743,6 +750,13 @@ DNS-Resolver des Servers und legt den Listen nur die Server-Adresse offen. Spamh
 und Listen für Domains prüft diese Version nicht; „unbekannt“ heißt, dass eine
 Liste nicht geantwortet hat, und ist keine Entwarnung.
 
+**Mailstatistik.** Die Mailverwaltung zeigt zwei Schaubilder über die letzten
+21 Monate: angenommene und versendete Mails je Monat, als breite Linie für den ganzen
+Server und als farbige Linie je Domain (die Zahlen gibt es auch als Tabelle). Gezählt
+wird ab Version 1.9. Solange Port 25 in beide Richtungen nachgewiesen ist, blendet die
+Mailverwaltung den Port-25-Kasten aus; die Prüfknöpfe findest du unter „Port 25
+erneut prüfen“.
+
 **Benachrichtigungen.** Wichtige Ereignisse schickt der Server höchstens einmal am Tag
 per Mail an das Sammelpostfach und zeigt sie im Adminbereich. Hinweise ohne
 Sicherheitsbezug lassen sich abschalten.
@@ -812,7 +826,9 @@ unter „Anleitungen“, dazu freie Alternativen: WG Tunnel für Android ohne
 Google-Dienste (über F-Droid), WG Tunnel Desktop und NetworkManager für Linux. Ein widerrufenes oder abgelaufenes Gerät verliert sofort jede
 Verbindung. Die Sperrlisten des DNS-Filters wählst du im Adminbereich auf der
 Übersicht ab oder wieder an; welche Listen gelten, Ausnahmen für einzelne Adressen
-und die Statistik findest du in der VPN-Verwaltung unter „DNS-Filter“.
+und die Statistik findest du in der VPN-Verwaltung unter „DNS-Filter“: Kennzahlen je
+Gerät (sortiert nach dem Anteil gesperrter Anfragen) und Schaubilder für alle Geräte
+über 48 Stunden und 14 Tage.
 
 **Tor-Modus.** Auf der Seite eines Geräts in der VPN-Verwaltung stellst du es auf den
 Tor-Modus um. Seine Webseiten und anderen TCP-Verbindungen gehen dann über das
@@ -832,7 +848,14 @@ statt der deines Servers. Unter „VPN-Anbieter“ fügst du die WireGuard-Konfi
 des Anbieters ein; bis zu zehn solcher Verbindungen sind möglich, etwa zu Servern in
 verschiedenen Ländern. Jedes Anbieter-Gerät nutzt zufällig eine davon und erhält
 alle zwei Stunden eine andere, aber nur, wenn es gerade nichts überträgt; fällt eine
-Verbindung aus, wechseln ihre Geräte sofort auf eine funktionierende. Wie du eine
+Verbindung aus, wechseln ihre Geräte sofort auf eine funktionierende. Jeder
+Verbindung kannst du einen Namen geben, etwa „Mullvad Frankfurt“. Hast du fünf oder
+mehr Verbindungen, misst der Server alle 20 bis 90 Minuten (zufällig) ihre
+Geschwindigkeit, indem er über jede eine Testdatei von Cloudflare lädt (höchstens
+25 MB oder 10 Sekunden; Cloudflare sieht nur die Adresse des Anbieters). Bis zur
+nächsten Messung meidet er das langsamste Fünftel, außer alle schaffen über
+50 Mbit/s. Die Seite „VPN-Anbieter“ zeigt je Verbindung die mittlere Geschwindigkeit
+der letzten sieben Tage. Wie du eine
 Konfiguration bekommst, steht unter „Anleitungen“. Danach stellst du einzelne Geräte auf
 ihrer Seite auf „über VPN-Anbieter“ um; neue Geräte gehen weiter direkt ins
 Internet. Steht keine Verbindung mehr, erreicht ein Anbieter-Gerät nichts, statt
