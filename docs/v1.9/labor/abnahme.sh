@@ -30,8 +30,9 @@ anbieter() { "$V" ssh "$anb" "$@"; }
 br() { innen "sudo familienwoelkchen broker-anfrage --roh '{\"v\":1,\"op\":\"$1\",\"args\":${2:-{\}}}'"; }
 vs() { innen "sudo python3 /home/labor/sock.py vpn $1 '${2:-{\}}'"; }
 ds() { innen "sudo python3 /home/labor/sock.py dns $1 '${2:-{\}}'"; }
-# ms OP [ARGS] [NUTZER]: Mailsocket (Mailoberfläche als root, Zustellsummen als fw-protokoll).
-ms() { innen "sudo -u ${3:-root} python3 - mail $1 '${2:-{\}}' < /home/labor/sock.py"; }
+# ms OP [ARGS] [NUTZER]: Mailsocket (Mailoberfläche als root; Zustellsummen als
+# fw-protokoll mit der Zusatzgruppe fw-maild wie in dessen Unit).
+ms() { if [ "${3:-root}" = root ]; then innen "sudo python3 - mail $1 '${2:-{\}}' < /home/labor/sock.py"; else innen "sudo setpriv --reuid=$3 --regid=$3 --groups=fw-maild python3 - mail $1 '${2:-{\}}' < /home/labor/sock.py"; fi; }
 feld() { python3 -c "import json,sys; d=json.load(sys.stdin)['daten']; print($1)"; }
 version() { innen 'sudo familienwoelkchen status' | sed -n 's/^Installierte Freigabe: \(v[0-9.]*\).*/\1/p'; }
 bis() { ende=$(($(date +%s) + $1)); while :; do eval "$2" >/dev/null 2>&1 && return 0; [ "$(date +%s)" -lt $ende ] || return 1; sleep 5; done; }
@@ -217,7 +218,7 @@ installieren "$rel18"
 pruef $([ "$(innen cat /home/labor/install-1.log.rc)" = 0 ] && [ "$(version)" = v1.8 ]; echo $?) "Installation v1.8: Exitcode 0"
 pad oeffnen alt-pad offen > /dev/null 2>&1; pad oeffnen alt-pad offen > /dev/null 2>&1
 echo "  Topliste v1.8 (Vormonat, also leer): $(toplist)"
-ms zustellungen '{"ein":{"1x1@familie.test":4}}' fw-protokoll > /dev/null
+r=$(ms zustellungen '{"ein":{"1x1@familie.test":4},"aus":null}' fw-protokoll); echo "  Zustellsummen an v1.8: $r"
 anbieter_vm
 konfig "$tmp/kunde1.conf" | grep -q '"ok":true' || echo "  Verbindung 1 nicht gespeichert"
 bis 120 'anb_frei 1'
@@ -235,7 +236,7 @@ t=$(toplist); echo "  nach einem Aufruf: $t"
 pruef $(echo "$t" | grep -q ' alt-pad=1$'; echo $?) "neue Aufrufe zählen sofort"
 v=$(verlauf); echo "  Monate, letzter, Server ein/aus, familie.test ein/aus: $v"
 pruef $(echo "$v" | grep -q '^21 .* 0 0 0 0$'; echo $?) "Mail-Verlauf nach dem Update vorhanden, beginnt bei null"
-ms zustellungen '{"ein":{"1x1@familie.test":2}}' fw-protokoll > /dev/null
+ms zustellungen '{"ein":{"1x1@familie.test":2},"aus":null}' fw-protokoll > /dev/null
 pruef $(verlauf | grep -q ' 2 0 2 0$'; echo $?) "Zustellsummen nach dem Update gebucht"
 vs status | python3 -c "import json,sys; d=json.load(sys.stdin)['daten']; print(d['speedtest'], [(a['nr'], a.get('name'), a.get('frei')) for a in d['anbieter']])" > "$tmp/vb"; echo "  VPN: $(cat "$tmp/vb")"
 pruef $(grep -q "'aktiv': False" "$tmp/vb" && grep -q "(1, None, True)" "$tmp/vb"; echo $?) "Anbieter-Verbindung aus v1.8 läuft weiter, ohne Namen, keine Speedtests mit einer Verbindung"

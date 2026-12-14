@@ -43,6 +43,12 @@ die Versionen in [release-notes/](release-notes/).
   Caddy 2.11.9, Nextcloud 35.0.4 und Notes 6.1.2 waren aktuell; das Etherpad-Bündel
   ist wegen des Plugins neu gebaut und gepinnt.
 
+**Geprüft:** `tools/test`, Browserprüfung der Schaubilder in allen drei
+Erscheinungsbildern sowie Kfz-Kosten und Zählerstände, Laborabnahme in zwei frischen VMs
+(`docs/v1.9/labor`, 33 Prüfungen): maskierte Adressen, Pad-Topliste, Mail- und
+DNS-Summen, Speedtests über fünf Anbieter-Verbindungen (eine gedrosselt und gemieden),
+Update v1.8 → v1.9. Eine Abweichung war ein Fehler des Prüfskripts.
+
 ### Hinweise für Betreiber
 
 - Die Topliste der Pads beginnt mit dem Update neu zu zählen; die bisherigen

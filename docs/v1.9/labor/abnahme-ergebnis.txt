@@ -1,0 +1,120 @@
+# v1.9-Abnahme, 14. Dezember 2026, Testbuilds (docs/v1.9/labor/abnahme.sh)
+# Teil A und Teil B je eigener Lauf in einer frischen VM
+
+== A: Erstinstallation v1.9
+VM v19-ziel läuft (SSH-Port 2269, Labor-IP 198.51.100.10)
+Installation 1 in v19-ziel beendet mit Exitcode 0
+OK      Installation v1.9: Exitcode 0
+== A: Maskierte Kontaktadressen (10.1, 10.5, T62)
+  imp: · ausgeschrieben: info [at] familie [punkt] test 
+  ler: · ausgeschrieben: 1x1 [at] familie [punkt] test erdkundig [at] familie [punkt] test 
+OK      Impressum: Mailadresse ohne @ im Quelltext, zusammengesetzt und ausgeschrieben
+OK      Lernspiele (Übersicht, Datenschutz, beide Spiele): keine Adresse mit @, beide ausgeschrieben, keine Platzhalter
+OK      Stilvorlagen setzen das @ ein
+== A: Pads der letzten vier Wochen ab dem ersten Tag (11.3)
+  Topliste: 2026-11-17 2026-12-14 v19-oft=3 v19-selten=1
+OK      Topliste zählt heutige Aufrufe, Fenster 2026-11-17 bis 2026-12-14
+OK      Etherpad-Plugin 0.3.0 installiert
+== A: Mail-Monatssummen (15.4)
+Traceback (most recent call last):
+  File "<stdin>", line 12, in <module>
+PermissionError: [Errno 13] Permission denied
+  
+  Monate, letzter, Server ein/aus, familie.test ein/aus: 21 2026-12 0 0 0 0
+FEHLER  Zustellsummen landen im laufenden Monat bei Server und Domain, fremde Adressen nicht
+== A: DNS-Stundensummen für die Schaubilder (13.3)
+  336 1796050800 [[0, 0, 0], [6, 0, 0]] {'eingang': 6, 'gesperrt': 0, 'cache': 0, 'weitergeleitet': 6, 'fehler': 0}
+OK      Stundensummen aller Geräte (336 Stunden) stimmen mit den 14-Tage-Summen überein
+== A: Speedtests über fünf Anbieter-Verbindungen (12.5, T63)
+VM v19-anb läuft (SSH-Port 2261, Labor-IP 198.51.100.20)
+Anbieter bereit (5 Server, wg5 gedrosselt)
+OK      ungültiger Name abgelehnt
+OK      fünf Verbindungen nachgewiesen
+  Namen: 1=Labor Eins 2=Labor 2 3=Labor 3 4=Labor 4 5=Gedrosselt
+OK      Namen beim Hinterlegen und Umbenennen gespeichert
+  erste Runde nach 51 s
+  Speedtest: {'aktiv': True, 'naechste': 1797257226, 'runde': 1797257196, 'gemiedene': 1}
+  Verbindung 1 (Labor Eins): letzte 87.8 Mbit/s ok=True, Mittel 87.8 aus 1, gemieden=False
+  Verbindung 2 (Labor 2): letzte 91.7 Mbit/s ok=True, Mittel 91.7 aus 1, gemieden=False
+  Verbindung 3 (Labor 3): letzte 63.4 Mbit/s ok=True, Mittel 63.4 aus 1, gemieden=False
+  Verbindung 4 (Labor 4): letzte 92.2 Mbit/s ok=True, Mittel 92.2 aus 1, gemieden=False
+  Verbindung 5 (Gedrosselt): letzte 7.7 Mbit/s ok=True, Mittel 7.7 aus 1, gemieden=True
+  Server 1: 27 MB zum Kunden
+  Server 2: 27 MB zum Kunden
+  Server 3: 27 MB zum Kunden
+  Server 4: 27 MB zum Kunden
+  Server 5: 10 MB zum Kunden
+OK      eine Runde misst alle fünf Verbindungen
+OK      jede Messung lief durch den Tunnel ihrer Verbindung (mindestens 1 MB je Server beim Anbieter)
+OK      die gedrosselte Verbindung 5 ist als langsamstes Fünftel gemieden
+  Verbindungen der Anbieter-Geräte: 2 1 3 1
+OK      neue Anbieter-Geräte meiden die langsame Verbindung
+  nach dem Entfernen: {'aktiv': False, 'naechste': 1797258843, 'runde': 1797257196, 'gemiedene': 0} [1, 2, 3, 4]
+OK      mit vier Verbindungen keine Speedtests und keine gemiedene
+  DIENST_AUSGEFALLEN seit der Installation: keine
+OK      keine Ausfallmeldung
+OK      Teil A: 9 Dienstprofile erzwingend geladen (gefunden: 9)
+  [Hinweis] Freigabe – Vertrauensanker
+  [Hinweis] Domain und DNS – Reverse-DNS 198.51.100.10
+  [Hinweis] VPN – Tor-Modus
+  [Hinweis] Updates – Updates und Versionen
+  [Hinweis] Sicherung – Backupstatus
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+  [Hinweis] Mail – Port 25 ausgehend und eingehend
+OK      Teil A: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      Teil A: Integritätsprüfung ohne Befund
+OK      Teil A: AppArmor hat nichts verweigert
+
+Abnahme v1.9: 21 Prüfungen, 1 Fehler
+
+Nachgeprüft (Fehler des Prüfskripts, korrigiert):
+  Die Zustellsummen wurden mit sudo -u fw-protokoll ohne die Zusatzgruppe fw-maild
+  aus der Unit gesendet; der Mailsocket verweigerte das (PermissionError). In
+  derselben VM mit setpriv --groups=fw-maild nachgeholt: ein 1x1@familie.test 3,
+  fremd@extern.test 5, aus 1x1@familie.test 2 -> {"gebucht":2}; Verlauf 21 Monate bis
+  2026-12, Server und familie.test je ein 6 / aus 4 (zweite Buchung nach einer
+  ersten von Hand mit denselben Werten), fremde Adresse nicht gezählt.
+  Selbsttest derselben VM: kein Hinweis zu Port 25 über IPv6 (Installation ohne IPv6).
+
+== B: Installation v1.8 mit Padaufrufen, Anbieter-Verbindung und Mailzählern
+VM v19-ziel läuft (SSH-Port 2269, Labor-IP 198.51.100.10)
+Installation 1 in v19-ziel beendet mit Exitcode 0
+OK      Installation v1.8: Exitcode 0
+  Topliste v1.8 (Vormonat, also leer): None None 
+  Zustellsummen an v1.8: {"ok":true,"code":"OK","meldung":"erledigt","daten":{"gebucht":1}}
+VM v19-anb läuft (SSH-Port 2261, Labor-IP 198.51.100.20)
+Anbieter bereit (5 Server, wg5 gedrosselt)
+== B: Update v1.8 → v1.9
+Running as unit: fw-freigaben.service; invocation ID: e8e3d93abab543ecaef743e844c31222
+  Erfolgreich abgeschlossen nach 1:07: erfolgreich
+  FamilienWölkchen: installiert v1.9 
+  Debian-Updates: keine (0 Pakete) 
+  Nextcloud: keine 35.0.4
+  Dauer des Updates: 68 s
+OK      Update v1.8 → v1.9 läuft durch
+  Topliste nach dem Update: 2026-11-17 2026-12-14 
+OK      Pad-Topliste mit Zeitraum; alte Monatszähler nicht übernommen (beginnt neu)
+  nach einem Aufruf: 2026-11-17 2026-12-14 alt-pad=1
+OK      neue Aufrufe zählen sofort
+  Monate, letzter, Server ein/aus, familie.test ein/aus: 21 2026-12 0 0 0 0
+OK      Mail-Verlauf nach dem Update vorhanden, beginnt bei null
+OK      Zustellsummen nach dem Update gebucht
+  VPN: {'aktiv': False, 'naechste': 1797261517, 'runde': 0, 'gemiedene': 0} [(1, None, True)]
+OK      Anbieter-Verbindung aus v1.8 läuft weiter, ohne Namen, keine Speedtests mit einer Verbindung
+  DIENST_AUSGEFALLEN seit Beginn des Updates: keine
+OK      keine Ausfallmeldung seit dem Update
+OK      nach dem Update: 9 Dienstprofile erzwingend geladen (gefunden: 9)
+OK      nach dem Update: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      nach dem Update: Integritätsprüfung ohne Befund
+OK      nach dem Update: AppArmor hat nichts verweigert
+
+Abnahme v1.9: 12 Prüfungen, 0 Fehler
+
+Frühere Läufe:
+  1. Teil A startete nicht (Skript ohne Ausführungsrecht).
+  2. Teil B, erster Lauf: 12 Prüfungen, 1 Fehler. Die Zustellsummen fehlten das Feld
+     "aus" (strictjson verlangt beide; die Protokollauswertung sendet immer beide,
+     leer als null) und vor dem Update die Zusatzgruppe. Skriptfehler, korrigiert;
+     zweiter Lauf oben ohne Fehler.
