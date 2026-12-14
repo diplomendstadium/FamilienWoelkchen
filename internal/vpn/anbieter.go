@@ -14,6 +14,8 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Feste Namen des Anbieter-Pfads. Verbindung n (1 bis MaxAnbieter) hat die
@@ -113,7 +115,9 @@ func anbPSKPfad(nr int) string { return fmt.Sprintf("%s/anbieter%d.psk", RunDir,
 // den Adapter nie; AnbieterAnsicht liefert die Angaben ohne Geheimnisse.
 type Anbieter struct {
 	// Nr ist die feste Nummer der Verbindung (1 bis MaxAnbieter).
-	Nr       int        `json:"nr"`
+	Nr int `json:"nr"`
+	// Name ist ein freiwilliger Anzeigename des Betreibers (PruefeAnbieterName).
+	Name     string     `json:"name,omitempty"`
 	Adresse4 netip.Addr `json:"adresse4"`
 	Adresse6 netip.Addr `json:"adresse6,omitzero"`
 	DNS4     netip.Addr `json:"dns4,omitzero"`
@@ -131,12 +135,15 @@ type Anbieter struct {
 
 // AnbieterAnsicht sind die anzeigbaren Angaben einer Verbindung.
 type AnbieterAnsicht struct {
-	Nr          int      `json:"nr"`
-	Adressen    []string `json:"adressen"`
-	DNS         []string `json:"dns"`
-	Endpunkt    string   `json:"endpunkt"`
-	IPv6        bool     `json:"ipv6"`
-	Gespeichert int64    `json:"gespeichert"`
+	Nr   int    `json:"nr"`
+	Name string `json:"name,omitempty"`
+	// Speed sind die Speedtests der letzten sieben Tage.
+	Speed       SpeedAnsicht `json:"speed"`
+	Adressen    []string     `json:"adressen"`
+	DNS         []string     `json:"dns"`
+	Endpunkt    string       `json:"endpunkt"`
+	IPv6        bool         `json:"ipv6"`
+	Gespeichert int64        `json:"gespeichert"`
 	// Handshake ist der letzte Handshake (0: noch keiner).
 	Handshake int64 `json:"handshake"`
 	// Frei meldet den nachgewiesenen Pfad; Gestoert eine Verbindung ohne
@@ -533,4 +540,22 @@ func freieAnbieterNr(l []*Anbieter) int {
 		}
 	}
 	return 0
+}
+
+// PruefeAnbieterName prüft den freiwilligen Namen einer Anbieter-Verbindung
+// (etwa „Mullvad Frankfurt“): leer oder wie ein Gerätename (SPEC.md 12.5).
+func PruefeAnbieterName(n string) (string, error) {
+	n = strings.TrimSpace(n)
+	if n == "" {
+		return "", nil
+	}
+	if !utf8.ValidString(n) || utf8.RuneCountInString(n) > MaxName {
+		return "", fmt.Errorf("Der Name der Verbindung darf höchstens %d Zeichen haben.", MaxName)
+	}
+	for _, r := range n {
+		if !(unicode.IsLetter(r) || unicode.IsDigit(r) || strings.ContainsRune(" -_.()'’", r)) {
+			return "", errors.New("Der Name der Verbindung darf nur Buchstaben, Ziffern, Leerzeichen und - _ . ( ) ' enthalten.")
+		}
+	}
+	return n, nil
 }

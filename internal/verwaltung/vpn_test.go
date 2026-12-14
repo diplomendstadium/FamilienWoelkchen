@@ -498,12 +498,22 @@ func TestVPNAnbieter(t *testing.T) {
 	wantRedirect(t, c.post("/anbieter", "aktion", "speichern", "konfig", konfig2), "/bestaetigen")
 	wantRedirect(t, c.post("/anbieter", "aktion", "entfernen", "nr", "1", "verstanden", "ja"), "/bestaetigen")
 	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/anbieter")
-	wantRedirect(t, c.post("/anbieter", "aktion", "speichern", "konfig", konfig2), "/anbieter")
+	wantRedirect(t, c.post("/anbieter", "aktion", "speichern", "konfig", konfig2, "name", "Mullvad Frankfurt"), "/anbieter")
 	b = c.do("GET", "/anbieter", nil).Body.String()
-	for _, w := range []string{"<h2>Verbindung 2</h2>", "vpn2.example.net:51820", "Weitere Verbindung hinterlegen", "Verbindung 2 ersetzen", "wechseln auf eine der übrigen"} {
+	for _, w := range []string{"<h2>Verbindung 2 · Mullvad Frankfurt</h2>", "vpn2.example.net:51820", "Weitere Verbindung hinterlegen", "Verbindung 2 ersetzen", "wechseln auf eine der übrigen",
+		"Mittlere Geschwindigkeit der letzten 7 Tage</th><td>noch keine Messung", "Ab 5 funktionierenden Verbindungen", "Gerade sind es weniger", `value="Mullvad Frankfurt"`} {
 		if !strings.Contains(b, w) {
 			t.Errorf("Anbieter-Seite ohne %q", w)
 		}
+	}
+	// Umbenennen (SPEC.md 12.5); ungültige Namen lehnt der Adapter ab.
+	wantRedirect(t, c.post("/anbieter", "aktion", "benennen", "nr", "1", "name", "IVPN Berlin"), "/anbieter")
+	if b = c.do("GET", "/anbieter", nil).Body.String(); !strings.Contains(b, "<h2>Verbindung 1 · IVPN Berlin</h2>") || !strings.Contains(b, "Name von Verbindung 1 ist gespeichert") {
+		t.Fatalf("Umbenennen:\n%s", b)
+	}
+	wantRedirect(t, c.post("/anbieter", "aktion", "benennen", "nr", "1", "name", "<x>"), "/anbieter")
+	if b = c.do("GET", "/anbieter", nil).Body.String(); !strings.Contains(b, "nur Buchstaben") || !strings.Contains(b, "IVPN Berlin") {
+		t.Fatalf("ungültiger Name:\n%s", b)
 	}
 	if r := c.post("/anbieter", "aktion", "entfernen", "nr", "11", "verstanden", "ja"); r.Code != http.StatusBadRequest {
 		t.Fatalf("Nummer 11: %d", r.Code)
@@ -517,7 +527,7 @@ func TestVPNAnbieter(t *testing.T) {
 	if len(wg.sets.Anb4) != 1 {
 		t.Fatalf("Gerät nach Entfernen einer von zwei Verbindungen gesperrt: %+v", wg.sets)
 	}
-	if b = c.do("GET", "/geraete/"+id, nil).Body.String(); !strings.Contains(b, "Verbindung 2</a>") {
+	if b = c.do("GET", "/geraete/"+id, nil).Body.String(); !strings.Contains(b, "Verbindung 2 · Mullvad Frankfurt</a>") {
 		t.Fatalf("Geräteseite nach Entfernen:\n%s", b)
 	}
 	wantRedirect(t, c.post("/anbieter", "aktion", "entfernen", "nr", "2", "verstanden", "ja"), "/anbieter")

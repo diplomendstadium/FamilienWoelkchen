@@ -3,10 +3,11 @@
 {{if .LadeFehler}}<p class="meldung warnung">{{.LadeFehler}} Bis dahin sind Geräte im Modus „über VPN-Anbieter“ gesperrt.</p>{{end}}
 <p>Geräte im Modus <strong>über VPN-Anbieter</strong> erreichen das Internet nach dem DNS-Filter ausschließlich über eine WireGuard-Verbindung zu einem kommerziellen VPN-Anbieter. Den Modus wählst du je Gerät; neue Geräte sind weiter im Modus normal.</p>
 <p>Du kannst bis zu {{.Max}} Verbindungen hinterlegen, auch von verschiedenen Anbietern oder zu verschiedenen Servern eines Anbieters. Jedes Gerät erhält zufällig eine davon und alle zwei Stunden eine andere, sobald es gerade nichts überträgt; so wechselt seine Ausgangsadresse, ohne laufende Downloads oder Anrufe zu unterbrechen. Fällt eine Verbindung aus (drei Minuten ohne Handshake), weichen ihre Geräte sofort auf eine funktionierende aus. Geräte in diesem Modus: {{.Geraete}}.</p>
+<p>Ab {{.SpeedAb}} funktionierenden Verbindungen misst der Server nach einer zufälligen Pause von 20 bis 90 Minuten nacheinander die Geschwindigkeit jeder Verbindung. Bis zur nächsten Messung meiden neue Zuweisungen das langsamste Fünftel; Geräte darauf wechseln in ihrer nächsten Ruhepause. Schaffen alle mehr als {{.SpeedSchnell}} Mbit/s, bleiben alle in Gebrauch. {{if .SpeedAktiv}}{{with .SpeedNaechste}}Nächste Messung gegen {{.}}.{{end}}{{else if .Liste}}<span class="leise">Gerade sind es weniger, deshalb wird nicht gemessen und alle Verbindungen bleiben in Gebrauch.</span>{{end}}</p>
 {{if and .Liste (not .Frisch)}}<p class="meldung hinweis">Ersetzen, Entfernen und weitere Verbindungen verlangen eine frische Bestätigung. <a class="knopf zweit" href="/bestaetigen">Mit Passwort und Code bestätigen</a></p>{{end}}
 {{range .Liste}}<div class="karte">
-<h2>Verbindung {{.A.Nr}}</h2>
-<p><span class="zustand {{.Klasse}}">{{.Zustand}}</span></p>
+<h2>Verbindung {{.A.Nr}}{{with .A.Name}} · {{.}}{{end}}</h2>
+<p><span class="zustand {{.Klasse}}">{{.Zustand}}</span>{{if .A.Speed.Gemieden}} <span class="zustand warn">bis zur nächsten Messung gemieden: langsamstes Fünftel</span>{{end}}</p>
 {{if .A.Fehler}}<p class="meldung warnung">{{.A.Fehler}} Geräte dieser Verbindung weichen auf eine andere aus; gibt es keine, bleiben sie gesperrt. Nichts geht direkt ins Internet.</p>{{end}}
 <table><tbody>
 <tr><th scope="row">Endpunkt</th><td><code>{{.A.Endpunkt}}</code></td></tr>
@@ -14,13 +15,23 @@
 <tr><th scope="row">DNS-Server des Anbieters</th><td>{{range $i, $a := .A.DNS}}{{if $i}}, {{end}}<code>{{$a}}</code>{{end}}</td></tr>
 <tr><th scope="row">IPv6 über diese Verbindung</th><td>{{if .A.IPv6}}ja{{else if not $.Daten.ServerIPv6}}nein – der Server hat keinen IPv6-Ausgang; IPv6 bleibt im Tunnel gesperrt{{else}}nein – die Konfiguration enthält keine IPv6-Adresse mit <code>::/0</code>; IPv6 ihrer Geräte wird abgewiesen{{end}}</td></tr>
 <tr><th scope="row">Letzter Handshake</th><td>{{.Handshake}}</td></tr>
+<tr><th scope="row">Mittlere Geschwindigkeit der letzten 7 Tage</th><td>{{.Mittel7}}</td></tr>
+{{with .Letzte}}<tr><th scope="row">Letzte Messung</th><td>{{.}}</td></tr>{{end}}
 <tr><th scope="row">Verkehr seit dem letzten Start</th><td>↑ {{.Gesend}} gesendet, ↓ {{.Empfangen}} empfangen</td></tr>
 <tr><th scope="row">Hinterlegt am</th><td>{{.Gespeichert}}</td></tr>
 <tr><th scope="row">Gerade zugewiesene Geräte</th><td>{{.A.Geraete}}</td></tr>
 </tbody></table>
+<form method="post" action="/anbieter" class="zeile">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="benennen"><input type="hidden" name="nr" value="{{.A.Nr}}">
+<label for="name{{.A.Nr}}">Name von Verbindung {{.A.Nr}}</label>
+<input type="text" id="name{{.A.Nr}}" name="name" value="{{.A.Name}}" maxlength="40" autocomplete="off" placeholder="z. B. Mullvad Frankfurt">
+<button class="zweit" type="submit">Name speichern</button>
+</form>
 {{if $.Daten.Frisch}}<details><summary>Verbindung {{.A.Nr}} ersetzen</summary>
 <form method="post" action="/anbieter">
 <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="speichern"><input type="hidden" name="nr" value="{{.A.Nr}}">
+<label for="ersatzname{{.A.Nr}}">Name (freiwillig)</label>
+<input type="text" id="ersatzname{{.A.Nr}}" name="name" value="{{.A.Name}}" maxlength="40" autocomplete="off">
 <label for="konfig{{.A.Nr}}">Neue WireGuard-Konfiguration für Verbindung {{.A.Nr}}</label>
 <textarea id="konfig{{.A.Nr}}" name="konfig" rows="12" maxlength="8192" required autocomplete="off" spellcheck="false" class="code-eingabe"></textarea>
 <button type="submit">Verbindung {{.A.Nr}} ersetzen</button>
@@ -40,6 +51,8 @@
 {{else}}<h2>{{if .Liste}}Weitere Verbindung hinterlegen{{else}}Verbindung hinterlegen{{end}}</h2>
 <form method="post" action="/anbieter">
 <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="speichern">
+<label for="neuname">Name (freiwillig, damit du die Verbindung zuordnen kannst)</label>
+<input type="text" id="neuname" name="name" maxlength="40" autocomplete="off" placeholder="z. B. Mullvad Frankfurt">
 <label for="konfig">WireGuard-Konfiguration des Anbieters</label>
 <textarea id="konfig" name="konfig" rows="14" maxlength="8192" required autocomplete="off" spellcheck="false" class="code-eingabe" placeholder="[Interface]&#10;PrivateKey = …&#10;Address = …&#10;DNS = …&#10;&#10;[Peer]&#10;PublicKey = …&#10;AllowedIPs = 0.0.0.0/0, ::/0&#10;Endpoint = …"></textarea>
 <p class="leise klein">Übernommen werden genau ein <code>[Interface]</code> mit <code>PrivateKey</code>, <code>Address</code> (eine IPv4- und höchstens eine IPv6-Adresse) und <code>DNS</code> (ein Server je Adressfamilie) sowie genau ein <code>[Peer]</code> mit <code>PublicKey</code>, <code>Endpoint</code>, <code>AllowedIPs</code> nur mit <code>0.0.0.0/0</code> und <code>::/0</code>, optional <code>PresharedKey</code> und <code>PersistentKeepalive</code> (höchstens 25 Sekunden; längere Werte werden gekürzt). Zeilen wie <code>PostUp</code>, <code>Table</code> oder <code>MTU</code> werden abgelehnt; der Server führt aus der Konfiguration nie etwas aus. Der private Schlüssel wird geschützt gespeichert und nie wieder angezeigt.</p>
@@ -54,7 +67,7 @@
 <li>Ein Wechsel der Verbindung trennt die bestehenden Verbindungen des Geräts; Apps verbinden sich meist von selbst neu. Deshalb wechselt ein Gerät planmäßig nur, wenn es gerade ruht.</li>
 <li>Fallen alle Verbindungen aus oder ist keine hinterlegt, sind diese Geräte vom Internet getrennt, aber nicht von den Diensten dieses Servers (Startseite, Werkzeuge, Cloud, Pad, Mail, Verwaltung). Sie weichen nie auf den direkten Weg aus, auch nicht für DNS oder IPv6.</li>
 <li>Sperrlisten, Torrent-Sperren und die Sperre privater Ziele gelten weiter. Erlaubte DNS-Anfragen beantwortet der DNS-Server der jeweils zugewiesenen Verbindung durch deren Tunnel.</li>
-<li>Der Server selbst nutzt die Anbieter nie: Updates, Mail, Zertifikate, Tor und die Geräte im Modus normal gehen wie bisher direkt.</li>
+<li>Der Server selbst nutzt die Anbieter nur für die Messungen: Er lädt dafür je Verbindung bis zu 25 MB (höchstens zehn Sekunden) vom Speedtest-Dienst von Cloudflare (<code>speed.cloudflare.com</code>); der sieht nur die Ausgangsadresse des Anbieters. Bei zehn Verbindungen kommen so bis zu etwa 7 GB am Tag zusammen. Updates, Mail, Zertifikate, Tor und die Geräte im Modus normal gehen wie bisher direkt.</li>
 <li>Beim Anbieter zählt jeder Schlüssel als eines der erlaubten Geräte. Ob derselbe Schlüssel für mehrere Server gleichzeitig taugt, hängt vom Anbieter ab; sicher ist ein eigener Schlüssel je Verbindung.</li>
 </ul>
 <p>Schritt für Schritt für Mullvad VPN und IVPN: <a href="/anleitungen#anbieter">Anleitungen</a>.</p>

@@ -126,6 +126,7 @@ func (d *Dienst) anbieterLaden(ctx context.Context, netz6 netip.Prefix) {
 	if ist, err := d.Sys.AnbieterLesen(ctx, netz6); err == nil {
 		d.anbUebernommen = ist.Regeln
 	}
+	d.speedLaden(ctx)
 }
 
 // endpunkt liefert die Adresse des Endpunkts; ein Name wird bei Bedarf neu
@@ -184,6 +185,11 @@ func (d *Dienst) kandidaten(ohne int, nurGesund bool) []int {
 		if d.gesund(s) {
 			gesund = append(gesund, nr)
 		}
+	}
+	// Bis zur nächsten Speedtest-Runde meiden neue Zuweisungen das
+	// langsamste Fünftel, solange eine andere gesunde Verbindung bleibt.
+	if schnell := slices.DeleteFunc(slices.Clone(gesund), d.langsam); len(schnell) > 0 {
+		gesund = schnell
 	}
 	switch {
 	case nurGesund || len(gesund) > 0:
@@ -255,6 +261,11 @@ func (d *Dienst) zuweisen(geraete []Geraet, peers map[string]PeerZaehler) (trenn
 			}
 		case !d.gesund(s):
 			if k := d.kandidaten(z.nr, true); len(k) > 0 {
+				neu = anbZuweisung{nr: waehle(k), seit: now}
+			}
+		case d.langsam(z.nr) && ruht:
+			// Im langsamsten Fünftel: im Ruhezustand zu einer schnelleren.
+			if k := slices.DeleteFunc(d.kandidaten(z.nr, true), d.langsam); len(k) > 0 {
 				neu = anbZuweisung{nr: waehle(k), seit: now}
 			}
 		case now.Sub(z.seit) >= AnbieterWechselNach && ruht:
@@ -488,6 +499,7 @@ func (d *Dienst) AnbieterSetzen(ctx context.Context, nr int, a *Anbieter) error 
 	} else {
 		delete(d.anb, nr)
 	}
+	d.speedVergessen(ctx, nr)
 	err := d.abgleichen(ctx)
 	if len(betroffen) > 0 {
 		if e := d.Sys.VerbindungenTrennen(ctx, betroffen); e != nil {
@@ -506,7 +518,7 @@ func (d *Dienst) anbieterAnsichten() []AnbieterAnsicht {
 	out := []AnbieterAnsicht{}
 	for _, nr := range slices.Sorted(maps.Keys(d.anb)) {
 		s := d.anb[nr]
-		a := AnbieterAnsicht{Nr: nr, Endpunkt: s.v.Endpunkt, IPv6: s.v.IPv6(d.K.IPv6), Gespeichert: s.v.Gespeichert,
+		a := AnbieterAnsicht{Nr: nr, Name: s.v.Name, Speed: d.speedAnsicht(nr), Endpunkt: s.v.Endpunkt, IPv6: s.v.IPv6(d.K.IPv6), Gespeichert: s.v.Gespeichert,
 			Handshake: s.ist.Handshake, Frei: s.frei, Gestoert: !d.handshakeFrisch(s), RX: s.ist.RX, TX: s.ist.TX,
 			Geraete: zahl[nr], Fehler: s.fehler}
 		for _, x := range s.v.Tunneladressen() {
@@ -531,14 +543,22 @@ func (d *Dienst) anbieterOps(ops map[string]lokalrpc.Op) {
 		var e struct {
 			Konfig string `json:"konfig"`
 			Nr     int    `json:"nr,omitempty"`
+			Name   string `json:"name,omitempty"`
 		}
 		if err := strictjson.Decode(raw, MaxAnbieterText+1024, &e); err != nil {
 			return nil, err
+		}
+		name, err := PruefeAnbieterName(e.Name)
+		if err != nil {
+			return nil, eingabefehler(err.Error())
 		}
 		if e.Nr < 0 || e.Nr > MaxAnbieter {
 			return nil, eingabefehler("Die Nummer der Verbindung ist ungültig.")
 		}
 		a, err := ParseAnbieter(e.Konfig, d.netz6, d.serverPub)
+		if err == nil {
+			a.Name = name
+		}
 		if err != nil {
 			var f fehlerText
 			if errors.As(err, &f) {
@@ -559,6 +579,21 @@ func (d *Dienst) anbieterOps(ops map[string]lokalrpc.Op) {
 		defer d.mu.Unlock()
 		return d.anbieterAnsichten(), nil
 	}}
+	// anbieter.benennen ändert nur den Namen einer Verbindung.
+	ops["anbieter.benennen"] = lokalrpc.Op{Erlaubt: erlaubt, Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
+		var e struct {
+			Nr   int    `json:"nr"`
+			Name string `json:"name"`
+		}
+		if err := strictjson.Decode(raw, 1024, &e); err != nil {
+			return nil, err
+		}
+		name, err := PruefeAnbieterName(e.Name)
+		if err != nil {
+			return nil, eingabefehler(err.Error())
+		}
+		return nil, d.AnbieterBenennen(ctx, e.Nr, name)
+	}}
 	ops["anbieter.entfernen"] = lokalrpc.Op{Erlaubt: erlaubt, Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
 		var e struct {
 			Nr int `json:"nr"`
@@ -571,4 +606,32 @@ func (d *Dienst) anbieterOps(ops map[string]lokalrpc.Op) {
 		}
 		return nil, d.AnbieterSetzen(ctx, e.Nr, nil)
 	}}
+}
+
+// AnbieterBenennen setzt den Namen einer Verbindung; Weg, Zuweisungen und
+// Messungen bleiben.
+func (d *Dienst) AnbieterBenennen(ctx context.Context, nr int, name string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.PlatteKritisch() {
+		return lokalrpc.NeuerFehler("VPN_PLATTE", "Der Speicher ist fast voll; Änderungen sind gerade nicht möglich.")
+	}
+	d.anbBereit()
+	s := d.anb[nr]
+	if s == nil {
+		return lokalrpc.NeuerFehler("VPN_ANBIETER_UNBEKANNT", "Diese Anbieter-Verbindung gibt es nicht (mehr).")
+	}
+	var l []*Anbieter
+	for _, x := range slices.Sorted(maps.Keys(d.anb)) {
+		v := *d.anb[x].v
+		if x == nr {
+			v.Name = name
+		}
+		l = append(l, &v)
+	}
+	if err := d.S.AnbieterSpeichern(ctx, l); err != nil {
+		return err
+	}
+	s.v.Name = name
+	return nil
 }

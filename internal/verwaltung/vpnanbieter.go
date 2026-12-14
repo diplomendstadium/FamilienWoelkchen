@@ -23,6 +23,9 @@ type anbieterKarte struct {
 	Handshake         string
 	Gespeichert       string
 	Empfangen, Gesend string
+	// Speedtests (SPEC.md 12.5): Mittel der letzten sieben Tage, letzte
+	// Messung.
+	Mittel7, Letzte string
 }
 
 type vpnAnbieterDaten struct {
@@ -34,6 +37,40 @@ type vpnAnbieterDaten struct {
 	Geraete    int
 	Frisch     bool
 	ServerIPv6 bool
+	// Speedtests: aktiv ab vpn.SpeedtestAb gesunden Verbindungen; nächste
+	// Runde als Uhrzeit.
+	SpeedAktiv    bool
+	SpeedNaechste string
+	SpeedAb       int
+	SpeedSchnell  int
+}
+
+// mbpsText zeigt eine Datenrate in Mbit/s mit einer Nachkommastelle.
+func mbpsText(x float64) string {
+	return strings.Replace(strconv.FormatFloat(x, 'f', 1, 64), ".", ",", 1) + " Mbit/s"
+}
+
+// speedTexte fasst die Messungen einer Verbindung für die Karte.
+func (s *Server) speedTexte(a vpn.SpeedAnsicht) (mittel, letzte string) {
+	switch {
+	case a.Messungen7 == 0 && a.Fehlgeschlagen == 0:
+		mittel = "noch keine Messung"
+	case a.Messungen7 == 0:
+		mittel = "keine gelungene Messung"
+	default:
+		mittel = mbpsText(a.Mittel7) + " aus " + strconv.Itoa(a.Messungen7) + " Messungen"
+	}
+	if a.Fehlgeschlagen > 0 {
+		mittel += "; " + strconv.Itoa(a.Fehlgeschlagen) + " gescheitert"
+	}
+	if a.LetzteZeit > 0 {
+		if a.LetzteOK {
+			letzte = mbpsText(a.LetzteMbps) + ", " + alterText(s.cfg.Now(), a.LetzteZeit)
+		} else {
+			letzte = "gescheitert, " + alterText(s.cfg.Now(), a.LetzteZeit)
+		}
+	}
+	return mittel, letzte
 }
 
 // anbieterZustand fasst den Zustand einer Verbindung in einem Satz.
@@ -61,10 +98,15 @@ func (s *Server) zeigeAnbieter(w http.ResponseWriter, r *http.Request, ss *Sitzu
 		d.Fehler = nichtErreichbar
 	} else {
 		d.LadeFehler, d.ServerIPv6 = u.AnbieterFehler, u.IPv6Ausgang
+		d.SpeedAktiv = u.Speedtest.Aktiv
+		if u.Speedtest.Naechste > 0 {
+			d.SpeedNaechste = zeit(time.Unix(u.Speedtest.Naechste, 0)) + " Uhr"
+		}
 		for _, a := range u.Anbieter {
 			k := anbieterKarte{A: a, Handshake: alterText(s.cfg.Now(), a.Handshake), Gespeichert: datum(a.Gespeichert),
 				Empfangen: bytesText(a.RX), Gesend: bytesText(a.TX)}
 			k.Zustand, k.Klasse = s.anbieterZustand(a)
+			k.Mittel7, k.Letzte = s.speedTexte(a.Speed)
 			d.Liste = append(d.Liste, k)
 		}
 		var geraete []vpn.GeraetAnsicht
@@ -78,6 +120,7 @@ func (s *Server) zeigeAnbieter(w http.ResponseWriter, r *http.Request, ss *Sitzu
 	}
 	d.Voll = len(d.Liste) >= vpn.MaxAnbieter
 	d.Frisch = s.frisch(ss)
+	d.SpeedAb, d.SpeedSchnell = vpn.SpeedtestAb, vpn.SpeedtestSchnellMbps
 	s.render(w, status, "vpn_anbieter", "VPN-Anbieter", ss, "", d)
 }
 
@@ -90,8 +133,23 @@ func (s *Server) vpnAnbieter(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) vpnAnbieterAktion(w http.ResponseWriter, r *http.Request) {
-	ss, f, ok := s.vpnPost(w, r, "aktion", "konfig", "verstanden", "nr")
+	ss, f, ok := s.vpnPost(w, r, "aktion", "konfig", "verstanden", "nr", "name")
 	if !ok {
+		return
+	}
+	// Ein Name lenkt keinen Verkehr um und braucht keine frische Bestätigung.
+	if f["aktion"] == "benennen" {
+		n, err := strconv.Atoi(f["nr"])
+		if err != nil || n < 1 || n > vpn.MaxAnbieter {
+			s.fehler(w, r, http.StatusBadRequest, "Ungültige Anfrage.")
+			return
+		}
+		if err := s.lokal(r.Context(), vpn.Socket, "anbieter.benennen", map[string]any{"nr": n, "name": f["name"]}, nil); err != nil {
+			ss.Hinweis = fachText(err, nichtErreichbar)
+		} else {
+			ss.Hinweis = "Der Name von Verbindung " + strconv.Itoa(n) + " ist gespeichert."
+		}
+		redirect(w, r, "/anbieter")
 		return
 	}
 	var u vpn.Uebersicht
@@ -126,7 +184,7 @@ func (s *Server) vpnAnbieterAktion(w http.ResponseWriter, r *http.Request) {
 			s.zeigeAnbieter(w, r, ss, vpnAnbieterDaten{Fehler: "Der Text ist zu lang; erwartet wird eine einzelne WireGuard-Konfiguration."}, http.StatusOK)
 			return
 		}
-		args := map[string]any{"konfig": konfig}
+		args := map[string]any{"konfig": konfig, "name": f["name"]}
 		if nr != 0 {
 			args["nr"] = nr
 		}

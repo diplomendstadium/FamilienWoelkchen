@@ -143,8 +143,19 @@ type geraetZeile struct {
 	// VPN-Anbieter (SPEC.md 12.5).
 	Tor, Anbieter bool
 	ModusName     string
-	// AnbieterNr ist die gerade zugewiesene Anbieter-Verbindung (0: keine).
-	AnbieterNr int
+	// AnbieterNr ist die gerade zugewiesene Anbieter-Verbindung (0: keine),
+	// AnbieterName ihr Name (leer: keiner).
+	AnbieterNr   int
+	AnbieterName string
+}
+
+// anbieterNamen ordnet den Nummern der Anbieter-Verbindungen ihre Namen zu.
+func anbieterNamen(l []vpn.AnbieterAnsicht) map[int]string {
+	m := map[int]string{}
+	for _, a := range l {
+		m[a.Nr] = a.Name
+	}
+	return m
 }
 
 var modusNamen = map[string]string{vpn.ModusNormal: "normal", vpn.ModusTor: "Tor", vpn.ModusAnbieter: "über VPN-Anbieter"}
@@ -216,6 +227,7 @@ func (s *Server) vpnStart(w http.ResponseWriter, r *http.Request, ss *Sitzung) {
 	} else if err := s.lokal(ctx, vpn.Socket, "geraete", nil, &geraete); err != nil {
 		d.Fehler = nichtErreichbar
 	}
+	namen := anbieterNamen(d.Status.Anbieter)
 	for _, g := range geraete {
 		if g.Status == vpn.StatusWiderrufen {
 			d.Widerrufene++
@@ -223,7 +235,9 @@ func (s *Server) vpnStart(w http.ResponseWriter, r *http.Request, ss *Sitzung) {
 		if g.Gesperrt {
 			d.Gesperrte++
 		}
-		d.Geraete = append(d.Geraete, s.geraetZeile(g))
+		z := s.geraetZeile(g)
+		z.AnbieterName = namen[g.AnbieterNr]
+		d.Geraete = append(d.Geraete, z)
 	}
 	d.Voll = d.Fehler == "" && d.Status.Aktive >= d.Status.Max
 	nutzbar := 0
@@ -523,7 +537,7 @@ func (s *Server) vpnGeraet(w http.ResponseWriter, r *http.Request) {
 		d.AnbieterFrei = !g.AnbieterGesperrt
 		for _, x := range u.Anbieter {
 			if x.Nr == g.AnbieterNr {
-				d.AnbieterEndpunkt = x.Endpunkt
+				d.AnbieterEndpunkt, d.G.AnbieterName = x.Endpunkt, x.Name
 			}
 		}
 	}

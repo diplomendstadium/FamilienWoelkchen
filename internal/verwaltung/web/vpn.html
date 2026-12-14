@@ -25,7 +25,7 @@
 <thead><tr><th scope="col">Gerät</th><th scope="col">Zustand</th><th scope="col">Letzte Verbindung</th><th scope="col">Verkehr 24 h</th></tr></thead>
 <tbody>{{range .Geraete}}<tr>
 <td><a href="/geraete/{{.ID}}">{{.Name}}</a><br><span class="leise klein">{{.Adresse4}}</span></td>
-<td><span class="zustand {{.Klasse}}">{{.Status}}</span>{{if .Ablauf}}<br><span class="leise klein">bis {{.Ablauf}}</span>{{end}}{{if .Tor}}<br><span class="leise klein">Tor-Modus</span>{{end}}{{if .Anbieter}}<br><span class="leise klein">über VPN-Anbieter{{if .AnbieterNr}} (Verbindung {{.AnbieterNr}}){{end}}</span>{{end}}{{if .TorrentFrei}}<br><span class="leise klein">Torrent-Regeln ausgesetzt</span>{{end}}</td>
+<td><span class="zustand {{.Klasse}}">{{.Status}}</span>{{if .Ablauf}}<br><span class="leise klein">bis {{.Ablauf}}</span>{{end}}{{if .Tor}}<br><span class="leise klein">Tor-Modus</span>{{end}}{{if .Anbieter}}<br><span class="leise klein">über VPN-Anbieter{{if .AnbieterNr}} (Verbindung {{.AnbieterNr}}{{with .AnbieterName}} · {{.}}{{end}}){{end}}</span>{{end}}{{if .TorrentFrei}}<br><span class="leise klein">Torrent-Regeln ausgesetzt</span>{{end}}</td>
 <td>{{.Letzte}}</td>
 <td>↑ {{.Empfangen24}}<br>↓ {{.Gesendet24}}</td>
 </tr>{{end}}</tbody></table>

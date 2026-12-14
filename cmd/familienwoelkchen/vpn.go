@@ -120,7 +120,9 @@ func vpnDienstCmd(stderr io.Writer) int {
 		},
 		AnbieterPruefen: func(ctx context.Context, nr int) error {
 			return lokalrpc.Aufruf(ctx, dnsfilter.Socket, "anbieter.pruefen", map[string]int{"nr": nr}, nil)
-		}}
+		},
+		// Speedtests durch die Tunnel ab fünf gesunden Verbindungen.
+		Speedtest: vpn.Speedtest}
 	// Erst Schnittstelle und Abgleich (abgelaufene Geräte sind dann schon
 	// gesperrt), dann Bereitschaft melden.
 	if err := d.Vorbereiten(ctx); err != nil {

@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lokalrpc"
@@ -62,6 +63,9 @@ type Dienst struct {
 	Zufall func(n int) int
 	// Nachschlagen löst einen Namen als Endpunkt auf (nil: lokaler Resolver).
 	Nachschlagen func(ctx context.Context, host string) ([]netip.Addr, error)
+	// Speedtest misst eine Anbieter-Verbindung (nil: keine Speedtests;
+	// im Betrieb die Funktion Speedtest, SPEC.md 12.5).
+	Speedtest SpeedtestFunk
 
 	mu        sync.Mutex
 	netz6     netip.Prefix
@@ -81,6 +85,10 @@ type Dienst struct {
 	anbUebernommen map[netip.Addr]int
 	// anbSauber: Weder Schnittstelle noch Regeln vorhanden, nichts zu tun.
 	anbSauber bool
+	// Speedtests: gespeicherter Stand, nächste Runde, laufende Runde.
+	speed         speedStand
+	speedNaechste time.Time
+	speedLaeuft   atomic.Bool
 }
 
 // Vorbereiten lädt oder erzeugt den Serverschlüssel und richtet die
@@ -530,6 +538,14 @@ func (d *Dienst) Laufen(ctx context.Context) {
 			if err := d.Abgleichen(ctx); err != nil {
 				d.Logf("Abgleich fehlgeschlagen: %v", err)
 			}
+			// Speedtests laufen neben dem Abgleich; eine Runde dauert
+			// bis zu einigen Minuten.
+			if d.speedLaeuft.CompareAndSwap(false, true) {
+				go func() {
+					defer d.speedLaeuft.Store(false)
+					d.SpeedtestRunde(ctx)
+				}()
+			}
 		case <-mess.C:
 			if err := d.Messen(ctx); err != nil {
 				d.Logf("Messung fehlgeschlagen: %v", err)
@@ -584,6 +600,8 @@ type Uebersicht struct {
 	Anbieter       []AnbieterAnsicht `json:"anbieter"`
 	AnbieterMax    int               `json:"anbieter_max"`
 	AnbieterFehler string            `json:"anbieter_fehler,omitempty"`
+	// Speedtest ist der Stand der Speedtests der Anbieter-Verbindungen.
+	Speedtest SpeedUebersicht `json:"speedtest"`
 }
 
 var erlaubt = []string{"fw-vpn", "root"}
@@ -684,7 +702,8 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 				Netz6: d.netz6.String(), IPv6Ausgang: d.K.IPv6, Aktive: len(aktive), Max: MaxGeraete,
 				LetzteMessung: d.zuletzt.Unix(), AbgleichOK: !d.fehler, PlatteD4: d.PlatteKritisch(),
 				Pruefung: d.S.LiesPruefung(ctx, d.K.ULA), TorGewaehlt: d.torGewaehlt(),
-				Anbieter: d.anbieterAnsichten(), AnbieterMax: MaxAnbieter, AnbieterFehler: d.anbLadeFehler}
+				Anbieter: d.anbieterAnsichten(), AnbieterMax: MaxAnbieter, AnbieterFehler: d.anbLadeFehler,
+				Speedtest: d.speedUebersicht()}
 			if d.zuletzt.IsZero() {
 				u.LetzteMessung = 0
 			}
