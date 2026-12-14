@@ -295,3 +295,13 @@ func TestLesenMessen(t *testing.T) {
 		t.Fatal("Messung aus 2 KB")
 	}
 }
+
+// Im Labor ersetzt eine feste Pause die zufällige (SPEC.md 22.4).
+func TestSpeedtestPauseLabor(t *testing.T) {
+	jetzt := time.Unix(1_800_000_000, 0)
+	d := &Dienst{S: &Store{Now: func() time.Time { return jetzt }}, SpeedtestPause: time.Minute}
+	d.speedPlanen()
+	if !d.speedNaechste.Equal(jetzt.Add(time.Minute)) {
+		t.Fatal(d.speedNaechste)
+	}
+}

@@ -123,6 +123,14 @@ func vpnDienstCmd(stderr io.Writer) int {
 		},
 		// Speedtests durch die Tunnel ab fünf gesunden Verbindungen.
 		Speedtest: vpn.Speedtest}
+	if labor.Available {
+		// Nur Testbuild: Die Laborabnahme wartet nicht 20 bis 90 Minuten auf
+		// eine Speedtest-Runde (SPEC.md 22.4); gesetzt per
+		// `systemctl set-environment`, ein Releasebuild liest es nie.
+		if p, err := time.ParseDuration(os.Getenv("FW_LABOR_SPEEDTEST_PAUSE")); err == nil && p > 0 {
+			d.SpeedtestPause = p
+		}
+	}
 	// Erst Schnittstelle und Abgleich (abgelaufene Geräte sind dann schon
 	// gesperrt), dann Bereitschaft melden.
 	if err := d.Vorbereiten(ctx); err != nil {

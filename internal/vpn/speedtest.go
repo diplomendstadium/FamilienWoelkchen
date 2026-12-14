@@ -102,6 +102,10 @@ func (d *Dienst) speedSpeichern(ctx context.Context) {
 
 // speedPlanen legt den nächsten Zeitpunkt fest: 20 bis 90 Minuten ab jetzt.
 func (d *Dienst) speedPlanen() {
+	if d.SpeedtestPause > 0 {
+		d.speedNaechste = d.jetzt().Add(d.SpeedtestPause)
+		return
+	}
 	spanne := int((SpeedtestPauseMax - SpeedtestPauseMin) / time.Second)
 	d.speedNaechste = d.jetzt().Add(SpeedtestPauseMin + time.Duration(d.zufall(spanne+1))*time.Second)
 }

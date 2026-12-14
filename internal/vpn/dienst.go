@@ -66,6 +66,9 @@ type Dienst struct {
 	// Speedtest misst eine Anbieter-Verbindung (nil: keine Speedtests;
 	// im Betrieb die Funktion Speedtest, SPEC.md 12.5).
 	Speedtest SpeedtestFunk
+	// SpeedtestPause ersetzt die zufällige Pause von 20 bis 90 Minuten
+	// durch eine feste (nur Testbuild im Labor, SPEC.md 22.4); 0 = Standard.
+	SpeedtestPause time.Duration
 
 	mu        sync.Mutex
 	netz6     netip.Prefix
