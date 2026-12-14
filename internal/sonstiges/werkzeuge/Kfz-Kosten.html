@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-LyINsKcABV8eBxveMY3mHvUJwcalhsQEQLjlJrfudro=' 'sha256-/XKhvMKsTq8zcW9YQIPVIpRQbo4b8Vuoe5pl0uG019I='; style-src 'sha256-oup3yOfYT6gIUKPfdLwnZ+Kxy1f1B2xOs5aDwVlAYwY=' 'sha256-Rt6tdfxUkFHrDphBJVPvJYWhPZiXmCF/QbIMNmzfx9k='; img-src data: 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ZWQDdo8WZK/OkqBjUH3efkbe0Tgeq/mREDSUBTwOrV8=' 'sha256-/XKhvMKsTq8zcW9YQIPVIpRQbo4b8Vuoe5pl0uG019I='; style-src 'sha256-oup3yOfYT6gIUKPfdLwnZ+Kxy1f1B2xOs5aDwVlAYwY=' 'sha256-Rt6tdfxUkFHrDphBJVPvJYWhPZiXmCF/QbIMNmzfx9k='; img-src data: 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>FamilienWölkchen · Kfz-Kosten</title>
 <!-- Wartung, auch bei späterer KI-Überarbeitung: Diese Beschreibung, die Validierung und die CSP-Prüfsummen stets mit der Implementierung aktualisieren.
 Eine statische Datei, alle Daten nur im Arbeitsspeicher, keine Netzverbindung, keine externen Ressourcen.
@@ -34,15 +34,15 @@ Wertverlust linear ab Nutzungsbeginn, Untergrenze null; Simulation bleibt tempor
 <div id="dash" hidden><div class="eyebrow">Fahrzeugübersicht</div><h1 id="car"></h1><p class="muted" id="asof"></p><div id="primary" class="stats"></div><div id="secondary" class="secondary"></div><button id="editVehicle">Fahrzeugdaten bearbeiten</button></div>
 <section id="entryPanel" class="card noprint" hidden><h2 id="entryTitle">Eintrag erfassen</h2><form id="entryForm"><div class="fields" id="ef"></div><div class="actions"><button class="primary" id="entrySubmit">Eintrag übernehmen</button><button type="button" id="entryCancel" hidden>Abbrechen</button></div></form></section>
 <div id="report" hidden><section class="card"><h2>Fahrzeugwert</h2><p id="basis"></p><button id="valuation">Bewertung ändern</button><div class="noprint"><label for="slider">Restwert am Bewertungsdatum simulieren</label><input id="slider" type="range" min="0" step="1"><div class="actions"><output id="scenario"></output><button id="reset">Zurücksetzen</button></div></div><p id="valueInfo"></p></section>
-<div class="charts"><section class="card"><h2>Kilometer pro Monat</h2><div id="distancePlot"></div><small class="plotnote">Geglättet, um den Trend zu zeigen: Die Strecke zwischen zwei Kilometerständen wird auf die Tage verteilt und über rund drei Monate gemittelt.</small></section><section class="card"><h2>Rollierende Jahreskosten</h2><div id="costPlot"></div><small class="plotnote" id="costNote">Ausgaben und Wertverlust der jeweils letzten zwölf Kalendermonate, im laufenden Monat bis zum Stichtag. Die ersten zwölf Monate sind ausgeblendet, weil sie noch kein volles Jahr umfassen.</small></section></div>
+<div class="charts"><section class="card"><h2>Kilometer pro Monat</h2><div id="distancePlot"></div><small class="plotnote">Geglättet, um den Trend zu zeigen: Die Strecke zwischen zwei Kilometerständen wird auf die Tage verteilt und über rund drei Monate gemittelt. Die ersten drei Monate sind ausgeblendet, weil die Kurve dort zu niedrig ausfällt.</small></section><section class="card"><h2>Rollierende Jahreskosten</h2><div id="costPlot"></div><small class="plotnote" id="costNote">Ausgaben und Wertverlust der jeweils letzten zwölf Kalendermonate, im laufenden Monat bis zum Stichtag. Die ersten zwölf Monate sind ausgeblendet, weil sie noch kein volles Jahr umfassen.</small></section></div>
 <section class="card"><h2>Anteile an den Nutzungskosten</h2><div class="breakdown" id="pie"></div></section><section class="printonly"><h2>Monatswerte der Schaubilder</h2><table><thead><tr><th>Monat</th><th>Fahrleistung</th><th>Fahrleistung geglättet</th><th>Rollierende Jahreskosten</th></tr></thead><tbody id="monthTable"></tbody></table></section><section class="history"><h2 id="historyTitle">Historie</h2><p class="muted" id="flags"></p><div class="tablewrap"><table><thead><tr><th>Datum</th><th>km-Stand</th><th>Betrag</th><th>Kostenart</th><th>Anmerkung / Status</th><th class="noprint">Ändern</th></tr></thead><tbody id="history"></tbody></table></div></section></div></main>
 <dialog id="help" aria-labelledby="helpTitle"><h2 id="helpTitle" tabindex="-1" autofocus>So funktioniert der Kfz-Kostenkalkulator</h2>
 <p>Das Programm rechnet aus, was dein Auto wirklich kostet: pro Kilometer, pro Monat und im Jahr. Dazu zählen alle Ausgaben, die du einträgst, und der Wertverlust des Autos.</p>
 <h3>1. Fahrzeug anlegen</h3><p>Trage den Namen, den Tag der ersten Nutzung, den Kilometerstand an diesem Tag und den Kaufpreis ein. Dazu kommt eine Schätzung, was das Auto an einem bestimmten Tag noch wert ist (Restwert am Bewertungsdatum). Daraus berechnet das Programm einen gleichmäßigen Wertverlust pro Tag.</p>
-<h3>2. Einträge erfassen</h3><p>Jeder Eintrag hat ein Datum und dazu einen Kilometerstand, einen Betrag oder beides. Am einfachsten notierst du beim Tanken den Kilometerstand und den Betrag. Werkstatt, Versicherung, Steuer und Ähnliches trägst du mit Betrag und Kostenart ein; eine Anmerkung ist freiwillig.</p>
+<h3>2. Einträge erfassen</h3><p>Jeder Eintrag hat ein Datum und dazu einen Kilometerstand, einen Betrag oder beides. Am einfachsten notierst du beim Tanken oder Laden den Kilometerstand und den Betrag. Werkstatt, Versicherung, Steuer und Ähnliches trägst du mit Betrag und Kostenart ein; eine Anmerkung ist freiwillig.</p>
 <h3>3. Stichtag</h3><p>Gerechnet wird bis zum jüngsten Kilometerstand, dem Stichtag. Spätere Beträge sind vorgemerkt und zählen, sobald ein neuerer Kilometerstand dazukommt. Ein Kilometerstand, der nicht zu den anderen passt (etwa ein Tippfehler), wird für die Fahrleistung ausgelassen und in der Historie markiert.</p>
 <h3>4. Ergebnisse</h3><ul><li><b>Kosten pro Kilometer und pro Monat</b>: alle Ausgaben plus Wertverlust, geteilt durch die gefahrenen Kilometer oder die Nutzungsdauer.</li>
-<li><b>Kilometer pro Monat</b>: wie viel du fährst, geglättet über rund drei Monate. Die Kurve zeigt den Trend, nicht die genaue Strecke eines einzelnen Monats.</li>
+<li><b>Kilometer pro Monat</b>: wie viel du fährst, geglättet über rund drei Monate. Die Kurve zeigt den Trend, nicht die genaue Strecke eines einzelnen Monats. Sie beginnt drei Monate nach der ersten Nutzung, weil die Glättung am Anfang zu niedrige Werte ergäbe.</li>
 <li><b>Rollierende Jahreskosten</b>: was das Auto in den jeweils letzten zwölf Monaten gekostet hat. Das Schaubild erscheint, sobald Daten aus mehr als 14 Monaten vorliegen; die ersten zwölf Monate bleiben ausgeblendet.</li>
 <li><b>Anteile</b>: wofür das Geld ausgegeben wurde, einschließlich Wertverlust.</li></ul>
 <h3>5. Restwert ausprobieren</h3><p>Mit dem Schieberegler siehst du, wie sich ein anderer Restwert auswirkt. Das ist nur eine Simulation; gespeichert wird sie nicht. Eine neue Schätzung trägst du unter „Bewertung ändern“ ein.</p>
@@ -52,6 +52,8 @@ Wertverlust linear ab Nutzungsbeginn, Untergrenze null; Simulation bleibt tempor
 'use strict';
 const $=id=>document.getElementById(id);
 const categories=['Tanken','Steuer','Versicherung','Reifen','HU/AU','Service','Waschanlage','Reparatur','Zubehör','Sonstiges'];
+// Gespeichert bleibt der Schlüssel „Tanken“, damit Dateien in allen Fassungen lesbar bleiben; angezeigt wird „Tanken/Laden“.
+const catLabel=c=>c==='Tanken'?'Tanken/Laden':c;
 const palette=['#ee975c','#cb5946','#c9a452','#739c9d','#bd86aa','#889f69','#8a92bb','#cf7962','#ad9a81','#8cbad3','#ab825f'];
 const fmt=(n,d=0)=>n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
 const eur=c=>fmt(c/100,2)+' €', DAY=86400000, day=s=>Date.parse(s+'T00:00:00Z')/DAY;
@@ -65,7 +67,7 @@ const element=(tag,txt)=>{const e=document.createElement(tag);if(txt!==undefined
 function issue(s){$('error').textContent=s;if(s)$('error').scrollIntoView({block:'center'})}
 function field(parent,id,title,kind,max){
  const label=element('label',title), input=element(kind==='note'?'textarea':kind==='category'?'select':'input');input.id=id;
- if(kind==='category')for(const c of ['',...categories]){const opt=element('option',c||'Bitte wählen');opt.value=c;input.append(opt)}
+ if(kind==='category')for(const c of ['',...categories]){const opt=element('option',c?catLabel(c):'Bitte wählen');opt.value=c;input.append(opt)}
  else {input.maxLength=max||20;if(kind==='date')input.placeholder='TT.MM.JJJJ';if(kind==='money')input.inputMode='decimal';if(kind==='km')input.inputMode='numeric'}
  if(kind==='note')label.className='wide';label.append(input);$(parent).append(label)
 }
@@ -113,7 +115,7 @@ function imported(obj){
  if(!object(obj)||obj.version!==1||!Array.isArray(obj.entries)||obj.entries.length>10000||(!blank(obj.vehicle)&&!object(obj.vehicle)))throw Error('Erwartet wird eine Fahrzeugdatei der Version 1 mit höchstens 10.000 Einträgen.');
  const v=obj.vehicle||{},vehicle={};for(const k of ['name','start','km','price','valued','value'])vehicle[k]=v[k]??null;
  const entries=obj.entries.map((e,i)=>{if(!object(e))throw Error('Eintrag '+(i+1)+' hat kein lesbares Objektformat.');
- return {date:e.date??null,km:e.km??null,cents:e.cents??null,category:e.category??null,note:e.note??''}});
+ return {date:e.date??null,km:e.km??null,cents:e.cents??null,category:e.category==='Tanken/Laden'?'Tanken':e.category??null,note:e.note??''}});
  return {version:1,vehicle,entries}
 }
 function continueImport(from=0){
@@ -214,10 +216,15 @@ function plot(id,pts,d0,d1,unit,color,area){
  svg.append(vector('path',{d:line,fill:'none',stroke:color,'stroke-width':3,'stroke-linejoin':'round'}))}
  $(id).replaceChildren(svg)
 }
+// Die ersten drei Monate ab Nutzungsbeginn sind ausgeblendet: Die Glättung reicht dort über den Anfang hinaus
+// und zeigt zu niedrige Werte.
+const HIDDEN_MONTHS=3;
 function distancePlot(m){
- const n=m.smooth.length,every=Math.max(1,Math.ceil(n/300)),pts=[];
- for(let i=0;i<n;i+=every)pts.push([m.start+i+.5,m.smooth[i]*MONTH]);if((n-1)%every)pts.push([m.end+.5,m.smooth[n-1]*MONTH]);
- plot('distancePlot',pts,m.start,m.end+1,'km','#e99960',true)
+ const b=new Date(m.start*DAY),from=Date.UTC(b.getUTCFullYear(),b.getUTCMonth()+HIDDEN_MONTHS,b.getUTCDate())/DAY;
+ if(from>m.end){const p=element('p','Verfügbar ab '+pretty(new Date(from*DAY).toISOString().slice(0,10))+': Die ersten drei Monate sind ausgeblendet, weil die Kurve dort noch zu niedrig ausfällt.');p.className='pending';$('distancePlot').replaceChildren(p);return}
+ const n=m.smooth.length,first=from-m.start,every=Math.max(1,Math.ceil((n-first)/300)),pts=[];
+ for(let i=first;i<n;i+=every)pts.push([m.start+i+.5,m.smooth[i]*MONTH]);if((n-1-first)%every)pts.push([m.end+.5,m.smooth[n-1]*MONTH]);
+ plot('distancePlot',pts,from,m.end+1,'km','#e99960',true)
 }
 function costPlot(m){
  if(!m.rollingReady){const p=element('p','Verfügbar ab '+pretty(new Date(m.rollingFrom*DAY).toISOString().slice(0,10))+': Sobald Kilometerstände aus mehr als 14 Monaten vorliegen, erscheint hier der Verlauf. Vorher wären die Werte zu niedrig, weil noch kein volles Jahr zählt.');p.className='pending';$('costPlot').replaceChildren(p);$('costNote').hidden=true;return}
@@ -229,7 +236,7 @@ function pie(model){
  const parts=[['Abschreibung',model.loss],...model.totals];
  for(const [i,[name,c]] of parts.entries()){if(!c)continue;const share=c/model.net,ang=pos*2*Math.PI-Math.PI/2,end=ang+share*2*Math.PI;
  if(share>=1)svg.append(vector('circle',{cx:100,cy:100,r:90,fill:palette[i]}));else svg.append(vector('path',{d:'M100 100 L'+(100+90*Math.cos(ang))+' '+(100+90*Math.sin(ang))+' A90 90 0 '+(share>.5?1:0)+' 1 '+(100+90*Math.cos(end))+' '+(100+90*Math.sin(end))+' Z',fill:palette[i]}));
- pos+=share;const row=element('div'),dot=vector('svg',{viewBox:'0 0 12 12',width:12,height:12});dot.setAttribute('class','swatch');dot.append(vector('circle',{cx:6,cy:6,r:5,fill:palette[i]}));row.append(dot,element('span',name),element('b',eur(c)+' · '+fmt(share*100,1)+' %'));legend.append(row)}
+ pos+=share;const row=element('div'),dot=vector('svg',{viewBox:'0 0 12 12',width:12,height:12});dot.setAttribute('class','swatch');dot.append(vector('circle',{cx:6,cy:6,r:5,fill:palette[i]}));row.append(dot,element('span',catLabel(name)),element('b',eur(c)+' · '+fmt(share*100,1)+' %'));legend.append(row)}
  if(!model.net)legend.append(element('p','Noch keine Nutzungskosten.'));$('pie').replaceChildren(svg,legend)
 }
 function metrics(id,pairs){$(id).replaceChildren(...pairs.map(([label,val])=>{const box=element('div');box.append(element('small',label),element('strong',val));return box}))}
@@ -250,7 +257,7 @@ $('slider').oninput=()=>{simulation=Math.min(db.vehicle.price,Number($('slider')
 function render(){
  panels('toolbar','dash','entryPanel','report');statusText();$('car').textContent=db.vehicle.name;updateValues();
  const rows=db.entries.map((e,i)=>({e,i})).sort((a,b)=>b.e.date.localeCompare(a.e.date)||b.i-a.i),body=document.createDocumentFragment();let waiting=0;
- for(const {e,i} of rows){const row=element('tr');for(const txt of [pretty(e.date),e.km===null?'–':fmt(e.km),e.cents===null?'–':eur(e.cents),e.category||'–']){const cell=element('td',txt);cell.className='num';row.append(cell)}
+ for(const {e,i} of rows){const row=element('tr');for(const txt of [pretty(e.date),e.km===null?'–':fmt(e.km),e.cents===null?'–':eur(e.cents),e.category?catLabel(e.category):'–']){const cell=element('td',txt);cell.className='num';row.append(cell)}
  const note=element('td',e.note),status=model.ignored.has(i)?'Kilometerstand für Fahrleistung ausgelassen.':'';
  if(day(e.date)>model.end)waiting++;const flag=[status,day(e.date)>model.end?'Nach Stichtag – vorgemerkt.':''].filter(Boolean).join(' ');
  if(flag){const tag=element('div',flag);tag.className='warning';note.append(tag)}
