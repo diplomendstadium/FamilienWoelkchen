@@ -18,6 +18,13 @@
 # ist; die übrigen Treiber, die Etherpad als Abhängigkeit mitbringt, entfernt
 # „'-'“ samt ihren eigenen Abhängigkeiten aus dem Bündel (weniger
 # Angriffsfläche, keine Funde des Lückenabgleichs in ungenutztem Code).
+# Mit den Treibern entfällt auch undici 7 (nur @elastic/transport), sein Override
+# ist deshalb weg.
+#
+# pac-proxy-agent: proxy-agent (über live-plugin-manager) lädt es nur, wenn eine
+# Proxy-Variable mit „pac+“-Adresse gesetzt ist; der Etherpad-Dienst hat kein
+# Netz und setzt keine. Mit ihm entfallen get-uri, basic-ftp, degenerator und
+# die JavaScript-Sandbox quickjs (Entscheidung des Herausgebers, v1.10).
   body-parser@>=2.0.0 <2.4.0: '^2.4.0'
   cross-spawn@>=7.0.0 <7.1.2: '^7.1.2'
   engine.io@>=6.0.0 <6.6.13: '^6.6.13'
@@ -28,7 +35,6 @@
   seroval@>=1.0.0 <1.8.5: '^1.8.5'
   socket.io-parser@>=4.0.0 <4.2.7: '^4.2.7'
   tar@<8.1.2: '^8.1.2'
-  undici@>=7.0.0 <7.30.3: '^7.30.3'
   ws@>=8.0.0 <8.23.1: '^8.23.1'
   '@elastic/elasticsearch': '-'
   cassandra-driver: '-'
@@ -40,3 +46,4 @@
   redis: '-'
   rethinkdb: '-'
   surrealdb: '-'
+  pac-proxy-agent: '-'
