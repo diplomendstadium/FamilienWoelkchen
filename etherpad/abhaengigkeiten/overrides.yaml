@@ -12,6 +12,12 @@
 # Regel: anheben, wenn die behobene Version in der Hauptversion liegt, die der
 # Verwender verlangt (oder die Etherpad schon erzwingt); über eine Hauptversion
 # nur, wenn das Paket zur Laufzeit geladen wird und ein Funktionstest besteht.
+#
+# Datenbanktreiber: FamilienWölkchen betreibt Etherpad mit dbType sqlite
+# (rusty-store-kv). ueberdb2 lädt jeden Treiber erst, wenn sein dbType gewählt
+# ist; die übrigen Treiber, die Etherpad als Abhängigkeit mitbringt, entfernt
+# „'-'“ samt ihren eigenen Abhängigkeiten aus dem Bündel (weniger
+# Angriffsfläche, keine Funde des Lückenabgleichs in ungenutztem Code).
   body-parser@>=2.0.0 <2.4.0: '^2.4.0'
   cross-spawn@>=7.0.0 <7.1.2: '^7.1.2'
   engine.io@>=6.0.0 <6.6.13: '^6.6.13'
@@ -24,3 +30,13 @@
   tar@<8.1.2: '^8.1.2'
   undici@>=7.0.0 <7.30.3: '^7.30.3'
   ws@>=8.0.0 <8.23.1: '^8.23.1'
+  '@elastic/elasticsearch': '-'
+  cassandra-driver: '-'
+  mongodb: '-'
+  mssql: '-'
+  mysql2: '-'
+  nano: '-'
+  pg: '-'
+  redis: '-'
+  rethinkdb: '-'
+  surrealdb: '-'

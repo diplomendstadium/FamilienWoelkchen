@@ -341,6 +341,32 @@ func cmdEtherpadLockfile(args []string, stdout, stderr io.Writer) error {
 	if err := run2(src, pnpmEnv(work), "npx", "-y", "pnpm@"+pin.PNPM, "install", "--recursive", "--lockfile-only"); err != nil {
 		return err
 	}
+	if weg := entfernteOverrides(overrides); len(weg) > 0 {
+		lp := filepath.Join(src, "pnpm-lock.yaml")
+		lock, err := os.ReadFile(lp)
+		if err != nil {
+			return err
+		}
+		lock, n, err := lockBereinigen(lock, weg)
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(lp, lock, 0o644); err != nil {
+			return err
+		}
+		fmt.Fprintf(stdout, "%d Paketversionen der entfernten Pakete und ihrer Abhängigkeiten aus pnpm-lock.yaml gestrichen; pnpm prüft die Lockfile …\n", n)
+		// pnpm muss die bereinigte Lockfile unverändert übernehmen.
+		if err := run2(src, pnpmEnv(work), "npx", "-y", "pnpm@"+pin.PNPM, "install", "--recursive", "--lockfile-only"); err != nil {
+			return err
+		}
+		nach, err := os.ReadFile(lp)
+		if err != nil {
+			return err
+		}
+		if rest := lockEnthaelt(nach, weg); len(rest) > 0 {
+			return fmt.Errorf("%w: %s", errLockNichtBereinigt, strings.Join(rest, ", "))
+		}
+	}
 	patch, err := gitBytes(src, "diff", "--no-color", "--no-ext-diff", "--", "pnpm-lock.yaml")
 	if err != nil {
 		return err
@@ -428,6 +454,12 @@ func baueEtherpad(repo string, pin etherpadPin, out string, stdout io.Writer) (s
 	pakete, err := npmPakete(src)
 	if err != nil {
 		return "", info, err
+	}
+	weg := entfernteOverrides(overrides)
+	for _, p := range pakete {
+		if weg[p.Name] {
+			return "", info, fmt.Errorf("%s@%s ist im Bündel, obwohl %s es entfernt; %s mit tools/release etherpad-lockfile erneuern", p.Name, p.Version, abhOverrides, abhPatch)
+		}
 	}
 	info = etherpad.Info{Etherpad: pin.Version, Commit: pin.Commit, PluginVersion: pv, PNPM: pin.PNPM, NodeMajor: pin.NodeMajor, Pakete: len(pakete)}
 	meta := filepath.Join(src, etherpad.MetaDir)

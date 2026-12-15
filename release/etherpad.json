@@ -1,8 +1,8 @@
 {
-  "version": "3.3.26",
+  "version": "3.3.27",
   "repository": "https://github.com/ether/etherpad-lite.git",
-  "tag": "v3.3.26",
-  "commit": "4aff163c33d26becf72d2f0fc1f5148c8976b931",
+  "tag": "v3.3.27",
+  "commit": "a7a336a395fc9b180238cab9802d3a10b3b4db5d",
   "pnpm": "12.4.2",
   "node_major": "26",
   "bundle_sha256": "8f2fefa1730ec297d29f40ab2c1f0cbe2fece5dee7e318a4f33159113ffb708c"
