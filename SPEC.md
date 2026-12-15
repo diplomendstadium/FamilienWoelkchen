@@ -1,6 +1,6 @@
 # FamilienWölkchen – Produktspezifikation
 
-Aktuelle Softwareversion: **v1.9**. Stand: 14. Dezember 2026.
+Aktuelle Softwareversion: **v1.10**. Stand: 15. Dezember 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 
@@ -28,7 +28,10 @@ für die Lernspiele (10.5), den nach Geräten getrennten DNS-Weg im Tor-Modus (1
 das Update v1.7 → v1.8 in [docs/v1.8/labor](docs/v1.8/labor), für maskierte
 Kontaktadressen (10.1), Geschwindigkeitsmessungen der VPN-Anbieter (12.5), die
 Schaubilder von DNS-Filter (13.3) und Mail (15.4), die rollierende Pad-Topliste
-(11.3) und das Update v1.8 → v1.9 in [docs/v1.9/labor](docs/v1.9/labor);
+(11.3) und das Update v1.8 → v1.9 in [docs/v1.9/labor](docs/v1.9/labor), für die
+Datenmenge aller Geräte (12.3), den VPN-Ausgangs-Mixer mit Schwelle 100 Mbit/s (12.5),
+Komponente und Abhilfe im Lückenabgleich (18.5) und das Update v1.9 → v1.10 in
+[docs/v1.10/labor](docs/v1.10/labor);
 das Freigabeformat beschreibt
 [docs/freigabeformat.md](docs/freigabeformat.md). Geprüft wird lokal in virtuellen
 Maschinen und, wenn der Herausgeber sie bereitstellt, auf echten Servern (22.3).
@@ -462,8 +465,10 @@ Server ohne IPv6 läuft.
 | A54 | Im Tor-Modus gehen die DNS-Anfragen jedes Geräts über einen eigenen Tor-Kreis (eigene Loopback-Absenderadresse); ein Tor-Prozess, gemeinsamer Cache | v1.8, T58 |
 | A55 | Lernspiele 1x1-Trainer und Erdkundig unter lernen. als wählbare Komponente: ohne Konto lokal, mit Konto (Einladungscode) gemeinsame Spielstände und Bestenlisten nur für Angemeldete; Adminreiter mit Codes, Konten und Summenstatistik; in Sicherungen; Kontaktadressen 1x1@ und erdkundig@ | v1.8, T59–T61 |
 | A56 | Kontaktadressen auf öffentlichen Seiten maskiert (CSS-Zusammensetzung und ausgeschriebene Form) | v1.9, T62 |
-| A57 | Ab fünf gesunden VPN-Anbieter-Verbindungen Geschwindigkeitsmessungen in zufälligen Abständen, langsamstes Fünftel gemieden (außer alle über 50 Mbit/s), Mittel der letzten sieben Tage je Verbindung, Namen für Verbindungen | v1.9, T63 |
+| A57 | Ab fünf gesunden VPN-Anbieter-Verbindungen Geschwindigkeitsmessungen in zufälligen Abständen, langsamstes Fünftel gemieden (außer alle über 100 Mbit/s), Karten nach dem Mittel sortiert, Mittel der letzten sieben Tage je Verbindung, Namen für Verbindungen | v1.9, v1.10, T63 |
 | A58 | Schaubilder im Stil der Instanz: Mails der letzten 21 Monate (Server und je Domain), DNS-Filter für alle Geräte (48 Stunden, 14 Tage, Quoten) | v1.9, T64 |
+| A59 | Datenmenge aller Geräte der letzten 28 Tage je Tag mit Summen in GB, ohne servereigenen Verkehr | v1.10, T65 |
+| A60 | Lückenabgleich nennt je Fund den betroffenen Teil und ob ein Update auf dem Server genügt oder eine neue Version nötig ist (Adminpanel und Warnmail); Go-Funde in nicht einkompilierten Paketen ohne Handlungsbedarf | v1.10, T66 |
 
 ## 5. Architektur und Komponentenwahl
 
@@ -1210,7 +1215,7 @@ Clients. Das Profil enthält deshalb keine.
 | Received-Zeile des Mailservers | Name und IP-Adresse des einliefernden fremden Mailservers in der standardkonformen eigenen Received-Zeile (RFC 5321) als Teil der angenommenen Mail; bei eigenem Versand wird die Received-Zeile mit der Client-Adresse entfernt | Als Teil der Mail im Postfach bis zu deren Löschung; nie in Langzeitprotokolle kopieren |
 | Spamprüfung | Ergebnis von Sperrlisten-, SPF-, DKIM- und DMARC-Prüfung je Verbindung | Nur flüchtig für die Annahmeentscheidung; dauerhaft nur Summenzähler je Prüfart |
 | Temporäre Zustellkoordination | Nicht sprechende Job-IDs und Status für Wiederholungs-/Zählerkonsistenz, keine Mailhistorie | Nur nötige Verarbeitung; nach Abschluss maximal 24 Stunden |
-| VPN-Messungen | Peer-ID, letzte erfolgreiche Verbindung, stündliche Byte-Summen | Verkehr gleitend 336 Stunden; letzte Verbindung solange Peer besteht |
+| VPN-Messungen | Peer-ID, letzte erfolgreiche Verbindung, stündliche Byte-Summen je Peer; dazu anonyme stündliche Byte-Summen aller Peers ohne Peer-ID | Verkehr je Peer gleitend 336 Stunden, anonyme Summen gleitend 720 Stunden; letzte Verbindung solange Peer besteht |
 | VPN-Anbieter-Verbindung | Optionaler Name, privater Schlüssel, Tunneladressen, DNS-Server, Endpunkt, öffentlicher und gegebenenfalls gemeinsamer Schlüssel der WireGuard-Verbindung zum Anbieter; letzter Handshake | Bis der Betreiber sie entfernt oder ersetzt; Handshake nur aktuell |
 | Anbieter-Geschwindigkeit | Je Messung Zeitpunkt, Nummer der Verbindung, Datenrate und Erfolg; keine Geräte- oder Zieldaten | 7 Tage; beim Ersetzen oder Entfernen der Verbindung sofort |
 | Impressumtext | Vom Betreiber eingegebener Text der Seite `/impressum/` | Solange gesetzt |
@@ -1219,7 +1224,7 @@ Clients. Das Profil enthält deshalb keine.
 | Servermetriken | Minutenaggregate für CPU und RAM, keine Nutzerkennungen | Sieben Tage; aktuelle Platte zusätzlich live |
 | Fehlerereignisse | Kontrollierter Ereigniscode, Komponente, Zeit, Schwere, sichere Zahlen, Wiederholungszahl | Letzte 90 Tage, begrenzter Speicher |
 | Reputationsstatus | Liste, geprüftes eigenes Ziel, Zeitpunkt, Ergebnis und sichere Fehlerklasse | Aktueller Zustand plus höchstens 90 Tage Statuswechsel |
-| Lückenabgleich | Ökosystem, Name und Version der U1-Bestandteile, gemeldete Kennungen und Schwere, Zeitpunkt und sichere Fehlerklasse | Aktueller Zustand plus höchstens 90 Tage Statuswechsel |
+| Lückenabgleich | Ökosystem, Name und Version der U1-Bestandteile, gemeldete Kennungen und Schwere, betroffener Teil, als ungenutzt erkannte Kennungen, Version einer bereitliegenden Freigabe und Ergebnis ihres Vergleichs, Zeitpunkt und sichere Fehlerklasse | Aktueller Zustand plus höchstens 90 Tage Statuswechsel |
 | Benachrichtigungen | Ereigniscode, Empfängerstatus und Zeitpunkt der letzten Mail je Ereignis | Solange das Ereignis besteht, höchstens 90 Tage |
 | Live-Diagnose | Rohausgabe eines Dienstes, ausschließlich an das Root-Terminal gestreamt | Keine Speicherung; endet mit dem Befehl |
 | Kleine Benutzerbackups | Ausgewählte Komponenten, verschlüsseltes Archiv | Zugriff endet nach 48 Stunden; geplanter Löschzeitpunkt ebenfalls nach 48 Stunden, Fehlergrenze gemäß Abschnitt 17 |
@@ -2344,6 +2349,21 @@ riesigen falschen Deltas erzeugen. Lücken sichtbar als ungefähre Werte markier
 Keine Ziel-IP-, Port-, Domain- oder Inhaltsverläufe speichern. Peerentfernung
 entfernt dessen nutzerbezogene Statistik; Gesamtzähler können anonym aggregiert bleiben.
 
+**Datenmenge aller Geräte.** Dieselben Deltas addiert der WireGuard-Adapter zusätzlich
+in anonyme Stundensummen aller Peers (ohne Peer-ID, gleitend 720 Stunden, ohne
+Schemawechsel in der bestehenden Tabelle). Gelöschte Geräte bleiben darin enthalten.
+Die Startseite der VPN-Verwaltung zeigt unter der Geräteliste als serverseitig
+erzeugtes Linienschaubild (wie Abschnitt 13.3, ohne Skript und Inline-Stil, Zahlen
+aufklappbar als Tabelle) je Kalendertag
+(Europe/Berlin) der letzten 28 Tage, rollierend bis heute, die heruntergeladene (zu den
+Geräten) und hochgeladene (von den Geräten) Datenmenge. Darunter stehen beide Summen
+der 28 Tage in GB (1 GB = 10^9 Byte, zwei Nachkommastellen, ab 100 GB eine). Gezählt wird nur, was durch
+die Tunnel der Geräte läuft, einschließlich Tor- und Mixer-Geräten und Zugriffen auf die
+eigenen Dienste des Servers; Verkehr des Servers selbst (Updates, Speedtests des
+Ausgangs-Mixers, Abgleiche) läuft nicht über einen Gerätetunnel und zählt nicht. Tage
+ohne Messung bleiben leer; liegen erst weniger als 28 Tage vor, nennt die Seite den
+Beginn der Erfassung.
+
 ### 12.4 Anleitungen und Torrent-Sperren
 
 Deutsche Schritt-für-Schritt-Anleitungen für Android, iOS, iPadOS, Linux, Windows
@@ -2375,7 +2395,7 @@ Für Geräte im Tor-Modus gelten L7 und die Sperre der klassischen Ports; die
 Protokollerkennung entfällt, weil nur TCP über Tor möglich ist und UDP ohnehin
 gesperrt ist.
 
-### 12.5 Ausgang über einen VPN-Anbieter
+### 12.5 VPN-Ausgangs-Mixer: Ausgang über kommerzielle VPN-Anbieter
 
 Der Betreiber kann in der VPN-Verwaltung bis zu zehn WireGuard-Verbindungen zu
 kommerziellen VPN-Anbietern hinterlegen (auch mehrere Server desselben Anbieters).
@@ -2383,8 +2403,18 @@ Geräte im Modus anbieter erreichen das Internet nach dem DNS-Filter ausschließ
 über eine dieser Verbindungen. Der Modus wird je Gerät bewusst gewählt; welche
 Verbindung ein Gerät nutzt, bestimmt der Server.
 
+Die Oberfläche nennt diese Funktion „VPN-Ausgangs-Mixer“ (Modus „über den
+Ausgangs-Mixer“), um sie klar vom eigenen VPN des Servers zu trennen; die Unternehmen
+heißen weiter VPN-Anbieter. Der Mixer verteilt die Geräte zufällig und wechselnd auf
+die Ausgangsverbindungen: Außenstehende können Verkehr kaum einem Gerät zuordnen, und
+mit Verbindungen verschiedener Anbieter sieht kein einzelner Anbieter alle
+Aktivitäten, ohne dass der Betreiber Zugänge selbst rotieren muss. Die Seite liegt
+unter `/mixer` der VPN-Verwaltung; die frühere Adresse `/anbieter` leitet dauerhaft
+(308) dorthin weiter. Interne Namen, Einstellungen und Ereigniscodes
+(`VPN_ANBIETER_GETRENNT`) bleiben unverändert.
+
 **Hinterlegen.** Der Betreiber fügt die WireGuard-Konfiguration auf der Seite
-„VPN-Anbieter“ der VPN-Verwaltung als Text ein; jede Verbindung erhält eine feste
+„VPN-Ausgangs-Mixer“ der VPN-Verwaltung als Text ein; jede Verbindung erhält eine feste
 Nummer 1 bis 10 und eine eigene Karte mit „Ersetzen“ und „Entfernen“. Beim Hinzufügen
 und Ersetzen kann der Betreiber der Verbindung einen Namen geben (optional, höchstens
 40 Zeichen aus Buchstaben, Ziffern, Leerzeichen und `-_.()'’`, etwa „Mullvad
@@ -2504,15 +2534,17 @@ nur durch deren Tunnel; der Name wird über den DNS-Server des Anbieters aufgel�
 Cloudflare sieht so nur die Ausgangsadresse des Anbieters, nie die des Servers oder
 eines Geräts. Bis zur nächsten Runde gilt das langsamste Fünftel (abgerundet; eine
 gescheiterte Messung zählt als 0 Mbit/s, Gleichstand nach Nummer) als langsam und
-wird gemieden (siehe Zuweisung). Liegen alle Messungen der Runde über 50 Mbit/s,
+wird gemieden (siehe Zuweisung). Liegen alle Messungen der Runde über 100 Mbit/s,
 bleiben alle Verbindungen in Gebrauch; mit weniger als fünf gesunden Verbindungen
 wird nicht gemessen und keine gemieden. Gespeichert werden je Messung nur Zeitpunkt,
 Nummer der Verbindung, Datenrate und ob sie gelang, sieben Tage lang in der
 VPN-Datenbank (Einstellung `anbieter.speedtest`, ohne Schemawechsel); Ersetzen oder
-Entfernen einer Verbindung löscht ihre Messungen. Die Seite „VPN-Anbieter“ erklärt
-das Verfahren und zeigt je Verbindung die mittlere Geschwindigkeit der letzten sieben
-Tage (Mittel der gelungenen Messungen, mit deren Zahl und der Zahl gescheiterter),
-die letzte Messung und ob die Verbindung gerade gemieden wird.
+Entfernen einer Verbindung löscht ihre Messungen. Die Seite „VPN-Ausgangs-Mixer“
+erklärt das Verfahren und zeigt je Verbindung die mittlere Geschwindigkeit der letzten
+sieben Tage (Mittel der gelungenen Messungen, mit deren Zahl und der Zahl
+gescheiterter), die letzte Messung und ob die Verbindung gerade gemieden wird. Die
+Karten sind nach dieser mittleren Geschwindigkeit sortiert, schnellste zuerst;
+Verbindungen ohne gelungene Messung folgen nach Nummer.
 
 **IPv6.** IPv6-Pakete eines Anbieter-Geräts gehen über den Anbieter, wenn die
 Konfiguration seiner Verbindung eine IPv6-Adresse und `::/0` enthält und der Server
@@ -2524,7 +2556,7 @@ in Abschnitt 12.2).
 fehlender Schnittstelle, Routingregel, Route oder Tabelle, Firewall-Neuladen,
 Neustart, Wiederherstellung und Ersetzen der Konfiguration haben Anbieter-Geräte
 keinen direkten Weg ins Internet, auch nicht für DNS und IPv6; steht eine andere
-Verbindung, weichen sie dorthin aus. Die Seite „VPN-Anbieter“ zeigt je Verbindung
+Verbindung, weichen sie dorthin aus. Die Seite „VPN-Ausgangs-Mixer“ zeigt je Verbindung
 Zustand, letzten Handshake, Tunneladressen, DNS-Server, Endpunkt, ob IPv6 über sie
 geht, und die Zahl der Geräte, die sie gerade nutzen; liegt der letzte Handshake einer
 Verbindung mehr als zehn Minuten zurück, warnt sie, ebenso der Selbsttest. Liegt er
@@ -3322,7 +3354,9 @@ Sammelpostfach (Abschnitt 15.2); die Zustellung dorthin ist lokal und funktionie
 auch ohne Port-25-Nachweis. Zusätzlich kann im Adminpanel eine externe Adresse
 nach Bestätigungsmail festgelegt werden. Absender ist eine feste Adresse unter
 mail.HAUPTDOMAIN. Inhalt: fester Ereigniscode, deutsche Erklärung, Zeitpunkt,
-Schwere, sichere Abhilfe und der Hinweis auf das Adminpanel; keine Nutzerdaten,
+Schwere, sichere Abhilfe und der Hinweis auf das Adminpanel; bei einem Fund im
+Lückenabgleich zusätzlich unter „Gefunden:“ bis zu zwölf betroffene Bestandteile mit
+betroffenem Teil, Kennungen und Schwere und je Fund die Abhilfe (Abschnitt 18.5); keine Nutzerdaten,
 Client-Adressen, Mailinhalte oder Geheimnisse. Höchstens eine Mail je Ereignis und
 Tag; mehrere Ereignisse werden in einer Mail zusammengefasst.
 
@@ -3829,7 +3863,41 @@ Fehler ist nie eine Entwarnung. Ein Fund erscheint als Handlungsbedarf mit Hinwe
 ob bereits eine höhere Freigabe gefunden wurde, und löst eine Benachrichtigung aus
 (Abschnitt 16.4). Fehlalarme, etwa für nicht genutzte Codepfade, sind möglich und
 werden so benannt. Der Abgleich ist im Adminpanel abschaltbar; dann zeigt das Panel
-„nicht geprüft“. Debian-Pakete (U2) sind nicht Teil dieses Abgleichs; sie werden
+„nicht geprüft“.
+
+**Betroffener Teil und Abhilfe.** Je Fund nennen Adminpanel und Warnmail den
+betroffenen Teil von FamilienWölkchen: npm-Pakete gehören zu Etherpad (Pads),
+Go-Module je nach Modul zu allen eigenen Diensten (Standardbibliothek und
+Ergänzungsbibliotheken), zum DNS-Filter der VPN-Geräte, zum Mailserver, zu den
+Sicherungen, zur Anmeldung an den Verwaltungen (TOTP) oder zu den Datenbanken der
+eigenen Dienste; ein Test hält die Zuordnung für alle Module in `go.mod`
+vollständig. Dazu steht je Fund, ob ein Update auf dem Server genügt oder eine neue
+Version von FamilienWölkchen nötig ist. Alle U1-Bestandteile kommen nur mit einer
+signierten Freigabe; „per Update auf dem Server“ gilt deshalb genau dann, wenn
+bereits eine höhere, vollständig geprüfte Freigabe bereitliegt (Abschnitt 18.4) und
+deren SBOM den Bestandteil nicht mehr oder ohne eine der Kennungen enthält. Diese SBOM
+prüft der Abgleich erneut gegen den Release-Schlüssel und fragt sie mit ab. Das
+Ergebnis („update“ oder „version“) ist Parameter von `LUECKE_GEFUNDEN`; ändert es
+sich, entsteht eine neue Benachrichtigung.
+
+**Nicht einkompilierte Go-Pakete.** Die SBOM jeder Freigabe nennt je Go-Modul die
+tatsächlich ins Programm gelinkten Pakete (Eigenschaft `familienwoelkchen:go_pakete`,
+ausgelesen aus der Symboltabelle des Programms). Nennt osv.dev für eine Kennung die
+betroffenen Pakete, und ist keines davon enthalten, zählt die Kennung als ungenutzt:
+Das Panel führt sie gesondert als „kein Handlungsbedarf“, sie löst weder Handlungsbedarf
+noch Mail aus. Ohne Paketangabe gilt eine Kennung als genutzt.
+
+**Weniger Angriffsfläche im Etherpad-Bündel.** Etherpad läuft mit SQLite; die
+übrigen Datenbanktreiber und pac-proxy-agent (nur für PAC-Proxys, die der Dienst ohne
+Netz nie nutzt) entfernt `etherpad/abhaengigkeiten/overrides.yaml` mit „'-'“ samt
+ihren Abhängigkeiten. `tools/release etherpad-lockfile` streicht sie dabei auch als
+aufgelöste optionale Peers aus der Lockfile, ohne andere Versionen zu verschieben;
+der Bündelbau bricht ab, falls eines davon doch installiert würde.
+
+Bestandteile auf dem Server einzeln zu aktualisieren, ist für U1 bewusst nicht
+vorgesehen: Go-Bibliotheken sind ins signierte Programm einkompiliert, und npm-Pakete
+direkt aus der Registry nachzuladen, öffnete den Server für Angriffe über die
+Lieferkette; jede Änderung kommt deshalb nur geprüft und signiert. Debian-Pakete (U2) sind nicht Teil dieses Abgleichs; sie werden
 über ihre eigenen Sicherheitsquellen schnellstmöglich aktualisiert.
 
 Bei Platz-, Quellen-, Signatur-, Versions- oder Migrationsproblemen den Grund
@@ -4355,8 +4423,10 @@ beauftragt:
 | T60 | Lernspiele-Konten: Konto nur mit gültigem, unverbrauchtem, nicht widerrufenem Code; jeder Code genau einmal; Namen mit gleicher Grundform (`Ole8`/`0LE8`) und gesperrte Wörter abgelehnt; Passwort unter 6 Zeichen abgelehnt; Bestenliste nur angemeldet und erst nach zehn Antworten an einem Tag; Selbstlöschung entfernt sofort aus der Bestenliste, Anmeldung binnen 24 Stunden stellt wieder her; Admin löscht sofort und setzt Passwort (beendet Sitzungen); Statistik zeigt Werte unter 5 nicht; Abreißliste nur einmal, mit Adresse, Code, Ablauf und Kontakt |
 | T61 | Lernspiele-Schutz: CSP der Spiele ohne `unsafe-inline` mit Trusted Types und ohne Konsolenfehler; fremder Host, fremder `Origin`, falscher Content-Type, Körper über 4 KiB, unbekannte oder doppelte JSON-Felder, unbekannte Aufgaben abgewiesen; Grenzen je Konto und Quelladresse greifen; Dienst ohne Netz und unter seinem AppArmor-Profil; Datenbank und Codeschlüssel für Caddy und Verwaltung unlesbar; Sicherung enthält die Datenbank, nicht den Schlüssel; Wiederherstellung auf Server ohne gewählte Lernspiele bricht vor jeder Änderung ab; keine IP-Adressen in der Datenbank (T06) |
 | T62 | Startseite, Impressum, Lernspiele-Übersicht, Datenschutz und beide Spiele enthalten keine Kontaktadresse mit `@` im Quelltext, zeigen sie aber in allen Erscheinungsbildern lesbar mit `@` und in ausgeschriebener Form; CSP der Spiele weiter ohne Konsolenfehler |
-| T63 | Anbieter-Speedtests: mit fünf oder mehr gesunden Verbindungen misst eine Runde jede über ihren eigenen Tunnel (nur die Ausgangsadresse des Anbieters bei Cloudflare), meidet das langsamste Fünftel bei neuen Zuweisungen und wechselt ruhende Geräte; alle über 50 Mbit/s oder weniger als fünf Verbindungen: keine gemieden; Ersetzen löscht die Messungen; Namen anlegen, ändern, ungültige ablehnen; Rückrollen auf v1.8 liest die Datenbank weiter |
+| T63 | Anbieter-Speedtests: mit fünf oder mehr gesunden Verbindungen misst eine Runde jede über ihren eigenen Tunnel (nur die Ausgangsadresse des Anbieters bei Cloudflare), meidet das langsamste Fünftel bei neuen Zuweisungen und wechselt ruhende Geräte; alle über 100 Mbit/s oder weniger als fünf Verbindungen: keine gemieden; Karten nach dem Mittel der sieben Tage sortiert; Ersetzen löscht die Messungen; Namen anlegen, ändern, ungültige ablehnen; Rückrollen auf v1.8 liest die Datenbank weiter |
 | T64 | Mail-Monatssummen je Domain und Server mit Aufräumen nach 24 Monaten und Entfernen mit der Domain; DNS-Schaubilder aus den Stundensummen; Geräte nach Sperrquote sortiert; alle Schaubilder ohne Skript und Inline-Stil, Farben mit mindestens 3:1 in den schlichten Erscheinungsbildern |
+| T65 | Datenmenge aller Geräte: 28 Kalendertage über den Wechsel der Sommerzeit, heutiger Tag bis jetzt, Tage ohne Messung leer, Beginn der Erfassung nach dem Update; anonyme Stundensummen 720 Stunden; Verkehr eines Geräts zählt in beide Richtungen, Speedtests des Servers nicht; Summen bleiben über Update und Wiederherstellung |
+| T66 | Lückenabgleich: betroffener Teil für jedes Modul aus `go.mod`; Kennungen nur für nicht einkompilierte Go-Pakete als ungenutzt ohne Mail; bereitliegende Freigabe gegen den Release-Schlüssel geprüft und abgeglichen, „per Update auf dem Server“ nur, wenn sie den Fund behebt; Warnmail mit Teil, Kennungen und Abhilfe; Etherpad-Bündel ohne entfernte Pakete, Lockfile ohne verschobene Versionen |
 
 Datenschutztests können nur die untersuchten Pfade und Versionen nachweisen;
 zusätzlich sind Konfiguration und Datenmodell zu prüfen. Ein einfaches Suchen nach

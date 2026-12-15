@@ -4,6 +4,48 @@ Alle Versionen von FamilienWölkchen. Format: neueste Version oben. Jede Version
 einen Abschnitt **Hinweise für Betreiber**. Ausführlich mit allen Prüfnachweisen stehen
 die Versionen in [release-notes/](release-notes/).
 
+## v1.10 – 15. Dezember 2026
+
+**Neu:**
+
+- **Datenmenge aller Geräte:** Die Startseite der VPN-Verwaltung zeigt je Tag der
+  letzten 28 Tage, was alle Geräte zusammen herunter- und hochgeladen haben, darunter
+  beide Summen in GB. Es zählt nur Verkehr durch die Gerätetunnel, nicht der des
+  Servers selbst (Updates, Speedtests).
+- **Lückenabgleich mit betroffenem Teil und Abhilfe:** Adminpanel und Warnmail nennen
+  je Fund den Teil (etwa Etherpad, Mailserver, DNS-Filter, alle eigenen Dienste) und
+  ob ein Update auf dem Server genügt (eine bereitliegende, geprüfte Freigabe behebt
+  den Fund) oder eine neue Version von FamilienWölkchen nötig ist.
+- **Funde in nicht eingebautem Go-Code** stehen als „kein Handlungsbedarf“ gesondert
+  und lösen keine Mail aus; die SBOM nennt dafür die einkompilierten Go-Pakete.
+
+**Geändert:**
+
+- **„VPN-Anbieter“ heißt jetzt „VPN-Ausgangs-Mixer“** (Seite `/mixer`, alte Adresse
+  leitet weiter; Modus „über den Ausgangs-Mixer“). Die README erklärt, warum der Mixer
+  die Privatsphäre stärkt.
+- **Speedtests:** Das langsamste Fünftel bleibt nur in Gebrauch, wenn alle
+  Verbindungen über 100 Mbit/s schaffen (bisher 50 Mbit/s).
+- **Mixer-Seite:** Verbindungen nach mittlerer Geschwindigkeit der letzten sieben Tage
+  sortiert, schnellste zuerst.
+- **Etherpad-Bündel:** ohne ungenutzte Datenbanktreiber und ohne PAC-Proxy-Automatik,
+  468 statt 579 Pakete; die bisherigen Funde in `@azure/msal-node` und `basic-ftp`
+  entfallen.
+- **Abhängigkeiten:** Etherpad 3.3.27, `golang.org/x/exp` aktualisiert; Go 1.27.5,
+  die übrigen Go-Module, Caddy 2.11.9, Node.js 26.15.0, Nextcloud 35.0.4 und Notes
+  6.1.2 waren aktuell.
+
+**Geprüft:** `tools/test`, Browserprüfung der geänderten Seiten in allen drei
+Erscheinungsbildern, Laborabnahme in zwei frischen VMs (33 Prüfungen bestanden,
+`docs/v1.10/labor`).
+
+### Hinweise für Betreiber
+
+- Die Datenmenge aller Geräte bewahrt der Server jetzt 30 statt 14 Tage auf; nach dem
+  Update ist das Schaubild nach vier Wochen voll.
+- Einzelne Bestandteile lassen sich weiterhin nicht auf dem Server austauschen; jede
+  Änderung an Programm und Etherpad kommt nur mit einer signierten Freigabe.
+
 ## v1.9 – 14. Dezember 2026
 
 **Neu:**

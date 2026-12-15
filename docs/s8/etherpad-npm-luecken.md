@@ -22,6 +22,38 @@ unter „Verbleibende Treffer“). Ihre Abhängigkeitspfade und Versionsgrenzen 
 unverändert, beide bleiben nicht geladen und werden nicht über eine Hauptversion
 angehoben.
 
+## Stand v1.10 (15. Dezember 2026)
+
+Etherpad 3.3.27, 468 Paketversionen. Auf Entscheidung des Herausgebers entfernt
+`overrides.yaml` mit „'-'“ alle Datenbanktreiber außer dem genutzten SQLite-Treiber
+(`@elastic/elasticsearch`, `cassandra-driver`, `mongodb`, `mssql`, `mysql2`, `nano`,
+`pg`, `redis`, `rethinkdb`, `surrealdb`) und `pac-proxy-agent`. Mit ihnen fallen ihre
+Abhängigkeiten weg, darunter `tedious`, `@azure/msal-node`, `undici` 7, `get-uri`,
+`basic-ftp`, `degenerator` und die JavaScript-Sandbox `@tootallnate/quickjs-emscripten`.
+Der Override für undici 7 entfällt deshalb.
+
+pnpm streicht mit „'-'“ nur direkte Abhängigkeiten. Die Treiber stehen aber zugleich
+als optionale Peers von ueberdb2 in der Lockfile, und von dort übernimmt pnpm sie
+weiter. `tools/release etherpad-lockfile` entfernt sie deshalb gezielt
+(`cmd/fw-release/lockbereinigen.go`):
+
+- aus den Peer-Zusätzen der Schlüssel und Versionen (nur bei optionalen Peers);
+- aus den Abhängigkeitslisten;
+- samt allen danach unerreichbaren Einträgen.
+
+pnpm muss die bereinigte Lockfile danach unverändert übernehmen. Eine vollständige
+Neuauflösung hätte über hundert andere Versionen verschoben, darunter Sprünge über
+Hauptversionen. Fehlt ein Paket doch, bricht der Bündelbau ab.
+
+Funktionsnachweis: Mit dem neuen Bündel liest und schreibt ueberdb2 die
+SQLite-Datenbank. Ein anderer dbType scheitert erwartungsgemäß am fehlenden Treiber.
+live-plugin-manager und proxy-agent laden. Die Laborabnahme
+(`docs/v1.10/labor`) öffnet Pads in frischer Installation, nach dem Update und nach
+einer Wiederherstellung.
+
+OSV-Abgleich aller 468 Paketversionen am 15. Dezember 2026: kein Treffer. Die Tabelle
+„Verbleibende Treffer“ unten beschreibt den Stand bis v1.9.
+
 ## Wie die npm-Pakete in die SBOM kommen
 
 1. `release/etherpad.json` legt Etherpad 3.3.24 fest (Tag, Commit, pnpm 12.4.2, Node.js 26).
@@ -106,7 +138,7 @@ Weitere Änderungen durch die Anhebungen: `content-type` 2.1.0 (MIT) kommt mit b
 2.4.0 hinzu, `base64id` entfällt mit engine.io 6.6.13. Lizenzen der angehobenen Pakete
 unverändert (MIT, BSD-3-Clause, BlueOak-1.0.0).
 
-## Verbleibende Treffer
+## Verbleibende Treffer (bis v1.9)
 
 | Paket | OSV-Kennungen (behoben ab) | Warum es bleibt |
 |---|---|---|

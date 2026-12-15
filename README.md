@@ -1,6 +1,6 @@
 # FamilienWölkchen ☁️
 
-Stand: 14. Dezember 2026, Version v1.9. Lizenz: eigener Code [MIT](LICENSE); das
+Stand: 15. Dezember 2026, Version v1.10. Lizenz: eigener Code [MIT](LICENSE); das
 ausgelieferte Programm steht als Ganzes unter GPL-3.0, weil es den Listenparser AdGuard
 urlfilter (GPL-3.0) enthält (Einzelheiten in [DEPENDENCIES.md](DEPENDENCIES.md)).
 Was sich von Version zu Version geändert hat, steht in [CHANGELOG.md](CHANGELOG.md).
@@ -37,10 +37,10 @@ FamilienWölkchen bietet:
   über den eigenen Server mit dem Internet. Werbung, bekannte schädliche Seiten,
   Torrent-Tracker, Piraterie-Seiten und in der Grundeinstellung auch Seiten mit
   Erwachseneninhalten werden dabei für alle Geräte gleich herausgefiltert. Auf Wunsch
-  läuft der Verkehr eines Geräts zusätzlich über das Tor-Netz oder über einen
-  kommerziellen VPN-Anbieter wie Mullvad oder IVPN, auch über bis zu zehn
-  Verbindungen, zwischen denen die Geräte wechseln; die langsamsten meidet der Server
-  dabei von selbst. Die Startseite zeigt mit einem
+  läuft der Verkehr eines Geräts zusätzlich über das Tor-Netz oder über den
+  VPN-Ausgangs-Mixer: bis zu zehn Verbindungen zu kommerziellen VPN-Anbietern wie
+  Mullvad oder IVPN, auf die der Server die Geräte zufällig und wechselnd verteilt;
+  die langsamsten meidet er dabei von selbst. Die Startseite zeigt mit einem
   grünen oder roten Punkt, ob das Gerät gerade über das eigene VPN verbunden ist.
 - **Eigene E-Mail** auf dem eigenen Server: Für jeden Onlineshop oder Dienst eine
   eigene Adresse unter den eigenen Domains, die sich bei Werbung einzeln abschalten
@@ -107,7 +107,7 @@ Werbung, Tauschbörsen oder Spam ist ebenfalls nicht möglich.
 <img src="docs/bilder/nextcloud-anmeldung.png" width="49%" alt="Anmeldeseite von Nextcloud im Stil von FamilienWölkchen mit Neon-Hintergrund und Wölkchen-Logo">
 </p>
 <p>
-<img src="docs/bilder/vpn-anbieter.png" width="49%" alt="VPN-Verwaltung, Seite VPN-Anbieter mit einer verbundenen Verbindung">
+<img src="docs/bilder/vpn-anbieter.png" width="49%" alt="VPN-Verwaltung, Seite mit den Verbindungen des Ausgangs-Mixers (Aufnahme einer älteren Version, damals „VPN-Anbieter“)">
 <img src="docs/bilder/admin-uebersicht.png" width="49%" alt="Übersicht des Adminbereichs mit CPU-, RAM- und Festplattenanzeige">
 </p>
 
@@ -120,7 +120,7 @@ Werbung, Tauschbörsen oder Spam ist ebenfalls nicht möglich.
 > meist nicht auf x86 umstellen, sondern muss neu angelegt werden. Ob dein Server
 > passt, zeigt `uname -m`: Es muss `x86_64` erscheinen.
 
-Diese Anleitung gilt für v1.9. Du brauchst:
+Diese Anleitung gilt für v1.10. Du brauchst:
 
 - einen frisch installierten Server mit Debian 13 für x86-Prozessoren (amd64, kein
   ARM), der nur für
@@ -153,11 +153,11 @@ mkdir -p /root/familienwoelkchen && cd /root/familienwoelkchen
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.9/familienwoelkchen-install.sh
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.10/familienwoelkchen-install.sh
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.9/familienwoelkchen-install.sh.sig
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.10/familienwoelkchen-install.sh.sig
 ```
 
 Der öffentliche Schlüssel des Herausgebers lautet:
@@ -376,7 +376,7 @@ Oben neben dem Namen zeigt ein Punkt, ob das Gerät gerade über das eigene VPN 
 grün mit „Eigenes VPN aktiv“, sonst rot mit „Ohne eigenes VPN“; ein Klick darauf
 erklärt es. Geräte im Tor-Modus sehen Rot, weil ihre Verbindungen über das Tor-Netz
 kommen und der Server sie nicht von fremden unterscheiden kann. Unten stehen drei
-Knöpfe nebeneinander: **Impressum**, die installierte Version (etwa „v1.9“) und
+Knöpfe nebeneinander: **Impressum**, die installierte Version (etwa „v1.10“) und
 **Quelltext/GitHub**. „Sonstiges“ führt zuerst zu den Lernspielen (siehe unten) und
 dann zu kleinen Spielen und Werkzeugen, die ganz im Browser laufen: AudioTeppich (ein
 endloser Klangteppich aus Podcast-Gemurmel), CookieCollector (öffnet per Klick
@@ -734,11 +734,19 @@ Schwachstellendatenbank osv.dev nach, ob seine FamilienWölkchen-Bestandteile be
 Sicherheitslücken haben. Dabei erfährt osv.dev, welche Versionen auf deinem Server
 laufen, aber nichts über Nutzer oder Inhalte. Der Abgleich lässt sich abschalten;
 dann steht dort „nicht geprüft“. Ein Fehler beim Abgleich ist nie eine Entwarnung.
-In v1.6 meldet er zwei Pakete aus dem Etherpad-Bündel als betroffen,
-`@azure/msal-node` und `basic-ftp`. Beide werden im Betrieb nicht geladen: Etherpad
-nutzt keine Azure-Datenbank und keinen Proxy, hat kein Netz nach außen, und die
-behobenen Versionen liegen jenseits der Hauptversion, die die verwendenden Pakete
-verlangen. Die Begründung je Paket steht in
+Zu jedem Fund steht auf der Seite „Updates“ und in der Warnmail, welcher Teil
+betroffen ist (etwa Etherpad, der Mailserver, der DNS-Filter oder alle eigenen
+Dienste) und was hilft: **Update auf dem Server**, wenn schon eine geprüfte neuere
+Freigabe bereitliegt, die den Fund behebt (sie installiert sich zum geplanten Termin,
+oder du startest das Update sofort), sonst **neue Version von FamilienWölkchen
+nötig**. Einzelne Bestandteile lassen sich bewusst nicht auf dem Server austauschen:
+Die Go-Bibliotheken sind ins signierte Programm einkompiliert, und Pakete direkt aus
+der npm-Registry nachzuladen, wäre ein Einfallstor für Angriffe über die Lieferkette.
+Funde in Programmteilen, die gar nicht ins Programm eingebaut sind, führt die Seite
+gesondert als „kein Handlungsbedarf“; sie lösen keine Mail aus. Seit v1.10 enthält das
+Etherpad-Bündel außerdem nur noch den Datenbanktreiber, den es wirklich nutzt
+(SQLite), und keine Proxy-Automatik mehr; damit fallen die früheren Funde in
+`@azure/msal-node` und `basic-ftp` weg. Einzelheiten in
 [docs/s8/etherpad-npm-luecken.md](docs/s8/etherpad-npm-luecken.md).
 
 **Reputation.** Einmal täglich prüft der Server, ob seine öffentliche IPv4-Adresse auf
@@ -828,7 +836,11 @@ Verbindung. Die Sperrlisten des DNS-Filters wählst du im Adminbereich auf der
 Übersicht ab oder wieder an; welche Listen gelten, Ausnahmen für einzelne Adressen
 und die Statistik findest du in der VPN-Verwaltung unter „DNS-Filter“: Kennzahlen je
 Gerät (sortiert nach dem Anteil gesperrter Anfragen) und Schaubilder für alle Geräte
-über 48 Stunden und 14 Tage.
+über 48 Stunden und 14 Tage. Die Startseite der VPN-Verwaltung zeigt unter der
+Geräteliste, wie viel alle Geräte zusammen an jedem der letzten 28 Tage
+heruntergeladen und hochgeladen haben, darunter beide Summen in GB. Gezählt wird nur,
+was durch die Tunnel der Geräte läuft; Updates und Speedtests des Servers selbst
+zählen nicht.
 
 **Tor-Modus.** Auf der Seite eines Geräts in der VPN-Verwaltung stellst du es auf den
 Tor-Modus um. Seine Webseiten und anderen TCP-Verbindungen gehen dann über das
@@ -841,12 +853,21 @@ langsamer, manche Seiten sperren Tor, und er ersetzt nicht den Tor Browser. Im
 Adminbereich kannst du den Tor-Modus auf der Übersicht für alle Geräte abwählen
 (Tor wird dann gestoppt) und wieder wählen.
 
-**Über einen VPN-Anbieter.** Hast du ein Konto bei einem kommerziellen VPN-Anbieter
-(etwa Mullvad oder IVPN), kann der Verkehr einzelner Geräte nach dem DNS-Filter über
-diesen Anbieter ins Internet gehen; Webseiten sehen dann die Adresse des Anbieters
-statt der deines Servers. Unter „VPN-Anbieter“ fügst du die WireGuard-Konfiguration
-des Anbieters ein; bis zu zehn solcher Verbindungen sind möglich, etwa zu Servern in
-verschiedenen Ländern. Jedes Anbieter-Gerät nutzt zufällig eine davon und erhält
+**VPN-Ausgangs-Mixer.** Hast du ein Konto bei einem oder mehreren kommerziellen
+VPN-Anbietern (etwa Mullvad oder IVPN), kann der Verkehr einzelner Geräte nach dem
+DNS-Filter über deren Server ins Internet gehen; Webseiten sehen dann die Adresse des
+Anbieters statt der deines Servers. Der Name „Ausgangs-Mixer“ trennt das klar von
+deinem eigenen VPN, mit dem sich die Geräte bei deinem Server anmelden.
+
+Aus Sicherheitssicht ist der Mixer eine gute Idee: Viele Geräte kommen bei deinem
+Server an und werden zufällig und ständig wechselnd auf mehrere Ausgangsverbindungen
+verteilt. Wer von außen zusieht, kann so kaum sagen, welches Gerät gerade was tut.
+Nutzt du Verbindungen verschiedener Anbieter, sieht außerdem kein einzelner Anbieter
+alle deine Aktivitäten, und das, ohne dass du selbst ständig Zugänge wechseln musst.
+
+Unter „VPN-Ausgangs-Mixer“ fügst du die WireGuard-Konfigurationen der Anbieter ein;
+bis zu zehn solcher Verbindungen sind möglich, etwa zu Servern in verschiedenen
+Ländern. Jedes Mixer-Gerät nutzt zufällig eine davon und erhält
 alle zwei Stunden eine andere, aber nur, wenn es gerade nichts überträgt; fällt eine
 Verbindung aus, wechseln ihre Geräte sofort auf eine funktionierende. Jeder
 Verbindung kannst du einen Namen geben, etwa „Mullvad Frankfurt“. Hast du fünf oder
@@ -854,14 +875,14 @@ mehr Verbindungen, misst der Server alle 20 bis 90 Minuten (zufällig) ihre
 Geschwindigkeit, indem er über jede eine Testdatei von Cloudflare lädt (höchstens
 25 MB oder 10 Sekunden; Cloudflare sieht nur die Adresse des Anbieters). Bis zur
 nächsten Messung meidet er das langsamste Fünftel, außer alle schaffen über
-50 Mbit/s. Die Seite „VPN-Anbieter“ zeigt je Verbindung die mittlere Geschwindigkeit
-der letzten sieben Tage. Wie du eine
+100 Mbit/s. Die Seite „VPN-Ausgangs-Mixer“ zeigt je Verbindung die mittlere
+Geschwindigkeit der letzten sieben Tage, die schnellsten zuerst. Wie du eine
 Konfiguration bekommst, steht unter „Anleitungen“. Danach stellst du einzelne Geräte auf
-ihrer Seite auf „über VPN-Anbieter“ um; neue Geräte gehen weiter direkt ins
-Internet. Steht keine Verbindung mehr, erreicht ein Anbieter-Gerät nichts, statt
+ihrer Seite auf „über den Ausgangs-Mixer“ um; neue Geräte gehen weiter direkt ins
+Internet. Steht keine Verbindung mehr, erreicht ein Mixer-Gerät nichts, statt
 still direkt ins Internet zu gehen; Namen löst der Server für diese Geräte nur über
 den DNS-Server ihrer Verbindung auf. Deinen eigenen Server (Nextcloud, Mail, Verwaltung)
-erreichen Anbieter-Geräte weiter direkt. Ist mit einer Verbindung eine Stunde lang
+erreichen Mixer-Geräte weiter direkt. Ist mit einer Verbindung eine Stunde lang
 kein Kontakt zustande gekommen, meldet der Server das.
 
 **Fehlersuche.** Der Server speichert keine Protokolle mit Besucherdaten. Zur

@@ -1,0 +1,131 @@
+# v1.10-Abnahme, 15. Dezember 2026, Testbuilds (docs/v1.10/labor/abnahme.sh)
+# Teil A und Teil B je eigener Lauf in einer frischen VM
+
+== A: Erstinstallation v1.10
+VM v110-ziel läuft (SSH-Port 2269, Labor-IP 198.51.100.10)
+Installation 1 in v110-ziel beendet mit Exitcode 0
+OK      Installation v1.10: Exitcode 0
+== A: Etherpad ohne ungenutzte Datenbanktreiber und ohne pac-proxy-agent
+  entfernte Pakete im Bündel: keine
+  Paketversionen: 470, SQLite-Treiber: rusty-store-kv@1.3.1 ueberdb2@6.1.21_async@3.2.6_dirty-ts@1.1.8_rusty-store-kv@1.3.1 
+OK      keine Treiber für andere Datenbanken, kein pac-proxy-agent/basic-ftp; SQLite-Treiber vorhanden
+  Topliste: v110-pad=2
+OK      Etherpad läuft mit SQLite: Pads öffnen, Aufrufe gezählt, pad.familie.test 200
+== A: Datenmenge aller Geräte, 28 Tage (12.3)
+  vorher (runter hoch Stunden): 0 0 720
+  nach 20 MB herunter, 5 MB hinauf: 22063064 6171684 720
+OK      Stundensummen (720 Stunden) zählen den Verkehr des Geräts in beide Richtungen
+== A: VPN-Ausgangs-Mixer mit fünf Verbindungen (12.5)
+VM v110-anb läuft (SSH-Port 2261, Labor-IP 198.51.100.20)
+Anbieter bereit (5 Server, wg5 gedrosselt)
+OK      fünf Ausgangsverbindungen nachgewiesen
+  erste Runde nach 52 s
+  Speedtest: {'aktiv': True, 'naechste': 1797363613, 'runde': 1797363583, 'gemiedene': 1}
+  Verbindung 1 (Labor 1): letzte 86.0 Mbit/s ok=True, Mittel 86.0 aus 1, gemieden=False
+  Verbindung 2 (Labor 2): letzte 92.1 Mbit/s ok=True, Mittel 92.1 aus 1, gemieden=False
+  Verbindung 3 (Labor 3): letzte 90.9 Mbit/s ok=True, Mittel 90.9 aus 1, gemieden=False
+  Verbindung 4 (Labor 4): letzte 91.6 Mbit/s ok=True, Mittel 91.6 aus 1, gemieden=False
+  Verbindung 5 (Gedrosselt): letzte 7.7 Mbit/s ok=True, Mittel 7.7 aus 1, gemieden=True
+OK      eine Runde misst alle fünf Verbindungen
+OK      Schwelle 100 Mbit/s: Verbindung 5 (8 Mbit/s) als langsamstes Fünftel gemieden, weil nicht alle schneller als 100 Mbit/s sind
+  Datenmenge vor/nach den Speedtests: 22063064 6171684 720 / 22063064 6171684 720
+OK      Speedtests des Servers zählen nicht zur Datenmenge der Geräte
+  [in Ordnung] VPN – VPN-Ausgangs-Mixer
+OK      Selbsttest nennt den VPN-Ausgangs-Mixer
+== A: Sicherung und Wiederherstellung
+  Sicherung: succeeded -
+  Lernspiele: Alle Anmeldungen sind beendet. Einladungscodes aus der Sicherung gelten nur, wenn sie auf diesem Server erzeugt wurden.
+  Mail: Der Bestand ist im Prüfzustand und nimmt nichts an, bis du ihn unter mail. freigibst. Der Port-25-Nachweis gehört zur Server-IP; erbringe ihn dort neu.
+  Datenmenge vor der Sicherung / nach der Wiederherstellung: 22063064 6171684 720 / 22063064 6171684 720
+OK      Wiederherstellung bringt das Gerät und die Datenmenge zurück
+OK      Etherpad nach der Wiederherstellung: Pad und Zähler zurück
+== A: Lückenabgleich mit nachgebildetem osv.dev (18.5, 16.4)
+  Auftrag: succeeded -
+  {"klasse": "version"}
+  betroffen Go stdlib LABOR-GO-STD - hoch | alle eigenen Dienste (Go-Standardbibliothek)
+  betroffen npm ws LABOR-NPM-WS - hoch | Etherpad (Pads)
+  nicht_betroffen Go golang.org/x/net - LABOR-GO-HTML - | alle eigenen Dienste (Go-Netzwerk-Ergänzungen)
+OK      Funde nennen den betroffenen Teil (eigene Dienste, Etherpad)
+OK      Fund in nicht einkompiliertem Go-Paket (x/net/html) ohne Handlungsbedarf
+OK      ohne bereitliegende Freigabe: neue Version nötig
+  LUECKE_GEFUNDEN offen: version
+OK      Ereignis LUECKE_GEFUNDEN mit Klasse „version“
+  {"ok":true,"code":"OK","meldung":"erledigt","daten":{"Faellig":3,"Fehler":"","Zugestellt":true}}
+     Gefunden:
+     - alle eigenen Dienste (Go-Standardbibliothek): Go-Modul stdlib 1.27.5 – LABOR-GO-STD (Schwere hoch)
+       Neue Version von FamilienWölkchen nötig: Dieser Bestandteil wird nur mit einer signierten Freigabe des Herausgebers aktualisiert, nicht über die automatischen Debian- und Nextcloud-Updates.
+     - Etherpad (Pads): npm-Paket ws 8.23.2 – LABOR-NPM-WS (Schwere hoch)
+       Neue Version von FamilienWölkchen nötig: Dieser Bestandteil wird nur mit einer signierten Freigabe des Herausgebers aktualisiert, nicht über die automatischen Debian- und Nextcloud-Updates.
+  
+  Einzelheiten stehen im Adminbereich: https://admin.familie.test/
+OK      Warnmail nennt je Fund Teil, Bestandteil und „neue Version nötig“, den ungenutzten Fund nicht
+  bereitliegende Freigabe v1.11 (Testbuild desselben Stands)
+  Wartung: succeeded -
+OK      v1.11 liegt als Kandidat bereit, installiert bleibt v1.10
+  Auftrag: succeeded -
+  Abfragen beim ersten/zweiten Lauf: 505 / 507
+  {"geprueft": true, "kandidat": "v1.11", "klasse": "version"}
+OK      SBOM der Freigabe v1.11 geprüft und abgefragt; dieselben Funde, daher weiter neue Version nötig
+  DIENST_AUSGEFALLEN seit der Installation: keine
+OK      keine Ausfallmeldung
+OK      Teil A: 9 Dienstprofile erzwingend geladen (gefunden: 9)
+  [Hinweis] Freigabe – Vertrauensanker
+  [Hinweis] Domain und DNS – Reverse-DNS 198.51.100.10
+  [Hinweis] VPN – WireGuard-Tunnel
+  [Hinweis] VPN – VPN-Ausgangs-Mixer
+  [Hinweis] Sicherung – Backupstatus
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+  [Hinweis] Mail – Port 25 ausgehend und eingehend
+  [Hinweis] Mail – Prüfzustand nach Wiederherstellung
+OK      Teil A: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      Teil A: Integritätsprüfung ohne Befund
+OK      Teil A: AppArmor hat nichts verweigert
+
+Abnahme v1.10: 23 Prüfungen, 0 Fehler
+
+== B: Installation v1.9 mit Gerät, Verkehr und Ausgangsverbindung
+VM v110-ziel läuft (SSH-Port 2269, Labor-IP 198.51.100.10)
+Installation 1 in v110-ziel beendet mit Exitcode 0
+OK      Installation v1.9: Exitcode 0
+VM v110-anb läuft (SSH-Port 2261, Labor-IP 198.51.100.20)
+Anbieter bereit (5 Server, wg5 gedrosselt)
+== B: Update v1.9 → v1.10
+  Erfolgreich abgeschlossen nach 0:55: erfolgreich
+  FamilienWölkchen: installiert v1.10 
+  Debian-Updates: keine (0 Pakete) 
+  Nextcloud: keine 35.0.4
+  Dauer des Updates: 56 s
+OK      Update v1.9 → v1.10 läuft durch
+  Datenmenge nach dem Update (runter hoch Stunden): 22072636 6007948 720
+OK      Verkehr aus v1.9 bleibt in der Datenmenge aller Geräte
+  entfernte Pakete im Bündel: keine
+OK      Etherpad nach dem Update ohne Treiber, Pads und Zähler erhalten
+  Mixer: [(1, 'Labor 1', True)]
+OK      Ausgangsverbindung und Gerät aus v1.9 laufen weiter
+  DIENST_AUSGEFALLEN seit Beginn des Updates: keine
+OK      keine Ausfallmeldung seit dem Update
+OK      nach dem Update: 9 Dienstprofile erzwingend geladen (gefunden: 9)
+  [Hinweis] Freigabe – Vertrauensanker
+  [Hinweis] Domain und DNS – Reverse-DNS 198.51.100.10
+  [Hinweis] Sicherung – Backupstatus
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+  [Hinweis] Mail – Port 25 ausgehend und eingehend
+OK      nach dem Update: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      nach dem Update: Integritätsprüfung ohne Befund
+OK      nach dem Update: AppArmor hat nichts verweigert
+
+Abnahme v1.10: 10 Prüfungen, 0 Fehler
+
+Frühere Läufe:
+  1. Teil A, erster Lauf: 23 Prüfungen, 3 Fehler, alle im Prüfskript. Die Ausgabe
+     der Funde brach bei einem Fund ohne Kennungen ab (ids null); die Zeilen der
+     Warnmail sind eingerückt, das Muster verlangte Zeilenanfang; age-keygen lag
+     nicht im Suchpfad. Die Funde selbst und die Mail waren richtig (nachgesehen).
+  2. Teil A, zweiter Lauf: 23 Prüfungen, 1 Fehler. Die Sicherung lief erst, nachdem
+     v1.11 als Kandidat bereitlag; sie trägt die höchste geprüfte Freigabe als
+     Versionsuntergrenze ein (SPEC.md 17.5), daher verlangte die Wiederherstellung
+     zuerst das Update auf v1.11 und veränderte nichts. Vorgesehenes Verhalten seit
+     v1.0; Sicherung und Wiederherstellung laufen jetzt vor dem Kandidaten.
+     Teil B lief direkt danach mit demselben Skriptstand wie oben (Teil B unverändert).
