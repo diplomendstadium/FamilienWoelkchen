@@ -79,9 +79,9 @@ func init() {
 				}
 				out["nextcloud"] = nc
 				out["nextcloud_gesperrt"] = betriebdb.Einstellung(ctx, db, "nextcloud.gesperrt", "")
-				es, t, err := luecke.Lesen(ctx, db)
+				es, t, ps, err := luecke.LesenMit(ctx, db)
 				if err == nil {
-					out["luecke"] = map[string]any{"ergebnisse": es, "geprueft": unix(t)}
+					out["luecke"] = map[string]any{"ergebnisse": es, "geprueft": unix(t), "stand": ps}
 				}
 				js, _ := jobs()
 				for _, art := range []string{"wartung", "update-sofort", "lueckenabgleich"} {
@@ -148,7 +148,7 @@ func init() {
 					v = "an"
 				} else {
 					// Abgeschaltet: Anzeige „nicht geprüft“, keine alten Ergebnisse als Stand.
-					if _, err := luecke.Speichern(ctx, st.DB(), nil, Now()); err != nil {
+					if _, err := luecke.SpeichernMit(ctx, st.DB(), nil, luecke.Pruefstand{}, Now()); err != nil {
 						return nil, err
 					}
 					st.Resolve(ctx, "LUECKE_PRUEFUNG_FEHLER", "system")

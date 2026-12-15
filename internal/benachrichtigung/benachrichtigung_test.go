@@ -10,6 +10,7 @@ import (
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/ereignis"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/luecke"
 )
 
 type zaehlweg struct {
@@ -106,8 +107,38 @@ func TestAbschaltenUndKeinMailweg(t *testing.T) {
 
 func TestNachrichtOhneFremddaten(t *testing.T) {
 	// Parameter außerhalb der Allowlist erscheinen nie in der Mail.
-	n := Verfassen("familie.test", []ereignis.Row{{Code: "DIENST_AUSGEFALLEN", Komponente: "system", Param: "203.0.113.7", Erstes: 1, Letztes: 2, Anzahl: 1}})
+	n := Verfassen("familie.test", []ereignis.Row{{Code: "DIENST_AUSGEFALLEN", Komponente: "system", Param: "203.0.113.7", Erstes: 1, Letztes: 2, Anzahl: 1}}, nil)
 	if strings.Contains(n.Text, "203.0.113.7") {
 		t.Fatal("Fremdwert in der Mail")
+	}
+}
+
+// Die Warnmail zum Lückenabgleich nennt je Fund Komponente, Bestandteil,
+// Kennung und ob ein Update auf dem Server genügt (SPEC.md 16.4, 18.5).
+func TestLueckenMailMitAbhilfe(t *testing.T) {
+	ctx := context.Background()
+	db, err := betriebdb.Open(filepath.Join(t.TempDir(), "b.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	now := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
+	es := []luecke.Ergebnis{{Abfrage: luecke.Abfrage{Oekosystem: "npm", Name: "basic-ftp", Version: "5.3.1"}, Zustand: luecke.Betroffen,
+		IDs: []string{"GHSA-5pm8-86m8-9m6r"}, Schwere: "hoch"}}
+	if _, err := luecke.SpeichernMit(ctx, db, es, luecke.Pruefstand{Klasse: "version"}, now); err != nil {
+		t.Fatal(err)
+	}
+	ev := ereignis.New(db, func() time.Time { return now })
+	ev.RecordParam(ctx, "LUECKE_GEFUNDEN", "system", "version")
+	z := &zaehlweg{}
+	if _, err := Pruefen(ctx, db, ev, z, "familie.test", now); err != nil || len(z.n) != 1 {
+		t.Fatal(err, z.n)
+	}
+	txt := z.n[0].Text
+	for _, want := range []string{"Bekannte Sicherheitslücke in einem Bestandteil (neue Version von FamilienWölkchen nötig)", "Gefunden:",
+		"- Etherpad (Pads): npm-Paket basic-ftp 5.3.1 – GHSA-5pm8-86m8-9m6r (Schwere hoch)", "Neue Version von FamilienWölkchen nötig:"} {
+		if !strings.Contains(txt, want) {
+			t.Errorf("Mail ohne %q:\n%s", want, txt)
+		}
 	}
 }

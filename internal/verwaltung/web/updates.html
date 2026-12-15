@@ -51,10 +51,13 @@
 <div class="karte">
 <h2>Lückenabgleich</h2>
 <p><span class="zustand {{.LueckeKlasse}}">{{.LueckeStand}}</span></p>
-{{if .Luecken}}<table><thead><tr><th scope="col">Bestandteil</th><th scope="col">Kennung</th><th scope="col">Schwere</th></tr></thead><tbody>
-{{range .Luecken}}<tr><td>{{.Name}} {{.Version}}</td><td>{{.IDs}}</td><td>{{.Schwere}}</td></tr>{{end}}</tbody></table>
-<p class="leise">Fehlalarme sind möglich, etwa wenn der betroffene Programmteil gar nicht genutzt wird. Liegt eine höhere Freigabe vor, sie sofort installieren.</p>{{end}}
-<p class="leise">Einmal täglich fragt der Server bei osv.dev nach bekannten Lücken in seinen eigenen Bestandteilen. Dabei erfährt osv.dev, welche Versionen auf dieser Server-Adresse laufen, aber nichts über Nutzer oder Inhalte.</p>
+{{if .Luecken}}<table><thead><tr><th scope="col">Betroffener Teil</th><th scope="col">Bestandteil</th><th scope="col">Kennung</th><th scope="col">Schwere</th><th scope="col">Was hilft?</th></tr></thead><tbody>
+{{range .Luecken}}<tr><td>{{.Komponente}}</td><td>{{.Name}} {{.Version}}</td><td>{{.IDs}}</td><td>{{.Schwere}}</td><td><span class="zustand {{if .PerUpdate}}warn{{else}}schlecht{{end}}">{{if .PerUpdate}}Update auf dem Server{{else}}neue Version nötig{{end}}</span><br><span class="leise klein">{{.Abhilfe}}</span></td></tr>{{end}}</tbody></table>
+<p class="leise">„Update auf dem Server“: Eine höhere Freigabe liegt hier schon bereit und enthält eine nicht betroffene Fassung. „Neue Version nötig“: Erst eine neue Freigabe des Herausgebers behebt den Fund; Debian- und Nextcloud-Updates helfen dabei nicht. Fehlalarme sind möglich, etwa wenn der betroffene Programmteil zwar enthalten ist, aber nie aufgerufen wird.</p>{{end}}
+{{if .Ungenutzt}}<details><summary>Funde in nicht enthaltenen Programmteilen ({{len .Ungenutzt}}) – kein Handlungsbedarf</summary>
+<p class="leise klein">Diese Kennungen betreffen Teile eines Go-Moduls, die laut signierter Stückliste der Freigabe nicht ins Programm einkompiliert sind. Sie lösen keine Warnmail aus.</p>
+<ul>{{range .Ungenutzt}}<li>{{.Komponente}}: {{.Name}} {{.Version}} – {{.IDs}}</li>{{end}}</ul></details>{{end}}
+<p class="leise">Einmal täglich fragt der Server bei osv.dev nach bekannten Lücken in den Bestandteilen, die mit FamilienWölkchen selbst ausgeliefert werden (eigene Dienste und Etherpad). Liegt eine höhere Freigabe bereit, prüft er auch deren Bestandteile. Dabei erfährt osv.dev, welche Versionen auf dieser Server-Adresse laufen, aber nichts über Nutzer oder Inhalte.</p>
 <form method="post" action="/updates/luecke"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="an" value="{{if .LueckeAktiv}}nein{{else}}ja{{end}}"><button class="zweit" type="submit">{{if .LueckeAktiv}}Lückenabgleich abschalten{{else}}Lückenabgleich einschalten{{end}}</button></form>
 </div>
 {{end}}{{end}}{{end}}

@@ -14,6 +14,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/luecke"
 	"sort"
 	"strings"
 	"time"
@@ -164,8 +165,9 @@ func Faellig(ctx context.Context, db *sql.DB, ev *ereignis.Store, now time.Time)
 }
 
 // Verfassen baut die Nachricht. Sie enthält nur Katalogtexte, Zeitpunkte und
-// Allowlistwerte.
-func Verfassen(domain string, rows []ereignis.Row) Nachricht {
+// Allowlistwerte, dazu je Code optional Zusatzzeilen (beim Lückenabgleich die
+// Funde aus signierter SBOM und geprüften Kennungen, SPEC.md 18.5).
+func Verfassen(domain string, rows []ereignis.Row, zusatz map[string][]string) Nachricht {
 	var b strings.Builder
 	n := Nachricht{}
 	fmt.Fprintf(&b, "Hallo,\n\nauf deinem FamilienWölkchen-Server %s ist Folgendes passiert:\n\n", domain)
@@ -181,6 +183,13 @@ func Verfassen(domain string, rows []ereignis.Row) Nachricht {
 			i+1, titel, code, ereignis.Komponenten[comp], schwere(d.Schwere),
 			time.Unix(r.Letztes, 0).In(berlin).Format("02.01.2006, 15:04"), r.Anzahl,
 			time.Unix(r.Erstes, 0).In(berlin).Format("02.01.2006, 15:04"), d.Erklaerung, d.Abhilfe)
+		if z := zusatz[code]; len(z) > 0 {
+			b.WriteString("   Gefunden:\n")
+			for _, zeile := range z {
+				fmt.Fprintf(&b, "   %s\n", zeile)
+			}
+			b.WriteString("\n")
+		}
 	}
 	fmt.Fprintf(&b, "Einzelheiten stehen im Adminbereich: https://admin.%s/\n\nDiese Nachricht hat dein Server selbst erzeugt. Sie enthält keine Nutzerdaten. Hinweisarten ohne Sicherheitsbezug kannst du im Adminbereich abschalten.\n", domain)
 	n.Text = b.String()
@@ -216,7 +225,13 @@ func Pruefen(ctx context.Context, db *sql.DB, ev *ereignis.Store, weg Zustellweg
 	if err != nil || len(rows) == 0 {
 		return Ergebnis{}, err
 	}
-	n := Verfassen(domain, rows)
+	zusatz := map[string][]string{}
+	for _, r := range rows {
+		if r.Code == "LUECKE_GEFUNDEN" {
+			zusatz[r.Code] = luecke.Mailzeilen(ctx, db)
+		}
+	}
+	n := Verfassen(domain, rows, zusatz)
 	e := Ergebnis{Faellig: len(rows)}
 	zerr := weg.Zustellen(ctx, n)
 	state := "zugestellt"

@@ -18,8 +18,11 @@ func updatesStatus(lueckeZustand string) map[string]any {
 			"letzte_pruefung": 1764475200, "letzter_zustand": "ok"},
 		"kandidaten": []map[string]any{{"version": "v0.3", "veroeffentlicht": 1, "erstmals_geprueft": 1764475200}},
 		"termin":     map[string]any{"version": "v0.3", "zeit": 1764734400, "obergrenze": false},
-		"luecke": map[string]any{"geprueft": 1764475200, "ergebnisse": []map[string]any{
-			{"Oekosystem": "Go", "Name": "golang.org/x/net", "Version": "0.1.0", "Zustand": lueckeZustand, "IDs": []string{"GO-2024-0001"}, "Schwere": "hoch"}}},
+		"luecke": map[string]any{"geprueft": 1764475200, "stand": map[string]any{"kandidat": "v0.3", "geprueft": true}, "ergebnisse": []map[string]any{
+			{"ecosystem": "Go", "name": "golang.org/x/net", "version": "0.1.0", "zustand": lueckeZustand, "ids": []string{"GO-2024-0001"}, "schwere": "hoch",
+				"komponente": "alle eigenen Dienste (Go-Netzwerk-Ergänzungen)", "ungenutzt": []string{"GO-2024-0009"}},
+			{"ecosystem": "npm", "name": "basic-ftp", "version": "5.3.1", "zustand": lueckeZustand, "ids": []string{"GHSA-5pm8-86m8-9m6r"}, "schwere": "hoch",
+				"komponente": "Etherpad (Pads)", "behoben_in": "v0.3"}}},
 	}
 }
 
@@ -31,10 +34,17 @@ func TestUpdatesSeite(t *testing.T) {
 	u.br.daten = map[string]any{"status.updates": updatesStatus("betroffen")}
 	b := c.do("GET", "/updates", nil).Body.String()
 	for _, want := range []string{"Testbuild", "Installiert: <strong>v0.1</strong>", "Automatische Installation von v0.3 am",
-		"GO-2024-0001", "1 Bestandteile betroffen", "osv.dev", "Jetzt prüfen und installieren"} {
+		"GO-2024-0001", "2 Bestandteile betroffen", "osv.dev", "Jetzt prüfen und installieren",
+		"<td>Etherpad (Pads)</td><td>basic-ftp 5.3.1</td>", "Update auf dem Server</span>", "Die bereitliegende Freigabe v0.3 enthält eine nicht betroffene Fassung",
+		"<td>alle eigenen Dienste (Go-Netzwerk-Ergänzungen)</td>", "neue Version nötig</span>", "Auch die bereitliegende Freigabe v0.3 enthält diesen Stand",
+		"Funde in nicht enthaltenen Programmteilen (1)", "GO-2024-0009"} {
 		if !strings.Contains(b, want) {
 			t.Errorf("fehlt: %q", want)
 		}
+	}
+	// Behebbare Funde stehen zuerst.
+	if strings.Index(b, "basic-ftp 5.3.1") > strings.Index(b, "golang.org/x/net 0.1.0") {
+		t.Error("per Update behebbarer Fund nicht zuerst")
 	}
 	// Ein Fehler im Abgleich ist nie eine Entwarnung.
 	u.br.daten["status.updates"] = updatesStatus("fehler")

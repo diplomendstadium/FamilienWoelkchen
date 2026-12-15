@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"debug/buildinfo"
+	"debug/elf"
+	"debug/gosym"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -13,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"sort"
 	"strconv"
 	"strings"
@@ -21,6 +24,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/artifactscan"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/componentframe"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/luecke"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/manifest"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/releasekey"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson"
@@ -571,18 +575,35 @@ func makeSBOM(bin string, v version.Version, commit string, t time.Time, gover s
 		Alg     string `json:"alg"`
 		Content string `json:"content"`
 	}
+	type prop struct {
+		Name  string `json:"name"`
+		Value string `json:"value"`
+	}
 	type comp struct {
-		Type     string `json:"type"`
-		BOMRef   string `json:"bom-ref"`
-		Name     string `json:"name"`
-		Version  string `json:"version"`
-		PURL     string `json:"purl"`
-		Licenses []any  `json:"licenses"`
-		Hashes   []hash `json:"hashes,omitempty"`
+		Type       string `json:"type"`
+		BOMRef     string `json:"bom-ref"`
+		Name       string `json:"name"`
+		Version    string `json:"version"`
+		PURL       string `json:"purl"`
+		Licenses   []any  `json:"licenses"`
+		Hashes     []hash `json:"hashes,omitempty"`
+		Properties []prop `json:"properties,omitempty"`
+	}
+	// Je Go-Modul die einkompilierten Pakete: Der Lückenabgleich der Instanz
+	// erkennt daran Funde in nicht enthaltenen Paketen (SPEC.md 18.5).
+	pakete, err := goPakete(bin, info.Deps, info.Main.Path)
+	if err != nil {
+		return nil, err
+	}
+	paketProp := func(modul string) []prop {
+		if l := pakete[modul]; len(l) > 0 {
+			return []prop{{Name: luecke.PaketEigenschaft, Value: strings.Join(l, " ")}}
+		}
+		return nil
 	}
 	stdver := strings.TrimPrefix(gover, "go")
 	comps := []comp{{Type: "library", BOMRef: "pkg:golang/stdlib@" + stdver, Name: "stdlib", Version: stdver,
-		PURL: "pkg:golang/stdlib@" + stdver, Licenses: mkLic("BSD-3-Clause")}}
+		PURL: "pkg:golang/stdlib@" + stdver, Licenses: mkLic("BSD-3-Clause"), Properties: paketProp("stdlib")}}
 	for _, d := range info.Deps {
 		m := d
 		if d.Replace != nil {
@@ -593,7 +614,7 @@ func makeSBOM(bin string, v version.Version, commit string, t time.Time, gover s
 			return nil, fmt.Errorf("Go-Modul %s hat keinen Eintrag in release/go-licenses.json", m.Path)
 		}
 		c := comp{Type: "library", BOMRef: "pkg:golang/" + m.Path + "@" + m.Version, Name: m.Path, Version: m.Version,
-			PURL: "pkg:golang/" + m.Path + "@" + m.Version, Licenses: mkLic(id)}
+			PURL: "pkg:golang/" + m.Path + "@" + m.Version, Licenses: mkLic(id), Properties: paketProp(d.Path)}
 		if h := goSumToHex(m.Sum); h != "" {
 			c.Hashes = []hash{{Alg: "SHA-256", Content: h}}
 		}
@@ -649,4 +670,59 @@ func goSumToHex(s string) string {
 		return ""
 	}
 	return fmt.Sprintf("%x", raw)
+}
+
+var paketPfad = regexp.MustCompile(`^[A-Za-z0-9._~/+-]{1,300}$`)
+
+// goPakete liest aus der Funktionstabelle (.gopclntab) des gebauten
+// Programms, welche Pakete tatsächlich einkompiliert sind, und ordnet sie den
+// Modulen zu (Standardbibliothek als „stdlib“, ohne das eigene Modul).
+// Ersetzte Module zählen unter ihrem ursprünglichen Pfad.
+func goPakete(bin string, deps []*debug.Module, eigenes string) (map[string][]string, error) {
+	f, err := elf.Open(bin)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	pcln, text := f.Section(".gopclntab"), f.Section(".text")
+	if pcln == nil || text == nil {
+		return nil, errors.New("Programm ohne .gopclntab oder .text")
+	}
+	daten, err := pcln.Data()
+	if err != nil {
+		return nil, err
+	}
+	tab, err := gosym.NewTable(nil, gosym.NewLineTable(daten, text.Addr))
+	if err != nil {
+		return nil, fmt.Errorf("Funktionstabelle unlesbar: %w", err)
+	}
+	gesehen := map[string]bool{}
+	out := map[string][]string{}
+	for _, fn := range tab.Funcs {
+		p := fn.PackageName()
+		if p == "" || gesehen[p] || !paketPfad.MatchString(p) {
+			continue
+		}
+		gesehen[p] = true
+		if p == eigenes || strings.HasPrefix(p, eigenes+"/") {
+			continue
+		}
+		modul := ""
+		for _, d := range deps {
+			if (p == d.Path || strings.HasPrefix(p, d.Path+"/")) && len(d.Path) > len(modul) {
+				modul = d.Path
+			}
+		}
+		if modul == "" {
+			if strings.Contains(strings.SplitN(p, "/", 2)[0], ".") {
+				continue
+			}
+			modul = "stdlib"
+		}
+		out[modul] = append(out[modul], p)
+	}
+	for _, l := range out {
+		sort.Strings(l)
+	}
+	return out, nil
 }

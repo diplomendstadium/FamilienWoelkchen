@@ -93,9 +93,65 @@ func AusSBOM(b []byte) ([]Abfrage, error) {
 // Ergebnis je Bestandteil.
 type Ergebnis struct {
 	Abfrage
-	Zustand string   `json:"zustand"`
+	Zustand string `json:"zustand"`
+	// IDs sind die Kennungen, die das Programm betreffen können.
 	IDs     []string `json:"ids"`
 	Schwere string   `json:"schwere"`
+	// Ungenutzt sind Kennungen, deren betroffene Go-Pakete laut SBOM nicht
+	// im Programm enthalten sind (kein Handlungsbedarf, keine Warnmail).
+	Ungenutzt []string `json:"ungenutzt,omitempty"`
+	// BehobenIn ist die auf dem Server bereitliegende höhere Freigabe, in der
+	// dieser Bestandteil keine der Kennungen mehr hat (leer: keine bekannt).
+	BehobenIn string `json:"behoben_in,omitempty"`
+	// Komponente nennt den betroffenen Teil von FamilienWölkchen.
+	Komponente string `json:"komponente"`
+}
+
+// Optionen des Abgleichs.
+type Optionen struct {
+	// Pakete nennt je Go-Modul die ins Programm einkompilierten Pakete (aus
+	// der SBOM). Fehlt ein Modul, gilt jede Kennung als genutzt.
+	Pakete map[string]map[string]bool
+}
+
+// PaketEigenschaft ist die SBOM-Eigenschaft eines Go-Moduls mit den
+// einkompilierten Paketen (durch Leerzeichen getrennt), geschrieben von
+// fw-release.
+const PaketEigenschaft = "familienwoelkchen:go_pakete"
+
+// GoPakete liest aus der SBOM je Go-Modul die einkompilierten Pakete. SBOMs
+// ohne diese Angabe (bis v1.9) liefern eine leere Zuordnung.
+func GoPakete(b []byte) map[string]map[string]bool {
+	var s struct {
+		Components []struct {
+			Name       string `json:"name"`
+			Purl       string `json:"purl"`
+			Properties []struct {
+				Name  string `json:"name"`
+				Value string `json:"value"`
+			} `json:"properties"`
+		} `json:"components"`
+	}
+	out := map[string]map[string]bool{}
+	if json.Unmarshal(b, &s) != nil {
+		return out
+	}
+	for _, c := range s.Components {
+		if !strings.HasPrefix(c.Purl, "pkg:golang/") || !nameRe.MatchString(c.Name) {
+			continue
+		}
+		for _, p := range c.Properties {
+			if p.Name != PaketEigenschaft {
+				continue
+			}
+			m := map[string]bool{}
+			for _, x := range strings.Fields(p.Value) {
+				m[x] = true
+			}
+			out[c.Name] = m
+		}
+	}
+	return out
 }
 
 func client() *http.Client {
@@ -105,9 +161,72 @@ func client() *http.Client {
 	}, CheckRedirect: func(*http.Request, []*http.Request) error { return errors.New("keine Weiterleitung") }}
 }
 
+// maxDetails begrenzt die Abrufe einzelner Kennungen je Lauf; Kennungen
+// darüber hinaus gelten als genutzt und ohne bekannte Schwere.
+const maxDetails = 60
+
 // Abgleichen fragt osv.dev gebündelt ab. Bei jedem Fehler sind alle
 // Ergebnisse „fehler“.
 func Abgleichen(ctx context.Context, basis string, qs []Abfrage) ([]Ergebnis, error) {
+	return AbgleichenMit(ctx, basis, qs, Optionen{})
+}
+
+// AbgleichenMit gleicht ab und trennt bei Go-Modulen Kennungen ab, deren
+// betroffene Pakete nicht im Programm enthalten sind.
+func AbgleichenMit(ctx context.Context, basis string, qs []Abfrage, opt Optionen) ([]Ergebnis, error) {
+	es, hc, err := batch(ctx, basis, qs)
+	if err != nil {
+		return es, err
+	}
+	abrufe := 0
+	for i := range es {
+		e := &es[i]
+		if e.Zustand != Betroffen {
+			continue
+		}
+		alle := e.IDs
+		e.IDs, e.Schwere = nil, "unbekannt"
+		for _, id := range alle {
+			if abrufe >= maxDetails {
+				e.IDs = append(e.IDs, id)
+				continue
+			}
+			abrufe++
+			d := details(ctx, hc, basis, id)
+			if e.Oekosystem == "Go" && ungenutzt(d.importe[e.Name], opt.Pakete[e.Name]) {
+				e.Ungenutzt = append(e.Ungenutzt, id)
+				continue
+			}
+			e.IDs = append(e.IDs, id)
+			if rang(d.schwere) > rang(e.Schwere) {
+				e.Schwere = d.schwere
+			}
+		}
+		if len(e.IDs) == 0 {
+			e.Zustand, e.Schwere = NichtBetroffen, ""
+		}
+	}
+	return es, nil
+}
+
+// ungenutzt meldet, ob keines der betroffenen Pakete einkompiliert ist. Ohne
+// Paketangabe von osv.dev (ganzes Modul) oder ohne Paketliste aus der SBOM
+// gilt die Kennung als genutzt.
+func ungenutzt(betroffen []string, enthalten map[string]bool) bool {
+	if len(betroffen) == 0 || enthalten == nil {
+		return false
+	}
+	for _, p := range betroffen {
+		if enthalten[p] {
+			return false
+		}
+	}
+	return true
+}
+
+// batch stellt die gebündelte Abfrage und liefert je Bestandteil Zustand und
+// Kennungen (noch ohne Schwere).
+func batch(ctx context.Context, basis string, qs []Abfrage) ([]Ergebnis, *http.Client, error) {
 	type q struct {
 		Package struct {
 			Name      string `json:"name"`
@@ -123,12 +242,12 @@ func Abgleichen(ctx context.Context, basis string, qs []Abfrage) ([]Ergebnis, er
 		x.Package.Name, x.Package.Ecosystem, x.Version = a.Name, a.Oekosystem, a.Version
 		req.Queries = append(req.Queries, x)
 	}
-	fehler := func(err error) ([]Ergebnis, error) {
+	fehler := func(err error) ([]Ergebnis, *http.Client, error) {
 		out := make([]Ergebnis, len(qs))
 		for i, a := range qs {
-			out[i] = Ergebnis{Abfrage: a, Zustand: Fehler}
+			out[i] = Ergebnis{Abfrage: a, Zustand: Fehler, Komponente: Komponente(a.Oekosystem, a.Name)}
 		}
-		return out, err
+		return out, nil, err
 	}
 	body, _ := json.Marshal(req)
 	hc := client()
@@ -158,52 +277,53 @@ func Abgleichen(ctx context.Context, basis string, qs []Abfrage) ([]Ergebnis, er
 		return fehler(errors.New("Antwort von osv.dev unlesbar oder unvollständig"))
 	}
 	out := make([]Ergebnis, len(qs))
-	abrufe := 0
 	for i, a := range qs {
-		e := Ergebnis{Abfrage: a, Zustand: NichtBetroffen}
+		e := Ergebnis{Abfrage: a, Zustand: NichtBetroffen, Komponente: Komponente(a.Oekosystem, a.Name)}
 		res := ant.Results[i]
 		if res.NextPageToken != "" {
 			// Unvollständige Treffermenge: kein Teilergebnis als Entwarnung werten.
 			e.Zustand = Fehler
 		}
 		for _, v := range res.Vulns {
-			if regexp.MustCompile(`^[A-Za-z0-9-]{3,64}$`).MatchString(v.ID) {
+			if idRe.MatchString(v.ID) {
 				e.IDs = append(e.IDs, v.ID)
 			}
 		}
 		if len(e.IDs) > 0 {
 			e.Zustand = Betroffen
 			sort.Strings(e.IDs)
-			e.Schwere = "unbekannt"
-			for _, id := range e.IDs {
-				if abrufe >= 20 {
-					break
-				}
-				abrufe++
-				if s := schwere(ctx, hc, basis, id); rang(s) > rang(e.Schwere) {
-					e.Schwere = s
-				}
-			}
 		}
 		out[i] = e
 	}
-	return out, nil
+	return out, hc, nil
 }
+
+var idRe = regexp.MustCompile(`^[A-Za-z0-9-]{3,64}$`)
+var pfadRe = regexp.MustCompile(`^[A-Za-z0-9._~/+-]{1,300}$`)
 
 func rang(s string) int {
 	return map[string]int{"unbekannt": 0, "niedrig": 1, "mittel": 2, "hoch": 3, "kritisch": 4}[s]
 }
 
-// schwere liest die Schwere einer Kennung (nur die öffentliche Kennung wird übertragen).
-func schwere(ctx context.Context, hc *http.Client, basis, id string) string {
+// detail ist das, was der Abgleich von einer einzelnen Kennung braucht.
+type detail struct {
+	schwere string
+	// importe nennt je Go-Modul die betroffenen Pakete (leer: ganzes Modul).
+	importe map[string][]string
+}
+
+// details liest Schwere und betroffene Go-Pakete einer Kennung (nur die
+// öffentliche Kennung wird übertragen).
+func details(ctx context.Context, hc *http.Client, basis, id string) detail {
+	d := detail{schwere: "unbekannt"}
 	r, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimSuffix(basis, "/")+"/v1/vulns/"+id, nil)
 	if err != nil {
-		return "unbekannt"
+		return d
 	}
 	r.Header.Set("User-Agent", "FamilienWoelkchen")
 	resp, err := hc.Do(r)
 	if err != nil {
-		return "unbekannt"
+		return d
 	}
 	defer resp.Body.Close()
 	var v struct {
@@ -211,31 +331,49 @@ func schwere(ctx context.Context, hc *http.Client, basis, id string) string {
 			Severity string `json:"severity"`
 		} `json:"database_specific"`
 		Affected []struct {
+			Package struct {
+				Name      string `json:"name"`
+				Ecosystem string `json:"ecosystem"`
+			} `json:"package"`
 			EcosystemSpecific struct {
 				Severity string `json:"severity"`
+				Imports  []struct {
+					Path string `json:"path"`
+				} `json:"imports"`
 			} `json:"ecosystem_specific"`
 		} `json:"affected"`
 	}
 	if resp.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(resp.Body, 2<<20)).Decode(&v) != nil {
-		return "unbekannt"
+		return d
 	}
 	s := strings.ToUpper(v.DatabaseSpecific.Severity)
 	for _, a := range v.Affected {
 		if s == "" {
 			s = strings.ToUpper(a.EcosystemSpecific.Severity)
 		}
+		if a.Package.Ecosystem != "Go" {
+			continue
+		}
+		if d.importe == nil {
+			d.importe = map[string][]string{}
+		}
+		for _, im := range a.EcosystemSpecific.Imports {
+			if pfadRe.MatchString(im.Path) {
+				d.importe[a.Package.Name] = append(d.importe[a.Package.Name], im.Path)
+			}
+		}
 	}
 	switch s {
 	case "LOW":
-		return "niedrig"
+		d.schwere = "niedrig"
 	case "MODERATE", "MEDIUM":
-		return "mittel"
+		d.schwere = "mittel"
 	case "HIGH":
-		return "hoch"
+		d.schwere = "hoch"
 	case "CRITICAL":
-		return "kritisch"
+		d.schwere = "kritisch"
 	}
-	return "unbekannt"
+	return d
 }
 
 // Speichern ersetzt die Ergebnisse (aktueller Zustand) und meldet, ob neue

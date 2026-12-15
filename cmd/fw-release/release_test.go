@@ -17,6 +17,7 @@ import (
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/artifactscan"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/luecke"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/manifest"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/releasekey"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/testutil"
@@ -200,6 +201,26 @@ func TestTestbuildRoundTrip(t *testing.T) {
 			"modernc.org/sqlite v1.", "--- LICENSE-SQLITE ---", "github.com/miekg/dns", "golang.org/x/crypto"} {
 			if !strings.Contains(notices, want) {
 				t.Errorf("%s ohne %q", NoticesName, want)
+			}
+		}
+	})
+
+	t.Run("SBOM mit einkompilierten Go-Paketen", func(t *testing.T) {
+		b, err := os.ReadFile(filepath.Join(out, "sbom.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := luecke.GoPakete(b)
+		if !p["stdlib"]["net/http"] || !p["stdlib"]["crypto/tls"] || !p["golang.org/x/net"]["golang.org/x/net/idna"] || !p["github.com/miekg/dns"]["github.com/miekg/dns"] {
+			t.Fatalf("Pakete fehlen: stdlib %d, x/net %v", len(p["stdlib"]), p["golang.org/x/net"])
+		}
+		// Nicht genutzte Pakete eines Moduls stehen nicht darin.
+		if p["golang.org/x/net"]["golang.org/x/net/html"] {
+			t.Error("golang.org/x/net/html als einkompiliert gemeldet")
+		}
+		for m := range p {
+			if strings.HasPrefix(m, modulePath) {
+				t.Errorf("eigenes Modul %s in der Zuordnung", m)
 			}
 		}
 	})

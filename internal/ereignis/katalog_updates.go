@@ -108,9 +108,10 @@ var katalogUpdates = map[string]Def{
 	},
 	"LUECKE_GEFUNDEN": {
 		Schwere: Problem, Sicherheit: true, Komponenten: []string{"system"}, Art: "sicherheit",
+		Params:     map[string]string{"update": "per Update auf dem Server behebbar", "version": "neue Version von FamilienWölkchen nötig"},
 		Titel:      "Bekannte Sicherheitslücke in einem Bestandteil",
-		Erklaerung: "Der Lückenabgleich mit osv.dev hat für mindestens einen Bestandteil der installierten Freigabe eine bekannte Schwachstelle gefunden. Fehlalarme, etwa für nicht genutzte Programmteile, sind möglich.",
-		Abhilfe:    "Im Adminbereich unter „Updates“ Kennung und Schwere ansehen. Liegt eine höhere Freigabe vor, sie sofort installieren; sonst auf eine neue Freigabe des Herausgebers achten.",
+		Erklaerung: "Der Lückenabgleich mit osv.dev hat für mindestens einen Bestandteil der installierten Freigabe eine bekannte Schwachstelle gefunden. Geprüft werden nur Bestandteile, die mit FamilienWölkchen selbst ausgeliefert werden (eigene Dienste und Etherpad); Debian, Nextcloud, Caddy und Node.js aktualisiert der Server nachts selbst. Funde in Programmteilen, die nachweislich nicht im Programm enthalten sind, lösen keine Meldung aus; andere Fehlalarme sind möglich.",
+		Abhilfe:    "Im Adminbereich unter „Updates“ steht je Fund, welcher Teil betroffen ist und was hilft. „Per Update auf dem Server behebbar“: Eine höhere Freigabe liegt bereit und behebt alle Funde; sie unter „Updates“ sofort installieren. „Neue Version von FamilienWölkchen nötig“: Ein Update auf dem Server hilft nicht; der Herausgeber muss eine neue Freigabe erstellen, die der Server dann nach seiner Wartezeit installiert.",
 	},
 	"BACKUP_ERINNERUNG": {
 		Schwere: Warnung, Komponenten: []string{"system"}, Art: "sicherung",

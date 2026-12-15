@@ -448,6 +448,55 @@ func alteVersionenAufraeumen() {
 	}
 }
 
+// kandidatSBOM liefert die höchste bereitliegende, vollständig
+// authentifizierte Freigabe über der installierten und die Bestandteile ihrer
+// signierten SBOM; ok ist false, wenn die SBOM nicht lesbar oder nicht
+// nachweisbar ist.
+func kandidatSBOM(ctx context.Context, l *laufzeit, installiert string) (string, []luecke.Abfrage, bool) {
+	inst, err := version.Parse(installiert)
+	if err != nil {
+		return "", nil, false
+	}
+	ks, err := u1.Kandidaten(ctx, l.db)
+	if err != nil {
+		return "", nil, false
+	}
+	var hoechste *version.Version
+	for i := range ks {
+		if version.Less(inst, ks[i].Version) && (hoechste == nil || version.Less(*hoechste, ks[i].Version)) {
+			hoechste = &ks[i].Version
+		}
+	}
+	if hoechste == nil {
+		return "", nil, false
+	}
+	kv := hoechste.String()
+	dir := u1.Verzeichnis(u1.KandidatenDir, *hoechste)
+	man, err1 := os.ReadFile(filepath.Join(dir, manifest.ManifestName))
+	sig, err2 := os.ReadFile(filepath.Join(dir, manifest.SignatureName))
+	if err1 != nil || err2 != nil || len(sig) > sshsig.MaxSignatureBytes {
+		return kv, nil, false
+	}
+	m, err := releaseverify.New().VerifyManifest(ctx, man, sig)
+	if err != nil {
+		return kv, nil, false
+	}
+	sb, ok := m.File(manifest.RoleSBOM)
+	if !ok {
+		return kv, nil, false
+	}
+	p := filepath.Join(dir, sb.Name)
+	if manifest.VerifyFile(p, sb.SizeBytes(), sb.SHA256) != nil {
+		return kv, nil, false
+	}
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return kv, nil, false
+	}
+	qs, err := luecke.AusSBOM(b)
+	return kv, qs, err == nil
+}
+
 // lueckenabgleichAusfuehren gleicht die SBOM der installierten Freigabe mit osv.dev ab.
 func lueckenabgleichAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (string, string, string) {
 	l.js.Fortschritt(ctx, j.ID, 0, 0)
@@ -475,10 +524,22 @@ func lueckenabgleichAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (str
 	if err != nil {
 		return job.Failed, "LUECKE_SBOM", ""
 	}
-	l.js.Fortschritt(ctx, j.ID, 1, 333)
-	es, aerr := luecke.Abgleichen(ctx, luecke.URL(), qs)
-	l.js.Fortschritt(ctx, j.ID, 2, 666)
-	neu, err := luecke.Speichern(ctx, l.db, es, time.Now())
+	l.js.Fortschritt(ctx, j.ID, 1, 250)
+	es, aerr := luecke.AbgleichenMit(ctx, luecke.URL(), qs, luecke.Optionen{Pakete: luecke.GoPakete(b)})
+	l.js.Fortschritt(ctx, j.ID, 2, 500)
+	// Liegt eine höhere Freigabe bereit, zeigt ihr Vergleich, ob ein Update
+	// auf dem Server die Funde behebt oder eine neue Version nötig ist.
+	var ps luecke.Pruefstand
+	if aerr == nil {
+		if kv, kqs, ok := kandidatSBOM(ctx, l, st.Version); kv != "" {
+			ps.Kandidat = kv
+			ps.Geprueft = ok && luecke.KandidatPruefen(ctx, luecke.URL(), es, kqs, kv) == nil
+		}
+	}
+	l.js.Fortschritt(ctx, j.ID, 3, 750)
+	_, _, alt, _ := luecke.LesenMit(ctx, l.db)
+	ps.Klasse = luecke.Klasse(es)
+	neu, err := luecke.SpeichernMit(ctx, l.db, es, ps, time.Now())
 	if err != nil {
 		return job.Failed, "LUECKE_SPEICHERN", ""
 	}
@@ -488,17 +549,27 @@ func lueckenabgleichAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (str
 			n++
 		}
 	}
+	// Das Ereignis trägt als Parameter, ob ein Update auf dem Server genügt
+	// („update“) oder eine neue Version nötig ist („version“); ein Wechsel
+	// benachrichtigt erneut.
 	switch {
 	case aerr != nil:
 		l.ev.RecordParam(ctx, "LUECKE_PRUEFUNG_FEHLER", "system", "")
 	case n > 0:
 		l.ev.ResolveParam(ctx, "LUECKE_PRUEFUNG_FEHLER", "system", "")
-		if neu {
-			l.ev.RecordParam(ctx, "LUECKE_GEFUNDEN", "system", "")
+		for _, p := range []string{"", "update", "version"} {
+			if p != ps.Klasse {
+				l.ev.ResolveParam(ctx, "LUECKE_GEFUNDEN", "system", p)
+			}
+		}
+		if neu || alt.Klasse != ps.Klasse {
+			l.ev.RecordParam(ctx, "LUECKE_GEFUNDEN", "system", ps.Klasse)
 		}
 	default:
 		l.ev.ResolveParam(ctx, "LUECKE_PRUEFUNG_FEHLER", "system", "")
-		l.ev.ResolveParam(ctx, "LUECKE_GEFUNDEN", "system", "")
+		for _, p := range []string{"", "update", "version"} {
+			l.ev.ResolveParam(ctx, "LUECKE_GEFUNDEN", "system", p)
+		}
 	}
 	zustand := "geprueft"
 	if aerr != nil {

@@ -9,7 +9,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/luecke"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -59,15 +61,9 @@ type updatesRoh struct {
 		} `json:"ergebnis"`
 	} `json:"u2"`
 	Luecke *struct {
-		Ergebnisse []struct {
-			Oekosystem string
-			Name       string
-			Version    string
-			Zustand    string
-			IDs        []string
-			Schwere    string
-		} `json:"ergebnisse"`
-		Geprueft int64 `json:"geprueft"`
+		Ergebnisse []luecke.Ergebnis `json:"ergebnisse"`
+		Geprueft   int64             `json:"geprueft"`
+		Stand      luecke.Pruefstand `json:"stand"`
 	} `json:"luecke"`
 	JobWartung *job.Job `json:"job_wartung"`
 	JobSofort  *job.Job `json:"job_update-sofort"`
@@ -76,8 +72,13 @@ type updatesRoh struct {
 
 type zeileKV struct{ Name, Wert, Klasse string }
 
-type luecke struct {
+type lueckeZeile struct {
 	Name, Version, IDs, Schwere string
+	// Komponente ist der betroffene Teil von FamilienWölkchen, Abhilfe sagt,
+	// ob ein Update auf dem Server genügt (PerUpdate) oder eine neue Version
+	// nötig ist (SPEC.md 18.5).
+	Komponente, Abhilfe string
+	PerUpdate           bool
 }
 
 type updatesDaten struct {
@@ -113,7 +114,9 @@ type updatesDaten struct {
 	LueckeAktiv   bool
 	LueckeStand   string
 	LueckeKlasse  string
-	Luecken       []luecke
+	Luecken       []lueckeZeile
+	// Ungenutzt sind Funde in nicht einkompilierten Go-Paketen.
+	Ungenutzt []lueckeZeile
 }
 
 func datum(u int64) string {
@@ -304,18 +307,18 @@ func (s *Server) updatesDaten(ctx context.Context) (updatesDaten, int) {
 			switch e.Zustand {
 			case "betroffen":
 				betroffen++
-				ids := ""
-				for i, id := range e.IDs {
-					if i > 0 {
-						ids += ", "
-					}
-					ids += id
-				}
-				d.Luecken = append(d.Luecken, luecke{e.Name, e.Version, ids, e.Schwere})
+				z := lueckeZeile{Name: e.Name, Version: e.Version, IDs: strings.Join(e.IDs, ", "), Schwere: e.Schwere, Komponente: e.Komponente}
+				z.Abhilfe, z.PerUpdate = luecke.Abhilfe(e, u.Luecke.Stand.Kandidat, u.Luecke.Stand.Geprueft)
+				d.Luecken = append(d.Luecken, z)
 			case "fehler":
 				fehler++
 			}
+			if len(e.Ungenutzt) > 0 {
+				d.Ungenutzt = append(d.Ungenutzt, lueckeZeile{Name: e.Name, Version: e.Version, IDs: strings.Join(e.Ungenutzt, ", "), Komponente: e.Komponente})
+			}
 		}
+		// Funde, die ein Update auf dem Server behebt, zuerst.
+		sort.SliceStable(d.Luecken, func(i, j int) bool { return d.Luecken[i].PerUpdate && !d.Luecken[j].PerUpdate })
 		stand := "geprüft " + datum(u.Luecke.Geprueft) + ": "
 		switch {
 		case fehler > 0:
