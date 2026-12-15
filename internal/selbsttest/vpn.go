@@ -54,10 +54,10 @@ func (r *runner) vpnPruefen(ctx context.Context) {
 	}
 }
 
-// anbieterPruefung bewertet die hinterlegten Verbindungen zu VPN-Anbietern
+// anbieterPruefung bewertet die hinterlegten Ausgangsverbindungen des Mixers
 // (SPEC.md 12.5) aus dem Zustand des WireGuard-Adapters.
 func anbieterPruefung(u vpn.Uebersicht, now time.Time) Pruefung {
-	p := Pruefung{Bereich: "VPN", Titel: "Ausgang über VPN-Anbieter"}
+	p := Pruefung{Bereich: "VPN", Titel: "VPN-Ausgangs-Mixer"}
 	var gesperrt, still []string
 	nutzbar := 0
 	for _, a := range u.Anbieter {
@@ -73,23 +73,23 @@ func anbieterPruefung(u vpn.Uebersicht, now time.Time) Pruefung {
 	}
 	switch {
 	case u.AnbieterFehler != "":
-		p.Status, p.Text = Problem, "Die gespeicherten Anbieter-Verbindungen sind unlesbar; Geräte im Modus „über VPN-Anbieter“ sind gesperrt."
-		p.Schritt = "In der VPN-Verwaltung unter „VPN-Anbieter“ die Konfigurationen erneut einfügen."
+		p.Status, p.Text = Problem, "Die gespeicherten Ausgangsverbindungen sind unlesbar; Geräte im Modus „über den Ausgangs-Mixer“ sind gesperrt."
+		p.Schritt = "In der VPN-Verwaltung unter „VPN-Ausgangs-Mixer“ die Konfigurationen erneut einfügen."
 	case nutzbar == 0 && len(still) == 0:
-		p.Status, p.Text = Problem, "Der Weg über keine der Anbieter-Verbindungen ist nachgewiesen; Geräte in diesem Modus sind gesperrt und gehen nie direkt ins Internet."
-		p.Schritt = "In der VPN-Verwaltung unter „VPN-Anbieter“ den Zustand ansehen; „sudo familienwoelkchen diagnose familienwoelkchen“ zeigt Einzelheiten."
+		p.Status, p.Text = Problem, "Der Weg über keine der Ausgangsverbindungen ist nachgewiesen; Geräte in diesem Modus sind gesperrt und gehen nie direkt ins Internet."
+		p.Schritt = "In der VPN-Verwaltung unter „VPN-Ausgangs-Mixer“ den Zustand ansehen; „sudo familienwoelkchen diagnose familienwoelkchen“ zeigt Einzelheiten."
 	case nutzbar == 0:
-		p.Status, p.Text = Hinweis, "Die Anbieter-Verbindungen sind eingerichtet, aber keine hatte zuletzt einen Handshake; Geräte in diesem Modus erreichen das Internet womöglich nicht."
+		p.Status, p.Text = Hinweis, "Die Ausgangsverbindungen sind eingerichtet, aber keine hatte zuletzt einen Handshake; Geräte in diesem Modus erreichen das Internet womöglich nicht."
 		p.Schritt = "Beim Anbieter prüfen, ob die Schlüssel noch gelten und die Server erreichbar sind; sonst neue Konfigurationen einfügen."
 	case len(gesperrt)+len(still) > 0:
 		p.Status = Hinweis
-		p.Text = fmt.Sprintf("%d von %d Anbieter-Verbindungen nutzbar; gestört: Verbindung %s. Ihre Geräte nutzen die übrigen.",
+		p.Text = fmt.Sprintf("%d von %d Ausgangsverbindungen nutzbar; gestört: Verbindung %s. Ihre Geräte nutzen die übrigen.",
 			nutzbar, len(u.Anbieter), strings.Join(append(gesperrt, still...), ", "))
-		p.Schritt = "In der VPN-Verwaltung unter „VPN-Anbieter“ die gestörten Verbindungen prüfen, ersetzen oder entfernen."
+		p.Schritt = "In der VPN-Verwaltung unter „VPN-Ausgangs-Mixer“ die gestörten Verbindungen prüfen, ersetzen oder entfernen."
 	default:
-		p.Status, p.Text = OK, fmt.Sprintf("%d Anbieter-Verbindungen stehen; der Weg ist nachgewiesen.", nutzbar)
+		p.Status, p.Text = OK, fmt.Sprintf("%d Ausgangsverbindungen stehen; der Weg ist nachgewiesen.", nutzbar)
 		if nutzbar == 1 {
-			p.Text = "Die Verbindung zum VPN-Anbieter steht; der Weg ist nachgewiesen."
+			p.Text = "Die Ausgangsverbindung des Mixers steht; der Weg ist nachgewiesen."
 		}
 	}
 	return p

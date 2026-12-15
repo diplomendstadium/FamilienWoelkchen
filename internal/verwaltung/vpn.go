@@ -144,13 +144,13 @@ type geraetZeile struct {
 	// VPN-Anbieter (SPEC.md 12.5).
 	Tor, Anbieter bool
 	ModusName     string
-	// AnbieterNr ist die gerade zugewiesene Anbieter-Verbindung (0: keine),
+	// AnbieterNr ist die gerade zugewiesene Ausgangsverbindung (0: keine),
 	// AnbieterName ihr Name (leer: keiner).
 	AnbieterNr   int
 	AnbieterName string
 }
 
-// anbieterNamen ordnet den Nummern der Anbieter-Verbindungen ihre Namen zu.
+// anbieterNamen ordnet den Nummern der Ausgangsverbindungen ihre Namen zu.
 func anbieterNamen(l []vpn.AnbieterAnsicht) map[int]string {
 	m := map[int]string{}
 	for _, a := range l {
@@ -159,7 +159,7 @@ func anbieterNamen(l []vpn.AnbieterAnsicht) map[int]string {
 	return m
 }
 
-var modusNamen = map[string]string{vpn.ModusNormal: "normal", vpn.ModusTor: "Tor", vpn.ModusAnbieter: "über VPN-Anbieter"}
+var modusNamen = map[string]string{vpn.ModusNormal: "normal", vpn.ModusTor: "Tor", vpn.ModusAnbieter: "über den Ausgangs-Mixer"}
 
 type vpnStartDaten struct {
 	Fehler      string
@@ -172,10 +172,14 @@ type vpnStartDaten struct {
 	// Prüfzustand nach einer Wiederherstellung.
 	PruefungSicherung, PruefungSeit string
 	Gesperrte                       int
-	// AnbieterGestoert zählt Anbieter-Verbindungen ohne nachgewiesenen Weg
+	// AnbieterGestoert zählt Ausgangsverbindungen ohne nachgewiesenen Weg
 	// oder ohne frischen Handshake; AnbieterKeine: keine ist nutzbar.
 	AnbieterGestoert int
 	AnbieterKeine    bool
+	// Verkehr ist das Schaubild der Datenmenge aller Geräte (28 Tage);
+	// VerkehrFehler: nicht abrufbar.
+	Verkehr       vpnVerkehr
+	VerkehrFehler bool
 }
 
 type dnsKurz struct {
@@ -208,7 +212,7 @@ func (s *Server) geraetZeile(g vpn.GeraetAnsicht) geraetZeile {
 	case g.TorGesperrt:
 		z.Status, z.Klasse = "gesperrt: Tor-Modus abgewählt", "schlecht"
 	case g.AnbieterGesperrt:
-		z.Status, z.Klasse = "gesperrt: Weg über den VPN-Anbieter nicht nachgewiesen", "schlecht"
+		z.Status, z.Klasse = "gesperrt: Weg über den Ausgangs-Mixer nicht nachgewiesen", "schlecht"
 	}
 	return z
 }
@@ -250,6 +254,14 @@ func (s *Server) vpnStart(w http.ResponseWriter, r *http.Request, ss *Sitzung) {
 		}
 	}
 	d.AnbieterKeine = len(d.Status.Anbieter) > 0 && nutzbar == 0
+	if d.Fehler == "" {
+		var stunden []vpn.Stundenwert
+		if err := s.lokal(ctx, vpn.Socket, "verkehr.gesamt", nil, &stunden); err != nil {
+			d.VerkehrFehler = true
+		} else {
+			d.Verkehr = vpnVerkehrAus(stunden, s.cfg.Now())
+		}
+	}
 	if p := d.Status.Pruefung; p != nil {
 		d.PruefungSeit = zeit(time.Unix(p.Seit, 0))
 		d.PruefungSicherung = zeit(time.Unix(p.Sicherung, 0))
@@ -497,7 +509,7 @@ func modusZiele(d vpnGeraetDaten, modus string) []modusZiel {
 		wert, text string
 		da         bool
 	}{{vpn.ModusNormal, "Auf normal umstellen", true}, {vpn.ModusTor, "Auf Tor-Modus umstellen", d.TorGewaehlt},
-		{vpn.ModusAnbieter, "Auf „über VPN-Anbieter“ umstellen", d.AnbieterDa}} {
+		{vpn.ModusAnbieter, "Auf „über den Ausgangs-Mixer“ umstellen", d.AnbieterDa}} {
 		if z.wert != modus && z.da {
 			out = append(out, modusZiel{Wert: z.wert, Text: z.text})
 		}
@@ -662,7 +674,7 @@ func (s *Server) vpnGeraetAktion(w http.ResponseWriter, r *http.Request) {
 		case vpn.ModusTor:
 			ss.Hinweis = "Das Gerät ist auf den Tor-Modus umgestellt. Bestehende Verbindungen wurden getrennt; ab jetzt geht TCP-Verkehr nur über Tor."
 		case vpn.ModusAnbieter:
-			ss.Hinweis = "Das Gerät ist auf „über VPN-Anbieter“ umgestellt. Bestehende Verbindungen wurden getrennt; ab jetzt geht sein Verkehr ins Internet nur über den Anbieter."
+			ss.Hinweis = "Das Gerät ist auf „über den Ausgangs-Mixer“ umgestellt. Bestehende Verbindungen wurden getrennt; ab jetzt geht sein Verkehr ins Internet nur über den Anbieter."
 		}
 	case "widerrufen":
 		if f["verstanden"] != "ja" {

@@ -66,8 +66,12 @@ const (
 	// maxRate ist die höchste plausible Rate (10 Gbit/s); größere Deltas sind
 	// Messfehler und werden verworfen.
 	maxRate = 1_250_000_000
-	// Aufbewahrung der Stundenwerte (SPEC.md 12.3, 8.1).
+	// Aufbewahrung der Stundenwerte je Gerät (SPEC.md 12.3, 8.1).
 	Stunden = 336
+	// StundenGesamt ist die Aufbewahrung der anonymen Stundensummen aller
+	// Geräte: 30 Tage, damit die VPN-Übersicht 28 volle Kalendertage in
+	// Europe/Berlin (auch über Sommerzeitwechsel) zeigen kann.
+	StundenGesamt = 720
 )
 
 // Delta berechnet das nichtnegative Delta zweier Zählerstände. Ein kleinerer
@@ -158,7 +162,7 @@ func (s *Store) Messen(ctx context.Context, peers map[string]PeerZaehler) error 
 	if _, err := tx.ExecContext(ctx, `DELETE FROM traffic_hour WHERE hour_utc < ?`, grenze); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM traffic_total_hour WHERE hour_utc < ?`, grenze); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM traffic_total_hour WHERE hour_utc < ?`, h-StundenGesamt+1); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO setting (key, value) VALUES ('messung.zuletzt', ?)
@@ -230,6 +234,40 @@ func (s *Store) Verkehr(ctx context.Context, id string) ([]Stundenwert, error) {
 	}
 	out := make([]Stundenwert, 0, Stunden)
 	for i := h - Stunden + 1; i <= h; i++ {
+		w, ok := m[i]
+		if !ok {
+			w = Stundenwert{Stunde: i}
+		}
+		out = append(out, w)
+	}
+	return out, nil
+}
+
+// VerkehrGesamt liefert die anonymen Stundensummen aller Geräte der letzten
+// 720 Stunden (SPEC.md 12.3): nur die Zähler der WireGuard-Peers, also kein
+// Verkehr des Servers selbst (Updates, Speedtests, Mail). Stunden ohne
+// Messung haben Messung=false. RX ist vom Gerät gesendet, TX zum Gerät.
+func (s *Store) VerkehrGesamt(ctx context.Context) ([]Stundenwert, error) {
+	h := Stunde(s.Now())
+	rows, err := s.DB.QueryContext(ctx, `SELECT hour_utc, rx_bytes, tx_bytes FROM traffic_total_hour WHERE hour_utc > ?`, h-StundenGesamt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	m := map[int64]Stundenwert{}
+	for rows.Next() {
+		var w Stundenwert
+		if err := rows.Scan(&w.Stunde, &w.RX, &w.TX); err != nil {
+			return nil, err
+		}
+		w.Messung = true
+		m[w.Stunde] = w
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	out := make([]Stundenwert, 0, StundenGesamt)
+	for i := h - StundenGesamt + 1; i <= h; i++ {
 		w, ok := m[i]
 		if !ok {
 			w = Stundenwert{Stunde: i}

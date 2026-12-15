@@ -110,8 +110,8 @@
 <li><strong>Fehlalarme:</strong> Andere Programme können die genannten Ports zufällig nutzen. Dann lassen sich die Protokollregeln auf der Seite des Geräts für dieses eine Gerät aussetzen. Sperrt eine Liste eine harmlose Seite, hilft eine <a href="/dns">Freigabe</a>.</li>
 </ul>
 
-<h2 id="anbieter">Ausgang über VPN-Anbieter</h2>
-<p>Der Server braucht vom Anbieter eine WireGuard-Konfiguration für Linux, die du unter <a href="/anbieter">VPN-Anbieter</a> einfügst. Danach stellst du einzelne Geräte auf „über VPN-Anbieter“ um. Beim Anbieter zählt jeder Schlüssel des Servers als ein Gerät, egal wie viele deiner Geräte diesen Modus nutzen. Stand der Angaben: {{.Daten.AnbieterGeprueft}}; die Seiten der Anbieter können sich ändern.</p>
+<h2 id="mixer">VPN-Ausgangs-Mixer: Verbindungen von VPN-Anbietern</h2>
+<p>Der Server braucht vom Anbieter eine WireGuard-Konfiguration für Linux, die du unter <a href="/mixer">VPN-Ausgangs-Mixer</a> einfügst. Danach stellst du einzelne Geräte auf „über den Ausgangs-Mixer“ um. Beim Anbieter zählt jeder Schlüssel des Servers als ein Gerät, egal wie viele deiner Geräte diesen Modus nutzen. Stand der Angaben: {{.Daten.AnbieterGeprueft}}; die Seiten der Anbieter können sich ändern.</p>
 <p><strong>Mehrere Verbindungen:</strong> Bis zu zehn Konfigurationen lassen sich hinterlegen, etwa zu Servern in verschiedenen Ländern oder bei zwei Anbietern. Jedes Gerät erhält zufällig eine davon und alle zwei Stunden eine andere, sobald es gerade nichts überträgt; fällt eine aus, wechseln ihre Geräte sofort auf eine funktionierende. Jede weitere Konfiguration fügst du einzeln mit „Verbindung hinterlegen“ ein.</p>
 <p><strong>Wichtig für beide:</strong> Zusatzoptionen wie „Kill Switch“ oder Multihop nicht wählen. Sie fügen Zeilen wie <code>PostUp</code> hinzu, die der Server ablehnt; den Schutz vor dem direkten Weg übernimmt er selbst. Die Konfiguration enthält den privaten Schlüssel: nicht weitergeben, nach dem Einfügen die Datei löschen.</p>
 <h3>Mullvad VPN</h3>
@@ -119,7 +119,7 @@
 <li>Bei Mullvad mit der Kontonummer anmelden und den Konfigurationsgenerator für WireGuard öffnen: <a href="https://mullvad.net/en/account/wireguard-config" rel="noreferrer">mullvad.net/en/account/wireguard-config</a>.</li>
 <li>Als Plattform Linux wählen, einen neuen Schlüssel erzeugen lassen (Mullvad empfiehlt einen eigenen Schlüssel je Gerät) und einen Standort wählen.</li>
 <li>Die Konfigurationsdatei herunterladen (etwa <code>se-mma-wg-001.conf</code>), mit einem Texteditor öffnen und den ganzen Inhalt kopieren.</li>
-<li>Unter <a href="/anbieter">VPN-Anbieter</a> einfügen und „Verbindung hinterlegen“ wählen.</li>
+<li>Unter <a href="/mixer">VPN-Ausgangs-Mixer</a> einfügen und „Verbindung hinterlegen“ wählen.</li>
 <li>Für weitere Verbindungen einen anderen Standort wählen, die Datei herunterladen und ebenso einfügen.</li>
 </ol>
 <p class="leise klein">Die hinterlegten Geräte und Schlüssel verwaltet Mullvad unter <a href="https://mullvad.net/en/account/devices" rel="noreferrer">mullvad.net/en/account/devices</a>. Wird der Schlüssel dort gelöscht, endet die Verbindung; dann eine neue Konfiguration erzeugen und einfügen.</p>
@@ -129,7 +129,7 @@
 <li>Im IVPN-Kundenbereich anmelden, „VPN Accounts“ und dort den Reiter „WireGuard“ öffnen, unter „WireGuard Key Management“ „Add New Key“ wählen, den <strong>öffentlichen</strong> Schlüssel einfügen und „Add Key“ wählen.</li>
 <li>Die neben dem Schlüssel angezeigten Adressen notieren (IPv4 wie <code>172.x.y.z</code>, IPv6 wie <code>fd00:4956:504e:ffff::…</code>).</li>
 <li>Auf der Seite „Server Status“ von IVPN einen WireGuard-Server wählen und dessen Namen und öffentlichen Schlüssel notieren. Als Port eignet sich zum Beispiel 2049.</li>
-<li>Diesen Text mit den eigenen Werten unter <a href="/anbieter">VPN-Anbieter</a> einfügen:
+<li>Diesen Text mit den eigenen Werten unter <a href="/mixer">VPN-Ausgangs-Mixer</a> einfügen:
 <pre>[Interface]
 PrivateKey = privater Schlüssel aus Schritt 1
 Address = 172.x.y.z/32, fd00:4956:504e:ffff::x:y/128

@@ -13,9 +13,9 @@
 <p><button type="submit">Geräte freigeben</button> <span class="leise klein">Verlangt eine frische Bestätigung mit Passwort und Code.</span></p>
 </form>{{end}}
 </div>{{end}}
-{{if .Status.AnbieterFehler}}<p class="meldung warnung">{{.Status.AnbieterFehler}} Details unter <a href="/anbieter">VPN-Anbieter</a>.</p>{{end}}
-{{if .AnbieterKeine}}<p class="meldung warnung">Keine Verbindung zu einem VPN-Anbieter ist gerade nutzbar. Geräte im Modus „über VPN-Anbieter“ erreichen das Internet nicht und gehen nie direkt hinaus. Details unter <a href="/anbieter">VPN-Anbieter</a>.</p>
-{{else if .AnbieterGestoert}}<p class="meldung hinweis">{{.AnbieterGestoert}} von {{len .Status.Anbieter}} Verbindungen zu VPN-Anbietern {{if eq .AnbieterGestoert 1}}ist{{else}}sind{{end}} gestört; ihre Geräte nutzen eine der übrigen. Details unter <a href="/anbieter">VPN-Anbieter</a>.</p>{{end}}
+{{if .Status.AnbieterFehler}}<p class="meldung warnung">{{.Status.AnbieterFehler}} Details unter <a href="/mixer">VPN-Ausgangs-Mixer</a>.</p>{{end}}
+{{if .AnbieterKeine}}<p class="meldung warnung">Keine Ausgangsverbindung des VPN-Ausgangs-Mixers ist gerade nutzbar. Geräte im Modus „über den Ausgangs-Mixer“ erreichen das Internet nicht und gehen nie direkt hinaus. Details unter <a href="/mixer">VPN-Ausgangs-Mixer</a>.</p>
+{{else if .AnbieterGestoert}}<p class="meldung hinweis">{{.AnbieterGestoert}} von {{len .Status.Anbieter}} Ausgangsverbindungen des Mixers {{if eq .AnbieterGestoert 1}}ist{{else}}sind{{end}} gestört; ihre Geräte nutzen eine der übrigen. Details unter <a href="/mixer">VPN-Ausgangs-Mixer</a>.</p>{{end}}
 {{with .DNS}}{{if .Notanker}}<p class="meldung warnung"><strong>Notanker aktiv:</strong> Die Resolver auf Rang 1 und 2 antworten nicht; DNS-Anfragen beantwortet gerade Rang 3. Details unter <a href="/dns">DNS-Filter</a>.</p>{{end}}{{end}}
 <div class="karte">
 <p><strong>{{.Status.Aktive}}</strong> von {{.Status.Max}} möglichen aktiven Geräten. Verbindungsziel <code>{{.Status.Endpoint}}</code>, Tunnel für IPv4 und IPv6{{if not .Status.IPv6Ausgang}} (der Server hat keinen IPv6-Ausgang: IPv6 bleibt im Tunnel gesperrt, Geräte nutzen IPv4; einschalten lässt sich IPv6 nur als root im Terminal mit <code>sudo familienwoelkchen install --ipv6 ja</code>){{end}}.</p>
@@ -25,12 +25,18 @@
 <thead><tr><th scope="col">Gerät</th><th scope="col">Zustand</th><th scope="col">Letzte Verbindung</th><th scope="col">Verkehr 24 h</th></tr></thead>
 <tbody>{{range .Geraete}}<tr>
 <td><a href="/geraete/{{.ID}}">{{.Name}}</a><br><span class="leise klein">{{.Adresse4}}</span></td>
-<td><span class="zustand {{.Klasse}}">{{.Status}}</span>{{if .Ablauf}}<br><span class="leise klein">bis {{.Ablauf}}</span>{{end}}{{if .Tor}}<br><span class="leise klein">Tor-Modus</span>{{end}}{{if .Anbieter}}<br><span class="leise klein">über VPN-Anbieter{{if .AnbieterNr}} (Verbindung {{.AnbieterNr}}{{with .AnbieterName}} · {{.}}{{end}}){{end}}</span>{{end}}{{if .TorrentFrei}}<br><span class="leise klein">Torrent-Regeln ausgesetzt</span>{{end}}</td>
+<td><span class="zustand {{.Klasse}}">{{.Status}}</span>{{if .Ablauf}}<br><span class="leise klein">bis {{.Ablauf}}</span>{{end}}{{if .Tor}}<br><span class="leise klein">Tor-Modus</span>{{end}}{{if .Anbieter}}<br><span class="leise klein">über den Ausgangs-Mixer{{if .AnbieterNr}} (Verbindung {{.AnbieterNr}}{{with .AnbieterName}} · {{.}}{{end}}){{end}}</span>{{end}}{{if .TorrentFrei}}<br><span class="leise klein">Torrent-Regeln ausgesetzt</span>{{end}}</td>
 <td>{{.Letzte}}</td>
 <td>↑ {{.Empfangen24}}<br>↓ {{.Gesendet24}}</td>
 </tr>{{end}}</tbody></table>
 <p class="leise klein">„Letzte Verbindung“ ist der letzte erfolgreiche WireGuard-Handshake. Er zeigt, dass das Gerät verbunden war, nicht, dass jemand es benutzt hat. ↑ vom Gerät gesendet, ↓ zum Gerät.</p>
 {{else}}<p class="leise">Noch keine Geräte eingerichtet.</p>{{end}}
+<h2>Datenmenge aller Geräte, letzte 28 Tage</h2>
+{{if .VerkehrFehler}}<p class="meldung warnung">Die Verkehrsstatistik ist gerade nicht abrufbar.</p>
+{{else}}{{with .Verkehr}}{{if .Schaubild}}{{.Schaubild}}{{else}}<p class="leise">Noch keine Messungen.</p>{{end}}
+<p>In den letzten 28 Tagen haben alle Geräte zusammen <strong>{{.Runter}}</strong> heruntergeladen und <strong>{{.Hoch}}</strong> hochgeladen (zusammen {{.Gesamt}}).{{if .Unvollstaendig}} Erfasst seit {{.Seit}}; frühere Tage fehlen.{{end}}</p>
+<p class="leise klein">Gezählt wird nur, was durch die WireGuard-Tunnel der Geräte geht, gleich ob normal, über Tor oder über den VPN-Ausgangs-Mixer, auch Zugriffe auf Cloud, Pad und Mail dieses Servers. Was der Server selbst lädt (Updates, Sperrlisten, Speedtests des Mixers, Mail von außen), zählt nicht mit. Die Werte sind verschlüsselte Tunnelbytes einschließlich WireGuard-Verpackung; 1 GB = 1.000.000.000 Byte. Gelöschte Geräte bleiben in den Summen enthalten.</p>
+{{end}}{{end}}
 {{end}}
 <h2>DNS-Filter</h2>
 {{if .DNSFehler}}<p class="meldung warnung">Der DNS-Filter ist gerade nicht erreichbar.</p>

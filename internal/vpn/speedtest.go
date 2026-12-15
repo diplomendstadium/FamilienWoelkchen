@@ -39,7 +39,7 @@ const (
 	SpeedtestPauseMax = 90 * time.Minute
 	// SpeedtestSchnellMbps: Liegen alle Messungen einer Runde darüber,
 	// bleiben alle Verbindungen in Gebrauch.
-	SpeedtestSchnellMbps = 50
+	SpeedtestSchnellMbps = 100
 	// Grenzen einer Messung.
 	SpeedtestBytes = 25_000_000
 	SpeedtestDauer = 10 * time.Second

@@ -26,9 +26,9 @@ var katalogS6 = map[string]Def{
 		Schwere: Warnung, Komponenten: []string{"tunnel"}, Art: "dienste",
 		Params: map[string]string{"1": "Verbindung 1", "2": "Verbindung 2", "3": "Verbindung 3", "4": "Verbindung 4", "5": "Verbindung 5",
 			"6": "Verbindung 6", "7": "Verbindung 7", "8": "Verbindung 8", "9": "Verbindung 9", "10": "Verbindung 10"},
-		Titel:      "VPN-Anbieter seit über einer Stunde nicht verbunden",
-		Erklaerung: "Mit der genannten Verbindung zu einem VPN-Anbieter gelang seit mehr als einer Stunde kein Handshake. Ihre Geräte nutzen eine der übrigen Verbindungen; gibt es keine funktionierende, erreichen Geräte mit Ausgang über VPN-Anbieter das Internet nicht, die Dienste des Servers aber weiter. Sie weichen nie auf direkten Verkehr aus.",
-		Abhilfe:    "In der VPN-Verwaltung unter „VPN-Anbieter“ den Zustand der Verbindung ansehen. Oft ist das Gerätelimit beim Anbieter erreicht, der Schlüssel dort gelöscht oder der Anbieter-Server gewechselt; dann beim Anbieter eine neue WireGuard-Konfiguration erzeugen und die Verbindung damit ersetzen oder sie entfernen.",
+		Titel:      "Ausgangsverbindung des VPN-Ausgangs-Mixers seit über einer Stunde getrennt",
+		Erklaerung: "Über die genannte Ausgangsverbindung des VPN-Ausgangs-Mixers gelang seit mehr als einer Stunde kein Handshake mit dem VPN-Anbieter. Ihre Geräte nutzen eine der übrigen Verbindungen; gibt es keine funktionierende, erreichen Geräte im Modus „über den Ausgangs-Mixer“ das Internet nicht, die Dienste des Servers aber weiter. Sie weichen nie auf direkten Verkehr aus.",
+		Abhilfe:    "In der VPN-Verwaltung unter „VPN-Ausgangs-Mixer“ den Zustand der Verbindung ansehen. Oft ist das Gerätelimit beim Anbieter erreicht, der Schlüssel dort gelöscht oder der Anbieter-Server gewechselt; dann beim Anbieter eine neue WireGuard-Konfiguration erzeugen und die Verbindung damit ersetzen oder sie entfernen.",
 	},
 	"DNS_RESOLVER_AUSFALL": {
 		Schwere: Warnung, Komponenten: []string{"dns"}, Art: "dienste",

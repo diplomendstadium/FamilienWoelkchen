@@ -8,6 +8,7 @@ import (
 	"html"
 	"maps"
 	"net/http"
+	"net/http/httptest"
 
 	"net/netip"
 	"net/url"
@@ -431,7 +432,7 @@ func TestVPNNeuImTorModus(t *testing.T) {
 	}
 }
 
-// Ausgang über einen VPN-Anbieter (SPEC.md 12.5): Hinterlegen ohne, Ersetzen
+// VPN-Ausgangs-Mixer (SPEC.md 12.5): Hinterlegen ohne, Ersetzen
 // und Entfernen nur mit frischer Bestätigung; Schlüssel nie in einer Seite.
 func TestVPNAnbieter(t *testing.T) {
 	u, wg := vpnUmgebung(t)
@@ -441,23 +442,35 @@ func TestVPNAnbieter(t *testing.T) {
 	priv := "eM7eC1d1R4lBFZ0Ys9fHMxIcYbIYG2SDGPV3IdNz+Hc="
 	konfig := "[Interface]\nPrivateKey = " + priv + "\nAddress = 10.66.1.2/32\nDNS = 10.64.0.1\n\n[Peer]\nPublicKey = 7bYbI4e0GQOVg8T1pOH9fZZbZ1kKYk6Qj0p3n0B6uFI=\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = vpn.example.net:51820\n"
 
-	b := c.do("GET", "/anbieter", nil).Body.String()
-	if !strings.Contains(b, "Verbindung hinterlegen") || !strings.Contains(b, "/anleitungen#anbieter") {
-		t.Fatalf("Anbieter-Seite ohne Formular:\n%s", b)
+	b := c.do("GET", "/mixer", nil).Body.String()
+	if !strings.Contains(b, "Verbindung hinterlegen") || !strings.Contains(b, "/anleitungen#mixer") || !strings.Contains(b, "<h1>VPN-Ausgangs-Mixer</h1>") {
+		t.Fatalf("Mixer-Seite ohne Formular:\n%s", b)
+	}
+	// Die frühere Adresse leitet mit erhaltener Methode weiter.
+	for _, m := range []string{"GET", "POST"} {
+		var r *httptest.ResponseRecorder
+		if m == "GET" {
+			r = c.do("GET", "/anbieter", nil)
+		} else {
+			r = c.post("/anbieter", "aktion", "benennen", "nr", "1", "name", "x")
+		}
+		if r.Code != http.StatusPermanentRedirect || r.Header().Get("Location") != "/mixer" {
+			t.Errorf("%s /anbieter: %d %q", m, r.Code, r.Header().Get("Location"))
+		}
 	}
 	if b = c.do("GET", "/geraete/neu", nil).Body.String(); strings.Contains(b, `value="anbieter"`) {
 		t.Fatal("Modus anbieter ohne Verbindung angeboten")
 	}
 	// Ungültig: Erklärung, der Text kommt nicht zurück ins Formular.
-	b = c.post("/anbieter", "aktion", "speichern", "konfig", konfig+"PostUp = reboot\n").Body.String()
+	b = c.post("/mixer", "aktion", "speichern", "konfig", konfig+"PostUp = reboot\n").Body.String()
 	if !strings.Contains(b, "Befehle aus der Konfiguration") || strings.Contains(b, priv) {
 		t.Fatalf("Ablehnung:\n%s", b)
 	}
-	wantRedirect(t, c.post("/anbieter", "aktion", "speichern", "konfig", konfig), "/anbieter")
-	b = c.do("GET", "/anbieter", nil).Body.String()
-	for _, w := range []string{"vpn.example.net:51820", "10.66.1.2", "10.64.0.1", "verbunden", "<h2>Verbindung 1</h2>", "Mit Passwort und Code bestätigen", "bis zu 10 Verbindungen"} {
+	wantRedirect(t, c.post("/mixer", "aktion", "speichern", "konfig", konfig), "/mixer")
+	b = c.do("GET", "/mixer", nil).Body.String()
+	for _, w := range []string{"vpn.example.net:51820", "10.66.1.2", "10.64.0.1", "verbunden", "<h2>Verbindung 1</h2>", "Mit Passwort und Code bestätigen", "bis zu 10 Ausgangsverbindungen"} {
 		if !strings.Contains(b, w) && !(w == "verbunden" && strings.Contains(b, "noch kein Handshake")) {
-			t.Errorf("Anbieter-Seite ohne %q", w)
+			t.Errorf("Mixer-Seite ohne %q", w)
 		}
 	}
 	if strings.Contains(b, priv) {
@@ -465,14 +478,14 @@ func TestVPNAnbieter(t *testing.T) {
 	}
 	// Gerät anlegen und umstellen.
 	b = c.post("/geraete/neu", "name", "Tablet", "ablauf", "", "verfahren", "server", "public_key", "", "antwort", "html", "modus", "anbieter").Body.String()
-	if !strings.Contains(b, "über VPN-Anbieter“ angelegt") {
+	if !strings.Contains(b, "über den Ausgangs-Mixer“ angelegt") {
 		t.Fatalf("Anlage im Anbieter-Modus:\n%s", b)
 	}
 	id := geraeteLink.FindStringSubmatch(b)[1]
 	if len(wg.sets.Anb4) != 1 || len(wg.sets.V4) != 1 {
 		t.Fatalf("Sets: %+v", wg.sets)
 	}
-	if b = c.do("GET", "/geraete/"+id, nil).Body.String(); !strings.Contains(b, "Modus <strong>über VPN-Anbieter</strong>") || !strings.Contains(b, "Auf normal umstellen") ||
+	if b = c.do("GET", "/geraete/"+id, nil).Body.String(); !strings.Contains(b, "Modus <strong>über den Ausgangs-Mixer</strong>") || !strings.Contains(b, "Auf normal umstellen") ||
 		!strings.Contains(b, "Verbindung 1</a> (<code>vpn.example.net:51820</code>)") {
 		t.Fatalf("Geräteseite:\n%s", b)
 	}
@@ -497,46 +510,46 @@ func TestVPNAnbieter(t *testing.T) {
 	// Weitere Verbindungen, Ersetzen und Entfernen nur mit frischer
 	// Bestätigung.
 	konfig2 := strings.Replace(konfig, "vpn.example.net", "vpn2.example.net", 1)
-	wantRedirect(t, c.post("/anbieter", "aktion", "speichern", "konfig", konfig2), "/bestaetigen")
-	wantRedirect(t, c.post("/anbieter", "aktion", "entfernen", "nr", "1", "verstanden", "ja"), "/bestaetigen")
-	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/anbieter")
-	wantRedirect(t, c.post("/anbieter", "aktion", "speichern", "konfig", konfig2, "name", "Mullvad Frankfurt"), "/anbieter")
-	b = c.do("GET", "/anbieter", nil).Body.String()
+	wantRedirect(t, c.post("/mixer", "aktion", "speichern", "konfig", konfig2), "/bestaetigen")
+	wantRedirect(t, c.post("/mixer", "aktion", "entfernen", "nr", "1", "verstanden", "ja"), "/bestaetigen")
+	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/mixer")
+	wantRedirect(t, c.post("/mixer", "aktion", "speichern", "konfig", konfig2, "name", "Mullvad Frankfurt"), "/mixer")
+	b = c.do("GET", "/mixer", nil).Body.String()
 	for _, w := range []string{"<h2>Verbindung 2 · Mullvad Frankfurt</h2>", "vpn2.example.net:51820", "Weitere Verbindung hinterlegen", "Verbindung 2 ersetzen", "wechseln auf eine der übrigen",
 		"Mittlere Geschwindigkeit der letzten 7 Tage</th><td>noch keine Messung", "Ab 5 funktionierenden Verbindungen", "Gerade sind es weniger", `value="Mullvad Frankfurt"`} {
 		if !strings.Contains(b, w) {
-			t.Errorf("Anbieter-Seite ohne %q", w)
+			t.Errorf("Mixer-Seite ohne %q", w)
 		}
 	}
 	// Umbenennen (SPEC.md 12.5); ungültige Namen lehnt der Adapter ab.
-	wantRedirect(t, c.post("/anbieter", "aktion", "benennen", "nr", "1", "name", "IVPN Berlin"), "/anbieter")
-	if b = c.do("GET", "/anbieter", nil).Body.String(); !strings.Contains(b, "<h2>Verbindung 1 · IVPN Berlin</h2>") || !strings.Contains(b, "Name von Verbindung 1 ist gespeichert") {
+	wantRedirect(t, c.post("/mixer", "aktion", "benennen", "nr", "1", "name", "IVPN Berlin"), "/mixer")
+	if b = c.do("GET", "/mixer", nil).Body.String(); !strings.Contains(b, "<h2>Verbindung 1 · IVPN Berlin</h2>") || !strings.Contains(b, "Name von Verbindung 1 ist gespeichert") {
 		t.Fatalf("Umbenennen:\n%s", b)
 	}
-	wantRedirect(t, c.post("/anbieter", "aktion", "benennen", "nr", "1", "name", "<x>"), "/anbieter")
-	if b = c.do("GET", "/anbieter", nil).Body.String(); !strings.Contains(b, "nur Buchstaben") || !strings.Contains(b, "IVPN Berlin") {
+	wantRedirect(t, c.post("/mixer", "aktion", "benennen", "nr", "1", "name", "<x>"), "/mixer")
+	if b = c.do("GET", "/mixer", nil).Body.String(); !strings.Contains(b, "nur Buchstaben") || !strings.Contains(b, "IVPN Berlin") {
 		t.Fatalf("ungültiger Name:\n%s", b)
 	}
-	if r := c.post("/anbieter", "aktion", "entfernen", "nr", "11", "verstanden", "ja"); r.Code != http.StatusBadRequest {
+	if r := c.post("/mixer", "aktion", "entfernen", "nr", "11", "verstanden", "ja"); r.Code != http.StatusBadRequest {
 		t.Fatalf("Nummer 11: %d", r.Code)
 	}
-	wantRedirect(t, c.post("/anbieter", "aktion", "entfernen", "nr", "1"), "/anbieter")
+	wantRedirect(t, c.post("/mixer", "aktion", "entfernen", "nr", "1"), "/mixer")
 	if len(wg.sets.Anb4) != 1 {
 		t.Fatal("ohne Häkchen entfernt")
 	}
 	// Entfernen einer von zwei: Das Gerät nutzt die übrige.
-	wantRedirect(t, c.post("/anbieter", "aktion", "entfernen", "nr", "1", "verstanden", "ja"), "/anbieter")
+	wantRedirect(t, c.post("/mixer", "aktion", "entfernen", "nr", "1", "verstanden", "ja"), "/mixer")
 	if len(wg.sets.Anb4) != 1 {
 		t.Fatalf("Gerät nach Entfernen einer von zwei Verbindungen gesperrt: %+v", wg.sets)
 	}
 	if b = c.do("GET", "/geraete/"+id, nil).Body.String(); !strings.Contains(b, "Verbindung 2 · Mullvad Frankfurt</a>") {
 		t.Fatalf("Geräteseite nach Entfernen:\n%s", b)
 	}
-	wantRedirect(t, c.post("/anbieter", "aktion", "entfernen", "nr", "2", "verstanden", "ja"), "/anbieter")
+	wantRedirect(t, c.post("/mixer", "aktion", "entfernen", "nr", "2", "verstanden", "ja"), "/mixer")
 	if len(wg.sets.V4) != 0 || len(wg.sets.Anb4) != 0 {
 		t.Fatalf("Anbieter-Gerät nach Entfernen nicht gesperrt: %+v", wg.sets)
 	}
-	if b = c.do("GET", "/", nil).Body.String(); !strings.Contains(b, "über VPN-Anbieter") || !strings.Contains(b, "nicht nachgewiesen") {
+	if b = c.do("GET", "/", nil).Body.String(); !strings.Contains(b, "über den Ausgangs-Mixer") || !strings.Contains(b, "nicht nachgewiesen") {
 		t.Fatalf("Übersicht:\n%s", b)
 	}
 }

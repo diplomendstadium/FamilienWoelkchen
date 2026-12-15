@@ -86,8 +86,13 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /dns", s.vpnDNS)
 	m.HandleFunc("POST /dns", s.vpnDNSAktion)
 	m.HandleFunc("GET /anleitungen", s.vpnAnleitungen)
-	m.HandleFunc("GET /anbieter", s.vpnAnbieter)
-	m.HandleFunc("POST /anbieter", s.vpnAnbieterAktion)
+	m.HandleFunc("GET /mixer", s.vpnAnbieter)
+	m.HandleFunc("POST /mixer", s.vpnAnbieterAktion)
+	// Frühere Adresse der Seite (bis v1.9 „VPN-Anbieter“); 308 erhält bei
+	// einem Formular aus einem noch offenen alten Tab die Methode.
+	m.HandleFunc("/anbieter", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/mixer", http.StatusPermanentRedirect)
+	})
 	m.HandleFunc("GET /qr.js", s.skript("qr.js"))
 	m.HandleFunc("GET /vpn.js", s.skript("vpn.js"))
 	m.HandleFunc("POST /domains", s.mailDomainNeu)

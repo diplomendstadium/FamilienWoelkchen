@@ -1,10 +1,11 @@
-{{define "inhalt"}}<h1>VPN-Anbieter</h1>
+{{define "inhalt"}}<h1>VPN-Ausgangs-Mixer</h1>
 {{with .Daten}}{{if .Fehler}}<p class="meldung fehler" role="alert">{{.Fehler}}</p>{{end}}
-{{if .LadeFehler}}<p class="meldung warnung">{{.LadeFehler}} Bis dahin sind Geräte im Modus „über VPN-Anbieter“ gesperrt.</p>{{end}}
-<p>Geräte im Modus <strong>über VPN-Anbieter</strong> erreichen das Internet nach dem DNS-Filter ausschließlich über eine WireGuard-Verbindung zu einem kommerziellen VPN-Anbieter. Den Modus wählst du je Gerät; neue Geräte sind weiter im Modus normal.</p>
-<p>Du kannst bis zu {{.Max}} Verbindungen hinterlegen, auch von verschiedenen Anbietern oder zu verschiedenen Servern eines Anbieters. Jedes Gerät erhält zufällig eine davon und alle zwei Stunden eine andere, sobald es gerade nichts überträgt; so wechselt seine Ausgangsadresse, ohne laufende Downloads oder Anrufe zu unterbrechen. Fällt eine Verbindung aus (drei Minuten ohne Handshake), weichen ihre Geräte sofort auf eine funktionierende aus. Geräte in diesem Modus: {{.Geraete}}.</p>
+{{if .LadeFehler}}<p class="meldung warnung">{{.LadeFehler}} Bis dahin sind Geräte im Modus „über den Ausgangs-Mixer“ gesperrt.</p>{{end}}
+<p>Der VPN-Ausgangs-Mixer ist ein zusätzlicher Ausgang für einzelne Geräte, getrennt vom eigenen VPN dieses Servers: Geräte im Modus <strong>über den Ausgangs-Mixer</strong> erreichen das Internet nach dem DNS-Filter ausschließlich über eine der hier hinterlegten WireGuard-Verbindungen zu kommerziellen VPN-Anbietern. Den Modus wählst du je Gerät; neue Geräte sind weiter im Modus normal.</p>
+<p>Du kannst bis zu {{.Max}} Ausgangsverbindungen hinterlegen, am besten von verschiedenen Anbietern und zu verschiedenen Servern. Der Mixer verteilt die Geräte zufällig auf sie und gibt jedem Gerät alle zwei Stunden eine andere, sobald es gerade nichts überträgt; so wechselt seine Ausgangsadresse, ohne laufende Downloads oder Anrufe zu unterbrechen. Von außen ist dann schwer zu erkennen, welches Gerät gerade was tut, und kein einzelner Anbieter sieht alles, was deine Geräte im Internet tun. Fällt eine Verbindung aus (drei Minuten ohne Handshake), weichen ihre Geräte sofort auf eine funktionierende aus. Geräte in diesem Modus: {{.Geraete}}.</p>
 <p>Ab {{.SpeedAb}} funktionierenden Verbindungen misst der Server nach einer zufälligen Pause von 20 bis 90 Minuten nacheinander die Geschwindigkeit jeder Verbindung. Bis zur nächsten Messung meiden neue Zuweisungen das langsamste Fünftel; Geräte darauf wechseln in ihrer nächsten Ruhepause. Schaffen alle mehr als {{.SpeedSchnell}} Mbit/s, bleiben alle in Gebrauch. {{if .SpeedAktiv}}{{with .SpeedNaechste}}Nächste Messung gegen {{.}}.{{end}}{{else if .Liste}}<span class="leise">Gerade sind es weniger, deshalb wird nicht gemessen und alle Verbindungen bleiben in Gebrauch.</span>{{end}}</p>
 {{if and .Liste (not .Frisch)}}<p class="meldung hinweis">Ersetzen, Entfernen und weitere Verbindungen verlangen eine frische Bestätigung. <a class="knopf zweit" href="/bestaetigen">Mit Passwort und Code bestätigen</a></p>{{end}}
+{{if gt (len .Liste) 1}}<p class="leise klein">Sortiert nach der mittleren Geschwindigkeit der letzten sieben Tage, schnellste zuerst; Verbindungen ohne gelungene Messung stehen am Ende.</p>{{end}}
 {{range .Liste}}<div class="karte">
 <h2>Verbindung {{.A.Nr}}{{with .A.Name}} · {{.}}{{end}}</h2>
 <p><span class="zustand {{.Klasse}}">{{.Zustand}}</span>{{if .A.Speed.Gemieden}} <span class="zustand warn">bis zur nächsten Messung gemieden: langsamstes Fünftel</span>{{end}}</p>
@@ -21,14 +22,14 @@
 <tr><th scope="row">Hinterlegt am</th><td>{{.Gespeichert}}</td></tr>
 <tr><th scope="row">Gerade zugewiesene Geräte</th><td>{{.A.Geraete}}</td></tr>
 </tbody></table>
-<form method="post" action="/anbieter" class="zeile">
+<form method="post" action="/mixer" class="zeile">
 <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="benennen"><input type="hidden" name="nr" value="{{.A.Nr}}">
 <label for="name{{.A.Nr}}">Name von Verbindung {{.A.Nr}}</label>
 <input type="text" id="name{{.A.Nr}}" name="name" value="{{.A.Name}}" maxlength="40" autocomplete="off" placeholder="z. B. Mullvad Frankfurt">
 <button class="zweit" type="submit">Name speichern</button>
 </form>
 {{if $.Daten.Frisch}}<details><summary>Verbindung {{.A.Nr}} ersetzen</summary>
-<form method="post" action="/anbieter">
+<form method="post" action="/mixer">
 <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="speichern"><input type="hidden" name="nr" value="{{.A.Nr}}">
 <label for="ersatzname{{.A.Nr}}">Name (freiwillig)</label>
 <input type="text" id="ersatzname{{.A.Nr}}" name="name" value="{{.A.Name}}" maxlength="40" autocomplete="off">
@@ -36,9 +37,9 @@
 <textarea id="konfig{{.A.Nr}}" name="konfig" rows="12" maxlength="8192" required autocomplete="off" spellcheck="false" class="code-eingabe"></textarea>
 <button type="submit">Verbindung {{.A.Nr}} ersetzen</button>
 </form></details>
-<form method="post" action="/anbieter">
+<form method="post" action="/mixer">
 <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="entfernen"><input type="hidden" name="nr" value="{{.A.Nr}}">
-<p><label><input type="checkbox" name="verstanden" value="ja" required> {{if gt (len $.Daten.Liste) 1}}Die Geräte dieser Verbindung wechseln auf eine der übrigen; ihre bestehenden Verbindungen werden getrennt.{{else}}Geräte im Modus „über VPN-Anbieter“ sind danach gesperrt, bis wieder eine Verbindung steht oder ich sie auf normal umstelle.{{end}}</label></p>
+<p><label><input type="checkbox" name="verstanden" value="ja" required> {{if gt (len $.Daten.Liste) 1}}Die Geräte dieser Verbindung wechseln auf eine der übrigen; ihre bestehenden Verbindungen werden getrennt.{{else}}Geräte im Modus „über den Ausgangs-Mixer“ sind danach gesperrt, bis wieder eine Verbindung steht oder ich sie auf normal umstelle.{{end}}</label></p>
 <button class="zweit" type="submit">Verbindung {{.A.Nr}} entfernen</button>
 </form>{{end}}
 </div>{{end}}
@@ -49,7 +50,7 @@
 {{else if and .Liste (not .Frisch)}}<h2>Weitere Verbindung hinterlegen</h2>
 <p>Bitte zuerst mit Passwort und Code bestätigen.</p>
 {{else}}<h2>{{if .Liste}}Weitere Verbindung hinterlegen{{else}}Verbindung hinterlegen{{end}}</h2>
-<form method="post" action="/anbieter">
+<form method="post" action="/mixer">
 <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="speichern">
 <label for="neuname">Name (freiwillig, damit du die Verbindung zuordnen kannst)</label>
 <input type="text" id="neuname" name="name" maxlength="40" autocomplete="off" placeholder="z. B. Mullvad Frankfurt">
@@ -62,14 +63,14 @@
 <div class="karte">
 <h2>Was du wissen solltest</h2>
 <ul>
-<li>Der Anbieter sieht den Verkehr dieser Geräte wie bei jeder VPN-Nutzung. FamilienWölkchen verspricht nichts darüber, was er protokolliert.</li>
+<li>Jeder VPN-Anbieter sieht den Verkehr der Geräte, die gerade über seine Verbindung gehen, wie bei jeder VPN-Nutzung. FamilienWölkchen verspricht nichts darüber, was er protokolliert. Mit Verbindungen mehrerer Anbieter sieht jeder nur einen wechselnden Teil.</li>
 <li>Geräte auf derselben Verbindung teilen sich eine Ausgangsadresse beim Anbieter. Mit mehreren Verbindungen verteilen sie sich und wechseln regelmäßig.</li>
 <li>Ein Wechsel der Verbindung trennt die bestehenden Verbindungen des Geräts; Apps verbinden sich meist von selbst neu. Deshalb wechselt ein Gerät planmäßig nur, wenn es gerade ruht.</li>
 <li>Fallen alle Verbindungen aus oder ist keine hinterlegt, sind diese Geräte vom Internet getrennt, aber nicht von den Diensten dieses Servers (Startseite, Werkzeuge, Cloud, Pad, Mail, Verwaltung). Sie weichen nie auf den direkten Weg aus, auch nicht für DNS oder IPv6.</li>
 <li>Sperrlisten, Torrent-Sperren und die Sperre privater Ziele gelten weiter. Erlaubte DNS-Anfragen beantwortet der DNS-Server der jeweils zugewiesenen Verbindung durch deren Tunnel.</li>
-<li>Der Server selbst nutzt die Anbieter nur für die Messungen: Er lädt dafür je Verbindung bis zu 25 MB (höchstens zehn Sekunden) vom Speedtest-Dienst von Cloudflare (<code>speed.cloudflare.com</code>); der sieht nur die Ausgangsadresse des Anbieters. Bei zehn Verbindungen kommen so bis zu etwa 7 GB am Tag zusammen. Updates, Mail, Zertifikate, Tor und die Geräte im Modus normal gehen wie bisher direkt.</li>
+<li>Der Server selbst nutzt die Ausgangsverbindungen nur für die Messungen: Er lädt dafür je Verbindung bis zu 25 MB (höchstens zehn Sekunden) vom Speedtest-Dienst von Cloudflare (<code>speed.cloudflare.com</code>); der sieht nur die Ausgangsadresse des Anbieters. Bei zehn Verbindungen kommen so bis zu etwa 7 GB am Tag zusammen. Updates, Mail, Zertifikate, Tor und die Geräte im Modus normal gehen wie bisher direkt.</li>
 <li>Beim Anbieter zählt jeder Schlüssel als eines der erlaubten Geräte. Ob derselbe Schlüssel für mehrere Server gleichzeitig taugt, hängt vom Anbieter ab; sicher ist ein eigener Schlüssel je Verbindung.</li>
 </ul>
-<p>Schritt für Schritt für Mullvad VPN und IVPN: <a href="/anleitungen#anbieter">Anleitungen</a>.</p>
+<p>Schritt für Schritt für Mullvad VPN und IVPN: <a href="/anleitungen#mixer">Anleitungen</a>.</p>
 </div>
 {{end}}{{end}}

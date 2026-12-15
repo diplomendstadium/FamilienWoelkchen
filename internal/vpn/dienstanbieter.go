@@ -45,7 +45,7 @@ const (
 )
 
 // ErrKeinAnbieter meldet einen Wechsel in den Modus anbieter ohne Verbindung.
-var ErrKeinAnbieter = errors.New("keine Anbieter-Verbindung hinterlegt")
+var ErrKeinAnbieter = errors.New("keine Ausgangsverbindung hinterlegt")
 
 // AnbieterWeg ist der DNS-Weg einer Verbindung: die ihr zugewiesenen Geräte,
 // der DNS-Server des Anbieters und die Hilfsadresse, an die der DNS-Filter
@@ -116,8 +116,8 @@ func (d *Dienst) anbieterLaden(ctx context.Context, netz6 netip.Prefix) {
 	l, err := d.S.AnbieterLesen(ctx)
 	d.anb, d.anbLadeFehler = map[int]*anbVerb{}, ""
 	if err != nil {
-		d.Logf("Anbieter-Verbindungen: %v", err)
-		d.anbLadeFehler = "Die gespeicherten Anbieter-Verbindungen sind unlesbar. Bitte die Konfigurationen erneut einfügen."
+		d.Logf("Ausgangsverbindungen: %v", err)
+		d.anbLadeFehler = "Die gespeicherten Ausgangsverbindungen sind unlesbar. Bitte die Konfigurationen erneut einfügen."
 	}
 	for _, v := range l {
 		d.anb[v.Nr] = &anbVerb{v: v, seit: d.jetzt()}
@@ -349,7 +349,7 @@ func (d *Dienst) anbieterAbgleich(ctx context.Context, alle []Geraet, peers map[
 			d.Logf("Anbieter-Pfad: %v", err)
 			for _, s := range d.anb {
 				if s.fehler == "" {
-					s.fehler = "Der Anbieter-Pfad ließ sich im System nicht einrichten."
+					s.fehler = "Der Weg über den Ausgangs-Mixer ließ sich im System nicht einrichten."
 				}
 			}
 		} else {
@@ -360,7 +360,7 @@ func (d *Dienst) anbieterAbgleich(ctx context.Context, alle []Geraet, peers map[
 				s.ist, s.erzwingen = ist.Verbindungen[nr], false
 				if err := AnbieterNachweis(soll, ist, nr); err != nil {
 					d.Logf("Anbieter-Pfad %d nicht nachgewiesen: %v", nr, err)
-					s.fehler = "Der Anbieter-Pfad ist im System nicht vollständig eingerichtet."
+					s.fehler = "Der Weg über den Ausgangs-Mixer ist im System nicht vollständig eingerichtet."
 				}
 			}
 		}
@@ -407,7 +407,7 @@ func (d *Dienst) anbieterAbgleich(ctx context.Context, alle []Geraet, peers map[
 		s := d.anb[nr]
 		_, eingerichtet := soll.Verbindungen[nr]
 		if !dnsOK && s.fehler == "" {
-			s.fehler = "Der DNS-Filter hat die Anbieter-Geräte nicht übernommen."
+			s.fehler = "Der DNS-Filter hat die Geräte des Ausgangs-Mixers nicht übernommen."
 		}
 		s.frei = eingerichtet && s.fehler == ""
 		d.anbieterEreignis(nr, s)
@@ -458,12 +458,12 @@ func (d *Dienst) AnbieterSetzen(ctx context.Context, nr int, a *Anbieter) error 
 		l = append(l, d.anb[x].v)
 	}
 	if nr != 0 && d.anb[nr] == nil {
-		return lokalrpc.NeuerFehler("VPN_ANBIETER_UNBEKANNT", "Diese Anbieter-Verbindung gibt es nicht (mehr).")
+		return lokalrpc.NeuerFehler("VPN_ANBIETER_UNBEKANNT", "Diese Ausgangsverbindung gibt es nicht (mehr).")
 	}
 	if a != nil {
 		if nr == 0 {
 			if len(l) >= MaxAnbieter {
-				return lokalrpc.NeuerFehler("VPN_ANBIETER_VOLL", fmt.Sprintf("Es sind bereits %d Anbieter-Verbindungen hinterlegt. Ersetze oder entferne zuerst eine.", MaxAnbieter))
+				return lokalrpc.NeuerFehler("VPN_ANBIETER_VOLL", fmt.Sprintf("Es sind bereits %d Ausgangsverbindungen hinterlegt. Ersetze oder entferne zuerst eine.", MaxAnbieter))
 			}
 			nr = freieAnbieterNr(l)
 		}
@@ -534,7 +534,7 @@ func (d *Dienst) anbieterAnsichten() []AnbieterAnsicht {
 	return out
 }
 
-// anbieterOps sind die Operationen der Anbieter-Verbindungen. Ersetzen und
+// anbieterOps sind die Operationen der Ausgangsverbindungen. Ersetzen und
 // Entfernen verlangt die Oberfläche nur nach frischer Bestätigung.
 func (d *Dienst) anbieterOps(ops map[string]lokalrpc.Op) {
 	// anbieter.speichern hinterlegt eine neue Verbindung (nr fehlt) oder
@@ -619,7 +619,7 @@ func (d *Dienst) AnbieterBenennen(ctx context.Context, nr int, name string) erro
 	d.anbBereit()
 	s := d.anb[nr]
 	if s == nil {
-		return lokalrpc.NeuerFehler("VPN_ANBIETER_UNBEKANNT", "Diese Anbieter-Verbindung gibt es nicht (mehr).")
+		return lokalrpc.NeuerFehler("VPN_ANBIETER_UNBEKANNT", "Diese Ausgangsverbindung gibt es nicht (mehr).")
 	}
 	var l []*Anbieter
 	for _, x := range slices.Sorted(maps.Keys(d.anb)) {

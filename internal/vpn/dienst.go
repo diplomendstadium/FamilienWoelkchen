@@ -59,11 +59,11 @@ type Dienst struct {
 	// nach einem Wechsel in den Modus anbieter.
 	AnbieterPruefen func(ctx context.Context, nr int) error
 	// Zufall liefert eine Zufallszahl in [0, n) für die Wahl der
-	// Anbieter-Verbindung (nil: math/rand/v2; Tests legen sie fest).
+	// Ausgangsverbindung (nil: math/rand/v2; Tests legen sie fest).
 	Zufall func(n int) int
 	// Nachschlagen löst einen Namen als Endpunkt auf (nil: lokaler Resolver).
 	Nachschlagen func(ctx context.Context, host string) ([]netip.Addr, error)
-	// Speedtest misst eine Anbieter-Verbindung (nil: keine Speedtests;
+	// Speedtest misst eine Ausgangsverbindung (nil: keine Speedtests;
 	// im Betrieb die Funktion Speedtest, SPEC.md 12.5).
 	Speedtest SpeedtestFunk
 	// SpeedtestPause ersetzt die zufällige Pause von 20 bis 90 Minuten
@@ -290,7 +290,7 @@ func (d *Dienst) abgleichen(ctx context.Context) error {
 	// bestehenden Verbindungen getrennt: Die Sets prüfen zwar jedes Paket,
 	// aber Verbindungseinträge mit alter Umleitung (NAT) sollen nicht
 	// weiterleben (SPEC.md 14).
-	// Ein Wechsel der Anbieter-Verbindung trennt ebenfalls: Die Einträge
+	// Ein Wechsel der Ausgangsverbindung trennt ebenfalls: Die Einträge
 	// tragen die Adressumsetzung des alten Tunnels.
 	trennen := anbTrennen
 	if d.klassen == nil {
@@ -578,7 +578,7 @@ type GeraetAnsicht struct {
 	TorGesperrt bool `json:"tor_gesperrt,omitempty"`
 	// AnbieterGesperrt: Anbieter-Gerät ohne nachgewiesenen Anbieter-Pfad.
 	AnbieterGesperrt bool `json:"anbieter_gesperrt,omitempty"`
-	// AnbieterNr ist die zugewiesene Anbieter-Verbindung (0: keine).
+	// AnbieterNr ist die zugewiesene Ausgangsverbindung (0: keine).
 	AnbieterNr int `json:"anbieter_nr,omitempty"`
 }
 
@@ -598,12 +598,12 @@ type Uebersicht struct {
 	Pruefung *Pruefung `json:"pruefung,omitempty"`
 	// TorGewaehlt ist die Wahl des Tor-Modus im Adminbereich.
 	TorGewaehlt bool `json:"tor_gewaehlt"`
-	// Anbieter sind die hinterlegten Anbieter-Verbindungen ohne Schlüssel
+	// Anbieter sind die hinterlegten Ausgangsverbindungen ohne Schlüssel
 	// (SPEC.md 12.5); AnbieterFehler meldet unlesbare gespeicherte.
 	Anbieter       []AnbieterAnsicht `json:"anbieter"`
 	AnbieterMax    int               `json:"anbieter_max"`
 	AnbieterFehler string            `json:"anbieter_fehler,omitempty"`
-	// Speedtest ist der Stand der Speedtests der Anbieter-Verbindungen.
+	// Speedtest ist der Stand der Speedtests der Ausgangsverbindungen.
 	Speedtest SpeedUebersicht `json:"speedtest"`
 }
 
@@ -620,9 +620,9 @@ func fachfehler(err error) error {
 	case errors.Is(err, ErrKeineAdressen):
 		return lokalrpc.NeuerFehler("VPN_KEINE_ADRESSE", "Gerade ist keine Tunneladresse frei. Bitte in zehn Minuten erneut versuchen.")
 	case errors.Is(err, ErrKeinAnbieter):
-		return lokalrpc.NeuerFehler("VPN_KEIN_ANBIETER", "Es ist keine Anbieter-Verbindung hinterlegt. Zuerst auf der Geräteübersicht die Konfiguration des Anbieters einfügen.")
+		return lokalrpc.NeuerFehler("VPN_KEIN_ANBIETER", "Es ist keine Ausgangsverbindung hinterlegt. Zuerst unter „VPN-Ausgangs-Mixer“ die Konfiguration eines VPN-Anbieters einfügen.")
 	case errors.Is(err, ErrAnbieterPfad):
-		return lokalrpc.NeuerFehler("VPN_UMSCHALTUNG", "Der Weg über den VPN-Anbieter ließ sich nicht nachweisen; das Gerät bleibt gesperrt, bis er funktioniert. Auf der Geräteübersicht den Zustand der Anbieter-Verbindung ansehen und es in einer Minute erneut versuchen.")
+		return lokalrpc.NeuerFehler("VPN_UMSCHALTUNG", "Der Weg über den Ausgangs-Mixer ließ sich nicht nachweisen; das Gerät bleibt gesperrt, bis er funktioniert. Unter „VPN-Ausgangs-Mixer“ den Zustand der Ausgangsverbindungen ansehen und es in einer Minute erneut versuchen.")
 	case errors.Is(err, ErrTorAbgewaehlt):
 		return lokalrpc.NeuerFehler("VPN_TOR_ABGEWAEHLT", "Der Tor-Modus ist im Adminbereich abgewählt. Erst dort wieder wählen, dann das Gerät umstellen.")
 	case errors.Is(err, ErrUmschaltung):
@@ -749,6 +749,11 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 				return nil, err
 			}
 			return map[string]any{"geraet": d.ansicht(g, summen), "verkehr": v}, nil
+		}},
+		// Anonyme Stundensummen aller Geräte für das 28-Tage-Schaubild der
+		// VPN-Übersicht (SPEC.md 12.3).
+		"verkehr.gesamt": {Erlaubt: erlaubt, Run: func(ctx context.Context, _ string, _ json.RawMessage) (any, error) {
+			return d.S.VerkehrGesamt(ctx)
 		}},
 		"konfig": {Erlaubt: erlaubt, Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
 			id, err := decodeID(raw)

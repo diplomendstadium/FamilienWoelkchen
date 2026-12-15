@@ -1,6 +1,6 @@
 package verwaltung
 
-// Ausgang über VPN-Anbieter (SPEC.md 12.5): Seite /anbieter der
+// VPN-Ausgangs-Mixer (SPEC.md 12.5): Seite /mixer der
 // VPN-Oberfläche mit bis zu vpn.MaxAnbieter Verbindungen. Die Konfiguration
 // prüft und speichert allein der WireGuard-Adapter; die Oberfläche reicht den
 // Text nur durch und zeigt nie einen Schlüssel an. Sobald eine Verbindung
@@ -9,6 +9,7 @@ package verwaltung
 
 import (
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -33,7 +34,7 @@ type vpnAnbieterDaten struct {
 	Liste              []anbieterKarte
 	Max                int
 	Voll               bool
-	// Geraete ist die Zahl aktiver Geräte im Modus „über VPN-Anbieter“.
+	// Geraete ist die Zahl aktiver Geräte im Modus „über den Ausgangs-Mixer“.
 	Geraete    int
 	Frisch     bool
 	ServerIPv6 bool
@@ -109,6 +110,7 @@ func (s *Server) zeigeAnbieter(w http.ResponseWriter, r *http.Request, ss *Sitzu
 			k.Mittel7, k.Letzte = s.speedTexte(a.Speed)
 			d.Liste = append(d.Liste, k)
 		}
+		sortiereNachTempo(d.Liste)
 		var geraete []vpn.GeraetAnsicht
 		if s.lokal(r.Context(), vpn.Socket, "geraete", nil, &geraete) == nil {
 			for _, g := range geraete {
@@ -121,7 +123,7 @@ func (s *Server) zeigeAnbieter(w http.ResponseWriter, r *http.Request, ss *Sitzu
 	d.Voll = len(d.Liste) >= vpn.MaxAnbieter
 	d.Frisch = s.frisch(ss)
 	d.SpeedAb, d.SpeedSchnell = vpn.SpeedtestAb, vpn.SpeedtestSchnellMbps
-	s.render(w, status, "vpn_anbieter", "VPN-Anbieter", ss, "", d)
+	s.render(w, status, "vpn_anbieter", "VPN-Ausgangs-Mixer", ss, "", d)
 }
 
 func (s *Server) vpnAnbieter(w http.ResponseWriter, r *http.Request) {
@@ -149,18 +151,18 @@ func (s *Server) vpnAnbieterAktion(w http.ResponseWriter, r *http.Request) {
 		} else {
 			ss.Hinweis = "Der Name von Verbindung " + strconv.Itoa(n) + " ist gespeichert."
 		}
-		redirect(w, r, "/anbieter")
+		redirect(w, r, "/mixer")
 		return
 	}
 	var u vpn.Uebersicht
 	if err := s.lokal(r.Context(), vpn.Socket, "status", nil, &u); err != nil {
 		ss.Hinweis = nichtErreichbar
-		redirect(w, r, "/anbieter")
+		redirect(w, r, "/mixer")
 		return
 	}
 	vorhanden := len(u.Anbieter) > 0 || u.AnbieterFehler != ""
 	if vorhanden && !s.frisch(ss) {
-		ss.Hinweis = "Bitte zuerst mit Passwort und Code bestätigen; danach die Änderung an den Anbieter-Verbindungen erneut auslösen."
+		ss.Hinweis = "Bitte zuerst mit Passwort und Code bestätigen; danach die Änderung an den Ausgangsverbindungen erneut auslösen."
 		s.zurBestaetigung(w, r, ss)
 		return
 	}
@@ -199,9 +201,9 @@ func (s *Server) vpnAnbieterAktion(w http.ResponseWriter, r *http.Request) {
 		case nr != 0:
 			ss.Hinweis = "Verbindung " + strconv.Itoa(nr) + " ist ersetzt. Bestehende Verbindungen ihrer Geräte wurden getrennt; Apps verbinden sich neu."
 		case len(l) == 1:
-			ss.Hinweis = "Die Verbindung zum VPN-Anbieter ist hinterlegt. Geräte stellst du auf ihrer Geräteseite auf „über VPN-Anbieter“ um."
+			ss.Hinweis = "Die erste Ausgangsverbindung des Mixers ist hinterlegt. Geräte stellst du auf ihrer Geräteseite auf „über den Ausgangs-Mixer“ um."
 		default:
-			ss.Hinweis = "Die Verbindung ist hinterlegt. Geräte im Modus „über VPN-Anbieter“ erhalten sie beim nächsten Wechsel zufällig mit; jetzt sind es " + strconv.Itoa(len(l)) + " Verbindungen."
+			ss.Hinweis = "Die Verbindung ist hinterlegt. Geräte im Modus „über den Ausgangs-Mixer“ erhalten sie beim nächsten Wechsel zufällig mit; jetzt sind es " + strconv.Itoa(len(l)) + " Verbindungen."
 		}
 	case "entfernen":
 		if nr == 0 {
@@ -210,7 +212,7 @@ func (s *Server) vpnAnbieterAktion(w http.ResponseWriter, r *http.Request) {
 		}
 		if f["verstanden"] != "ja" {
 			ss.Hinweis = "Bitte bestätigen, was das Entfernen für die Geräte dieser Verbindung bedeutet."
-			redirect(w, r, "/anbieter")
+			redirect(w, r, "/mixer")
 			return
 		}
 		if err := s.lokal(r.Context(), vpn.Socket, "anbieter.entfernen", map[string]int{"nr": nr}, nil); err != nil {
@@ -218,11 +220,29 @@ func (s *Server) vpnAnbieterAktion(w http.ResponseWriter, r *http.Request) {
 		} else if len(u.Anbieter) > 1 {
 			ss.Hinweis = "Verbindung " + strconv.Itoa(nr) + " ist entfernt. Ihre Geräte nutzen jetzt eine der übrigen Verbindungen."
 		} else {
-			ss.Hinweis = "Die Verbindung ist entfernt. Geräte im Modus „über VPN-Anbieter“ sind gesperrt, bis wieder eine Verbindung steht oder du sie auf normal umstellst."
+			ss.Hinweis = "Die Verbindung ist entfernt. Geräte im Modus „über den Ausgangs-Mixer“ sind gesperrt, bis wieder eine Verbindung steht oder du sie auf normal umstellst."
 		}
 	default:
 		s.fehler(w, r, http.StatusBadRequest, "Ungültige Anfrage.")
 		return
 	}
-	redirect(w, r, "/anbieter")
+	redirect(w, r, "/mixer")
+}
+
+// sortiereNachTempo ordnet die Karten nach der mittleren Geschwindigkeit der
+// letzten sieben Tage, schnellste zuerst (SPEC.md 12.5); Verbindungen ohne
+// gelungene Messung folgen, untereinander nach Nummer.
+func sortiereNachTempo(l []anbieterKarte) {
+	sort.SliceStable(l, func(i, j int) bool {
+		a, b := l[i].A.Speed, l[j].A.Speed
+		switch {
+		case a.Messungen7 > 0 && b.Messungen7 == 0:
+			return true
+		case a.Messungen7 == 0 && b.Messungen7 > 0:
+			return false
+		case a.Messungen7 > 0 && a.Mittel7 != b.Mittel7:
+			return a.Mittel7 > b.Mittel7
+		}
+		return l[i].A.Nr < l[j].A.Nr
+	})
 }

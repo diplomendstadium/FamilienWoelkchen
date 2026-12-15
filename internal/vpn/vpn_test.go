@@ -439,6 +439,29 @@ func TestMessung(t *testing.T) {
 	if n != 0 {
 		t.Fatal("alte Stunden nicht entfernt:", n)
 	}
+	// Die anonymen Summen aller Geräte bleiben 720 Stunden (28-Tage-Schaubild).
+	d.S.DB.QueryRow(`SELECT count(*) FROM traffic_total_hour WHERE hour_utc < ?`, Stunde(*now)-Stunden+1).Scan(&n)
+	if n == 0 {
+		t.Fatal("Gesamtsummen schon nach 336 Stunden entfernt")
+	}
+	gesamt, _ := d.S.VerkehrGesamt(ctx)
+	if len(gesamt) != StundenGesamt || !gesamt[len(gesamt)-1].Messung {
+		t.Fatal(len(gesamt), gesamt[len(gesamt)-1])
+	}
+	frueh := false
+	for _, w := range gesamt[:StundenGesamt-Stunden] {
+		frueh = frueh || (w.Messung && w.RX >= 1500)
+	}
+	if !frueh {
+		t.Fatal("Stunden vor 336 Stunden fehlen in den Gesamtsummen")
+	}
+	*now = now.Add((StundenGesamt - Stunden) * time.Hour)
+	setze(30, 40, now.Unix())
+	d.Messen(ctx)
+	d.S.DB.QueryRow(`SELECT count(*) FROM traffic_total_hour WHERE hour_utc < ?`, Stunde(*now)-StundenGesamt+1).Scan(&n)
+	if n != 0 {
+		t.Fatal("alte Gesamtsummen nicht entfernt:", n)
+	}
 	// D4: keine neue Persistenz.
 	d.PlatteKritisch = func() bool { return true }
 	*now = now.Add(time.Minute)

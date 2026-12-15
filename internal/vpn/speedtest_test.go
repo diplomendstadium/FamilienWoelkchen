@@ -33,8 +33,9 @@ func TestLangsamsteFuenftel(t *testing.T) {
 		{"fünf: eine", m(90, 12, 80, 70, 60), []int{2}},
 		{"neun: eine", m(9, 8, 7, 6, 5, 4, 3, 2, 1), []int{9}},
 		{"zehn: zwei", m(10, 20, 30, 40, 50, 60, 70, 80, 90, 5), []int{1, 10}},
-		{"alle über 50: keine", m(51, 60, 300, 55, 70), nil},
-		{"genau 50 zählt nicht als schneller", m(50, 60, 300, 55, 70), []int{1}},
+		{"alle über 100: keine", m(101, 160, 300, 155, 170), nil},
+		{"genau 100 zählt nicht als schneller", m(100, 160, 300, 155, 170), []int{1}},
+		{"über 50, aber unter 100: eine", m(51, 60, 300, 55, 70), []int{1}},
 		{"gescheitert zählt als 0", m(100, 200, -1, 300, 400), []int{3}},
 		{"Gleichstand nach Nummer", m(7, 7, 7, 7, 7), []int{1}},
 	} {
@@ -178,8 +179,10 @@ func TestAnbieterSpeedtest(t *testing.T) {
 		l[1].Speed.Fehlgeschlagen != 1 || l[1].Speed.LetzteOK || !l[1].Speed.Gemieden || l[0].Speed.Gemieden {
 		t.Fatalf("%+v %+v", l[0].Speed, l[1].Speed)
 	}
-	// Alle über 50 Mbit/s: keine gemieden.
-	mbps[2] = 51
+	// Alle über 100 Mbit/s: keine gemieden.
+	for nr := range mbps {
+		mbps[nr] = float64(100 + nr)
+	}
 	now = now.Add(SpeedtestPauseMax)
 	frisch()
 	d.SpeedtestRunde(ctx)
