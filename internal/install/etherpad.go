@@ -305,6 +305,18 @@ var padStartTpl = template.Must(template.New("pad").Parse(`<!doctype html>
 <li>Die Löschung betrifft den laufenden Dienst. Kopien, die jemand schon heruntergeladen hat, bleiben davon unberührt.</li>
 <li>Eine Liste aller Pads gibt es nicht.</li>
 </ul>
+<h2>Über dieses Etherpad</h2>
+<p>Hier läuft Etherpad 3, ein freies Programm zum gemeinsamen Schreiben, in einer bewusst schlanken und abgesicherten Einrichtung:</p>
+<ul>
+<li><strong>Kein Chat:</strong> Der Chat neben dem Text ist abgeschaltet; Chatnachrichten werden nicht gespeichert.</li>
+<li><strong>Kein Import:</strong> Dateien lassen sich nicht in ein Pad hochladen. Herunterladen als Text, HTML oder Etherpad-Datei geht weiterhin.</li>
+<li><strong>Keine fremden Erweiterungen:</strong> Außer einer eigenen Erweiterung von FamilienWölkchen, die unter anderem Löschfristen und Grenzen umsetzt, sind keine Plugins installiert.</li>
+<li><strong>Keine Verbindungen nach außen:</strong> Der Etherpad-Dienst selbst hat keinen Zugang zum Internet. Er sucht nicht nach Updates und lädt keinen Pluginkatalog.</li>
+<li><strong>Keine IP-Adressen:</strong> Etherpad speichert und protokolliert die IP-Adressen der Schreibenden nicht.</li>
+<li><strong>Grenzen:</strong> Größe eines Pads, Änderungen pro Sekunde, gleichzeitige Verbindungen und der gesamte Speicherplatz sind begrenzt, damit niemand den Dienst überlasten kann.</li>
+<li><strong>Weniger Angriffsfläche:</strong> Datenbanktreiber und andere Programmteile, die hier nicht gebraucht werden, sind aus dem ausgelieferten Paket entfernt. Die genaue Versionsnummer gibt der Server nicht preis.</li>
+</ul>
+<p><strong>Löschcode:</strong> Legst du ein neues Pad an, zeigt Etherpad deinem Browser einmal einen Löschcode an. Bewahre ihn auf: Damit kannst du das Pad später selbst sofort und endgültig löschen, statt auf die Löschfrist zu warten.</p>
 </main>
 </body>
 </html>

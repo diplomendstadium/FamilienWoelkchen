@@ -435,7 +435,7 @@ Server ohne IPv6 läuft.
 | A24 | Deutsch, Europe/Berlin, wählbares Erscheinungsbild (Neon-Werkstatt als Standard, Schlicht hell, Schlicht dunkel) und keine externen Browserressourcen | S2–S9, T22, T53 |
 | A25 | CPU-/RAM-Mittelwerte über sieben Tage, aktueller Plattenfüllstand, Statusblöcke und 90-Tage-Fehlerübersicht | S2/S3, T23 |
 | A26 | Täglicher konfigurierter Reputationscheck mit ehrlichen Ergebnissen einschließlich unbekannt/Fehler | S3/S8, T24 |
-| A27 | Zweiteiliges deutsches README (einfache Projektbeschreibung, ausführliche Betreiberanleitung), vollständige Optionen, Versionen/Lizenzen; SPEC.md, PROMPT.md und README.md nach jeder Änderung ausschließlich in aktueller Fassung ohne nachgezeichneten Verlauf | Alle Stufen, T25 |
+| A27 | Zweiteiliges deutsches README (einfache Projektbeschreibung, ausführliche Betreiberanleitung) mit dem Kasten „Für Paranoide“ vor dem ersten Installationsschritt (Nachbau aus SPEC.md und PROMPT.md, auf Wunsch mit eigenem Release-Schlüssel) und dem Schlussabschnitt „Auf den Schultern von Riesen“ (die wichtigsten freien Projekte mit je einem Satz zu ihrer Rolle, Verweis auf DEPENDENCIES.md), vollständige Optionen, Versionen/Lizenzen; SPEC.md, PROMPT.md und README.md nach jeder Änderung ausschließlich in aktueller Fassung ohne nachgezeichneten Verlauf | Alle Stufen, T25 |
 | A28 | Gemessene Eignung des vollständigen Profils auf der Standardreferenz (ungefähr 4 GB RAM) und benannte, gemessene Komponentenauswahl für 2 GB RAM; keine stillen Funktionseinsparungen | S0/S9, T26 |
 | A29 | Lokal verankerte Herausgeber-SSHSIG-Prüfung mit vollständiger Bindung aller FamilienWölkchen-Artefakte und des Komponentenrahmens; kein Signatur-Bypass; Fremdupdates nur aus im Rahmen erlaubten Quellen mit deren eigener Signaturprüfung | S0/S3/S9, T27 |
 | A30 | Erste Softwarefreigabe v1.0; vX.Y numerisch ohne feste Ganzzahlobergrenze, unveränderliche Releases | S0/S9, T28 |
@@ -2154,6 +2154,16 @@ verpflichtend. Keine öffentliche Liste aller existierenden Pads.
 Die Startseite erklärt außerdem kurz, dass die Löschfrist den laufenden Dienst
 betrifft und bereits heruntergeladene Kopien fortbestehen können. Das ist eine
 Funktionsinformation zur Löschung, kein automatisch eingefügter Rechtstext.
+
+Ein Abschnitt „Über dieses Etherpad“ nennt nur die Hauptversion („Etherpad 3“;
+`exposeVersion` bleibt aus) und die Härtung in einfachen Worten: kein Chat, kein
+Import, außer der eigenen Erweiterung keine Plugins, kein Internetzugang des Dienstes
+(keine Updateprüfung, kein Pluginkatalog), keine gespeicherten oder protokollierten
+IP-Adressen, Grenzen für Padgröße, Änderungsrate, Verbindungen und Speicher, aus dem
+Bündel entfernte ungenutzte Datenbanktreiber und Programmteile. Er erklärt den
+Löschcode aus Abschnitt 11.4. Verwaltungszugänge und deren Möglichkeiten nennt die
+Seite nicht, und sie behauptet nichts, was diese widerlegen (etwa, dass nur der
+Ersteller ein Pad löschen könne); einen Quelltextlink hat sie nicht.
 
 Ein direkter Aufruf von /p/padname öffnet das Pad und legt es bei Bedarf ohne Login
 an, sofern Limits und Speicherschutz das erlauben. Der bloße Abruf einer statischen

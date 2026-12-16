@@ -146,6 +146,16 @@ Diese Anleitung gilt für v1.10. Du brauchst:
   warnt die Vorprüfung nur;
 - SSH-Zugang mit Schlüssel als root oder mit sudo.
 
+> 🧐 **Für Paranoide (im besten Sinne):** Du musst diesem Repository nicht vertrauen.
+> Du kannst FamilienWölkchen jederzeit selbst neu entwickeln – mit oder ohne KI.
+> Alles, was du dafür brauchst, ist letztlich die Spezifikation ([SPEC.md](SPEC.md))
+> und die Bauanleitung ([PROMPT.md](PROMPT.md)). Unter uns: In der SPEC.md steckt
+> eigentlich die Essenz der kompletten geistigen Arbeit und der diversen Tests, die in
+> dieses Projekt geflossen sind – der Code ist im Grunde nur eine fleißige
+> Übersetzung. Wer ganz unabhängig sein will, ersetzt beim Nachbau den
+> Release-Schlüssel in der SPEC.md durch einen eigenen und ist damit sein eigener
+> Herausgeber.
+
 **1. Startskript herunterladen und prüfen.** Auf dem Server, als root:
 
 ```bash
@@ -1008,3 +1018,53 @@ Vergleiche ihn vor einer Installation über einen unabhängigen Weg, nicht nur m
 dieser Datei: Wer das Repository manipuliert, könnte auch diese Zeile ändern. Vor
 der ersten Installation prüfst du das signierte Startskript selbst mit OpenSSH;
 die Befehle stehen in Teil 2, Schritt 1.
+
+## Auf den Schultern von Riesen
+
+FamilienWölkchen ist ein Zwerg, der auf den Schultern von Riesen steht. Fast alles,
+was es kann, leisten freie Projekte, die andere über Jahre gebaut, gepflegt und
+abgesichert haben. FamilienWölkchen fügt sie nur sorgfältig zusammen. Danke!
+
+- [Debian](https://www.debian.org/) – das Betriebssystem des Servers mit seinen
+  Sicherheitsupdates.
+- [Linux](https://kernel.org/) und [WireGuard](https://www.wireguard.com/) – der
+  Kern des Systems und das schlanke, moderne VPN für die Geräte der Familie.
+- [Go](https://go.dev/) – die Sprache, in der FamilienWölkchen selbst geschrieben ist.
+- [Caddy](https://caddyserver.com/) – der Webserver vor allen Diensten, der die
+  HTTPS-Zertifikate selbst besorgt und erneuert.
+- [Let’s Encrypt](https://letsencrypt.org/) – die freie Zertifizierungsstelle hinter
+  diesen Zertifikaten.
+- [Nextcloud](https://nextcloud.com/) mit [Notes](https://github.com/nextcloud/notes)
+  und [Two-Factor TOTP](https://github.com/nextcloud/twofactor_totp) – Dateien,
+  Notizen und die Anmeldung mit zweitem Faktor.
+- [MariaDB](https://mariadb.org/), [PHP](https://www.php.net/) und
+  [Valkey](https://valkey.io/) – Datenbank, Laufzeit und Zwischenspeicher für Nextcloud.
+- [Etherpad](https://etherpad.org/) auf [Node.js](https://nodejs.org/) – die
+  gemeinsamen Textseiten.
+- [Postfix](https://www.postfix.org/) und [Dovecot](https://www.dovecot.org/) –
+  Mail empfangen, versenden und im Postfach bereithalten.
+- [Tor](https://www.torproject.org/) – der Tor-Modus für einzelne Geräte.
+- [unbound](https://nlnetlabs.nl/projects/unbound/) – der lokale, prüfende
+  DNS-Resolver des Servers.
+- [AdGuard dnsproxy](https://github.com/AdguardTeam/dnsproxy) und
+  [urlfilter](https://github.com/AdguardTeam/urlfilter) – Annahme, Zwischenspeicher
+  und Weiterleitung der DNS-Anfragen und das Lesen der Sperrlisten.
+- Die Sperrlisten von [StevenBlack](https://github.com/StevenBlack/hosts),
+  [HaGeZi](https://github.com/hagezi/dns-blocklists), [oisd](https://oisd.nl/),
+  [AdAway](https://adaway.org/) und dem
+  [Block List Project](https://github.com/blocklistproject/Lists) – die eigentliche
+  Arbeit hinter dem DNS-Filter.
+- [chrony](https://chrony-project.org/) – die genaue, mit NTS abgesicherte Uhrzeit.
+- [nftables](https://netfilter.org/projects/nftables/) und
+  [AppArmor](https://apparmor.net/) – Firewall und die Zäune um jeden einzelnen Dienst.
+- [OpenSSH](https://www.openssh.com/) – der Zugang zum Server und die Prüfung der
+  Signaturen jeder Freigabe.
+- [age](https://age-encryption.org/) – die Verschlüsselung der Sicherungen.
+- [SQLite](https://sqlite.org/) in der Go-Fassung von
+  [modernc](https://gitlab.com/cznic/sqlite) – die kleinen Datenbanken der eigenen Dienste.
+- [go-milter, go-msgauth und go-smtp](https://github.com/emersion) von emersion –
+  DKIM, DMARC und die Wege zwischen Postfix, Maildienst und Postfach.
+- [lamejs](https://github.com/zhuker/lamejs) – der MP3-Kodierer im AudioTeppich.
+
+Alle Bestandteile mit Versionen, Herkunft und Lizenzen stehen in
+[DEPENDENCIES.md](DEPENDENCIES.md).
