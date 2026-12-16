@@ -129,6 +129,16 @@ var Arten = map[string]Art{
 		Schritte: []string{"Verwaltung unter tor. beenden", "Onion-Dienste und Ablage stoppen", "Freigaben, Schlüssel, Speicher und Zugang löschen"}},
 	"tordateien-vergroessern": {Name: "Speicher der Tor-Freigaben vergrößern", Komponente: "tordateien", Exklusiv: true,
 		Schritte: []string{"Platz prüfen", "Speicher vergrößern"}},
+	"xmpp-pruefen": {Name: "XMPP prüfen", Komponente: "xmpp",
+		Schritte: []string{"DNS von xmpp. und gruppen.xmpp. prüfen und HTTPS-Frontend schreiben", "Zertifikate prüfen", "Aufräumen und Tagesstatistik"}},
+	"xmpp-anwahl": {Name: "XMPP wählen", Komponente: "xmpp", Exklusiv: true, DiensteUnterbrochen: true,
+		Schritte: []string{"Arbeitsspeicher und Platz prüfen", "Speicher anlegen und Prosody starten", "DNS prüfen, HTTPS-Frontend und Firewall schreiben"}},
+	"xmpp-abwahl": {Name: "XMPP abwählen", Komponente: "xmpp", Exklusiv: true, DiensteUnterbrochen: true,
+		Schritte: []string{"Öffentliche Seite beenden", "Prosody stoppen und Firewall schließen", "Konten, Nachrichten, Uploads und Speicher löschen"}},
+	"xmpp-einstellungen": {Name: "XMPP-Föderation umstellen", Komponente: "xmpp", Exklusiv: true,
+		Schritte: []string{"Prosody-Konfiguration schreiben", "Firewall anpassen und Prosody neu laden"}},
+	"xmpp-vergroessern": {Name: "Speicher von XMPP vergrößern", Komponente: "xmpp", Exklusiv: true,
+		Schritte: []string{"Platz prüfen", "Speicher vergrößern"}},
 }
 
 // WartungSchritte sind die Schritte des Wartungslaufs (SPEC.md 18.4).

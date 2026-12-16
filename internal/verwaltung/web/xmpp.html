@@ -1,0 +1,155 @@
+{{define "inhalt"}}<h1>XMPP</h1>
+{{with .Daten}}{{if .BrokerFehler}}<p class="meldung fehler" role="alert">Der Systembroker ist nicht erreichbar; der Zustand von XMPP ist gerade nicht abrufbar.</p>
+{{else}}
+{{with .Auftrag}}{{if .Text}}<p><span class="zustand {{.Klasse}}">{{.Text}}</span></p>{{end}}{{end}}
+<p>XMPP ist ein eigener Chatserver mit Adressen der Form <code>name@{{.Host}}</code>: Einzelchats, Gruppenchats unter <code>{{.Gruppen}}</code>, Bilder und Dateien bis {{.DateiMB}} MB. Konten legst du hier an, als Block oder über eine PIN auf der öffentlichen Seite <a href="{{.Adresse}}">{{.Adresse}}</a>.</p>
+<p>Grenzen: höchstens {{.MaxKonten}} Konten, Uploads {{.DateiMB}} MB je Datei und {{.TagMB}} MB je Konto und Tag, gelöscht nach {{.UploadTage}} Tagen. Nachrichten an abgemeldete Konten wartet der Server höchstens {{.OfflineTage}} Tage ab; einen Verlauf auf dem Server gibt es nicht. Konten, Nachrichten und Uploads sind nicht in Sicherungen enthalten.</p>
+{{if not .Frisch}}<p class="meldung hinweis">Löschen, neue Passwörter, PIN, Föderation, Abwahl und Vergrößern verlangen eine frische Bestätigung. <a class="knopf zweit" href="/bestaetigen">Mit Passwort und Code bestätigen</a></p>{{end}}
+
+{{if not .Gewaehlt}}<div class="karte">
+<h2>XMPP wählen</h2>
+{{if .Grund}}<p class="meldung hinweis">Das Update hat XMPP nicht eingeschaltet: {{.Grund}}</p>{{end}}
+<p>XMPP ist auf diesem Server nicht gewählt. Gewählt braucht es etwa 160 MiB Arbeitsspeicher und einen eigenen Speicherbereich von 1 GB (später vergrößerbar). In der Firewall öffnen sich die Ports 5222 und 5223 für Apps und, solange die Föderation an ist, 5269 für andere Server.</p>
+<p>Vorher beim Domainanbieter die DNS-Einträge für <code>{{.Host}}</code> und <code>{{.Gruppen}}</code> setzen (siehe unten).</p>
+<form method="post" action="/xmpp"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="waehlen">
+<button type="submit">XMPP wählen</button>
+</form>
+</div>{{end}}
+
+<div class="karte">
+<h2>Erreichbarkeit</h2>
+{{if .Gewaehlt}}<p>{{if .ProsodyText}}<span class="zustand {{.ProsodyKlasse}}">{{.ProsodyText}}</span> {{end}}
+{{if .Aktiv}}<span class="zustand gut">{{.Host}} ist eingerichtet</span>{{if .Zertifikat}} <span class="zustand gut">Zertifikate gültig</span>{{else}} <span class="zustand warn">Zertifikate noch nicht bestätigt</span>{{end}}
+{{else}}<span class="zustand warn">wartet auf die DNS-Einträge</span>{{end}}</p>{{end}}
+<p>Beim Domainanbieter braucht es diese Einträge (wie für <code>cloud.{{.Domain}}</code>):</p>
+<table>
+<thead><tr><th scope="col">Name</th><th scope="col">Typ</th><th scope="col">Wert</th></tr></thead>
+<tbody>
+{{$v4 := .IPv4}}{{$v6 := .IPv6}}{{range $n := .DNSNamen}}<tr><td><code>{{$n}}</code></td><td>A</td><td><code>{{if $v4}}{{$v4}}{{else}}IPv4-Adresse dieses Servers{{end}}</code></td></tr>
+{{if $v6}}<tr><td><code>{{$n}}</code></td><td>AAAA</td><td><code>{{$v6}}</code></td></tr>{{else}}<tr><td><code>{{$n}}</code></td><td>AAAA</td><td>keiner (dieser Server nutzt kein IPv6)</td></tr>{{end}}
+{{end}}</tbody></table>
+<p class="leise">SRV-Einträge sind nicht nötig: Apps und andere Server finden {{.Host}} über die A- und AAAA-Einträge.</p>
+{{if .Geprueft}}<p class="leise">Zuletzt geprüft: {{.Geprueft}}.</p>{{end}}
+{{if .Befund}}<ul>{{range .Befund}}<li>{{.}}</li>{{end}}</ul>{{end}}
+{{if and .Gewaehlt (not .Auftrag.Laeuft)}}<form method="post" action="/xmpp"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="pruefen">
+<button class="zweit" type="submit">Jetzt prüfen</button>
+</form>
+<p class="leise">Solange ein Eintrag fehlt, prüft der Server einmal täglich selbst.</p>{{end}}
+</div>
+
+{{if .Gewaehlt}}
+{{if .DatenFehler}}<p class="meldung warnung" role="status">{{.DatenFehler}}</p>{{end}}
+<div class="karte" id="konten">
+<h2>Konten ({{.Anzahl}} von höchstens {{.MaxKonten}})</h2>
+<form method="post" action="/xmpp/konto"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="anlegen">
+<label>Name <input name="name" required minlength="3" maxlength="20" pattern="[a-z0-9._\-]{3,20}" autocomplete="off" spellcheck="false"></label>
+<button type="submit">Konto anlegen</button>
+<p class="leise">3 bis 20 Zeichen: Kleinbuchstaben, Ziffern, Punkt, Bindestrich, Unterstrich. Das Passwort aus fünf Wörtern steht danach einmal auf dem Bildschirm.</p>
+</form>
+{{if .Konten}}<table>
+<thead><tr><th scope="col">Adresse</th><th scope="col">Herkunft</th><th scope="col">Angelegt</th><th scope="col">Zuletzt aktiv</th><th scope="col">Uploads</th><th scope="col">Aktionen</th></tr></thead>
+<tbody>{{range .Konten}}<tr><td><code>{{.Adresse}}</code>{{if .Unbekannt}} <span class="zustand warn">fehlt in Prosody</span>{{end}}</td><td>{{.Herkunft}}</td><td>{{.Erstellt}}</td><td>{{.Aktiv}}</td><td>{{.Uploads}}</td>
+<td><details><summary>Ändern</summary>
+<form method="post" action="/xmpp/konto"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="passwort"><input type="hidden" name="name" value="{{.Name}}">
+<label><input type="checkbox" name="verstanden" value="ja" required> Das bisherige Passwort wird sofort ungültig.</label>
+<button class="zweit" type="submit">Neues Passwort</button></form>
+<form method="post" action="/xmpp/konto"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="loeschen"><input type="hidden" name="name" value="{{.Name}}">
+<label><input type="checkbox" name="verstanden" value="ja" required> Konto, Kontaktliste, wartende Nachrichten und Uploads werden gelöscht.</label>
+<button class="gefahr" type="submit">Konto löschen</button></form>
+</details></td></tr>{{end}}</tbody></table>{{else}}<p>Noch keine Konten.</p>{{end}}
+{{if .Fremd}}<p class="meldung warnung">Prosody kennt Konten, die FamilienWölkchen nicht angelegt hat: {{range $i, $n := .Fremd}}{{if $i}}, {{end}}<code>{{$n}}</code>{{end}}. Bitte den Selbsttest ansehen.</p>{{end}}
+</div>
+
+<div class="karte" id="bloecke">
+<h2>Blöcke</h2>
+<p>Ein Block legt 1 bis {{.BlockMax}} Konten mit gewürfelten Namen und Passwörtern an, etwa für eine Klasse oder einen Verein. Alle Konten eines Blocks stehen gegenseitig in ihren Kontaktlisten. Am Ablaufdatum werden alle Konten des Blocks mit Kontakten und Uploads gelöscht.</p>
+<form method="post" action="/xmpp/block"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="anlegen">
+<label>Name des Blocks <input name="name" required maxlength="40"></label>
+<label>Anzahl <input type="number" name="anzahl" min="1" max="{{.BlockMax}}" value="10" required></label>
+<label>Gültig bis einschließlich <input type="date" name="ablauf" min="{{.Morgen}}" max="{{.InEinemJahr}}" value="{{.Vorschlag}}" required></label>
+<button type="submit">Block anlegen</button>
+</form>
+{{if .Bloecke}}<table>
+<thead><tr><th scope="col">Block</th><th scope="col">Konten</th><th scope="col">Gültig bis</th><th scope="col">Angelegt</th><th scope="col">Aktionen</th></tr></thead>
+<tbody>{{range .Bloecke}}<tr><td>{{.Name}}</td><td>{{.Konten}}</td><td>{{.Ablauf}}</td><td>{{.Erstellt}}</td>
+<td><details><summary>Ändern</summary>
+<form method="post" action="/xmpp/block"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="verlaengern"><input type="hidden" name="id" value="{{.ID}}">
+<label>Neues Ablaufdatum <input type="date" name="ablauf" min="{{$.Daten.Morgen}}" max="{{$.Daten.InEinemJahr}}" required></label>
+<button class="zweit" type="submit">Ablauf ändern</button></form>
+<form method="post" action="/xmpp/block"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="zugaenge"><input type="hidden" name="id" value="{{.ID}}">
+<label><input type="checkbox" name="verstanden" value="ja" required> Alle bisherigen Passwörter des Blocks werden ungültig; es gibt eine neue Liste.</label>
+<button class="zweit" type="submit">Neu verschlüsseln</button></form>
+<form method="post" action="/xmpp/block"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="loeschen"><input type="hidden" name="id" value="{{.ID}}">
+<label><input type="checkbox" name="verstanden" value="ja" required> Alle Konten des Blocks werden mit Kontakten und Uploads gelöscht.</label>
+<button class="gefahr" type="submit">Block löschen</button></form>
+</details></td></tr>{{end}}</tbody></table>{{end}}
+</div>
+
+<div class="karte" id="pin">
+<h2>PIN der öffentlichen Seite</h2>
+<p>Mit einer PIN legen Menschen auf <a href="{{.Adresse}}">{{.Adresse}}</a> selbst ein Konto an und wählen Namen und Passwort. Die PIN gibst du gezielt weiter. Je Anschluss sind 3 Fehlversuche je Stunde möglich, insgesamt 10 je Stunde; nach 100 Fehlversuchen schließt die Seite und du bekommst eine Mail. Über neue Konten der Seite kommt einmal am Tag eine Sammelmeldung.</p>
+{{if .PINGesetzt}}<p><span class="zustand {{if .PINOffen}}gut{{else}}warn{{end}}">{{.PINText}}</span></p>{{else}}<p>Noch keine PIN gesetzt; die Seite legt keine Konten an.</p>{{end}}
+<form method="post" action="/xmpp/pin"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="setzen">
+<label>Neue PIN <input name="pin" required minlength="{{.PINMin}}" maxlength="64" autocomplete="off" spellcheck="false"></label>
+<label>Gültig (Tage) <input type="number" name="tage" min="1" max="{{.PINTageMax}}" value="{{.PINTage}}" required></label>
+<label>Höchstens Konten <input type="number" name="konten" min="1" max="{{.PINKontenMax}}" value="{{.PINKonten}}" required></label>
+<button type="submit">PIN setzen</button>
+<p class="leise">Mindestens {{.PINMin}} Zeichen. Eine neue PIN ersetzt die alte und setzt die Zähler zurück.</p>
+</form>
+{{if .PINOffen}}<form method="post" action="/xmpp/pin"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="schliessen">
+<button class="zweit" type="submit">PIN-Seite sofort schließen</button></form>{{end}}
+</div>
+
+<div class="karte" id="foederation">
+<h2>Föderation</h2>
+{{if .Foederation}}<p><span class="zustand gut">an</span> Konten dieses Servers können mit Menschen auf anderen XMPP-Servern schreiben (Port 5269). Andere Server müssen sich mit gültigem Zertifikat ausweisen.</p>
+<p class="leise">Über die Föderation kann auch Spam ankommen. Unbekannte Absender lassen sich in jeder App blockieren. Ausgeschaltet bleibt alles auf diesem Server; dann gibt es allerdings keine Push-Benachrichtigungen für iPhones, weil diese über den Pushdienst des App-Anbieters laufen.</p>
+<form method="post" action="/xmpp/foederation"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="an" value="nein">
+<button class="zweit" type="submit">Föderation ausschalten</button></form>
+{{else}}<p><span class="zustand warn">aus</span> Konten können nur untereinander schreiben; Port 5269 ist geschlossen. iPhones bekommen ohne Föderation keine Push-Benachrichtigungen.</p>
+<form method="post" action="/xmpp/foederation"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="an" value="ja">
+<button class="zweit" type="submit">Föderation einschalten</button></form>{{end}}
+</div>
+
+<div class="karte" id="statistik">
+<h2>Statistik</h2>
+<p>Gezählt werden nur Mengen: Nachrichten (1:1 und in Gruppen), aktive Konten, Uploads und belegter Speicher je Tag. Inhalte, Absender und Empfänger erfasst der Server nicht.</p>
+{{.SchaubildNachrichten}}
+{{.SchaubildAktiv}}
+{{if .Statistik}}<details><summary>Alle Tage als Tabelle</summary><table>
+<thead><tr><th scope="col">Tag</th><th scope="col">1:1</th><th scope="col">Gruppen</th><th scope="col">Aktive Konten</th><th scope="col">Konten</th><th scope="col">Uploads</th><th scope="col">Speicher belegt</th></tr></thead>
+<tbody>{{range .Statistik}}<tr><td>{{.Tag}}</td><td>{{.Einzel}}</td><td>{{.Gruppe}}</td><td>{{.Aktiv}}</td><td>{{.Konten}}</td><td>{{.Uploads}}</td><td>{{.Belegung}}</td></tr>{{end}}</tbody>
+</table></details>{{end}}
+</div>
+
+<div class="karte">
+<h2>Anleitungen</h2>
+<ul>
+<li><strong>Android:</strong> Conversations aus F-Droid. „Ich habe bereits ein Konto“, Adresse und Passwort eingeben.</li>
+<li><strong>iPhone, iPad, Mac:</strong> Monal aus dem App Store. „Anmelden“, Adresse und Passwort eingeben.</li>
+<li><strong>Windows, Linux:</strong> Gajim. „Anmelden“, Adresse und Passwort eingeben.</li>
+<li><strong>Linux:</strong> Dino. „Konto hinzufügen“, Adresse und Passwort eingeben.</li>
+</ul>
+<p>Gruppenchats legen Konten dieses Servers in der App an; sie sind nur für eingeladene Mitglieder offen. Ende-zu-Ende-Verschlüsselung (OMEMO) schalten die Apps selbst ein. Anrufe funktionieren zwischen Apps, die das können, laufen aber ohne eigenen Vermittlungsserver und klappen deshalb nicht in jedem Netz.</p>
+</div>
+
+<div class="karte" id="speicher">
+<h2>Speicher</h2>
+{{if .Groesse}}<p>Der Speicherbereich von XMPP ist {{.Groesse}} groß, davon {{.Genutzt}} belegt. Er ist vorab belegt; andere Dienste können ihn nicht füllen.</p>
+{{if ge .VMaxGB 1}}<form method="post" action="/xmpp/vergroessern"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+<label>Vergrößern um (GB) <input type="number" name="gb" min="1" max="{{.VMaxGB}}" value="1" required></label>
+<label><input type="checkbox" name="verstanden" value="ja" required> Ich habe verstanden, dass sich der Speicher später nicht verkleinern lässt.</label>
+<button class="zweit" type="submit">Speicher vergrößern</button>
+</form>{{else}}<p class="leise">Für eine Vergrößerung fehlt freier Platz auf dem Server.</p>{{end}}{{else}}<p class="leise">Der Speicher wird gerade eingerichtet.</p>{{end}}
+</div>
+
+<div class="karte">
+<h2>XMPP abwählen</h2>
+<p>Abwählen schaltet den Chatserver ab und schließt die Ports. Dabei werden <strong>alle Konten, Kontaktlisten, Gruppenchats, wartenden Nachrichten und Uploads</strong> sofort und endgültig gelöscht, und der Speicherbereich wird freigegeben. Wieder wählen geht später hier; es beginnt leer.</p>
+<form method="post" action="/xmpp"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="abwaehlen">
+<label><input type="checkbox" name="verstanden" value="ja" required> Ich habe verstanden, dass alle Konten und Nachrichten gelöscht werden.</label>
+<button class="gefahr" type="submit">XMPP abwählen</button>
+</form>
+</div>{{end}}
+{{end}}{{end}}
+{{end}}

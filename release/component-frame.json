@@ -24,6 +24,15 @@
       "components": ["main"],
       "signing_key_fingerprints": ["6F71F525282841EEDAF851B42F59B5F99B1BE0B4"],
       "packages": ["nodejs"]
+    },
+    {
+      "id": "prosody",
+      "uri": "https://packages.prosody.im/debian/",
+      "suites": ["trixie"],
+      "archives": ["stable"],
+      "components": ["main"],
+      "signing_key_fingerprints": ["AD3B912769C5F962DCBA7956F7A37EB33D0B25D7"],
+      "packages": ["prosody"]
     }
   ],
   "downloads": [
@@ -47,6 +56,7 @@
     {"name": "nextcloud-notes", "source": "nextcloud-apps", "allowed_major_versions": ["6"], "minimum_version": "6.1.2"},
     {"name": "postfix", "source": "debian", "allowed_major_versions": ["3"], "minimum_version": "3.10.13"},
     {"name": "dovecot", "source": "debian", "allowed_major_versions": ["2"], "minimum_version": "2.4.1"},
+    {"name": "prosody", "source": "prosody", "allowed_major_versions": ["13"], "minimum_version": "13.0.8"},
     {"name": "tor", "source": "debian", "allowed_major_versions": ["0"], "minimum_version": "0.4.9.15"},
     {"name": "mariadb", "source": "debian", "allowed_major_versions": ["11"], "minimum_version": "11.8.9"},
     {"name": "php", "source": "debian", "allowed_major_versions": ["8"], "minimum_version": "8.4.28"},

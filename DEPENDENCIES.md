@@ -14,7 +14,7 @@ Die Auswahl beruht auf der Recherche in
 
 | Programm | Bestandteile | Gesamtlizenz | Status |
 |---|---|---|---|
-| `familienwoelkchen` (Programmarchiv) | eigener Code, Go-Standardbibliothek und die einkompilierten Module unten; eingebettet die Browser-Werkzeuge der Startseite mit lamejs (LGPL-3.0, siehe unten), das Verschlüsselungsbündel der Tor-Freigaben (typage mit noble und scure, BSD-3-Clause und MIT, siehe unten), der öffentliche Signaturschlüssel der Caddy-APT-Quelle (Daten), die deutsche Wortliste des Herausgebers und eigene Namenslisten für Testadressen (Daten, siehe unten) | **GPL-3.0-only für das Programm als Ganzes**, weil es AdGuard urlfilter (GPL-3.0) einkompiliert (Entscheidung des Herausgebers in S6, SPEC.md 5.4); der eigene Code bleibt MIT. Einkompiliert außerdem BSD-3-Clause, MIT, Apache-2.0, Unlicense und SQLite (gemeinfrei, SPDX `blessing`), alle mit GPL-3.0 verträglich; Lizenztexte und NOTICE-Dateien liegen als `THIRD_PARTY_NOTICES.txt` im Programmarchiv, die SBOM nennt für das Programm `GPL-3.0-only` | umgesetzt (GPL-3.0 seit S6) |
+| `familienwoelkchen` (Programmarchiv) | eigener Code, Go-Standardbibliothek und die einkompilierten Module unten; eingebettet die Browser-Werkzeuge der Startseite mit lamejs (LGPL-3.0, siehe unten), das Verschlüsselungsbündel der Tor-Freigaben (typage mit noble und scure, BSD-3-Clause und MIT, siehe unten), die öffentlichen Signaturschlüssel der Caddy- und der Prosody-APT-Quelle (Daten), das Zählmodul `mod_fw_zaehler` für Prosody (eigener Lua-Code, MIT), die deutsche Wortliste des Herausgebers und eigene Namenslisten für Testadressen (Daten, siehe unten) | **GPL-3.0-only für das Programm als Ganzes**, weil es AdGuard urlfilter (GPL-3.0) einkompiliert (Entscheidung des Herausgebers in S6, SPEC.md 5.4); der eigene Code bleibt MIT. Einkompiliert außerdem BSD-3-Clause, MIT, Apache-2.0, Unlicense und SQLite (gemeinfrei, SPDX `blessing`), alle mit GPL-3.0 verträglich; Lizenztexte und NOTICE-Dateien liegen als `THIRD_PARTY_NOTICES.txt` im Programmarchiv, die SBOM nennt für das Programm `GPL-3.0-only` | umgesetzt (GPL-3.0 seit S6) |
 | `familienwoelkchen-install.sh` (Startskript) | eigener Code | MIT | umgesetzt |
 | DNS-Filterdienst (Unterbefehl `dns-filter` von `familienwoelkchen`) | eigener Code, dnsproxy (Apache-2.0), urlfilter (GPL-3.0) | Teil des Programmarchivs, also GPL-3.0-only wie dieses | umgesetzt (S6) |
 | Mail-Milter und Empfangsvermerk (Absenderkorrektur, DKIM, SPF, DMARC, LMTP zum Sammelpostfach, Unterbefehl von `familienwoelkchen`) | eigener Code, go-milter (BSD-2-Clause), go-msgauth (MIT), spf (MIT), go-smtp (MIT) | Teil des Programmarchivs, also GPL-3.0-only wie dieses | umgesetzt (S8) |
@@ -91,8 +91,9 @@ Seit S1 installiert der Installer `nftables`, `unbound`, `dns-root-data` und `ch
 `php8.4-cli` mit den Modulen `mysql`, `gd`, `curl`, `mbstring`, `xml`, `zip`, `intl`,
 `bcmath`, `gmp`, `apcu` und `redis`, dazu `valkey-server` und `bzip2`, seit S6
 `wireguard-tools` und `conntrack`, seit S7 `tor` (die Debian-Instanzen `tor.service`
-und `tor@default.service` maskiert der Installer vorher); die übrigen folgen mit ihren
-Stufen.
+und `tor@default.service` maskiert der Installer vorher), seit v2.0 `lua5.4` und
+`lua-dbi-sqlite3` für XMPP (dazu `prosody` aus der Prosody-Quelle unten; dessen
+`prosody.service` maskiert der Installer); die übrigen folgen mit ihren Stufen.
 
 | Komponente (Pakete) | Version | Zweck | Rahmen | SPDX-Lizenz laut Debian-`copyright` |
 |---|---|---|---|---|
@@ -110,6 +111,8 @@ Stufen.
 | AppArmor (`apparmor`) | 4.1.0-1 | Zugriffskontrolle | – | GPL-2.0-only |
 | Valkey (`valkey-server`) | 8.1.1+dfsg1-3+deb13u3 | Brute-Force- und Ratenbegrenzungsdaten von Nextcloud, nur im RAM | 8, ab 8.1.1 | BSD-3-Clause |
 | PHP-Redis (`php8.4-redis`) | 6.2.0-1 | Anbindung von Nextcloud an Valkey | 6, ab 6.2.0 | PHP-3.01 |
+| Lua (`lua5.4`) | 5.4.7-1+b2 | Laufzeit von Prosody | – | MIT |
+| LuaDBI für SQLite (`lua-dbi-sqlite3`) | 0.7.4-1 | Datenbankanbindung von Prosody (mod_storage_sql) | – | MIT |
 | Wurzeldaten für DNSSEC (`dns-root-data`) | 2025080400~deb13u1 | Vertrauensanker für unbound; bei `--no-install-recommends` ausdrücklich installieren | – | ICANN-Public (Daten) |
 
 Nicht gewählt: OpenDKIM 2.11.0~beta2 und OpenDMARC 1.4.2 (Sendmail-Lizenz nicht
@@ -121,6 +124,7 @@ OSI-anerkannt), rspamd 3.12.1 (Inhaltsfilter), Caddy 2.6.2 und Node.js 20.19
 | Komponente | Version | Quelle | Signaturschlüssel (OpenPGP) | Rahmen | SPDX-Lizenz |
 |---|---|---|---|---|---|
 | Caddy (`caddy`) | 2.11.9 | `https://dl.cloudsmith.io/public/caddy/stable/deb/debian/` Suite `any-version`, Komponente `main` | `65760C51EDEA2017CEA2CA15155B6D79CA56EA34` | 2, ab 2.11.9 | Apache-2.0 |
+| Prosody (`prosody`) | 13.0.8-1~trixie1 | `https://packages.prosody.im/debian/` Suite `trixie`, Komponente `main` (Archiv `stable`); APT-Pinning nur für `prosody`, alle anderen Pakete der Quelle gesperrt | `AD3B912769C5F962DCBA7956F7A37EB33D0B25D7` | 13, ab 13.0.8 | MIT |
 | Node.js (`nodejs`) | 26.15.0 | `https://deb.nodesource.com/node_26.x/` Suite `nodistro`, Komponente `main` | `6F71F525282841EEDAF851B42F59B5F99B1BE0B4` | 26, ab 26.15.0 | MIT und weitere laut Node.js-`LICENSE` |
 
 ### Über Upstream-Verteilung (U2)
@@ -238,6 +242,7 @@ Tabellen oben sowie die Komponenten mit erlaubter Hauptversion und Mindestversio
 |---|---|---|---|
 | Debian trixie, trixie-updates, trixie-security | `debian` | `04B54C3CDCA79751B16BC6B5225629DF75B188BD` (Automatic Signing Key 13/trixie), `5E04A1E3223A19A20706E20F9904613D4CCE68C6` (Security Archive Automatic Signing Key 13/trixie), `41587F7DB8C774BCCF131416762F67A0B2C39DE4` (Stable Release Key 13/trixie) | Paket `debian-archive-keyring` 2025.1 auf Debian 13, ausgelesen mit `gpg --show-keys` am 30. November 2026 |
 | Caddy-APT-Quelle | `caddy` | `65760C51EDEA2017CEA2CA15155B6D79CA56EA34` | https://dl.cloudsmith.io/public/caddy/stable/gpg.key am 30. November 2026; `InRelease` mit `gpgv` geprüft; der öffentliche Schlüssel ist seit S1 im signierten Programm eingebettet (`internal/install/vorlagen/caddy-archive-keyring.asc`), ein Test prüft seinen Fingerprint gegen den Rahmen |
+| Prosody-APT-Quelle | `prosody` | `AD3B912769C5F962DCBA7956F7A37EB33D0B25D7` (RSA 3072) | https://prosody.im/files/prosody-debian-packages.key am 16. Dezember 2026; die Datei enthält zusätzlich den alten DSA-Schlüssel `107D65A0A148C237FDF00AB47393D7E674D9DBB5`, der nicht übernommen wird; `InRelease` der Suite `trixie` mit `gpg` gegen den RSA-Schlüssel geprüft; nur dieser Schlüssel ist im Programm eingebettet (`internal/install/vorlagen/prosody-archive-keyring.asc`), ein Test prüft seinen Fingerprint gegen den Rahmen |
 | NodeSource-APT-Quelle (Node 26) | `nodesource` | `6F71F525282841EEDAF851B42F59B5F99B1BE0B4` | https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key am 30. November 2026; `InRelease` mit `gpgv` geprüft |
 | Nextcloud-Server | `nextcloud-server` | `28806A878AE423A28372792ED75899B9A724937A` (OpenPGP) | https://nextcloud.com/nextcloud.asc am 30. November 2026; Aussteller der Signatur von 35.0.3 |
 | Nextcloud-Apps | `nextcloud-apps` | `FF038235477D48DB67DA20962958F7F9F0739B3C568AF49B7C6DAA0D9D410EA0` (SHA-256 des X.509-Wurzelzertifikats) | `resources/codesigning/root.crt` im Nextcloud-Tag v35.0.3 |

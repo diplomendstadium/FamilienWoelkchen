@@ -18,6 +18,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/tor"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/tordateien"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/vpn"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/xmpp"
 )
 
 // VPN und DNS-Filter (S6, SPEC.md 5.2, 12, 13).
@@ -85,13 +86,18 @@ func (in *installer) netzDaten() (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
+	caddyUID, err := kontoUID("caddy")
+	if err != nil {
+		return nil, err
+	}
 	return map[string]any{
 		"SSHPort": in.st.Inputs.SSHPort, "IPv6": in.st.Inputs.UseIPv6,
 		"WG": vpn.Schnittstelle, "WGPort": vpn.Port,
 		"Netz4": vpn.Netz4.String(), "Server4": vpn.Server4().String(),
 		"Netz6": n6.String(), "Server6": vpn.Server6(n6).String(),
 		"TorFilterPort": tor.FilterPort, "TorTransPort": tor.TransPort, "TorDNSPort": tor.DNSPort,
-		"DNSUID": dnsUID, "TorUID": torUID, "OnionUID": onionUID,
+		"DNSUID": dnsUID, "TorUID": torUID, "OnionUID": onionUID, "CaddyUID": caddyUID,
+		"KomponentenNft": KomponentenNft, "XMPPHTTPPort": xmpp.HTTPPort,
 	}, nil
 }
 

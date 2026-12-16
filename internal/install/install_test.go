@@ -45,7 +45,7 @@ func TestTemplates(t *testing.T) {
 	alt := kontoUID
 	t.Cleanup(func() { kontoUID = alt })
 	kontoUID = func(name string) (string, error) {
-		return map[string]string{"fw-dns": "991", "fw-tor": "992", "fw-toronion": "993"}[name], nil
+		return map[string]string{"fw-dns": "991", "fw-tor": "992", "fw-toronion": "993", "caddy": "994"}[name], nil
 	}
 	for _, v6 := range []bool{false, true} {
 		st := &State{Inputs: StoredInputs{SSHPort: 2222, UseIPv6: v6}}
@@ -191,8 +191,25 @@ func TestTemplates(t *testing.T) {
 // Quelle den Fingerprint aus dem Komponentenrahmen hat (OpenPGP v4:
 // SHA-1 über 0x99, Länge und Public-Key-Paket).
 func TestCaddyKeyFingerprint(t *testing.T) {
+	if fp := pgpPrimaerschluessel(t, "caddy-archive-keyring.asc"); len(fp) != 1 || fp[0] != "65760C51EDEA2017CEA2CA15155B6D79CA56EA34" {
+		t.Fatalf("Fingerprint %v passt nicht zum Komponentenrahmen", fp)
+	}
+}
+
+// TestProsodyKeyFingerprint: genau der RSA-3072-Schlüssel der Prosody-Quelle,
+// nie der alte DSA-1024-Schlüssel des Projekts.
+func TestProsodyKeyFingerprint(t *testing.T) {
+	if fp := pgpPrimaerschluessel(t, "prosody-archive-keyring.asc"); len(fp) != 1 || fp[0] != "AD3B912769C5F962DCBA7956F7A37EB33D0B25D7" {
+		t.Fatalf("Schlüssel %v passen nicht zum Komponentenrahmen", fp)
+	}
+}
+
+// pgpPrimaerschluessel liefert die Fingerprints aller Primärschlüssel
+// (Pakettyp 6) einer ASCII-armierten Datei.
+func pgpPrimaerschluessel(t *testing.T, name string) []string {
+	t.Helper()
 	var b64 strings.Builder
-	sc := bufio.NewScanner(bytes.NewReader(file("caddy-archive-keyring.asc")))
+	sc := bufio.NewScanner(bytes.NewReader(file(name)))
 	body := false
 	for sc.Scan() {
 		l := sc.Text()
@@ -212,34 +229,52 @@ func TestCaddyKeyFingerprint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var pkt []byte
-	switch {
-	case raw[0]&0xC0 == 0xC0 && raw[0]&0x3F == 6: // neues Format
-		n := int(raw[1])
-		off := 2
-		if n >= 192 && n < 224 {
-			n = (n-192)<<8 + int(raw[2]) + 192
-			off = 3
+	var fps []string
+	for len(raw) > 0 {
+		var tag, off, n int
+		switch {
+		case raw[0]&0xC0 == 0xC0: // neues Format
+			tag = int(raw[0] & 0x3F)
+			n, off = int(raw[1]), 2
+			switch {
+			case n >= 192 && n < 224:
+				n, off = (n-192)<<8+int(raw[2])+192, 3
+			case n == 255:
+				n, off = int(raw[2])<<24|int(raw[3])<<16|int(raw[4])<<8|int(raw[5]), 6
+			case n >= 224:
+				t.Fatal("Teilpaketlängen nicht erwartet")
+			}
+		case raw[0]&0x80 != 0: // altes Format
+			tag = int(raw[0]>>2) & 0xF
+			switch raw[0] & 3 {
+			case 0:
+				n, off = int(raw[1]), 2
+			case 1:
+				n, off = int(raw[1])<<8|int(raw[2]), 3
+			case 2:
+				n, off = int(raw[1])<<24|int(raw[2])<<16|int(raw[3])<<8|int(raw[4]), 5
+			default:
+				t.Fatal("unbestimmte Paketlänge")
+			}
+		default:
+			t.Fatal("kein OpenPGP-Paket")
 		}
-		pkt = raw[off : off+n]
-	case raw[0]&0x80 != 0 && (raw[0]>>2)&0xF == 6: // altes Format
-		switch raw[0] & 3 {
-		case 0:
-			pkt = raw[2 : 2+int(raw[1])]
-		case 1:
-			n := int(raw[1])<<8 | int(raw[2])
-			pkt = raw[3 : 3+n]
+		if off+n > len(raw) {
+			t.Fatal("Paket abgeschnitten")
 		}
+		pkt := raw[off : off+n]
+		if tag == 6 {
+			if pkt[0] != 4 {
+				t.Fatal("kein OpenPGP-v4-Public-Key-Paket")
+			}
+			h := sha1.New()
+			h.Write([]byte{0x99, byte(len(pkt) >> 8), byte(len(pkt))})
+			h.Write(pkt)
+			fps = append(fps, strings.ToUpper(hex.EncodeToString(h.Sum(nil))))
+		}
+		raw = raw[off+n:]
 	}
-	if pkt == nil || pkt[0] != 4 {
-		t.Fatal("kein OpenPGP-v4-Public-Key-Paket")
-	}
-	h := sha1.New()
-	h.Write([]byte{0x99, byte(len(pkt) >> 8), byte(len(pkt))})
-	h.Write(pkt)
-	if got := strings.ToUpper(hex.EncodeToString(h.Sum(nil))); got != "65760C51EDEA2017CEA2CA15155B6D79CA56EA34" {
-		t.Fatalf("Fingerprint %s passt nicht zum Komponentenrahmen", got)
-	}
+	return fps
 }
 
 func TestNextcloudPfadeKonsistent(t *testing.T) {

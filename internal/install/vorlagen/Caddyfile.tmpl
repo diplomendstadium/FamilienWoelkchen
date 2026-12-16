@@ -296,6 +296,11 @@ import {{.LernenHost}}
 # Tor-Freigaben (SPEC.md 10.6): Verwaltung unter tor. über den Socket von
 # fw-tordateien; wie bei den Lernspielen erst nach dem DNS-Nachweis.
 import {{.TorDateienHost}}
+
+# XMPP (SPEC.md 10.7): öffentliche Seite mit PIN-Formular über den Socket von
+# fw-xmpppin und Uploads über Prosodys HTTP-Port auf 127.0.0.1; erst nach dem
+# DNS-Nachweis von xmpp. und gruppen.xmpp.
+import {{.XMPPHost}}
 {{- if .Platzhalter}}
 # Dienste späterer Stufen.
 {{.Platzhalter}} {

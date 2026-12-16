@@ -50,6 +50,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/version"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/verwaltung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/vpn"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/xmpp"
 )
 
 // Exitcodes des Installers.
@@ -84,7 +85,10 @@ type Options struct {
 	NoLernspiele bool
 	// NoTorFreigaben wählt die Tor-Freigaben bei der Erstinstallation ab
 	// (danach im Adminbereich, SPEC.md 3.3.1, 10.6).
-	NoTorFreigaben  bool
+	NoTorFreigaben bool
+	// NoXMPP wählt XMPP bei der Erstinstallation ab (danach im Adminbereich,
+	// SPEC.md 3.3.1, 10.7).
+	NoXMPP          bool
 	SSHPort         int
 	Contact         string
 	ReleaseDir      string
@@ -210,7 +214,7 @@ Es wurde nichts verändert.`)
 	}
 	pin := preflight.Inputs{
 		Domain: in.opt.Domain, IPv4: in.opt.IPv4, IPv6: in.opt.IPv6, Etherpad: !in.opt.NoEtherpad,
-		Lernen: lernenPflicht(in.st, in.opt), TorFreigaben: torDateienPflicht(in.st, in.opt), SSHPort: in.opt.SSHPort, ReleaseDir: in.opt.ReleaseDir,
+		Lernen: lernenPflicht(in.st, in.opt), TorFreigaben: torDateienPflicht(in.st, in.opt), XMPP: xmppPflicht(in.st, in.opt), SSHPort: in.opt.SSHPort, ReleaseDir: in.opt.ReleaseDir,
 		Installed: in.st != nil && in.st.Steps["zeit"] == "erledigt", Update: opt.Update,
 		EigeneMail: in.st != nil && in.st.Steps["mail"] == "erledigt",
 	}
@@ -481,6 +485,7 @@ var installSteps = []progress.Step{
 	{Name: "Etherpad", Max: 5 * time.Minute, WaitHint: "Entpacken, Datenvolume und erster Start von Etherpad dauern einige Minuten."},
 	{Name: "Lernspiele", Max: 2 * time.Minute},
 	{Name: "Tor-Freigaben", Max: 3 * time.Minute, WaitHint: "Der Speicher der Tor-Freigaben (1 GB) wird vorab belegt; das dauert je nach Platte bis zu einer Minute."},
+	{Name: "XMPP", Max: 3 * time.Minute, WaitHint: "Der Speicher von XMPP (1 GB) wird vorab belegt; das dauert je nach Platte bis zu einer Minute."},
 	{Name: "Firewall und SSH", Max: 10 * time.Minute, WaitHint: "Hier wartet der Installer auf deine Bestätigung aus einer zweiten SSH-Verbindung."},
 	{Name: "VPN und DNS-Filter", Max: 2 * time.Minute},
 	{Name: "HTTPS-Zertifikate", Max: 7 * time.Minute, WaitHint: "Let's Encrypt stellt die Zertifikate nacheinander aus; Abwarten ist sinnvoll."},
@@ -518,7 +523,7 @@ func (in *installer) install(ctx context.Context) int {
 		{"freigabe", in.stepRelease}, {"paketquellen", in.stepSources}, {"pakete", in.stepPackages},
 		{"rohlogs", in.stepLogs}, {"resolver", in.stepResolver}, {"zeit", in.stepTime},
 		{"dienstkonten", in.stepAccounts}, {"broker", in.stepBroker}, {"verwaltung", in.stepVerwaltung},
-		{"betrieb", in.stepBetrieb}, {"nextcloud", in.stepNextcloud}, {"etherpad", in.stepEtherpad}, {"lernen", in.stepLernen}, {"tordateien", in.stepTorDateien}, {"netz", in.stepNetwork}, {"vpn", in.stepVPN}, {"https", in.stepHTTPS}, {"mail", in.stepMail}, {"zugaenge", in.stepZugaenge}, {"abschluss", in.stepFinish},
+		{"betrieb", in.stepBetrieb}, {"nextcloud", in.stepNextcloud}, {"etherpad", in.stepEtherpad}, {"lernen", in.stepLernen}, {"tordateien", in.stepTorDateien}, {"xmpp", in.stepXMPP}, {"netz", in.stepNetwork}, {"vpn", in.stepVPN}, {"https", in.stepHTTPS}, {"mail", in.stepMail}, {"zugaenge", in.stepZugaenge}, {"abschluss", in.stepFinish},
 	}
 	for i, s := range steps {
 		in.disp.Begin(i, installSteps[i].Name)
@@ -797,6 +802,9 @@ func (in *installer) stepSources(ctx context.Context) error {
 		"/etc/apt/keyrings/familienwoelkchen-nodesource.asc":           "nodesource-archive-keyring.asc",
 		"/etc/apt/sources.list.d/familienwoelkchen-nodesource.sources": "nodesource.sources",
 		"/etc/apt/preferences.d/familienwoelkchen-nodesource.pref":     "nodesource.pref",
+		"/etc/apt/keyrings/familienwoelkchen-prosody.asc":              "prosody-archive-keyring.asc",
+		"/etc/apt/sources.list.d/familienwoelkchen-prosody.sources":    "prosody.sources",
+		"/etc/apt/preferences.d/familienwoelkchen-prosody.pref":        "prosody.pref",
 	} {
 		if _, err := put(z, file(q), 0o644); err != nil {
 			return err
@@ -850,7 +858,7 @@ func contains(s []string, v string) bool {
 
 // --- Schritt 3: Pakete ---------------------------------------------------
 
-var basePackages = append(append(append([]string{"nftables", "unbound", "dns-root-data", "chrony", "caddy", "apparmor"}, vpnPakete...), nextcloud.Pakete...), mail.Pakete...)
+var basePackages = append(append(append(append([]string{"nftables", "unbound", "dns-root-data", "chrony", "caddy", "apparmor"}, vpnPakete...), nextcloud.Pakete...), mail.Pakete...), xmppPakete...)
 
 func installedPackages(ctx context.Context) map[string]bool {
 	out, _ := sysx.Output(ctx, sysx.Cmd{Prog: "dpkg-query", Args: []string{"-W", "-f", "${Package} ${db:Status-Abbrev}\n"}, Timeout: time.Minute})
@@ -1284,7 +1292,7 @@ func (in *installer) stepAccounts(ctx context.Context) error {
 // vor dem Start des Brokers bestehen, sonst bleiben sie in seinem Namensraum
 // bis zum nächsten Neustart schreibgeschützt (ein „-“-Pfad, der beim Start
 // fehlt, wird übersprungen).
-var brokerSchreibpfade = []string{nextcloud.SperreDir, nextcloud.StateDir, etherpad.StateDir, tor.WahlDir, tordateien.OnionKonfigDir, mail.AutoconfigHostsDir, filepath.Dir(ImpressumDatei)}
+var brokerSchreibpfade = []string{nextcloud.SperreDir, nextcloud.StateDir, etherpad.StateDir, tor.WahlDir, tordateien.OnionKonfigDir, xmpp.RegisterDir, mail.AutoconfigHostsDir, filepath.Dir(ImpressumDatei)}
 
 func (in *installer) stepBroker(ctx context.Context) error {
 	for _, d := range brokerSchreibpfade {
@@ -1343,7 +1351,7 @@ func (in *installer) caddyfile(hsts bool) ([]byte, error) {
 		"AutoconfigDir": mail.AutoconfigDir, "AutoconfigDatei": mail.AutoconfigDatei, "AutoconfigHosts": mail.AutoconfigHosts,
 		"Abkuerzungen": AbkuerzungenDatei,
 		"LernenHost":   LernenCaddyHost, "LernenUmleitung": LernenCaddyUmleitung,
-		"TorDateienHost": TorDateienCaddyHost,
+		"TorDateienHost": TorDateienCaddyHost, "XMPPHost": XMPPCaddyHost,
 	}
 	if in.st.Inputs.Etherpad {
 		data["Pad"] = "pad." + d
@@ -1401,6 +1409,9 @@ func (in *installer) stepHTTPS(ctx context.Context) error {
 	if err := torDateienDateienAnlegen(); err != nil {
 		return err
 	}
+	if err := xmppDateienAnlegen(); err != nil {
+		return err
+	}
 	cf, err := in.caddyfile(in.st.HSTS)
 	if err != nil {
 		return err
@@ -1427,6 +1438,10 @@ func (in *installer) stepHTTPS(ctx context.Context) error {
 	var weitere []string
 	if torDateienPflicht(in.st, in.opt) {
 		weitere = append(weitere, tordateien.Host(in.st.Inputs.Domain))
+	}
+	xmppNoetig := xmppPflicht(in.st, in.opt)
+	if xmppNoetig {
+		weitere = append(weitere, xmpp.Namen(in.st.Inputs.Domain)...)
 	}
 	names := preflight.Hostnames(in.st.Inputs.Domain, in.st.Inputs.Etherpad, lernenNoetig, weitere...)
 	addr, _ := netip.ParseAddr(in.st.Inputs.IPv4)
@@ -1492,6 +1507,14 @@ func (in *installer) stepHTTPS(ctx context.Context) error {
 		}
 		in.disp.Activity("Zertifikat der Tor-Freigaben prüfen")
 		TorDateienZertifikatPruefen(ctx, in.st, frist)
+	}
+	if xmpp.LiesPruefung(XMPPPruefungPfad).Aktiv {
+		frist := time.Minute
+		if xmppNoetig {
+			frist = 0
+		}
+		in.disp.Activity("Zertifikate von XMPP prüfen")
+		XMPPZertifikatPruefen(ctx, in.st, frist)
 	}
 	return in.verifyHTTPS(ctx, addr, names)
 }
@@ -1581,6 +1604,9 @@ func (in *installer) summary() {
 	}
 	if tordateien.LiesWahl(TorDateienWahlPfad) {
 		fmt.Fprintf(w, "  %-15s https://%s/\n", verwaltung.DienstTitel[verwaltung.DienstTorDateien], tordateien.Host(s.Inputs.Domain))
+	}
+	if xmpp.LiesWahl(XMPPWahlPfad) {
+		fmt.Fprintf(w, "XMPP: Adressen name@%s; Konten im Adminbereich unter „XMPP“. Öffentliche Seite: https://%s/\n", xmpp.Host(s.Inputs.Domain), xmpp.Host(s.Inputs.Domain))
 	}
 	fmt.Fprintln(w, "Zugang verloren? Nur als root auf dem Server: sudo familienwoelkchen account-reset admin|mail|vpn|tor|nextcloud-hausmeister")
 	fmt.Fprintf(w, "SSH: nur mit Schlüssel auf Port %d. Firewall: eingehend nur SSH, HTTPS, WireGuard (UDP 51820) und Mail (25, 465, 993) offen.\n", s.Inputs.SSHPort)

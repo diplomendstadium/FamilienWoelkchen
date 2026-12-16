@@ -300,6 +300,16 @@ func ausfuehren(ctx context.Context, l *laufzeit, j job.Job) bool {
 		abschluss(torDateienAbwahlAusfuehren(jctx, l, j))
 	case "tordateien-vergroessern":
 		abschluss(torDateienVergroessernAusfuehren(jctx, l, j))
+	case "xmpp-pruefen":
+		abschluss(xmppPruefenAusfuehren(jctx, l, j))
+	case "xmpp-anwahl":
+		abschluss(xmppAnwahlAusfuehren(jctx, l, j))
+	case "xmpp-abwahl":
+		abschluss(xmppAbwahlAusfuehren(jctx, l, j))
+	case "xmpp-einstellungen":
+		abschluss(xmppEinstellungenAusfuehren(jctx, l, j))
+	case "xmpp-vergroessern":
+		abschluss(xmppVergroessernAusfuehren(jctx, l, j))
 	default:
 		abschluss(job.Failed, "JOB_ART_UNBEKANNT", "")
 	}

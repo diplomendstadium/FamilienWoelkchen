@@ -1,0 +1,13 @@
+# FamilienWölkchen – stündlicher Abgleich der XMPP-Zertifikate. Caddy erneuert
+# 30 Tage vor Ablauf; eine Stunde Verzug ist unkritisch.
+[Unit]
+Description=FamilienWölkchen XMPP-Zertifikate abgleichen (stündlich)
+
+[Timer]
+OnBootSec=3min
+OnCalendar=hourly
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

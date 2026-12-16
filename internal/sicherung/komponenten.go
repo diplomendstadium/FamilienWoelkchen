@@ -37,6 +37,7 @@ var Ausschluesse = []string{
 	"DNS-Filter: heruntergeladene Filterlisten (werden nach einer Wiederherstellung neu geladen)",
 	"Mail: Warteschlange, Sitzungen, Versandzähler des Tages und Port-25-Nachweis (gehört zur Server-IP; nach einer Wiederherstellung neu erbringen)",
 	"Tor-Freigaben: Freigaben, verschlüsselte Dateien, Onion-Schlüssel und der Zugang unter tor. (werden bewusst nie gesichert; nach einer Wiederherstellung beginnen sie leer)",
+	"XMPP: Konten, Kontaktlisten, Gruppenchats, wartende Nachrichten, Uploads, Blöcke und PIN (werden bewusst nie gesichert; nach einer Wiederherstellung beginnt XMPP leer)",
 }
 
 // SchluesselNextcloud ist die Auswahl „Nextcloud in kleine Sicherungen

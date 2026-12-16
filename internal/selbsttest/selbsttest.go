@@ -122,6 +122,7 @@ func Ausfuehren(ctx context.Context, fp Fortschritt, db *sql.DB) (Ergebnis, erro
 	r.etherpadPruefen(ctx)
 	r.lernenPruefen(ctx)
 	r.torDateienPruefen(ctx)
+	r.xmppPruefen(ctx)
 	r.vpnPruefen(ctx)
 	r.dnsPruefen(ctx)
 	r.torPruefen(ctx)
@@ -325,7 +326,7 @@ func (r *runner) zertifikate(ctx context.Context) {
 	}
 	min := -1
 	var fehler []string
-	for _, n := range preflight.Hostnames(r.st.Inputs.Domain, r.st.Inputs.Etherpad, lernen.Aktiv(), torDateienNamen(r.st.Inputs.Domain)...) {
+	for _, n := range preflight.Hostnames(r.st.Inputs.Domain, r.st.Inputs.Etherpad, lernen.Aktiv(), append(torDateienNamen(r.st.Inputs.Domain), xmppNamen(r.st.Inputs.Domain)...)...) {
 		r.fp.Herzschlag()
 		d := &tls.Dialer{NetDialer: &net.Dialer{Timeout: 10 * time.Second}, Config: &tls.Config{ServerName: n, RootCAs: pool, MinVersion: tls.VersionTLS12}}
 		c, err := d.DialContext(ctx, "tcp", netip.AddrPortFrom(addr, 443).String())

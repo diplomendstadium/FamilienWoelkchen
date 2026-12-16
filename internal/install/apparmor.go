@@ -48,6 +48,9 @@ type appArmorProfil struct {
 	Nameserv  bool     // Namensauflösung und Zertifikatsbasis
 	Regeln    []string // Datei- und Socketregeln
 	Kommentar string
+	// OhneGo: kein Go-Dienst (Prosody); die Grundregeln für Go und der
+	// Brokersocket entfallen.
+	OhneGo bool
 }
 
 // goGrund sind die Zugriffe jedes Go-Dienstes: Programm, Zeitzonen,
@@ -138,6 +141,39 @@ var appArmorProfile = []appArmorProfil{
 			"/var/lib/familienwoelkchen-toronion/ rw,",
 			"/var/lib/familienwoelkchen-toronion/** rwk,",
 			"/run/familienwoelkchen-torablage-onion/onion.sock rw,",
+		}},
+	// Prosody (Lua) unter dem Interpreter /usr/bin/lua5.4; ohne Broker,
+	// ohne Programmstart, schreibt nur ins eigene Datenverzeichnis.
+	{Name: "xmpp", Unit: "familienwoelkchen-xmpp.service", Netz: true, Nameserv: true, OhneGo: true,
+		Kommentar: "XMPP-Server Prosody (SPEC.md 10.7)",
+		Regeln: []string{
+			"/usr/bin/lua5.4 mr,",
+			"/usr/bin/prosody r,",
+			"/usr/lib/prosody/ r,",
+			"/usr/lib/prosody/** mr,",
+			"/usr/share/lua/ r,",
+			"/usr/share/lua/** r,",
+			"/usr/lib/x86_64-linux-gnu/lua/** mr,",
+			"/usr/share/zoneinfo/** r,",
+			"/etc/localtime r,",
+			"/etc/mime.types r,",
+			"/dev/urandom r,",
+			"@{PROC}/sys/kernel/random/uuid r,",
+			"owner @{PROC}/@{pid}/stat r,",
+			"owner @{PROC}/@{pid}/fd/ r,",
+			"/etc/familienwoelkchen/xmpp/prosody/ r,",
+			"/etc/familienwoelkchen/xmpp/prosody/** r,",
+			"/srv/xmpp/ r,",
+			"/srv/xmpp/daten/ rw,",
+			"/srv/xmpp/daten/** rwk,",
+			"/run/familienwoelkchen-xmpp/ rw,",
+			"/run/familienwoelkchen-xmpp/** rw,",
+		}},
+	{Name: "xmpppin", Unit: "familienwoelkchen-xmpppin.service",
+		Kommentar: "Öffentliche Seite des XMPP-Servers ohne Netz und Daten (SPEC.md 10.7)",
+		Regeln: []string{
+			"/etc/familienwoelkchen/xmpp/dienst.json r,",
+			"/run/familienwoelkchen-web/xmpp.sock rw,",
 		}},
 	{Name: "maild", Unit: "familienwoelkchen-maild.service", Netz: true, Nameserv: true,
 		Kommentar: "Maildienst (SPEC.md 15)",
@@ -268,8 +304,10 @@ func (p appArmorProfil) textModus(modus string) string {
 		b.WriteString("  network netlink raw,\n  network netlink dgram,\n")
 	}
 	b.WriteString("  signal (receive) peer=unconfined,\n  signal (send, receive) peer=" + AppArmorPrefix + p.Name + ",\n")
-	for _, r := range goGrund {
-		b.WriteString("  " + r + "\n")
+	if !p.OhneGo {
+		for _, r := range goGrund {
+			b.WriteString("  " + r + "\n")
+		}
 	}
 	for _, r := range p.Regeln {
 		b.WriteString("  " + r + "\n")

@@ -1,0 +1,8 @@
+# FamilienWölkchen – Prosody für XMPP aus dem Komponentenrahmen (Quelle „prosody“).
+# Nur der RSA-3072-Schlüssel AD3B912769C5F962DCBA7956F7A37EB33D0B25D7; der alte
+# DSA-1024-Schlüssel des Projekts wird nicht übernommen.
+Types: deb
+URIs: https://packages.prosody.im/debian/
+Suites: trixie
+Components: main
+Signed-By: /etc/apt/keyrings/familienwoelkchen-prosody.asc

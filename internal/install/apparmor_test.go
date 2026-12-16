@@ -16,21 +16,26 @@ func TestAppArmorProfileUndUnits(t *testing.T) {
 		"dns.service": "dns", "maild.service": "maild", "monitor.service": "monitor",
 		"protokoll.service": "protokoll", "vpn.service": "vpn", "verwaltung@.service": "verwaltung-%i",
 		"lernen.service": "lernen", "torablage.service": "torablage", "toronion.service": "toronion",
+		"xmpp.service": "xmpp", "xmpppin.service": "xmpppin",
 	}
 	for f, name := range units {
 		if !strings.Contains(string(file(f)), "\nAppArmorProfile="+AppArmorPrefix+name+"\n") {
 			t.Errorf("%s: AppArmorProfile=%s%s fehlt", f, AppArmorPrefix, name)
 		}
 	}
-	if n := len(AppArmorUnits()); n != 12 {
-		t.Fatalf("%d Profile, erwartet 12", n)
+	if n := len(AppArmorUnits()); n != 14 {
+		t.Fatalf("%d Profile, erwartet 14", n)
 	}
 	for _, p := range alleAppArmorProfile() {
 		txt := p.text()
 		for _, muss := range []string{"profile " + AppArmorPrefix + p.Name + " flags=(enforce) {", "deny ptrace,", "/run/familienwoelkchen/broker.sock rw,"} {
-			if !strings.Contains(txt, muss) {
+			if !strings.Contains(txt, muss) && !(p.OhneGo && strings.Contains(muss, "broker")) {
 				t.Errorf("%s: %q fehlt", p.Name, muss)
 			}
+		}
+		// Prosody kommt nie an den Broker oder das eigene Programm.
+		if p.OhneGo && (strings.Contains(txt, "broker.sock") || strings.Contains(txt, "/usr/local/sbin/familienwoelkchen")) {
+			t.Errorf("%s: Zugriff auf Broker oder Programm", p.Name)
 		}
 		// Dienste mit eigenem lokalrpc-Socket bestimmen das Konto des
 		// Aufrufers über /etc/passwd (direkt oder über die Nameservice-Abstraktion).

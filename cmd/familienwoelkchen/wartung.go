@@ -132,6 +132,7 @@ func zeitplan(ctx context.Context, l *laufzeit, now time.Time) {
 	abkuerzungenPlanen(ctx, l, now, tag, minute)
 	lernenPlanen(ctx, l, now, tag)
 	torDateienPlanen(ctx, l, now, tag)
+	xmppPlanen(ctx, l, now, tag)
 	// Täglicher Selbsttest nach Wartung und Lückenabgleich; er prüft unter
 	// anderem die Nextcloud-Härtung (SPEC.md 10.4, 16.2).
 	if minute >= selbsttestMinute && betriebdb.Einstellung(ctx, l.db, keySelbsttestTag, "") != tag {
@@ -309,6 +310,9 @@ func wartungAusfuehren(ctx context.Context, l *laufzeit, j job.Job, sofort bool,
 			break
 		}
 		e.U2.Zustand, e.Neustart = "installiert", neustart
+		// Prosody läuft unter eigener Unit (die des Pakets ist maskiert):
+		// nach neuen Paketen von Prosody oder Lua selbst neu starten.
+		xmppNachPaketen(ctx, erm.Pakete)
 		l.ev.Resolve(ctx, "U2_UPDATE_FEHLGESCHLAGEN", "system")
 		l.ev.Resolve(ctx, "U2_UPDATE_ZURUECKGESTELLT", "system")
 	default:

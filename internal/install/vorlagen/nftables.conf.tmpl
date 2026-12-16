@@ -26,6 +26,9 @@ table inet familienwoelkchen {
 	# Geräte im Tor-Modus (disjunkt zu vpn_peer4/6).
 	set vpn_tor4 { type ipv4_addr; }
 	set vpn_tor6 { type ipv6_addr; }
+	# Feste Ports gewählter Komponenten aus der signierten Freigabe (XMPP:
+	# 5222, 5223, 5269; SPEC.md 3.3.1, 6). Gefüllt aus {{.KomponentenNft}}.
+	set komponenten_tcp { type inet_service; }
 
 	# Ziele, die aus dem Tunnel nie erreichbar sind: lokale, private, gemeinsam
 	# genutzte und reservierte Netze sowie Metadatendienste der Hoster.
@@ -60,6 +63,7 @@ table inet familienwoelkchen {
 		tcp dport 25 accept comment "Mailempfang (SMTP, Inhalte nur nach STARTTLS)"
 		tcp dport 465 accept comment "Mailversand aus Mailprogrammen (Submission mit TLS)"
 		tcp dport 993 accept comment "Postfachabruf (IMAP mit TLS)"
+		tcp dport @komponenten_tcp accept comment "Ports gewählter Komponenten (XMPP)"
 	}
 
 	# Pakete aus dem Tunnel an den Server selbst.
@@ -153,6 +157,8 @@ table inet familienwoelkchen {
 		# Die Tor-Instanz der Tor-Freigaben (SPEC.md 10.6) spricht nach außen
 		# ebenfalls nur TCP mit Tor-Knoten.
 		meta skuid {{.OnionUID}} oifname != "lo" meta l4proto != tcp reject
+		# Prosodys HTTP-Port (Uploads, SPEC.md 10.7) erreicht nur Caddy.
+		oifname "lo" tcp dport {{.XMPPHTTPPort}} meta skuid != {{.CaddyUID}} reject with tcp reset
 	}
 
 	# Unverschlüsseltes DNS aus dem Tunnel geht immer an den eigenen Filter
@@ -180,3 +186,8 @@ table inet familienwoelkchen {
 {{- end}}
 	}
 }
+
+# Ports gewählter Komponenten (SPEC.md 3.3.1): Die Datei füllt nur das Set
+# komponenten_tcp, mit festen Ports aus der signierten Freigabe. Wahl, Abwahl
+# und der Föderationsschalter von XMPP ändern nur sie, nie diese Regeln.
+include "{{.KomponentenNft}}"

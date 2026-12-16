@@ -106,7 +106,7 @@ func ParseSimulation(out string) []Paket {
 var Komponentenpakete = map[string][]string{
 	"caddy": {"caddy"}, "unbound": {"unbound"}, "chrony": {"chrony"}, "tor": {"tor"}, "postfix": {"postfix"},
 	"dovecot": {"dovecot-core", "dovecot-imapd", "dovecot-lmtpd"}, "mariadb": {"mariadb-server"}, "valkey": {"valkey-server"},
-	"nodejs": {"nodejs"},
+	"nodejs": {"nodejs"}, "prosody": {"prosody"},
 }
 
 // Hauptversion liefert die Hauptversion einer Debian-Paketversion (ohne Epoche).
@@ -187,8 +187,10 @@ func herkunftErlaubt(h string, f componentframe.Frame) bool {
 			return true
 		}
 		for _, s := range f.APTSources {
-			for _, suite := range s.Suites {
-				if strings.HasSuffix(teil, "/"+suite) {
+			for _, suite := range s.HerkunftsArchive() {
+				// Mit Label und Version „Label:Version/Archiv“, ohne beide
+				// nur das Archiv (Prosody: „stable“).
+				if strings.HasSuffix(teil, "/"+suite) || (len(s.Archives) > 0 && teil == suite) {
 					return true
 				}
 			}

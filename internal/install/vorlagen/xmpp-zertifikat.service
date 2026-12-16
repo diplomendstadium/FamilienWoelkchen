@@ -1,0 +1,22 @@
+# FamilienWölkchen – Zertifikatsabgleich für Prosody (SPEC.md 10.7, 15.5).
+# Übernimmt Caddys Zertifikate für xmpp. und gruppen.xmpp. nach
+# /etc/familienwoelkchen/xmpp/prosody/tls (root:prosody 0640) und lädt
+# Prosody neu, wenn sie sich geändert haben. Läuft als root, weil nur root
+# Caddys Ablage lesen darf; nimmt keine Argumente an.
+[Unit]
+Description=FamilienWölkchen Zertifikat für den XMPP-Server übernehmen
+After=caddy.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/familienwoelkchen xmpp-zertifikat
+User=root
+UMask=0077
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+NoNewPrivileges=yes
+LockPersonality=yes
+RestrictRealtime=yes
+MemoryMax=64M
+TimeoutStartSec=120

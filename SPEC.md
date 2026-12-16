@@ -297,7 +297,7 @@ bietet eine neue Wahl an oder bricht ohne Änderung ab. Passt die Wahl nicht in 
 Arbeitsspeicher (Grundbedarf der Pflichtbestandteile, Bedarf der gewählten Komponenten
 und 256 MiB Reserve über MemTotal), fragt er erneut. Ohne Terminal
 (`--nicht-interaktiv`) ist `--komponenten LISTE` Pflicht: `keine` oder die IDs
-`etherpad`, `lernspiele`, `dnsfilter`, `tor` und `torfreigaben` mit Komma getrennt; unbekannte oder
+`etherpad`, `lernspiele`, `dnsfilter`, `tor`, `torfreigaben` und `xmpp` mit Komma getrennt; unbekannte oder
 doppelte IDs und eine Wahl über dem Arbeitsspeicher brechen vor jeder Änderung ab.
 `--komponenten` gilt nur für die Erstinstallation; auf einer eingerichteten
 Installation verweist der Installer auf den Adminbereich. Die bis v1.10 vorhandenen
@@ -323,9 +323,12 @@ Voraussetzung nie auf.
 | DNS-Filterlisten (`dnsfilter`) | 200 MiB | etwa 100 MB |
 | Tor-Modus (`tor`) | 64 MiB | etwa 50 MB |
 | Tor-Freigaben (`torfreigaben`, tor.) | 160 MiB | 1 GB Volume, vergrößerbar |
+| XMPP (`xmpp`, xmpp. und gruppen.xmpp.) | 128 / 160 MiB | 1 GB Volume, vergrößerbar |
 
 Die Werte sind Planungswerte aus den Messungen in S9 einschließlich kurzer Spitzen
-(Abschnitt 20.1) und werden im Labor jeder Version bestätigt.
+(Abschnitt 20.1) und werden im Labor jeder Version bestätigt. Auf einem Server mit
+2 GB passen alle Komponenten zusammen nicht in den Arbeitsspeicher: Wer dort XMPP
+wählt, lässt eine andere wählbare Komponente weg (etwa Etherpad).
 
 Wirkung beim späteren Abwählen:
 
@@ -339,6 +342,7 @@ Wirkung beim späteren Abwählen:
 | DNS-Filterlisten | Wählbar | Keine Sperrlisten geladen; der verschlüsselte DNS-Weiterleiter für VPN-Peers bleibt aktiv, ohne unverschlüsselten Fallback |
 | Tor-Modus | Wählbar | Tor-Dienst gestoppt; Peers im Tor-Modus bleiben gesperrt, bis sie auf normal umgestellt werden oder Tor wieder aktiv ist; nie stilles Umschalten auf direkten Verkehr |
 | Tor-Freigaben (Abschnitt 10.6) | Wählbar | Erst nach ausdrücklicher Bestätigung; alle Freigaben, verschlüsselten Dateien, Onion-Schlüssel und der Zugang unter tor. werden gelöscht, das Volume wird entfernt; Dienste gestoppt und deaktiviert; tor. muss nicht im DNS stehen und wird nicht ausgeliefert |
+| XMPP (Abschnitt 10.7) | Wählbar | Erst nach ausdrücklicher Bestätigung; alle Konten, Kontaktlisten, Gruppenchats, wartenden Nachrichten, Uploads, Blöcke und die PIN werden gelöscht, das Volume wird entfernt; Dienste gestoppt und deaktiviert; die Ports 5222, 5223 und 5269 schließen; xmpp. und gruppen.xmpp. müssen nicht im DNS stehen und werden nicht ausgeliefert |
 | Lernspiele (1x1-Trainer, Erdkundig; Abschnitt 10.5) | Wählbar | Erst nach ausdrücklicher Bestätigung; alle Konten, Spielstände und Einladungscodes werden gelöscht; Dienst gestoppt und deaktiviert; lernen. muss nicht im DNS stehen und wird nicht ausgeliefert; die früheren Adressen unter `/werkzeuge/` leiten nicht mehr weiter |
 
 Regeln: Abwählen ist immer eine bewusste, angezeigte Entscheidung des Betreibers,
@@ -389,6 +393,12 @@ Chiffrate, Onion-Schlüssel, Volume und die Zugangsdatenbank gelöscht
 Bestätigung, prüft Arbeitsspeicher und Platz wie ein Update und läuft als Auftrag
 `tordateien-anwahl`; sie beginnt leer, und der Zugang unter tor. bekommt sein
 erstes Passwort mit `sudo familienwoelkchen account-reset tor` (Abschnitt 10.6).
+XMPP wird nach der Erstinstallation nur im Adminpanel (Reiter „XMPP“) ab- und wieder
+gewählt, mit denselben Regeln wie die Tor-Freigaben (Aufträge `xmpp-abwahl` und
+`xmpp-anwahl`, Häkchen „Ich habe verstanden, dass alle Konten und Nachrichten
+gelöscht werden“, `XMPP_ABGEWAEHLT`); Wahl und Abwahl öffnen und schließen nur die
+festen Ports der Komponente (Abschnitt 10.7). Fehlt bei einem Update eine
+Voraussetzung, steht `XMPP_UPDATE_AUS` mit dem Grund in der Fehlerübersicht.
 Sicherheitsregeln einer
 Komponente gelten unverändert, solange sie gewählt ist.
 
@@ -496,7 +506,7 @@ Server ohne IPv6 läuft.
 | A33 | Installation, Wiederherstellung und Updates zeigen im Terminal Animation, Fortschrittsbalken, verstrichene Zeit und gekennzeichnete ungefähre oder als unbekannt ausgewiesene Restzeit; ein Hängen ist erkennbar | S1/S3/S9, T31 |
 | A34 | Nextcloud mit verpflichtendem TOTP für alle Konten, öffentlichen Linkfreigaben nur mit Passwort und höchstens 14 Tagen Ablauf, abgeschalteter Föderation, ohne Mailversand und ohne zusätzliche ruhende Verschlüsselung | S4, T32 |
 | A35 | Benachrichtigung des Betreibers per Mail bei wichtigen Ereignissen und Erinnerung an das Vollbackup | S3/S8, T33 |
-| A36 | Wählbare Komponenten Etherpad, Lernspiele, DNS-Filterlisten, Tor-Modus und Tor-Freigaben mit bewusster, angezeigter Ab- und Wiederanwahl; neue Komponenten nach einem Update an, wenn DNS, Arbeitsspeicher und Platz passen, sonst aus mit sichtbarem Grund; bei der Erstinstallation ausdrückliche Wahl je Komponente ohne Vorgabe (im Terminal mit DNS-Name, Arbeitsspeicher und Platz, Zusammenfassung und RAM-Prüfung; ohne Terminal `--komponenten`) | S1–S9, v2.0, T26, T69 |
+| A36 | Wählbare Komponenten Etherpad, Lernspiele, DNS-Filterlisten, Tor-Modus, Tor-Freigaben und XMPP mit bewusster, angezeigter Ab- und Wiederanwahl; neue Komponenten nach einem Update an, wenn DNS, Arbeitsspeicher und Platz passen, sonst aus mit sichtbarem Grund; bei der Erstinstallation ausdrückliche Wahl je Komponente ohne Vorgabe (im Terminal mit DNS-Name, Arbeitsspeicher und Platz, Zusammenfassung und RAM-Prüfung; ohne Terminal `--komponenten`) | S1–S9, v2.0, T26, T69 |
 | A37 | Testbuilds mit separatem Testschlüssel, die nie veröffentlicht werden; Releasebuilds enthalten ausschließlich den Release-Schlüssel | S0/S9, T27 |
 | A38 | Lokaler rekursiver DNSSEC-validierender Resolver und NTS-gesicherte Zeit für den Eigenbedarf des Hosts | S1, T34 |
 | A39 | Root-Notfallbefehl für Verwaltungszugänge und Live-Mitlesen von Rohausgaben ohne Speicherung, beides ohne Webweg | S2/S3, T35 |
@@ -524,6 +534,7 @@ Server ohne IPv6 läuft.
 | A61 | Geräteliste nach letzter Verbindung mit durchschnittlicher Verbindungszeit je Tag der letzten 14 Tage; ausgehender Verkehr des Servers je Monat mit Hochrechnung und abschaltbarer Warnmail bei einstellbarer Schwelle | v2.0, T67 |
 | A62 | Wirkung jeder DNS-Sperrliste: Einträge nur in dieser Liste, gesperrte Anfragen mit Beteiligung und allein verantwortet für 24 Stunden und 14 Tage | v2.0, T68 |
 | A63 | Tor-Freigaben: eine Datei bis 1 GB je Freigabe, im Browser mit Passwort verschlüsselt, über eine eigene Onion-Adresse mit Ablauf und Downloadgrenze weitergegeben; eigener Zugang unter tor., getrennte Dienste ohne gegenseitigen Zugriff | v2.0, T70 |
+| A64 | XMPP: eigener Chatserver mit Adressen unter xmpp., Gruppenchats nur für Mitglieder ohne Verlauf auf dem Server, Uploads mit Fristen und Grenzen, Föderation abschaltbar; Konten im Adminbereich, als Blöcke mit gegenseitigen Kontakten und über eine PIN-Seite mit strengen Grenzen; Statistik ohne Inhalte und Absender | v2.0, T71 |
 
 ## 5. Architektur und Komponentenwahl
 
@@ -547,6 +558,7 @@ Nur getrennte Benutzernamen reichen als Isolation nicht aus.
 | DNS und Zeit des Hosts | unbound aus Debian als lokaler rekursiver DNSSEC-validierender Resolver; chrony mit NTS | Nur Konfiguration und Statusprüfung (Abschnitt 6.1); kein eigener Resolver |
 | Tor | Gepflegtes Tor-Paket, isolierter TransPort-/SOCKS-Pfad, Tors DNSPort für DNS der Tor-Peers; eine zweite, getrennte Tor-Instanz nur für die Onion-Dienste der Tor-Freigaben | Firewall und Einbindung; Schlüssel der Onion-Dienste im Format von Tor; keine Änderung des Tor-Protokolls |
 | Verschlüsselung der Tor-Freigaben | age-Format über typage (npm `age-encryption`) im Browser, scrypt-Passphrase; tar mit PAX-Kopf | Bündel mit festen Versionen (`tools/typage`), Ablauf, Zähler und Onion-Seite; keine eigene Kryptografie |
+| XMPP | Prosody 13 aus der signierten Paketquelle des Projekts mit Modulen aus dem Paket, SQLite über LuaDBI aus Debian | Konfiguration, Unit, Konten über Prosodys Admin-Socket, PIN-Seite, Blöcke, Register und ein kleines Zählmodul (`mod_fw_zaehler`, nur Tagessummen); kein eigener XMPP-Server |
 | Sicherung | age und Standardarchivformat, etablierte Bibliotheken | Auswahl, konsistente Erzeugung und Wiederherstellung |
 | Persistenz eigener Dienste | Separate SQLite-Datenbanken mit geeignetem gepflegtem Treiber | Versionierte Schemata und Transaktionen; keine gemeinsame Alles-Datenbank. Mehrere Dienste öffnen dieselbe Datenbank gleichzeitig: Öffnen wiederholt bei `SQLITE_BUSY` (der Wechsel in den WAL-Modus wartet nicht auf busy_timeout), und Anlegen samt aller Migrationen läuft in einer einzigen `BEGIN IMMEDIATE`-Transaktion, die die Schemaversion erst darin liest |
 | Privilegierte Aktionen | Kleiner lokaler Systembroker plus eingeschränkte Fachadapter | Feste Operationsliste; keine allgemeine Kommandoausführung |
@@ -572,7 +584,8 @@ Mindestens getrennte Sicherheitsdomänen: TLS-Frontend, Adminoberfläche,
 Mailoberfläche, Mailverarbeitung/MTA, Postfachdienst (IMAP und Postfachdaten), VPN-Oberfläche, VPN-Konfigurationsadapter,
 DNS, Tor, Nextcloud/PHP, Nextcloud-Datenbank, Etherpad, Lernspiele, die vier Teile der
 Tor-Freigaben (Verwaltung, Ablage, Tor-Instanz der Onion-Dienste und ihre
-Brokeroperationen, Abschnitt 10.6), Überwachung und Systembroker.
+Brokeroperationen, Abschnitt 10.6), die drei Teile von XMPP (Prosody, öffentliche
+Seite und Brokeroperationen, Abschnitt 10.7), Überwachung und Systembroker.
 Eigene Accounts können als konkrete Implementation anders benannt werden;
 Identität, Dateirechte und tatsächliche Berechtigungen müssen dokumentiert sein.
 
@@ -933,10 +946,17 @@ Abschnitt 5.6 aus. Fehlt ein benötigtes Werkzeug, bricht das Skript mit Hinweis
 | mail.domain.tld | Mailverwaltung; MX-, IMAP- und Submission-Hostname; Domain der internen Adressen (Abschnitt 15.1) | Eigenes Passwort und TOTP für das Web; servererzeugte Postfachzugangsdaten für IMAP und Submission |
 | vpn.domain.tld | Geräte, DNS und Anleitungen; WireGuard-Endpunkt | Eigenes Passwort und TOTP für das Web; Geräteschlüssel für den Tunnel |
 | admin.domain.tld | Betrieb und Selbsttests | Eigenes Passwort und TOTP |
+| tor.domain.tld | Verwaltung der Tor-Freigaben (nur bei gewählten Tor-Freigaben, sobald der DNS-Eintrag stimmt; Abschnitt 10.6) | Eigenes Passwort und TOTP |
+| xmpp.domain.tld | Domain der XMPP-Konten, öffentliche Anleitung mit PIN-Seite, Uploads (nur bei gewähltem XMPP, sobald die DNS-Einträge stimmen; Abschnitt 10.7) | Seite ohne Anmeldung, Konto nur mit PIN; Apps mit Adresse und Passwort |
+| gruppen.xmpp.domain.tld | Gruppenchats von XMPP (Abschnitt 10.7) | Konten dieses Servers; fremde Konten nur als eingeladene Mitglieder |
 
 Öffentlich zulässig sind TCP 443, Schlüssel-SSH auf einem festgelegten Port
 (Standard 22), UDP 51820 für WireGuard, TCP 25 für Mailempfang sowie TCP 465
-(Submission) und TCP 993 (IMAP), beide mit TLS ab Verbindungsbeginn.
+(Submission) und TCP 993 (IMAP), beide mit TLS ab Verbindungsbeginn. Mit gewähltem
+XMPP kommen TCP 5222 (STARTTLS, TLS Pflicht vor der Anmeldung) und TCP 5223 (TLS ab
+Verbindungsbeginn) hinzu, mit eingeschalteter Föderation TCP 5269 für andere
+XMPP-Server; diese Ports stehen im eigenen Set `komponenten_tcp` und ändern sich nur
+mit Wahl und Föderationsschalter (Abschnitt 10.7).
 Weitere öffentliche Ports sind standardmäßig geschlossen, insbesondere DNS 53,
 Etherpad-, PHP-, Datenbank-, Tor-SOCKS-, Caddy-Admin- und Brokerports. IPv4 und IPv6
 müssen dieselbe Sicherheitsregel erfüllen. ICMP/ICMPv6 für funktionsfähiges Netz,
@@ -1266,6 +1286,11 @@ Clients. Das Profil enthält deshalb keine.
 | Einladungscodes | Stapel mit Bezeichnung, Erstellung, Ablauf, Anzahl, Widerruf; je Code nur ein HMAC-Prüfwert, verbrauchte Codes werden entfernt | Bis zum Ablauf nach acht Wochen oder zum Widerruf (entfernt im nächsten stündlichen Pflegelauf) |
 | Statistik der Lernspiele | Nur aus den Tageszahlen berechnete Summen (Konten, aktive Konten, gelöste Aufgaben, Aufgaben je Konto und Spieltag für 7 Tage, 4 Wochen, 12 Monate); Werte unter 5 verborgen | Nicht gespeichert; bei jedem Aufruf berechnet |
 | Tor-Freigaben | Chiffrat der Datei (Name, Typ und Inhalt nur darin), Onion-Adresse und ihr Schlüssel, Notiz des Betreibers, Anlage, Laufzeit, Ablauf, Downloadgrenze, Größe, Kopflänge, Zahl vollständiger und abgebrochener Downloads, letzter Download (Zeitpunkt), Zustand und Grund des Endes; keine Adressen oder Kennungen der Empfänger, kein Passwort | Chiffrat, Onion-Dienst und Schlüssel bis zum Ablauf (höchstens 31 Tage), zum Beenden oder zum letzten erlaubten Download, dann sofort gelöscht; der Eintrag 30 Tage danach; nie in Sicherungen oder Wartungscheckpoints |
+| XMPP-Konten | In Prosody: Name, SCRAM-Prüfwerte, Anlage, letzte An- oder Abmeldung, Kontaktliste, Blockliste, Profil (vCard, PEP), Mitgliedschaften und Einstellungen der Gruppenchats, Push-Registrierungen der App; im Register: Name und Grundform, Herkunft (Adminbereich, PIN, Block), Anlage | Bis zur Löschung durch den Betreiber oder zum Ablauf des Blocks; keine Sicherung |
+| XMPP-Nachrichten | Nachrichten an abgemeldete Konten (Offline-Speicher); Verlauf der Gruppenchats nur im Arbeitsspeicher; kein Verlauf auf dem Server | Bis zur Abholung, höchstens 30 Tage; Gruppenverlauf bis zum Neustart von Prosody |
+| XMPP-Uploads | Datei, Name, Typ, Größe, hochladendes Konto, Zeitpunkt | 7 Tage; sofort mit dem Konto |
+| XMPP-Statistik | Je Kalendertag Nachrichten 1:1 und in Gruppen, aktive Konten, Konten, Uploads, belegter Speicher; keine Absender oder Empfänger | Zähler in Prosody 41 Tage, im Register 31 Tage |
+| XMPP-PIN | Argon2id-Prüfwert, Ablauf, Höchstzahl, Zahl angelegter Konten und Fehlversuche, Zeitpunkte der Fehlversuche der letzten Stunde ohne Adressen; Fehlversuche je Quelle (IP-Adresse oder /64) nur im Arbeitsspeicher der Seite | Bis zur nächsten PIN oder zum Schließen; Fehlversuche eine Stunde |
 | Maildomains/Aliase | Domain, Alias, Herkunft, Postfachzuordnung, Sperrstatus, Erstellung, letzte angenommene Mail und Summenzähler | Solange konfiguriert; keine Einzelmailliste |
 | Mail-Monatssummen | Je Kalendermonat Zahl angenommener und versendeter Mails je Domain und für den ganzen Server; keine Adressen | 12 Monate; die Summen einer Domain gehen mit ihr, die Serversumme bleibt |
 | Postfächer | Gespeicherte Mails samt ihren Headern, Ordner und die für IMAP nötigen Indizes; Kontingent, Versandgrenze und Standardabsender | Mails bis zur Löschung durch den Nutzer bzw. bis zur bestätigten Entfernung des Postfachs; Backupausnahme beachten |
@@ -1381,7 +1406,9 @@ hinterlegten VPN-Anbieter-Verbindung und durch sie der DNS-Server des Anbieters 
 die Testdatei von `speed.cloudflare.com` für die Geschwindigkeitsmessung
 (Abschnitt 12.5), NTS-Zeitserver, ausdrücklich ausgewählte
 Reputations- und Sperrlistendienste, osv.dev für den Lückenabgleich
-(Abschnitt 18.5) sowie der Podcast-Abruf der Werkzeuge, der nur für Geräte im eigenen
+(Abschnitt 18.5), mit gewähltem XMPP und eingeschalteter Föderation andere
+XMPP-Server, mit denen Konten schreiben, und die Push-Dienste der iPhone-Apps
+(Abschnitt 10.7) sowie der Podcast-Abruf der Werkzeuge, der nur für Geräte im eigenen
 VPN fremde Feeds und Audiodateien durchreicht (Abschnitt 10.1). Außenkontakte sind zweckgebunden und begrenzt; keine Übermittlung
 von Zugangsdaten oder Statistikprofilen an Analyseanbieter.
 
@@ -2305,6 +2332,149 @@ Wiederherstellung beginnen die Tor-Freigaben leer.
 **Rechtlich.** Der Betreiber verantwortet, was er teilt. Die Onion-Seite nennt
 bewusst keine Domain und kein Impressum; die Tor-Freigaben sind für private
 Weitergabe im eigenen Umfeld gedacht.
+
+### 10.7 XMPP
+
+XMPP ist ein eigener Chatserver mit Adressen der Form `name@xmpp.HAUPTDOMAIN` für
+Einzelchats, Gruppenchats, Bilder und Dateien. Er ist eine wählbare Komponente
+(Abschnitt 3.3.1, ID `xmpp`) aus drei getrennten Teilen:
+
+| Teil | Konto, Unit | Netz | Aufgabe |
+|---|---|---|---|
+| Prosody 13 | `prosody`, `familienwoelkchen-xmpp` | 5222 (STARTTLS) und 5223 (direktes TLS) für Apps, 5269 für andere Server (nur mit Föderation), HTTP nur auf 127.0.0.1:5280 | Konten, Kontaktlisten, Nachrichten, Gruppenchats, Uploads |
+| Öffentliche Seite | `fw-xmpppin`, `familienwoelkchen-xmpppin` | keins (Socket von systemd, nur Caddy), Broker | Anleitung, Apps, Konto mit PIN |
+| Broker | root ohne Capabilities, Zusatzgruppe `prosody` | – | Konten über Prosodys Admin-Socket, Register, PIN |
+
+Prosody kommt aus der signierten Paketquelle des Projekts (Komponentenrahmen,
+Quelle `prosody`, nur der RSA-3072-Schlüssel
+`AD3B912769C5F962DCBA7956F7A37EB33D0B25D7`, Pinning nur für das Paket `prosody`,
+Abschnitt 18.1), die Lua-Bibliotheken aus Debian. Der Installer richtet Pakete,
+Konto und Units immer ein; die Unit des Pakets bleibt maskiert. FamilienWölkchen
+startet Prosody mit eigener Unit (`/usr/bin/lua5.4 /usr/bin/prosody --config … -F`,
+systemd-Sandbox, AppArmor-Profil `familienwoelkchen-xmpp` ohne Programmstart,
+Speichergrenze 160 MiB) und eigener Konfiguration unter
+`/etc/familienwoelkchen/xmpp/prosody` (root:prosody 2750). Nach einem Paketupdate
+von Prosody oder Lua startet der Wartungslauf die Unit neu. Daten liegen in einem
+eigenen, vorab belegten Volume (`/var/lib/familienwoelkchen-xmpp-volume/daten.img`,
+eingehängt unter `/srv/xmpp`, Standard 1 GB, vergrößerbar wie in Abschnitt 10.6 mit
+dem Auftrag `xmpp-vergroessern`) in einer SQLite-Datenbank (mod_storage_sql). Prosodys
+Datenbank öffnet außer Prosody nur ein kurzer Hilfsprozess als Konto `prosody`
+(`familienwoelkchen xmpp-daten`, über systemd-run mit Sandbox), der nur Zahlen liest,
+alte Offline-Nachrichten und Zähler löscht, Uploads eines Kontos löscht und die
+Kontaktlisten eines Blocks schreibt; Inhalte liest er nie.
+
+**Namen und DNS.** `xmpp.` ist die Domain der Konten und der öffentlichen Seite,
+`gruppen.xmpp.` die der Gruppenchats; beide brauchen A und, mit IPv6, AAAA. SRV-Einträge
+sind nicht nötig. Uploads laufen über `https://xmpp.HAUPTDOMAIN/file_share/…`. Wie bei
+den Lernspielen bedient Caddy die Namen erst nach dem DNS-Nachweis beider Namen (Auftrag
+`xmpp-pruefen`, täglich ab 04:30 Uhr und über „Jetzt prüfen“, Ereignis `XMPP_DNS`).
+Prosody bekommt die Zertifikate von Caddy: Der Abgleich
+`familienwoelkchen-xmpp-zertifikat` (stündlich, root) kopiert sie nach
+`/etc/familienwoelkchen/xmpp/prosody/tls` (root:prosody 0640) und lädt Prosody neu,
+wenn sie sich geändert haben. Prosody verlangt TLS ab Version 1.2 für Apps und Server.
+
+**Firewall.** Die Ports 5222 und 5223 und mit Föderation 5269 stehen in einem eigenen
+Set `komponenten_tcp`, das eine eingebundene Datei
+(`/etc/familienwoelkchen/nft-komponenten.nft`) füllt. Wahl, Abwahl und der
+Föderationsschalter ändern nur diese Datei und laden sie mit `nft -f`, nie die übrigen
+Regeln; die Datei darf nur diese festen Ports der signierten Freigabe enthalten. Diese
+Änderungen gelten deshalb nicht als Netzänderung und brauchen keine Bestätigung aus
+einer neuen SSH-Sitzung (Abschnitt 6). Den HTTP-Port 5280 auf 127.0.0.1 erreicht nur
+Caddy (Ausgangsregel nach UID).
+
+**Grenzen und Fristen.**
+
+| Gegenstand | Regel |
+|---|---|
+| Konten | höchstens 500 je Server; Anmeldung nur mit Passwort über TLS (SCRAM, Prüfwerte in Prosody) |
+| Selbstregistrierung über XMPP | aus; Konten entstehen nur im Adminbereich, als Block oder über die PIN-Seite |
+| Nachrichten | kein Verlauf auf dem Server (kein MAM); Nachrichten an abgemeldete Konten höchstens 30 Tage, danach löscht der tägliche Auftrag sie |
+| Gruppenchats | unter `gruppen.xmpp.`; nur Konten dieses Servers legen sie an; nur für Mitglieder, nicht öffentlich gelistet; Verlauf nur im Arbeitsspeicher (20 Nachrichten, höchstens 50) |
+| Uploads | 20 MB je Datei, 100 MB je Konto und Tag, nach 7 Tagen gelöscht; zusammen höchstens das Volume abzüglich einer Reserve (ein Viertel, höchstens 256 MB) |
+| Push für iPhones | an (mod_cloud_notify) ohne Inhalt und ohne Absender; braucht die Föderation, weil der Pushdienst der App ein fremder XMPP-Server ist |
+| Anrufe | kein eigener Vermittlungsserver (STUN/TURN); Anrufe zwischen Apps klappen nicht in jedem Netz; ehrlich dokumentiert |
+
+**Föderation.** Standard an: Konten können mit Menschen auf anderen XMPP-Servern
+schreiben; andere Server müssen sich mit gültigem Zertifikat ausweisen
+(`s2s_secure_auth`). Der Adminbereich schaltet sie mit frischer Bestätigung aus und
+an (Auftrag `xmpp-einstellungen`: Konfiguration, Port 5269, Neustart von Prosody) und
+nennt den Preis beider Wege: Spam von fremden Servern ist möglich (Absender lassen
+sich in jeder App blockieren); ohne Föderation gibt es keinen Push für iPhones.
+
+**Konten im Adminbereich.** Der Reiter „XMPP“ zeigt alle Konten mit Herkunft
+(Adminbereich, PIN-Seite, Block mit Namen), Anlage, letzter An- oder Abmeldung und
+Belegung durch Uploads. Der Betreiber legt Konten mit gewähltem Namen an (Passwort
+aus fünf Wörtern, einmal angezeigt), setzt neue Passwörter und löscht jedes Konto,
+auch eines aus einem Block; neue Passwörter und Löschen verlangen Häkchen und frische
+Bestätigung. Löschen entfernt Konto, Kontaktliste, wartende Nachrichten (Prosody)
+und alle Uploads des Kontos. Namen: 3 bis 20 Zeichen aus a–z, 0–9, Punkt, Bindestrich
+und Unterstrich, mindestens ein Buchstabe, Sonderzeichen nicht am Rand und nicht
+doppelt; reservierte Namen (admin, root, postmaster, hausmeister und weitere) und
+anstößige Namen der Lernspiele sind gesperrt; zwei Namen, die sich nur durch Punkte,
+Ziffern-Buchstaben-Ähnlichkeiten oder Groß-/Kleinschreibung unterscheiden, gelten als
+gleich. Konten in Prosody ohne Eintrag im Register zeigt der Reiter als Warnung.
+
+**Blöcke.** Wie die Testadressen-Blöcke (Abschnitt 15.7): 1 bis 200 Konten mit
+gewürfelten Namen und Passwörtern aus fünf Wörtern, gültig bis zu einem Datum von
+morgen bis höchstens ein Jahr. Alle Konten eines Blocks stehen gegenseitig mit
+beidseitiger Freigabe in ihren Kontaktlisten (Gruppe = Blockname). Die Zugangsliste
+erscheint einmal als druckbarer Text. Der Betreiber ändert das Ablaufdatum, setzt mit
+„Neu verschlüsseln“ alle Passwörter neu (neue Liste) und löscht den Block; beides mit
+Häkchen und frischer Bestätigung. Am Ablauf löscht der tägliche Auftrag alle Konten
+des Blocks samt Kontakten und Uploads. Scheitert das Anlegen mittendrin, werden die
+schon angelegten Konten des Blocks wieder entfernt.
+
+**Öffentliche Seite und PIN.** Unter `https://xmpp.HAUPTDOMAIN/` liegt eine
+öffentliche Seite mit Anleitung (Conversations aus F-Droid, Monal, Gajim, Dino),
+Grenzen und dem Hinweis „Gut zu wissen“ (kein Verlauf, 30 Tage, Uploads, Gruppen,
+Push, Anrufe, Spam über die Föderation); die Startseite verweist darauf, solange XMPP
+aktiv ist. Mit einer PIN legt jemand dort selbst ein Konto an:
+
+- Der Betreiber setzt die PIN im Adminbereich (frische Bestätigung): mindestens 8
+  Zeichen, gültig 1 bis 90 Tage (Standard 14), höchstens 1 bis 100 Konten (Standard
+  10). Der Server speichert nur einen Argon2id-Prüfwert (19 MiB, zwei Durchgänge, die
+  Untergrenze aus Abschnitt 7.2: Prüfung und Setzen laufen im Broker mit 64 MiB
+  Speichergrenze); eine neue PIN ersetzt die alte und setzt die Zähler zurück; der
+  Betreiber schließt die Seite jederzeit sofort.
+- Name wie oben, selbst gewählt; Passwort mindestens 12 Zeichen oder der angebotene
+  Vorschlag aus fünf Wörtern; Adresse und Passwort erscheinen einmal.
+- Grenzen: 3 falsche PINs je Quelle (IPv4-Adresse oder IPv6-/64) und Stunde
+  (Arbeitsspeicher der Seite), 10 Fehlversuche je Stunde insgesamt (Register); nach
+  100 Fehlversuchen schließt die PIN, und der Betreiber bekommt `XMPP_PIN_GESPERRT`
+  (Sicherheitsmeldung). Gezählt wird vor der teuren Prüfung; höchstens eine
+  Passwortberechnung läuft zugleich im System.
+- Einmal am Tag meldet `XMPP_PIN_KONTEN` die Zahl neuer Konten des Vortags
+  (Sicherheitsmeldung), damit eine weitergegebene PIN auffällt.
+- Die Seite hat keinen Netzzugang, kein Datenverzeichnis und keine eigenen Geheimnisse;
+  sie prüft Host und Origin, begrenzt Formulare auf 8 KiB, sendet strenge CSP und
+  `Cache-Control: no-store`. Die Quelladresse setzt Caddy (`X-FW-Client-IP`).
+
+**Statistik.** Gezählt werden nur Mengen, nie Inhalte, Absender oder Empfänger: je Tag
+Nachrichten 1:1 und in Gruppen (Nachrichten mit Text oder OMEMO, die Apps dieses Servers
+senden), aktive Konten (Anmeldungen), Konten insgesamt, Uploads und belegter Speicher.
+Prosody hat dafür keine Zähler; ein eigenes kleines Modul (`mod_fw_zaehler`, im
+Programm eingebettet) zählt im Arbeitsspeicher und schreibt alle fünf Minuten
+Tagessummen. Der tägliche Auftrag übernimmt die Werte ins Register; der Reiter zeigt
+31 Tage als Schaubild und Tabelle. Zähler älter als 41 Tage werden gelöscht.
+
+**Nicht in Sicherungen.** Konten, Kontaktlisten, Gruppenchats, wartende Nachrichten,
+Uploads, Register und PIN sind weder in kleinen Sicherungen noch im Vollbackup noch
+in Wartungscheckpoints enthalten (Abschnitt 17.1). Nach einer Wiederherstellung
+beginnt XMPP leer; die Wahl bleibt.
+
+**Abwahl.** Häkchen und frische Bestätigung, Auftrag `xmpp-abwahl`: Zuerst enden die
+Namen in Caddy, dann die Seite und Prosody, die Ports schließen, dann werden Daten,
+Register, Zertifikatskopien, Konfiguration und Volume gelöscht (`XMPP_ABGEWAEHLT`).
+Die Wahl braucht keine frische Bestätigung, prüft Arbeitsspeicher und Platz wie ein
+Update (Auftrag `xmpp-anwahl`) und beginnt leer.
+
+**Ehrliche Grenzen.** Seite und Adminbereich sagen offen: Der Server führt keinen
+Verlauf, Nachrichten an lange abgemeldete Geräte gehen nach 30 Tagen verloren;
+Ende-zu-Ende-Verschlüsselung (OMEMO) ist Sache der Apps; Metadaten wie Kontaktlisten
+und Gruppenmitgliedschaften liegen auf dem Server; mit Föderation sehen fremde
+Server, wer mit wem schreibt; Push für iPhones läuft über den Pushdienst des
+App-Anbieters und Apple (ohne Inhalt und ohne Absender); Anrufe brauchen in manchen
+Netzen einen Vermittlungsserver, den FamilienWölkchen nicht betreibt.
 
 ## 11. Etherpad
 
@@ -3698,8 +3868,8 @@ mit den Prüfwerten der Einladungscodes, konsistent im laufenden Betrieb kopiert
 Schlüssel der Codes gehört nicht dazu und steht als Ausschluss im Manifest; nach einer
 Wiederherstellung auf einem anderen Server gelten offene Codes deshalb nicht mehr,
 Konten schon. Anmeldungen stehen nur im Arbeitsspeicher und gehören nie dazu.
-Die Tor-Freigaben gehören nie zu einer Sicherung und stehen als Ausschluss im
-Manifest (Abschnitt 10.6).
+Die Tor-Freigaben und XMPP gehören nie zu einer Sicherung und stehen als Ausschluss
+im Manifest (Abschnitte 10.6 und 10.7).
 Eine Sicherung ohne Nextcloud darf nicht als vollständige Sicherung der Nextcloud
 mit Konten und Dateien bezeichnet werden. Ausschlüsse stehen sichtbar im Manifest.
 
@@ -3883,7 +4053,7 @@ Je externer Komponente bestimmt S0 den Bezugsweg und dokumentiert ihn in
 DEPENDENCIES.md:
 
 - Debian-Pakete über APT mit Debians Archivsignatur. Zusätzliche APT-Quellen
-  (etwa für Caddy oder Tor) nur mit fest zugeordnetem `signed-by`-Schlüssel aus
+  (etwa für Caddy, Tor oder Prosody) nur mit fest zugeordnetem `signed-by`-Schlüssel aus
   dem Komponentenrahmen.
 - Nextcloud-Server und -Apps über deren offizielle Verteilung mit Prüfung der
   Upstream-Signatur und Nextclouds Code-Integritätsprüfung.
@@ -4221,6 +4391,7 @@ Begrenzung; die Summe individueller Maximalwerte ist kein Nachweis eines passend
 | Mailserver (Postfix, Dovecot, DKIM/Policy, Adapter) | ungefähr 192 MiB |
 | Eigene Verwaltung, Schutzschichten und TLS | ungefähr 192 MiB (S2 gemessen: drei Verwaltungsdienste je etwa 15–17 MiB RSS, Caddy 48 MiB, Broker 13 MiB, zusammen etwa 110 MiB im Leerlauf; während einer Passwortprüfung, systemweit höchstens eine gleichzeitig, kurzzeitig etwa 175 MiB; S3 gemessen (cgroup-Speicher): zusätzlich Überwachung etwa 12 MiB und Protokollauswertung etwa 14 MiB, Broker 16 MiB, zusammen etwa 140 MiB im Leerlauf; der Jobausführer läuft nur bei Bedarf) |
 | Lernspiele (10.5) | ungefähr 32 MiB im Leerlauf, kurzzeitig etwa 64 MiB mehr während einer Passwortprüfung (Argon2id, höchstens eine gleichzeitig im System); Grenzen `GOMEMLIMIT` 112 MiB, `MemoryHigh` 144 MiB, `MemoryMax` 192 MiB; gemessen in [docs/v1.8/labor](docs/v1.8/labor) |
+| XMPP (10.7) | Planung 128 MiB (2 GB) bzw. 160 MiB (4 GB) für Prosody mit wenigen Dutzend Konten; Grenze `MemoryMax` 160 MiB, PIN-Seite `MemoryMax` 64 MiB (Go, im Leerlauf etwa 10 MiB); im Labor von v2.0 zu messen |
 | Podcast-Abruf der Werkzeuge (10.1) | im Leerlauf 0 MiB (Prozesse nur bei Bedarf, `pm = ondemand`); höchstens drei PHP-Prozesse mit je 32 MiB PHP-Speicher, Grenze `MemoryMax` 128 MiB |
 
 Nicht alle genannten Zielwerte sind beliebig gleichzeitig ausschöpfbar. Gesamt-
@@ -4675,6 +4846,7 @@ beauftragt:
 | T68 | Listenmasken: Tabelle und Masken wie die einfache Mengenfassung, Anfrage liefert genau die Listen, die sie sperren würden (Zufallsvergleich); eindeutige Einträge mit Elterndomain anderer Listen, Ausnahmen und Freigaben; Zählung beteiligt/allein über den Handler, Ausnahmen und Freigaben für keine Liste, Stunden nach 14 Tagen gelöscht, Entfernen mit der Liste; Speicher des Neuaufbaus mit den echten Standardlisten gemessen |
 | T69 | Komponentenwahl: Rückfrage je Komponente ohne Vorgabe (leere und ungültige Antworten wiederholt, Ende der Eingabe als nein), Zusammenfassung, Abbruch ohne Änderung; `--komponenten` mit Liste und `keine`, unbekannte und doppelte IDs abgelehnt, Pflicht ohne Terminal, auf eingerichteter Installation abgelehnt; RAM-Prüfung (alle Komponenten passen auf 2 GB, nicht auf 1,5 GiB); entfallene `--ohne-*`-Schalter mit Hinweis; im Labor frische Installation mit allen und mit keiner Komponente |
 | T70 | Tor-Freigaben: Chiffrat aus dem Browser mit Go-age entschlüsselbar (Name, Typ, Inhalt im Chiffrat); Passwortprüfung nur über Kopf und Nonce; Teilupload mit Wiederaufnahme, Größen- und Kopfprüfung; Download zählt nur vollständig, Grenze 1/10/unbegrenzt beendet sofort; Ablauf, vorzeitiges Ende und letzter Download löschen Datei und Onion, Einträge 30 Tage sichtbar; höchstens 20 aktive; Onion-Seite ohne Date-, Server- und Domainangaben; Onion-Schlüssel im Tor-Format mit passender Adresse; Broker nur für root und fw-torablage; Abwahl löscht alles; Update schaltet nur bei passenden Voraussetzungen ein; im Labor Upload, Download über Tor, Ablauf und Abwahl |
+| T71 | XMPP: Konfiguration ohne MAM und ohne Selbstregistrierung, Föderation an/aus mit `s2s_secure_auth` und Port 5269 nur mit Föderation; Portdatei nur mit festen Ports; Namen (Form, reserviert, gesperrt, Grundform); Konto, Passwort und Löschen über den Admin-Socket mit sicherer Lua-Zeichenkette; Block mit 1–200 Konten, gegenseitigen Kontakten, Rückbau bei Fehler, Ablauf löscht; höchstens 500 Konten; PIN: Länge, falsche PIN zählt, 3 je Quelle, 10 je Stunde, nach 100 geschlossen mit Meldung, Höchstzahl schließt, Tagesmeldung genau einmal; Seite prüft Host und Origin, strenge Header; Uploads eines Kontos werden mit ihm gelöscht; Adminseite mit frischer Bestätigung; im Labor: Anmeldung mit Conversations und Gajim, Gruppenchat, Upload, AppArmor ohne Verstöße |
 
 Datenschutztests können nur die untersuchten Pfade und Versionen nachweisen;
 zusätzlich sind Konfiguration und Datenmodell zu prüfen. Ein einfaches Suchen nach

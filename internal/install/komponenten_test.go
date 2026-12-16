@@ -27,13 +27,22 @@ func TestLiesKomponenten(t *testing.T) {
 	}
 }
 
-// Alle Komponenten passen in die gemessene 2-GB-Auswahl (MemTotal etwa
-// 1,9 GiB); 1,5 GiB reichen nicht für alle.
+// Alle Komponenten außer XMPP passen in die 2-GB-Auswahl (MemTotal etwa
+// 1,9 GiB); mit XMPP muss dort eine andere große Komponente weichen. 1,5 GiB
+// reichen nicht für alle.
 func TestRAMPasst(t *testing.T) {
 	alle, _ := LiesKomponenten(KomponentenIDs())
 	keine, _ := LiesKomponenten("keine")
-	if b, v, ok := RAMPasst(alle, 1945<<20); !ok {
+	ohneXMPP, _ := LiesKomponenten("etherpad,lernspiele,dnsfilter,tor,torfreigaben")
+	if b, v, ok := RAMPasst(ohneXMPP, 1945<<20); !ok {
 		t.Errorf("2 GB: Bedarf %d, vorhanden %d", b, v)
+	}
+	if _, _, ok := RAMPasst(alle, 1945<<20); ok {
+		t.Error("2 GB passt für alle samt XMPP (SPEC.md 3.3.1 anpassen)")
+	}
+	ohnePads, _ := LiesKomponenten("lernspiele,dnsfilter,tor,torfreigaben,xmpp")
+	if b, v, ok := RAMPasst(ohnePads, 1945<<20); !ok {
+		t.Errorf("2 GB mit XMPP ohne Etherpad: Bedarf %d, vorhanden %d", b, v)
 	}
 	if _, _, ok := RAMPasst(alle, 3890<<20); !ok {
 		t.Error("4 GB passt nicht")
@@ -57,12 +66,12 @@ func komponentenInstaller(eingabe string, o Options) (*installer, *bytes.Buffer)
 
 func TestWaehleKomponentenInteraktiv(t *testing.T) {
 	// Leere Antwort und Unsinn werden wiederholt; keine Vorgabe.
-	in, out := komponentenInstaller("\nvielleicht\nja\nnein\nja\nnein\nnein\nja\n", Options{})
+	in, out := komponentenInstaller("\nvielleicht\nja\nnein\nja\nnein\nnein\nnein\nja\n", Options{})
 	if code := in.waehleKomponenten(); code != 0 {
 		t.Fatal(code, out.String())
 	}
 	o := in.opt
-	if o.NoEtherpad || !o.NoLernspiele || o.NoDNSFilter || !o.NoTor || !o.NoTorFreigaben || o.Komponenten != "etherpad,dnsfilter" {
+	if o.NoEtherpad || !o.NoLernspiele || o.NoDNSFilter || !o.NoTor || !o.NoTorFreigaben || !o.NoXMPP || o.Komponenten != "etherpad,dnsfilter" {
 		t.Fatalf("%+v", o)
 	}
 	for _, want := range []string{"pad.familie.test", "lernen.familie.test", "Arbeitsspeicher: etwa", "Bitte „ja“ oder „nein“", "Zusammenfassung", "Immer dabei"} {
@@ -71,7 +80,7 @@ func TestWaehleKomponentenInteraktiv(t *testing.T) {
 		}
 	}
 	// Bestätigung verneint, neu wählen verneint: Abbruch ohne Änderung.
-	in, out = komponentenInstaller("ja\nja\nja\nja\nja\nnein\nnein\n", Options{})
+	in, out = komponentenInstaller("ja\nja\nja\nja\nja\nja\nnein\nnein\n", Options{})
 	if code := in.waehleKomponenten(); code != ExitUsage || !strings.Contains(out.String(), "nichts verändert") {
 		t.Fatal(code, out.String())
 	}

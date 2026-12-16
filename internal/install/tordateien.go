@@ -32,6 +32,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/tordateien"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/verwaltung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/volume"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/xmpp"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/zugang"
 )
 
@@ -177,8 +178,16 @@ func (in *installer) aktuelleWahl() map[string]bool {
 	w := in.opt.wahlAusOptionen()
 	w["lernspiele"] = lernen.LiesWahl(LernenWahlPfad)
 	delete(w, tordateien.KomponentenID)
+	// XMPP zählt erst mit gespeicherter Wahl (ein Update prüft es danach).
+	if xmpp.WahlBekannt(XMPPWahlPfad) {
+		w[xmpp.KomponentenID] = xmpp.LiesWahl(XMPPWahlPfad)
+	} else {
+		delete(w, xmpp.KomponentenID)
+	}
 	return w
 }
+
+func torDateienGewaehltFuerWahl() bool { return tordateien.LiesWahl(TorDateienWahlPfad) }
 
 // torDateienWahlNachUpdate entscheidet über die neue Komponente: an, wenn
 // DNS, Arbeitsspeicher und Platz passen; sonst aus mit Grund.

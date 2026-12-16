@@ -81,6 +81,11 @@ FamilienWölkchen bietet:
   Dateinamen. Jede Freigabe bekommt eine eigene Onion-Adresse für den Tor Browser,
   läuft nach höchstens 31 Tagen ab und endet auf Wunsch nach dem ersten oder zehnten
   Download.
+- **Eigener Chat** (XMPP) mit Adressen wie `anna@xmpp.DEINE-DOMAIN`: Einzel- und
+  Gruppenchats, Bilder und Dateien mit freien Apps wie Conversations, Monal, Gajim
+  oder Dino. Konten legst du im Adminbereich an, als ganze Gruppe mit fertigen
+  Kontaktlisten (etwa für eine Schulklasse) oder über eine PIN, mit der sich Leute
+  selbst ein Konto anlegen. Der Server führt keinen Chatverlauf.
 - **Kleine Spiele und Werkzeuge** unter „Sonstiges“ auf der Startseite: AudioTeppich,
   CookieCollector, EinhornBall, Kfz-Kosten und Zählerstände. Sie laufen ganz im
   Browser, lassen sich als App auf den Startbildschirm legen und funktionieren auch
@@ -142,7 +147,8 @@ Diese Anleitung gilt für v1.10. Du brauchst:
 - Port 25 für E-Mail, eingehend und ausgehend (bei manchen Anbietern muss er erst
   freigeschaltet werden); fehlt er, läuft die Installation trotzdem, Mailempfang
   und -versand bleiben aber ausgeschaltet, bis er funktioniert; außerdem sind die
-  Ports 465 (Mailversand) und 993 (Mailabruf) geöffnet;
+  Ports 465 (Mailversand) und 993 (Mailabruf) geöffnet; mit XMPP auch 5222 und 5223
+  für die Chat-Apps und, solange die Föderation an ist, 5269 für andere Chatserver;
 - Reverse-DNS: Beim Serveranbieter zeigt der PTR-Eintrag der IPv4 (bei IPv6 auch der
   IPv6) auf `mail.DEINE-DOMAIN`. Nur die Hauptdomain braucht das, auch wenn der
   Server Mail für weitere Domains annimmt und verschickt: Empfänger prüfen den
@@ -229,11 +235,11 @@ sh familienwoelkchen-install.sh --domain DEINE-DOMAIN
 Der Installer fragt nach IPv6, nach den wählbaren Komponenten, der Größe des
 Nextcloud-Speichers (mit Empfehlung) und zeigt den Fingerprint noch einmal zur
 Bestätigung. Immer dabei sind Startseite und Verwaltung, Mail, Nextcloud und das
-WireGuard-VPN. Etherpad, die Lernspiele, die DNS-Filterlisten, den Tor-Modus und
-die Tor-Freigaben beantwortest du jeweils mit `ja` oder `nein`; jede Frage nennt den nötigen
+WireGuard-VPN. Etherpad, die Lernspiele, die DNS-Filterlisten, den Tor-Modus, die
+Tor-Freigaben und XMPP beantwortest du jeweils mit `ja` oder `nein`; jede Frage nennt den nötigen
 DNS-Namen, den Arbeitsspeicher und den Platz, am Ende kommt eine Zusammenfassung.
 Ohne Rückfragen gibst du die Wahl mit `--komponenten` an, etwa
-`--komponenten etherpad,lernspiele,dnsfilter,tor,torfreigaben` oder `--komponenten keine`;
+`--komponenten etherpad,lernspiele,dnsfilter,tor,torfreigaben,xmpp` oder `--komponenten keine`;
 `--help` nennt alle Optionen. Später wählst du das alles im Adminbereich. Am Ende zeigt er die
 Startpasswörter für admin, mail und vpn (mit den Tor-Freigaben auch für tor) **einmalig**; schreibe sie sofort in deinen
 Passwortmanager.
@@ -295,7 +301,9 @@ warten.
 | `pad` | A | `IPV4` | nur mit Etherpad |
 | `lernen` | A | `IPV4` | nur mit den Lernspielen |
 | `tor` | A | `IPV4` | nur mit den Tor-Freigaben |
-| `@`, `www`, `cloud`, `mail`, `vpn`, `admin` (und `pad`, `lernen`, `tor`) | AAAA | `IPV6` | nur mit IPv6, je Name ein Eintrag |
+| `xmpp` | A | `IPV4` | nur mit XMPP |
+| `gruppen.xmpp` | A | `IPV4` | nur mit XMPP |
+| `@`, `www`, `cloud`, `mail`, `vpn`, `admin` (und `pad`, `lernen`, `tor`, `xmpp`, `gruppen.xmpp`) | AAAA | `IPV6` | nur mit IPv6, je Name ein Eintrag |
 | `v6check` | AAAA | `IPV6` | nur mit IPv6; hier **kein** A-Eintrag |
 | `@` | MX | `mail.HAUPTDOMAIN` mit Priorität `10` | für Mail |
 | `@` | TXT | `v=spf1 a:mail.HAUPTDOMAIN -all` | für Mail |
@@ -520,6 +528,48 @@ Passwort, eigener zweiter Faktor). Der Adminbereich sieht deine Freigaben nicht.
   erreichbar ist, kann eine Onion-Adresse mit ihm in Verbindung bringen. Auf SSDs und
   in Snapshots des Anbieters können gelöschte Daten physisch erhalten bleiben; weil
   dort nur Verschlüsseltes liegt, schützt das Passwort den Inhalt trotzdem.
+
+### XMPP (eigener Chat)
+
+Mit XMPP hat jedes Konto eine Chatadresse wie `anna@xmpp.DEINE-DOMAIN`. Gechattet wird
+mit freien Apps: [Conversations](https://f-droid.org/packages/eu.siacs.conversations/)
+(Android, aus F-Droid kostenlos), [Monal](https://monal-im.org/) (iPhone, iPad, Mac),
+[Gajim](https://gajim.org/) (Windows, Linux) und [Dino](https://dino.im/) (Linux). Die
+Seite `https://xmpp.DEINE-DOMAIN/` erklärt das Einrichten für alle, die du einlädst.
+Im Adminbereich unter **XMPP** verwaltest du alles:
+
+- **Konten.** Du legst ein Konto mit einem Namen an und bekommst **einmal** das
+  Passwort aus fünf Wörtern. Du siehst alle Konten mit Herkunft (von dir, über die PIN,
+  aus einem Block), setzt neue Passwörter und löschst jedes Konto. Höchstens 500
+  Konten passen auf den Server.
+- **Blöcke.** Für eine Gruppe, etwa eine Schulklasse, legst du 1 bis 200 Konten auf
+  einmal an. Namen und Passwörter werden gewürfelt, alle stehen schon gegenseitig in
+  ihren Kontaktlisten, und du bekommst eine Liste zum Ausdrucken. Ein Block gilt bis zu
+  einem Datum (höchstens ein Jahr); danach löscht der Server alles. Du kannst ihn
+  verlängern, alle Passwörter neu würfeln oder ihn sofort löschen.
+- **PIN.** Setzt du eine PIN (mindestens 8 Zeichen, gültig bis zu 90 Tage, Standard
+  14), kann sich jeder, der sie kennt, auf der öffentlichen Seite selbst ein Konto mit
+  eigenem Namen anlegen, bis zur eingestellten Höchstzahl. Falsche PINs sind streng
+  begrenzt; nach 100 Fehlversuchen schließt die Seite und du bekommst eine Mail. Einmal
+  am Tag meldet der Server, wie viele Konten über die PIN entstanden sind.
+- **Föderation.** Standardmäßig können deine Leute auch mit Menschen auf anderen
+  XMPP-Servern schreiben. Das kannst du abschalten; dann kommt auch kein Spam von
+  fremden Servern an, aber iPhones bekommen keine Benachrichtigungen mehr, weil der
+  Pushdienst der App selbst ein fremder Server ist.
+- **Statistik.** Für 31 Tage siehst du Nachrichten je Tag (einzeln und in Gruppen),
+  aktive Konten, Konten insgesamt, Uploads und den belegten Speicher. Wer mit wem
+  schreibt, zählt der Server nicht.
+- **Grenzen.** Kein Chatverlauf auf dem Server; Nachrichten an ein Gerät, das 30 Tage
+  nicht online war, verfallen. Gruppenchats sind nur für Mitglieder und merken sich
+  die letzten 20 Nachrichten bis zum nächsten Neustart. Bilder und Dateien: höchstens
+  20 MB je Datei und 100 MB je Konto und Tag, nach 7 Tagen gelöscht. XMPP hat einen
+  eigenen Speicherbereich von 1 GB, den du hier vergrößern kannst.
+- **Ehrlich gesagt.** Die Ende-zu-Ende-Verschlüsselung (OMEMO) machen die Apps; der
+  Server kennt aber Kontaktlisten und Gruppen. Anrufe zwischen den Apps klappen nicht
+  in jedem Netz, weil FamilienWölkchen keinen Vermittlungsserver dafür betreibt.
+  XMPP ist in keiner Sicherung enthalten; nach einer Wiederherstellung beginnt es leer.
+- **Auf kleinen Servern.** Auf einem Server mit 2 GB Arbeitsspeicher passen nicht alle
+  Komponenten zusammen: Wer dort XMPP will, lässt eine andere weg, etwa Etherpad.
 
 ### Die drei Verwaltungsbereiche
 
@@ -1095,6 +1145,11 @@ abgesichert haben. FamilienWölkchen fügt sie nur sorgfältig zusammen. Danke!
   Mail empfangen, versenden und im Postfach bereithalten.
 - [Tor](https://www.torproject.org/) – der Tor-Modus für einzelne Geräte und die
   Onion-Adressen der Tor-Freigaben.
+- [Prosody](https://prosody.im/) auf [Lua](https://www.lua.org/) – der
+  XMPP-Server für den eigenen Chat.
+- [Conversations](https://conversations.im/), [Monal](https://monal-im.org/),
+  [Gajim](https://gajim.org/) und [Dino](https://dino.im/) – die freien Chat-Apps, mit
+  denen die Familie den XMPP-Server nutzt.
 - [unbound](https://nlnetlabs.nl/projects/unbound/) – der lokale, prüfende
   DNS-Resolver des Servers.
 - [AdGuard dnsproxy](https://github.com/AdguardTeam/dnsproxy) und

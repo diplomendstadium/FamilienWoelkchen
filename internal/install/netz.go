@@ -79,6 +79,10 @@ func (in *installer) stepNetwork(ctx context.Context) error {
 	if err := snapshotNet(ctx, enabled); err != nil {
 		return fmt.Errorf("Vorzustand nicht sicherbar: %w", err)
 	}
+	// Die eingebundene Datei der Komponentenports muss für die Prüfung da sein.
+	if err := KomponentenPortsAnwenden(ctx, false); err != nil {
+		return err
+	}
 	if _, err := sysx.WriteFileAtomic(nftConf, nft, 0o755, 0, 0); err != nil {
 		return err
 	}

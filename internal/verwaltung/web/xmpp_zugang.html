@@ -1,0 +1,8 @@
+{{define "inhalt"}}{{with .Daten}}<div class="nicht-drucken">
+<h1>Zugangsdaten: {{.Titel}}</h1>
+<p class="meldung hinweis" role="status">Die Passwörter stehen nur auf dieser Seite. Prosody speichert nur Prüfwerte; nach dem Verlassen der Seite sind sie nicht mehr abrufbar. Jetzt den Text unten markieren und in ein Textdokument kopieren, drucken oder über den Druckdialog des Browsers als PDF speichern.</p>
+{{if .Block}}<p>{{.Anzahl}} Konten sind angelegt und stehen gegenseitig in ihren Kontaktlisten. Jeder Abschnitt steht für sich und kann einzeln weitergegeben werden.</p>{{end}}
+</div>
+<pre class="klartext" aria-label="Zugangsdaten als Text">{{.Text}}</pre>
+<p class="nicht-drucken"><a href="/xmpp">Zurück zu XMPP</a></p>
+{{end}}{{end}}

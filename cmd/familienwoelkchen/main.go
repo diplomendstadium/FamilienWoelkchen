@@ -108,6 +108,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return mailZertifikatCmd(stdout, stderr)
 	case "mail-postfach":
 		return mailPostfachCmd(args[1:], stdout, stderr)
+	case "xmpp-daten":
+		return xmppDatenCmd(args[1:], stdout, stderr)
+	case "xmpp-pin-dienst":
+		return xmppPinDienstCmd(stderr)
+	case "xmpp-zertifikat":
+		return xmppZertifikatCmd(stdout, stderr)
 	default:
 		usage(stderr)
 		return 2

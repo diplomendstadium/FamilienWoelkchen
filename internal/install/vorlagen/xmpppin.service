@@ -1,0 +1,54 @@
+# FamilienWölkchen – öffentliche Seite des XMPP-Servers mit PIN-Formular
+# (SPEC.md 5.2, 10.7). Eigenes Dienstkonto fw-xmpppin ohne Daten und ohne
+# Netz außer dem übergebenen Websocket und dem Brokersocket: Die PIN prüft und
+# das Konto legt allein der Broker an.
+[Unit]
+Description=FamilienWölkchen XMPP-Seite
+Requires=familienwoelkchen-xmpppin.socket
+After=familienwoelkchen-xmpppin.socket
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/familienwoelkchen xmpp-pin-dienst
+User=fw-xmpppin
+Group=fw-xmpppin
+SupplementaryGroups=fw-broker
+UMask=0077
+Environment=GOMEMLIMIT=40MiB
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+AppArmorProfile=familienwoelkchen-xmpppin
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+IPAddressDeny=any
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+DevicePolicy=closed
+MemoryHigh=48M
+MemoryMax=64M
+TasksMax=16
+
+[Install]
+WantedBy=multi-user.target

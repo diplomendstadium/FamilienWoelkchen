@@ -1,0 +1,8 @@
+# FamilienWölkchen – aus der Prosody-Quelle nur das Paket prosody (Komponentenrahmen).
+Package: *
+Pin: origin "packages.prosody.im"
+Pin-Priority: -1
+
+Package: prosody
+Pin: origin "packages.prosody.im"
+Pin-Priority: 600

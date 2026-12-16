@@ -23,6 +23,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/tordateien"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/verwaltung"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/xmpp"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/zugang"
 )
 
@@ -215,6 +216,10 @@ func startLinks(domain string, pad bool) []startLink {
 	l := []startLink{{"https://cloud." + domain + "/", "Nextcloud", "Dateien und Notizen der Familie", ""}}
 	if pad {
 		l = append(l, startLink{"https://pad." + domain + "/", "Etherpad", "Gemeinsam Texte schreiben, öffentlich und ohne Anmeldung", ""})
+	}
+	// XMPP nur, wenn gewählt und eingerichtet (SPEC.md 10.7).
+	if xmpp.LiesWahl(XMPPWahlPfad) && xmpp.LiesPruefung(XMPPPruefungPfad).Aktiv {
+		l = append(l, startLink{"https://" + xmpp.Host(domain) + "/", "XMPP", "Eigener Chatserver: Apps, Anleitung und Konto mit PIN", ""})
 	}
 	return append(l, []startLink{
 		{"https://admin." + domain + "/", "Adminbereich", "Zustand des Servers, Ereignisse und Wartung", ""},

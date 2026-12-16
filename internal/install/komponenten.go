@@ -20,8 +20,10 @@ type Komponente struct {
 	ID string
 	// Name und Zweck für die Rückfrage.
 	Name, Zweck string
-	// Host ist der zusätzliche DNS-Name (leer: keiner).
-	Host string
+	// Host ist der zusätzliche DNS-Name (leer: keiner), Weitere sind
+	// weitere Namen unterhalb der Hauptdomain.
+	Host    string
+	Weitere []string
 	// RAMKlein und RAMStandard sind der geplante Arbeitsspeicher in MiB im
 	// 2-GB- und im Standardprofil, einschließlich kurzer Spitzen (SPEC.md 20.1).
 	RAMKlein, RAMStandard int
@@ -41,6 +43,8 @@ var Komponenten = []Komponente{
 		RAMKlein: 64, RAMStandard: 64, Platz: "etwa 50 MB"},
 	{ID: "torfreigaben", Name: "Tor-Freigaben", Zweck: "einzelne Dateien verschlüsselt über eine eigene Onion-Adresse weitergeben", Host: "tor",
 		RAMKlein: 160, RAMStandard: 160, Platz: "1 GB eigener Speicherbereich (später vergrößerbar)"},
+	{ID: "xmpp", Name: "XMPP", Zweck: "eigener Chatserver (name@xmpp.domain) mit Gruppenchats und Bildern", Host: "xmpp", Weitere: []string{"gruppen.xmpp"},
+		RAMKlein: 128, RAMStandard: 160, Platz: "1 GB eigener Speicherbereich (später vergrößerbar)"},
 }
 
 // Grundbedarf der Pflichtbestandteile (System, Nextcloud mit Datenbank, Mail,
@@ -147,11 +151,12 @@ func (o *Options) setzeWahl(wahl map[string]bool) {
 	o.NoDNSFilter = !wahl["dnsfilter"]
 	o.NoTor = !wahl["tor"]
 	o.NoTorFreigaben = !wahl["torfreigaben"]
+	o.NoXMPP = !wahl["xmpp"]
 }
 
 // wahlAusOptionen ist die Wahl der Optionen.
 func (o *Options) wahlAusOptionen() map[string]bool {
-	return map[string]bool{"etherpad": !o.NoEtherpad, "lernspiele": !o.NoLernspiele, "dnsfilter": !o.NoDNSFilter, "tor": !o.NoTor, "torfreigaben": !o.NoTorFreigaben}
+	return map[string]bool{"etherpad": !o.NoEtherpad, "lernspiele": !o.NoLernspiele, "dnsfilter": !o.NoDNSFilter, "tor": !o.NoTor, "torfreigaben": !o.NoTorFreigaben, "xmpp": !o.NoXMPP}
 }
 
 // waehleKomponenten legt bei der Erstinstallation die Komponenten fest:
@@ -190,7 +195,15 @@ func (in *installer) waehleKomponenten() int {
 		for _, k := range Komponenten {
 			fmt.Fprintf(in.out, "\n%s – %s\n", k.Name, k.Zweck)
 			if k.Host != "" {
-				fmt.Fprintf(in.out, "  DNS-Name: %s.%s (A-Eintrag, bei IPv6 auch AAAA, auf diesen Server)\n", k.Host, o.Domain)
+				namen := []string{k.Host + "." + o.Domain}
+				for _, w := range k.Weitere {
+					namen = append(namen, w+"."+o.Domain)
+				}
+				wort := "DNS-Name"
+				if len(namen) > 1 {
+					wort = "DNS-Namen"
+				}
+				fmt.Fprintf(in.out, "  %s: %s (A-Eintrag, bei IPv6 auch AAAA, auf diesen Server)\n", wort, strings.Join(namen, " und "))
 			} else {
 				fmt.Fprintln(in.out, "  DNS-Name: keiner")
 			}

@@ -1,0 +1,70 @@
+{{define "seite"}}<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>XMPP-Server der Familie – FamilienWölkchen</title>
+<link rel="stylesheet" href="/stil.css">
+</head>
+<body>
+<header class="kopf">
+<a class="marke" href="/">FamilienWölkchen<span>XMPP</span></a>
+</header>
+<main>
+{{if .Zugang}}
+<h1>Dein Konto ist fertig</h1>
+<section class="karte">
+<p class="meldung hinweis" role="status">Diese Zugangsdaten zeigt die Seite nur dieses eine Mal. Schreib sie dir jetzt auf.</p>
+<dl>
+<dt>Adresse</dt><dd class="geheim"><code>{{.Zugang.Adresse}}</code></dd>
+<dt>Passwort</dt><dd class="geheim"><code>{{.Zugang.Passwort}}</code></dd>
+<dt>Server</dt><dd><code>{{.Host}}</code> (Port 5222; die Apps finden ihn selbst)</dd>
+</dl>
+<p>Installiere eine der Apps unten und melde dich mit Adresse und Passwort an.</p>
+</section>
+{{else}}
+<h1>XMPP-Server der Familie</h1>
+<p>Hier chattet die Familie mit eigenen Adressen der Form <code>name@{{.Host}}</code> – mit Ende-zu-Ende-Verschlüsselung (OMEMO), Gruppenchats und Bildern. Konten vergibt der Betreiber.</p>
+{{if .Fehler}}<p class="meldung fehler" role="alert"><strong>Fehler:</strong> {{.Fehler}}</p>{{end}}
+{{if .Offen}}
+<section class="karte">
+<h2>Konto mit PIN anlegen</h2>
+<p>Die PIN bekommst du vom Betreiber. Wähle einen Namen (a–z, 0–9, Punkt, Binde- und Unterstrich, 3 bis 20 Zeichen) und ein Passwort mit mindestens 12 Zeichen.</p>
+<form method="post" action="/konto">
+<p><label for="pin">PIN</label><br><input id="pin" name="pin" type="password" autocomplete="off" required minlength="8" maxlength="64"></p>
+<p><label for="name">Gewünschter Name</label><br><input id="name" name="name" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="20" pattern="[a-z0-9._\-]{3,20}" value="{{.Name}}"> <span class="leise">@{{.Host}}</span></p>
+<p><label for="passwort">Passwort</label><br><input id="passwort" name="passwort" type="password" autocomplete="new-password" required minlength="12" maxlength="200"></p>
+<p><label for="passwort2">Passwort wiederholen</label><br><input id="passwort2" name="passwort2" type="password" autocomplete="new-password" required minlength="12" maxlength="200"></p>
+<p class="leise">Vorschlag aus fünf zufälligen Wörtern: <code>{{.Vorschlag}}</code></p>
+<p><button class="knopf" type="submit">Konto anlegen</button></p>
+</form>
+</section>
+{{else}}
+<p class="meldung hinweis">Neue Konten legt gerade nur der Betreiber an.</p>
+{{end}}
+{{end}}
+<section class="karte">
+<h2>Apps</h2>
+<ul>
+<li><strong>Android:</strong> Conversations aus F-Droid (kostenlos).</li>
+<li><strong>iPhone, iPad und Mac:</strong> Monal.</li>
+<li><strong>Windows und Linux:</strong> Gajim; unter Linux auch Dino.</li>
+</ul>
+<p>In der App „Bestehendes Konto“ wählen und Adresse und Passwort eingeben. Für verschlüsselte Chats OMEMO einschalten (bei Conversations und Monal ist es Standard) und die Schlüssel der Gesprächspartner einmal vergleichen.</p>
+</section>
+<section class="karte">
+<h2>Gut zu wissen</h2>
+<ul>
+<li>Der Server bewahrt keinen Verlauf auf. Eine Nachricht liegt nur dort, bis sie zugestellt ist; nicht abgeholte Nachrichten werden nach {{.OfflineTage}} Tagen gelöscht. Ein zweites Gerät, das gerade offline war, sieht verpasste Nachrichten deshalb später nicht.</li>
+<li>Bilder und Dateien (bis {{.DateiMB}} MB) liegen {{.UploadTage}} Tage auf dem Server und werden dann gelöscht.</li>
+<li>Gruppenchats sind nur für Mitglieder; ihr Verlauf liegt nur im Arbeitsspeicher.</li>
+<li>Auf iPhones weckt der Server die App über den Push-Dienst ihres Herstellers – nur mit einem inhaltslosen „Es gibt etwas Neues“.</li>
+<li>Anrufe klappen meist nicht: Dafür fehlt dem Server ein Vermittlungsdienst.</li>
+{{if .Foederation}}<li>Du kannst auch mit Menschen auf anderen XMPP-Servern chatten. Von dort kann auch unerwünschte Werbung kommen; die Apps können Absender sperren.</li>{{end}}
+</ul>
+</section>
+</main>
+</body>
+</html>
+{{end}}

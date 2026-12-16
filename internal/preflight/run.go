@@ -34,8 +34,11 @@ type Inputs struct {
 	// TorFreigaben: Erstinstallation mit Tor-Freigaben (tor.DOMAIN wird
 	// geprüft).
 	TorFreigaben bool
-	SSHPort      int
-	ReleaseDir   string // geprüfte Freigabe (Startskript) oder installierte Freigabe
+	// XMPP: Erstinstallation mit XMPP (xmpp.DOMAIN und gruppen.xmpp.DOMAIN
+	// werden geprüft).
+	XMPP       bool
+	SSHPort    int
+	ReleaseDir string // geprüfte Freigabe (Startskript) oder installierte Freigabe
 	// Installed: Prüfung einer bestehenden Installation (familienwoelkchen
 	// install --check nach der Installation).
 	Installed bool
@@ -382,8 +385,12 @@ func readLimited(p string, max int) ([]byte, error) {
 // zusatz sind die DNS-Namen gewählter Komponenten über Etherpad und
 // Lernspiele hinaus.
 func (in Inputs) zusatz() []string {
+	var z []string
 	if in.TorFreigaben {
-		return []string{"tor." + in.Domain}
+		z = append(z, "tor."+in.Domain)
 	}
-	return nil
+	if in.XMPP {
+		z = append(z, "xmpp."+in.Domain, "gruppen.xmpp."+in.Domain)
+	}
+	return z
 }
