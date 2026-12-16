@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Verschlüsselte Datei</title>
+<link rel="stylesheet" href="/stil.css">
+{{if .Gefunden}}<script src="/age.js" defer></script>
+<script src="/seite.js" defer></script>{{end}}
+</head>
+<body>
+<main>
+{{if .Gefunden}}
+<h1>Verschlüsselte Datei</h1>
+<p>Hier liegt eine Datei, die mit einem Passwort verschlüsselt ist. Das Passwort hast du auf einem anderen Weg bekommen als diese Adresse. Entschlüsselt wird nur hier in deinem Browser; das Passwort verlässt ihn nicht.</p>
+<p class="hinweis">Verfügbar noch {{if .Tage}}{{.Tage}} Tag{{if ne .Tage 1}}e{{end}} und {{end}}{{.Stunden}} Stunde{{if ne .Stunden 1}}n{{end}} ·
+{{if eq .Grenze 0}}beliebig oft herunterladbar{{else if eq .Uebrig 1}}noch ein Download möglich{{else}}noch {{.Uebrig}} Downloads möglich{{end}} ·
+verschlüsselt {{.Groesse}}</p>
+{{if eq .Grenze 1}}<p class="hinweis">Nach dem Download ist die Datei hier gelöscht. Gezählt wird nur ein vollständiger Download.</p>{{end}}
+
+<form id="pruefen" hidden>
+<label for="passwort">Passwort</label>
+<input id="passwort" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+<button type="submit">Passwort prüfen</button>
+</form>
+<div id="bereit" hidden>
+<p>Das Passwort stimmt.</p>
+<button id="laden" type="button">Herunterladen und entschlüsseln</button>
+<progress id="fortschritt" max="100" value="0" hidden></progress>
+</div>
+<p id="meldung" role="status" aria-live="polite"></p>
+<p id="fertig" hidden><a id="speichern" href="#">Entschlüsselte Datei speichern</a></p>
+
+<noscript><p class="hinweis">JavaScript ist aus. Du kannst die verschlüsselte Datei trotzdem herunterladen und mit dem Programm age entschlüsseln (Anleitung unten).</p></noscript>
+
+<details>
+<summary>Ohne JavaScript oder für sehr große Dateien</summary>
+<p>Im Browser hält die Entschlüsselung die ganze Datei im Arbeitsspeicher. Ohne JavaScript oder bei sehr großen Dateien lädst du die verschlüsselte Datei herunter und entschlüsselst sie mit <a href="https://age-encryption.org/">age</a> (für Linux, macOS und Windows):</p>
+<p><a href="/datei.age" download>Verschlüsselte Datei herunterladen (datei.age)</a> – zählt als Download.</p>
+<pre>age -d -o datei.tar datei.age
+tar -xf datei.tar</pre>
+<p>age fragt nach dem Passwort. Heraus kommt ein tar-Archiv mit genau einer Datei; tar oder jedes Archivprogramm packt es aus.</p>
+</details>
+{{else}}
+<h1>Nicht verfügbar</h1>
+<p>Unter dieser Adresse gibt es keine Datei (mehr). Sie ist abgelaufen, wurde beendet oder schon so oft heruntergeladen wie vorgesehen.</p>
+{{end}}
+</main>
+</body>
+</html>
