@@ -288,7 +288,7 @@ func init() {
 		"platte.enospc": {
 			// Ein Dienst meldet einen Schreibfehler „kein Platz“; die nächste
 			// Prüfung geht sofort in D4 (SPEC.md 19.2).
-			allowed: []string{"root", "fw-admin", "fw-mail", "fw-vpn", "fw-monitor"},
+			allowed: []string{"root", "fw-admin", "fw-mail", "fw-vpn", "fw-tordateien", "fw-monitor"},
 			run: func(ctx context.Context, raw json.RawMessage) (any, error) {
 				if err := noArgs(raw); err != nil {
 					return nil, err
@@ -325,7 +325,7 @@ func init() {
 				aus := []string{}
 				for _, u := range FixedUnits {
 					p := unitParam[u]
-					if ncAbsichtlichGestoppt(u) || epAbsichtlichGestoppt(u) || torAbsichtlichGestoppt(u) || lernenAbsichtlichGestoppt(u) || mailAbsichtlichGestoppt(u) || vollbackupGesperrt(u) {
+					if ncAbsichtlichGestoppt(u) || epAbsichtlichGestoppt(u) || torAbsichtlichGestoppt(u) || lernenAbsichtlichGestoppt(u) || torDateienAbsichtlichGestoppt(u) || mailAbsichtlichGestoppt(u) || vollbackupGesperrt(u) {
 						st.ResolveParam(ctx, "DIENST_AUSGEFALLEN", "system", p)
 						continue
 					}

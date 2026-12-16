@@ -292,6 +292,14 @@ func ausfuehren(ctx context.Context, l *laufzeit, j job.Job) bool {
 		abschluss(lernenAnwahlAusfuehren(jctx, l, j))
 	case "lernen-abwahl":
 		abschluss(lernenAbwahlAusfuehren(jctx, l, j))
+	case "tordateien-pruefen":
+		abschluss(torDateienPruefenAusfuehren(jctx, l, j))
+	case "tordateien-anwahl":
+		abschluss(torDateienAnwahlAusfuehren(jctx, l, j))
+	case "tordateien-abwahl":
+		abschluss(torDateienAbwahlAusfuehren(jctx, l, j))
+	case "tordateien-vergroessern":
+		abschluss(torDateienVergroessernAusfuehren(jctx, l, j))
 	default:
 		abschluss(job.Failed, "JOB_ART_UNBEKANNT", "")
 	}

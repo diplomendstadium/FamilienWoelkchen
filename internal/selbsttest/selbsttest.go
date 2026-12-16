@@ -33,6 +33,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/pruefbericht"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/releaseverify"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/tordateien"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/version"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/vpn"
 )
@@ -120,6 +121,7 @@ func Ausfuehren(ctx context.Context, fp Fortschritt, db *sql.DB) (Ergebnis, erro
 	r.nextcloudPruefen(ctx)
 	r.etherpadPruefen(ctx)
 	r.lernenPruefen(ctx)
+	r.torDateienPruefen(ctx)
 	r.vpnPruefen(ctx)
 	r.dnsPruefen(ctx)
 	r.torPruefen(ctx)
@@ -323,7 +325,7 @@ func (r *runner) zertifikate(ctx context.Context) {
 	}
 	min := -1
 	var fehler []string
-	for _, n := range preflight.Hostnames(r.st.Inputs.Domain, r.st.Inputs.Etherpad, lernen.Aktiv()) {
+	for _, n := range preflight.Hostnames(r.st.Inputs.Domain, r.st.Inputs.Etherpad, lernen.Aktiv(), torDateienNamen(r.st.Inputs.Domain)...) {
 		r.fp.Herzschlag()
 		d := &tls.Dialer{NetDialer: &net.Dialer{Timeout: 10 * time.Second}, Config: &tls.Config{ServerName: n, RootCAs: pool, MinVersion: tls.VersionTLS12}}
 		c, err := d.DialContext(ctx, "tcp", netip.AddrPortFrom(addr, 443).String())
@@ -499,3 +501,11 @@ func (r *runner) apparmor(ctx context.Context) {
 }
 
 // offen nennt ehrlich, was dieser Entwicklungsstand noch nicht prüfen kann.
+
+// torDateienNamen ist tor.HAUPTDOMAIN, solange die Tor-Freigaben aktiv sind.
+func torDateienNamen(domain string) []string {
+	if tordateien.Aktiv() {
+		return []string{tordateien.Host(domain)}
+	}
+	return nil
+}

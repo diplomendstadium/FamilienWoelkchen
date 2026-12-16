@@ -15,15 +15,15 @@ func TestAppArmorProfileUndUnits(t *testing.T) {
 	units := map[string]string{
 		"dns.service": "dns", "maild.service": "maild", "monitor.service": "monitor",
 		"protokoll.service": "protokoll", "vpn.service": "vpn", "verwaltung@.service": "verwaltung-%i",
-		"lernen.service": "lernen",
+		"lernen.service": "lernen", "torablage.service": "torablage", "toronion.service": "toronion",
 	}
 	for f, name := range units {
 		if !strings.Contains(string(file(f)), "\nAppArmorProfile="+AppArmorPrefix+name+"\n") {
 			t.Errorf("%s: AppArmorProfile=%s%s fehlt", f, AppArmorPrefix, name)
 		}
 	}
-	if n := len(AppArmorUnits()); n != 9 {
-		t.Fatalf("%d Profile, erwartet 9", n)
+	if n := len(AppArmorUnits()); n != 12 {
+		t.Fatalf("%d Profile, erwartet 12", n)
 	}
 	for _, p := range alleAppArmorProfile() {
 		txt := p.text()
@@ -34,7 +34,7 @@ func TestAppArmorProfileUndUnits(t *testing.T) {
 		}
 		// Dienste mit eigenem lokalrpc-Socket bestimmen das Konto des
 		// Aufrufers über /etc/passwd (direkt oder über die Nameservice-Abstraktion).
-		if slices.Contains([]string{"dns", "maild", "vpn", "lernen"}, p.Name) &&
+		if slices.Contains([]string{"dns", "maild", "vpn", "lernen", "torablage"}, p.Name) &&
 			!strings.Contains(txt, "/etc/passwd r,") && !strings.Contains(txt, "abstractions/nameservice") {
 			t.Errorf("%s: /etc/passwd nicht lesbar, Aufrufer nicht feststellbar", p.Name)
 		}

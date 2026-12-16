@@ -263,7 +263,11 @@ func prepare(o prepareOpts) (*prepared, error) {
 	if err != nil {
 		return nil, err
 	}
-	sbom, err := makeSBOM(bin, v, o.commit, commitTime, gover, licenses, epInfo, epPakete)
+	tyPakete, err := typagePakete(src)
+	if err != nil {
+		return nil, err
+	}
+	sbom, err := makeSBOM(bin, v, o.commit, commitTime, gover, licenses, epInfo, append(append([]etherpad.Paket{}, epPakete...), tyPakete...))
 	if err != nil {
 		return nil, err
 	}

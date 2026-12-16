@@ -226,12 +226,16 @@ func (s *Server) torBeenden(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) torAgeJS(w http.ResponseWriter, r *http.Request) {
-	b, err := tordateien.WebDatei("age.js")
+	name, typ := "age.js", "text/javascript; charset=utf-8"
+	if r.URL.Path == "/age-lizenzen.txt" {
+		name, typ = "age-lizenzen.txt", "text/plain; charset=utf-8"
+	}
+	b, err := tordateien.WebDatei(name)
 	if s.cfg.Dienst != DienstTorDateien || err != nil {
 		http.NotFound(w, r)
 		return
 	}
-	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+	w.Header().Set("Content-Type", typ)
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Write(b)
 }

@@ -45,7 +45,7 @@ func TestTemplates(t *testing.T) {
 	alt := kontoUID
 	t.Cleanup(func() { kontoUID = alt })
 	kontoUID = func(name string) (string, error) {
-		return map[string]string{"fw-dns": "991", "fw-tor": "992"}[name], nil
+		return map[string]string{"fw-dns": "991", "fw-tor": "992", "fw-toronion": "993"}[name], nil
 	}
 	for _, v6 := range []bool{false, true} {
 		st := &State{Inputs: StoredInputs{SSHPort: 2222, UseIPv6: v6}}

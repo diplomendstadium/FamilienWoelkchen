@@ -103,6 +103,42 @@ var appArmorProfile = []appArmorProfil{
 			"/run/familienwoelkchen-argon2.lock rwk,",
 			"/run/familienwoelkchen-web/lernen.sock rw,",
 		}},
+	{Name: "torablage", Unit: "familienwoelkchen-torablage.service",
+		Kommentar: "Ablage der Tor-Freigaben ohne Netz (SPEC.md 10.6)",
+		Regeln: []string{
+			// Der API-Socket ordnet die UID des Aufrufers (SO_PEERCRED) einem
+			// Kontonamen zu; Go liest dafür /etc/passwd direkt.
+			"/etc/passwd r,",
+			"/etc/group r,",
+			"/var/lib/familienwoelkchen-torablage/ rw,",
+			"/var/lib/familienwoelkchen-torablage/** rwk,",
+			"/run/familienwoelkchen-torablage/ rw,",
+			"/run/familienwoelkchen-torablage/** rw,",
+			"/run/familienwoelkchen-torablage-onion/onion.sock rw,",
+			"/srv/torablage/ r,",
+			"/srv/torablage/daten/ rw,",
+			"/srv/torablage/daten/** rw,",
+		}},
+	// Tor selbst und der Abgleich davor (dasselbe Programm wie die übrigen
+	// Dienste) laufen unter diesem Profil.
+	{Name: "toronion", Unit: "familienwoelkchen-toronion.service", Netz: true, Nameserv: true,
+		Kommentar: "Tor-Instanz der Onion-Dienste (SPEC.md 10.6)",
+		Regeln: []string{
+			"/usr/bin/tor mr,",
+			"/usr/sbin/tor mr,",
+			"/dev/null rw,",
+			"@{PROC}/meminfo r,",
+			"@{PROC}/sys/kernel/random/uuid r,",
+			"owner @{PROC}/@{pid}/fd/ r,",
+			"owner @{PROC}/@{pid}/limits r,",
+			"/sys/devices/system/cpu/ r,",
+			"/sys/devices/system/cpu/** r,",
+			"/etc/familienwoelkchen/toronion/ r,",
+			"/etc/familienwoelkchen/toronion/** r,",
+			"/var/lib/familienwoelkchen-toronion/ rw,",
+			"/var/lib/familienwoelkchen-toronion/** rwk,",
+			"/run/familienwoelkchen-torablage-onion/onion.sock rw,",
+		}},
 	{Name: "maild", Unit: "familienwoelkchen-maild.service", Netz: true, Nameserv: true,
 		Kommentar: "Maildienst (SPEC.md 15)",
 		Regeln: []string{
@@ -181,6 +217,8 @@ func verwaltungProfil(dienst string) appArmorProfil {
 		p.Regeln = append(p.Regeln, "/run/familienwoelkchen-maild/mail.sock rw,")
 	case "vpn":
 		p.Regeln = append(p.Regeln, "/run/familienwoelkchen-wg/*.sock rw,", "/run/familienwoelkchen-dns/*.sock rw,")
+	case "tordateien":
+		p.Regeln = append(p.Regeln, "/run/familienwoelkchen-torablage/ r,", "/run/familienwoelkchen-torablage/api.sock rw,")
 	}
 	return p
 }
@@ -188,7 +226,7 @@ func verwaltungProfil(dienst string) appArmorProfil {
 // AlleAppArmorProfile liefert alle Dienstprofile.
 func alleAppArmorProfile() []appArmorProfil {
 	out := append([]appArmorProfil{}, appArmorProfile...)
-	for _, d := range []string{"admin", "mail", "vpn"} {
+	for _, d := range []string{"admin", "mail", "vpn", "tordateien"} {
 		out = append(out, verwaltungProfil(d))
 	}
 	return out

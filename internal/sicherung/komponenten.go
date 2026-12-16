@@ -36,6 +36,7 @@ var Ausschluesse = []string{
 	"VPN: private Schlüssel der Geräte (kennt der Server nie); nach einer Wiederherstellung bleiben die Geräte gesperrt, bis sie in der VPN-Oberfläche freigegeben werden",
 	"DNS-Filter: heruntergeladene Filterlisten (werden nach einer Wiederherstellung neu geladen)",
 	"Mail: Warteschlange, Sitzungen, Versandzähler des Tages und Port-25-Nachweis (gehört zur Server-IP; nach einer Wiederherstellung neu erbringen)",
+	"Tor-Freigaben: Freigaben, verschlüsselte Dateien, Onion-Schlüssel und der Zugang unter tor. (werden bewusst nie gesichert; nach einer Wiederherstellung beginnen sie leer)",
 }
 
 // SchluesselNextcloud ist die Auswahl „Nextcloud in kleine Sicherungen

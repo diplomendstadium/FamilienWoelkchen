@@ -12,3 +12,4 @@ progress { display: block; width: 100%; margin-top: 1rem; }
 pre { padding: .75rem; border: 1px solid var(--rand); border-radius: 4px; overflow-x: auto; }
 details { margin-top: 2rem; }
 #meldung:empty { display: none; }
+.leise { font-size: .85rem; margin-top: 2rem; }

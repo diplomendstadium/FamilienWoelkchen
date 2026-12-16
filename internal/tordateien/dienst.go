@@ -208,6 +208,9 @@ func (a *Ablage) Onion() http.Handler {
 		case "/seite.js":
 			statisch(w, "web/seite.js", "text/javascript; charset=utf-8")
 			return
+		case "/age-lizenzen.txt":
+			statisch(w, "web/age-lizenzen.txt", "text/plain; charset=utf-8")
+			return
 		}
 		f, ok := a.onionFreigabe(r)
 		switch r.URL.Path {

@@ -21,6 +21,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/releasekey"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sonstiges"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/tordateien"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/verwaltung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/zugang"
 )
@@ -346,7 +347,14 @@ func (in *installer) stdoutTTY() bool {
 
 func (in *installer) stepZugaenge(ctx context.Context) error {
 	var fehlen []string
-	for _, d := range verwaltung.Dienste {
+	dienste := append([]string{}, verwaltung.Dienste...)
+	// Der Zugang der Tor-Freigaben entsteht hier nur bei der
+	// Erstinstallation; nach einem Update oder einer späteren Wahl setzt
+	// „sudo familienwoelkchen account-reset tor“ das erste Passwort.
+	if in.st.Steps["zugaenge"] != "erledigt" && tordateien.LiesWahl(TorDateienWahlPfad) {
+		dienste = append(dienste, verwaltung.DienstTorDateien)
+	}
+	for _, d := range dienste {
 		in.disp.Activity("Zugang " + d + " prüfen")
 		ok, err := zugang.Vorhanden(ctx, BinLink, d)
 		if err != nil {
@@ -386,7 +394,7 @@ func (in *installer) stepZugaenge(ctx context.Context) error {
 	}
 	eintraege := make([]zugang.Eintrag, len(liste))
 	for i, n := range liste {
-		eintraege[i] = zugang.Eintrag{Zugang: verwaltung.DienstTitel[n.dienst], Adresse: "https://" + n.dienst + "." + in.st.Inputs.Domain + "/",
+		eintraege[i] = zugang.Eintrag{Zugang: verwaltung.DienstTitel[n.dienst], Adresse: "https://" + verwaltung.Unterdomain(n.dienst) + "." + in.st.Inputs.Domain + "/",
 			Benutzer: verwaltung.Benutzer, Passwort: n.pw}
 	}
 	ncPW := ""

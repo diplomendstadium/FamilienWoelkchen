@@ -16,6 +16,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lokalrpc"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/tor"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/tordateien"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/vpn"
 )
 
@@ -80,13 +81,17 @@ func (in *installer) netzDaten() (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
+	onionUID, err := kontoUID(tordateien.OnionKonto)
+	if err != nil {
+		return nil, err
+	}
 	return map[string]any{
 		"SSHPort": in.st.Inputs.SSHPort, "IPv6": in.st.Inputs.UseIPv6,
 		"WG": vpn.Schnittstelle, "WGPort": vpn.Port,
 		"Netz4": vpn.Netz4.String(), "Server4": vpn.Server4().String(),
 		"Netz6": n6.String(), "Server6": vpn.Server6(n6).String(),
 		"TorFilterPort": tor.FilterPort, "TorTransPort": tor.TransPort, "TorDNSPort": tor.DNSPort,
-		"DNSUID": dnsUID, "TorUID": torUID,
+		"DNSUID": dnsUID, "TorUID": torUID, "OnionUID": onionUID,
 	}, nil
 }
 

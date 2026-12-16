@@ -14,7 +14,7 @@ Die Auswahl beruht auf der Recherche in
 
 | Programm | Bestandteile | Gesamtlizenz | Status |
 |---|---|---|---|
-| `familienwoelkchen` (Programmarchiv) | eigener Code, Go-Standardbibliothek und die einkompilierten Module unten; eingebettet die Browser-Werkzeuge der Startseite mit lamejs (LGPL-3.0, siehe unten), der öffentliche Signaturschlüssel der Caddy-APT-Quelle (Daten), die deutsche Wortliste des Herausgebers und eigene Namenslisten für Testadressen (Daten, siehe unten) | **GPL-3.0-only für das Programm als Ganzes**, weil es AdGuard urlfilter (GPL-3.0) einkompiliert (Entscheidung des Herausgebers in S6, SPEC.md 5.4); der eigene Code bleibt MIT. Einkompiliert außerdem BSD-3-Clause, MIT, Apache-2.0, Unlicense und SQLite (gemeinfrei, SPDX `blessing`), alle mit GPL-3.0 verträglich; Lizenztexte und NOTICE-Dateien liegen als `THIRD_PARTY_NOTICES.txt` im Programmarchiv, die SBOM nennt für das Programm `GPL-3.0-only` | umgesetzt (GPL-3.0 seit S6) |
+| `familienwoelkchen` (Programmarchiv) | eigener Code, Go-Standardbibliothek und die einkompilierten Module unten; eingebettet die Browser-Werkzeuge der Startseite mit lamejs (LGPL-3.0, siehe unten), das Verschlüsselungsbündel der Tor-Freigaben (typage mit noble und scure, BSD-3-Clause und MIT, siehe unten), der öffentliche Signaturschlüssel der Caddy-APT-Quelle (Daten), die deutsche Wortliste des Herausgebers und eigene Namenslisten für Testadressen (Daten, siehe unten) | **GPL-3.0-only für das Programm als Ganzes**, weil es AdGuard urlfilter (GPL-3.0) einkompiliert (Entscheidung des Herausgebers in S6, SPEC.md 5.4); der eigene Code bleibt MIT. Einkompiliert außerdem BSD-3-Clause, MIT, Apache-2.0, Unlicense und SQLite (gemeinfrei, SPDX `blessing`), alle mit GPL-3.0 verträglich; Lizenztexte und NOTICE-Dateien liegen als `THIRD_PARTY_NOTICES.txt` im Programmarchiv, die SBOM nennt für das Programm `GPL-3.0-only` | umgesetzt (GPL-3.0 seit S6) |
 | `familienwoelkchen-install.sh` (Startskript) | eigener Code | MIT | umgesetzt |
 | DNS-Filterdienst (Unterbefehl `dns-filter` von `familienwoelkchen`) | eigener Code, dnsproxy (Apache-2.0), urlfilter (GPL-3.0) | Teil des Programmarchivs, also GPL-3.0-only wie dieses | umgesetzt (S6) |
 | Mail-Milter und Empfangsvermerk (Absenderkorrektur, DKIM, SPF, DMARC, LMTP zum Sammelpostfach, Unterbefehl von `familienwoelkchen`) | eigener Code, go-milter (BSD-2-Clause), go-msgauth (MIT), spf (MIT), go-smtp (MIT) | Teil des Programmarchivs, also GPL-3.0-only wie dieses | umgesetzt (S8) |
@@ -157,11 +157,37 @@ Dienst ersetzt darin nur Platzhalter für die Domain.
 | 1x1-Trainer und Erdkundig (HTML/JavaScript) mit Symbolen | Herausgeber | MIT | eigene Werke des Herausgebers; für Konten und Bestenlisten in v1.8 erweitert |
 | Sperrliste der Benutzernamen (`internal/lernen/sperrliste.go`) | eigene Zusammenstellung | MIT | fest im Programm, keine externe Liste |
 
+### Tor-Freigaben (`tor.` und Onion-Seiten)
+
+Das Browserbündel `internal/tordateien/web/age.js` verschlüsselt und entschlüsselt
+die Dateien der Tor-Freigaben im Browser (SPEC.md 10.6). Es ist in das Programm
+eingebettet und wird unter `tor.` und auf jeder Onion-Seite ausgeliefert. Gebaut wird
+es mit `tools/typage/bauen.sh` aus den festen Versionen in
+`tools/typage/package-lock.json` (npm, ohne Installationsskripte, esbuild mit
+`--legal-comments=eof`); der Bau ist reproduzierbar, `git diff` zeigt jede Änderung.
+Die Lizenztexte liegen in `internal/tordateien/web/age-lizenzen.txt`, werden unter
+`/age-lizenzen.txt` ausgeliefert und stehen in `THIRD_PARTY_NOTICES.txt` des
+Programmarchivs. Die Pakete stehen als `pkg:npm/…` in der SBOM jeder Freigabe; der
+Lückenabgleich (SPEC.md 18.5) prüft sie und ordnet sie den Tor-Freigaben zu. Ein neues
+Paket im Lockfile hält die Freigabe an, bis seine Lizenz in `cmd/fw-release/typage.go`
+geprüft eingetragen ist.
+
+| Bestandteil | Version | Zweck | Herkunft | SPDX-Lizenz |
+|---|---|---|---|---|
+| typage (`age-encryption`) | 0.3.1 | age-Format mit scrypt-Passphrase im Browser | https://www.npmjs.com/package/age-encryption (https://github.com/FiloSottile/typage) | BSD-3-Clause |
+| `@noble/ciphers` | 2.5.0 | ChaCha20-Poly1305 für typage | npm | MIT |
+| `@noble/hashes` | 2.5.0 (und 2.0.1 über `@noble/post-quantum`) | scrypt, HKDF, HMAC, SHA-2 für typage | npm | MIT |
+| `@noble/curves` | 2.5.0 (und 2.0.1 über `@noble/post-quantum`) | X25519 (für Passphrasen nicht genutzt, im Bündel enthalten) | npm | MIT |
+| `@noble/post-quantum` | 0.5.4 | hybride Empfänger von typage (für Passphrasen nicht genutzt, im Bündel enthalten) | npm | MIT |
+| `@scure/base` | 2.5.1 | Base64 und Bech32 für typage | npm | MIT |
+| Bündelungswerkzeug esbuild | 0.28.2 | baut `age.js` (nur Entwicklung, nicht ausgeliefert) | npm | MIT |
+| Seiten, Stil und Skripte der Onion-Seite und der Verwaltung unter `tor.` | – | eigene Werke | Herausgeber | MIT |
+
 ## Eingebettete Daten
 
 | Daten | Herkunft | Lizenz | Zweck | Status |
 |---|---|---|---|---|
-| Deutsche Wortliste `german_words.shortlist.wordlist` (7.776 Wörter, `internal/testadressen/daten/wortliste.txt`) | eigenes Repository des Herausgebers, <https://github.com/diplomendstadium/wortlisten> (Stand 3. Dezember 2026) | vom Herausgeber zur Verwendung bereitgestellt; im Programm unter MIT wie der eigene Code (das Quellrepository nennt noch keine Lizenz) | Passphrasen der Testadressen (SPEC.md 15.7) | umgesetzt |
+| Deutsche Wortliste `german_words.shortlist.wordlist` (7.776 Wörter, `internal/testadressen/daten/wortliste.txt`) | eigenes Repository des Herausgebers, <https://github.com/diplomendstadium/wortlisten> (Stand 3. Dezember 2026) | vom Herausgeber zur Verwendung bereitgestellt; im Programm unter MIT wie der eigene Code (das Quellrepository nennt noch keine Lizenz) | Passphrasen der Testadressen (SPEC.md 15.7) und Passwortvorschläge der Tor-Freigaben (SPEC.md 10.6) | umgesetzt |
 | Vor- und Nachnamenlisten (`internal/testadressen/daten/`) | eigene Zusammenstellung häufiger deutscher Namen | MIT | Adressen der Testadressen | umgesetzt |
 
 ## Daten von Dritten (nicht weiterverteilt)

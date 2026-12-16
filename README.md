@@ -75,6 +75,12 @@ FamilienWölkchen bietet:
   können, speichert der Server den Stand, man spielt auf jedem Gerät weiter und sieht
   die Bestenliste der anderen. Codes erzeugst du im Adminbereich als Zettel zum
   Ausdrucken und Zerschneiden.
+- **Tor-Freigaben** unter `tor.DEINE-DOMAIN`: Du gibst eine einzelne Datei bis 1 GB
+  an jemanden weiter, der kein Konto bei dir hat. Dein Browser verschlüsselt sie mit
+  einem Passwort, bevor sie den Rechner verlässt; der Server sieht weder Inhalt noch
+  Dateinamen. Jede Freigabe bekommt eine eigene Onion-Adresse für den Tor Browser,
+  läuft nach höchstens 31 Tagen ab und endet auf Wunsch nach dem ersten oder zehnten
+  Download.
 - **Kleine Spiele und Werkzeuge** unter „Sonstiges“ auf der Startseite: AudioTeppich,
   CookieCollector, EinhornBall, Kfz-Kosten und Zählerstände. Sie laufen ganz im
   Browser, lassen sich als App auf den Startbildschirm legen und funktionieren auch
@@ -223,13 +229,13 @@ sh familienwoelkchen-install.sh --domain DEINE-DOMAIN
 Der Installer fragt nach IPv6, nach den wählbaren Komponenten, der Größe des
 Nextcloud-Speichers (mit Empfehlung) und zeigt den Fingerprint noch einmal zur
 Bestätigung. Immer dabei sind Startseite und Verwaltung, Mail, Nextcloud und das
-WireGuard-VPN. Etherpad, die Lernspiele, die DNS-Filterlisten und den Tor-Modus
-beantwortest du jeweils mit `ja` oder `nein`; jede Frage nennt den nötigen
+WireGuard-VPN. Etherpad, die Lernspiele, die DNS-Filterlisten, den Tor-Modus und
+die Tor-Freigaben beantwortest du jeweils mit `ja` oder `nein`; jede Frage nennt den nötigen
 DNS-Namen, den Arbeitsspeicher und den Platz, am Ende kommt eine Zusammenfassung.
 Ohne Rückfragen gibst du die Wahl mit `--komponenten` an, etwa
-`--komponenten etherpad,lernspiele,dnsfilter,tor` oder `--komponenten keine`;
+`--komponenten etherpad,lernspiele,dnsfilter,tor,torfreigaben` oder `--komponenten keine`;
 `--help` nennt alle Optionen. Später wählst du das alles im Adminbereich. Am Ende zeigt er die
-Startpasswörter für admin, mail und vpn **einmalig**; schreibe sie sofort in deinen
+Startpasswörter für admin, mail und vpn (mit den Tor-Freigaben auch für tor) **einmalig**; schreibe sie sofort in deinen
 Passwortmanager.
 
 Die Installation prüft diese Voraussetzungen zuerst und bricht mit einer
@@ -288,7 +294,8 @@ warten.
 | `admin` | A | `IPV4` | immer |
 | `pad` | A | `IPV4` | nur mit Etherpad |
 | `lernen` | A | `IPV4` | nur mit den Lernspielen |
-| `@`, `www`, `cloud`, `mail`, `vpn`, `admin` (und `pad`, `lernen`) | AAAA | `IPV6` | nur mit IPv6, je Name ein Eintrag |
+| `tor` | A | `IPV4` | nur mit den Tor-Freigaben |
+| `@`, `www`, `cloud`, `mail`, `vpn`, `admin` (und `pad`, `lernen`, `tor`) | AAAA | `IPV6` | nur mit IPv6, je Name ein Eintrag |
 | `v6check` | AAAA | `IPV6` | nur mit IPv6; hier **kein** A-Eintrag |
 | `@` | MX | `mail.HAUPTDOMAIN` mit Priorität `10` | für Mail |
 | `@` | TXT | `v=spf1 a:mail.HAUPTDOMAIN -all` | für Mail |
@@ -478,6 +485,42 @@ Adressen unter `/werkzeuge/` leiten dann dorthin weiter. Spielstände von frühe
 - Die Lernspiele sind in den Sicherungen enthalten. Abwählen kannst du sie im
   Adminbereich; dabei werden alle Konten und Spielstände gelöscht.
 
+### Tor-Freigaben (Dateien über Onion-Adressen weitergeben)
+
+Mit den Tor-Freigaben schickst du einzelne Dateien an Menschen, die kein Konto bei
+dir haben, etwa Unterlagen an eine Beratungsstelle. Verwaltet werden sie unter
+`https://tor.DEINE-DOMAIN/` mit einem eigenen Zugang (Benutzer `hausmeister`, eigenes
+Passwort, eigener zweiter Faktor). Der Adminbereich sieht deine Freigaben nicht.
+
+- **Erstes Passwort.** Hast du die Tor-Freigaben bei der Installation gewählt, steht
+  ihr Startpasswort bei den anderen. Kamen sie mit einem Update oder hast du sie
+  später im Adminbereich gewählt, setzt du das erste Passwort im Terminal:
+  `sudo familienwoelkchen account-reset tor`. Bis dahin ist der Zugang gesperrt.
+- **Freigabe anlegen.** Unter „Neue Freigabe“ wählst du die Datei (bis 1 GB), wie
+  lange sie bereitsteht (1 bis 31 Tage) und wie oft sie geladen werden darf (einmal,
+  zehnmal oder unbegrenzt bis zum Ablauf). Der Browser schlägt ein Passwort aus fünf
+  Wörtern vor; ein eigenes braucht mindestens 12 Zeichen. Er verschlüsselt die Datei
+  samt Namen und lädt nur das Verschlüsselte hoch. Danach siehst du **einmal** den
+  Link (`http://….onion/`) und das Passwort. Schicke beides auf **getrennten Wegen**,
+  etwa den Link per Mail und das Passwort per Telefon.
+- **Abholen.** Die Empfängerin öffnet den Link im [Tor Browser](https://www.torproject.org/download/),
+  gibt das Passwort ein und speichert die Datei. Die Seite prüft das Passwort, bevor
+  der Download zählt. Ohne JavaScript gibt es die verschlüsselte Datei mit einer
+  Anleitung für das Programm [age](https://age-encryption.org/).
+- **Ende.** Nach Ablauf, nach dem letzten erlaubten Download oder wenn du die Freigabe
+  beendest, löscht der Server Datei und Onion-Adresse sofort. Der Eintrag bleibt dir
+  noch 30 Tage mit seinen Zählern sichtbar. Höchstens 20 Freigaben sind gleichzeitig
+  aktiv.
+- **Speicher.** Die Tor-Freigaben haben einen eigenen Speicherbereich von 1 GB. Im
+  Adminbereich unter **Tor-Freigaben** vergrößerst du ihn, wählst die Komponente ab
+  (dabei wird alles gelöscht) oder siehst, warum ein Update sie nicht eingeschaltet
+  hat.
+- **Nicht in Sicherungen.** Freigaben sind bewusst in keiner Sicherung enthalten.
+- **Ehrliche Grenzen.** Wer deinen Server ohnehin kennt und beobachtet, wann er
+  erreichbar ist, kann eine Onion-Adresse mit ihm in Verbindung bringen. Auf SSDs und
+  in Snapshots des Anbieters können gelöschte Daten physisch erhalten bleiben; weil
+  dort nur Verschlüsseltes liegt, schützt das Passwort den Inhalt trotzdem.
+
 ### Die drei Verwaltungsbereiche
 
 FamilienWölkchen hat drei getrennte Verwaltungsbereiche: `admin.DEINE-DOMAIN`
@@ -520,7 +563,8 @@ danach wieder Passwortwechsel und Faktoreinrichtung:
 sudo familienwoelkchen account-reset admin
 ```
 
-Statt `admin` geht auch `mail`, `vpn` oder `nextcloud-hausmeister` (dort ohne
+Statt `admin` geht auch `mail`, `vpn`, `tor` (mit den Tor-Freigaben) oder
+`nextcloud-hausmeister` (dort ohne
 erzwungenen Passwortwechsel, weil Nextcloud ihn nicht kennt). Einen Weg über
 die Webseite gibt es dafür bewusst nicht.
 
@@ -1049,7 +1093,8 @@ abgesichert haben. FamilienWölkchen fügt sie nur sorgfältig zusammen. Danke!
   gemeinsamen Textseiten.
 - [Postfix](https://www.postfix.org/) und [Dovecot](https://www.dovecot.org/) –
   Mail empfangen, versenden und im Postfach bereithalten.
-- [Tor](https://www.torproject.org/) – der Tor-Modus für einzelne Geräte.
+- [Tor](https://www.torproject.org/) – der Tor-Modus für einzelne Geräte und die
+  Onion-Adressen der Tor-Freigaben.
 - [unbound](https://nlnetlabs.nl/projects/unbound/) – der lokale, prüfende
   DNS-Resolver des Servers.
 - [AdGuard dnsproxy](https://github.com/AdguardTeam/dnsproxy) und
@@ -1065,7 +1110,10 @@ abgesichert haben. FamilienWölkchen fügt sie nur sorgfältig zusammen. Danke!
   [AppArmor](https://apparmor.net/) – Firewall und die Zäune um jeden einzelnen Dienst.
 - [OpenSSH](https://www.openssh.com/) – der Zugang zum Server und die Prüfung der
   Signaturen jeder Freigabe.
-- [age](https://age-encryption.org/) – die Verschlüsselung der Sicherungen.
+- [age](https://age-encryption.org/) – die Verschlüsselung der Sicherungen, und
+  [typage](https://github.com/FiloSottile/typage) mit den
+  [noble](https://paulmillr.com/noble/)-Bibliotheken – dieselbe Verschlüsselung im
+  Browser für die Tor-Freigaben.
 - [SQLite](https://sqlite.org/) in der Go-Fassung von
   [modernc](https://gitlab.com/cznic/sqlite) – die kleinen Datenbanken der eigenen Dienste.
 - [go-milter, go-msgauth und go-smtp](https://github.com/emersion) von emersion –

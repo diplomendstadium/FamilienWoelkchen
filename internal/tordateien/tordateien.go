@@ -50,12 +50,15 @@ const (
 	// Verzeichnis (das Laufzeitverzeichnis der Ablage endet mit dem Dienst).
 	OnionSocket     = "/run/familienwoelkchen-torablage-onion/onion.sock"
 	OnionSocketUnit = "familienwoelkchen-torablage.socket"
-	// APISocket bedient die Verwaltung (Gruppe APIGruppe).
+	// APISocket bedient die Verwaltung: Primärgruppe der Ablage, in der
+	// außer ihr nur fw-tordateien ist (Zusatzgruppe der Verwaltungs-Unit).
 	APISocket = AblageRunDir + "/api.sock"
-	APIGruppe = "fw-torablage-api"
+	APIGruppe = AblageKonto
 
 	// Datenvolume der Chiffrate (vorab belegt, Standard 1 GB).
-	VolumeImage    = AblageDir + "-volume/daten.img"
+	VolumeDir      = AblageDir + "-volume"
+	VolumeImage    = VolumeDir + "/daten.img"
+	MountUnit      = "srv-torablage.mount"
 	Mount          = "/srv/torablage"
 	VolumeStandard = 1_000_000_000
 
@@ -214,7 +217,7 @@ func schreibeAtomar(pfad string, b []byte) error {
 const CaddyHostLeer = "# FamilienWölkchen: Tor-Freigaben nicht aktiv (SPEC.md 10.6). Vom Installer oder Jobausführer geschrieben.\n"
 
 // CaddyText ist der Host-Block von tor.HAUPTDOMAIN. Nur die Teile des
-// Uploads dürfen größer als 16 KB sein; die Verwaltung prüft Sitzung,
+// Uploads dürfen größer als 64 KB sein (wie bei den übrigen Verwaltungen); die Verwaltung prüft Sitzung,
 // CSRF-Token und Länge jedes Teils selbst.
 func CaddyText(domain string) (string, error) {
 	if !gueltigeDomain(domain) {
@@ -229,7 +232,10 @@ https://%s {
 	}
 	@sonst not path_regexp ^/freigaben/[0-9a-f]{16}/teil$
 	request_body @sonst {
-		max_size 16KB
+		max_size 64KB
+	}
+	handle /stil.css {
+		import stil
 	}
 	handle {
 		reverse_proxy unix/%s {

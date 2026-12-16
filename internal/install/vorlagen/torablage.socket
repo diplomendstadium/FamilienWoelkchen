@@ -1,0 +1,16 @@
+# FamilienWölkchen – Tor-Freigaben: Socket der Onion-Seite (SPEC.md 10.6).
+# Nur die Tor-Instanz der Onion-Dienste (Gruppe fw-toronion) verbindet; die
+# Ablage selbst hat kein Netz.
+[Unit]
+Description=FamilienWölkchen Tor-Freigaben (Socket der Onion-Seite)
+
+[Socket]
+ListenStream=/run/familienwoelkchen-torablage-onion/onion.sock
+SocketUser=root
+SocketGroup=fw-toronion
+SocketMode=0660
+DirectoryMode=0755
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

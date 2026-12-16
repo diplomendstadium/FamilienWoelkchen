@@ -1,0 +1,58 @@
+# FamilienWölkchen – Tor-Freigaben: Ablage (SPEC.md 10.6). Eigenes Konto
+# fw-torablage, kein Netz außer dem Socket der Onion-Seite (von systemd), dem
+# eigenen API-Socket für die Verwaltung und dem Broker-Socket.
+[Unit]
+Description=FamilienWölkchen Tor-Freigaben (Ablage)
+Requires=familienwoelkchen-torablage.socket srv-torablage.mount
+After=familienwoelkchen-torablage.socket srv-torablage.mount
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/familienwoelkchen torablage
+User=fw-torablage
+Group=fw-torablage
+SupplementaryGroups=fw-broker
+UMask=0077
+StateDirectory=familienwoelkchen-torablage
+StateDirectoryMode=0700
+RuntimeDirectory=familienwoelkchen-torablage
+RuntimeDirectoryMode=0750
+ReadWritePaths=/srv/torablage/daten
+Environment=GOMEMLIMIT=48MiB
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+AppArmorProfile=familienwoelkchen-torablage
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+IPAddressDeny=any
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+DevicePolicy=closed
+MemoryHigh=64M
+MemoryMax=96M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

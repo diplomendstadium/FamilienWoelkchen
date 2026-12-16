@@ -186,7 +186,7 @@ func TestKomponenteVollstaendig(t *testing.T) {
 		case im && z != "":
 			n++
 			m := strings.Fields(z)[0]
-			if k := Komponente("Go", m); strings.HasPrefix(k, "Programm FamilienWölkchen") {
+			if k := Komponente("Go", m, ""); strings.HasPrefix(k, "Programm FamilienWölkchen") {
 				t.Errorf("Go-Modul %s ohne Komponente", m)
 			}
 		}
@@ -202,12 +202,18 @@ func TestKomponenteVollstaendig(t *testing.T) {
 		"modernc.org/sqlite":              "Datenbanken der eigenen Dienste (SQLite)",
 		"golang.org/x/netzwerk":           "Programm FamilienWölkchen (eigene Dienste)",
 	} {
-		if k := Komponente("Go", name); k != want {
+		if k := Komponente("Go", name, ""); k != want {
 			t.Errorf("%s: %q", name, k)
 		}
 	}
-	if Komponente("npm", "basic-ftp") != "Etherpad (Pads)" {
+	if Komponente("npm", "basic-ftp", "5.0.0") != "Etherpad (Pads)" {
 		t.Error("npm")
+	}
+	if k := Komponente("npm", "@noble/hashes", "2.5.0"); !strings.HasPrefix(k, "Tor-Freigaben") {
+		t.Error("typage:", k)
+	}
+	if Komponente("npm", "@noble/hashes", "1.4.0") != "Etherpad (Pads)" {
+		t.Error("noble in Etherpad")
 	}
 }
 

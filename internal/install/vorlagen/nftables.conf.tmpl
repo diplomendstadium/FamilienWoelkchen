@@ -150,6 +150,9 @@ table inet familienwoelkchen {
 		# nicht Tor (den belegten Port kann fw-tor nicht selbst binden).
 		meta skuid {{.TorUID}} udp sport {{.WGPort}} oifname != { "lo", "{{.WG}}" } return
 		meta skuid {{.TorUID}} oifname != "lo" meta l4proto != tcp reject
+		# Die Tor-Instanz der Tor-Freigaben (SPEC.md 10.6) spricht nach außen
+		# ebenfalls nur TCP mit Tor-Knoten.
+		meta skuid {{.OnionUID}} oifname != "lo" meta l4proto != tcp reject
 	}
 
 	# Unverschlüsseltes DNS aus dem Tunnel geht immer an den eigenen Filter

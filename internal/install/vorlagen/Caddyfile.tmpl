@@ -292,6 +292,10 @@ https://{{.Pad}} {
 # schreiben Installer und Jobausführer erst, wenn das DNS von lernen.
 # nachweislich auf diesen Server zeigt; sonst steht dort nur ein Kommentar.
 import {{.LernenHost}}
+
+# Tor-Freigaben (SPEC.md 10.6): Verwaltung unter tor. über den Socket von
+# fw-tordateien; wie bei den Lernspielen erst nach dem DNS-Nachweis.
+import {{.TorDateienHost}}
 {{- if .Platzhalter}}
 # Dienste späterer Stufen.
 {{.Platzhalter}} {

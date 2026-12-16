@@ -297,13 +297,23 @@ bietet eine neue Wahl an oder bricht ohne Änderung ab. Passt die Wahl nicht in 
 Arbeitsspeicher (Grundbedarf der Pflichtbestandteile, Bedarf der gewählten Komponenten
 und 256 MiB Reserve über MemTotal), fragt er erneut. Ohne Terminal
 (`--nicht-interaktiv`) ist `--komponenten LISTE` Pflicht: `keine` oder die IDs
-`etherpad`, `lernspiele`, `dnsfilter` und `tor` mit Komma getrennt; unbekannte oder
+`etherpad`, `lernspiele`, `dnsfilter`, `tor` und `torfreigaben` mit Komma getrennt; unbekannte oder
 doppelte IDs und eine Wahl über dem Arbeitsspeicher brechen vor jeder Änderung ab.
 `--komponenten` gilt nur für die Erstinstallation; auf einer eingerichteten
 Installation verweist der Installer auf den Adminbereich. Die bis v1.10 vorhandenen
 Schalter `--ohne-etherpad`, `--ohne-lernspiele`, `--ohne-tor` und `--ohne-dnsfilter`
 enden mit einem Hinweis auf `--komponenten`. Die Vorprüfung prüft nur die DNS-Namen
 gewählter Komponenten. Ein Update übernimmt die bestehende Wahl.
+
+**Neue Komponenten bei einem Update.** Bringt ein Update eine wählbare Komponente
+zum ersten Mal mit, schaltet es sie ein, wenn alle Voraussetzungen passen: ihr
+DNS-Name zeigt über den lokalen Resolver auf den Server, die bisherige Wahl passt
+zusammen mit ihr in den Arbeitsspeicher (Rechnung wie oben), und für ihren
+Speicherbereich bleibt neben den freizuhaltenden Posten des Plattenplans genug
+Platz (Abschnitt 19.1). Fehlt eine Voraussetzung, bleibt sie aus; der Grund steht im
+Adminbereich bei der Komponente, im Selbsttest und als Hinweis in der
+Fehlerübersicht, bis der Betreiber sie wählt. Das Update selbst hält eine fehlende
+Voraussetzung nie auf.
 
 | Komponente (ID) | Arbeitsspeicher 2 GB / 4 GB | Platz |
 |---|---|---|
@@ -312,6 +322,7 @@ gewählter Komponenten. Ein Update übernimmt die bestehende Wahl.
 | Lernspiele (`lernspiele`, lernen.) | 64 MiB | unter 50 MB |
 | DNS-Filterlisten (`dnsfilter`) | 200 MiB | etwa 100 MB |
 | Tor-Modus (`tor`) | 64 MiB | etwa 50 MB |
+| Tor-Freigaben (`torfreigaben`, tor.) | 160 MiB | 1 GB Volume, vergrößerbar |
 
 Die Werte sind Planungswerte aus den Messungen in S9 einschließlich kurzer Spitzen
 (Abschnitt 20.1) und werden im Labor jeder Version bestätigt.
@@ -327,6 +338,7 @@ Wirkung beim späteren Abwählen:
 | Etherpad | Wählbar | Erst nach ausdrücklicher Bestätigung; alle Pads werden aus dem Livebestand gelöscht; Dienst gestoppt und deaktiviert; pad. muss nicht im DNS stehen und wird nicht ausgeliefert |
 | DNS-Filterlisten | Wählbar | Keine Sperrlisten geladen; der verschlüsselte DNS-Weiterleiter für VPN-Peers bleibt aktiv, ohne unverschlüsselten Fallback |
 | Tor-Modus | Wählbar | Tor-Dienst gestoppt; Peers im Tor-Modus bleiben gesperrt, bis sie auf normal umgestellt werden oder Tor wieder aktiv ist; nie stilles Umschalten auf direkten Verkehr |
+| Tor-Freigaben (Abschnitt 10.6) | Wählbar | Erst nach ausdrücklicher Bestätigung; alle Freigaben, verschlüsselten Dateien, Onion-Schlüssel und der Zugang unter tor. werden gelöscht, das Volume wird entfernt; Dienste gestoppt und deaktiviert; tor. muss nicht im DNS stehen und wird nicht ausgeliefert |
 | Lernspiele (1x1-Trainer, Erdkundig; Abschnitt 10.5) | Wählbar | Erst nach ausdrücklicher Bestätigung; alle Konten, Spielstände und Einladungscodes werden gelöscht; Dienst gestoppt und deaktiviert; lernen. muss nicht im DNS stehen und wird nicht ausgeliefert; die früheren Adressen unter `/werkzeuge/` leiten nicht mehr weiter |
 
 Regeln: Abwählen ist immer eine bewusste, angezeigte Entscheidung des Betreibers,
@@ -367,6 +379,16 @@ Dienst, dann wird seine Datenbank gelöscht (`LERNEN_ABGEWAEHLT` bleibt als Hinw
 offen). Die Wiederwahl braucht keine frische Bestätigung und läuft als Auftrag
 `lernen-anwahl`; sie beginnt ohne Konten. Anders als bei Etherpad hält ein fehlender
 DNS-Eintrag für lernen. weder Wiederwahl noch Update auf (Abschnitt 10.5).
+Die Tor-Freigaben werden nach der Erstinstallation nur im Adminpanel (Reiter
+„Tor-Freigaben“) ab- und wieder gewählt. Die Abwahl verlangt das Häkchen „Ich habe
+verstanden, dass alle Freigaben und der Zugang gelöscht werden“ und eine frische
+Bestätigung und läuft als Auftrag `tordateien-abwahl`: Zuerst endet `tor.` in Caddy,
+dann stoppen Verwaltung, Onion-Instanz und Ablage, dann werden Datenbank,
+Chiffrate, Onion-Schlüssel, Volume und die Zugangsdatenbank gelöscht
+(`TORDATEIEN_ABGEWAEHLT` bleibt als Hinweis offen). Die Wahl braucht keine frische
+Bestätigung, prüft Arbeitsspeicher und Platz wie ein Update und läuft als Auftrag
+`tordateien-anwahl`; sie beginnt leer, und der Zugang unter tor. bekommt sein
+erstes Passwort mit `sudo familienwoelkchen account-reset tor` (Abschnitt 10.6).
 Sicherheitsregeln einer
 Komponente gelten unverändert, solange sie gewählt ist.
 
@@ -474,7 +496,7 @@ Server ohne IPv6 läuft.
 | A33 | Installation, Wiederherstellung und Updates zeigen im Terminal Animation, Fortschrittsbalken, verstrichene Zeit und gekennzeichnete ungefähre oder als unbekannt ausgewiesene Restzeit; ein Hängen ist erkennbar | S1/S3/S9, T31 |
 | A34 | Nextcloud mit verpflichtendem TOTP für alle Konten, öffentlichen Linkfreigaben nur mit Passwort und höchstens 14 Tagen Ablauf, abgeschalteter Föderation, ohne Mailversand und ohne zusätzliche ruhende Verschlüsselung | S4, T32 |
 | A35 | Benachrichtigung des Betreibers per Mail bei wichtigen Ereignissen und Erinnerung an das Vollbackup | S3/S8, T33 |
-| A36 | Wählbare Komponenten Etherpad, Lernspiele, DNS-Filterlisten und Tor-Modus mit bewusster, angezeigter Ab- und Wiederanwahl; bei der Erstinstallation ausdrückliche Wahl je Komponente ohne Vorgabe (im Terminal mit DNS-Name, Arbeitsspeicher und Platz, Zusammenfassung und RAM-Prüfung; ohne Terminal `--komponenten`) | S1–S9, v2.0, T26, T69 |
+| A36 | Wählbare Komponenten Etherpad, Lernspiele, DNS-Filterlisten, Tor-Modus und Tor-Freigaben mit bewusster, angezeigter Ab- und Wiederanwahl; neue Komponenten nach einem Update an, wenn DNS, Arbeitsspeicher und Platz passen, sonst aus mit sichtbarem Grund; bei der Erstinstallation ausdrückliche Wahl je Komponente ohne Vorgabe (im Terminal mit DNS-Name, Arbeitsspeicher und Platz, Zusammenfassung und RAM-Prüfung; ohne Terminal `--komponenten`) | S1–S9, v2.0, T26, T69 |
 | A37 | Testbuilds mit separatem Testschlüssel, die nie veröffentlicht werden; Releasebuilds enthalten ausschließlich den Release-Schlüssel | S0/S9, T27 |
 | A38 | Lokaler rekursiver DNSSEC-validierender Resolver und NTS-gesicherte Zeit für den Eigenbedarf des Hosts | S1, T34 |
 | A39 | Root-Notfallbefehl für Verwaltungszugänge und Live-Mitlesen von Rohausgaben ohne Speicherung, beides ohne Webweg | S2/S3, T35 |
@@ -501,6 +523,7 @@ Server ohne IPv6 läuft.
 | A60 | Lückenabgleich nennt je Fund den betroffenen Teil und ob ein Update auf dem Server genügt oder eine neue Version nötig ist (Adminpanel und Warnmail); Go-Funde in nicht einkompilierten Paketen ohne Handlungsbedarf | v1.10, T66 |
 | A61 | Geräteliste nach letzter Verbindung mit durchschnittlicher Verbindungszeit je Tag der letzten 14 Tage; ausgehender Verkehr des Servers je Monat mit Hochrechnung und abschaltbarer Warnmail bei einstellbarer Schwelle | v2.0, T67 |
 | A62 | Wirkung jeder DNS-Sperrliste: Einträge nur in dieser Liste, gesperrte Anfragen mit Beteiligung und allein verantwortet für 24 Stunden und 14 Tage | v2.0, T68 |
+| A63 | Tor-Freigaben: eine Datei bis 1 GB je Freigabe, im Browser mit Passwort verschlüsselt, über eine eigene Onion-Adresse mit Ablauf und Downloadgrenze weitergegeben; eigener Zugang unter tor., getrennte Dienste ohne gegenseitigen Zugriff | v2.0, T70 |
 
 ## 5. Architektur und Komponentenwahl
 
@@ -522,7 +545,8 @@ Nur getrennte Benutzernamen reichen als Isolation nicht aus.
 | VPN | Linux-WireGuard, wireguard-tools/wgctrl, nftables | Geräteverwaltung, abgeleitete Konfiguration und Statistik; kein eigenes VPN-Protokoll |
 | DNS für VPN-Peers | AdGuard dnsproxy für DNS-Verarbeitung und Cache; AdGuard urlfilter als Parser der Filterlisten | Ereigniszähler, routingabhängige Konfiguration und eine kompakte unveränderliche Sperrtabelle für den Abgleich (die urlfilter-Engine braucht für die sechs Standardlisten 319–380 MiB, Abschnitt 20.1); kein selbst geschriebener DNS-Parser/Cache |
 | DNS und Zeit des Hosts | unbound aus Debian als lokaler rekursiver DNSSEC-validierender Resolver; chrony mit NTS | Nur Konfiguration und Statusprüfung (Abschnitt 6.1); kein eigener Resolver |
-| Tor | Gepflegtes Tor-Paket, isolierter TransPort-/SOCKS-Pfad, Tors DNSPort für DNS der Tor-Peers | Firewall und Einbindung; keine Änderung des Tor-Protokolls |
+| Tor | Gepflegtes Tor-Paket, isolierter TransPort-/SOCKS-Pfad, Tors DNSPort für DNS der Tor-Peers; eine zweite, getrennte Tor-Instanz nur für die Onion-Dienste der Tor-Freigaben | Firewall und Einbindung; Schlüssel der Onion-Dienste im Format von Tor; keine Änderung des Tor-Protokolls |
+| Verschlüsselung der Tor-Freigaben | age-Format über typage (npm `age-encryption`) im Browser, scrypt-Passphrase; tar mit PAX-Kopf | Bündel mit festen Versionen (`tools/typage`), Ablauf, Zähler und Onion-Seite; keine eigene Kryptografie |
 | Sicherung | age und Standardarchivformat, etablierte Bibliotheken | Auswahl, konsistente Erzeugung und Wiederherstellung |
 | Persistenz eigener Dienste | Separate SQLite-Datenbanken mit geeignetem gepflegtem Treiber | Versionierte Schemata und Transaktionen; keine gemeinsame Alles-Datenbank. Mehrere Dienste öffnen dieselbe Datenbank gleichzeitig: Öffnen wiederholt bei `SQLITE_BUSY` (der Wechsel in den WAL-Modus wartet nicht auf busy_timeout), und Anlegen samt aller Migrationen läuft in einer einzigen `BEGIN IMMEDIATE`-Transaktion, die die Schemaversion erst darin liest |
 | Privilegierte Aktionen | Kleiner lokaler Systembroker plus eingeschränkte Fachadapter | Feste Operationsliste; keine allgemeine Kommandoausführung |
@@ -546,7 +570,9 @@ nachgebaut.
 
 Mindestens getrennte Sicherheitsdomänen: TLS-Frontend, Adminoberfläche,
 Mailoberfläche, Mailverarbeitung/MTA, Postfachdienst (IMAP und Postfachdaten), VPN-Oberfläche, VPN-Konfigurationsadapter,
-DNS, Tor, Nextcloud/PHP, Nextcloud-Datenbank, Etherpad, Lernspiele, Überwachung und Systembroker.
+DNS, Tor, Nextcloud/PHP, Nextcloud-Datenbank, Etherpad, Lernspiele, die vier Teile der
+Tor-Freigaben (Verwaltung, Ablage, Tor-Instanz der Onion-Dienste und ihre
+Brokeroperationen, Abschnitt 10.6), Überwachung und Systembroker.
 Eigene Accounts können als konkrete Implementation anders benannt werden;
 Identität, Dateirechte und tatsächliche Berechtigungen müssen dokumentiert sein.
 
@@ -1031,7 +1057,8 @@ Anmeldung. Nötig ist sie nicht: Ohne Eintrag gibt es keine Abkürzung.
 
 ### 7.1 Konten und Ersteinrichtung
 
-Je eine verwaltende Identität für Admin, Mail und VPN; standardmäßig hausmeister,
+Je eine verwaltende Identität für Admin, Mail und VPN, mit gewählten Tor-Freigaben
+eine vierte für deren Verwaltung unter tor. (Abschnitt 10.6); standardmäßig hausmeister,
 aber unabhängig gespeicherte Authentifizierungsdaten und Sitzungen. Nextcloud hat
 seine eigene Identität hausmeister und zusätzliche Familienkonten. Kein gemeinsam
 nutzbares Masterpasswort oder stiller Single-Sign-On-Verbund.
@@ -1127,14 +1154,16 @@ Sicherheitsfrage oder eine Weboberfläche. Ohne Passwort und verfügbaren Faktor
 es in den Anwendungen keinen Recoverypfad.
 
 Einziger Notfallweg ist der Root-Befehl `familienwoelkchen account-reset <zugang>`
-mit den Zugängen `admin`, `mail`, `vpn` und `nextcloud-hausmeister`. Root und
+mit den Zugängen `admin`, `mail`, `vpn`, `tor` (nur mit gewählten Tor-Freigaben)
+und `nextcloud-hausmeister`. Root und
 Serverkonsole liegen ohnehin außerhalb der Kontoschutzgrenze (Abschnitt 3.2); der
 Befehl macht diese Grenze ehrlich bedienbar. Er läuft nur interaktiv als Root über
 SSH oder Konsole und verlangt die Bestätigung durch Eingabe des Zugangsnamens. Er
 erzeugt ein einmaliges Initialpasswort mit Ausgabe nach Abschnitt 7.1, macht
 Passwortprüfwert, TOTP-Seed, Wiederherstellungscodes und alle Sitzungen des Zugangs
-ungültig und erzwingt bei der nächsten Anmeldung die TOTP-Einrichtung. Für admin,
-mail und vpn setzt er zusätzlich must_change_password und erzwingt damit vorher den
+ungültig und erzwingt bei der nächsten Anmeldung die TOTP-Einrichtung. Fehlt der
+Zugang noch (Tor-Freigaben nach einem Update oder einer späteren Wahl), legt er ihn
+an. Für admin, mail, vpn und tor setzt er zusätzlich must_change_password und erzwingt damit vorher den
 Passwortwechsel. Für hausmeister in Nextcloud nutzt er die unterstützten
 Nextcloud-Befehle: Passwort setzen, TOTP zurücksetzen (`twofactorauth:disable`),
 alle Sitzungen und App-Passwörter löschen (`user:auth-tokens:delete`). Einen
@@ -1236,6 +1265,7 @@ Clients. Das Profil enthält deshalb keine.
 | Spielstände der Lernspiele | Stand je Aufgabe oder Frage (beantwortet, richtig, falsch, zuletzt richtig), Abzeichen und Kronen, Zahl der Antworten je Konto, App und Kalendertag; keine Zeitpunkte einzelner Antworten | Mit dem Konto; Kalendertage mit weniger als zehn Antworten 13 Monate |
 | Einladungscodes | Stapel mit Bezeichnung, Erstellung, Ablauf, Anzahl, Widerruf; je Code nur ein HMAC-Prüfwert, verbrauchte Codes werden entfernt | Bis zum Ablauf nach acht Wochen oder zum Widerruf (entfernt im nächsten stündlichen Pflegelauf) |
 | Statistik der Lernspiele | Nur aus den Tageszahlen berechnete Summen (Konten, aktive Konten, gelöste Aufgaben, Aufgaben je Konto und Spieltag für 7 Tage, 4 Wochen, 12 Monate); Werte unter 5 verborgen | Nicht gespeichert; bei jedem Aufruf berechnet |
+| Tor-Freigaben | Chiffrat der Datei (Name, Typ und Inhalt nur darin), Onion-Adresse und ihr Schlüssel, Notiz des Betreibers, Anlage, Laufzeit, Ablauf, Downloadgrenze, Größe, Kopflänge, Zahl vollständiger und abgebrochener Downloads, letzter Download (Zeitpunkt), Zustand und Grund des Endes; keine Adressen oder Kennungen der Empfänger, kein Passwort | Chiffrat, Onion-Dienst und Schlüssel bis zum Ablauf (höchstens 31 Tage), zum Beenden oder zum letzten erlaubten Download, dann sofort gelöscht; der Eintrag 30 Tage danach; nie in Sicherungen oder Wartungscheckpoints |
 | Maildomains/Aliase | Domain, Alias, Herkunft, Postfachzuordnung, Sperrstatus, Erstellung, letzte angenommene Mail und Summenzähler | Solange konfiguriert; keine Einzelmailliste |
 | Mail-Monatssummen | Je Kalendermonat Zahl angenommener und versendeter Mails je Domain und für den ganzen Server; keine Adressen | 12 Monate; die Summen einer Domain gehen mit ihr, die Serversumme bleibt |
 | Postfächer | Gespeicherte Mails samt ihren Headern, Ordner und die für IMAP nötigen Indizes; Kontingent, Versandgrenze und Standardabsender | Mails bis zur Löschung durch den Nutzer bzw. bis zur bestätigten Entfernung des Postfachs; Backupausnahme beachten |
@@ -2171,6 +2201,110 @@ Die Seite `/datenschutz/` erklärt in einfacher Sprache, was mit und ohne Konto
 gespeichert wird, wer was sieht, wie gelöscht wird und welche Rechte bestehen;
 verantwortlich ist der Betreiber mit den Angaben seines Impressums (Abschnitt 10.1),
 auf das die Fußleiste verweist.
+
+### 10.6 Tor-Freigaben
+
+Die Tor-Freigaben geben einzelne Dateien an Menschen weiter, die kein Konto auf dem
+Server haben: Der Browser des Betreibers verschlüsselt die Datei, der Server hält
+nur das Chiffrat, und jede Freigabe bekommt eine eigene Onion-Adresse, die nur der
+Tor Browser öffnet. Sie sind eine wählbare Komponente (Abschnitt 3.3.1, ID
+`torfreigaben`) aus vier getrennten Teilen, jeder mit eigenem Konto, eigener
+systemd-Sandbox und eigenem AppArmor-Profil (Abschnitt 5.2):
+
+| Teil | Konto, Unit | Netz | Aufgabe |
+|---|---|---|---|
+| Verwaltung | `fw-tordateien`, `familienwoelkchen-verwaltung@tordateien` | keins (Socket von Caddy) | Zugang unter `tor.`, Freigaben anlegen, ansehen und beenden |
+| Ablage | `fw-torablage`, `familienwoelkchen-torablage` | keins: Onion-Socket von systemd (Gruppe `fw-toronion`), eigener API-Socket (Gruppe `fw-torablage`, darin nur die Verwaltung), Broker | Datenbank, Chiffrate, Zähler, Ablauf, Onion-Seite |
+| Tor-Instanz | `fw-toronion`, `familienwoelkchen-toronion` | nur TCP nach außen (Firewall wie beim Tor-Modus) | nur Onion-Dienste: kein SOCKS-, kein Steuerport, eigene Datenverzeichnisse |
+| Broker | root ohne Capabilities | – | einzig `onion.anlegen`, `onion.entfernen`, `onion.liste` (nur root und `fw-torablage`) |
+
+Die Verwaltung erreicht die Ablage nur über deren API (Anlegen, Teil hochladen,
+Fertigstellen, Beenden, Liste); die Ablage prüft den Aufrufer per `SO_PEERCRED`.
+Die Ablage erreicht Tor nie direkt: Sie bittet den Broker um einen Onion-Dienst.
+Der Broker legt dafür einen 32-Byte-Seed unter
+`/etc/familienwoelkchen/toronion/schluessel` ab (Verzeichnis root:fw-toronion 2750),
+schreibt die `torrc` und startet, lädt oder stoppt die Tor-Instanz; Tor läuft nur,
+solange es aktive Freigaben gibt. Vor jedem Start und Neuladen und nach dem Stopp
+gleicht `familienwoelkchen toronion-abgleich` (als `fw-toronion`) die
+Dienstverzeichnisse ab: Aus jedem Seed entsteht der Schlüssel im Format von Tor
+(`hs_ed25519_secret_key`, `hs_ed25519_public_key`, `hostname`), Verzeichnisse ohne
+Seed werden gelöscht. Jeder Onion-Dienst hat Port 80 auf den Onion-Socket der Ablage,
+PoW-Abwehr (`HiddenServicePoWDefensesEnabled`), Schutz am Einführungspunkt und
+höchstens 8 Ströme je Circuit.
+
+**Freigabe anlegen.** In der Verwaltung wählt der Betreiber eine Datei (höchstens
+1 GB), die Laufzeit (1 bis 31 Tage, Pflicht), die Downloadgrenze (1, 10 oder
+unbegrenzt bis zum Ablauf) und optional eine Notiz für sich (höchstens 80 Zeichen,
+nur in der Verwaltung sichtbar). Als Passwort schlägt der Browser fünf Wörter aus der
+deutschen Wortliste vor (Zufall mit Rückweisung, keine Verzerrung); ein eigenes
+Passwort braucht mindestens 12 Zeichen. Der Browser packt die Datei in ein
+tar-Archiv mit PAX-Kopf (Name und Inhaltstyp stehen damit nur im Chiffrat) und
+verschlüsselt es mit age (typage, scrypt-Passphrase, eine einzige Stanza). Das
+Chiffrat geht in Teilen zu 8 MiB an den Server; ein abgebrochener Teil wird bis zu
+dreimal wiederholt, der Server schneidet auf den angegebenen Versatz ab. Beim
+Fertigstellen prüft die Ablage Größe und age-Kopf, legt die Onion-Adresse an und
+setzt den Ablauf. Die Verwaltung zeigt Link und Passwort genau einmal. Der Server
+kennt das Passwort nie. Uploads, die nach einer Stunde nicht fertig sind, werden
+gelöscht. Höchstens 20 Freigaben sind gleichzeitig aktiv; ohne Platz (mit 8 MiB
+Reserve) lehnt die Ablage das Anlegen ab.
+
+**Onion-Seite.** Unter `http://ADRESSE.onion/` liefert die Ablage eine neutrale
+deutsche Seite ohne Hauptdomain, Impressum, Server- oder Datumskopf und mit strenger
+CSP. Die Seite fragt das Passwort und prüft es vor dem Download an Kopf und Nonce des
+Chiffrats (`/kopf`, zählt nicht). Stimmt es, lädt sie `/datei.age`, entschlüsselt im
+Browser und bietet die Datei mit ihrem Namen zum Speichern an. Ohne JavaScript oder
+für sehr große Dateien gibt es `/datei.age` direkt mit einer Anleitung für das
+Programm age. Ein Download zählt erst, wenn die Datei vollständig ausgeliefert ist;
+gleichzeitige Downloads reservieren ihren Platz unter der Grenze. Erreicht eine
+Freigabe ihre Grenze, endet sie sofort.
+
+**Ende.** Bei Ablauf, vorzeitigem Beenden in der Verwaltung und nach dem letzten
+erlaubten Download löscht die Ablage sofort Chiffrat und Onion-Dienst. Der Eintrag
+mit Zählern und Grund bleibt 30 Tage in der Liste der Verwaltung sichtbar, danach wird
+er gelöscht. Die Ablage prüft alle 30 Sekunden auf Ablauf und gleicht alle fünf
+Minuten Datenbank, Dateien und Onion-Dienste ab.
+
+**Speicher.** Die Chiffrate liegen in einem eigenen, vorab belegten Volume
+(`/var/lib/familienwoelkchen-torablage-volume/daten.img`, eingehängt unter
+`/srv/torablage`, Standard 1 GB, wie in Abschnitt 10.3 ohne Discard). Der
+Adminbereich vergrößert es um ganze GB (Auftrag `tordateien-vergroessern`, frische
+Bestätigung, Häkchen „lässt sich später nicht verkleinern“), solange danach die
+freizuhaltenden Posten des Plattenplans frei bleiben.
+
+**Zugang unter tor.** Die Verwaltung ist ein vierter Verwaltungszugang
+(Abschnitte 7.1 bis 7.5): Benutzer hausmeister, eigenes Passwort, Pflicht-TOTP,
+eigene Datenbank und eigener TOTP-Schutzschlüssel; nur sie sieht die Freigaben,
+der Adminbereich nie. Bei der Erstinstallation mit gewählten Tor-Freigaben entsteht
+ihr Initialpasswort mit den anderen. Nach einem Update oder einer späteren Wahl
+bleibt der Zugang ohne Passwort gesperrt, bis `sudo familienwoelkchen account-reset
+tor` das erste setzt (Abschnitt 7.3). `tor.` braucht A und, mit IPv6, AAAA; wie bei
+den Lernspielen (Abschnitt 10.5) bedient Caddy den Namen erst nach dem DNS-Nachweis
+(Auftrag `tordateien-pruefen`, täglich und über „Jetzt prüfen“, Ereignis
+`TORDATEIEN_DNS`); die Onion-Adressen hängen nicht daran. Caddy lässt nur für
+`/freigaben/ID/teil` Anfragekörper bis 9 MB zu, sonst 64 KB.
+
+**Nicht in Sicherungen.** Freigaben, Chiffrate, Onion-Schlüssel und der Zugang unter
+tor. sind weder in kleinen Sicherungen noch im Vollbackup noch in Wartungscheckpoints
+enthalten; das Manifest nennt den Ausschluss (Abschnitt 17.1). Nach einer
+Wiederherstellung beginnen die Tor-Freigaben leer.
+
+**Ehrliche Grenzen.** Die Verwaltung und die Onion-Seite sagen offen:
+
+- Eine Onion-Adresse verbirgt den Standort des Servers nicht vor jemandem, der den
+  Server ohnehin kennt; wer Ausfälle und Erreichbarkeit beobachtet, kann eine
+  Onion-Adresse mit diesem Server in Verbindung bringen (Verfügbarkeitskorrelation).
+- Auf SSDs und in Snapshots des Anbieters kann gelöschter Inhalt physisch erhalten
+  bleiben; der Server löscht die Dateien, kann aber das Überschreiben nicht
+  garantieren. Weil nur Chiffrate gespeichert sind, schützt das Passwort den Inhalt
+  auch dann.
+- Wer Link und Passwort hat, kann die Datei laden; beides gehört auf getrennten Wegen
+  übermittelt.
+- Die Entschlüsselung im Browser hält die ganze Datei im Arbeitsspeicher; für sehr
+  große Dateien ist das Programm age der bessere Weg.
+
+**Rechtlich.** Der Betreiber verantwortet, was er teilt. Die Onion-Seite nennt
+bewusst keine Domain und kein Impressum; die Tor-Freigaben sind für private
+Weitergabe im eigenen Umfeld gedacht.
 
 ## 11. Etherpad
 
@@ -3564,6 +3698,8 @@ mit den Prüfwerten der Einladungscodes, konsistent im laufenden Betrieb kopiert
 Schlüssel der Codes gehört nicht dazu und steht als Ausschluss im Manifest; nach einer
 Wiederherstellung auf einem anderen Server gelten offene Codes deshalb nicht mehr,
 Konten schon. Anmeldungen stehen nur im Arbeitsspeicher und gehören nie dazu.
+Die Tor-Freigaben gehören nie zu einer Sicherung und stehen als Ausschluss im
+Manifest (Abschnitt 10.6).
 Eine Sicherung ohne Nextcloud darf nicht als vollständige Sicherung der Nextcloud
 mit Konten und Dateien bezeichnet werden. Ausschlüsse stehen sichtbar im Manifest.
 
@@ -4503,7 +4639,7 @@ beauftragt:
 | T32 | Nextcloud-Konto ohne TOTP kommt nach der Anmeldung nur zur TOTP-Einrichtung, WebDAV/API mit Kontopasswort allein abgewiesen, Login-Flow mit App-Passwort funktioniert; Backup-Codes, Faktorreset per Root-Befehl (nur interaktiv als Root, mit Bestätigung) mit Sitzungs-/App-Passwort-Widerruf und erzwungener Neueinrichtung, kein Web-, API- oder Brokerweg; Linkfreigabe ohne Passwort, ohne Ablauf oder mit Ablauf nach mehr als 14 Tagen über Web und OCS-API abgelehnt, auch beim nachträglichen Ändern; Upload-Links gleich behandelt; Linkpasswort mit eigener Mindestlänge, Kontopasswort weiter mit 20 Zeichen; abgelaufener Link unbenutzbar; föderiertes Teilen eingehend/ausgehend und Lookup-Server-Kontakt ausgeschlossen; kein Mailversand, sharebymail und „Passwort vergessen“ inaktiv; abgeschaltete Außenkontakte ohne Verbindung nach außen; Root-Notfallbefehl setzt hausmeister zurück; Selbsttest meldet manuell abgeschwächte Einstellung; Restore entfernt regelwidrige Links; Encryption- und E2E-App nicht aktiv |
 | T33 | Jedes benachrichtigungspflichtige Ereignis erzeugt höchstens eine Mail je Tag im Sammelpostfach und gegebenenfalls an die bestätigte externe Adresse mit Code und Abhilfe, ohne Nutzerdaten oder Geheimnisse; Zusammenfassung mehrerer Ereignisse; abschaltbare Hinweisarten abschaltbar, Sicherheitsereignisse nicht; gestörter Mailweg wird im Panel angezeigt |
 | T34 | unbound löst rekursiv mit DNSSEC-Validierung, nur über Loopback, ohne Querylog; manipulierte DNSSEC-Antwort abgelehnt; Ausfall führt zu Fehlern ohne Ausweichen auf fremde Resolver; DNS-Filter der Peers nutzt unbound nicht; chrony synchronisiert nur über NTS, unauthentisiertes NTP und gefälschte Zeitquelle werden nicht übernommen |
-| T35 | account-reset für admin, mail, vpn und nextcloud-hausmeister nur als Root interaktiv mit Bestätigung; altes Passwort, TOTP, Codes und Sitzungen ungültig, Erstwechsel (admin, mail, vpn) und TOTP-Einrichtung (alle Zugänge) erzwungen, Ereignis und Benachrichtigung erzeugt; kein Web-, API- oder Brokerweg; diagnose streamt nur an Root, speichert nichts, endet spätestens nach 60 Minuten und wird im Panel angezeigt |
+| T35 | account-reset für admin, mail, vpn, tor und nextcloud-hausmeister nur als Root interaktiv mit Bestätigung; altes Passwort, TOTP, Codes und Sitzungen ungültig, Erstwechsel (admin, mail, vpn) und TOTP-Einrichtung (alle Zugänge) erzwungen, Ereignis und Benachrichtigung erzeugt; kein Web-, API- oder Brokerweg; diagnose streamt nur an Root, speichert nichts, endet spätestens nach 60 Minuten und wird im Panel angezeigt |
 | T36 | Lückenabgleich mit osv.dev überträgt nur Ökosystem, Name und Version; Treffer, Nichttreffer, Zeitüberschreitung und Fehlerantwort getrennt; Fehler nie als Entwarnung; Fund erzeugt Handlungsbedarf und Benachrichtigung; abgeschalteter Abgleich zeigt „nicht geprüft“ |
 | T37 | Testadressen-Block mit 1 und 50 Adressen: Adressen aus den Namenslisten in allen Schreibweisen, keine Kollision mit bestehenden, gesperrten oder reservierten Adressen (auch bei mehreren hundert erzeugten Adressen), Passphrasen aus fünf Wörtern der eingebauten Wortliste; Kontingentsumme gegen den Plattenplan geprüft; Liste genau einmal angezeigt, druckbar mit Ablaufdatum unter jeder Adresse; Anmeldung und Versand per IMAP/Submission bis zum Ablaufdatum, ab 00:00 Uhr des Folgetags gesperrt, danach Postfächer samt Mails gelöscht und Adressen als gesperrte Aliase (Mails nicht im Catchall, keine Sperr-Bounces); Sommerzeitwechsel am Ablaufdatum; Blockanzeige mit Summen statt Einzeladressen; Neuerzeugung, Sofortlöschung und Entfernen der gesperrten Aliase nur mit frischer Bestätigung; Sicherung und Wiederherstellung mit Ablaufdatum |
 | T38 | Thunderbird (aktuelles ESR) richtet ein Postfach der Hauptdomain und einer weiteren Domain mit eingetragenem autoconfig-Namen allein aus Adresse und Passwort ein (IMAP 993 und SMTP 465 mit SSL/TLS); ohne autoconfig-Eintrag führt die manuelle Anleitung aus README und Mailoberfläche zum Ziel; Autoconfig-Antwort für alle Adressen gleich, `emailaddress` nicht protokolliert; Zertifikat für autoconfig.DOMAIN erst nach bestandener DNS-Prüfung |
@@ -4538,6 +4674,7 @@ beauftragt:
 | T67 | Geräteliste nach letzter Verbindung (nie verbundene am Ende, Gleichstand nach Name); Verbindungszeit je Tag aus Minuten mit Handshake ≤ 180 s, Grenze 180/181 s, Tage nach 15 Tagen gelöscht, Durchschnitt über 14 Tage, „gemessen seit“, Entfernen mit dem Gerät; ausgehender Verkehr aus den Ethernet-Schnittstellen über Monatswechsel, Neustart (Boot-ID) und unplausible Sprünge, Hochrechnung erst ab dem 5., je Warnstufe eine Meldung im Monat, Schwelle 0,1 bis 1.000 TB mit einer Nachkommastelle, Behebung beim Monatswechsel; Zählerstand nicht in Sicherungen; Rückrollen auf v1.10 liest die Datenbank weiter (Unit-Tests mit eingestellter Uhr) |
 | T68 | Listenmasken: Tabelle und Masken wie die einfache Mengenfassung, Anfrage liefert genau die Listen, die sie sperren würden (Zufallsvergleich); eindeutige Einträge mit Elterndomain anderer Listen, Ausnahmen und Freigaben; Zählung beteiligt/allein über den Handler, Ausnahmen und Freigaben für keine Liste, Stunden nach 14 Tagen gelöscht, Entfernen mit der Liste; Speicher des Neuaufbaus mit den echten Standardlisten gemessen |
 | T69 | Komponentenwahl: Rückfrage je Komponente ohne Vorgabe (leere und ungültige Antworten wiederholt, Ende der Eingabe als nein), Zusammenfassung, Abbruch ohne Änderung; `--komponenten` mit Liste und `keine`, unbekannte und doppelte IDs abgelehnt, Pflicht ohne Terminal, auf eingerichteter Installation abgelehnt; RAM-Prüfung (alle Komponenten passen auf 2 GB, nicht auf 1,5 GiB); entfallene `--ohne-*`-Schalter mit Hinweis; im Labor frische Installation mit allen und mit keiner Komponente |
+| T70 | Tor-Freigaben: Chiffrat aus dem Browser mit Go-age entschlüsselbar (Name, Typ, Inhalt im Chiffrat); Passwortprüfung nur über Kopf und Nonce; Teilupload mit Wiederaufnahme, Größen- und Kopfprüfung; Download zählt nur vollständig, Grenze 1/10/unbegrenzt beendet sofort; Ablauf, vorzeitiges Ende und letzter Download löschen Datei und Onion, Einträge 30 Tage sichtbar; höchstens 20 aktive; Onion-Seite ohne Date-, Server- und Domainangaben; Onion-Schlüssel im Tor-Format mit passender Adresse; Broker nur für root und fw-torablage; Abwahl löscht alles; Update schaltet nur bei passenden Voraussetzungen ein; im Labor Upload, Download über Tor, Ablauf und Abwahl |
 
 Datenschutztests können nur die untersuchten Pfade und Versionen nachweisen;
 zusätzlich sind Konfiguration und Datenmodell zu prüfen. Ein einfaches Suchen nach

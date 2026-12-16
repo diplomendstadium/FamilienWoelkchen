@@ -54,7 +54,8 @@ var nameRe = regexp.MustCompile(`^@?[A-Za-z0-9][A-Za-z0-9._/~+-]{0,250}$`)
 var versionRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+~-]{0,100}$`)
 
 // AusSBOM liest die U1-Bestandteile einer CycloneDX-SBOM: Go-Module
-// (pkg:golang/…), die npm-Pakete des Etherpad-Bündels (pkg:npm/…) und
+// (pkg:golang/…), die npm-Pakete des Etherpad-Bündels und des Browserbündels der
+// Tor-Freigaben (pkg:npm/…) und
 // Etherpad selbst (auf osv.dev als npm-Paket ep_etherpad-lite geführt).
 func AusSBOM(b []byte) ([]Abfrage, error) {
 	var s struct {
@@ -245,7 +246,7 @@ func batch(ctx context.Context, basis string, qs []Abfrage) ([]Ergebnis, *http.C
 	fehler := func(err error) ([]Ergebnis, *http.Client, error) {
 		out := make([]Ergebnis, len(qs))
 		for i, a := range qs {
-			out[i] = Ergebnis{Abfrage: a, Zustand: Fehler, Komponente: Komponente(a.Oekosystem, a.Name)}
+			out[i] = Ergebnis{Abfrage: a, Zustand: Fehler, Komponente: Komponente(a.Oekosystem, a.Name, a.Version)}
 		}
 		return out, nil, err
 	}
@@ -278,7 +279,7 @@ func batch(ctx context.Context, basis string, qs []Abfrage) ([]Ergebnis, *http.C
 	}
 	out := make([]Ergebnis, len(qs))
 	for i, a := range qs {
-		e := Ergebnis{Abfrage: a, Zustand: NichtBetroffen, Komponente: Komponente(a.Oekosystem, a.Name)}
+		e := Ergebnis{Abfrage: a, Zustand: NichtBetroffen, Komponente: Komponente(a.Oekosystem, a.Name, a.Version)}
 		res := ant.Results[i]
 		if res.NextPageToken != "" {
 			// Unvollständige Treffermenge: kein Teilergebnis als Entwarnung werten.

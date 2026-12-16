@@ -121,6 +121,14 @@ var Arten = map[string]Art{
 		Schritte: []string{"Dienst starten", "DNS prüfen und HTTPS-Frontend schreiben"}},
 	"lernen-abwahl": {Name: "Lernspiele abwählen", Komponente: "lernen", Exklusiv: true, DiensteUnterbrochen: true,
 		Schritte: []string{"Weiterleitung beenden", "Dienst stoppen", "Konten, Spielstände und Codes löschen"}},
+	"tordateien-pruefen": {Name: "Tor-Freigaben prüfen", Komponente: "tordateien",
+		Schritte: []string{"DNS von tor. prüfen", "HTTPS-Frontend schreiben", "Zertifikat prüfen"}},
+	"tordateien-anwahl": {Name: "Tor-Freigaben wählen", Komponente: "tordateien", Exklusiv: true, DiensteUnterbrochen: true,
+		Schritte: []string{"Arbeitsspeicher und Platz prüfen", "Speicher anlegen und Dienste starten", "DNS prüfen und HTTPS-Frontend schreiben"}},
+	"tordateien-abwahl": {Name: "Tor-Freigaben abwählen", Komponente: "tordateien", Exklusiv: true, DiensteUnterbrochen: true,
+		Schritte: []string{"Verwaltung unter tor. beenden", "Onion-Dienste und Ablage stoppen", "Freigaben, Schlüssel, Speicher und Zugang löschen"}},
+	"tordateien-vergroessern": {Name: "Speicher der Tor-Freigaben vergrößern", Komponente: "tordateien", Exklusiv: true,
+		Schritte: []string{"Platz prüfen", "Speicher vergrößern"}},
 }
 
 // WartungSchritte sind die Schritte des Wartungslaufs (SPEC.md 18.4).

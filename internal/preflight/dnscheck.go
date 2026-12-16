@@ -144,7 +144,7 @@ func (r *Resolver) lookup(ctx context.Context, name string, qtype uint16) (addrs
 
 // Hostnames liefert die zu prüfenden Namen; lernen. nur bei der
 // Erstinstallation mit Lernspielen (SPEC.md 10.5).
-func Hostnames(domain string, etherpad, lernen bool) []string {
+func Hostnames(domain string, etherpad, lernen bool, weitere ...string) []string {
 	names := []string{domain, "www." + domain, "cloud." + domain, "mail." + domain, "vpn." + domain, "admin." + domain}
 	if etherpad {
 		names = append(names, "pad."+domain)
@@ -152,7 +152,7 @@ func Hostnames(domain string, etherpad, lernen bool) []string {
 	if lernen {
 		names = append(names, "lernen."+domain)
 	}
-	return names
+	return append(names, weitere...)
 }
 
 // ValidDomain prüft die Hauptdomain syntaktisch (LDH, mindestens zwei Labels).
@@ -230,7 +230,7 @@ func math_abs(f float64) float64 {
 func (p *runner) checkDomain(ctx context.Context) bool {
 	d := p.in.Domain
 	ok := true
-	names := Hostnames(d, p.in.Etherpad, p.in.Lernen)
+	names := Hostnames(d, p.in.Etherpad, p.in.Lernen, p.in.zusatz()...)
 	v4 := p.facts.IPv4
 	for _, n := range names {
 		p.activity("DNS prüfen: " + n)

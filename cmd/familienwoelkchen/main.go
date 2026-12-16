@@ -103,7 +103,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	case "torablage":
 		return torablageCmd(stderr)
 	case "toronion-abgleich":
-		return toronionAbgleichCmd(stderr)
+		return toronionAbgleichCmd(args[1:], stderr)
 	case "mail-zertifikat":
 		return mailZertifikatCmd(stdout, stderr)
 	case "mail-postfach":

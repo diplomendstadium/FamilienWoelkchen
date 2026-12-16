@@ -39,6 +39,8 @@ var Komponenten = []Komponente{
 		RAMKlein: 200, RAMStandard: 200, Platz: "etwa 100 MB für die Listen"},
 	{ID: "tor", Name: "Tor-Modus", Zweck: "einzelne VPN-Geräte über das Tor-Netz",
 		RAMKlein: 64, RAMStandard: 64, Platz: "etwa 50 MB"},
+	{ID: "torfreigaben", Name: "Tor-Freigaben", Zweck: "einzelne Dateien verschlüsselt über eine eigene Onion-Adresse weitergeben", Host: "tor",
+		RAMKlein: 160, RAMStandard: 160, Platz: "1 GB eigener Speicherbereich (später vergrößerbar)"},
 }
 
 // Grundbedarf der Pflichtbestandteile (System, Nextcloud mit Datenbank, Mail,
@@ -144,11 +146,12 @@ func (o *Options) setzeWahl(wahl map[string]bool) {
 	o.NoLernspiele = !wahl["lernspiele"]
 	o.NoDNSFilter = !wahl["dnsfilter"]
 	o.NoTor = !wahl["tor"]
+	o.NoTorFreigaben = !wahl["torfreigaben"]
 }
 
 // wahlAusOptionen ist die Wahl der Optionen.
 func (o *Options) wahlAusOptionen() map[string]bool {
-	return map[string]bool{"etherpad": !o.NoEtherpad, "lernspiele": !o.NoLernspiele, "dnsfilter": !o.NoDNSFilter, "tor": !o.NoTor}
+	return map[string]bool{"etherpad": !o.NoEtherpad, "lernspiele": !o.NoLernspiele, "dnsfilter": !o.NoDNSFilter, "tor": !o.NoTor, "torfreigaben": !o.NoTorFreigaben}
 }
 
 // waehleKomponenten legt bei der Erstinstallation die Komponenten fest:

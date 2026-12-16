@@ -42,10 +42,22 @@ var goKomponenten = map[string]string{
 	"github.com/mattn/go-isatty":     "Datenbanken der eigenen Dienste (SQLite)",
 }
 
+// TypagePakete sind die npm-Pakete (Name@Version) im Browserbündel der
+// Tor-Freigaben (SPEC.md 10.6), wie in tools/typage/package-lock.json (ein
+// Test hält beides gleich). Etherpad bringt teils dieselben Pakete mit; bei
+// gleicher Version nennt die Zuordnung deshalb beide Teile.
+var TypagePakete = map[string]bool{
+	"age-encryption@0.3.1": true, "@noble/ciphers@2.5.0": true, "@noble/curves@2.5.0": true, "@noble/curves@2.0.1": true,
+	"@noble/hashes@2.5.0": true, "@noble/hashes@2.0.1": true, "@noble/post-quantum@0.5.4": true, "@scure/base@2.5.1": true,
+}
+
 // Komponente nennt den Teil von FamilienWölkchen, zu dem ein Bestandteil
 // gehört (SPEC.md 18.5).
-func Komponente(oekosystem, name string) string {
+func Komponente(oekosystem, name, version string) string {
 	if oekosystem == "npm" {
+		if TypagePakete[name+"@"+version] {
+			return "Tor-Freigaben (Verschlüsselung im Browser), gegebenenfalls auch Etherpad (Pads)"
+		}
 		return "Etherpad (Pads)"
 	}
 	best, text := -1, "Programm FamilienWölkchen (eigene Dienste)"
@@ -216,7 +228,7 @@ func LesenMit(ctx context.Context, db *sql.DB) ([]Ergebnis, time.Time, Pruefstan
 	}
 	for i := range es {
 		e := &es[i]
-		e.Komponente = Komponente(e.Oekosystem, e.Name)
+		e.Komponente = Komponente(e.Oekosystem, e.Name, e.Version)
 		for _, x := range d.E {
 			if x.O == e.Oekosystem && x.N == e.Name && x.V == e.Version {
 				for _, id := range x.U {

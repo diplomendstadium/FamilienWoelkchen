@@ -1,0 +1,60 @@
+{{define "inhalt"}}<h1>Tor-Freigaben</h1>
+{{with .Daten}}{{if .BrokerFehler}}<p class="meldung fehler" role="alert">Der Systembroker ist nicht erreichbar; der Zustand der Tor-Freigaben ist gerade nicht abrufbar.</p>
+{{else}}
+{{with .Auftrag}}{{if .Text}}<p><span class="zustand {{.Klasse}}">{{.Text}}</span></p>{{end}}{{end}}
+<p>Mit den Tor-Freigaben gibst du einzelne Dateien bis {{.MaxDatei}} weiter: Der Browser verschlüsselt die Datei mit einem Passwort, bevor sie den Rechner verlässt, und jede Freigabe bekommt eine eigene Onion-Adresse, erreichbar nur über den Tor Browser. Verwaltet werden die Freigaben mit einem eigenen Zugang unter <a href="{{.Adresse}}">{{.Adresse}}</a>; der Adminbereich sieht sie nicht.</p>
+<p>Grenzen: höchstens {{.MaxAktiv}} Freigaben gleichzeitig, Laufzeit höchstens {{.MaxTage}} Tage. Freigaben sind weder in Sicherungen noch in Wartungscheckpoints enthalten.</p>
+{{if not .Frisch}}<p class="meldung hinweis">Abwahl und Vergrößern verlangen eine frische Bestätigung. <a class="knopf zweit" href="/bestaetigen">Mit Passwort und Code bestätigen</a></p>{{end}}
+
+{{if not .Gewaehlt}}<div class="karte">
+<h2>Tor-Freigaben wählen</h2>
+{{if .Grund}}<p class="meldung hinweis">Das Update hat die Tor-Freigaben nicht eingeschaltet: {{.Grund}}</p>{{end}}
+<p>Die Tor-Freigaben sind auf diesem Server nicht gewählt. Gewählt brauchen sie etwa 160 MiB Arbeitsspeicher und einen eigenen Speicherbereich von 1 GB (später vergrößerbar).</p>
+<p>Vorher beim Domainanbieter den DNS-Eintrag für <code>{{.Host}}</code> setzen (siehe unten). Nach der Wahl setzt <code>sudo familienwoelkchen account-reset tor</code> im Terminal das erste Passwort des Zugangs.</p>
+<form method="post" action="/torfreigaben"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="waehlen">
+<button type="submit">Tor-Freigaben wählen</button>
+</form>
+</div>{{end}}
+
+<div class="karte">
+<h2>Erreichbarkeit</h2>
+{{if .Gewaehlt}}<p>{{if .DienstText}}<span class="zustand {{.DienstKlasse}}">{{.DienstText}}</span> {{end}}
+{{if .Aktiv}}<span class="zustand gut">{{.Host}} ist eingerichtet</span>{{if .Zertifikat}} <span class="zustand gut">Zertifikat gültig</span>{{else}} <span class="zustand warn">Zertifikat noch nicht bestätigt</span>{{end}}
+{{else}}<span class="zustand warn">wartet auf den DNS-Eintrag</span>{{end}}</p>
+{{if .OnionText}}<p class="leise">{{.OnionText}}.</p>{{end}}
+<p>Erstes Passwort oder Zugang verloren: im Terminal <code>sudo familienwoelkchen account-reset tor</code>.</p>{{end}}
+<p>Für <code>{{.Host}}</code> braucht es beim Domainanbieter diese Einträge (wie für <code>cloud.{{.Domain}}</code>):</p>
+<table>
+<thead><tr><th scope="col">Name</th><th scope="col">Typ</th><th scope="col">Wert</th></tr></thead>
+<tbody>
+<tr><td><code>tor</code></td><td>A</td><td><code>{{if .IPv4}}{{.IPv4}}{{else}}IPv4-Adresse dieses Servers{{end}}</code></td></tr>
+{{if .IPv6}}<tr><td><code>tor</code></td><td>AAAA</td><td><code>{{.IPv6}}</code></td></tr>{{else}}<tr><td><code>tor</code></td><td>AAAA</td><td>keiner (dieser Server nutzt kein IPv6)</td></tr>{{end}}
+</tbody></table>
+{{if .Geprueft}}<p class="leise">Zuletzt geprüft: {{.Geprueft}}.</p>{{end}}
+{{if .Befund}}<ul>{{range .Befund}}<li>{{.}}</li>{{end}}</ul>{{end}}
+{{if and .Gewaehlt (not .Auftrag.Laeuft)}}<form method="post" action="/torfreigaben"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="pruefen">
+<button class="zweit" type="submit">Jetzt prüfen</button>
+</form>
+<p class="leise">Solange der Eintrag fehlt, prüft der Server einmal täglich selbst. Die Onion-Adressen der Freigaben hängen nicht an diesem Eintrag.</p>{{end}}
+</div>
+
+{{if .Gewaehlt}}{{if .Groesse}}<div class="karte" id="speicher">
+<h2>Speicher</h2>
+<p>Der Speicherbereich der Tor-Freigaben ist {{.Groesse}} groß. Er ist vorab belegt; andere Dienste können ihn nicht füllen.</p>
+{{if ge .VMaxGB 1}}<form method="post" action="/torfreigaben/vergroessern"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+<label>Vergrößern um (GB) <input type="number" name="gb" min="1" max="{{.VMaxGB}}" value="1" required></label>
+<label><input type="checkbox" name="verstanden" value="ja" required> Ich habe verstanden, dass sich der Speicher später nicht verkleinern lässt.</label>
+<button class="zweit" type="submit">Speicher vergrößern</button>
+</form>{{else}}<p class="leise">Für eine Vergrößerung fehlt freier Platz auf dem Server.</p>{{end}}
+</div>{{end}}
+
+<div class="karte">
+<h2>Tor-Freigaben abwählen</h2>
+<p>Abwählen schaltet die Tor-Freigaben ab. Dabei werden <strong>alle Freigaben, verschlüsselten Dateien, Onion-Adressen und der Zugang unter tor.</strong> sofort und endgültig gelöscht, und der Speicherbereich wird freigegeben. Wieder wählen geht später hier; es beginnt leer.</p>
+<form method="post" action="/torfreigaben"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="abwaehlen">
+<label><input type="checkbox" name="verstanden" value="ja" required> Ich habe verstanden, dass alle Freigaben und der Zugang gelöscht werden.</label>
+<button class="gefahr" type="submit">Tor-Freigaben abwählen</button>
+</form>
+</div>{{end}}
+{{end}}{{end}}
+{{end}}

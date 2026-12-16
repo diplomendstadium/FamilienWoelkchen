@@ -17,6 +17,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/ereignis"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/konto"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/tordateien"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/verwaltung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/zugang"
 )
@@ -105,12 +106,17 @@ func verwaltungKontoCmd(args []string, stdout io.Writer) int {
 // (SPEC.md 7.3): nur Root, nur interaktiv, mit Bestätigung durch Eingabe des
 // Zugangsnamens. Es gibt keinen Web-, API- oder Brokerweg.
 func accountReset(args []string, stdout, stderr io.Writer) int {
-	zugaenge := []string{"admin", "mail", "vpn", "nextcloud-hausmeister"}
+	zugaenge := []string{"admin", "mail", "vpn", "tor", "nextcloud-hausmeister"}
 	if len(args) != 1 || !contains(zugaenge, args[0]) {
-		fmt.Fprintln(stderr, "Aufruf: sudo familienwoelkchen account-reset admin|mail|vpn|nextcloud-hausmeister")
+		fmt.Fprintln(stderr, "Aufruf: sudo familienwoelkchen account-reset admin|mail|vpn|tor|nextcloud-hausmeister")
 		return 2
 	}
+	// „tor“ ist der Zugang der Tor-Freigaben unter tor.HAUPTDOMAIN.
 	z := args[0]
+	name := z
+	if z == "tor" {
+		z = verwaltung.DienstTorDateien
+	}
 	if os.Geteuid() != 0 {
 		fmt.Fprintln(stderr, "Der Notfallbefehl läuft nur als root (sudo).")
 		return 2
@@ -127,6 +133,10 @@ func accountReset(args []string, stdout, stderr io.Writer) int {
 	if z == "nextcloud-hausmeister" {
 		return accountResetNextcloud(st, stdout, stderr)
 	}
+	if z == verwaltung.DienstTorDateien && !tordateien.Gewaehlt() {
+		fmt.Fprintln(stderr, "Die Tor-Freigaben sind auf diesem Server nicht gewählt (Adminbereich, „Tor-Freigaben“).")
+		return 1
+	}
 	fmt.Fprintf(stdout, `Notfallzurücksetzung des Zugangs „%s“ (%s).
 
 Danach gilt:
@@ -136,9 +146,9 @@ Danach gilt:
   - bei der nächsten Anmeldung sind Passwortwechsel und TOTP-Einrichtung Pflicht;
   - die Zurücksetzung erscheint als Ereignis im Adminbereich.
 
-Zur Bestätigung den Namen des Zugangs eintippen (%s): `, z, verwaltung.DienstTitel[z], z)
+Zur Bestätigung den Namen des Zugangs eintippen (%s): `, name, verwaltung.DienstTitel[z], name)
 	line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
-	if strings.TrimSpace(line) != z {
+	if strings.TrimSpace(line) != name {
 		fmt.Fprintln(stdout, "Abgebrochen. Es wurde nichts verändert.")
 		return 1
 	}
@@ -158,11 +168,11 @@ Zur Bestätigung den Namen des Zugangs eintippen (%s): `, z, verwaltung.DienstTi
 	}
 	evErr := recordRootEvent(ctx, "ACCOUNT_EMERGENCY_RESET", z)
 	zugang.Kasten(stdout, "Neues Initialpasswort – nur jetzt sichtbar", []zugang.Eintrag{{
-		Zugang: verwaltung.DienstTitel[z], Adresse: "https://" + z + "." + st.Inputs.Domain + "/", Benutzer: verwaltung.Benutzer, Passwort: pw}})
+		Zugang: verwaltung.DienstTitel[z], Adresse: "https://" + verwaltung.Unterdomain(z) + "." + st.Inputs.Domain + "/", Benutzer: verwaltung.Benutzer, Passwort: pw}})
 	fmt.Fprintln(stdout, "Bitte jetzt sicher notieren, etwa im Passwortmanager. Danach Enter drücken; der Bildschirm wird geleert.")
 	bufio.NewReader(os.Stdin).ReadString('\n')
 	zugang.LeereBildschirm(stdout)
-	fmt.Fprintf(stdout, "Zugang „%s“ zurückgesetzt. Bei der nächsten Anmeldung folgen Passwortwechsel und TOTP-Einrichtung.\n", z)
+	fmt.Fprintf(stdout, "Zugang „%s“ zurückgesetzt. Bei der nächsten Anmeldung folgen Passwortwechsel und TOTP-Einrichtung.\n", name)
 	if evErr != nil {
 		fmt.Fprintln(stdout, "Hinweis: Das Ereignis konnte nicht gespeichert werden:", evErr)
 	}

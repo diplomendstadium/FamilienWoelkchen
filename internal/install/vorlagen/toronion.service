@@ -1,0 +1,59 @@
+# FamilienWölkchen – Tor-Freigaben: Tor-Instanz nur für Onion-Dienste
+# (SPEC.md 10.6). Eigenes Konto fw-toronion ohne Capabilities; kein SOCKS- und
+# kein Steuerport. Die torrc und die Seeds der Dienste schreibt der Broker;
+# der Abgleich davor macht daraus die Schlüsselverzeichnisse von Tor und
+# löscht verwaiste. Läuft nur, solange es aktive Freigaben gibt (der Broker
+# startet und stoppt die Unit).
+[Unit]
+Description=FamilienWölkchen Tor-Freigaben (Tor-Instanz der Onion-Dienste)
+After=network-online.target nftables.service familienwoelkchen-torablage.socket
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStartPre=/usr/local/sbin/familienwoelkchen toronion-abgleich
+ExecStart=/usr/bin/tor -f /etc/familienwoelkchen/toronion/torrc --defaults-torrc /dev/null
+ExecReload=/usr/local/sbin/familienwoelkchen toronion-abgleich $MAINPID
+ExecStopPost=/usr/local/sbin/familienwoelkchen toronion-abgleich
+User=fw-toronion
+Group=fw-toronion
+SyslogIdentifier=toronion
+UMask=0077
+StateDirectory=familienwoelkchen-toronion
+StateDirectoryMode=0700
+Restart=always
+RestartSec=5
+LimitNOFILE=8192
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+AppArmorProfile=familienwoelkchen-toronion
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+DevicePolicy=closed
+MemoryHigh=96M
+MemoryMax=128M
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

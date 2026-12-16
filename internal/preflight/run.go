@@ -30,9 +30,12 @@ type Inputs struct {
 	IPv6     string // "ja", "nein" oder "" (nur ohne öffentliche IPv6 zulässig)
 	Etherpad bool
 	// Lernen: Erstinstallation mit Lernspielen (lernen.DOMAIN wird geprüft).
-	Lernen     bool
-	SSHPort    int
-	ReleaseDir string // geprüfte Freigabe (Startskript) oder installierte Freigabe
+	Lernen bool
+	// TorFreigaben: Erstinstallation mit Tor-Freigaben (tor.DOMAIN wird
+	// geprüft).
+	TorFreigaben bool
+	SSHPort      int
+	ReleaseDir   string // geprüfte Freigabe (Startskript) oder installierte Freigabe
 	// Installed: Prüfung einer bestehenden Installation (familienwoelkchen
 	// install --check nach der Installation).
 	Installed bool
@@ -308,7 +311,7 @@ func (p *runner) checkTrust(ctx context.Context) {
 // checkInstalledCerts prüft bei einer bestehenden Installation, dass jeder
 // Name ein gültiges Zertifikat ausliefert (Nachweis über die Ausstellung).
 func (p *runner) checkInstalledCerts(ctx context.Context) {
-	names := Hostnames(p.in.Domain, p.in.Etherpad, p.in.Lernen)
+	names := Hostnames(p.in.Domain, p.in.Etherpad, p.in.Lernen, p.in.zusatz()...)
 	var bad []string
 	for _, n := range names {
 		if slices.Contains(p.in.NeueNamen, n) {
@@ -374,4 +377,13 @@ func readLimited(p string, max int) ([]byte, error) {
 		return nil, errors.New("zu groß")
 	}
 	return b, nil
+}
+
+// zusatz sind die DNS-Namen gewählter Komponenten über Etherpad und
+// Lernspiele hinaus.
+func (in Inputs) zusatz() []string {
+	if in.TorFreigaben {
+		return []string{"tor." + in.Domain}
+	}
+	return nil
 }

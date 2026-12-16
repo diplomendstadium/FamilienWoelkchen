@@ -125,5 +125,10 @@ func makeNotices(srcDir, bin string, licenses map[string]string) ([]byte, error)
 		[]string{"LAMEJS-HINWEIS.txt", "LGPL-3.0.txt"}); err != nil {
 		return nil, fmt.Errorf("Lizenztext von lamejs: %w", err)
 	}
+	// Tor-Freigaben (SPEC.md 10.6): Verschlüsselung im Browser mit typage.
+	if err := section("Eingebettet in die Tor-Freigaben: typage mit @noble und @scure (BSD-3-Clause, MIT)", filepath.Join(srcDir, "internal", "tordateien", "web"),
+		[]string{"age-lizenzen.txt"}); err != nil {
+		return nil, fmt.Errorf("Lizenztexte von typage: %w", err)
+	}
 	return b.Bytes(), nil
 }
