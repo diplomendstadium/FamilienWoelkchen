@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -235,7 +236,7 @@ func (d *Dienst) Neuaufbau(ctx context.Context) error {
 	// Listen einzeln lesen und kompakt sammeln (B-S9-7); das gültige
 	// Filterset bleibt bis zur Umschaltung aktiv.
 	var a aufbau
-	var fehler []string
+	var fehler, ids []string
 	for _, q := range qs {
 		if !q.Aktiv {
 			continue
@@ -244,6 +245,10 @@ func (d *Dienst) Neuaufbau(ctx context.Context) error {
 		if errors.Is(err, os.ErrNotExist) {
 			continue
 		}
+		// Bit der Listenmaske (SPEC.md 13.3); eine beschädigte Liste trägt
+		// nichts bei und behält ihr Bit, damit die Zuordnung stimmt.
+		a.liste(len(ids))
+		ids = append(ids, q.ID)
 		if err != nil || a.text(b) != nil {
 			fehler = append(fehler, q.ID)
 		}
@@ -252,6 +257,7 @@ func (d *Dienst) Neuaufbau(ctx context.Context) error {
 		a.aus.addString(n)
 	}
 	t := a.tabelle()
+	t.Listen = ids
 	d.tab.Store(t)
 	d.tabZeit.Store(d.Now().Unix())
 	d.speicherFreigeben()
@@ -330,11 +336,14 @@ func (d *Dienst) Handler(ctx context.Context, p *proxy.Proxy, dctx *proxy.DNSCon
 		return nil
 	}
 	// Die Sperrentscheidung fällt vor jeder Cacheantwort.
-	if d.tab.Load().Gesperrt(dctx.Req.Question[0].Name) {
-		d.z.Zaehle(src, Gesperrt)
-		dctx.Res = new(dns.Msg).SetRcode(dctx.Req, dns.RcodeNameError)
-		dctx.Res.RecursionAvailable = true
-		return nil
+	if tab := d.tab.Load(); tab != nil {
+		if g, m := tab.Treffer(dctx.Req.Question[0].Name); g {
+			d.z.Zaehle(src, Gesperrt)
+			d.z.Listen(tab.Listen, m)
+			dctx.Res = new(dns.Msg).SetRcode(dctx.Req, dns.RcodeNameError)
+			dctx.Res.RecursionAvailable = true
+			return nil
+		}
 	}
 	if weg, ok := anb.quellen[src]; ok {
 		// Anbieter-Gerät: nur der DNS-Server seiner Verbindung durch deren
@@ -765,6 +774,9 @@ func (d *Dienst) aktualisiereListe(ctx context.Context, q Quelle, gesamt *atomic
 type ListeAnsicht struct {
 	Quelle
 	Stand
+	// Eindeutig sind die Einträge, die nur diese Liste sperrt (-1: nicht im
+	// aktiven Filterset).
+	Eindeutig int `json:"eindeutig"`
 }
 
 // Status ist der Zustand des Filters.
@@ -814,9 +826,16 @@ func (d *Dienst) StatusLesen(ctx context.Context) (Status, error) {
 	if err != nil {
 		return st, err
 	}
+	tab := d.tab.Load()
 	for _, q := range qs {
 		s, _ := d.Sp.Stand(ctx, q.ID)
-		st.Listen = append(st.Listen, ListeAnsicht{Quelle: q, Stand: s})
+		la := ListeAnsicht{Quelle: q, Stand: s, Eindeutig: -1}
+		if tab != nil {
+			if i := slices.Index(tab.Listen, q.ID); i >= 0 && i < len(tab.Eindeutig) {
+				la.Eindeutig = tab.Eindeutig[i]
+			}
+		}
+		st.Listen = append(st.Listen, la)
 	}
 	st.Freigaben = d.Freigaben(ctx)
 	st.Resolver = d.kette.Load().Zustand()
@@ -936,6 +955,10 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 				return nil, eingabe("Diese Liste gibt es nicht.")
 			}
 			os.Remove(d.listenDatei(a.ID))
+			// Die Zähler der Liste gehen mit ihr (SPEC.md 13.3).
+			if err := d.Sp.ListenZaehlerEntfernen(ctx, a.ID); err != nil {
+				d.Logf("Zähler der Liste %s nicht entfernt: %v", a.ID, err)
+			}
 			d.neuerAufbauSpaeter()
 			return nil, nil
 		}},

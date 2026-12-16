@@ -252,7 +252,8 @@ func TestVPNDNSSeite(t *testing.T) {
 	c := u.client()
 	c.einrichten(neuPW)
 	b := c.do("GET", "/dns", nil).Body.String()
-	for _, want := range []string{"noch keine Daten", "dns.adguard-dns.com", "Block List Project: Torrent", "Freigaben", "Erwachseneninhalte"} {
+	for _, want := range []string{"noch keine Daten", "dns.adguard-dns.com", "Block List Project: Torrent", "Freigaben", "Erwachseneninhalte",
+		"Wirkung der Listen", "Einträge nur in dieser Liste", "davon allein"} {
 		if !strings.Contains(b, want) {
 			t.Errorf("DNS-Seite ohne %q", want)
 		}

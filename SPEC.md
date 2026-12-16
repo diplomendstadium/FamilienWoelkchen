@@ -470,6 +470,7 @@ Server ohne IPv6 läuft.
 | A59 | Datenmenge aller Geräte der letzten 28 Tage je Tag mit Summen in GB, ohne servereigenen Verkehr | v1.10, T65 |
 | A60 | Lückenabgleich nennt je Fund den betroffenen Teil und ob ein Update auf dem Server genügt oder eine neue Version nötig ist (Adminpanel und Warnmail); Go-Funde in nicht einkompilierten Paketen ohne Handlungsbedarf | v1.10, T66 |
 | A61 | Geräteliste nach letzter Verbindung mit durchschnittlicher Verbindungszeit je Tag der letzten 14 Tage; ausgehender Verkehr des Servers je Monat mit Hochrechnung und abschaltbarer Warnmail bei einstellbarer Schwelle | v2.0, T67 |
+| A62 | Wirkung jeder DNS-Sperrliste: Einträge nur in dieser Liste, gesperrte Anfragen mit Beteiligung und allein verantwortet für 24 Stunden und 14 Tage | v2.0, T68 |
 
 ## 5. Architektur und Komponentenwahl
 
@@ -1221,7 +1222,7 @@ Clients. Das Profil enthält deshalb keine.
 | VPN-Anbieter-Verbindung | Optionaler Name, privater Schlüssel, Tunneladressen, DNS-Server, Endpunkt, öffentlicher und gegebenenfalls gemeinsamer Schlüssel der WireGuard-Verbindung zum Anbieter; letzter Handshake | Bis der Betreiber sie entfernt oder ersetzt; Handshake nur aktuell |
 | Anbieter-Geschwindigkeit | Je Messung Zeitpunkt, Nummer der Verbindung, Datenrate und Erfolg; keine Geräte- oder Zieldaten | 7 Tage; beim Ersetzen oder Entfernen der Verbindung sofort |
 | Impressumtext | Vom Betreiber eingegebener Text der Seite `/impressum/` | Solange gesetzt |
-| DNS-Statistik | Summen pro Peer/Resolver/Zeitfenster, Cache-/Sperr-/Fehlerzähler; keine Domainnamen | Standard 14 Tage, Resolveranzeige letzte 24 Stunden |
+| DNS-Statistik | Summen pro Peer/Resolver/Zeitfenster, Cache-/Sperr-/Fehlerzähler, Sperren je Liste und Stunde (beteiligt, allein) über alle Geräte; keine Domainnamen | Standard 14 Tage, Resolveranzeige letzte 24 Stunden; Summen einer Liste gehen mit ihr |
 | DNS-Cache | DNS-Antworten ausschließlich für Funktionscache, ohne Queryhistorie | RAM, begrenzte Größe und gültige TTL |
 | Servermetriken | Minutenaggregate für CPU und RAM, keine Nutzerkennungen | Sieben Tage; aktuelle Platte zusätzlich live |
 | Fehlerereignisse | Kontrollierter Ereigniscode, Komponente, Zeit, Schwere, sichere Zahlen, Wiederholungszahl | Letzte 90 Tage, begrenzter Speicher |
@@ -2676,7 +2677,9 @@ zwei parallele Downloads. Zum Ausgangspunkt 64 MiB je Quelldownload und 256 MiB
 gesamt entpackte Quellen. Die Standardlisten passen (Messung S0 mit L1 bis L6: zusammen 46,6 MB,
 größte Liste 26,1 MB). Im RAM hält der Filter die normalisierten und deduplizierten
 Regeln (S0: 1,38 Mio.) als kompakte unveränderliche Tabelle; gemessen 46–88 MiB,
-Spitze beim Aufbau etwa 110 MiB. Normalisierung verwirft Einträge für lokale Namen
+Spitze beim Aufbau etwa 110 MiB. Seit v2.0 mit Listenmasken (Abschnitt 13.3), mit allen
+acht Standardlisten gemessen: 1,73 Mio. Einträge, Tabelle 41 MiB, Spitze des
+Neuaufbaus im Prüfprogramm etwa 155 MiB wie zuvor. Normalisierung verwirft Einträge für lokale Namen
 wie `localhost`. Wächst der Bedarf über das Budget, Grenze mit Messung anpassen oder
 Unterstützungsproblem offen ausweisen, nicht Daten abschneiden.
 
@@ -2767,6 +2770,23 @@ und Inline-Stile): Anfragen, gesperrte und aus dem Zwischenspeicher beantwortete
 Anfragen je Stunde der letzten 48 Stunden und je Kalendertag (Europe/Berlin) der
 letzten 14 Tage sowie Sperr- und Cachequote je Tag; Tage mit Nenner null bleiben
 leer. Grundlage sind ausschließlich die gespeicherten Stundensummen.
+
+**Wirkung der Listen.** Jeder Sperreintrag der Tabelle trägt eine 16-Bit-Maske der
+aktiven Listen, die ihn enthalten (höchstens 16 Listen). Ein Eintrag unter einer
+schon gesperrten Elterndomain entfällt nur, wenn deren Listen alle seine Listen
+abdecken; so liefert jede gesperrte Anfrage die Menge der Listen, die sie gesperrt
+hätten (Eintrag selbst oder eine Elterndomain), ohne Namen zu speichern. Die Tabelle
+wächst dadurch mit den Standardlisten von etwa 30 auf 41 MiB; die Spitze beim
+Neuaufbau blieb in der Messung unverändert. Je Liste zeigt die DNS-Seite in einer
+Tabelle „Wirkung der Listen“: die Einträge nur in dieser Liste (Sperren, die keine
+andere aktive Liste mit demselben Namen oder über eine Elterndomain abdeckt und keine
+Ausnahme aufhebt; bei jedem Neuaufbau berechnet, nur im RAM), dazu für 24 Stunden
+und 14 Tage die gesperrten Anfragen aller Geräte, an denen die Liste beteiligt war,
+und davon die, die sie allein verantwortet. Ausnahmen der Listen und Freigaben des
+Betreibers heben die Sperre auf und zählen für keine Liste. Gespeichert werden nur
+Stundensummen je Liste (beteiligt, allein) über alle Geräte, ohne Schemawechsel in
+der Einstellungstabelle des Filters, 14 Tage lang; Entfernen einer Liste löscht ihre
+Summen.
 
 DNS-Caches sind ausschließlich im RAM begrenzt; Ausgangswert 16 MiB pro
 Ausgangskontext. Keine Persistenz von Domain-Ranglisten, Antworttexten, Query-
@@ -4476,6 +4496,7 @@ beauftragt:
 | T65 | Datenmenge aller Geräte: 28 Kalendertage über den Wechsel der Sommerzeit, heutiger Tag bis jetzt, Tage ohne Messung leer, Beginn der Erfassung nach dem Update; anonyme Stundensummen 720 Stunden; Verkehr eines Geräts zählt in beide Richtungen, Speedtests des Servers nicht; Summen bleiben über Update und Wiederherstellung |
 | T66 | Lückenabgleich: betroffener Teil für jedes Modul aus `go.mod`; Kennungen nur für nicht einkompilierte Go-Pakete als ungenutzt ohne Mail; bereitliegende Freigabe gegen den Release-Schlüssel geprüft und abgeglichen, „per Update auf dem Server“ nur, wenn sie den Fund behebt; Warnmail mit Teil, Kennungen und Abhilfe; Etherpad-Bündel ohne entfernte Pakete, Lockfile ohne verschobene Versionen |
 | T67 | Geräteliste nach letzter Verbindung (nie verbundene am Ende, Gleichstand nach Name); Verbindungszeit je Tag aus Minuten mit Handshake ≤ 180 s, Grenze 180/181 s, Tage nach 15 Tagen gelöscht, Durchschnitt über 14 Tage, „gemessen seit“, Entfernen mit dem Gerät; ausgehender Verkehr aus den Ethernet-Schnittstellen über Monatswechsel, Neustart (Boot-ID) und unplausible Sprünge, Hochrechnung erst ab dem 5., je Warnstufe eine Meldung im Monat, Schwelle 0,1 bis 1.000 TB mit einer Nachkommastelle, Behebung beim Monatswechsel; Zählerstand nicht in Sicherungen; Rückrollen auf v1.10 liest die Datenbank weiter (Unit-Tests mit eingestellter Uhr) |
+| T68 | Listenmasken: Tabelle und Masken wie die einfache Mengenfassung, Anfrage liefert genau die Listen, die sie sperren würden (Zufallsvergleich); eindeutige Einträge mit Elterndomain anderer Listen, Ausnahmen und Freigaben; Zählung beteiligt/allein über den Handler, Ausnahmen und Freigaben für keine Liste, Stunden nach 14 Tagen gelöscht, Entfernen mit der Liste; Speicher des Neuaufbaus mit den echten Standardlisten gemessen |
 
 Datenschutztests können nur die untersuchten Pfade und Versionen nachweisen;
 zusätzlich sind Konfiguration und Datenmodell zu prüfen. Ein einfaches Suchen nach

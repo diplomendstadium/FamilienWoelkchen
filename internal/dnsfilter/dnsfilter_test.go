@@ -81,9 +81,18 @@ func TestTabelle(t *testing.T) {
 	a, _ := Normalisieren([]byte("||werbung.example^\n|genau.example.org^\n@@||frei.werbung.example^\n||tief.werbung.example^\n"))
 	b, _ := Normalisieren([]byte("0.0.0.0 x.werbung.example\n0.0.0.0 andere.example.net\n"))
 	tab := Kombinieren([]*Regelsatz{a, b})
-	// tief.werbung.example und x.werbung.example sind durch die Elternsperre abgedeckt.
-	if tab.Anzahl() != 4 {
-		t.Errorf("Anzahl = %d, erwartet 4", tab.Anzahl())
+	// tief.werbung.example deckt die Elternsperre derselben Liste ab;
+	// x.werbung.example bleibt als Eintrag der zweiten Liste.
+	if tab.Anzahl() != 5 {
+		t.Errorf("Anzahl = %d, erwartet 5", tab.Anzahl())
+	}
+	for name, w := range map[string]uint16{"x.werbung.example": 3, "tief.werbung.example": 1, "andere.example.net": 2, "frei.werbung.example": 0} {
+		if _, m := tab.Treffer(name); m != w {
+			t.Errorf("Treffer(%q) = %b, erwartet %b", name, m, w)
+		}
+	}
+	if !slices.Equal(tab.ListenVon(3), nil) {
+		t.Error("ListenVon ohne IDs")
 	}
 	for name, gesperrt := range map[string]bool{
 		"werbung.example.":           true,

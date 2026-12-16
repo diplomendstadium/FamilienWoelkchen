@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -36,11 +37,38 @@ type Zaehler struct {
 	mu       sync.Mutex
 	adresse  map[netip.Addr]*[anzahl]int64
 	versuche map[int]*[2]int64
+	// listen: je Liste [beteiligt, allein verantwortlich] (SPEC.md 13.3).
+	listen map[string]*[2]int64
 }
 
 // NeuerZaehler erzeugt leere Zähler.
 func NeuerZaehler() *Zaehler {
-	return &Zaehler{adresse: map[netip.Addr]*[anzahl]int64{}, versuche: map[int]*[2]int64{}}
+	return &Zaehler{adresse: map[netip.Addr]*[anzahl]int64{}, versuche: map[int]*[2]int64{}, listen: map[string]*[2]int64{}}
+}
+
+// Listen vermerkt eine Sperre für die Listen der Maske m (Bit i = ids[i]):
+// jede ist beteiligt, eine einzelne zusätzlich allein verantwortlich.
+func (z *Zaehler) Listen(ids []string, m uint16) {
+	if m == 0 {
+		return
+	}
+	allein := m&(m-1) == 0
+	z.mu.Lock()
+	defer z.mu.Unlock()
+	for i, id := range ids {
+		if m&(1<<i) == 0 {
+			continue
+		}
+		w := z.listen[id]
+		if w == nil {
+			w = new([2]int64)
+			z.listen[id] = w
+		}
+		w[0]++
+		if allein {
+			w[1]++
+		}
+	}
 }
 
 // Zaehle vermerkt ein Ereignis für eine Tunneladresse.
@@ -70,17 +98,34 @@ func (z *Zaehler) Versuch(rang int, ok bool) {
 	}
 }
 
-func (z *Zaehler) entnehmen() (map[netip.Addr]*[anzahl]int64, map[int]*[2]int64) {
-	z.mu.Lock()
-	defer z.mu.Unlock()
-	a, v := z.adresse, z.versuche
-	z.adresse, z.versuche = map[netip.Addr]*[anzahl]int64{}, map[int]*[2]int64{}
-	return a, v
+// entnommen sind die Summen eines Speicherlaufs.
+type entnommen struct {
+	a map[netip.Addr]*[anzahl]int64
+	v map[int]*[2]int64
+	l map[string]*[2]int64
 }
 
-func (z *Zaehler) zurueck(a map[netip.Addr]*[anzahl]int64, v map[int]*[2]int64) {
+func (z *Zaehler) entnehmen() entnommen {
 	z.mu.Lock()
 	defer z.mu.Unlock()
+	e := entnommen{z.adresse, z.versuche, z.listen}
+	z.adresse, z.versuche, z.listen = map[netip.Addr]*[anzahl]int64{}, map[int]*[2]int64{}, map[string]*[2]int64{}
+	return e
+}
+
+func (z *Zaehler) zurueck(e entnommen) {
+	a, v := e.a, e.v
+	z.mu.Lock()
+	defer z.mu.Unlock()
+	for k, w := range e.l {
+		x := z.listen[k]
+		if x == nil {
+			x = new([2]int64)
+			z.listen[k] = x
+		}
+		x[0] += w[0]
+		x[1] += w[1]
+	}
 	for k, w := range a {
 		x := z.adresse[k]
 		if x == nil {
@@ -265,15 +310,24 @@ func stunde(t time.Time) int64 { return t.Unix() / 3600 }
 // Speichern schreibt die Summen seit dem letzten Aufruf transaktional; bei
 // einem Fehler bleiben sie im RAM.
 func (s *Speicher) Speichern(ctx context.Context, z *Zaehler) error {
-	a, v := z.entnehmen()
-	if err := s.speichern(ctx, a, v); err != nil {
-		z.zurueck(a, v)
+	e := z.entnehmen()
+	if err := s.speichern(ctx, e); err != nil {
+		z.zurueck(e)
 		return err
 	}
 	return nil
 }
 
-func (s *Speicher) speichern(ctx context.Context, a map[netip.Addr]*[anzahl]int64, v map[int]*[2]int64) error {
+// Stundensummen je Liste liegen ohne Schemawechsel in der Tabelle setting
+// unter „liste|ID|STUNDE“ mit dem Wert „beteiligt,allein“ (SPEC.md 13.3).
+const listePraefix = "liste|"
+
+func listeSchluessel(id string, h int64) string {
+	return listePraefix + id + "|" + strconv.FormatInt(h, 10)
+}
+
+func (s *Speicher) speichern(ctx context.Context, e entnommen) error {
+	a, v := e.a, e.v
 	now := s.Now()
 	h := stunde(now)
 	tx, err := s.DB.BeginTx(ctx, nil)
@@ -289,6 +343,24 @@ func (s *Speicher) speichern(ctx context.Context, a map[netip.Addr]*[anzahl]int6
 			addr.String(), h, w[Eingegangen], w[Gesperrt], w[AusCache], w[Weitergeleitet], w[Fehler]); err != nil {
 			return err
 		}
+	}
+	for id, w := range e.l {
+		var alt string
+		k := listeSchluessel(id, h)
+		if err := tx.QueryRowContext(ctx, `SELECT value FROM setting WHERE key = ?`, k).Scan(&alt); err != nil && err != sql.ErrNoRows {
+			return err
+		}
+		b, al := listeWert(alt)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO setting (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+			k, fmt.Sprintf("%d,%d", b+w[0], al+w[1])); err != nil {
+			return err
+		}
+	}
+	// Ältere Stunden je Liste entfallen (rtrim entfernt die Stundenzahl;
+	// IDs enden vor dem letzten „|“).
+	if _, err := tx.ExecContext(ctx, `DELETE FROM setting WHERE key >= ? AND key < ?
+		AND CAST(substr(key, length(rtrim(key, '0123456789')) + 1) AS INTEGER) <= ?`, listePraefix, "liste}", h-StatistikStunden); err != nil {
+		return err
 	}
 	for rang, w := range v {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO resolver_bucket (rang, hour_utc, versuche, erfolge) VALUES (?, ?, ?, ?)
@@ -398,13 +470,18 @@ type Statistik struct {
 	// Schaubilder der Adminseite (SPEC.md 13.3).
 	Stunden   [][3]int64 `json:"stunden"`
 	StundenAb int64      `json:"stunden_ab"`
+	// Sperren je Liste (ID) der letzten 24 Stunden und 14 Tage, über alle
+	// Geräte (SPEC.md 13.3).
+	Listen24 map[string]ListenSperren `json:"listen24"`
+	Listen14 map[string]ListenSperren `json:"listen14"`
 }
 
 // LiesStatistik liest die Summen der letzten 24 Stunden und 14 Tage.
 func (s *Speicher) LiesStatistik(ctx context.Context) (Statistik, error) {
 	h := stunde(s.Now())
 	st := Statistik{Adresse24: map[string]Summen{}, Adresse14: map[string]Summen{}, Versuche: map[int][2]int64{},
-		Stunden: make([][3]int64, StatistikStunden), StundenAb: (h - StatistikStunden + 1) * 3600}
+		Stunden: make([][3]int64, StatistikStunden), StundenAb: (h - StatistikStunden + 1) * 3600,
+		Listen24: map[string]ListenSperren{}, Listen14: map[string]ListenSperren{}}
 	rows, err := s.DB.QueryContext(ctx, `SELECT addr, hour_utc, eingang, gesperrt, cache, weitergeleitet, fehler FROM dns_bucket WHERE hour_utc > ?`, h-StatistikStunden)
 	if err != nil {
 		return st, err
@@ -459,7 +536,7 @@ func (s *Speicher) LiesStatistik(ctx context.Context) (Statistik, error) {
 	}
 	rows.Close()
 	s.DB.QueryRowContext(ctx, `SELECT CAST(value AS INTEGER) FROM setting WHERE key = 'gespeichert'`).Scan(&st.Gespeichert)
-	return st, nil
+	return st, s.listenStatistik(ctx, &st, h)
 }
 
 // Quellen liefert die konfigurierten Listen in Reihenfolge.
@@ -533,4 +610,64 @@ func (s *Speicher) Resolverliste(ctx context.Context) ([]Resolver, error) {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Rang < out[j].Rang })
 	return out, rows.Err()
+}
+
+func listeWert(v string) (beteiligt, allein int64) {
+	a, b, ok := strings.Cut(v, ",")
+	if !ok {
+		return 0, 0
+	}
+	x, e1 := strconv.ParseInt(a, 10, 64)
+	y, e2 := strconv.ParseInt(b, 10, 64)
+	if e1 != nil || e2 != nil || x < 0 || y < 0 {
+		return 0, 0
+	}
+	return x, y
+}
+
+// ListenZaehlerEntfernen löscht die Stundensummen einer entfernten Liste.
+func (s *Speicher) ListenZaehlerEntfernen(ctx context.Context, id string) error {
+	_, err := s.DB.ExecContext(ctx, `DELETE FROM setting WHERE key >= ? AND key < ?`, listePraefix+id+"|", listePraefix+id+"}")
+	return err
+}
+
+// ListenSperren sind die Sperren einer Liste: beteiligt (die Liste hätte
+// gesperrt) und allein verantwortlich (nur sie hätte gesperrt).
+type ListenSperren struct {
+	Beteiligt int64 `json:"beteiligt"`
+	Allein    int64 `json:"allein"`
+}
+
+func (s *Speicher) listenStatistik(ctx context.Context, st *Statistik, h int64) error {
+	rows, err := s.DB.QueryContext(ctx, `SELECT key, value FROM setting WHERE key >= ? AND key < ?`, listePraefix, "liste}")
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
+			return err
+		}
+		rest := strings.TrimPrefix(k, listePraefix)
+		i := strings.LastIndexByte(rest, '|')
+		if i < 0 {
+			continue
+		}
+		hh, err := strconv.ParseInt(rest[i+1:], 10, 64)
+		if err != nil || hh <= h-StatistikStunden {
+			continue
+		}
+		id := rest[:i]
+		b, a := listeWert(v)
+		x := st.Listen14[id]
+		x.Beteiligt, x.Allein = x.Beteiligt+b, x.Allein+a
+		st.Listen14[id] = x
+		if hh > h-24 {
+			y := st.Listen24[id]
+			y.Beteiligt, y.Allein = y.Beteiligt+b, y.Allein+a
+			st.Listen24[id] = y
+		}
+	}
+	return rows.Err()
 }

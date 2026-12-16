@@ -835,8 +835,9 @@ Google-Dienste (über F-Droid), WG Tunnel Desktop und NetworkManager für Linux.
 Verbindung. Die Sperrlisten des DNS-Filters wählst du im Adminbereich auf der
 Übersicht ab oder wieder an; welche Listen gelten, Ausnahmen für einzelne Adressen
 und die Statistik findest du in der VPN-Verwaltung unter „DNS-Filter“: Kennzahlen je
-Gerät (sortiert nach dem Anteil gesperrter Anfragen) und Schaubilder für alle Geräte
-über 48 Stunden und 14 Tage. Die Geräteliste auf der Startseite der VPN-Verwaltung
+Gerät (sortiert nach dem Anteil gesperrter Anfragen), Schaubilder für alle Geräte
+über 48 Stunden und 14 Tage und je Liste, wie viele Einträge nur sie enthält und an
+wie vielen Sperren sie beteiligt oder allein verantwortlich war. Die Geräteliste auf der Startseite der VPN-Verwaltung
 steht nach der letzten Verbindung geordnet, zuletzt gesehene Geräte oben, und zeigt
 je Gerät, wie viele Stunden am Tag es in den letzten 14 Tagen im Schnitt verbunden
 war (ein Gerät im Tiefschlaf ohne Datenverkehr gilt dabei als nicht verbunden).

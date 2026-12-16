@@ -757,7 +757,12 @@ func (s *Server) vpnFreigeben(w http.ResponseWriter, r *http.Request) {
 // --- DNS-Filter -------------------------------------------------------------
 
 type dnsListe struct {
-	ID, Titel, URL, Lizenz     string
+	ID, Titel, URL, Lizenz string
+	// Wirkung (SPEC.md 13.3): Einträge nur in dieser Liste, Sperren mit
+	// Beteiligung und allein verantwortet (24 Stunden, 14 Tage).
+	Eindeutig                  string
+	Beteiligt24, Allein24      string
+	Beteiligt14, Allein14      string
 	Standard, Aktiv            bool
 	Erfolg, Alter, Geaendert   string
 	Eintraege, Zeilen, Verworf string
@@ -844,7 +849,14 @@ func (s *Server) vpnDNS(w http.ResponseWriter, r *http.Request) {
 		x := dnsListe{ID: l.ID, Titel: l.Titel, URL: l.URL, Lizenz: l.Lizenz, Standard: l.Standard, Aktiv: l.Aktiv,
 			Erfolg: datum(l.LetzterErfolg), Alter: alterText(now, l.LetzterErfolg), Geaendert: datum(l.InhaltGeaendert),
 			Eintraege: zahlText(int64(l.Eintraege)), Zeilen: zahlText(int64(l.Zeilen)), Verworf: zahlText(int64(l.Verworfen)),
-			Groesse: bytesText(l.Bytes), Veraltet: l.LetzterErfolg > 0 && now.Sub(time.Unix(l.LetzterErfolg, 0)) > dnsfilter.ListeMeldenAb}
+			Groesse: bytesText(l.Bytes), Veraltet: l.LetzterErfolg > 0 && now.Sub(time.Unix(l.LetzterErfolg, 0)) > dnsfilter.ListeMeldenAb,
+			Eindeutig: "–"}
+		if l.Eindeutig >= 0 {
+			x.Eindeutig = zahlText(int64(l.Eindeutig))
+		}
+		w24, w14 := st.Statistik.Listen24[l.ID], st.Statistik.Listen14[l.ID]
+		x.Beteiligt24, x.Allein24 = zahlText(w24.Beteiligt), zahlText(w24.Allein)
+		x.Beteiligt14, x.Allein14 = zahlText(w14.Beteiligt), zahlText(w14.Allein)
 		if l.Fehler != "" {
 			x.Fehler = listenFehler[l.Fehler]
 			if x.Fehler == "" {

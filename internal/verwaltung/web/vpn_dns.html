@@ -58,6 +58,12 @@
 
 {{if .FilterAktiv}}<h2>Sperrlisten</h2>
 <p class="leise">Jede Liste wird täglich gegen 3 Uhr neu geladen. Ein leerer, kaputter oder stark geschrumpfter Download ersetzt nie die letzte gültige Fassung; Fehler und Alter stehen bei der Liste.</p>
+<h3>Wirkung der Listen</h3>
+<div class="tabelle-rollen"><table>
+<thead><tr><th scope="col">Liste</th><th scope="col">Einträge nur in dieser Liste</th><th scope="col">Sperren 24 h beteiligt</th><th scope="col">davon allein</th><th scope="col">Sperren 14 Tage beteiligt</th><th scope="col">davon allein</th></tr></thead>
+<tbody>{{range .Listen}}<tr><th scope="row">{{.Titel}}</th><td>{{.Eindeutig}}</td><td>{{.Beteiligt24}}</td><td>{{.Allein24}}</td><td>{{.Beteiligt14}}</td><td>{{.Allein14}}</td></tr>{{end}}</tbody>
+</table></div>
+<p class="leise klein">„Einträge nur in dieser Liste“ zählt die Sperren, die ohne diese Liste wegfielen: Keine andere aktive Liste enthält denselben Namen oder sperrt ihn über eine übergeordnete Domain (berechnet bei jedem Neuaufbau). „Beteiligt“ zählt gesperrte Anfragen aller Geräte, die diese Liste gesperrt hätte, „allein“ die, die nur diese Liste gesperrt hat; eine Anfrage kann mehrere Listen beteiligen. Ausnahmen in den Listen und deine Freigaben zählen für keine Liste. Gespeichert werden nur Stundensummen je Liste, 14 Tage lang, keine Namen; sie gehen mit der Liste.</p>
 {{range .Listen}}<div class="karte">
 <p><strong>{{.Titel}}</strong> {{if .Aktiv}}<span class="zustand gut">aktiv</span>{{else}}<span class="zustand warn">ausgeschaltet</span>{{end}}{{if .Fehler}} <span class="zustand schlecht">{{.Fehler}}</span>{{end}}{{if .Veraltet}} <span class="zustand warn">seit über 48 Stunden nicht aktualisiert</span>{{end}}</p>
 <p class="leise klein"><code>{{.URL}}</code><br>Lizenz laut Quelle: {{.Lizenz}}</p>
