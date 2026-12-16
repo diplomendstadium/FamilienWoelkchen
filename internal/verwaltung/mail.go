@@ -142,7 +142,8 @@ func (s *Server) mailStart(w http.ResponseWriter, r *http.Request, ss *Sitzung) 
 }
 
 // mailVerlauf zeichnet die Schaubilder „angenommen“ und „versendet“ der
-// letzten 21 Monate: der ganze Server und je bestehende Domain eine Linie.
+// letzten 12 Monate: der ganze Server und je bestehende Domain eine Linie;
+// jeder Monat ist an der Achse beschriftet.
 func mailVerlauf(u mail.Uebersicht) (ein, aus template.HTML) {
 	v := u.Verlauf
 	if len(v.Monate) == 0 {
@@ -157,10 +158,8 @@ func mailVerlauf(u mail.Uebersicht) (ein, aus template.HTML) {
 	achse := make([]string, len(v.Monate))
 	for i, m := range v.Monate {
 		x[i] = monatText(m)
-		if (len(v.Monate)-1-i)%4 == 0 {
-			if t, err := time.Parse("2006-01", m); err == nil {
-				achse[i] = fmt.Sprintf("%s %02d", kurz[t.Month()-1], t.Year()%100)
-			}
+		if t, err := time.Parse("2006-01", m); err == nil {
+			achse[i] = fmt.Sprintf("%s %02d", kurz[t.Month()-1], t.Year()%100)
 		}
 	}
 	x[len(x)-1] += " (laufend)"
@@ -184,8 +183,8 @@ func mailVerlauf(u mail.Uebersicht) (ein, aus template.HTML) {
 		}
 		return s.HTML()
 	}
-	ein = bild("Angenommene Mails je Monat, letzte 21 Monate", func(r mail.VerlaufReihe) []int64 { return r.Ein })
-	aus = bild("Versendete Mails je Monat, letzte 21 Monate", func(r mail.VerlaufReihe) []int64 { return r.Aus })
+	ein = bild("Angenommene Mails je Monat, letzte 12 Monate", func(r mail.VerlaufReihe) []int64 { return r.Ein })
+	aus = bild("Versendete Mails je Monat, letzte 12 Monate", func(r mail.VerlaufReihe) []int64 { return r.Aus })
 	return ein, aus
 }
 

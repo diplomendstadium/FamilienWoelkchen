@@ -453,7 +453,7 @@ type Uebersicht struct {
 	Warteschlange *Warteschlange `json:"warteschlange,omitempty"`
 	Frei          int64          `json:"frei"`
 	PlatteD4      bool           `json:"platte_d4"`
-	// Verlauf sind die Monatssummen der letzten 21 Monate (SPEC.md 15.4).
+	// Verlauf sind die Monatssummen der letzten 12 Monate (SPEC.md 15.4).
 	Verlauf Verlauf `json:"verlauf"`
 }
 

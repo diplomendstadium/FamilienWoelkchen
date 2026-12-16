@@ -16,10 +16,10 @@ import (
 // Domain gehen mit ihr.
 const (
 	// VerlaufMonate ist die Länge der Schaubilder: der laufende Monat und
-	// die 20 davor.
-	VerlaufMonate = 21
+	// die 11 davor.
+	VerlaufMonate = 12
 	// verlaufAufbewahren: ältere Monate fallen beim Buchen weg.
-	verlaufAufbewahren = 24
+	verlaufAufbewahren = VerlaufMonate
 	verlaufPraefix     = "monat|"
 )
 

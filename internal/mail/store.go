@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sqlitex"
+	"golang.org/x/text/collate"
+	"golang.org/x/text/language"
 )
 
 // Mailbestand (SPEC.md 8.1 Zeile „Mail“, 15.1, 15.2, 15.4). Keine Inhalte,
@@ -192,7 +194,8 @@ func scanDomain(r interface{ Scan(...any) error }) (Domain, error) {
 	return d, err
 }
 
-// Domains liefert alle Domains, die Hauptdomain zuerst.
+// Domains liefert alle Domains: die Hauptdomain zuerst, danach alphabetisch
+// nach der angezeigten Unicode-Form (SPEC.md 15.4).
 func (s *Store) Domains(ctx context.Context) ([]Domain, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT `+domainSpalten+` FROM domain d ORDER BY d.is_primary DESC, d.name`)
 	if err != nil {
@@ -207,7 +210,35 @@ func (s *Store) Domains(ctx context.Context) ([]Domain, error) {
 		}
 		out = append(out, d)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	SortiereDomains(out)
+	return out, nil
+}
+
+// SortiereDomains ordnet die Hauptdomain zuerst, danach die übrigen nach
+// ihrer Anzeigeform mit deutscher Sortierung ohne Unterschied von Groß- und
+// Kleinschreibung und Akzenten (ä wie a, ß wie ss); Gleichstand nach dem
+// technischen Namen.
+func SortiereDomains(ds []Domain) {
+	c := collate.New(language.German, collate.Loose)
+	anz := make(map[string]string, len(ds))
+	for _, d := range ds {
+		anz[d.Name] = DomainAnzeige(d.Name)
+	}
+	slices.SortStableFunc(ds, func(a, b Domain) int {
+		if a.Primaer != b.Primaer {
+			if a.Primaer {
+				return -1
+			}
+			return 1
+		}
+		if k := c.CompareString(anz[a.Name], anz[b.Name]); k != 0 {
+			return k
+		}
+		return strings.Compare(a.Name, b.Name)
+	})
 }
 
 // DomainNach liefert eine Domain nach ID.

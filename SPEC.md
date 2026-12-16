@@ -466,7 +466,7 @@ Server ohne IPv6 läuft.
 | A55 | Lernspiele 1x1-Trainer und Erdkundig unter lernen. als wählbare Komponente: ohne Konto lokal, mit Konto (Einladungscode) gemeinsame Spielstände und Bestenlisten nur für Angemeldete; Adminreiter mit Codes, Konten und Summenstatistik; in Sicherungen; Kontaktadressen 1x1@ und erdkundig@ | v1.8, T59–T61 |
 | A56 | Kontaktadressen auf öffentlichen Seiten maskiert (CSS-Zusammensetzung und ausgeschriebene Form) | v1.9, T62 |
 | A57 | Ab fünf gesunden VPN-Anbieter-Verbindungen Geschwindigkeitsmessungen in zufälligen Abständen, langsamstes Fünftel gemieden (außer alle über 100 Mbit/s), Karten nach dem Mittel sortiert, Mittel der letzten sieben Tage je Verbindung, Namen für Verbindungen | v1.9, v1.10, T63 |
-| A58 | Schaubilder im Stil der Instanz: Mails der letzten 21 Monate (Server und je Domain), DNS-Filter für alle Geräte (48 Stunden, 14 Tage, Quoten) | v1.9, T64 |
+| A58 | Schaubilder im Stil der Instanz: Mails der letzten 12 Monate (Server und je Domain), DNS-Filter für alle Geräte (48 Stunden, 14 Tage, Quoten) | v1.9, T64 |
 | A59 | Datenmenge aller Geräte der letzten 28 Tage je Tag mit Summen in GB, ohne servereigenen Verkehr | v1.10, T65 |
 | A60 | Lückenabgleich nennt je Fund den betroffenen Teil und ob ein Update auf dem Server genügt oder eine neue Version nötig ist (Adminpanel und Warnmail); Go-Funde in nicht einkompilierten Paketen ohne Handlungsbedarf | v1.10, T66 |
 
@@ -1205,7 +1205,7 @@ Clients. Das Profil enthält deshalb keine.
 | Einladungscodes | Stapel mit Bezeichnung, Erstellung, Ablauf, Anzahl, Widerruf; je Code nur ein HMAC-Prüfwert, verbrauchte Codes werden entfernt | Bis zum Ablauf nach acht Wochen oder zum Widerruf (entfernt im nächsten stündlichen Pflegelauf) |
 | Statistik der Lernspiele | Nur aus den Tageszahlen berechnete Summen (Konten, aktive Konten, gelöste Aufgaben, Aufgaben je Konto und Spieltag für 7 Tage, 4 Wochen, 12 Monate); Werte unter 5 verborgen | Nicht gespeichert; bei jedem Aufruf berechnet |
 | Maildomains/Aliase | Domain, Alias, Herkunft, Postfachzuordnung, Sperrstatus, Erstellung, letzte angenommene Mail und Summenzähler | Solange konfiguriert; keine Einzelmailliste |
-| Mail-Monatssummen | Je Kalendermonat Zahl angenommener und versendeter Mails je Domain und für den ganzen Server; keine Adressen | 24 Monate; die Summen einer Domain gehen mit ihr, die Serversumme bleibt |
+| Mail-Monatssummen | Je Kalendermonat Zahl angenommener und versendeter Mails je Domain und für den ganzen Server; keine Adressen | 12 Monate; die Summen einer Domain gehen mit ihr, die Serversumme bleibt |
 | Postfächer | Gespeicherte Mails samt ihren Headern, Ordner und die für IMAP nötigen Indizes; Kontingent, Versandgrenze und Standardabsender | Mails bis zur Löschung durch den Nutzer bzw. bis zur bestätigten Entfernung des Postfachs; Backupausnahme beachten |
 | Testadressen-Blöcke | Blockname, Domain, Adressen, Ablaufdatum, Kontingent, Versandgrenze und Summen; Postfächer und Zugangsdaten wie bei Alias-Postfächern, Passphrasen nur als Prüfwert | Postfächer, Mails und Zugangsdaten bis zum Ablaufdatum (gelöscht spätestens im nächsten stündlichen Bereinigungslauf danach) oder bis zur bestätigten Löschung; die Adressen danach als gesperrte Aliase, bis der Betreiber sie bestätigt entfernt |
 | Postfachzugangsdaten | Prüfwert des servererzeugten Passworts und Version | Bis Neuerzeugung oder Entfernung des Postfachs; Ersetzung atomar |
@@ -3085,13 +3085,21 @@ nach Alias. Je Postfach: Belegung, Kontingent, beide Versandgrenzen und die heut
 Versandzahlen nach außen und innerhalb des Servers. Keine Betreff-/Message-ID-/Absender- oder Empfängerhistorie in dieser
 Übersicht und kein zusätzliches Mailarchiv außer den Postfächern selbst.
 
-Die Mailoberfläche zeigt zwei Linienschaubilder über die letzten 21 Kalendermonate
-(Europe/Berlin, der laufende Monat zuletzt): angenommene und versendete Mails, je mit
+Die Domainliste und jede andere Aufzählung der Domains (Auswahlfelder, Legenden und
+Zahlentabellen der Schaubilder) führt die Hauptdomain zuerst und danach die übrigen
+Domains alphabetisch nach ihrer angezeigten Unicode-Form, mit deutscher Sortierung
+ohne Unterschied von Groß- und Kleinschreibung und Akzenten (ä wie a, ß wie ss), bei
+Gleichstand nach der ASCII-Form; die ACE-Form (`xn--…`) bestimmt die Reihenfolge nicht.
+
+Die Mailoberfläche zeigt zwei Linienschaubilder über die letzten 12 Kalendermonate
+(Europe/Berlin, der laufende Monat zuletzt, jeder Monat an der Achse beschriftet):
+angenommene und versendete Mails, je mit
 einer breiten Linie für den ganzen Server und einer farbigen Linie je bestehender
 Domain, mit Legende und den Zahlen als aufklappbarer Tabelle. Farben und Schrift
 folgen dem gewählten Erscheinungsbild (Abschnitt 10.1); das SVG entsteht auf dem
 Server, ohne Skript und ohne Inline-Stile. Grundlage sind Monatssummen, die mit den
-Aliaszählern gebucht und 24 Monate aufbewahrt werden; sie liegen in der bestehenden
+Aliaszählern gebucht und 12 Monate aufbewahrt werden (ältere fallen beim nächsten
+Buchen weg); sie liegen in der bestehenden
 Zählertabelle, damit ein Rückrollen auf die Vorversion möglich bleibt. Monate vor
 Version 1.9 haben keine Summen.
 
@@ -4424,7 +4432,7 @@ beauftragt:
 | T61 | Lernspiele-Schutz: CSP der Spiele ohne `unsafe-inline` mit Trusted Types und ohne Konsolenfehler; fremder Host, fremder `Origin`, falscher Content-Type, Körper über 4 KiB, unbekannte oder doppelte JSON-Felder, unbekannte Aufgaben abgewiesen; Grenzen je Konto und Quelladresse greifen; Dienst ohne Netz und unter seinem AppArmor-Profil; Datenbank und Codeschlüssel für Caddy und Verwaltung unlesbar; Sicherung enthält die Datenbank, nicht den Schlüssel; Wiederherstellung auf Server ohne gewählte Lernspiele bricht vor jeder Änderung ab; keine IP-Adressen in der Datenbank (T06) |
 | T62 | Startseite, Impressum, Lernspiele-Übersicht, Datenschutz und beide Spiele enthalten keine Kontaktadresse mit `@` im Quelltext, zeigen sie aber in allen Erscheinungsbildern lesbar mit `@` und in ausgeschriebener Form; CSP der Spiele weiter ohne Konsolenfehler |
 | T63 | Anbieter-Speedtests: mit fünf oder mehr gesunden Verbindungen misst eine Runde jede über ihren eigenen Tunnel (nur die Ausgangsadresse des Anbieters bei Cloudflare), meidet das langsamste Fünftel bei neuen Zuweisungen und wechselt ruhende Geräte; alle über 100 Mbit/s oder weniger als fünf Verbindungen: keine gemieden; Karten nach dem Mittel der sieben Tage sortiert; Ersetzen löscht die Messungen; Namen anlegen, ändern, ungültige ablehnen; Rückrollen auf v1.8 liest die Datenbank weiter |
-| T64 | Mail-Monatssummen je Domain und Server mit Aufräumen nach 24 Monaten und Entfernen mit der Domain; DNS-Schaubilder aus den Stundensummen; Geräte nach Sperrquote sortiert; alle Schaubilder ohne Skript und Inline-Stil, Farben mit mindestens 3:1 in den schlichten Erscheinungsbildern |
+| T64 | Mail-Monatssummen je Domain und Server mit Aufräumen nach 12 Monaten; Domainliste nach Anzeigeform sortiert (Hauptdomain zuerst, ä wie a, ß wie ss) und Entfernen mit der Domain; DNS-Schaubilder aus den Stundensummen; Geräte nach Sperrquote sortiert; alle Schaubilder ohne Skript und Inline-Stil, Farben mit mindestens 3:1 in den schlichten Erscheinungsbildern |
 | T65 | Datenmenge aller Geräte: 28 Kalendertage über den Wechsel der Sommerzeit, heutiger Tag bis jetzt, Tage ohne Messung leer, Beginn der Erfassung nach dem Update; anonyme Stundensummen 720 Stunden; Verkehr eines Geräts zählt in beide Richtungen, Speedtests des Servers nicht; Summen bleiben über Update und Wiederherstellung |
 | T66 | Lückenabgleich: betroffener Teil für jedes Modul aus `go.mod`; Kennungen nur für nicht einkompilierte Go-Pakete als ungenutzt ohne Mail; bereitliegende Freigabe gegen den Release-Schlüssel geprüft und abgeglichen, „per Update auf dem Server“ nur, wenn sie den Fund behebt; Warnmail mit Teil, Kennungen und Abhilfe; Etherpad-Bündel ohne entfernte Pakete, Lockfile ohne verschobene Versionen |
 

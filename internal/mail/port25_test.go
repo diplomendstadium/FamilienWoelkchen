@@ -159,7 +159,7 @@ func slicesContains(l []string, s string) bool {
 	return false
 }
 
-// Monatssummen (SPEC.md 15.4): je Domain und Server, 21 Monate, alte Monate
+// Monatssummen (SPEC.md 15.4): je Domain und Server, 12 Monate, alte Monate
 // fallen weg, die Summen einer entfernten Domain gehen mit ihr, die des
 // Servers bleiben.
 func TestVerlauf(t *testing.T) {
@@ -175,7 +175,7 @@ func TestVerlauf(t *testing.T) {
 	jetzt := time.Date(2026, 12, 14, 12, 0, 0, 0, berlin)
 	s.Now = func() time.Time { return jetzt }
 	// Ein alter Monat, der beim Buchen wegfallen muss.
-	s.DB.ExecContext(ctx, `INSERT INTO zaehler (name, n) VALUES ('monat|2024-11|ein|', 9), ('monat|2025-01|ein|', 4)`)
+	s.DB.ExecContext(ctx, `INSERT INTO zaehler (name, n) VALUES ('monat|2025-12|ein|', 9), ('monat|2026-01|ein|', 4)`)
 	if _, err := s.ZustellungenBuchen(ctx, map[string]int64{"anna@example.org": 3, "bert@zweite.test": 2, "fremd@extern.test": 7}, map[string]int64{"anna@example.org": 1}); err != nil {
 		t.Fatal(err)
 	}
@@ -186,28 +186,28 @@ func TestVerlauf(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(v.Monate) != VerlaufMonate || v.Monate[0] != "2025-04" || v.Monate[20] != "2026-12" {
+	if len(v.Monate) != VerlaufMonate || v.Monate[0] != "2026-01" || v.Monate[11] != "2026-12" {
 		t.Fatalf("Monate: %v", v.Monate)
 	}
-	if v.Server.Ein[20] != 5 || v.Server.Aus[20] != 1 || v.Server.Ein[19] != 5 || len(v.Domains) != 2 {
+	if v.Server.Ein[11] != 5 || v.Server.Aus[11] != 1 || v.Server.Ein[10] != 5 || v.Server.Ein[0] != 4 || len(v.Domains) != 2 {
 		t.Fatalf("Server: %+v, %d Domains", v.Server, len(v.Domains))
 	}
 	for _, d := range v.Domains {
 		switch d.Name {
 		case "example.org":
-			if d.Ein[20] != 3 || d.Aus[20] != 1 || d.Ein[19] != 0 {
+			if d.Ein[11] != 3 || d.Aus[11] != 1 || d.Ein[10] != 0 {
 				t.Errorf("%+v", d)
 			}
 		case "zweite.test":
-			if d.Ein[20] != 2 || d.Ein[19] != 5 || d.Aus[20] != 0 {
+			if d.Ein[11] != 2 || d.Ein[10] != 5 || d.Aus[11] != 0 {
 				t.Errorf("%+v", d)
 			}
 		}
 	}
 	var alt int
-	s.DB.QueryRowContext(ctx, `SELECT count(*) FROM zaehler WHERE name = 'monat|2024-11|ein|'`).Scan(&alt)
+	s.DB.QueryRowContext(ctx, `SELECT count(*) FROM zaehler WHERE name = 'monat|2025-12|ein|'`).Scan(&alt)
 	var bleibt int
-	s.DB.QueryRowContext(ctx, `SELECT count(*) FROM zaehler WHERE name = 'monat|2025-01|ein|'`).Scan(&bleibt)
+	s.DB.QueryRowContext(ctx, `SELECT count(*) FROM zaehler WHERE name = 'monat|2026-01|ein|'`).Scan(&bleibt)
 	if alt != 0 || bleibt != 1 {
 		t.Errorf("Aufräumen: alt %d, bleibt %d", alt, bleibt)
 	}
@@ -218,7 +218,35 @@ func TestVerlauf(t *testing.T) {
 	var n int
 	s.DB.QueryRowContext(ctx, `SELECT count(*) FROM zaehler WHERE name LIKE '%|zweite.test'`).Scan(&n)
 	v, _ = s.Verlauf(ctx)
-	if n != 0 || len(v.Domains) != 1 || v.Server.Ein[19] != 5 {
+	if n != 0 || len(v.Domains) != 1 || v.Server.Ein[10] != 5 {
 		t.Errorf("nach Entfernen: %d Zähler, %+v", n, v)
+	}
+}
+
+// Domainliste (SPEC.md 15.4): Hauptdomain zuerst, danach nach der
+// Anzeigeform mit deutscher Sortierung, nicht nach der ACE-Form.
+func TestDomainsSortiert(t *testing.T) {
+	ctx := context.Background()
+	s := testStore(t)
+	for _, n := range []string{"zeta.test", "bücher.test", "Alpha.test", "äpfel.test", "strasse.test", "groß.test", "beta.test"} {
+		a, err := NormDomain(n)
+		if err != nil {
+			t.Fatal(n, err)
+		}
+		if _, err := s.DomainAnlegen(ctx, a); err != nil {
+			t.Fatal(n, err)
+		}
+	}
+	ds, err := s.Domains(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, d := range ds {
+		got = append(got, DomainAnzeige(d.Name))
+	}
+	want := []string{"example.org", "alpha.test", "äpfel.test", "beta.test", "bücher.test", "groß.test", "strasse.test", "zeta.test"}
+	if strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Fatalf("Reihenfolge:\n %v\nerwartet\n %v", got, want)
 	}
 }

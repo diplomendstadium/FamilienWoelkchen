@@ -79,7 +79,7 @@ func TestMailOberflaeche(t *testing.T) {
 	u.uhr.add(6 * time.Minute)
 
 	b := c.do("GET", "/", nil).Body.String()
-	for _, want := range []string{"familie.test", "Einrichtung offen", "Port 25 noch nicht nachgewiesen", "Mails der letzten 21 Monate", "Ganzer Server", "sammelpostfach@mail.familie.test",
+	for _, want := range []string{"familie.test", "Einrichtung offen", "Port 25 noch nicht nachgewiesen", "Mails der letzten 12 Monate", "Ganzer Server", "sammelpostfach@mail.familie.test",
 		"noch keine Zugangsdaten", "zu 95 % belegt"} {
 		if !strings.Contains(b, want) {
 			t.Errorf("Startseite ohne %q", want)

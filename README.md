@@ -759,7 +759,7 @@ und Listen für Domains prüft diese Version nicht; „unbekannt“ heißt, dass
 Liste nicht geantwortet hat, und ist keine Entwarnung.
 
 **Mailstatistik.** Die Mailverwaltung zeigt zwei Schaubilder über die letzten
-21 Monate: angenommene und versendete Mails je Monat, als breite Linie für den ganzen
+12 Monate: angenommene und versendete Mails je Monat, als breite Linie für den ganzen
 Server und als farbige Linie je Domain (die Zahlen gibt es auch als Tabelle). Gezählt
 wird ab Version 1.9. Solange Port 25 in beide Richtungen nachgewiesen ist, blendet die
 Mailverwaltung den Port-25-Kasten aus; die Prüfknöpfe findest du unter „Port 25
