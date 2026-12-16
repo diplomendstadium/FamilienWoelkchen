@@ -27,7 +27,8 @@ StateDirectoryMode=0700
 # Wahl des Tor-Modus (S7): nur das eigene Verzeichnis unter /etc.
 # Autoconfig weiterer Maildomains (S8): nur die Hostliste für Caddy.
 # Impressum der Startseite (v1.3): nur das Verzeichnis der Seite /impressum/.
-ReadWritePaths=-/etc/caddy/familienwoelkchen-sperre -/var/lib/familienwoelkchen-nextcloud -/var/lib/familienwoelkchen-etherpad -/etc/familienwoelkchen/tor -/etc/caddy/familienwoelkchen-autoconfig-hosts -/var/lib/familienwoelkchen-startseite/impressum
+# Onion-Dienste der Tor-Freigaben (v2.0): nur Seeds und torrc der Tor-Instanz.
+ReadWritePaths=-/etc/caddy/familienwoelkchen-sperre -/var/lib/familienwoelkchen-nextcloud -/var/lib/familienwoelkchen-etherpad -/etc/familienwoelkchen/tor -/etc/caddy/familienwoelkchen-autoconfig-hosts -/var/lib/familienwoelkchen-startseite/impressum -/etc/familienwoelkchen/toronion
 Restart=on-failure
 RestartSec=2
 NoNewPrivileges=yes

@@ -100,6 +100,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return mailDienstCmd(stderr)
 	case "lernen-dienst":
 		return lernenDienstCmd(stderr)
+	case "torablage":
+		return torablageCmd(stderr)
+	case "toronion-abgleich":
+		return toronionAbgleichCmd(stderr)
 	case "mail-zertifikat":
 		return mailZertifikatCmd(stdout, stderr)
 	case "mail-postfach":

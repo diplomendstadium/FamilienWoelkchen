@@ -107,6 +107,14 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /testbloecke/neu", s.mailTestblockNeu)
 	m.HandleFunc("GET /testbloecke/{id}", s.mailTestblock)
 	m.HandleFunc("POST /testbloecke/{id}", s.mailTestblockAktion)
+	m.HandleFunc("GET /neu", s.torNeuForm)
+	m.HandleFunc("POST /freigaben/neu", s.torNeu)
+	m.HandleFunc("POST /freigaben/{id}/teil", s.torTeil)
+	m.HandleFunc("POST /freigaben/{id}/fertig", s.torFertig)
+	m.HandleFunc("POST /freigaben/{id}/beenden", s.torBeenden)
+	m.HandleFunc("GET /tordateien.js", s.skriptFuer(DienstTorDateien, "tordateien.js"))
+	m.HandleFunc("GET /age.js", s.torAgeJS)
+	m.HandleFunc("GET /woerter.txt", s.torWoerter)
 	m.HandleFunc("GET /api/v1/metriken", s.apiMetriken)
 	m.HandleFunc("GET /api/v1/jobs", s.apiJobs)
 	m.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -193,6 +201,10 @@ func (s *Server) start(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.cfg.Dienst == "mail" {
 		s.mailStart(w, r, ss)
+		return
+	}
+	if s.cfg.Dienst == DienstTorDateien {
+		s.torStart(w, r, ss)
 		return
 	}
 	s.render(w, http.StatusOK, "uebersicht", "Übersicht", ss, "", s.uebersicht(r.Context()))

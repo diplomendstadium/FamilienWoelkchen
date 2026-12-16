@@ -141,6 +141,10 @@ func Lokalteil() (string, error) {
 	panic("unerreichbar")
 }
 
+// WortlisteText ist die Wortliste (ein Wort je Zeile) für Passwortvorschläge
+// im Browser (Tor-Freigaben, SPEC.md 10.6).
+func WortlisteText() string { return wortlisteText }
+
 // Passphrase würfelt PassphraseWoerter Wörter, mit Bindestrichen verbunden.
 func Passphrase() (string, error) {
 	ws := make([]string, PassphraseWoerter)

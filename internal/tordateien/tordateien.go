@@ -46,8 +46,10 @@ const (
 	AblageUnit   = "familienwoelkchen-torablage.service"
 	AblageDir    = "/var/lib/familienwoelkchen-torablage"
 	AblageRunDir = "/run/familienwoelkchen-torablage"
-	// OnionSocket bedient Tor (Gruppe fw-toronion).
-	OnionSocket = AblageRunDir + "/onion.sock"
+	// OnionSocket bedient Tor: Socket-Unit mit Gruppe fw-toronion, eigenes
+	// Verzeichnis (das Laufzeitverzeichnis der Ablage endet mit dem Dienst).
+	OnionSocket     = "/run/familienwoelkchen-torablage-onion/onion.sock"
+	OnionSocketUnit = "familienwoelkchen-torablage.socket"
 	// APISocket bedient die Verwaltung (Gruppe APIGruppe).
 	APISocket = AblageRunDir + "/api.sock"
 	APIGruppe = "fw-torablage-api"
@@ -63,8 +65,11 @@ const (
 	OnionStateDir = "/var/lib/familienwoelkchen-toronion"
 	// OnionDienstDir enthält je Freigabe ein Verzeichnis mit Schlüssel.
 	OnionDienstDir = OnionStateDir + "/dienste"
-	OnionKonfigDir = "/etc/familienwoelkchen/toronion"
-	OnionTorrc     = OnionKonfigDir + "/torrc"
+	// OnionKonfigDir gehört root mit Gruppe fw-toronion (2750): Der Broker
+	// schreibt torrc und je Dienst den Seed des Schlüssels, Tor liest sie.
+	OnionKonfigDir     = "/etc/familienwoelkchen/toronion"
+	OnionTorrc         = OnionKonfigDir + "/torrc"
+	OnionSchluesselDir = OnionKonfigDir + "/schluessel"
 
 	// Wahl, Prüfergebnis und Caddy-Datei.
 	WahlDir      = "/etc/familienwoelkchen/tordateien"

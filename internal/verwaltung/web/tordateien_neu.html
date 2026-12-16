@@ -1,0 +1,49 @@
+{{define "inhalt"}}<h1>Neue Freigabe</h1>
+{{with .Daten}}
+<p id="ohne-js" class="meldung warnung">Für eine neue Freigabe braucht diese Seite JavaScript: Dein Browser verschlüsselt die Datei, bevor sie hochgeladen wird.</p>
+<form id="neu" hidden data-max-datei="{{.MaxDatei}}" data-max-teil="{{.MaxTeil}}">
+<input type="hidden" name="csrf" value="{{$.CSRF}}">
+<label for="datei">Datei (höchstens 1 GB)</label>
+<input id="datei" name="datei" type="file" required>
+
+<label for="tage">Läuft ab nach</label>
+<select id="tage" name="tage">
+<option value="1">1 Tag</option><option value="3">3 Tagen</option><option value="7" selected>7 Tagen</option><option value="14">14 Tagen</option><option value="{{.MaxTage}}">{{.MaxTage}} Tagen</option>
+</select>
+
+<fieldset>
+<legend>Downloads</legend>
+<label class="wahl"><input type="radio" name="grenze" value="1" checked> einmal</label>
+<label class="wahl"><input type="radio" name="grenze" value="10"> bis zu 10-mal</label>
+<label class="wahl"><input type="radio" name="grenze" value="0"> beliebig oft bis zum Ablauf</label>
+</fieldset>
+
+<label for="notiz">Notiz (nur hier sichtbar, höchstens 80 Zeichen)</label>
+<input id="notiz" name="notiz" maxlength="80" autocomplete="off">
+
+<fieldset>
+<legend>Passwort</legend>
+<label for="vorschlag">Vorschlag aus fünf zufälligen Wörtern</label>
+<input id="vorschlag" readonly autocomplete="off" spellcheck="false">
+<button id="anderer" class="zweit" type="button">Anderer Vorschlag</button>
+<label class="wahl"><input id="wahl-eigen" type="checkbox"> Eigenes Passwort verwenden (mindestens 12 Zeichen)</label>
+<input id="eigen" type="text" minlength="12" disabled autocomplete="off" spellcheck="false" aria-label="Eigenes Passwort">
+</fieldset>
+<p class="leise">Das Passwort wird nicht gespeichert und nach dem Hochladen nur einmal angezeigt.</p>
+<button type="submit">Verschlüsseln und freigeben</button>
+</form>
+<progress id="fortschritt" max="100" value="0" hidden></progress>
+<p id="meldung" role="status" aria-live="polite"></p>
+
+<div id="ergebnis" class="karte" hidden>
+<h2>Freigabe angelegt</h2>
+<p>Schick Link und Passwort auf <strong>zwei verschiedenen Wegen</strong>, etwa den Link per Mail und das Passwort per Telefon. Die Adresse funktioniert nur im <a href="https://www.torproject.org/download/">Tor Browser</a> und ist nach etwa ein bis zwei Minuten erreichbar.</p>
+<label for="link">Link</label>
+<input id="link" readonly>
+<button class="zweit" type="button" data-kopieren="link">Link kopieren</button>
+<label for="passwort">Passwort (wird nicht wieder angezeigt)</label>
+<input id="passwort" readonly>
+<button class="zweit" type="button" data-kopieren="passwort">Passwort kopieren</button>
+<p><a class="knopf" href="/">Zur Liste</a></p>
+</div>
+{{end}}{{end}}

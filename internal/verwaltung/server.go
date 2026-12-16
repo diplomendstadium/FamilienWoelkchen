@@ -30,13 +30,26 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/konto"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lokalrpc"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/schutz"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/tordateien"
 )
 
-// Dienste sind die drei Verwaltungszugänge.
+// Dienste sind die drei festen Verwaltungszugänge.
 var Dienste = []string{"admin", "mail", "vpn"}
 
+// DienstTorDateien ist der vierte Zugang, nur mit der Komponente
+// Tor-Freigaben (SPEC.md 10.6); er antwortet unter tor.HAUPTDOMAIN.
+const DienstTorDateien = "tordateien"
+
 // DienstTitel benennt die Oberflächen.
-var DienstTitel = map[string]string{"admin": "Adminbereich", "mail": "Mailverwaltung", "vpn": "VPN-Verwaltung"}
+var DienstTitel = map[string]string{"admin": "Adminbereich", "mail": "Mailverwaltung", "vpn": "VPN-Verwaltung", DienstTorDateien: "Tor-Freigaben"}
+
+// Unterdomain ist der Name, unter dem ein Zugang antwortet.
+func Unterdomain(dienst string) string {
+	if dienst == DienstTorDateien {
+		return "tor"
+	}
+	return dienst
+}
 
 // ValidDienst prüft einen Dienstnamen.
 func ValidDienst(d string) bool { _, ok := DienstTitel[d]; return ok }
@@ -64,6 +77,8 @@ type Config struct {
 	Argon2Lock  string
 	// Lokal erreicht WireGuard-Adapter und DNS-Filter (nur VPN-Oberfläche).
 	Lokal LokalClient
+	// TorAblage erreicht die Ablage der Tor-Freigaben (nur tordateien).
+	TorAblage tordateien.Zugang
 	// Limiter ersetzt die Standardgrenzen (nur Tests).
 	Limiter *schutz.Limiter
 	Now     func() time.Time
@@ -107,8 +122,11 @@ func New(cfg Config) (*Server, error) {
 	if cfg.Lokal == nil {
 		cfg.Lokal = lokalrpc.Aufruf
 	}
+	if cfg.TorAblage == nil && cfg.Dienst == DienstTorDateien {
+		cfg.TorAblage = tordateien.NeuerClient(tordateien.APISocket)
+	}
 	s := &Server{
-		cfg: cfg, host: cfg.Dienst + "." + cfg.Domain,
+		cfg: cfg, host: Unterdomain(cfg.Dienst) + "." + cfg.Domain,
 		cookie: cookiePrefix + cfg.Dienst,
 		sz:     newSitzungen(cfg.Now),
 		lim:    cfg.Limiter,
@@ -204,6 +222,16 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		ct, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if s.cfg.Dienst == DienstTorDateien && teilPfad(r.URL.Path) {
+			// Teil eines Uploads der Tor-Freigaben: Chiffrat, CSRF-Token im
+			// Kopf X-FW-CSRF (prüft der Handler).
+			if err != nil || ct != "application/octet-stream" {
+				s.fehler(w, r, http.StatusUnsupportedMediaType, "Unerwartetes Anfrageformat.")
+				return
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, tordateien.MaxTeil)
+			break
+		}
 		if err != nil || ct != "application/x-www-form-urlencoded" {
 			s.fehler(w, r, http.StatusUnsupportedMediaType, "Unerwartetes Anfrageformat.")
 			return

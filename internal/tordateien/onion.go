@@ -1,11 +1,12 @@
 package tordateien
 
 // Onion-Dienste (SPEC.md 10.6): Der Broker erzeugt je Freigabe einen
-// v3-Schlüssel im Dateiformat von Tor, legt ihn in ein eigenes Verzeichnis
-// der Tor-Instanz und schreibt deren torrc neu. Die Ablage erfährt nur die
-// Adresse.
+// Seed, legt ihn unter OnionSchluesselDir ab und schreibt die torrc neu; der
+// Abgleich der Tor-Instanz (als fw-toronion) macht daraus Schlüssel im
+// Dateiformat von Tor. Die Ablage erfährt nur die Adresse.
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha3"
@@ -14,6 +15,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -129,4 +132,89 @@ func Torrc(ids []string) (string, error) {
 		b.WriteString("HiddenServiceMaxStreams 8\nHiddenServiceMaxStreamsCloseCircuit 1\n")
 	}
 	return b.String(), nil
+}
+
+// OnionAbgleich bringt die Dienstverzeichnisse der Tor-Instanz in Einklang
+// mit den Seeds, die der Broker abgelegt hat (läuft als fw-toronion vor dem
+// Start, beim Neuladen und nach dem Stopp der Instanz): Für jeden Seed
+// entsteht ein Verzeichnis mit Schlüsseln und Adresse im Format von Tor,
+// Verzeichnisse ohne Seed werden mit überschriebenem Schlüssel gelöscht.
+func OnionAbgleich(dienstDir, schluesselDir string) error {
+	if err := os.MkdirAll(dienstDir, 0o700); err != nil {
+		return err
+	}
+	seeds := map[string][]byte{}
+	ents, err := os.ReadDir(schluesselDir)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	for _, e := range ents {
+		if !GueltigeID(e.Name()) {
+			continue
+		}
+		b, err := os.ReadFile(filepath.Join(schluesselDir, e.Name()))
+		if err != nil {
+			return err
+		}
+		if len(b) != ed25519.SeedSize {
+			return fmt.Errorf("Seed eines Onion-Dienstes ungültig")
+		}
+		seeds[e.Name()] = b
+	}
+	vorhanden, err := os.ReadDir(dienstDir)
+	if err != nil {
+		return err
+	}
+	for _, e := range vorhanden {
+		if _, ok := seeds[e.Name()]; !ok {
+			if err := OnionVerzeichnisLoeschen(filepath.Join(dienstDir, e.Name())); err != nil {
+				return err
+			}
+		}
+	}
+	for id, seed := range seeds {
+		k, err := NeuerOnionSchluessel(bytes.NewReader(seed))
+		clear(seed)
+		if err != nil {
+			return err
+		}
+		dir := filepath.Join(dienstDir, id)
+		if b, err := os.ReadFile(filepath.Join(dir, OnionGeheimDatei)); err == nil && bytes.Equal(b, k.Geheim) {
+			clear(k.Geheim)
+			continue
+		}
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return err
+		}
+		if err := os.Chmod(dir, 0o700); err != nil {
+			return err
+		}
+		for _, f := range []struct {
+			name string
+			b    []byte
+		}{{OnionGeheimDatei, k.Geheim}, {OnionOeffentlDatei, k.Oeffent}, {OnionAdressDatei, []byte(k.Adresse + ".onion\n")}} {
+			if err := os.WriteFile(filepath.Join(dir, f.name)+".neu", f.b, 0o600); err != nil {
+				return err
+			}
+			if err := os.Rename(filepath.Join(dir, f.name)+".neu", filepath.Join(dir, f.name)); err != nil {
+				return err
+			}
+		}
+		clear(k.Geheim)
+	}
+	return nil
+}
+
+// OnionVerzeichnisLoeschen überschreibt den geheimen Schlüssel und
+// entfernt das Verzeichnis (auf SSDs ohne Garantie, SPEC.md 10.6).
+func OnionVerzeichnisLoeschen(dir string) error {
+	p := filepath.Join(dir, OnionGeheimDatei)
+	if st, err := os.Stat(p); err == nil {
+		if f, err := os.OpenFile(p, os.O_WRONLY, 0); err == nil {
+			f.Write(make([]byte, st.Size()))
+			f.Sync()
+			f.Close()
+		}
+	}
+	return os.RemoveAll(dir)
 }

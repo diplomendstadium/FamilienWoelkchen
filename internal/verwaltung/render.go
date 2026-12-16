@@ -23,7 +23,8 @@ func zeit(t time.Time) string { return t.In(berlin).Format("02.01.2006, 15:04") 
 
 var seiten = []string{"anmelden", "faktor", "passwort", "totp", "codes", "konto", "bestaetigen", "uebersicht", "fehler", "selbsttest", "benachrichtigungen", "updates", "sicherung", "nextcloud", "etherpad", "lernen", "abkuerzung",
 	"vpn", "vpn_neu", "vpn_fertig", "vpn_geraet", "vpn_dns", "vpn_anleitungen", "vpn_anbieter",
-	"mail", "mail_domain", "mail_postfach", "mail_zugang", "mail_testliste", "mail_testblock"}
+	"mail", "mail_domain", "mail_postfach", "mail_zugang", "mail_testliste", "mail_testblock",
+	"tordateien", "tordateien_neu"}
 
 func (s *Server) loadTemplates() error {
 	base, err := template.ParseFS(webFS, "web/layout.html")
@@ -63,6 +64,9 @@ type seite struct {
 	// UpdateSkript bindet die Anzeige laufender Updates ein (eigene CSP);
 	// Refresh gilt dann nur ohne Skript.
 	UpdateSkript bool
+	// TorSkript bindet Verschlüsselung und Upload der Tor-Freigaben ein
+	// (eigene CSP).
+	TorSkript bool
 }
 
 func (s *Server) render(w http.ResponseWriter, status int, name, titel string, ss *Sitzung, fehler string, daten any) {

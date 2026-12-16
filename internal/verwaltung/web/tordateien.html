@@ -1,0 +1,35 @@
+{{define "inhalt"}}<h1>Tor-Freigaben</h1>
+{{with .Daten}}{{if .Fehler}}<p class="meldung fehler" role="alert">{{.Fehler}}</p>
+{{else}}
+<p>Hier gibst du einzelne Dateien über das Tor-Netz frei. Dein Browser verschlüsselt jede Datei mit einem Passwort, bevor sie diesen Rechner verlässt; der Server sieht weder Passwort noch Dateiname noch Inhalt. Jede Freigabe bekommt eine eigene Onion-Adresse, die nur mit dem Tor Browser erreichbar ist. Link und Passwort schickst du auf zwei verschiedenen Wegen.</p>
+<p>{{.Aktiv}} von {{.MaxAktiv}} Freigaben aktiv · Speicher: {{.Frei}} von {{.Gesamt}} frei.
+{{if .VolleListe}}<span class="zustand warn">Erst eine Freigabe beenden, dann ist eine neue möglich.</span>{{else}}<a class="knopf" href="/neu">Neue Freigabe</a>{{end}}</p>
+
+{{if .Zeilen}}<div class="tabelle-rollen">
+<table>
+<thead><tr><th scope="col">Notiz</th><th scope="col">Zustand</th><th scope="col">Angelegt</th><th scope="col">Läuft ab / endete</th><th scope="col">Downloads</th><th scope="col">Größe</th><th scope="col"><span class="leise">Aktion</span></th></tr></thead>
+<tbody>
+{{range .Zeilen}}<tr>
+<td>{{if .Notiz}}{{.Notiz}}{{else}}<span class="leise">ohne Notiz</span>{{end}}{{if .Onion}}<br><code class="umbruch">{{.Onion}}</code>{{end}}</td>
+<td>{{if .Aktiv}}<span class="zustand gut">aktiv</span>{{else if .Hochladen}}<span class="zustand warn">Upload läuft ({{.Fortschritt}} %)</span>{{else}}<span class="zustand">{{.Status}}</span>{{end}}</td>
+<td>{{.Angelegt}}</td>
+<td>{{if .Beendet}}{{.Beendet}}{{else}}{{.Ablauf}}{{end}}</td>
+<td>{{.Downloads}} ({{.Grenze}}){{if .Abgebrochen}}<br><span class="leise">{{.Abgebrochen}} abgebrochen</span>{{end}}{{if .Zuletzt}}<br><span class="leise">zuletzt {{.Zuletzt}}</span>{{end}}</td>
+<td>{{.Groesse}}</td>
+<td>{{if or .Aktiv .Hochladen}}<form method="post" action="/freigaben/{{.ID}}/beenden"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="zweit" type="submit">{{if .Aktiv}}Beenden{{else}}Abbrechen{{end}}</button></form>{{end}}</td>
+</tr>
+{{end}}</tbody></table></div>
+<p class="leise">Beim Ablauf, beim Beenden und nach dem letzten erlaubten Download löscht der Server die Datei und die Onion-Adresse sofort. Der Eintrag mit den Zählern bleibt 30 Tage sichtbar. Gezählt wird ein Download erst, wenn die ganze Datei an Tor übergeben ist.</p>
+{{else}}<p>Noch keine Freigaben.</p>{{end}}
+
+<div class="karte">
+<h2>Was diese Freigaben leisten und was nicht</h2>
+<ul>
+<li>Die Onion-Adresse verrät nicht, dass sie zu diesem Server gehört, und die Seite dort nennt weder Domain noch Impressum noch Software.</li>
+<li>Wer Link und Passwort hat, kann die Datei herunterladen. Bei „einmal“ verbraucht schon ein Fremder, der den Link abgefangen hat, den einzigen Download; das Passwort braucht er dafür nicht, zum Öffnen schon.</li>
+<li>Ein Beobachter, der diesen Server und die Onion-Adresse zugleich beobachtet (etwa ob beide gleichzeitig erreichbar sind), kann sie einander zuordnen.</li>
+<li>Gelöschte Dateien sind auf SSDs und in Speicherabbildern des Anbieters nicht sicher unwiederbringlich. Sie bleiben aber verschlüsselt; ohne Passwort sind sie wertlos.</li>
+<li>Freigaben gehören nicht in Sicherungen und Wartungsstände; nach einer Wiederherstellung sind sie weg.</li>
+</ul>
+</div>
+{{end}}{{end}}{{end}}
