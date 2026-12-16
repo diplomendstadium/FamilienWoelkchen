@@ -253,7 +253,7 @@ func TestUmschaltenAnbieter(t *testing.T) {
 	if !slices.Contains(fs.v4, a4) || !slices.Contains(fs.anb4, a4) || !slices.Contains(fs.anbQuellen, Hilfe4(1)) {
 		t.Fatalf("Freigabe fehlt: %v %v %v", fs.v4, fs.anb4, fs.anbQuellen)
 	}
-	if d.ansicht(mustGeraet(t, d, g.ID), nil).AnbieterNr != 1 {
+	if d.ansicht(mustGeraet(t, d, g.ID), nil, nil).AnbieterNr != 1 {
 		t.Fatal("Zuweisung fehlt in der Ansicht")
 	}
 	letzte := (*dns)[len(*dns)-1]
@@ -266,7 +266,7 @@ func TestUmschaltenAnbieter(t *testing.T) {
 	// Pfad im Kernel kaputt: beim nächsten Abgleich gesperrt.
 	fs.anbKaputt[1] = true
 	d.Abgleichen(ctx)
-	if slices.Contains(fs.v4, a4) || !d.ansicht(mustGeraet(t, d, g.ID), nil).AnbieterGesperrt {
+	if slices.Contains(fs.v4, a4) || !d.ansicht(mustGeraet(t, d, g.ID), nil, nil).AnbieterGesperrt {
 		t.Fatal("Gerät ohne nachgewiesenen Pfad freigegeben")
 	}
 	fs.anbKaputt[1] = false

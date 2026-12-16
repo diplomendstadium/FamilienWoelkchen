@@ -437,6 +437,9 @@ func (s *Store) Loeschen(ctx context.Context, id string) (Geraet, error) {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM setting WHERE key IN (?, ?)`, umschaltSchluessel(id), anbieterSchluessel(id)); err != nil {
 		return g, err
 	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM setting WHERE key >= ? AND key < ?`, onlinePraefix+id+"|", onlinePraefix+id+"}"); err != nil {
+		return g, err
+	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO address_quarantine (idx, until, dns_cleared) VALUES (?, ?, 0)
 		ON CONFLICT (idx) DO UPDATE SET until = excluded.until, dns_cleared = 0`, g.Index, s.Now().Add(quarantaene).Unix()); err != nil {
 		return g, err

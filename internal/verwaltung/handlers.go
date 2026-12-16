@@ -83,6 +83,7 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /geraete/{id}/konfig", s.vpnGeraetKonfig)
 	m.HandleFunc("POST /geraete/{id}", s.vpnGeraetAktion)
 	m.HandleFunc("POST /freigeben", s.vpnFreigeben)
+	m.HandleFunc("POST /verkehr", s.vpnAusgangSchwelle)
 	m.HandleFunc("GET /dns", s.vpnDNS)
 	m.HandleFunc("POST /dns", s.vpnDNSAktion)
 	m.HandleFunc("GET /anleitungen", s.vpnAnleitungen)

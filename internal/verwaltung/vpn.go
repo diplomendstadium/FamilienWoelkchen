@@ -138,8 +138,14 @@ var statusText = map[string][2]string{
 type geraetZeile struct {
 	ID, Name, Status, Klasse, Adresse4, Adresse6 string
 	Letzte, Ablauf                               string
-	Empfangen24, Gesendet24                      string
-	TorrentFrei                                  bool
+	// Online ist die durchschnittliche Verbindungszeit je Tag der letzten
+	// 14 Tage („3,4 h“), OnlineSeit der erste Tag mit Messung, falls der
+	// Zeitraum noch nicht ganz erfasst ist (SPEC.md 12.3).
+	Online, OnlineSeit string
+	// handshake ordnet die Liste (zuletzt gesehen zuerst).
+	handshake               int64
+	Empfangen24, Gesendet24 string
+	TorrentFrei             bool
 	// Tor: Gerät im Tor-Modus (SPEC.md 14); Anbieter: Ausgang über den
 	// VPN-Anbieter (SPEC.md 12.5).
 	Tor, Anbieter bool
@@ -180,6 +186,10 @@ type vpnStartDaten struct {
 	// VerkehrFehler: nicht abrufbar.
 	Verkehr       vpnVerkehr
 	VerkehrFehler bool
+	// Ausgang ist der ausgehende Verkehr des Servers im laufenden Monat mit
+	// Warnschwelle (SPEC.md 12.3).
+	Ausgang       ausgangDaten
+	AusgangFehler bool
 }
 
 type dnsKurz struct {
@@ -200,6 +210,8 @@ func (s *Server) geraetZeile(g vpn.GeraetAnsicht) geraetZeile {
 	if len(g.Adressen) == 2 {
 		z.Adresse4, z.Adresse6 = g.Adressen[0], g.Adressen[1]
 	}
+	z.handshake = g.Handshake
+	z.Online, z.OnlineSeit = onlineText(g.Online, s.cfg.Now())
 	if g.Ablauf > 0 {
 		z.Ablauf = datum(g.Ablauf)
 	}
@@ -244,6 +256,7 @@ func (s *Server) vpnStart(w http.ResponseWriter, r *http.Request, ss *Sitzung) {
 		z.AnbieterName = namen[g.AnbieterNr]
 		d.Geraete = append(d.Geraete, z)
 	}
+	sortiereGeraete(d.Geraete)
 	d.Voll = d.Fehler == "" && d.Status.Aktive >= d.Status.Max
 	nutzbar := 0
 	for _, a := range d.Status.Anbieter {
@@ -254,6 +267,14 @@ func (s *Server) vpnStart(w http.ResponseWriter, r *http.Request, ss *Sitzung) {
 		}
 	}
 	d.AnbieterKeine = len(d.Status.Anbieter) > 0 && nutzbar == 0
+	if d.Fehler == "" {
+		var a vpn.Ausgang
+		if err := s.lokal(ctx, vpn.Socket, "ausgang", nil, &a); err != nil {
+			d.AusgangFehler = true
+		} else {
+			d.Ausgang = ausgangAnsicht(a, s.cfg.Now())
+		}
+	}
 	if d.Fehler == "" {
 		var stunden []vpn.Stundenwert
 		if err := s.lokal(ctx, vpn.Socket, "verkehr.gesamt", nil, &stunden); err != nil {

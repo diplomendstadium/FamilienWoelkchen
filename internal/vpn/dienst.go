@@ -69,6 +69,9 @@ type Dienst struct {
 	// SpeedtestPause ersetzt die zufällige Pause von 20 bis 90 Minuten
 	// durch eine feste (nur Testbuild im Labor, SPEC.md 22.4); 0 = Standard.
 	SpeedtestPause time.Duration
+	// Ausgang liest Boot-ID und gesendete Bytes der Ethernet-Schnittstellen
+	// des Servers (nil: keine Messung; im Betrieb AusgangLinux, SPEC.md 12.3).
+	Ausgang func(ctx context.Context) (boot string, bytes uint64, err error)
 
 	mu        sync.Mutex
 	netz6     netip.Prefix
@@ -92,6 +95,9 @@ type Dienst struct {
 	speed         speedStand
 	speedNaechste time.Time
 	speedLaeuft   atomic.Bool
+	// ausgangMonat ist der Monat, für den offene Verkehrswarnungen zuletzt
+	// abgeglichen wurden (nur im Messtakt benutzt).
+	ausgangMonat string
 }
 
 // Vorbereiten lädt oder erzeugt den Serverschlüssel und richtet die
@@ -503,6 +509,7 @@ func (d *Dienst) Messen(ctx context.Context) error {
 	if err := d.S.Messen(ctx, peers); err != nil {
 		return err
 	}
+	d.ausgangMessen(ctx)
 	d.mu.Lock()
 	d.zuletzt = d.S.Now()
 	d.mu.Unlock()
@@ -580,6 +587,8 @@ type GeraetAnsicht struct {
 	AnbieterGesperrt bool `json:"anbieter_gesperrt,omitempty"`
 	// AnbieterNr ist die zugewiesene Ausgangsverbindung (0: keine).
 	AnbieterNr int `json:"anbieter_nr,omitempty"`
+	// Online ist die Verbindungszeit der letzten 14 Tage (SPEC.md 12.3).
+	Online Online `json:"online"`
 }
 
 // Uebersicht ist der Zustand des Adapters.
@@ -647,11 +656,11 @@ func (d *Dienst) pruefeAblauf(ablauf int64) error {
 	return nil
 }
 
-func (d *Dienst) ansicht(g Geraet, summen map[string][4]int64) GeraetAnsicht {
+func (d *Dienst) ansicht(g Geraet, summen map[string][4]int64, online map[string]Online) GeraetAnsicht {
 	v := summen[g.ID]
 	a := GeraetAnsicht{Geraet: g, Status: g.Status(d.S.Now()),
 		Adressen: []string{Adresse4(g.Index).String(), Adresse6(d.netz6, g.Index).String()},
-		RX24:     v[0], TX24: v[1], RX14: v[2], TX14: v[3]}
+		RX24:     v[0], TX24: v[1], RX14: v[2], TX14: v[3], Online: online[g.ID]}
 	ctx := context.Background()
 	if p := d.S.LiesPruefung(ctx, d.K.ULA); p != nil && a.Status == StatusAktiv && g.Erstellt <= p.Seit {
 		a.Gesperrt = true
@@ -725,9 +734,13 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			if err != nil {
 				return nil, err
 			}
+			online, err := d.S.OnlineZeiten(ctx)
+			if err != nil {
+				return nil, err
+			}
 			out := make([]GeraetAnsicht, 0, len(alle))
 			for _, g := range alle {
-				out = append(out, d.ansicht(g, summen))
+				out = append(out, d.ansicht(g, summen, online))
 			}
 			return out, nil
 		}},
@@ -748,7 +761,37 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			if err != nil {
 				return nil, err
 			}
-			return map[string]any{"geraet": d.ansicht(g, summen), "verkehr": v}, nil
+			online, err := d.S.OnlineZeiten(ctx)
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"geraet": d.ansicht(g, summen, online), "verkehr": v}, nil
+		}},
+		// Ausgehender Verkehr des Servers im laufenden Monat und Warnschwelle
+		// (SPEC.md 12.3).
+		"ausgang": {Erlaubt: erlaubt, Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
+			if err := lokalrpc.Leer(raw); err != nil {
+				return nil, err
+			}
+			return d.S.AusgangStand(ctx), nil
+		}},
+		"ausgang.schwelle": {Erlaubt: erlaubt, Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
+			var a struct {
+				Zehntel int `json:"zehntel_tb"`
+			}
+			if err := strictjson.Decode(raw, 128, &a); err != nil {
+				return nil, err
+			}
+			if d.PlatteKritisch() {
+				return nil, eingabefehler("Die Festplatte ist fast voll; Einstellungen lassen sich gerade nicht speichern.")
+			}
+			if err := d.S.SetzeSchwelle(ctx, a.Zehntel); err != nil {
+				if errors.Is(err, ErrSchwelle) {
+					return nil, eingabefehler(err.Error())
+				}
+				return nil, err
+			}
+			return d.S.AusgangStand(ctx), nil
 		}},
 		// Anonyme Stundensummen aller Geräte für das 28-Tage-Schaubild der
 		// VPN-Übersicht (SPEC.md 12.3).
@@ -829,7 +872,7 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			if err != nil {
 				return nil, err
 			}
-			return map[string]any{"geraet": d.ansicht(g, nil), "konfig": k2["konfig"], "dateiname": k2["dateiname"], "platzhalter": Platzhalter,
+			return map[string]any{"geraet": d.ansicht(g, nil, nil), "konfig": k2["konfig"], "dateiname": k2["dateiname"], "platzhalter": Platzhalter,
 				"tor_offen": pfadOffen && a.Modus == ModusTor, "anbieter_offen": pfadOffen && a.Modus == ModusAnbieter}, nil
 		}},
 		"widerrufen": {Erlaubt: erlaubt, Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
@@ -844,7 +887,7 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			if err := d.Abgleichen(ctx); err != nil {
 				return nil, err
 			}
-			return d.ansicht(g, nil), nil
+			return d.ansicht(g, nil, nil), nil
 		}},
 		"loeschen": {Erlaubt: erlaubt, Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
 			id, err := decodeID(raw)
@@ -884,7 +927,7 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			if err := d.Abgleichen(ctx); err != nil {
 				return nil, err
 			}
-			return d.ansicht(g, nil), nil
+			return d.ansicht(g, nil, nil), nil
 		}},
 		"umbenennen": {Erlaubt: erlaubt, Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
 			var a struct {
@@ -905,7 +948,7 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			if err != nil {
 				return nil, fachfehler(err)
 			}
-			return d.ansicht(g, nil), nil
+			return d.ansicht(g, nil, nil), nil
 		}},
 		"torrent": {Erlaubt: erlaubt, Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
 			var a struct {
@@ -925,7 +968,7 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			if err := d.Abgleichen(ctx); err != nil {
 				return nil, err
 			}
-			return d.ansicht(g, nil), nil
+			return d.ansicht(g, nil, nil), nil
 		}},
 		// modus stellt ein Gerät auf normal, tor oder anbieter um (SPEC.md 12.5, 14).
 		"modus": {Erlaubt: erlaubt, Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
@@ -947,7 +990,7 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 				}
 				return nil, eingabefehler(err.Error())
 			}
-			return d.ansicht(g, nil), nil
+			return d.ansicht(g, nil, nil), nil
 		}},
 		// abgleichen: sofortiger Abgleich nach einer geänderten Wahl des
 		// Tor-Modus (Broker, SPEC.md 3.3.1).

@@ -836,11 +836,18 @@ Verbindung. Die Sperrlisten des DNS-Filters wählst du im Adminbereich auf der
 Übersicht ab oder wieder an; welche Listen gelten, Ausnahmen für einzelne Adressen
 und die Statistik findest du in der VPN-Verwaltung unter „DNS-Filter“: Kennzahlen je
 Gerät (sortiert nach dem Anteil gesperrter Anfragen) und Schaubilder für alle Geräte
-über 48 Stunden und 14 Tage. Die Startseite der VPN-Verwaltung zeigt unter der
-Geräteliste, wie viel alle Geräte zusammen an jedem der letzten 28 Tage
-heruntergeladen und hochgeladen haben, darunter beide Summen in GB. Gezählt wird nur,
-was durch die Tunnel der Geräte läuft; Updates und Speedtests des Servers selbst
-zählen nicht.
+über 48 Stunden und 14 Tage. Die Geräteliste auf der Startseite der VPN-Verwaltung
+steht nach der letzten Verbindung geordnet, zuletzt gesehene Geräte oben, und zeigt
+je Gerät, wie viele Stunden am Tag es in den letzten 14 Tagen im Schnitt verbunden
+war (ein Gerät im Tiefschlaf ohne Datenverkehr gilt dabei als nicht verbunden).
+Darunter steht, wie viel alle Geräte zusammen an jedem der letzten 28 Tage
+heruntergeladen und hochgeladen haben, mit beiden Summen in GB; gezählt wird dort nur,
+was durch die Tunnel der Geräte läuft. Eine eigene Karte zeigt den gesamten
+ausgehenden Verkehr des Servers im laufenden Monat und ab dem 5. eine Hochrechnung bis
+Monatsende. Viele Hoster berechnen Verkehr über ein Inklusivvolumen hinaus extra
+(Hetzner etwa ab 20 TB im Monat); übersteigt die Hochrechnung oder der Monatswert
+die Warnschwelle (Standard 10 TB, dort einstellbar), bekommst du eine Mail, höchstens
+zwei im Monat. Abschalten lässt sie sich unter „Benachrichtigungen“.
 
 **Tor-Modus.** Auf der Seite eines Geräts in der VPN-Verwaltung stellst du es auf den
 Tor-Modus um. Seine Webseiten und anderen TCP-Verbindungen gehen dann über das

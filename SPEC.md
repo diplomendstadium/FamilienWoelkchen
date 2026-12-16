@@ -469,6 +469,7 @@ Server ohne IPv6 läuft.
 | A58 | Schaubilder im Stil der Instanz: Mails der letzten 12 Monate (Server und je Domain), DNS-Filter für alle Geräte (48 Stunden, 14 Tage, Quoten) | v1.9, T64 |
 | A59 | Datenmenge aller Geräte der letzten 28 Tage je Tag mit Summen in GB, ohne servereigenen Verkehr | v1.10, T65 |
 | A60 | Lückenabgleich nennt je Fund den betroffenen Teil und ob ein Update auf dem Server genügt oder eine neue Version nötig ist (Adminpanel und Warnmail); Go-Funde in nicht einkompilierten Paketen ohne Handlungsbedarf | v1.10, T66 |
+| A61 | Geräteliste nach letzter Verbindung mit durchschnittlicher Verbindungszeit je Tag der letzten 14 Tage; ausgehender Verkehr des Servers je Monat mit Hochrechnung und abschaltbarer Warnmail bei einstellbarer Schwelle | v2.0, T67 |
 
 ## 5. Architektur und Komponentenwahl
 
@@ -1215,7 +1216,8 @@ Clients. Das Profil enthält deshalb keine.
 | Received-Zeile des Mailservers | Name und IP-Adresse des einliefernden fremden Mailservers in der standardkonformen eigenen Received-Zeile (RFC 5321) als Teil der angenommenen Mail; bei eigenem Versand wird die Received-Zeile mit der Client-Adresse entfernt | Als Teil der Mail im Postfach bis zu deren Löschung; nie in Langzeitprotokolle kopieren |
 | Spamprüfung | Ergebnis von Sperrlisten-, SPF-, DKIM- und DMARC-Prüfung je Verbindung | Nur flüchtig für die Annahmeentscheidung; dauerhaft nur Summenzähler je Prüfart |
 | Temporäre Zustellkoordination | Nicht sprechende Job-IDs und Status für Wiederholungs-/Zählerkonsistenz, keine Mailhistorie | Nur nötige Verarbeitung; nach Abschluss maximal 24 Stunden |
-| VPN-Messungen | Peer-ID, letzte erfolgreiche Verbindung, stündliche Byte-Summen je Peer; dazu anonyme stündliche Byte-Summen aller Peers ohne Peer-ID | Verkehr je Peer gleitend 336 Stunden, anonyme Summen gleitend 720 Stunden; letzte Verbindung solange Peer besteht |
+| VPN-Messungen | Peer-ID, letzte erfolgreiche Verbindung, stündliche Byte-Summen je Peer, je Peer und Kalendertag gemessene und verbundene Minuten (ohne Uhrzeiten); dazu anonyme stündliche Byte-Summen aller Peers ohne Peer-ID | Verkehr je Peer gleitend 336 Stunden, Minuten je Tag 15 Tage, anonyme Summen gleitend 720 Stunden; letzte Verbindung solange Peer besteht; Löschen des Peers entfernt seine Werte |
+| Ausgehender Verkehr des Servers | Summe gesendeter Bytes der Ethernet-Schnittstellen je Kalendermonat, letzter Zählerstand mit Boot-ID, Beginn der Erfassung, Warnschwelle, in diesem Monat gemeldete Warnstufen | Laufender und voriger Monat; Zählerstand nur aktuell und nicht in Sicherungen |
 | VPN-Anbieter-Verbindung | Optionaler Name, privater Schlüssel, Tunneladressen, DNS-Server, Endpunkt, öffentlicher und gegebenenfalls gemeinsamer Schlüssel der WireGuard-Verbindung zum Anbieter; letzter Handshake | Bis der Betreiber sie entfernt oder ersetzt; Handshake nur aktuell |
 | Anbieter-Geschwindigkeit | Je Messung Zeitpunkt, Nummer der Verbindung, Datenrate und Erfolg; keine Geräte- oder Zieldaten | 7 Tage; beim Ersetzen oder Entfernen der Verbindung sofort |
 | Impressumtext | Vom Betreiber eingegebener Text der Seite `/impressum/` | Solange gesetzt |
@@ -2364,6 +2366,44 @@ Ausgangs-Mixers, Abgleiche) läuft nicht über einen Gerätetunnel und zählt ni
 ohne Messung bleiben leer; liegen erst weniger als 28 Tage vor, nennt die Seite den
 Beginn der Erfassung.
 
+**Geräteliste und Verbindungszeit.** Die Geräteliste der VPN-Verwaltung ist nach dem
+letzten erfolgreichen Handshake geordnet, zuletzt gesehene zuerst; nie verbundene
+Geräte stehen am Ende, bei Gleichstand entscheidet der Name (deutsche Sortierung,
+Groß-/Kleinschreibung egal). Die Spalte „Ø verbunden je Tag (14 Tage)“ zeigt je Gerät
+die durchschnittliche Verbindungszeit in Stunden je Tag mit einer Nachkommastelle:
+Jede minütliche Messung zählt als gemessene Minute und, wenn der letzte Handshake
+höchstens 180 Sekunden alt ist (Gültigkeit einer WireGuard-Sitzung), als verbundene
+Minute; der Wert ist verbundene durch gemessene Minuten mal 24 über heute und die
+13 Tage davor (Europe/Berlin). So verfälschen Ausfälle des Adapters den Wert nicht.
+Gespeichert wird nur eine Tagessumme je Gerät (gemessen, verbunden), 15 Tage lang,
+ohne Uhrzeiten, ohne Schemawechsel in der Einstellungstabelle des Adapters; Löschen
+des Geräts entfernt sie. Liegen für ein Gerät noch keine 14 Tage vor, nennt die
+Spalte den ersten Messtag. Ein Hinweis unter der Tabelle erklärt, dass ein Gerät im
+Tiefschlaf ohne Datenverkehr keine Handshakes macht und dann als nicht verbunden gilt,
+und dass der Wert keine menschliche Nutzung belegt.
+
+**Ausgehender Verkehr des Servers.** Viele Hoster berechnen ausgehenden Verkehr über ein
+Inklusivvolumen hinaus. Der WireGuard-Adapter liest deshalb jede Minute die gesendeten
+Bytes aller Ethernet-Schnittstellen des Servers (`ip -j -s link`, ohne lo und
+WireGuard) und addiert die Deltas je Kalendermonat (Europe/Berlin). Ein Neustart
+(andere Boot-ID) oder ein kleinerer Zählerstand setzt die Zählung ab null fort;
+Deltas über 10 Gbit/s gelten als unplausibel und zählen nicht. Gespeichert werden nur
+der letzte Zählerstand (nicht in Sicherungen), der Beginn der Erfassung, die
+Summen des laufenden und des vorigen Monats, die Warnschwelle und die in diesem Monat
+gemeldeten Warnstufen, ohne Schemawechsel in der Einstellungstabelle. Die Startseite
+der VPN-Verwaltung zeigt eine Karte mit dem Monatswert, ab dem 5. des Monats (und
+nach mindestens einem Tag Messung) der linearen Hochrechnung bis Monatsende, dem
+Vormonat und einem Formular für die Warnschwelle in TB (10^12 Byte, Standard 10,
+0,1 bis 1.000, eine Nachkommastelle). Die Erklärung nennt Hetzner nur als Beispiel
+(20 TB Inklusivvolumen in der EU, je weiteres TB etwa 1 € netto, 1,19 € brutto) und
+rät, die Preise beim eigenen Hoster zu prüfen; die Zählung des Servers weicht von der
+des Hosters etwas ab. Zwei Ereignisse der abschaltbaren Benachrichtigungsart
+„verkehr“ (Abschnitt 16.4) melden höchstens je einmal im Monat: `SERVER_VERKEHR_HOCHRECHNUNG`,
+sobald die Hochrechnung die Schwelle übersteigt (frühestens ab dem 5.), und
+`SERVER_VERKEHR_SCHWELLE`, sobald der Monatswert sie erreicht; ist die Schwelle schon
+erreicht, entfällt die Warnung zur Hochrechnung. Eine geänderte Schwelle darf im
+laufenden Monat erneut warnen. Mit dem Monatswechsel gelten beide als behoben.
+
 ### 12.4 Anleitungen und Torrent-Sperren
 
 Deutsche Schritt-für-Schritt-Anleitungen für Android, iOS, iPadOS, Linux, Windows
@@ -3372,7 +3412,7 @@ Benachrichtigt wird mindestens bei fehlgeschlagenem, zurückgestelltem oder
 abgelehntem U1- oder U2-Update, gefundener U1-Freigabe mit Installationstermin,
 Festplattenschutz ab Stufe D1, Zertifikatsablauf in weniger als 14 Tagen, Eintrag
 auf einer Reputationsliste, Fund im Lückenabgleich (Abschnitt 18.5), erreichter
-Alias-, Versand- oder Padgrenze, zu mehr als 90 Prozent belegtem Postfachkontingent, seit mehr als einer Stunde nicht erreichbarem DNS-Resolver (Abschnitt 13.2) oder VPN-Anbieter (Abschnitt 12.5), Root-Notfallzurücksetzung (Abschnitt 7.3), laufender
+Alias-, Versand- oder Padgrenze, ausgehendem Verkehr des Servers über der Warnschwelle oder hochgerechnet darüber (Abschnitt 12.3), zu mehr als 90 Prozent belegtem Postfachkontingent, seit mehr als einer Stunde nicht erreichbarem DNS-Resolver (Abschnitt 13.2) oder VPN-Anbieter (Abschnitt 12.5), Root-Notfallzurücksetzung (Abschnitt 7.3), laufender
 Live-Diagnose (Abschnitt 8.2), Backup-Erinnerung (Abschnitt 17.2), jedem Befund der
 Integritätsprüfung und jedem unerwarteten Neustart (Abschnitt 16.5). Hinweisarten
 ohne Sicherheitsbezug sind im Adminpanel abschaltbar; Sicherheitsereignisse nicht.
@@ -4435,6 +4475,7 @@ beauftragt:
 | T64 | Mail-Monatssummen je Domain und Server mit Aufräumen nach 12 Monaten; Domainliste nach Anzeigeform sortiert (Hauptdomain zuerst, ä wie a, ß wie ss) und Entfernen mit der Domain; DNS-Schaubilder aus den Stundensummen; Geräte nach Sperrquote sortiert; alle Schaubilder ohne Skript und Inline-Stil, Farben mit mindestens 3:1 in den schlichten Erscheinungsbildern |
 | T65 | Datenmenge aller Geräte: 28 Kalendertage über den Wechsel der Sommerzeit, heutiger Tag bis jetzt, Tage ohne Messung leer, Beginn der Erfassung nach dem Update; anonyme Stundensummen 720 Stunden; Verkehr eines Geräts zählt in beide Richtungen, Speedtests des Servers nicht; Summen bleiben über Update und Wiederherstellung |
 | T66 | Lückenabgleich: betroffener Teil für jedes Modul aus `go.mod`; Kennungen nur für nicht einkompilierte Go-Pakete als ungenutzt ohne Mail; bereitliegende Freigabe gegen den Release-Schlüssel geprüft und abgeglichen, „per Update auf dem Server“ nur, wenn sie den Fund behebt; Warnmail mit Teil, Kennungen und Abhilfe; Etherpad-Bündel ohne entfernte Pakete, Lockfile ohne verschobene Versionen |
+| T67 | Geräteliste nach letzter Verbindung (nie verbundene am Ende, Gleichstand nach Name); Verbindungszeit je Tag aus Minuten mit Handshake ≤ 180 s, Grenze 180/181 s, Tage nach 15 Tagen gelöscht, Durchschnitt über 14 Tage, „gemessen seit“, Entfernen mit dem Gerät; ausgehender Verkehr aus den Ethernet-Schnittstellen über Monatswechsel, Neustart (Boot-ID) und unplausible Sprünge, Hochrechnung erst ab dem 5., je Warnstufe eine Meldung im Monat, Schwelle 0,1 bis 1.000 TB mit einer Nachkommastelle, Behebung beim Monatswechsel; Zählerstand nicht in Sicherungen; Rückrollen auf v1.10 liest die Datenbank weiter (Unit-Tests mit eingestellter Uhr) |
 
 Datenschutztests können nur die untersuchten Pfade und Versionen nachweisen;
 zusätzlich sind Konfiguration und Datenmodell zu prüfen. Ein einfaches Suchen nach

@@ -36,6 +36,8 @@ type fakeWG struct {
 	dns       *dnsfilter.Speicher
 	// Anbieter-Pfad: Ergebnis der Prüfung über den Anbieter.
 	anbFehler error
+	// hs ist der letzte Handshake je öffentlichem Schlüssel (Unix).
+	hs map[string]int64
 }
 
 func (f *fakeWG) AnbieterAbgleichen(_ context.Context, soll vpn.AnbieterSoll) (vpn.AnbieterIst, error) {
@@ -55,7 +57,7 @@ func (f *fakeWG) SchnittstelleSichern(context.Context, netip.Prefix) (bool, erro
 func (f *fakeWG) Dump(context.Context) ([]byte, error) {
 	s := "privkey\tpubkey\t51820\toff\n"
 	for p := range f.peers {
-		s += p + "\t(none)\t(none)\t10.218.0.2/32\t0\t0\t0\toff\n"
+		s += fmt.Sprintf("%s\t(none)\t(none)\t10.218.0.2/32\t%d\t0\t0\toff\n", p, f.hs[p])
 	}
 	return []byte(s), nil
 }
@@ -592,5 +594,73 @@ func TestVPNDNSSchaubilderUndReihenfolge(t *testing.T) {
 	}
 	if strings.Contains(b, "style=") {
 		t.Error("Inline-Stil auf der DNS-Seite")
+	}
+}
+
+// Geräteliste: zuletzt verbundene zuerst, nie verbundene am Ende, dazu die
+// Verbindungszeit je Tag und die Karte zum ausgehenden Verkehr (SPEC.md 12.3).
+func TestVPNGeraetelisteUndVerkehr(t *testing.T) {
+	u, wg := vpnUmgebung(t)
+	c := u.client()
+	c.einrichten(neuPW)
+	ctx := context.Background()
+	for _, n := range []string{"Zebra", "anton", "Berta", "Cäsar"} {
+		c.post("/geraete/neu", "name", n, "ablauf", "", "verfahren", "server", "public_key", "", "antwort", "html")
+	}
+	gs, err := wg.st.Geraete(ctx)
+	if err != nil || len(gs) != 4 {
+		t.Fatal(gs, err)
+	}
+	wg.hs = map[string]int64{}
+	jetzt := u.uhr.now().Unix()
+	for _, g := range gs {
+		switch g.Name {
+		case "Berta":
+			wg.hs[g.PublicKey] = jetzt - 30
+		case "Zebra":
+			wg.hs[g.PublicKey] = jetzt - 3600
+		}
+	}
+	stand := uint64(0)
+	wg.d.Ausgang = func(context.Context) (string, uint64, error) { return "boot", stand, nil }
+	for i := 0; i < 2; i++ {
+		if err := wg.d.Messen(ctx); err != nil {
+			t.Fatal(err)
+		}
+		stand += 3_000_000_000
+		u.uhr.add(time.Minute)
+	}
+	b := c.do("GET", "/", nil).Body.String()
+	reihe := []int{strings.Index(b, ">Berta<"), strings.Index(b, ">Zebra<"), strings.Index(b, ">anton<"), strings.Index(b, ">Cäsar<")}
+	if !slices.IsSorted(reihe) || reihe[0] < 0 {
+		t.Errorf("Reihenfolge %v", reihe)
+	}
+	for _, want := range []string{"Ø verbunden je Tag (14 Tage)", "24,0 h", "0,0 h", "gemessen seit", "Ausgehender Verkehr des Servers", "3,00 GB", "ab dem 5. des Monats", `value="10"`, "Hetzner"} {
+		if !strings.Contains(b, want) {
+			t.Errorf("Startseite ohne %q", want)
+		}
+	}
+	wantRedirect(t, c.post("/verkehr", "schwelle", "2,5"), "/#verkehr")
+	if b := c.do("GET", "/", nil).Body.String(); !strings.Contains(b, `value="2,5"`) || !strings.Contains(b, "Warnschwelle ist jetzt 2,5 TB") {
+		t.Error("Schwelle nicht gespeichert")
+	}
+	for _, falsch := range []string{"0", "2,55", "abc", "10001"} {
+		wantRedirect(t, c.post("/verkehr", "schwelle", falsch), "/#verkehr")
+		if b := c.do("GET", "/", nil).Body.String(); !strings.Contains(b, "zwischen 0,1 und 1.000 TB") {
+			t.Errorf("Schwelle %q ohne Meldung", falsch)
+		}
+	}
+}
+
+func TestZehntelLesen(t *testing.T) {
+	for in, want := range map[string]int{"10": 100, "2,5": 25, "0.1": 1, " 7 TB": 70, "1000": 10000} {
+		if z, ok := zehntelLesen(in); !ok || z != want {
+			t.Errorf("%q: %d %v", in, z, ok)
+		}
+	}
+	for _, in := range []string{"", "0", "0,0", "1,25", "-1", "1e3", "10000", ",5"} {
+		if _, ok := zehntelLesen(in); ok {
+			t.Errorf("%q angenommen", in)
+		}
 	}
 }

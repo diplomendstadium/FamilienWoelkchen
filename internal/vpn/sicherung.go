@@ -109,7 +109,7 @@ func (a Adapter) Sichern(ctx context.Context) ([]sicherung.Datei, error) {
 		return nil, err
 	}
 	b, err := sicherung.SQLiteKopie(ctx, dbp, maxBytes, func(ctx context.Context, db *sql.DB) error {
-		_, err := db.ExecContext(ctx, `DELETE FROM counter_state; DELETE FROM setting WHERE key LIKE 'pruefung.%'`)
+		_, err := db.ExecContext(ctx, `DELETE FROM counter_state; DELETE FROM setting WHERE key LIKE 'pruefung.%' OR key = '`+ausgangZaehler+`'`)
 		return err
 	})
 	if err != nil {
@@ -181,7 +181,7 @@ func (a Adapter) Wiederherstellen(ctx context.Context, dateien map[string][]byte
 	if err != nil {
 		return err
 	}
-	_, err = db.ExecContext(ctx, `DELETE FROM counter_state;
+	_, err = db.ExecContext(ctx, `DELETE FROM counter_state; DELETE FROM setting WHERE key = '`+ausgangZaehler+`';
 		INSERT INTO setting (key, value) VALUES (?, ?), (?, ?), (?, ?)
 		ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
 		EinstPruefungSeit, strconv.FormatInt(a.jetzt().Unix(), 10),

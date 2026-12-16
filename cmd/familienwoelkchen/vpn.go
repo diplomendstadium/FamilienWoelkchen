@@ -122,7 +122,9 @@ func vpnDienstCmd(stderr io.Writer) int {
 			return lokalrpc.Aufruf(ctx, dnsfilter.Socket, "anbieter.pruefen", map[string]int{"nr": nr}, nil)
 		},
 		// Speedtests durch die Tunnel ab fünf gesunden Verbindungen.
-		Speedtest: vpn.Speedtest}
+		Speedtest: vpn.Speedtest,
+		// Ausgehender Verkehr des Servers für die Warnschwelle (SPEC.md 12.3).
+		Ausgang: vpn.AusgangLinux}
 	if labor.Available {
 		// Nur Testbuild: Die Laborabnahme wartet nicht 20 bis 90 Minuten auf
 		// eine Speedtest-Runde (SPEC.md 22.4); gesetzt per

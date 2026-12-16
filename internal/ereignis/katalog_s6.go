@@ -30,6 +30,18 @@ var katalogS6 = map[string]Def{
 		Erklaerung: "Über die genannte Ausgangsverbindung des VPN-Ausgangs-Mixers gelang seit mehr als einer Stunde kein Handshake mit dem VPN-Anbieter. Ihre Geräte nutzen eine der übrigen Verbindungen; gibt es keine funktionierende, erreichen Geräte im Modus „über den Ausgangs-Mixer“ das Internet nicht, die Dienste des Servers aber weiter. Sie weichen nie auf direkten Verkehr aus.",
 		Abhilfe:    "In der VPN-Verwaltung unter „VPN-Ausgangs-Mixer“ den Zustand der Verbindung ansehen. Oft ist das Gerätelimit beim Anbieter erreicht, der Schlüssel dort gelöscht oder der Anbieter-Server gewechselt; dann beim Anbieter eine neue WireGuard-Konfiguration erzeugen und die Verbindung damit ersetzen oder sie entfernen.",
 	},
+	"SERVER_VERKEHR_HOCHRECHNUNG": {
+		Schwere: Hinweis, Komponenten: []string{"tunnel"}, Art: "verkehr",
+		Titel:      "Ausgehender Verkehr: Hochrechnung über der Warnschwelle",
+		Erklaerung: "Rechnet man den ausgehenden Verkehr des Servers seit Monatsbeginn bis zum Monatsende hoch, liegt er über der Warnschwelle, die in der VPN-Verwaltung eingestellt ist. Viele Hoster berechnen Verkehr über ihr Inklusivvolumen hinaus extra (bei Hetzner etwa jedes weitere angefangene TB).",
+		Abhilfe:    "In der VPN-Verwaltung unter „Ausgehender Verkehr des Servers“ Monatswert und Hochrechnung ansehen und prüfen, welche Geräte gerade viel übertragen. Ist alles in Ordnung, kannst du die Schwelle dort anpassen.",
+	},
+	"SERVER_VERKEHR_SCHWELLE": {
+		Schwere: Warnung, Komponenten: []string{"tunnel"}, Art: "verkehr",
+		Titel:      "Ausgehender Verkehr über der Warnschwelle",
+		Erklaerung: "Der Server hat in diesem Kalendermonat mehr Daten gesendet, als die Warnschwelle in der VPN-Verwaltung vorsieht. Viele Hoster berechnen Verkehr über ihr Inklusivvolumen hinaus extra (bei Hetzner etwa jedes weitere angefangene TB). Die Zählung des Servers weicht etwas von der des Hosters ab.",
+		Abhilfe:    "In der VPN-Verwaltung unter „Ausgehender Verkehr des Servers“ Monatswert und Hochrechnung ansehen und in der Geräteliste prüfen, welche Geräte viel übertragen. Den genauen Stand zeigt die Verwaltungsoberfläche deines Hosters.",
+	},
 	"DNS_RESOLVER_AUSFALL": {
 		Schwere: Warnung, Komponenten: []string{"dns"}, Art: "dienste",
 		Params:     map[string]string{"rang1": "Resolver Rang 1", "rang2": "Resolver Rang 2", "rang3": "Resolver Rang 3"},

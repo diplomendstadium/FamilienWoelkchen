@@ -22,14 +22,15 @@
 {{if .Voll}}<p class="meldung warnung">Alle Plätze sind belegt. Für ein neues Gerät zuerst ein altes widerrufen oder löschen.</p>{{else}}<p><a class="knopf" href="/geraete/neu">Neues Gerät einrichten</a></p>{{end}}
 </div>
 {{if .Geraete}}<table>
-<thead><tr><th scope="col">Gerät</th><th scope="col">Zustand</th><th scope="col">Letzte Verbindung</th><th scope="col">Verkehr 24 h</th></tr></thead>
+<thead><tr><th scope="col">Gerät</th><th scope="col">Zustand</th><th scope="col">Letzte Verbindung</th><th scope="col">Ø verbunden je Tag (14 Tage)</th><th scope="col">Verkehr 24 h</th></tr></thead>
 <tbody>{{range .Geraete}}<tr>
 <td><a href="/geraete/{{.ID}}">{{.Name}}</a><br><span class="leise klein">{{.Adresse4}}</span></td>
 <td><span class="zustand {{.Klasse}}">{{.Status}}</span>{{if .Ablauf}}<br><span class="leise klein">bis {{.Ablauf}}</span>{{end}}{{if .Tor}}<br><span class="leise klein">Tor-Modus</span>{{end}}{{if .Anbieter}}<br><span class="leise klein">über den Ausgangs-Mixer{{if .AnbieterNr}} (Verbindung {{.AnbieterNr}}{{with .AnbieterName}} · {{.}}{{end}}){{end}}</span>{{end}}{{if .TorrentFrei}}<br><span class="leise klein">Torrent-Regeln ausgesetzt</span>{{end}}</td>
 <td>{{.Letzte}}</td>
+<td>{{.Online}}{{with .OnlineSeit}}<br><span class="leise klein">gemessen seit {{.}}</span>{{end}}</td>
 <td>↑ {{.Empfangen24}}<br>↓ {{.Gesendet24}}</td>
 </tr>{{end}}</tbody></table>
-<p class="leise klein">„Letzte Verbindung“ ist der letzte erfolgreiche WireGuard-Handshake. Er zeigt, dass das Gerät verbunden war, nicht, dass jemand es benutzt hat. ↑ vom Gerät gesendet, ↓ zum Gerät.</p>
+<p class="leise klein">Sortiert nach der letzten Verbindung, zuletzt gesehene zuerst; nie verbundene Geräte stehen am Ende. „Letzte Verbindung“ ist der letzte erfolgreiche WireGuard-Handshake. Er zeigt, dass das Gerät verbunden war, nicht, dass jemand es benutzt hat. „Ø verbunden je Tag“ zählt jede Minute, in der der letzte Handshake höchstens drei Minuten zurückliegt, und rechnet den Anteil an der gemessenen Zeit der letzten 14 Tage auf 24 Stunden hoch. Ein Gerät, das ohne jeden Datenverkehr schläft, macht keine Handshakes und gilt in dieser Zeit als nicht verbunden. Gespeichert wird nur eine Summe je Tag, keine Uhrzeiten. ↑ vom Gerät gesendet, ↓ zum Gerät.</p>
 {{else}}<p class="leise">Noch keine Geräte eingerichtet.</p>{{end}}
 <h2>Datenmenge aller Geräte, letzte 28 Tage</h2>
 {{if .VerkehrFehler}}<p class="meldung warnung">Die Verkehrsstatistik ist gerade nicht abrufbar.</p>
@@ -38,6 +39,19 @@
 <p class="leise klein">Gezählt wird nur, was durch die WireGuard-Tunnel der Geräte geht, gleich ob normal, über Tor oder über den VPN-Ausgangs-Mixer, auch Zugriffe auf Cloud, Pad und Mail dieses Servers. Was der Server selbst lädt (Updates, Sperrlisten, Speedtests des Mixers, Mail von außen), zählt nicht mit. Die Werte sind verschlüsselte Tunnelbytes einschließlich WireGuard-Verpackung; 1 GB = 1.000.000.000 Byte. Gelöschte Geräte bleiben in den Summen enthalten.</p>
 {{end}}{{end}}
 {{end}}
+{{if not .Fehler}}<h2 id="verkehr">Ausgehender Verkehr des Servers</h2>
+{{if .AusgangFehler}}<p class="meldung warnung">Der ausgehende Verkehr ist gerade nicht abrufbar.</p>
+{{else}}{{with .Ausgang}}<div class="karte">
+{{if .Keine}}<p class="leise">Noch keine Messung.</p>
+{{else}}<p>{{.Monat}} bisher: <strong>{{.Bytes}}</strong>{{if .Ueber}} <span class="zustand warn">über der Warnschwelle</span>{{end}}.{{with .Seit}} Erfasst seit {{.}}; der Monat ist nicht vollständig gezählt.{{end}}</p>
+<p>Hochrechnung bis Monatsende: {{if .Hochrechnung}}<strong>{{.Hochrechnung}}</strong>{{if .HochUeber}} <span class="zustand warn">über der Warnschwelle</span>{{end}}{{else}}<span class="leise">ab dem 5. des Monats</span>{{end}}{{with .Vormonat}} · Vormonat: {{.}}{{end}}</p>{{end}}
+<form method="post" action="/verkehr" class="formular">
+<input type="hidden" name="csrf" value="{{$.CSRF}}">
+<label for="schwelle">Warnschwelle je Kalendermonat in TB</label>
+<p><input id="schwelle" name="schwelle" required inputmode="decimal" maxlength="6" pattern="[0-9]{1,4}([,.][0-9])?" value="{{.Schwelle}}"> TB <button type="submit">Speichern</button></p>
+</form>
+<p class="leise klein">Viele Hoster rechnen ausgehenden Verkehr über ein Inklusivvolumen hinaus extra ab. Bei Hetzner sind es für Cloud-Server in der EU derzeit 20 TB im Monat; jedes weitere angefangene TB kostet etwa 1 € netto (1,19 € brutto). Preise und Volumen deines Hosters bitte dort prüfen. Gezählt wird alles, was den Server verlässt: VPN-Geräte, Webseiten, Mail, Tor, die Tunnel des Ausgangs-Mixers und Updates (1 TB = 10¹² Byte). Die Zählung des Hosters weicht etwas ab; deshalb warnt der Server standardmäßig schon bei 10 TB. Er schickt höchstens zwei Mails im Monat ans Sammelpostfach: sobald die Hochrechnung bis Monatsende die Schwelle übersteigt (frühestens ab dem 5.) und sobald die Schwelle tatsächlich erreicht ist. Abschalten lassen sich die Mails im Adminbereich unter „Benachrichtigungen“.</p>
+</div>{{end}}{{end}}{{end}}
 <h2>DNS-Filter</h2>
 {{if .DNSFehler}}<p class="meldung warnung">Der DNS-Filter ist gerade nicht erreichbar.</p>
 {{else}}{{with .DNS}}<div class="karte">

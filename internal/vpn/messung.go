@@ -9,7 +9,8 @@ import (
 )
 
 // Messung der WireGuard-Zähler (SPEC.md 12.3): alle 60 Sekunden letzte
-// Verbindung und nichtnegative Byte-Deltas je Gerät, stündlich summiert.
+// Verbindung und nichtnegative Byte-Deltas je Gerät, stündlich summiert,
+// dazu die Verbindungszeit je Tag (online.go).
 // Die öffentliche Endpoint-Adresse wird beim Einlesen verworfen.
 
 // PeerZaehler ist der Stand eines Peers der Schnittstelle.
@@ -118,6 +119,9 @@ func (s *Store) Messen(ctx context.Context, peers map[string]PeerZaehler) error 
 		if !ok {
 			continue
 		}
+		if err := onlineBuchen(ctx, tx, g.ID, now, Verbunden(z.Handshake, now)); err != nil {
+			return err
+		}
 		if z.Handshake > g.Handshake {
 			if _, err := tx.ExecContext(ctx, `UPDATE peer SET last_handshake = ? WHERE id = ?`, z.Handshake, g.ID); err != nil {
 				return err
@@ -163,6 +167,9 @@ func (s *Store) Messen(ctx context.Context, peers map[string]PeerZaehler) error 
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM traffic_total_hour WHERE hour_utc < ?`, h-StundenGesamt+1); err != nil {
+		return err
+	}
+	if err := onlineAufraeumen(ctx, tx, now); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO setting (key, value) VALUES ('messung.zuletzt', ?)

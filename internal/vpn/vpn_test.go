@@ -579,7 +579,7 @@ func TestUmschaltenTor(t *testing.T) {
 	if enthaelt(fs.v4, b4) || enthaelt(fs.tor4, b4) || !d.S.UmschaltungOffen(ctx, b.ID) {
 		t.Fatalf("nach Fehler v4=%v tor4=%v", fs.v4, fs.tor4)
 	}
-	if v := d.ansicht(mustGeraet(t, d, b.ID), nil); !v.UmschaltungOffen {
+	if v := d.ansicht(mustGeraet(t, d, b.ID), nil, nil); !v.UmschaltungOffen {
 		t.Fatal("Ansicht zeigt die offene Umschaltung nicht")
 	}
 	torOK = true
@@ -597,7 +597,7 @@ func TestUmschaltenTor(t *testing.T) {
 	if enthaelt(fs.v4, b4) || enthaelt(fs.tor4, b4) || !enthaelt(fs.getrennt, b4) {
 		t.Fatalf("abgewählt: v4=%v tor4=%v getrennt=%v", fs.v4, fs.tor4, fs.getrennt)
 	}
-	if !d.ansicht(mustGeraet(t, d, b.ID), nil).TorGesperrt {
+	if !d.ansicht(mustGeraet(t, d, b.ID), nil, nil).TorGesperrt {
 		t.Fatal("Ansicht zeigt die Sperre nicht")
 	}
 	if _, err := d.Umschalten(ctx, a.ID, ModusTor); !errors.Is(err, ErrTorAbgewaehlt) {
