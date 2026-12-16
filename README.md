@@ -209,8 +209,10 @@ sh familienwoelkchen-install.sh --vorpruefung --domain DEINE-DOMAIN --ipv6 nein
 Gib mit `--ipv6 ja` oder `--ipv6 nein` an, ob der Server IPv6 nutzen soll. Ohne diese
 Angabe bricht die Vorprüfung auf einem Server mit IPv6-Adresse ab, weil sie nicht
 weiß, welche DNS-Einträge sie verlangen soll. Mit `ja` prüft sie zusätzlich die
-AAAA-Einträge, `v6check.DEINE-DOMAIN` und den PTR-Eintrag der IPv6. Die Vorprüfung
-nennt jede fehlende Voraussetzung mit genauer Abhilfe.
+AAAA-Einträge, `v6check.DEINE-DOMAIN` und den PTR-Eintrag der IPv6. Vorher fragt sie
+die wählbaren Komponenten ab (siehe Schritt 3), weil sie nur deren DNS-Namen prüft; mit
+`--komponenten` entfällt die Rückfrage. Die Vorprüfung nennt jede fehlende
+Voraussetzung mit genauer Abhilfe.
 
 **3. Installation.**
 
@@ -218,11 +220,15 @@ nennt jede fehlende Voraussetzung mit genauer Abhilfe.
 sh familienwoelkchen-install.sh --domain DEINE-DOMAIN
 ```
 
-Der Installer fragt nach IPv6, der Größe des Nextcloud-Speichers (mit Empfehlung)
-und zeigt den Fingerprint noch einmal zur Bestätigung. Abwählen lassen sich
-Etherpad (`--ohne-etherpad`), die Lernspiele (`--ohne-lernspiele`), der Tor-Modus
-(`--ohne-tor`) und die DNS-Filterlisten (`--ohne-dnsfilter`); `--help` nennt alle
-Optionen. Später wählst du das alles im Adminbereich. Am Ende zeigt er die
+Der Installer fragt nach IPv6, nach den wählbaren Komponenten, der Größe des
+Nextcloud-Speichers (mit Empfehlung) und zeigt den Fingerprint noch einmal zur
+Bestätigung. Immer dabei sind Startseite und Verwaltung, Mail, Nextcloud und das
+WireGuard-VPN. Etherpad, die Lernspiele, die DNS-Filterlisten und den Tor-Modus
+beantwortest du jeweils mit `ja` oder `nein`; jede Frage nennt den nötigen
+DNS-Namen, den Arbeitsspeicher und den Platz, am Ende kommt eine Zusammenfassung.
+Ohne Rückfragen gibst du die Wahl mit `--komponenten` an, etwa
+`--komponenten etherpad,lernspiele,dnsfilter,tor` oder `--komponenten keine`;
+`--help` nennt alle Optionen. Später wählst du das alles im Adminbereich. Am Ende zeigt er die
 Startpasswörter für admin, mail und vpn **einmalig**; schreibe sie sofort in deinen
 Passwortmanager.
 

@@ -136,11 +136,13 @@ func installCmd(args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&o.Domain, "domain", "", "Hauptdomain der Instanz")
 	fs.StringVar(&o.IPv4, "ipv4", "", "öffentliche IPv4, falls der Server mehrere hat")
 	fs.StringVar(&o.IPv6, "ipv6", "", "IPv6 nutzen: ja oder nein (später umschalten: nur im Terminal, mit Bestätigung aus einer zweiten SSH-Verbindung)")
-	fs.BoolVar(&o.NoEtherpad, "ohne-etherpad", false, "Etherpad bei der Erstinstallation abwählen")
+	fs.StringVar(&o.Komponenten, "komponenten", "", "Erstinstallation: wählbare Komponenten, „keine“ oder Liste aus "+install.KomponentenIDs()+" (ohne Angabe: Rückfrage je Komponente; ohne Terminal Pflicht)")
 	fs.BoolVar(&o.MitEtherpad, "mit-etherpad", false, "früher abgewähltes Etherpad wieder wählen (mit Vorprüfung von pad.)")
-	fs.BoolVar(&o.NoDNSFilter, "ohne-dnsfilter", false, "DNS-Filterlisten abwählen")
-	fs.BoolVar(&o.NoTor, "ohne-tor", false, "Tor-Modus abwählen")
-	fs.BoolVar(&o.NoLernspiele, "ohne-lernspiele", false, "Lernspiele bei der Erstinstallation abwählen (danach im Adminbereich)")
+	// Bis v1.10 gab es Abwahlschalter; sie enden mit einem Hinweis.
+	var veraltet []string
+	for _, n := range []string{"ohne-etherpad", "ohne-dnsfilter", "ohne-tor", "ohne-lernspiele"} {
+		fs.Var(veralteterSchalter{name: n, gesehen: &veraltet}, n, "entfallen; stattdessen --komponenten")
+	}
 	fs.IntVar(&o.SSHPort, "ssh-port", 0, "SSH-Port (Standard: der aktuelle Port)")
 	fs.StringVar(&o.Contact, "zertifikatskontakt", "", "Mailadresse für Let's Encrypt (optional)")
 	fs.StringVar(&o.ReleaseDir, "release-dir", "", "Verzeichnis der geprüften Freigabe (setzt das Startskript)")
@@ -157,6 +159,12 @@ func installCmd(args []string, stdout, stderr io.Writer) int {
 		fs.StringVar(&laborFile, "testlabor", "", "Laborprofil (nur Testbuild)")
 	}
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
+		return install.ExitUsage
+	}
+	if len(veraltet) > 0 {
+		fmt.Fprintf(stderr, "Die Option --%s gibt es seit v2.0 nicht mehr.\n"+
+			"Bei der Erstinstallation fragt der Installer jede wählbare Komponente einzeln ab; ohne Rückfragen gilt\n"+
+			"--komponenten LISTE (aus %s) oder --komponenten keine. Danach wählt der Adminbereich.\n", veraltet[0], install.KomponentenIDs())
 		return install.ExitUsage
 	}
 	if *confirm {
@@ -338,4 +346,18 @@ func readLimited(p string, max int) ([]byte, error) {
 		return nil, errors.New("Datei überschreitet die Größengrenze")
 	}
 	return b, nil
+}
+
+// veralteterSchalter nimmt einen entfallenen Schalter ohne Wert an, damit
+// der Aufruf mit einem Hinweis statt mit einem Parserfehler endet.
+type veralteterSchalter struct {
+	name    string
+	gesehen *[]string
+}
+
+func (v veralteterSchalter) String() string   { return "" }
+func (v veralteterSchalter) IsBoolFlag() bool { return true }
+func (v veralteterSchalter) Set(string) error {
+	*v.gesehen = append(*v.gesehen, v.name)
+	return nil
 }

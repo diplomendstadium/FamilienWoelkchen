@@ -99,6 +99,18 @@ func PlattenplanSumme() uint64 {
 
 const inodesMin = 500_000
 
+// MemTotal liefert MemTotal aus /proc/meminfo in Bytes.
+func MemTotal() (uint64, error) { return memTotal() }
+
+// ProfilFuer ordnet MemTotal einem Profil zu (unter 1,75 GiB ebenfalls das
+// kleine Profil; die Vorprüfung lehnt solche Server ab).
+func ProfilFuer(mem uint64) Profil {
+	if mem >= ramStandardMin {
+		return ProfilStandard
+	}
+	return ProfilKlein
+}
+
 func memTotal() (uint64, error) {
 	f, err := os.Open("/proc/meminfo")
 	if err != nil {

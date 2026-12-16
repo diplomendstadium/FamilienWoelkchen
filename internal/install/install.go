@@ -66,10 +66,13 @@ const (
 
 // Options steuert einen Aufruf.
 type Options struct {
-	Domain     string
-	IPv4       string
-	IPv6       string
-	NoEtherpad bool
+	Domain string
+	IPv4   string
+	IPv6   string
+	// Komponenten ist die Wahl der Erstinstallation (--komponenten: „keine“
+	// oder IDs mit Komma, SPEC.md 3.3.1); leer: im Terminal fragen.
+	Komponenten string
+	NoEtherpad  bool
 	// MitEtherpad wählt ein früher abgewähltes Etherpad wieder (SPEC.md 3.3.1);
 	// die Vorprüfung prüft dann auch pad. erneut.
 	MitEtherpad bool
@@ -130,6 +133,8 @@ type installer struct {
 	caddyNeustart bool
 	// adminNeueGruppe: fw-admin ist neu in der Socketgruppe der Lernspiele.
 	adminNeueGruppe bool
+	// leser liest die Antworten im Terminal (ein Puffer für alle Fragen).
+	leser *bufio.Reader
 }
 
 // Run führt Vorprüfung und Installation aus und liefert den Exitcode.
@@ -263,12 +268,7 @@ func (in *installer) recheckCommand() string {
 	if in.opt.IPv6 != "" {
 		args = append(args, "--ipv6 "+in.opt.IPv6)
 	}
-	if in.opt.NoEtherpad {
-		args = append(args, "--ohne-etherpad")
-	}
-	if in.opt.NoLernspiele {
-		args = append(args, "--ohne-lernspiele")
-	}
+	args = append(args, "--komponenten "+KomponentenText(in.opt.wahlAusOptionen()))
 	return strings.Join(args, " ")
 }
 
@@ -276,6 +276,10 @@ func (in *installer) recheckCommand() string {
 func (in *installer) resolveInputs() int {
 	o := &in.opt
 	if s := in.st; s != nil {
+		if o.Komponenten != "" {
+			fmt.Fprintln(in.out, "Die Komponenten dieser Installation werden im Adminbereich gewählt und abgewählt, nicht über --komponenten.")
+			return ExitUsage
+		}
 		si := s.Inputs
 		mism := func(what, old, nw string) int {
 			fmt.Fprintf(in.out, "Die %s dieser Installation ist %q; angegeben wurde %q.\n"+
@@ -309,11 +313,11 @@ func (in *installer) resolveInputs() int {
 		}
 		o.NoEtherpad = o.NoEtherpad || (!si.Etherpad && !o.MitEtherpad)
 		if o.NoEtherpad && si.Etherpad {
-			fmt.Fprintln(in.out, "Etherpad wird im Adminbereich unter „Etherpad“ abgewählt (mit Löschung aller Pads), nicht über --ohne-etherpad.")
+			fmt.Fprintln(in.out, "Etherpad wird im Adminbereich unter „Etherpad“ abgewählt (mit Löschung aller Pads).")
 			return ExitUsage
 		}
 		if o.NoLernspiele && s.Steps["https"] == "erledigt" {
-			fmt.Fprintln(in.out, "Die Lernspiele werden im Adminbereich unter „Lernspiele“ abgewählt (mit Löschung aller Konten und Spielstände), nicht über --ohne-lernspiele.")
+			fmt.Fprintln(in.out, "Die Lernspiele werden im Adminbereich unter „Lernspiele“ abgewählt (mit Löschung aller Konten und Spielstände).")
 			return ExitUsage
 		}
 		o.NoDNSFilter = o.NoDNSFilter || !si.DNSFilter
@@ -321,7 +325,7 @@ func (in *installer) resolveInputs() int {
 		// abgewählt (SPEC.md 3.3.1); eine Wiederholung übernimmt diese Wahl.
 		torAktuell := TorWahlAktuell(si.Tor)
 		if o.NoTor && torAktuell {
-			fmt.Fprintln(in.out, "Der Tor-Modus wird im Adminbereich auf der Übersicht abgewählt, nicht über --ohne-tor.")
+			fmt.Fprintln(in.out, "Der Tor-Modus wird im Adminbereich auf der Übersicht abgewählt.")
 			return ExitUsage
 		}
 		o.NoTor = !torAktuell
@@ -336,6 +340,12 @@ func (in *installer) resolveInputs() int {
 	if o.Domain == "" {
 		fmt.Fprintln(in.out, "Die Hauptdomain fehlt. Aufruf mit --domain DEINEDOMAIN.de")
 		return ExitUsage
+	}
+	if in.st == nil {
+		// Erstinstallation: Komponenten wählen (SPEC.md 3.3.1).
+		if code := in.waehleKomponenten(); code != 0 {
+			return code
+		}
 	}
 	if o.IPv6 != "" && o.IPv6 != "ja" && o.IPv6 != "nein" {
 		fmt.Fprintln(in.out, "--ipv6 erwartet ja oder nein.")
@@ -412,8 +422,22 @@ func currentSSHPort() int {
 
 func (in *installer) ask(prompt string) string {
 	fmt.Fprint(in.out, prompt)
-	line, _ := bufio.NewReader(in.opt.In).ReadString('\n')
+	if in.leser == nil {
+		in.leser = bufio.NewReader(in.opt.In)
+	}
+	line, _ := in.leser.ReadString('\n')
 	return strings.TrimSpace(line)
+}
+
+// frage liest eine Antwort klein geschrieben; ende meldet das Ende der
+// Eingabe ohne Antwort.
+func (in *installer) frage(prompt string) (antwort string, ende bool) {
+	fmt.Fprint(in.out, prompt)
+	if in.leser == nil {
+		in.leser = bufio.NewReader(in.opt.In)
+	}
+	line, err := in.leser.ReadString('\n')
+	return strings.ToLower(strings.TrimSpace(line)), err != nil && strings.TrimSpace(line) == ""
 }
 
 // confirmFingerprint zeigt den eingebauten Vertrauensanker zur Bestätigung

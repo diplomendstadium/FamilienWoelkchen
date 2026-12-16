@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"strings"
 	"testing"
 
@@ -64,5 +65,16 @@ func TestAnwahlMoeglich(t *testing.T) {
 	st = &install.State{Phase: install.PhaseIncomplete, Steps: map[string]string{"netz": "erledigt", "zugaenge": "erledigt"}}
 	if anwahlMoeglich(st) {
 		t.Fatal("Etherpad nicht gewählt")
+	}
+}
+
+// Die Abwahlschalter bis v1.10 enden mit einem Hinweis auf --komponenten.
+func TestVeralteteAbwahlschalter(t *testing.T) {
+	for _, n := range []string{"--ohne-etherpad", "--ohne-lernspiele", "--ohne-tor", "--ohne-dnsfilter"} {
+		var out, errb bytes.Buffer
+		if code := installCmd([]string{"--domain", "familie.test", n}, &out, &errb); code != install.ExitUsage ||
+			!strings.Contains(errb.String(), "seit v2.0 nicht mehr") || !strings.Contains(errb.String(), "--komponenten") {
+			t.Errorf("%s: %d %q", n, code, errb.String())
+		}
 	}
 }

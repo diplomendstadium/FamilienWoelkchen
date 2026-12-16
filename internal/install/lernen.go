@@ -149,7 +149,7 @@ func (in *installer) stepLernen(ctx context.Context) error {
 			return err
 		}
 	}
-	// Wahl: bei der Erstinstallation nach --ohne-lernspiele, nach einem
+	// Wahl: bei der Erstinstallation nach der Komponentenwahl, nach einem
 	// Update gewählt (die Spiele gab es schon); danach im Adminbereich.
 	if _, err := os.Stat(LernenWahlPfad); errors.Is(err, os.ErrNotExist) {
 		if err := lernen.SchreibeWahl(LernenWahlPfad, !in.opt.NoLernspiele); err != nil {
@@ -191,7 +191,7 @@ func (in *installer) stepLernen(ctx context.Context) error {
 	}
 	if gewaehlt && !p.Aktiv && lernenPflicht(in.st, in.opt) {
 		hilfe := append([]string{}, p.Befund...)
-		hilfe = append(hilfe, "Den DNS-Eintrag setzen und den Aufruf wiederholen, oder ohne Lernspiele installieren (--ohne-lernspiele).")
+		hilfe = append(hilfe, "Den DNS-Eintrag setzen und den Aufruf wiederholen, oder ohne Lernspiele installieren (--komponenten ohne lernspiele).")
 		return failStep(ExitStep, "DNS von "+lernen.Host(in.st.Inputs.Domain)+" zeigt nicht auf diesen Server", hilfe...)
 	}
 	return nil

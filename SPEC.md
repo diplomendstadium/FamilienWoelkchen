@@ -283,8 +283,40 @@ Das System verwendet Tor als Client; es betreibt keinen öffentlichen Tor-Exit.
 
 #### 3.3.1 Wählbare Komponenten
 
-Der Betreiber kann bei der Installation und später im Adminpanel einzelne
-Komponenten bewusst abwählen, etwa um Arbeitsspeicher zu sparen:
+Pflicht sind Startseite und Verwaltung, Mail, Nextcloud und WireGuard; alle übrigen
+Komponenten wählt der Betreiber bei der Erstinstallation ausdrücklich und ändert die
+Wahl später im Adminpanel:
+
+**Wahl bei der Erstinstallation.** Nach der Hauptdomain fragt der Installer im
+Terminal jede wählbare Komponente einzeln mit „ja“ oder „nein“ ab; es gibt keine
+Vorgabe, eine leere oder andere Antwort wird wiederholt, das Ende der Eingabe gilt als
+nein. Jede Frage nennt Zweck, zusätzlichen DNS-Namen (oder keinen), geplanten
+Arbeitsspeicher im Profil des Servers und Plattenbedarf. Danach zeigt er eine
+Zusammenfassung mit dem geplanten Arbeitsspeicher und verlangt die Bestätigung; „nein“
+bietet eine neue Wahl an oder bricht ohne Änderung ab. Passt die Wahl nicht in den
+Arbeitsspeicher (Grundbedarf der Pflichtbestandteile, Bedarf der gewählten Komponenten
+und 256 MiB Reserve über MemTotal), fragt er erneut. Ohne Terminal
+(`--nicht-interaktiv`) ist `--komponenten LISTE` Pflicht: `keine` oder die IDs
+`etherpad`, `lernspiele`, `dnsfilter` und `tor` mit Komma getrennt; unbekannte oder
+doppelte IDs und eine Wahl über dem Arbeitsspeicher brechen vor jeder Änderung ab.
+`--komponenten` gilt nur für die Erstinstallation; auf einer eingerichteten
+Installation verweist der Installer auf den Adminbereich. Die bis v1.10 vorhandenen
+Schalter `--ohne-etherpad`, `--ohne-lernspiele`, `--ohne-tor` und `--ohne-dnsfilter`
+enden mit einem Hinweis auf `--komponenten`. Die Vorprüfung prüft nur die DNS-Namen
+gewählter Komponenten. Ein Update übernimmt die bestehende Wahl.
+
+| Komponente (ID) | Arbeitsspeicher 2 GB / 4 GB | Platz |
+|---|---|---|
+| Pflichtbestandteile zusammen | 840 / 920 MiB | – |
+| Etherpad (`etherpad`, pad.) | 300 / 380 MiB | 1 GiB Volume |
+| Lernspiele (`lernspiele`, lernen.) | 64 MiB | unter 50 MB |
+| DNS-Filterlisten (`dnsfilter`) | 200 MiB | etwa 100 MB |
+| Tor-Modus (`tor`) | 64 MiB | etwa 50 MB |
+
+Die Werte sind Planungswerte aus den Messungen in S9 einschließlich kurzer Spitzen
+(Abschnitt 20.1) und werden im Labor jeder Version bestätigt.
+
+Wirkung beim späteren Abwählen:
 
 | Komponente | Pflicht oder wählbar | Wirkung beim Abwählen |
 |---|---|---|
@@ -292,10 +324,10 @@ Komponenten bewusst abwählen, etwa um Arbeitsspeicher zu sparen:
 | Nextcloud mit Notizen | Pflicht | – |
 | Mailserver | Pflicht; bei Port-25-Problem installiert, Mailempfang und -versand inaktiv | – |
 | WireGuard-VPN | Pflicht | – |
-| Etherpad | Wählbar, Standard an | Erst nach ausdrücklicher Bestätigung; alle Pads werden aus dem Livebestand gelöscht; Dienst gestoppt und deaktiviert; pad. muss nicht im DNS stehen und wird nicht ausgeliefert |
-| DNS-Filterlisten | Wählbar, Standard an | Keine Sperrlisten geladen; der verschlüsselte DNS-Weiterleiter für VPN-Peers bleibt aktiv, ohne unverschlüsselten Fallback |
-| Tor-Modus | Wählbar, Standard an | Tor-Dienst gestoppt; Peers im Tor-Modus bleiben gesperrt, bis sie auf normal umgestellt werden oder Tor wieder aktiv ist; nie stilles Umschalten auf direkten Verkehr |
-| Lernspiele (1x1-Trainer, Erdkundig; Abschnitt 10.5) | Wählbar, Standard an | Erst nach ausdrücklicher Bestätigung; alle Konten, Spielstände und Einladungscodes werden gelöscht; Dienst gestoppt und deaktiviert; lernen. muss nicht im DNS stehen und wird nicht ausgeliefert; die früheren Adressen unter `/werkzeuge/` leiten nicht mehr weiter |
+| Etherpad | Wählbar | Erst nach ausdrücklicher Bestätigung; alle Pads werden aus dem Livebestand gelöscht; Dienst gestoppt und deaktiviert; pad. muss nicht im DNS stehen und wird nicht ausgeliefert |
+| DNS-Filterlisten | Wählbar | Keine Sperrlisten geladen; der verschlüsselte DNS-Weiterleiter für VPN-Peers bleibt aktiv, ohne unverschlüsselten Fallback |
+| Tor-Modus | Wählbar | Tor-Dienst gestoppt; Peers im Tor-Modus bleiben gesperrt, bis sie auf normal umgestellt werden oder Tor wieder aktiv ist; nie stilles Umschalten auf direkten Verkehr |
+| Lernspiele (1x1-Trainer, Erdkundig; Abschnitt 10.5) | Wählbar | Erst nach ausdrücklicher Bestätigung; alle Konten, Spielstände und Einladungscodes werden gelöscht; Dienst gestoppt und deaktiviert; lernen. muss nicht im DNS stehen und wird nicht ausgeliefert; die früheren Adressen unter `/werkzeuge/` leiten nicht mehr weiter |
 
 Regeln: Abwählen ist immer eine bewusste, angezeigte Entscheidung des Betreibers,
 nie eine automatische Einsparung. Adminpanel und Startseite zeigen nur gewählte
@@ -327,10 +359,8 @@ Ausweichweg bestehen bleibt. Während des Auftrags läuft keine Ausfallmeldung
 Die DNS-Filterlisten werden im Adminpanel mit ausdrücklichem Häkchen und frischer
 Bestätigung abgewählt und ohne erneute Bestätigung wieder gewählt; solange sie
 abgewählt sind, bleibt ein Hinweis in der Fehlerübersicht offen.
-Die Lernspiele werden bei der Erstinstallation mit `--ohne-lernspiele` abgewählt,
-danach nur noch im Adminpanel (Reiter „Lernspiele“); auf einer eingerichteten
-Installation lehnt der Installer `--ohne-lernspiele` ab und verweist auf den
-Adminbereich. Die Abwahl verlangt das Häkchen „Ich habe verstanden, dass alle
+Die Lernspiele werden nach der Erstinstallation nur im Adminpanel (Reiter
+„Lernspiele“) ab- und wieder gewählt. Die Abwahl verlangt das Häkchen „Ich habe verstanden, dass alle
 Konten gelöscht werden“ und eine frische Bestätigung und läuft als Auftrag
 `lernen-abwahl`: Zuerst enden Host und Weiterleitungen in Caddy, dann stoppt der
 Dienst, dann wird seine Datenbank gelöscht (`LERNEN_ABGEWAEHLT` bleibt als Hinweis
@@ -444,7 +474,7 @@ Server ohne IPv6 läuft.
 | A33 | Installation, Wiederherstellung und Updates zeigen im Terminal Animation, Fortschrittsbalken, verstrichene Zeit und gekennzeichnete ungefähre oder als unbekannt ausgewiesene Restzeit; ein Hängen ist erkennbar | S1/S3/S9, T31 |
 | A34 | Nextcloud mit verpflichtendem TOTP für alle Konten, öffentlichen Linkfreigaben nur mit Passwort und höchstens 14 Tagen Ablauf, abgeschalteter Föderation, ohne Mailversand und ohne zusätzliche ruhende Verschlüsselung | S4, T32 |
 | A35 | Benachrichtigung des Betreibers per Mail bei wichtigen Ereignissen und Erinnerung an das Vollbackup | S3/S8, T33 |
-| A36 | Wählbare Komponenten Etherpad, DNS-Filterlisten und Tor-Modus mit bewusster, angezeigter Ab- und Wiederanwahl | S1–S9, T26 |
+| A36 | Wählbare Komponenten Etherpad, Lernspiele, DNS-Filterlisten und Tor-Modus mit bewusster, angezeigter Ab- und Wiederanwahl; bei der Erstinstallation ausdrückliche Wahl je Komponente ohne Vorgabe (im Terminal mit DNS-Name, Arbeitsspeicher und Platz, Zusammenfassung und RAM-Prüfung; ohne Terminal `--komponenten`) | S1–S9, v2.0, T26, T69 |
 | A37 | Testbuilds mit separatem Testschlüssel, die nie veröffentlicht werden; Releasebuilds enthalten ausschließlich den Release-Schlüssel | S0/S9, T27 |
 | A38 | Lokaler rekursiver DNSSEC-validierender Resolver und NTS-gesicherte Zeit für den Eigenbedarf des Hosts | S1, T34 |
 | A39 | Root-Notfallbefehl für Verwaltungszugänge und Live-Mitlesen von Rohausgaben ohne Speicherung, beides ohne Webweg | S2/S3, T35 |
@@ -4507,6 +4537,7 @@ beauftragt:
 | T66 | Lückenabgleich: betroffener Teil für jedes Modul aus `go.mod`; Kennungen nur für nicht einkompilierte Go-Pakete als ungenutzt ohne Mail; bereitliegende Freigabe gegen den Release-Schlüssel geprüft und abgeglichen, „per Update auf dem Server“ nur, wenn sie den Fund behebt; Warnmail mit Teil, Kennungen und Abhilfe; Etherpad-Bündel ohne entfernte Pakete, Lockfile ohne verschobene Versionen |
 | T67 | Geräteliste nach letzter Verbindung (nie verbundene am Ende, Gleichstand nach Name); Verbindungszeit je Tag aus Minuten mit Handshake ≤ 180 s, Grenze 180/181 s, Tage nach 15 Tagen gelöscht, Durchschnitt über 14 Tage, „gemessen seit“, Entfernen mit dem Gerät; ausgehender Verkehr aus den Ethernet-Schnittstellen über Monatswechsel, Neustart (Boot-ID) und unplausible Sprünge, Hochrechnung erst ab dem 5., je Warnstufe eine Meldung im Monat, Schwelle 0,1 bis 1.000 TB mit einer Nachkommastelle, Behebung beim Monatswechsel; Zählerstand nicht in Sicherungen; Rückrollen auf v1.10 liest die Datenbank weiter (Unit-Tests mit eingestellter Uhr) |
 | T68 | Listenmasken: Tabelle und Masken wie die einfache Mengenfassung, Anfrage liefert genau die Listen, die sie sperren würden (Zufallsvergleich); eindeutige Einträge mit Elterndomain anderer Listen, Ausnahmen und Freigaben; Zählung beteiligt/allein über den Handler, Ausnahmen und Freigaben für keine Liste, Stunden nach 14 Tagen gelöscht, Entfernen mit der Liste; Speicher des Neuaufbaus mit den echten Standardlisten gemessen |
+| T69 | Komponentenwahl: Rückfrage je Komponente ohne Vorgabe (leere und ungültige Antworten wiederholt, Ende der Eingabe als nein), Zusammenfassung, Abbruch ohne Änderung; `--komponenten` mit Liste und `keine`, unbekannte und doppelte IDs abgelehnt, Pflicht ohne Terminal, auf eingerichteter Installation abgelehnt; RAM-Prüfung (alle Komponenten passen auf 2 GB, nicht auf 1,5 GiB); entfallene `--ohne-*`-Schalter mit Hinweis; im Labor frische Installation mit allen und mit keiner Komponente |
 
 Datenschutztests können nur die untersuchten Pfade und Versionen nachweisen;
 zusätzlich sind Konfiguration und Datenmodell zu prüfen. Ein einfaches Suchen nach
