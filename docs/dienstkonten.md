@@ -2,7 +2,9 @@
 
 SPEC.md 5.2 verlangt dokumentierte Identitäten, Dateirechte und tatsächliche
 Berechtigungen je Sicherheitsdomäne. Diese Datei beschreibt den aktuellen Stand und
-wird mit jeder Stufe fortgeschrieben (bis S1 unter `docs/s1/dienstkonten.md`).
+wird mit jeder Version fortgeschrieben; ein Test in `tools/test` gleicht die Konten
+mit dem Installer ab. Die Spalte „Seit“ nennt die Stufe oder Version, in der das
+Konto hinzukam.
 
 ## Konten
 
@@ -28,6 +30,12 @@ wird mit jeder Stufe fortgeschrieben (bis S1 unter `docs/s1/dienstkonten.md`).
 | `fw-vmail` | eigenes Systemkonto, gesperrt | besitzt die Postfächer; Dovecot greift als dieses Konto zu (`first_valid_uid` = `last_valid_uid`) | `fw-vmail` | S8 |
 | `postfix`, `dovecot`, `dovenull` | Pakete `postfix`, `dovecot-core` | Postfix (SMTP, Submission, Warteschlange, Chroot wie Debian), Dovecot (IMAP, LMTP, Anmeldeprüfung) | Debian-Vorgabe | S8 |
 | `fw-lernen` | eigenes Systemkonto | Lernspiele: Konten der Kinder, Spielstände, Einladungscodes, Bestenlisten (v1.8) | Primärgruppe `fw-lernen-rpc` (Socketgruppe des Verwaltungssockets, ohne `chown`); nicht `fw-broker` | v1.8 |
+| `fw-podcast` | eigenes Systemkonto | Podcast-Proxy von AudioTeppich (eigener PHP-FPM-Pool, speichert nichts) | `fw-podcast`; im Dienst `fw-podcast-web` | v1.1 |
+| `fw-tordateien` | eigenes Systemkonto | Verwaltung der Tor-Freigaben unter `tor.` (Zugang `tordateien`, eigene Datenbank und TOTP) | `fw-tordateien`, `fw-broker`, `fw-torablage` (API-Socket der Ablage) | v2.0 |
+| `fw-torablage` | eigenes Systemkonto | Ablage der Tor-Freigaben: Chiffrate auf dem Volume `/srv/torablage`, Freigabeliste, Auslieferung an die Onion-Tor-Instanz; kein Netz | `fw-torablage`, `fw-broker` | v2.0 |
+| `fw-toronion` | eigenes Systemkonto | eigene Tor-Instanz nur für die Onion-Dienste der Freigaben (kein SOCKS-, kein Steuerport) | `fw-toronion` (nicht `fw-broker`) | v2.0 |
+| `prosody` | Paket `prosody` | XMPP-Server mit eigener Konfiguration unter `/etc/familienwoelkchen/xmpp/prosody`, Daten auf dem Volume `/srv/xmpp` | `prosody` | v2.0 |
+| `fw-xmpppin` | eigenes Systemkonto | öffentliche Seite unter `xmpp.` mit Kontoerstellung per PIN; kein Netz, keine Daten | `fw-xmpppin`, `fw-broker` | v2.0 |
 
 Die Gruppe `fw-nextcloud-web` (seit S4) enthält nur `fw-nextcloud` und `caddy` und
 öffnet ausschließlich den PHP-Socket `/run/familienwoelkchen-nextcloud/php.sock`
@@ -56,6 +64,21 @@ einziges weiteres Mitglied ist `fw-admin` (Adminbereich, Reiter „Lernspiele“
 Laufzeitverzeichnis ist `fw-lernen:fw-lernen-rpc` 0750, das Datenverzeichnis 0700 und
 damit für die Gruppe unerreichbar. Den Websocket der Spiele legt systemd an
 (`/run/familienwoelkchen-web/lernen.sock`, `root:caddy` 0660); nur Caddy verbindet.
+
+Die Gruppe `fw-podcast-web` (seit v1.1) enthält nur `fw-podcast` und `caddy` und
+öffnet ausschließlich den Socket des Podcast-Pools.
+
+Die Gruppe `fw-torablage` (seit v2.0) ist die Primärgruppe der Ablage; einziges
+weiteres Mitglied ist `fw-tordateien`. Sie öffnet nur den API-Socket der Ablage
+(Liste, Anlegen, Teil-Upload, Fertigstellen, Beenden); Chiffrate und Seeds bleiben
+unerreichbar. Den Socket für die Onion-Seite legt systemd an
+(`/run/familienwoelkchen-torablage-onion/onion.sock`, `root:fw-toronion` 0660). Die
+Seeds der Onion-Dienste liegen in `/etc/familienwoelkchen/toronion` (`root:fw-toronion`
+2750); nur der Broker schreibt dort, die Tor-Instanz liest.
+
+Die Gruppe `prosody` öffnet den Admin-Socket von Prosody (UMask 0007). Mitglied über
+`SupplementaryGroups` ist nur der Broker, der darüber Konten, Blöcke und PINs
+verwaltet; die PIN-Seite selbst ruft nur Brokeroperationen auf.
 
 Die eigenen Konten sind Systemkonten ohne Heimatverzeichnis (`/nonexistent`), mit
 Shell `/usr/sbin/nologin` und gesperrtem Passwort (`usermod --lock`). Die Gruppe

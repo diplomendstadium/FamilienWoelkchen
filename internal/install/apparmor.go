@@ -259,10 +259,14 @@ func verwaltungProfil(dienst string) appArmorProfil {
 	return p
 }
 
+// VerwaltungsDienste sind die Verwaltungsoberflächen mit eigenem Zugang, eigenem
+// Dienstkonto fw-DIENST und eigenem AppArmor-Profil.
+var VerwaltungsDienste = []string{"admin", "mail", "vpn", "tordateien"}
+
 // AlleAppArmorProfile liefert alle Dienstprofile.
 func alleAppArmorProfile() []appArmorProfil {
 	out := append([]appArmorProfil{}, appArmorProfile...)
-	for _, d := range []string{"admin", "mail", "vpn", "tordateien"} {
+	for _, d := range VerwaltungsDienste {
 		out = append(out, verwaltungProfil(d))
 	}
 	return out

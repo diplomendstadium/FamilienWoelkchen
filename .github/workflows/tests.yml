@@ -1,0 +1,34 @@
+# Automatischer Regressionsschutz (SPEC.md 23, PROZESS.md): führt bei jedem Push
+# und Pull Request dieselbe vollständige Prüfung aus wie lokal – gofmt, vet, alle
+# Tests mit Race-Detektor und Abdeckungs-Sperrklinke, Doku-Abgleich und die
+# Testbuild-Tests mit einem frisch erzeugten, sofort wieder gelöschten
+# Testschlüssel. Der Lauf braucht keine Geheimnisse und darf nichts schreiben;
+# Releasebau und Signatur bleiben lokal beim Herausgeber (PROZESS.md 26).
+# Fremde Actions sind auf einen Commit festgelegt, nicht auf ein Tag.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tools-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: tools/test
+        run: sh tools/test

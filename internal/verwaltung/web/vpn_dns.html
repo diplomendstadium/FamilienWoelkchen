@@ -33,6 +33,7 @@
 
 <h2>Resolver</h2>
 <p class="leise">Anfragen gehen verschlüsselt (DNS over HTTPS) an Rang 1. Rang 2 wird nur gefragt, wenn Rang 1 nicht erreichbar ist, Rang 3 nur, wenn beide ausfallen. Fallen alle aus, antwortet der Filter aus dem Zwischenspeicher oder mit einem Fehler, nie unverschlüsselt. Jeder Resolver wird alle fünf Minuten geprüft.</p>
+<p class="leise klein">Der antwortende Resolver sieht die erlaubten Namen und die Adresse dieses Servers, aber nicht, welches Gerät gefragt hat; Angaben über das Netz des Geräts (EDNS Client Subnet) schickt der Filter nicht mit. Geräte im Tor-Modus und am VPN-Ausgangs-Mixer nutzen diese Resolver nicht.</p>
 {{range .Resolver}}<div class="karte">
 <p><strong>Rang {{.Rang}}</strong> <span class="zustand {{if .Erreichbar}}gut{{else}}schlecht{{end}}">{{if .Erreichbar}}erreichbar{{else}}nicht erreichbar seit {{.Ausfall}}{{end}}</span></p>
 <p class="leise klein">Letzte Prüfung {{.Check}} · weitergegebene Anfragen 24 h: {{.Versuche}}, davon beantwortet {{.Erfolge}}</p>

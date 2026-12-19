@@ -1,6 +1,6 @@
 # Abhängigkeiten von FamilienWölkchen
 
-Stand: 14. Dezember 2026, Version v1.9.
+Stand: 19. Dezember 2026, Version v2.1.
 Diese Liste erfasst jede direkte und transitive Abhängigkeit mit genauer Version,
 Zweck, Herkunft und SPDX-Lizenz (SPEC.md Abschnitt 5.4). Die maschinenlesbare
 Fassung ist die `sbom.json` jeder Freigabe; `release/go-licenses.json` ordnet jedem
@@ -35,9 +35,9 @@ Programmarchivs):
 | `golang.org/x/net` | v0.65.0 | von `miekg/dns` genutzt (IPv4/IPv6-Socketoptionen); `publicsuffix` für die organisatorische Domain bei DMARC (S8) | https://proxy.golang.org/ | BSD-3-Clause |
 | `golang.org/x/sys` | v0.51.0 | Terminal, `statfs`/`fallocate`, Systemaufrufe | https://proxy.golang.org/ | BSD-3-Clause |
 | `github.com/pquerna/otp` | v1.5.0 | TOTP nach RFC 6238 (Codeerzeugung, otpauth-URI, QR-Bild); Pflegezustand in S2 geprüft: letzte Sicherheitskorrektur Dezember 2024, nicht archiviert, keine OSV-Meldung | https://proxy.golang.org/ | Apache-2.0 (mit NOTICE) |
-| `github.com/boombuler/barcode` | v1.1.1 | QR-Code-Erzeugung für `pquerna/otp` (lokal, kein Fremddienst) | https://proxy.golang.org/ | MIT |
+| `github.com/boombuler/barcode` | v1.2.0 | QR-Code-Erzeugung für `pquerna/otp` (lokal, kein Fremddienst) | https://proxy.golang.org/ | MIT |
 | `modernc.org/sqlite` | v1.64.0 | SQLite ohne cgo für Verwaltungs- und Ereignisdatenbanken | https://proxy.golang.org/ | BSD-3-Clause AND blessing (SQLite gemeinfrei) |
-| `modernc.org/libc` | v1.83.2 | C-Laufzeit für `modernc.org/sqlite` (enthält Teile von musl, go-netdb, nixpkgs) | https://proxy.golang.org/ | BSD-3-Clause AND MIT |
+| `modernc.org/libc` | v1.83.3 | C-Laufzeit für `modernc.org/sqlite` (enthält Teile von musl, go-netdb, nixpkgs) | https://proxy.golang.org/ | BSD-3-Clause AND MIT |
 | `modernc.org/mathutil` | v1.7.1 | von `modernc.org/libc` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
 | `modernc.org/memory` | v1.13.2 | Speicherverwaltung von `modernc.org/libc` | https://proxy.golang.org/ | BSD-3-Clause |
 | `github.com/dustin/go-humanize` | v1.1.0 | von `modernc.org/libc` genutzt | https://proxy.golang.org/ | MIT |
@@ -54,9 +54,9 @@ Programmarchivs):
 | `github.com/quic-go/quic-go` | v0.66.0 | von `dnsproxy` genutzt (HTTP/3, DoQ; FamilienWölkchen nutzt nur DoH über HTTP/2) | https://proxy.golang.org/ | MIT |
 | `github.com/quic-go/qpack` | v0.6.0 | von `quic-go` genutzt | https://proxy.golang.org/ | MIT |
 | `github.com/robfig/cron/v3` | v3.0.1 | von `golibs` genutzt (Zeitpläne) | https://proxy.golang.org/ | MIT |
-| `golang.org/x/exp` | v0.0.0-20261214193729-c46b427933ef | von `golibs` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
+| `golang.org/x/exp` | v0.0.0-20261218190411-d2ce13eaf1d9 | von `golibs` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
 | `golang.org/x/text` | v0.45.0 | Unicode-Normalisierung und Sortierung der Benutzernamen der Lernspiele; außerdem von `x/net` und `golibs` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
-| `gonum.org/v1/gonum` | v0.17.0 | von `dnsproxy` genutzt (gewichtete Upstreamwahl; hier ohne Wirkung, weil der DNS-Filter genau einen Upstream mit eigener fester Rangfolge übergibt) | https://proxy.golang.org/ | BSD-3-Clause |
+| `gonum.org/v1/gonum` | v0.18.0 | von `dnsproxy` genutzt (gewichtete Upstreamwahl; hier ohne Wirkung, weil der DNS-Filter genau einen Upstream mit eigener fester Rangfolge übergibt) | https://proxy.golang.org/ | BSD-3-Clause |
 | `github.com/c2h5oh/datasize` | v0.0.0-20231215233829-aa82cc1e6500 | von `dnsproxy` genutzt (Größenangaben) | https://proxy.golang.org/ | MIT |
 | `golang.org/x/sync` | v0.25.0 | von `dnsproxy` genutzt (`singleflight`) | https://proxy.golang.org/ | BSD-3-Clause |
 | `github.com/emersion/go-milter` | v0.5.0 | Milter-Protokoll zwischen Postfix und Maildienst (Absenderregeln, Basisprüfung; S8) | https://proxy.golang.org/ | BSD-2-Clause |
@@ -68,7 +68,7 @@ Programmarchivs):
 
 Nur beim Bauen oder für Tests aufgelöst, nicht einkompiliert: `golang.org/x/mod`,
 `golang.org/x/tools`, `golang.org/x/term`, `github.com/mattn/go-isatty` v0.0.24,
-`github.com/ncruces/go-strftime` v1.2.1 (BSD-3-Clause bzw. MIT) sowie `c2sp.org/CCTV/age`
+`github.com/ncruces/go-strftime` v1.2.2 (BSD-3-Clause bzw. MIT) sowie `c2sp.org/CCTV/age`
 (nur Testvektoren der age-eigenen Tests, in `go.sum` verzeichnet).
 
 Nicht übernommen: `golang.zx2c4.com/wireguard/wgctrl`. Der WireGuard-Adapter steuert die
@@ -124,8 +124,8 @@ OSI-anerkannt), rspamd 3.12.1 (Inhaltsfilter), Caddy 2.6.2 und Node.js 20.19
 | Komponente | Version | Quelle | Signaturschlüssel (OpenPGP) | Rahmen | SPDX-Lizenz |
 |---|---|---|---|---|---|
 | Caddy (`caddy`) | 2.11.9 | `https://dl.cloudsmith.io/public/caddy/stable/deb/debian/` Suite `any-version`, Komponente `main` | `65760C51EDEA2017CEA2CA15155B6D79CA56EA34` | 2, ab 2.11.9 | Apache-2.0 |
-| Prosody (`prosody`) | 13.0.8-1~trixie1 | `https://packages.prosody.im/debian/` Suite `trixie`, Komponente `main` (Archiv `stable`); APT-Pinning nur für `prosody`, alle anderen Pakete der Quelle gesperrt | `AD3B912769C5F962DCBA7956F7A37EB33D0B25D7` | 13, ab 13.0.8 | MIT |
-| Node.js (`nodejs`) | 26.15.0 | `https://deb.nodesource.com/node_26.x/` Suite `nodistro`, Komponente `main` | `6F71F525282841EEDAF851B42F59B5F99B1BE0B4` | 26, ab 26.15.0 | MIT und weitere laut Node.js-`LICENSE` |
+| Prosody (`prosody`) | 13.0.9-1~trixie2 | `https://packages.prosody.im/debian/` Suite `trixie`, Komponente `main` (Archiv `stable`); APT-Pinning nur für `prosody`, alle anderen Pakete der Quelle gesperrt | `AD3B912769C5F962DCBA7956F7A37EB33D0B25D7` | 13, ab 13.0.9 | MIT |
+| Node.js (`nodejs`) | 26.15.1 | `https://deb.nodesource.com/node_26.x/` Suite `nodistro`, Komponente `main` | `6F71F525282841EEDAF851B42F59B5F99B1BE0B4` | 26, ab 26.15.1 | MIT und weitere laut Node.js-`LICENSE` |
 
 ### Über Upstream-Verteilung (U2)
 
@@ -138,7 +138,7 @@ OSI-anerkannt), rspamd 3.12.1 (Inhaltsfilter), Caddy 2.6.2 und Node.js 20.19
 
 | Komponente | Version | Herkunft | SPDX-Lizenz | Anmerkung |
 |---|---|---|---|---|
-| Etherpad | 3.3.27 | https://github.com/ether/etherpad-lite/tree/v3.3.27 , Abhängigkeiten aus https://registry.npmjs.org/ laut `pnpm-lock.yaml` mit eigenen Overrides (`etherpad/abhaengigkeiten/`) | Apache-2.0; Komponente als Ganzes GPL-3.0-or-later | 468 installierte Paketversionen (linux-x64; die S0-Liste [docs/s0/etherpad-3.3.22-npm-lizenzen.json](docs/s0/etherpad-3.3.22-npm-lizenzen.json) enthält alle Plattformvarianten des Lockfiles). Seit v1.10 entfernen die Overrides die ungenutzten Datenbanktreiber (Etherpad läuft mit SQLite über `rusty-store-kv`) und `pac-proxy-agent` samt ihren Abhängigkeiten; gegenüber v1.9 (579) fallen 111 Paketversionen weg, neu ist kein Paket. Geänderte Versionen ohne Lizenzwechsel: `bcp-47` 3.0.1 und `bcp-47-match` 3.0.0 (MIT), `jsdom` 31.2.0, `seroval` 1.9.4, `undici` 8.14.1 (nur noch Hauptversion 8), `whatwg-url` 17.3.2 (MIT), `tough-cookie` 6.1.1 (BSD-3-Clause), `tar` 8.1.8 (BlueOak-1.0.0) und weitere Fehlerbehebungsversionen. Die Overrides heben außerdem Pakete auf Versionen ohne bekannte Lücken an, siehe [docs/s8/etherpad-npm-luecken.md](docs/s8/etherpad-npm-luecken.md). Liste je Freigabe in `familienwoelkchen/npm-pakete.json` im Bündel und in der SBOM; Bau und Pin über `tools/release etherpad` und `release/etherpad.json`; Sicherheitsupdates nur über neue Freigaben |
+| Etherpad | 3.3.30 | https://github.com/ether/etherpad-lite/tree/v3.3.30 , Abhängigkeiten aus https://registry.npmjs.org/ laut `pnpm-lock.yaml` mit eigenen Overrides (`etherpad/abhaengigkeiten/`) | Apache-2.0; Komponente als Ganzes GPL-3.0-or-later | 470 installierte Paketversionen (linux-x64; die S0-Liste [docs/s0/etherpad-3.3.22-npm-lizenzen.json](docs/s0/etherpad-3.3.22-npm-lizenzen.json) enthält alle Plattformvarianten des Lockfiles). Die Overrides entfernen die ungenutzten Datenbanktreiber (Etherpad läuft mit SQLite über `rusty-store-kv`) und `pac-proxy-agent` samt ihren Abhängigkeiten. Gegenüber 3.3.27 neu sind `character-entities` 2.0.2, `cross-spawn` 8.0.0 und `path-key` 4.0.0 (alle MIT, zusätzlich zu den bisherigen Hauptversionen); geänderte Versionen ohne Lizenzwechsel u. a. `jsdom` 31.3.0, `nodemailer` 10.6.7 (MIT-0), `rate-limiter-flexible` 11.8.0 (ISC), `tar` 8.1.10 (BlueOak-1.0.0), `ws` 8.23.4 (MIT). OSV-Abgleich aller 470 Paketversionen am 19. Dezember 2026: kein Treffer. Die Overrides heben außerdem Pakete auf Versionen ohne bekannte Lücken an, siehe [docs/s8/etherpad-npm-luecken.md](docs/s8/etherpad-npm-luecken.md). Liste je Freigabe in `familienwoelkchen/npm-pakete.json` im Bündel und in der SBOM; Bau und Pin über `tools/release etherpad` und `release/etherpad.json`; Sicherheitsupdates nur über neue Freigaben |
 
 ### Eingebettete Browser-Werkzeuge (Startseite, „Sonstiges“)
 

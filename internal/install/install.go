@@ -1347,7 +1347,6 @@ func (in *installer) caddyfile(hsts bool) ([]byte, error) {
 	for _, x := range verwaltung.Dienste {
 		verw = append(verw, vw{x + "." + d, x})
 	}
-	var platz []string
 	bind := in.st.Inputs.IPv4
 	if in.st.Inputs.UseIPv6 {
 		bind += " " + in.st.Inputs.IPv6
@@ -1355,7 +1354,7 @@ func (in *installer) caddyfile(hsts bool) ([]byte, error) {
 	data := map[string]any{
 		"BindAddrs": bind, "Contact": in.st.Inputs.Contact, "ACMEDir": preflight.ACMEProduction, "ACMERoot": "",
 		"Startseite": "https://" + d + ", https://www." + d, "StartseiteDir": StartseiteDir,
-		"Verwaltung": verw, "Platzhalter": strings.Join(platz, ", "), "HSTS": hsts,
+		"Verwaltung": verw, "HSTS": hsts,
 		"Cloud": "cloud." + d, "CloudSperre": nextcloud.SperreDatei, "CloudApps": nextcloud.AppsDir,
 		"CloudCode": nextcloud.CodeLink, "CloudSocket": nextcloud.PHPSocket,
 		"Pad": "", "PadStart": PadStartDir, "PadSocket": etherpad.Socket, "PadSperre": etherpad.CaddySperre,

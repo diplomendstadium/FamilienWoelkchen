@@ -1,5 +1,9 @@
 # Etherpad: npm-Lücken aus dem Lückenabgleich (Testbuild v0.13)
 
+Dieser Bericht ist ein Verlaufsbericht: Er hält je Stand fest, welche npm-Lücken
+gemeldet und wie sie behoben wurden. Der gültige Etherpad-Pin steht immer in
+`release/etherpad.json`, die gültige Paketzahl in `DEPENDENCIES.md`.
+
 Stand: 4. Dezember 2026, OSV-Daten vom selben Tag. Anlass: Der Lückenabgleich
 (`internal/luecke`, Job in `cmd/familienwoelkchen/wartung.go`) meldete für den Testbuild
 v0.13 `LUECKE_GEFUNDEN` mit 16 betroffenen Bestandteilen. Alle stammen aus den
@@ -54,9 +58,15 @@ einer Wiederherstellung.
 OSV-Abgleich aller 468 Paketversionen am 15. Dezember 2026: kein Treffer. Die Tabelle
 „Verbleibende Treffer“ unten beschreibt den Stand bis v1.9.
 
+## Stand v2.1 (19. Dezember 2026)
+
+Etherpad 3.3.30 (Sicherheitsrelease gegen unbegrenztes Füllen von Datenbank und
+Platte über `/tokenTransfer`), 470 Paketversionen; Overrides und entfernte Pakete
+unverändert. OSV-Abgleich aller 470 Paketversionen am 19. Dezember 2026: kein Treffer.
+
 ## Wie die npm-Pakete in die SBOM kommen
 
-1. `release/etherpad.json` legt Etherpad 3.3.24 fest (Tag, Commit, pnpm 12.4.2, Node.js 26).
+1. `release/etherpad.json` legt die Etherpad-Version fest (Tag, Commit, pnpm-Version, Hauptversion von Node.js).
 2. `tools/release etherpad` (`cmd/fw-release/etherpad.go`) klont den Tag, installiert mit
    `pnpm install --recursive --prod --frozen-lockfile` nach Etherpads `pnpm-lock.yaml`,
    listet alle Pakete unter `node_modules/.pnpm` und legt die Liste als
@@ -65,8 +75,8 @@ OSV-Abgleich aller 468 Paketversionen am 15. Dezember 2026: kein Treffer. Die Ta
 3. `prepare` übernimmt die Liste in die SBOM; `luecke.AusSBOM` fragt jede Paketversion
    bei osv.dev ab.
 
-Ein neuerer Etherpad-Pin hilft nicht: 3.3.22 ist das neueste Release, und der Zweig
-`develop` hat dieselben Overrides wie der Tag. Etherpad hebt selbst Pakete über
+Damals (v0.13) half ein neuerer Etherpad-Pin nicht: 3.3.22 war das neueste Release,
+und der Zweig `develop` hatte dieselben Overrides wie der Tag. Etherpad hebt selbst Pakete über
 `overrides:` in `pnpm-workspace.yaml` an; diese Einträge waren für die gemeldeten
 Versionen schon zu niedrig.
 

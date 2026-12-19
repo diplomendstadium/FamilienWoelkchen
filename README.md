@@ -1,6 +1,6 @@
 # FamilienWölkchen ☁️
 
-Stand: 16. Dezember 2026, Version v2.0. Lizenz: eigener Code [MIT](LICENSE); das
+Stand: 19. Dezember 2026, Version v2.1. Lizenz: eigener Code [MIT](LICENSE); das
 ausgelieferte Programm steht als Ganzes unter GPL-3.0, weil es den Listenparser AdGuard
 urlfilter (GPL-3.0) enthält (Einzelheiten in [DEPENDENCIES.md](DEPENDENCIES.md)).
 Was sich von Version zu Version geändert hat, steht in [CHANGELOG.md](CHANGELOG.md).
@@ -34,9 +34,12 @@ FamilienWölkchen bietet:
   automatisch gelöscht, eine Seite, in die nie etwas geschrieben wurde, schon nach
   einem Tag.
 - **Sicheres Surfen unterwegs** (mit WireGuard): Handy oder Laptop verbinden sich
-  über den eigenen Server mit dem Internet. Werbung, bekannte schädliche Seiten,
-  Torrent-Tracker, Piraterie-Seiten und in der Grundeinstellung auch Seiten mit
-  Erwachseneninhalten werden dabei für alle Geräte gleich herausgefiltert. Auf Wunsch
+  über den eigenen Server mit dem Internet. Ein DNS-Filter sperrt dabei für alle
+  Geräte gleich Werbung, bekannte schädliche Seiten, Torrent-Tracker, Piraterie-Seiten
+  und in der Grundeinstellung auch Seiten mit Erwachseneninhalten, soweit das über
+  Namensauflösung geht: Geräte mit eigenem verschlüsseltem DNS oder Verbindungen
+  direkt zu einer IP-Adresse umgehen ihn (Einzelheiten unter „DNS: wer sieht was“
+  in Teil 2). Auf Wunsch
   läuft der Verkehr eines Geräts zusätzlich über das Tor-Netz oder über den
   VPN-Ausgangs-Mixer: bis zu zehn Verbindungen zu kommerziellen VPN-Anbietern wie
   Mullvad oder IVPN, auf die der Server die Geräte zufällig und wechselnd verteilt;
@@ -131,7 +134,7 @@ Werbung, Tauschbörsen oder Spam ist ebenfalls nicht möglich.
 > meist nicht auf x86 umstellen, sondern muss neu angelegt werden. Ob dein Server
 > passt, zeigt `uname -m`: Es muss `x86_64` erscheinen.
 
-Diese Anleitung gilt für v2.0. Du brauchst:
+Diese Anleitung gilt für v2.1. Du brauchst:
 
 - einen frisch installierten Server mit Debian 13 für x86-Prozessoren (amd64, kein
   ARM), der nur für
@@ -962,6 +965,24 @@ Monatsende. Viele Hoster berechnen Verkehr über ein Inklusivvolumen hinaus extr
 die Warnschwelle (Standard 10 TB, dort einstellbar), bekommst du eine Mail, höchstens
 zwei im Monat. Abschalten lässt sie sich unter „Benachrichtigungen“.
 
+**DNS: wer sieht was – und was der Filter nicht kann.** Jede Namensauflösung eines
+VPN-Geräts prüft zuerst der DNS-Filter auf deinem Server gegen die Sperrlisten. Was
+erlaubt ist, fragt er verschlüsselt (DNS über HTTPS) bei einem externen Resolver nach:
+zuerst bei [AdGuard DNS](https://adguard-dns.io/), nur wenn der nicht erreichbar ist
+bei [Cloudflare for Families](https://one.one.one.one/family/), und nur wenn beide
+ausfallen bei [Quad9](https://quad9.net/). Dieser Anbieter sieht also die abgefragten
+Namen und die Adresse deines Servers, aber nicht, welches Gerät gefragt hat; Angaben
+über das Netz des Geräts (EDNS Client Subnet) schickt der Server nicht mit. Die
+Reihenfolge und die Resolver änderst du in der VPN-Verwaltung. Ausnahmen: Geräte im
+Tor-Modus lösen erlaubte Namen über Tor auf, Geräte am VPN-Ausgangs-Mixer über den
+DNS-Server des jeweiligen VPN-Anbieters. Der Filter ist eine Hilfe, keine Garantie:
+Ein Gerät oder Browser mit eigenem verschlüsseltem DNS (etwa „sicheres DNS“ in
+Chrome oder Firefox, DNS über TLS in Android) fragt am Filter vorbei, und Programme,
+die direkt eine IP-Adresse ansprechen, brauchen gar keine Namensauflösung. Beides
+lässt der Server im normalen VPN-Modus bewusst durch, statt verschlüsselte
+Verbindungen aufzubrechen. Als lückenloser Jugendschutz taugt der Filter deshalb
+nicht.
+
 **Tor-Modus.** Auf der Seite eines Geräts in der VPN-Verwaltung stellst du es auf den
 Tor-Modus um. Seine Webseiten und anderen TCP-Verbindungen gehen dann über das
 Tor-Netz, Namen werden über Tor aufgelöst, für jedes Gerät über einen eigenen
@@ -1120,6 +1141,16 @@ Vergleiche ihn vor einer Installation über einen unabhängigen Weg, nicht nur m
 dieser Datei: Wer das Repository manipuliert, könnte auch diese Zeile ändern. Vor
 der ersten Installation prüfst du das signierte Startskript selbst mit OpenSSH;
 die Befehle stehen in Teil 2, Schritt 1.
+
+### Externe Prüfungen
+
+Fremde Augen finden, was man selbst übersieht. Jede externe Prüfung liegt
+vollständig und unverändert im Ordner [audits](audits/), nach Datum sortiert;
+[audits/README.md](audits/README.md) zeigt zu jedem Befund, was daraus wurde.
+
+| Datum | Geprüfte Version | Prüfer und Art | Ergebnis | Unsere Schlüsse |
+|---|---|---|---|---|
+| 19.12.2026 | v2.0 | DeepSeek V4.1 Flash (KI-gestütztes Review); nur lesend am Quelltext, mit Testsuite und Abdeckungsmessung, ohne Labor-VM und ohne Lastmessung | Keine kritische Lücke. Zwölf Befunde: zwei hoch (Speicherplan vergaß die Speicherbereiche von Tor-Freigaben und XMPP, sodass die Installation mit größtem Nextcloud-Speicher abbrechen konnte; die 2-GB-Unterstützung war für v2.0 nicht nachgemessen), sechs mittel (u. a. zu große Tor-Freigaben für den Standardspeicher, zu kurze Upload-Frist, Mailverwaltung kann über neue Postfachzugänge Mails lesen, kein automatischer Testlauf, veraltete Angaben in SPEC und README), drei niedrig, ein Härtungshinweis | Alle zwölf Befunde sind in v2.1 behoben oder ehrlich dokumentiert. Damit Ähnliches nicht wiederkommt: automatischer Testlauf bei jeder Änderung, Platz- und Speicherbedarf nur noch an einer Stelle mit Test aller Kombinationen, ein Test gleicht die Dokumentation mit dem Code ab, und die Laborabnahme prüft immer die Grenzfälle. Jede Hauptversion bekommt künftig eine externe Prüfung. |
 
 ## Auf den Schultern von Riesen
 

@@ -1,6 +1,6 @@
 # FamilienWölkchen – Produktspezifikation
 
-Aktuelle Softwareversion: **v2.0**. Stand: 16. Dezember 2026.
+Aktuelle Softwareversion: **v2.1**. Stand: 19. Dezember 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 
@@ -617,13 +617,15 @@ Node, PHP, Datenbank und Tor dürfen nicht blind mit identischen Filtern versehe
 AppArmor oder eine vergleichbare vorhandene MAC-Lösung ist zu prüfen und bei
 nachgewiesener Kompatibilität im erzwungenen Modus einzusetzen.
 
-**AppArmor (ab v1.2).** Die unprivilegierten eigenen Go-Dienste laufen zusätzlich
-zu ihrer systemd-Sandbox unter je einem benannten AppArmor-Profil im erzwingenden
-Modus: DNS-Filter, Lernspiele, Maildienst, Monitor, Protokolldienst, VPN-Dienst und die drei
-Verwaltungen (admin, mail, vpn), zusammen neun Profile
+**AppArmor.** Die unprivilegierten eigenen Dienste laufen zusätzlich zu ihrer
+systemd-Sandbox unter je einem benannten AppArmor-Profil im erzwingenden Modus:
+DNS-Filter, Lernspiele, Maildienst, Monitor, Protokolldienst, VPN-Dienst, Ablage und
+Tor-Instanz der Tor-Freigaben, Prosody und die PIN-Seite von XMPP sowie die vier
+Verwaltungen (admin, mail, vpn, tordateien), zusammen 14 Profile
 `familienwoelkchen-<dienst>` in `/etc/apparmor.d`. Jedes Profil erlaubt nur das
-eigene Programm (lesen und ausführen; einzig der VPN-Dienst startet zusätzlich `ip`,
-`wg` und `nft`, die unter seinem Profil weiterlaufen), die eigenen
+eigene Programm (lesen und ausführen; der VPN-Dienst startet zusätzlich `ip`, `wg`
+und `nft`, die unter seinem Profil weiterlaufen, Prosody läuft als `lua5.4`, die
+Tor-Instanz als `tor`), die eigenen
 Konfigurations-, Zustands- und Socketpfade, die nötigen Capabilities und
 Netzwerkfamilien; Schreiben unter `/usr`, `ptrace`, `mount` und Schreiben in
 `/proc/sys` und `/sys` sind ausdrücklich verweigert. Die Unit bindet das Profil mit
@@ -636,7 +638,7 @@ Ehrlich offen bleibt: Die Root-Dienste (Broker, Jobs, Vollbackup,
 Mailzertifikat) haben kein Profil, weil sie für ihre festen Abläufe weite Teile des
 Systems ändern und ein Profil sie kaum begrenzen, aber Updates brechen könnte; sie
 sind durch ihre feste Befehlsliste geschützt. Nextcloud (PHP-FPM), Etherpad (Node),
-der Podcast-Pool, Postfix, Dovecot, unbound, Caddy und Tor behalten die Profile ihrer
+der Podcast-Pool, Postfix, Dovecot, unbound, Caddy und der Tor-Client des Tor-Modus behalten die Profile ihrer
 Debian-Pakete, soweit vorhanden, und sonst ihre systemd-Sandbox.
 
 ### 5.3 Keine unnötigen gemeinsamen Ausfallketten
@@ -4841,7 +4843,7 @@ beauftragt:
 | T39 | Startseite mit „Sonstiges“, Anzeige „Eigenes VPN“ oben neben dem Namen und Fußleiste aus „Impressum“, Versionsnummer und „Quelltext/GitHub“ (T50); die fünf Werkzeuge byte-genau wie im Repository, ohne frühere Domains und Kontakt; eigene CSP nur unter `/werkzeuge/`, Startseite unverändert streng; andere PHP-Dateien 404; Podcast-Abruf von außen 403 mit Hinweis und ohne Quelltext, aus dem VPN (auch von Anbieter-Geräten) erfolgreich, Ziele im eigenen Netz abgewiesen; Pool läuft als `fw-podcast` |
 | T40 | Postfach über 50 Prozent erhält eine Warnmail mit Belegung, Mailzahl, Obergrenze und Erklärung, im selben Monat keine zweite, auch nicht nach Neustart des Maildienstes; ab 90 Prozent täglich; volles Postfach erhält die Warnung am Kontingent vorbei; Sammelpostfach nie; nicht vor 08:00 Uhr |
 | T41 | Installation entfernt einen vorhandenen QEMU-Gastagenten, maskiert ihn und schaltet cloud-init ab; Selbsttest meldet das als in Ordnung; Integritätsprüfung nach frischer Installation und nach Update ohne Befund; simulierter Einbruch (fremde SUID-Datei, zweites UID-0-Konto, fremder SSH-Schlüssel) ergibt die festen Befunde und `INTEGRITAET_AENDERUNG/ssh`; nach Bereinigung lösen sich die festen Befunde von selbst; Neustart ohne Update erzeugt `SYSTEM_NEUSTART_UNERWARTET`, Neustart nach Updates nicht |
-| T42 | Frische Installation und Update laden acht AppArmor-Profile erzwingend; DNS-Filter, Maildienst, Monitor, Protokolldienst, VPN-Dienst und die drei Verwaltungen laufen darunter, der Broker nicht; Profile sind mit `apparmor_parser` übersetzbar, erlauben kein fremdes Programm und keine Schreibzugriffe unter `/usr`; über Installation, Anmeldung, VPN-Gerät, Podcast-Abruf, Warnweg, Integritätsprüfung und Neustart verweigert AppArmor nichts; Selbsttest meldet die Profile als in Ordnung |
+| T42 | Frische Installation und Update laden 14 AppArmor-Profile erzwingend; DNS-Filter, Lernspiele, Maildienst, Monitor, Protokolldienst, VPN-Dienst, Ablage und Tor-Instanz der Tor-Freigaben, Prosody, PIN-Seite und die vier Verwaltungen laufen darunter (soweit gewählt), der Broker nicht; Profile sind mit `apparmor_parser` übersetzbar, erlauben kein fremdes Programm und keine Schreibzugriffe unter `/usr`; über Installation, Anmeldung, VPN-Gerät, Podcast-Abruf, Warnweg, Integritätsprüfung und Neustart verweigert AppArmor nichts; Selbsttest meldet die Profile als in Ordnung |
 | T43 | Anmeldeseiten von Admin, Mail und VPN ohne Namensfeld, mit unsichtbarem hausmeister für Passwortmanager; falsches Passwort ohne Namen 401; Initialpasswort ohne Namensfeld führt zum Erstwechsel |
 | T44 | `prepare` bricht ab, wenn es frühere Freigaben gibt und der Updatepfad fehlt oder die neueste ausschließt; eine v1.0-Instanz lehnt eine Freigabe ohne Pfad ab (`U1_FREIGABE_ABGELEHNT/pfad`) und aktualisiert danach auf v1.2; v1.1 aktualisiert auf v1.2; jedes Update in höchstens 20 Minuten, das Kopieren einer großen Freigabedatei belegt kaum Speicher (`TestCopyNoFollowStreamt`) |
 | T45 | Jedes Werkzeug ohne externe Skripte, Stile, Schriften und Bilder (Test); lokal per `file://` vollständig nutzbar ohne Fehlermeldung; je Werkzeug ein Manifest mit Name „FamilienWölkchen · NAME“, Kurzname, eigenem Geltungsbereich und Symbolen in 192 und 512 Pixeln, ausgeliefert als `application/manifest+json`; in Chromium als App installierbar; Service Worker hält das Werkzeug ohne Netz nutzbar und liefert nach Änderung den neuen Stand, sobald Netz besteht; Link „← FamilienWölkchen“ online sichtbar, lokal ausgeblendet; keine Versionsnummern; Kfz-Kosten und Zählerstände zeigen zuerst nur „JSON-Datei öffnen“ und „Neu beginnen“ bzw. „Fahrzeug anlegen“, laden keine Datendatei automatisch und schreiben nichts in den Browserspeicher; ein früher im Browser gespeicherter Zählerstand lässt sich übernehmen und verschwindet erst nach dem Speichern als Datei; Favicon-Daten-URL vollständig (Test); Impressum: Knopf in der Fußleiste von Startseite und Sonstiges, Standardtext bei leerem Feld, Betreibertext nach Speichern, Reparatur und Update unverändert, eingegebenes HTML erscheint als Text, Text über 4000 Zeichen abgelehnt, Hinweis im Adminbereich nur bei leerem Feld |

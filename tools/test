@@ -1,11 +1,38 @@
 #!/bin/sh
-# tools/test – vollständige lokale Prüfung: Format, vet, Releasebuild-Tests und
-# Testbuild-Tests mit einem frisch erzeugten, sofort wieder gelöschten Testschlüssel.
+# tools/test – vollständige lokale Prüfung (läuft gleich im automatischen
+# Testlauf auf GitHub, .github/workflows/tests.yml):
+#   1. gofmt und go vet (Release- und Testbuild),
+#   2. alle Tests mit Race-Detektor und Abdeckungsmessung (das Releasewerkzeug
+#      und Speichermessungen ohne Race, siehe unten),
+#   3. Abdeckungs-Sperrklinke: Kein Paket darf unter den in tools/abdeckung.txt
+#      festgehaltenen Wert fallen (Toleranz 0,5 Prozentpunkte für zeitabhängige
+#      Pfade); neue Pakete mit Tests brauchen dort einen Eintrag,
+#   4. Testbuild-Tests mit einem frisch erzeugten, sofort wieder gelöschten
+#      Testschlüssel.
+# Der Doku-Abgleich (internal/doku) läuft in Schritt 2 mit.
+#
+# tools/test --abdeckung-festhalten hebt die Werte in tools/abdeckung.txt auf
+# den gemessenen Stand an (nie ab). Senken geht nur von Hand und fällt im Diff auf.
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
+festhalten=0
+case "${1:-}" in
+"") ;;
+--abdeckung-festhalten) festhalten=1 ;;
+*)
+	echo "Aufruf: tools/test [--abdeckung-festhalten]" >&2
+	exit 2
+	;;
+esac
 toolchain=$(sed -n "s/^toolchain //p" go.mod)
-export GOTOOLCHAIN="$toolchain" GOWORK=off GOFLAGS=-mod=readonly
+export GOTOOLCHAIN="$toolchain" GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=1
+# awk rechnet und schreibt Dezimalpunkte nur in der C-Locale zuverlässig.
+export LC_ALL=C
+if ! command -v "${CC:-cc}" >/dev/null 2>&1; then
+	echo "tools/test: Der Race-Detektor braucht einen C-Compiler (Debian: apt install gcc)." >&2
+	exit 1
+fi
 unformatted=$("$(go env GOROOT)/bin/gofmt" -l .)
 if [ -n "$unformatted" ]; then
 	printf 'Nicht gofmt-formatiert:\n%s\n' "$unformatted" >&2
@@ -13,9 +40,46 @@ if [ -n "$unformatted" ]; then
 fi
 go vet ./...
 go vet -tags fw_testbuild ./...
-go test -count=1 ./...
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+# Das Releasewerkzeug packt und prüft echte Archive; unter dem Race-Detektor
+# bräuchte es über zehn Minuten, ohne dass dort nebenläufiger Code liefe. Es läuft
+# mit Abdeckung, aber ohne Race. Speichermessungen (dnsfilter) überspringen sich
+# unter Race selbst und laufen im zweiten Durchgang ohne Race mit.
+ohne_race="github.com/diplomendstadium/FamilienWoelkchen/cmd/fw-release"
+mit_race=$(go list ./... | grep -vx "$ohne_race")
+if ! go test -race -count=1 -timeout 20m -cover $mit_race >"$tmp/test.log" 2>&1 ||
+	! go test -count=1 -cover "$ohne_race" ./internal/dnsfilter >"$tmp/test2.log" 2>&1; then
+	cat "$tmp/test.log" "$tmp/test2.log" 2>/dev/null | grep -v '^ok \|no test files' >&2 || true
+	echo "tools/test: Tests fehlgeschlagen" >&2
+	exit 1
+fi
+# dnsfilter zählt mit seiner Race-Abdeckung; aus dem zweiten Durchgang nur fw-release.
+grep "$ohne_race" "$tmp/test2.log" >>"$tmp/test.log"
+# Gemessene Abdeckung je Paket: „ok <paket> <zeit> coverage: 12.3% of statements“.
+awk '$1 == "ok" { for (i = 1; i <= NF; i++) if ($i == "coverage:") { sub(/%/, "", $(i+1)); print $2, $(i+1) } }' \
+	"$tmp/test.log" | sort >"$tmp/ist.txt"
+soll=tools/abdeckung.txt
+[ -f "$soll" ] || : >"$soll"
+if [ "$festhalten" = 1 ]; then
+	awk 'FILENAME == ARGV[1] { if ($1 !~ /^#/ && NF == 2) alt[$1] = $2; next }
+	     { v = int($2 * 10) / 10; if (($1 in alt) && alt[$1] + 0 > v) v = alt[$1] + 0; printf "%s %.1f\n", $1, v }' \
+		"$soll" "$tmp/ist.txt" >"$tmp/neu.txt"
+	{
+		echo "# Abdeckungs-Sperrklinke (tools/test): Mindestabdeckung je Paket in Prozent."
+		echo "# Anheben mit tools/test --abdeckung-festhalten; senken nur mit Begründung im Commit."
+		cat "$tmp/neu.txt"
+	} >"$soll"
+	echo "tools/test: $soll festgehalten"
+fi
+if ! awk -v datei="$soll" 'FILENAME == ARGV[1] { if ($1 !~ /^#/ && NF == 2) soll[$1] = $2; next }
+	{ ist[$1] = $2
+	  if (!($1 in soll)) { printf "Abdeckung: %s (%s %%) fehlt in %s – tools/test --abdeckung-festhalten\n", $1, $2, datei; f = 1 }
+	  else if ($2 + 0.5 < soll[$1] + 0) { printf "Abdeckung: %s fiel auf %s %% (mindestens %s %%)\n", $1, $2, soll[$1]; f = 1 } }
+	END { exit f }' "$soll" "$tmp/ist.txt" >&2; then
+	echo "tools/test: Abdeckungs-Sperrklinke verletzt" >&2
+	exit 1
+fi
 ssh-keygen -q -t ed25519 -N '' -C familienwoelkchen-testbuild -f "$tmp/k"
 key=$(cut -d' ' -f1,2 "$tmp/k.pub")
 go test -count=1 -tags fw_testbuild \

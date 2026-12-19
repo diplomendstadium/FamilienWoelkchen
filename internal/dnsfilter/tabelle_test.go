@@ -234,6 +234,9 @@ func TestGueltigerNameBytes(t *testing.T) {
 // 1,35 Mio. Regeln brauchte der alte Weg etwa 200 MiB für 29 MiB Tabelle und
 // lief nachts über die Speichergrenze des Dienstes (B-S9-7).
 func TestAufbauSpeicher(t *testing.T) {
+	if raceAktiv {
+		t.Skip("Speichermessung nur ohne Race-Detektor (läuft im zweiten Durchgang von tools/test)")
+	}
 	var b strings.Builder
 	for i := range 200_000 {
 		fmt.Fprintf(&b, "||n%07d.liste%d.example^\n", i, i%97)
