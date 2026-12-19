@@ -1,0 +1,185 @@
+# v2.0-Abnahme, 19. Dezember 2026, Testbuilds (docs/v2.0/labor/abnahme.sh)
+# Teil A und Teil B je eigener Lauf in einer frischen VM
+
+== A: Erstinstallation v2.0 mit allen Komponenten
+VM v20-ziel läuft (SSH-Port 2270, Labor-IP 198.51.100.10)
+Installation 1 in v20-ziel beendet mit Exitcode 0
+OK      Installation v2.0 mit allen Komponenten: Exitcode 0
+== A: Etherpad-Startseite, DNS-Filter, ausgehender Verkehr (Blöcke 2–4)
+OK      pad.: Abschnitt „Über dieses Etherpad“ mit Hauptversion, ohne Hinweis auf den Adminbereich
+  DNS-Filter: MemoryPeak=211857408 MemoryMax=268435456 
+  Spitze 202 MiB von 256 MiB
+OK      DNS-Filter: Speicherspitze beim Aufbau der Listentabelle unter 90 % der Grenze
+  ausgehender Verkehr: {'monat': '2026-12', 'bytes': 1246380, 'vormonat': -1, 'hochrechnung': 0, 'schwelle': 100, 'seit': 1797686234, 'monat_vollstaendig': False, 'hochrechnung_gemeldet': False, 'schwelle_gemeldet': False}
+OK      ausgehender Verkehr des Servers wird je Monat gezählt
+== A: XMPP – Paket, Dienste, Ports, Zertifikat, öffentliche Seite
+  prosody:
+    Installed: 13.0.9-1~trixie2
+    Candidate: 13.0.9-1~trixie2
+    Version table:
+  lua-dbi-sqlite3 0.7.4-1
+  lua5.4 5.4.7-1+b2
+OK      Prosody 13 installiert
+  Units: active active masked 
+OK      eigene Prosody-Unit und PIN-Socket aktiv, prosody.service maskiert
+  offen von außen: 5222 5223 5269
+OK      Ports 5222, 5223, 5269 offen; 5280 und 5347 von außen zu
+  Port 5280 als nobody: 000 7, als caddy: 404
+OK      Prosodys HTTP-Port erreicht nur Caddy
+OK      5223: direktes TLS mit gültigem Zertifikat für xmpp.familie.test
+OK      öffentliche Seite xmpp.: Apps, strenge CSP, ohne PIN-Formular solange keine PIN gesetzt ist
+OK      Startseite verweist auf xmpp.
+== A: XMPP – Konten, Nachrichten, Kontaktlisten, Gruppen
+OK      Adminbereich legt Konten an (Passwort aus fünf Wörtern)
+  a.nna: Dieser Name ist schon vergeben (auch in ähnlicher Schreibweise).
+OK      ähnlicher Name (gleiche Grundform) abgelehnt
+OK      Anmeldung über 5222 (STARTTLS) und 5223 (TLS), falsches Passwort abgelehnt
+  bert empfängt: {"ok": true, "nachrichten": [{"von": "anna@xmpp.familie.test", "text": "Hallo Bert, offline"}]}
+OK      Nachricht an ein abgemeldetes Konto wird bei der Anmeldung zugestellt
+  Block 1: albert-schaefer@xmpp.familie.test mario.ullrich@xmpp.familie.test marion.rost@xmpp.familie.test 
+  Kontakte von albert-schaefer@xmpp.familie.test: {"ok": true, "kontakte": {"marion.rost@xmpp.familie.test": "both", "mario.ullrich@xmpp.familie.test": "both"}}
+OK      Block: drei Konten, gegenseitig mit beidseitiger Freigabe in der Kontaktliste
+  Raum: {"ok": true, "konfig": {"muc#roomconfig_membersonly": true, "muc#roomconfig_publicroom": false}}
+OK      Gruppenchat unter gruppen.xmpp.: nur für Mitglieder, nicht öffentlich gelistet
+  bert im Raum: {"ok": true, "nachrichten": [{"raum": "familie@gruppen.xmpp.familie.test", "von": "anna", "text": "Hallo Gruppe", "verlauf": true}]}
+  albert-schaefer@xmpp.familie.test (kein Mitglied): {"ok": false, "fehler": "Beitritt abgelehnt: registration-required"}
+OK      Mitglied sieht den Verlauf aus dem Arbeitsspeicher, ein Nichtmitglied kommt nicht hinein
+== A: XMPP – Uploads
+  Slot: https://xmpp.familie.test/file_share/…
+  PUT 201, Inhalt gleich: ja
+OK      Upload über https://xmpp.familie.test/file_share/ und Abruf mit gleichem Inhalt
+  21 MB: {"ok": false, "fehler": "<iq from=\"upload.xmpp.familie.test\" to=\"anna@xmpp.familie.test/9AX0B5z1tr1G\" type=\"error\" id=\"34711e15f04e46f69db6a8c17c112fcc\"><error type=\"modify\"><not-acceptable xmlns=\"urn:ietf:params:xml:ns:xmpp-stanzas\" /><text xmlns=\"urn:ietf:params:xml:ns:xmpp-stanzas\">File too large</text><file-too-large xmlns=\"urn:xmpp:http:upload:0\"><max-file-size>20000000</max-file-size></file-too-large></error></iq>"}
+OK      Upload über 20 MB abgelehnt
+== A: XMPP – PIN-Seite
+  PIN setzen: {"ok":true,"code":"OK","meldung":"erledigt","daten":{"gesetzt":true}}
+OK      mit PIN zeigt die Seite das Formular
+  Konto mit PIN: 200
+OK      Konto über die PIN-Seite angelegt, Anmeldung mit eigenem Passwort
+  ohne Origin: 403, falsche PINs:  400 400 400 429
+OK      fremder Origin abgewiesen; nach drei falschen PINs ist die Quelle gesperrt
+  [('albert-schaefer', 'block'), ('anna', 'admin'), ('bert', 'admin'), ('carla', 'pin'), ('mario.ullrich', 'block'), ('marion.rost', 'block')] {'aktiv': True, 'fehlversuche': 3, 'gesetzt': 1797686337, 'gueltig_bis': 1798895937, 'konten': 1, 'max_konten': 2}
+OK      Adminbereich: alle Konten mit Herkunft, PIN mit Fehlversuchen
+== A: XMPP – Föderation aus und wieder an
+  aus: succeeded -
+OK      Föderation aus: 5269 zu, Prosody ohne s2s, Anmeldung geht weiter
+  an: succeeded -
+OK      Föderation wieder an: 5269 offen
+== A: Tor-Freigaben über eine echte Onion-Adresse
+  Freigabe: aktiv 3003782 56 Zeichen Onion-Adresse
+OK      Freigabe angelegt, Onion-Instanz läuft
+OK      Onion-Seite über Tor erreichbar, ohne Domain, Server- und Datumskopf
+  /kopf 200, entschlüsselt: probe.bin application/octet-stream 3000000
+OK      Download über Tor lässt sich mit dem Passwort entschlüsseln (Name und Typ im Chiffrat)
+  im Nachlauf: Seite mit Downloadangebot: 0, datei.age beginnt mit: <!DOCTYPE html><html
+OK      nach dem einzigen erlaubten Download nimmt die Freigabe sofort keinen Download mehr an
+  danach: beendet grenze 1
+OK      nach dem Nachlauf endet die Freigabe (Grund Grenze), die Onion-Adresse verschwindet
+== A: XMPP – Statistik und Löschen
+  xmpp-pruefen: succeeded -
+  heute: ([{'aktiv': 4, 'belegung': 1830912, 'einzel': 2, 'gruppe': 1, 'konten': 6, 'tag': '2026-12-19', 'uploads': 1}], 1500000)
+OK      Tagesstatistik: Nachrichten 1:1 und in Gruppen, aktive Konten, Konten, Uploads, Belegung
+  löschen: {"ok":true,"code":"OK","meldung":"erledigt","daten":{"geloescht":"anna"}}
+OK      gelöschtes Konto meldet sich nicht mehr an, sein Upload ist weg (404)
+  Block löschen: {"ok":true,"code":"OK","meldung":"erledigt","daten":{"id":1}}
+OK      Block gelöscht: seine Konten melden sich nicht mehr an
+  DIENST_AUSGEFALLEN seit der Installation: keine
+OK      keine Ausfallmeldung
+OK      Teil A: 14 Dienstprofile erzwingend geladen (gefunden: 14)
+  [Hinweis] Freigabe – Vertrauensanker
+  [Hinweis] Domain und DNS – Reverse-DNS 198.51.100.10
+  [Hinweis] Updates – Updates und Versionen
+  [Hinweis] Sicherung – Backupstatus
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+  [Hinweis] Mail – Port 25 ausgehend und eingehend
+OK      Teil A: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      Teil A: Integritätsprüfung ohne Befund
+OK      Teil A: AppArmor hat nichts verweigert
+
+Abnahme v2.0: 39 Prüfungen, 0 Fehler
+
+== B: Installation v1.10 (lernen. und tor. im DNS, xmpp. noch nicht)
+VM v20-ziel läuft (SSH-Port 2270, Labor-IP 198.51.100.10)
+Installation 1 in v20-ziel beendet mit Exitcode 0
+OK      Installation v1.10: Exitcode 0
+== B: Update v1.10 → v2.0 ohne Bestätigung aus einer neuen SSH-Verbindung
+Running as unit: fw-freigaben.service; invocation ID: 006fd342f4734ffcba72233b9d49bf28
+  Erfolgreich abgeschlossen nach 3:55: erfolgreich
+  FamilienWölkchen: installiert v2.0 
+  Debian-Updates: installiert (4 Pakete) 
+  Nextcloud: keine 35.0.4
+  Der Server startet in einer Minute einmal neu, damit die Updates wirksam werden.
+  Dauer des Updates: 262 s
+OK      Update v1.10 → v2.0 läuft ohne SSH-Bestätigung durch
+  	set komponenten_tcp {
+OK      Firewall um das leere Set der Komponentenports ergänzt, 5222 zu
+OK      Tor-Freigaben beim Update eingeschaltet (DNS, Arbeitsspeicher und Platz passen)
+  XMPP: False Die DNS-Einträge für xmpp.familie.test und gruppen.xmpp.familie.test fehlen oder zeigen nicht auf diesen Server.
+OK      XMPP bleibt ohne DNS-Eintrag aus, mit Grund und XMPP_UPDATE_AUS
+OK      Etherpad nach dem Update: Pad und Zähler erhalten (alt-pad=1)
+== B: XMPP im Adminbereich wählen
+  xmpp-anwahl: succeeded -
+OK      Wahl ohne SSH-Bestätigung: Ports offen, xmpp. ausgeliefert
+OK      Konto anlegen und anmelden nach der Wahl
+  xmpp-abwahl: succeeded -
+OK      Abwahl: Dienst aus, Ports zu, Daten gelöscht
+  xmpp-anwahl: succeeded -
+OK      erneute Wahl beginnt leer
+  DIENST_AUSGEFALLEN seit Beginn des Updates: keine
+OK      keine Ausfallmeldung seit dem Update
+OK      nach dem Update: 14 Dienstprofile erzwingend geladen (gefunden: 14)
+  [Hinweis] Freigabe – Vertrauensanker
+  [Hinweis] Domain und DNS – Reverse-DNS 198.51.100.10
+  [Hinweis] Sicherung – Backupstatus
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+  [Hinweis] Mail – Port 25 ausgehend und eingehend
+OK      nach dem Update: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      nach dem Update: Integritätsprüfung ohne Befund
+OK      nach dem Update: AppArmor hat nichts verweigert
+
+Abnahme v2.0: 15 Prüfungen, 0 Fehler
+
+Frühere Läufe:
+  1. Teil A, erster und zweiter Lauf: Abbruch beim Wählen von XMPP (Zeitüberschreitung).
+     Drei Produktfehler: Das AppArmor-Profil von Prosody erlaubte keine Sperre auf
+     prosody.pid (jetzt rwk), Prosody legte den Admin-Socket mit umask 027 an, sodass
+     der Broker nicht schreiben durfte (jetzt umask 007), und die Prüfung „läuft die
+     aktuelle Unit“ verglich das Programm mit dem FamilienWölkchen-Programm, was für
+     lua5.4 nie zutraf (eigene Prüfung für Prosody). Dazu lehnte die Installation
+     --komponenten beim Fortsetzen einer abgebrochenen Erstinstallation ab; jetzt
+     erst, wenn die Zugänge eingerichtet sind.
+  2. Teil A, dritter Lauf: 38 Prüfungen, 11 Fehler. Ein Produktfehler: Die
+     Tor-Freigabe endete sofort nach dem einzigen erlaubten Download und nahm ihre
+     Onion-Adresse weg, während Tor noch Daten zustellte; der Download riss kurz vor
+     dem Ende ab. Seitdem nimmt die Freigabe sofort keinen Download mehr an und endet
+     zwei Minuten später (Nachlauf, SPEC.md 10.6). Die übrigen Fehler lagen im
+     Prüfskript und seinen Hilfen: Beitritt zu einem gesperrten Gruppenchat wartete
+     auf ein Thema, Upload-Slot ohne Authorization-Kopf, erste Verkehrsmessung nur
+     Ausgangswert, Rechte des Hilfsprogramms für die Tor-Freigabe, fehlendes .onion,
+     Auswertung der Statistik.
+  3. Teil A, vierter Lauf: 39 Prüfungen, alle bestanden (Stand vor den Änderungen
+     aus Lauf 5 bis 7).
+  4. Teil B, erster Lauf: v1.10 lehnte das Manifest von v2.0 ab
+     (RELEASE_MANIFEST_INVALID, unbekanntes Feld „archives“), weil ältere Versionen
+     das Manifest streng lesen. Die Archivnamen der Prosody-Quelle stehen jetzt im
+     Programm; ein Test vergleicht die Feldnamen des Manifests mit v1.10.
+  5. Teil B, zweiter Lauf: 15 Prüfungen, 1 Fehler. Die Integritätsprüfung meldete
+     die XMPP-Ports nach der Wahl im Adminbereich als neue offene Ports. Wahl, Abwahl
+     und Föderation übernehmen die Ports jetzt in die Ausgangslage (SPEC.md 16.5).
+  6. Teil B, dritter Lauf: 15 Prüfungen, alle bestanden.
+  7. Teil A, fünfter Lauf: 39 Prüfungen, 4 Fehler. Ein Tor-Weg lieferte nur etwa
+     10 KB/s; der Download überschritt das Zeitlimit des Prüfskripts (90 s). Die
+     Ablage zählte ihn richtig als abgebrochen und ließ die Freigabe offen; das
+     Zeitlimit ist jetzt 600 s. Dazu ein Fehlalarm: Den Aktivierungs-Link der
+     Tor-Instanz, den der Broker beim Einschalten anlegt, meldete die
+     Integritätsprüfung als Änderung am Autostart; dasselbe galt schon vor v2.0 für
+     den Tor-Modus. Aktivierungs-Links eigener Units zählen nicht mehr; die
+     Unit-Dateien selbst, Maskieren und fremde Ziele weiter.
+  8. Teil B, vierter Lauf (Endstand): 15 Prüfungen, 8 Fehler. Das Update v1.10 →
+     v2.0 lief nicht durch, die VM blieb auf v1.10; die übrigen Fehler folgten
+     daraus. Die Ausgabe des Updates hielt das Prüfskript nicht fest, die Ursache
+     ist ungeklärt. Ein von Hand gestartetes Update in derselben VM lief an und
+     installierte v2.0. Das Prüfskript zeigt seitdem bei einem gescheiterten Update
+     dessen letzte Zeilen. Die Wiederholung oben (Teil B, fünfter Lauf) auf
+     unverändertem Stand bestand alle Prüfungen.

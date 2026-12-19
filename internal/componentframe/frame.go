@@ -44,19 +44,26 @@ type APTSource struct {
 	Components             []string `json:"components"`
 	SigningKeyFingerprints []string `json:"signing_key_fingerprints"`
 	Packages               []string `json:"packages"`
-	// Archives sind die Archivnamen (Feld Suite der Release-Datei), unter
-	// denen apt die Herkunft eines Pakets meldet, wenn sie vom Codenamen
-	// abweichen (Prosody: Codename trixie, Suite stable). Leer: Suites.
-	Archives []string `json:"archives,omitempty"`
 }
+
+// archivNamen sind je Quelle die Archivnamen (Feld Suite der Release-Datei),
+// unter denen apt die Herkunft eines Pakets meldet, wenn sie vom Codenamen
+// abweichen (Prosody: Codename trixie, Suite stable). Sie stehen bewusst im
+// Programm und nicht im Manifest: Ältere Versionen lesen das Manifest streng
+// und lehnen unbekannte Felder ab, ein neues Feld verhinderte das Update.
+var archivNamen = map[string][]string{"prosody": {"stable"}}
 
 // HerkunftsArchive sind die Archivnamen für die Herkunftsprüfung.
 func (s APTSource) HerkunftsArchive() []string {
-	if len(s.Archives) > 0 {
-		return s.Archives
+	if a := archivNamen[s.ID]; len(a) > 0 {
+		return a
 	}
 	return s.Suites
 }
+
+// EigeneArchive meldet, ob die Quelle eigene Archivnamen hat; apt nennt
+// dann ohne Label und Version nur das Archiv.
+func (s APTSource) EigeneArchive() bool { return len(archivNamen[s.ID]) > 0 }
 
 // Download ist ein offizieller Upstream-Verteilweg mit eigener Signatur,
 // etwa Nextcloud-Server und -Apps.
@@ -121,7 +128,7 @@ func (f *Frame) Validate() error {
 		if len(s.Suites) == 0 || len(s.Components) == 0 || len(s.Packages) == 0 {
 			return fmt.Errorf("componentframe: %s: Suites, Komponenten und Pakete sind Pflicht", s.ID)
 		}
-		for _, x := range append(append(slices.Clone(s.Suites), s.Components...), s.Archives...) {
+		for _, x := range append(slices.Clone(s.Suites), s.Components...) {
 			if !suiteRe.MatchString(x) {
 				return fmt.Errorf("componentframe: %s: Suite/Komponente %q ungültig", s.ID, x)
 			}

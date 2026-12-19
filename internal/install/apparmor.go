@@ -167,7 +167,7 @@ var appArmorProfile = []appArmorProfil{
 			"/srv/xmpp/daten/ rw,",
 			"/srv/xmpp/daten/** rwk,",
 			"/run/familienwoelkchen-xmpp/ rw,",
-			"/run/familienwoelkchen-xmpp/** rw,",
+			"/run/familienwoelkchen-xmpp/** rwk,",
 		}},
 	{Name: "xmpppin", Unit: "familienwoelkchen-xmpppin.service",
 		Kommentar: "Öffentliche Seite des XMPP-Servers ohne Netz und Daten (SPEC.md 10.7)",

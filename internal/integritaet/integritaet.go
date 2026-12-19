@@ -29,6 +29,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -206,6 +207,41 @@ func (p *Pruefer) UnitsAngleichen(units ...string) error {
 		}
 	}
 	alt.Dateien[BereichAutostart] = m
+	return p.schreibeBasis(alt)
+}
+
+// PortsAngleichen setzt die festen Ports einer Komponente in der Ausgangslage
+// auf den gewollten Stand: die Ports aus offen werden aufgenommen, die
+// übrigen aus alle entfernt; andere Ports bleiben unberührt. Aufträge, die
+// solche Ports öffnen oder schließen (XMPP wählen, abwählen, Föderation),
+// lösen damit keine Meldung aus, eine fremde Portänderung aber weiterhin.
+// Ohne Ausgangslage tut sie nichts.
+func (p *Pruefer) PortsAngleichen(alle, offen []int) error {
+	alt, err := LeseBasis(p.pfad(BasisDatei))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	name := func(n int) string { return "tcp/" + strconv.Itoa(n) }
+	set := map[string]bool{}
+	for _, x := range alt.Ports {
+		set[x] = true
+	}
+	for _, n := range alle {
+		delete(set, name(n))
+	}
+	for _, n := range offen {
+		if slices.Contains(alle, n) {
+			set[name(n)] = true
+		}
+	}
+	alt.Ports = alt.Ports[:0]
+	for x := range set {
+		alt.Ports = append(alt.Ports, x)
+	}
+	sort.Strings(alt.Ports)
 	return p.schreibeBasis(alt)
 }
 
@@ -466,6 +502,27 @@ var bereiche = map[string][]string{
 		"/etc/ld.so.conf.d", "/root/.bashrc", "/root/.profile"},
 }
 
+// eigeneAktivierung erkennt den Aktivierungs-Link einer eigenen Unit
+// (/etc/systemd/system/*.wants/familienwoelkchen-…, Ziel ist dieselbe Unit
+// oder ihre Vorlage in /etc/systemd/system). Broker und Aufträge schalten
+// solche Units ein und aus (Tor-Modus, Tor-Instanz der Tor-Freigaben); das
+// verschafft keinen neuen Autostart, denn die Unit-Datei selbst bleibt
+// beobachtet. Maskieren (Ziel /dev/null) und fremde Ziele zählen weiter.
+func eigeneAktivierung(rel, ziel string) bool {
+	dir, name := filepath.Split(rel)
+	if !strings.HasPrefix(name, "familienwoelkchen-") || !strings.HasPrefix(dir, "/etc/systemd/system/") ||
+		!(strings.HasSuffix(dir, ".wants/") || strings.HasSuffix(dir, ".requires/")) {
+		return false
+	}
+	vorlage := name
+	if i := strings.Index(name, "@"); i > 0 {
+		if j := strings.LastIndex(name, "."); j > i {
+			vorlage = name[:i+1] + name[j:]
+		}
+	}
+	return ziel == "/etc/systemd/system/"+name || ziel == "/etc/systemd/system/"+vorlage
+}
+
 func (p *Pruefer) basisErfassen() Basis {
 	b := Basis{Dateien: map[string]map[string]string{}}
 	for bereich, pfade := range bereiche {
@@ -479,7 +536,7 @@ func (p *Pruefer) basisErfassen() Basis {
 					}
 					rel := "/" + strings.TrimPrefix(strings.TrimPrefix(pf, p.Wurzel), "/")
 					if d.Type()&fs.ModeSymlink != 0 {
-						if z, err := os.Readlink(pf); err == nil {
+						if z, err := os.Readlink(pf); err == nil && !eigeneAktivierung(rel, z) {
 							m[rel] = "->" + z
 						}
 						return nil

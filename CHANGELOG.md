@@ -4,6 +4,68 @@ Alle Versionen von FamilienWölkchen. Format: neueste Version oben. Jede Version
 einen Abschnitt **Hinweise für Betreiber**. Ausführlich mit allen Prüfnachweisen stehen
 die Versionen in [release-notes/](release-notes/).
 
+## v2.0 – 16. Dezember 2026
+
+**Neu:**
+
+- **XMPP (eigener Chat):** Prosody 13 unter `xmpp.` mit Adressen `name@xmpp.DOMAIN`,
+  OMEMO, Gruppenchats unter `gruppen.xmpp.` nur für Mitglieder, Uploads bis 20 MB
+  (7 Tage) und Offline-Nachrichten (30 Tage); der Server bewahrt keinen Verlauf auf.
+  Konten legt der Adminbereich einzeln oder als Block (1 bis 200 Konten mit
+  gegenseitigen Kontakten und Ablaufdatum) an, oder Menschen legen sie selbst über
+  eine öffentliche Seite mit PIN an (strenge Grenzen gegen Raten). Die Föderation mit
+  anderen Servern ist an und im Adminbereich abschaltbar. Die Statistik zählt nur
+  Mengen, keine Inhalte und keine Absender.
+- **Tor-Freigaben:** Einzelne Dateien bis 1 GB an Menschen ohne Konto weitergeben.
+  Der Browser verschlüsselt die Datei mit einem Passwort, der Server hält nur das
+  Chiffrat, und jede Freigabe bekommt eine eigene Onion-Adresse mit Laufzeit und
+  Downloadgrenze. Verwaltet wird unter `tor.` mit eigenem Zugang, den der
+  Adminbereich nicht sieht.
+- **Komponenten ausdrücklich wählen:** Die Erstinstallation fragt jede wählbare
+  Komponente mit ja oder nein ab (ohne Rückfragen `--komponenten`, ersetzt die
+  `--ohne-*`-Optionen) und prüft den Arbeitsspeicher der Auswahl.
+- **DNS-Filter:** Je Sperrliste die Zahl der Einträge, die nur sie enthält, und an
+  wie vielen Sperren sie beteiligt oder allein verantwortlich war.
+- **VPN:** Geräteliste nach letzter Verbindung, mittlere Verbindungszeit je Tag;
+  eigene Karte für den ausgehenden Verkehr des Servers im Monat mit Hochrechnung und
+  Warnmail ab einer einstellbaren Schwelle.
+- **Etherpad:** Abschnitt „Über dieses Etherpad“ mit Hauptversion und Härtung.
+- **README:** Kasten „Für Paranoide“ (Nachbau aus SPEC.md und PROMPT.md) und
+  Abschnitt „Auf den Schultern von Riesen“.
+
+**Geändert:**
+
+- **Mailverwaltung:** Domains alphabetisch nach ihrer lesbaren Form (Umlaute wie
+  Grundbuchstaben), Hauptdomain zuerst; Schaubilder über 12 Monate.
+- **Updates ohne SSH-Bestätigung**, wenn sich an der Firewall nur feste Regeln
+  ändern, die eine Freigabe mitbringt (etwa das Set der Komponentenports).
+- **Integritätsprüfung:** Aktivierungs-Links eigener Units (Tor-Instanz, Tor-Modus)
+  sind kein Befund mehr; XMPP-Wahl, -Abwahl und Föderation übernehmen die Ports.
+- **Abhängigkeiten:** `golang.org/x/crypto` 0.62.0; neu Prosody 13 aus der
+  signierten Quelle des Prosody-Projekts und typage für die Verschlüsselung im
+  Browser. Go 1.27.5, Etherpad 3.3.27, Caddy 2.11.9, Node.js 26.15.0, Nextcloud
+  35.0.4 und Notes 6.1.2 waren aktuell.
+
+**Geprüft:** `tools/test`, Browserprüfung der neuen Seiten in allen drei
+Erscheinungsbildern, Laborabnahme in zwei frischen VMs (54 Prüfungen bestanden,
+`docs/v2.0/labor`).
+
+### Hinweise für Betreiber
+
+- Das Update braucht keine Bestätigung aus einer zweiten SSH-Verbindung.
+- Tor-Freigaben und XMPP schaltet das Update ein, wenn DNS-Eintrag, Arbeitsspeicher
+  und Platz passen; sonst bleiben sie aus, und die Fehlerübersicht nennt den Grund.
+  Für XMPP brauchst du die DNS-Einträge `xmpp.` und `gruppen.xmpp.`, für die
+  Tor-Freigaben `tor.`; danach wählst du sie im Adminbereich.
+- Den Zugang unter `tor.` schaltest du nach dem Update mit
+  `sudo familienwoelkchen account-reset tor` frei.
+- XMPP öffnet die Ports 5222, 5223 und 5269 (TCP); in einer Firewall des Hosters
+  musst du sie freigeben.
+- XMPP-Konten, Nachrichten und Uploads sowie die Tor-Freigaben werden bewusst nie
+  gesichert.
+- Auf einem Server mit 2 GB Arbeitsspeicher passen nicht alle Komponenten; wer dort
+  XMPP will, lässt eine andere weg.
+
 ## v1.10 – 15. Dezember 2026
 
 **Neu:**

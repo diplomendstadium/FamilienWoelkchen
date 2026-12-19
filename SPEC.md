@@ -1,6 +1,6 @@
 # FamilienWölkchen – Produktspezifikation
 
-Aktuelle Softwareversion: **v1.10**. Stand: 15. Dezember 2026.
+Aktuelle Softwareversion: **v2.0**. Stand: 16. Dezember 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 
@@ -31,7 +31,9 @@ Schaubilder von DNS-Filter (13.3) und Mail (15.4), die rollierende Pad-Topliste
 (11.3) und das Update v1.8 → v1.9 in [docs/v1.9/labor](docs/v1.9/labor), für die
 Datenmenge aller Geräte (12.3), den VPN-Ausgangs-Mixer mit Schwelle 100 Mbit/s (12.5),
 Komponente und Abhilfe im Lückenabgleich (18.5) und das Update v1.9 → v1.10 in
-[docs/v1.10/labor](docs/v1.10/labor);
+[docs/v1.10/labor](docs/v1.10/labor), für XMPP (10.7), die Tor-Freigaben (10.6), die
+Wahl der Komponenten (3.3.1) und das Update v1.10 → v2.0 in
+[docs/v2.0/labor](docs/v2.0/labor);
 das Freigabeformat beschreibt
 [docs/freigabeformat.md](docs/freigabeformat.md). Geprüft wird lokal in virtuellen
 Maschinen und, wenn der Herausgeber sie bereitstellt, auf echten Servern (22.3).
@@ -299,7 +301,8 @@ und 256 MiB Reserve über MemTotal), fragt er erneut. Ohne Terminal
 (`--nicht-interaktiv`) ist `--komponenten LISTE` Pflicht: `keine` oder die IDs
 `etherpad`, `lernspiele`, `dnsfilter`, `tor`, `torfreigaben` und `xmpp` mit Komma getrennt; unbekannte oder
 doppelte IDs und eine Wahl über dem Arbeitsspeicher brechen vor jeder Änderung ab.
-`--komponenten` gilt nur für die Erstinstallation; auf einer eingerichteten
+`--komponenten` gilt nur für die Erstinstallation, auch wenn eine abgebrochene
+Erstinstallation mit demselben Aufruf fortsetzt; auf einer eingerichteten
 Installation verweist der Installer auf den Adminbereich. Die bis v1.10 vorhandenen
 Schalter `--ohne-etherpad`, `--ohne-lernspiele`, `--ohne-tor` und `--ohne-dnsfilter`
 enden mit einem Hinweis auf `--komponenten`. Die Vorprüfung prüft nur die DNS-Namen
@@ -816,6 +819,11 @@ dann streng parsen, Repository/Version/Zielsystem prüfen und alle benötigten
 Dateien gegen Hash und Größe prüfen. Kein Ausführen, Entpacken, Installieren
 oder Migrieren vor Abschluss dieser Prüfungen. Downloads liegen bis dahin nur
 als nicht ausführbare Daten in einem begrenzten privaten Stagingbereich.
+Weil das streng parsende Programm der installierten Version das Manifest der neuen
+liest, bleiben die Feldnamen des Manifests einschließlich Komponentenrahmen
+unverändert; ein Test vergleicht sie mit dem Stand von v1.10. Was eine neue Version
+zusätzlich braucht (etwa abweichende Archivnamen einer APT-Quelle), steht im
+Programm, nicht in neuen Manifestfeldern.
 
 Das Manifest hasht seine Nutzlastdateien, nicht sich selbst oder seine eigene
 Signatur. Die SSHSIG-Datei authentifiziert genau die Manifestbytes; deren geprüfte
@@ -1285,7 +1293,7 @@ Clients. Das Profil enthält deshalb keine.
 | Spielstände der Lernspiele | Stand je Aufgabe oder Frage (beantwortet, richtig, falsch, zuletzt richtig), Abzeichen und Kronen, Zahl der Antworten je Konto, App und Kalendertag; keine Zeitpunkte einzelner Antworten | Mit dem Konto; Kalendertage mit weniger als zehn Antworten 13 Monate |
 | Einladungscodes | Stapel mit Bezeichnung, Erstellung, Ablauf, Anzahl, Widerruf; je Code nur ein HMAC-Prüfwert, verbrauchte Codes werden entfernt | Bis zum Ablauf nach acht Wochen oder zum Widerruf (entfernt im nächsten stündlichen Pflegelauf) |
 | Statistik der Lernspiele | Nur aus den Tageszahlen berechnete Summen (Konten, aktive Konten, gelöste Aufgaben, Aufgaben je Konto und Spieltag für 7 Tage, 4 Wochen, 12 Monate); Werte unter 5 verborgen | Nicht gespeichert; bei jedem Aufruf berechnet |
-| Tor-Freigaben | Chiffrat der Datei (Name, Typ und Inhalt nur darin), Onion-Adresse und ihr Schlüssel, Notiz des Betreibers, Anlage, Laufzeit, Ablauf, Downloadgrenze, Größe, Kopflänge, Zahl vollständiger und abgebrochener Downloads, letzter Download (Zeitpunkt), Zustand und Grund des Endes; keine Adressen oder Kennungen der Empfänger, kein Passwort | Chiffrat, Onion-Dienst und Schlüssel bis zum Ablauf (höchstens 31 Tage), zum Beenden oder zum letzten erlaubten Download, dann sofort gelöscht; der Eintrag 30 Tage danach; nie in Sicherungen oder Wartungscheckpoints |
+| Tor-Freigaben | Chiffrat der Datei (Name, Typ und Inhalt nur darin), Onion-Adresse und ihr Schlüssel, Notiz des Betreibers, Anlage, Laufzeit, Ablauf, Downloadgrenze, Größe, Kopflänge, Zahl vollständiger und abgebrochener Downloads, letzter Download (Zeitpunkt), Zustand und Grund des Endes; keine Adressen oder Kennungen der Empfänger, kein Passwort | Chiffrat, Onion-Dienst und Schlüssel bis zum Ablauf (höchstens 31 Tage), zum Beenden oder bis zwei Minuten nach dem letzten erlaubten Download, dann sofort gelöscht; der Eintrag 30 Tage danach; nie in Sicherungen oder Wartungscheckpoints |
 | XMPP-Konten | In Prosody: Name, SCRAM-Prüfwerte, Anlage, letzte An- oder Abmeldung, Kontaktliste, Blockliste, Profil (vCard, PEP), Mitgliedschaften und Einstellungen der Gruppenchats, Push-Registrierungen der App; im Register: Name und Grundform, Herkunft (Adminbereich, PIN, Block), Anlage | Bis zur Löschung durch den Betreiber oder zum Ablauf des Blocks; keine Sicherung |
 | XMPP-Nachrichten | Nachrichten an abgemeldete Konten (Offline-Speicher); Verlauf der Gruppenchats nur im Arbeitsspeicher; kein Verlauf auf dem Server | Bis zur Abholung, höchstens 30 Tage; Gruppenverlauf bis zum Neustart von Prosody |
 | XMPP-Uploads | Datei, Name, Typ, Größe, hochladendes Konto, Zeitpunkt | 7 Tage; sofort mit dem Konto |
@@ -2283,10 +2291,12 @@ Browser und bietet die Datei mit ihrem Namen zum Speichern an. Ohne JavaScript o
 für sehr große Dateien gibt es `/datei.age` direkt mit einer Anleitung für das
 Programm age. Ein Download zählt erst, wenn die Datei vollständig ausgeliefert ist;
 gleichzeitige Downloads reservieren ihren Platz unter der Grenze. Erreicht eine
-Freigabe ihre Grenze, endet sie sofort.
+Freigabe ihre Grenze, nimmt sie sofort keinen Download mehr an, und ihre Seite
+antwortet wie bei einer beendeten Freigabe; sie endet zwei Minuten nach dem letzten
+Download (Nachlauf), damit Tor die letzten Daten aus seinen Puffern noch ausliefert.
 
-**Ende.** Bei Ablauf, vorzeitigem Beenden in der Verwaltung und nach dem letzten
-erlaubten Download löscht die Ablage sofort Chiffrat und Onion-Dienst. Der Eintrag
+**Ende.** Bei Ablauf, vorzeitigem Beenden in der Verwaltung und nach dem Nachlauf
+des letzten erlaubten Downloads löscht die Ablage sofort Chiffrat und Onion-Dienst. Der Eintrag
 mit Zählern und Grund bleibt 30 Tage in der Liste der Verwaltung sichtbar, danach wird
 er gelöscht. Die Ablage prüft alle 30 Sekunden auf Ablauf und gleicht alle fünf
 Minuten Datenbank, Dateien und Onion-Dienste ab.
@@ -2379,7 +2389,8 @@ Set `komponenten_tcp`, das eine eingebundene Datei
 Föderationsschalter ändern nur diese Datei und laden sie mit `nft -f`, nie die übrigen
 Regeln; die Datei darf nur diese festen Ports der signierten Freigabe enthalten. Diese
 Änderungen gelten deshalb nicht als Netzänderung und brauchen keine Bestätigung aus
-einer neuen SSH-Sitzung (Abschnitt 6). Den HTTP-Port 5280 auf 127.0.0.1 erreicht nur
+einer neuen SSH-Sitzung (Abschnitt 6); ebenso das Update, das diese festen Regeln
+zum ersten Mal mitbringt (Abschnitt 18.4). Den HTTP-Port 5280 auf 127.0.0.1 erreicht nur
 Caddy (Ausgangsregel nach UID).
 
 **Grenzen und Fristen.**
@@ -3833,8 +3844,13 @@ das Ereignis bleibt offen, bis der Betreiber es als behoben markiert. Installati
 jedes U1-Update schreiben die Ausgangslage am Ende neu (Abschnitt 18.2), damit eigene
 Änderungen nicht gemeldet werden. Aufträge, die eine Komponente ab- oder wählen, ohne
 den Installer aufzurufen (Etherpad abwählen, Lernspiele ab- und wählen), übernehmen
-nur die Autostart-Einträge ihrer eigenen Units in die Ausgangslage; jede andere
-Änderung wird weiter gemeldet.
+nur die Autostart-Einträge ihrer eigenen Units in die Ausgangslage; XMPP-Wahl,
+-Abwahl und der Föderationsschalter übernehmen zusätzlich den gewollten Stand der
+festen Ports 5222, 5223 und 5269. Jede andere Änderung wird weiter gemeldet.
+Aktivierungs-Links eigener Units (`/etc/systemd/system/*.wants/familienwoelkchen-…`
+mit dieser Unit oder ihrer Vorlage in `/etc/systemd/system` als Ziel) zählen nicht:
+Der Broker schaltet so die Tor-Instanz der Tor-Freigaben und den Tor-Modus ein und
+aus, und die Unit-Datei selbst bleibt beobachtet. Maskieren und fremde Ziele zählen.
 
 Unerwartete Neustarts: Der Zeitplan merkt sich die Boot-Kennung des Kernels. Ist sie
 neu, startet er die Prüfung. Hat FamilienWölkchen den vorigen Start nicht selbst nach
@@ -4199,6 +4215,14 @@ Ein U1-Update, das die Firewall- oder SSH-Konfiguration ändern würde, wird nic
 unbeaufsichtigt installiert: Der Installer der neuen Freigabe erkennt das vor jeder
 Änderung, das Update wird zurückgestellt und gemeldet, und der Betreiber installiert
 es im Terminal mit der Bestätigung aus einer zweiten SSH-Verbindung (Abschnitt 9.4).
+Ausgenommen sind feste Zeilen der Firewallvorlage, die den Zugang per SSH nicht
+berühren können: das Set `komponenten_tcp` mit seiner Annahmeregel, die
+Ausgangsregeln für das Konto der Onion-Instanz (Abschnitt 10.6) und für Prosodys
+HTTP-Port auf lo (Abschnitt 10.7) und das Einbinden der Portdatei. Unterscheidet sich
+die Firewall nur um diese Zeilen und Kommentare, lädt das Update sie mit vorheriger
+Prüfung (`nft -c`) sofort und ohne Bestätigung; jede andere Änderung an Firewall
+oder SSH verlangt sie weiter. Die Vorabprüfung vergleicht dabei auch, bevor das
+Update neue Dienstkonten angelegt hat.
 Eine Freigabe, deren Installation fehlschlug und zurückgenommen wurde, versucht der
 automatische Wartungslauf nicht erneut; eine höhere Freigabe oder die manuelle
 Sofortinstallation versucht es wieder.
@@ -4802,7 +4826,7 @@ beauftragt:
 | T24 | Listentreffer, echter Nichttreffer, Timeout, Zugangs-/Lizenz-/Resolverfehler getrennt; unerreichbare Quelle ergibt niemals grüne Entwarnung |
 | T25 | Frische README-Installation ohne Insiderwissen; alle Optionen und Abhängigkeiten nachvollziehbar; ausführbare Dokumentationsbeispiele enthalten keine echten Secrets; erster README-Teil ohne Fachbegriffe verständlich; SPEC.md, PROMPT.md und README.md entsprechen dem Release und enthalten nach Abschnitt 24.1 keine überholten oder als Verlauf nachgezeichneten Aussagen |
 | T26 | Vollprofil mit drei Konten und weitgehend gefülltem Nextcloud-Volume (Abschnitt 20.2), acht Listen, Mail/VPN/Tor und definierter Parallel-/Spitzenlast auf der Standardreferenz; Messbericht enthält Istwerte und begründete Unterstützung oder tatsächliche Blockade; zusätzlich RAM-Messung je Abwahl von Etherpad, DNS-Filterlisten und Tor-Modus und Nachweis der 2-GB-Auswahl; Ab- und Wiederanwahl jeder wählbaren Komponente ohne unbestätigten Datenverlust: Etherpad-Abwahl löscht Pads erst nach Bestätigung, Wiederanwahl beginnt leer; Tor-Peers bleiben bei abgewähltem Tor gesperrt |
-| T27 | Gültige Herausgeber-SSHSIG akzeptieren; fehlende/fremde/manipulierte Signatur, falschen Namespace/Prinzipal, ausgetauschtes Artefakt, Schlüsselersatz vom Download, Rückstufung und Replay einer älteren Version ablehnen; alte gültige Freigabe ohne Ablaufprüfung akzeptieren und Altershinweis anzeigen; Signatur eines anderen Ed25519-Schlüssels mit Kommentar `diplomendstadium` ablehnen; signiertes Update, das einen zusätzlichen oder anderen Release-Schlüssel einführen will, ablehnen; Build-/Testabbruch bei abweichender Schlüsselkonstante; Manipulation am GitHub-Repository (geänderte Dateien, neue Quelle, fremder Upstream-Schlüssel im Repository statt im signierten Rahmen) führt zu keiner Installation; vor Ablehnung keine dauerhaften Änderungen; Releasebuild mit Testbuild-Schalter oder Testschlüssel bricht ab, Produktivinstanz lehnt Testbuild-Freigaben ab; eine Signatur im Namespace familienwoelkchen-bootstrap wird von der Instanz nie als Freigabesignatur akzeptiert; das Startskript lässt sich mit den README-Befehlen auf frischem Debian 13 prüfen und verweigert den Start bei abweichender Nutzlast |
+| T27 | Gültige Herausgeber-SSHSIG akzeptieren; fehlende/fremde/manipulierte Signatur, falschen Namespace/Prinzipal, ausgetauschtes Artefakt, Schlüsselersatz vom Download, Rückstufung und Replay einer älteren Version ablehnen; alte gültige Freigabe ohne Ablaufprüfung akzeptieren und Altershinweis anzeigen; Signatur eines anderen Ed25519-Schlüssels mit Kommentar `diplomendstadium` ablehnen; signiertes Update, das einen zusätzlichen oder anderen Release-Schlüssel einführen will, ablehnen; Build-/Testabbruch bei abweichender Schlüsselkonstante; Manipulation am GitHub-Repository (geänderte Dateien, neue Quelle, fremder Upstream-Schlüssel im Repository statt im signierten Rahmen) führt zu keiner Installation; vor Ablehnung keine dauerhaften Änderungen; Releasebuild mit Testbuild-Schalter oder Testschlüssel bricht ab, Produktivinstanz lehnt Testbuild-Freigaben ab; eine Signatur im Namespace familienwoelkchen-bootstrap wird von der Instanz nie als Freigabesignatur akzeptiert; das Startskript lässt sich mit den README-Befehlen auf frischem Debian 13 prüfen und verweigert den Start bei abweichender Nutzlast; Feldnamen des Manifests unverändert gegenüber v1.10, damit ältere Versionen das Manifest der neuen lesen |
 | T28 | v1.0 als erste Freigabe; numerische Reihenfolge v0.9/v0.10, v2.39/v2.100 und v2.999/v10.0 sowie Komponenten weit oberhalb 64 Bit korrekt; führende Nullen, dritte Komponente, Suffixe und gleiche Version mit anderem Manifest zurückweisen |
 | T29 | Für jede zwingende Vorprüfung einen Fehler injizieren: insbesondere Haupt-/Subdomain, falsches AAAA, fehlende Zertifikatsausstellung, nicht synchronisierte Uhr und ausgefallener lokaler Resolver; sofortiger Abbruch mit Exitcode, präziser Hilfe und ohne produktive Pakete/Konten/Firewalländerungen; bereinigte Wiederholung besteht; Port 25 eingehend oder ausgehend gesperrt erzeugt nur Warnung, Installation läuft weiter, Mailempfang und -versand bleiben bis zum Nachweis inaktiv und werden danach aktiv, IMAP und lokale Benachrichtigungen funktionieren währenddessen; Container-vServer und fehlendes WireGuard-Modul führen zum Abbruch; Server ohne IPv6 mit verbliebenem AAAA-Eintrag bricht ab, ohne AAAA besteht; fehlender oder falscher PTR erzeugt nur Warnung und dauerhaften Panelhinweis, der nach Korrektur verschwindet |
 | T30 | Vorbereitete Befehle erzeugen in isolierter Prüfumgebung exakt die versionierten Artefakte einschließlich Startskript, Quellarchiv und SBOM, verifizierbare SSHSIG-Dateien für Manifest und Startskript und passenden signierten Tag; GitHub-Draft enthält die gebundenen Dateien unverändert; private Schlüssel werden nicht hochgeladen; der Veröffentlichungsablauf stoppt bei fehlender Prüfung und Instanzen lehnen ungültige Freigaben ab |
@@ -4844,8 +4868,8 @@ beauftragt:
 | T66 | Lückenabgleich: betroffener Teil für jedes Modul aus `go.mod`; Kennungen nur für nicht einkompilierte Go-Pakete als ungenutzt ohne Mail; bereitliegende Freigabe gegen den Release-Schlüssel geprüft und abgeglichen, „per Update auf dem Server“ nur, wenn sie den Fund behebt; Warnmail mit Teil, Kennungen und Abhilfe; Etherpad-Bündel ohne entfernte Pakete, Lockfile ohne verschobene Versionen |
 | T67 | Geräteliste nach letzter Verbindung (nie verbundene am Ende, Gleichstand nach Name); Verbindungszeit je Tag aus Minuten mit Handshake ≤ 180 s, Grenze 180/181 s, Tage nach 15 Tagen gelöscht, Durchschnitt über 14 Tage, „gemessen seit“, Entfernen mit dem Gerät; ausgehender Verkehr aus den Ethernet-Schnittstellen über Monatswechsel, Neustart (Boot-ID) und unplausible Sprünge, Hochrechnung erst ab dem 5., je Warnstufe eine Meldung im Monat, Schwelle 0,1 bis 1.000 TB mit einer Nachkommastelle, Behebung beim Monatswechsel; Zählerstand nicht in Sicherungen; Rückrollen auf v1.10 liest die Datenbank weiter (Unit-Tests mit eingestellter Uhr) |
 | T68 | Listenmasken: Tabelle und Masken wie die einfache Mengenfassung, Anfrage liefert genau die Listen, die sie sperren würden (Zufallsvergleich); eindeutige Einträge mit Elterndomain anderer Listen, Ausnahmen und Freigaben; Zählung beteiligt/allein über den Handler, Ausnahmen und Freigaben für keine Liste, Stunden nach 14 Tagen gelöscht, Entfernen mit der Liste; Speicher des Neuaufbaus mit den echten Standardlisten gemessen |
-| T69 | Komponentenwahl: Rückfrage je Komponente ohne Vorgabe (leere und ungültige Antworten wiederholt, Ende der Eingabe als nein), Zusammenfassung, Abbruch ohne Änderung; `--komponenten` mit Liste und `keine`, unbekannte und doppelte IDs abgelehnt, Pflicht ohne Terminal, auf eingerichteter Installation abgelehnt; RAM-Prüfung (alle Komponenten passen auf 2 GB, nicht auf 1,5 GiB); entfallene `--ohne-*`-Schalter mit Hinweis; im Labor frische Installation mit allen und mit keiner Komponente |
-| T70 | Tor-Freigaben: Chiffrat aus dem Browser mit Go-age entschlüsselbar (Name, Typ, Inhalt im Chiffrat); Passwortprüfung nur über Kopf und Nonce; Teilupload mit Wiederaufnahme, Größen- und Kopfprüfung; Download zählt nur vollständig, Grenze 1/10/unbegrenzt beendet sofort; Ablauf, vorzeitiges Ende und letzter Download löschen Datei und Onion, Einträge 30 Tage sichtbar; höchstens 20 aktive; Onion-Seite ohne Date-, Server- und Domainangaben; Onion-Schlüssel im Tor-Format mit passender Adresse; Broker nur für root und fw-torablage; Abwahl löscht alles; Update schaltet nur bei passenden Voraussetzungen ein; im Labor Upload, Download über Tor, Ablauf und Abwahl |
+| T69 | Komponentenwahl: Rückfrage je Komponente ohne Vorgabe (leere und ungültige Antworten wiederholt, Ende der Eingabe als nein), Zusammenfassung, Abbruch ohne Änderung; `--komponenten` mit Liste und `keine`, unbekannte und doppelte IDs abgelehnt, Pflicht ohne Terminal, beim Fortsetzen einer abgebrochenen Erstinstallation übernommen, auf eingerichteter Installation abgelehnt; RAM-Prüfung (alle Komponenten passen auf 2 GB, nicht auf 1,5 GiB); entfallene `--ohne-*`-Schalter mit Hinweis; im Labor frische Installation mit allen und mit keiner Komponente |
+| T70 | Tor-Freigaben: Chiffrat aus dem Browser mit Go-age entschlüsselbar (Name, Typ, Inhalt im Chiffrat); Passwortprüfung nur über Kopf und Nonce; Teilupload mit Wiederaufnahme, Größen- und Kopfprüfung; Download zählt nur vollständig, Grenze 1/10/unbegrenzt sperrt sofort und beendet nach zwei Minuten Nachlauf; Ablauf, vorzeitiges Ende und letzter Download löschen Datei und Onion, Einträge 30 Tage sichtbar; höchstens 20 aktive; Onion-Seite ohne Date-, Server- und Domainangaben; Onion-Schlüssel im Tor-Format mit passender Adresse; Broker nur für root und fw-torablage; Abwahl löscht alles; Update schaltet nur bei passenden Voraussetzungen ein; im Labor Upload, Download über Tor, Ablauf und Abwahl |
 | T71 | XMPP: Konfiguration ohne MAM und ohne Selbstregistrierung, Föderation an/aus mit `s2s_secure_auth` und Port 5269 nur mit Föderation; Portdatei nur mit festen Ports; Namen (Form, reserviert, gesperrt, Grundform); Konto, Passwort und Löschen über den Admin-Socket mit sicherer Lua-Zeichenkette; Block mit 1–200 Konten, gegenseitigen Kontakten, Rückbau bei Fehler, Ablauf löscht; höchstens 500 Konten; PIN: Länge, falsche PIN zählt, 3 je Quelle, 10 je Stunde, nach 100 geschlossen mit Meldung, Höchstzahl schließt, Tagesmeldung genau einmal; Seite prüft Host und Origin, strenge Header; Uploads eines Kontos werden mit ihm gelöscht; Adminseite mit frischer Bestätigung; im Labor: Anmeldung mit Conversations und Gajim, Gruppenchat, Upload, AppArmor ohne Verstöße |
 
 Datenschutztests können nur die untersuchten Pfade und Versionen nachweisen;

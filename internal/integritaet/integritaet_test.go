@@ -2,6 +2,7 @@ package integritaet
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -202,5 +203,70 @@ func TestUnitsAngleichen(t *testing.T) {
 	}
 	if e, _ := pruefer(w, "").Pruefen(ctx, jetzt.Add(2*time.Hour)); strings.Contains(arten(e), "lernen") {
 		t.Errorf("nach Abwahl: %s", arten(e))
+	}
+}
+
+// Feste Ports einer Komponente: XMPP-Wahl und Föderationsschalter melden
+// nichts, ein fremder neuer Port weiterhin.
+func TestPortsAngleichen(t *testing.T) {
+	w := testWurzel(t)
+	ctx := context.Background()
+	jetzt := time.Unix(1_800_000_000, 0)
+	alle := []int{5222, 5223, 5269}
+	if err := pruefer(w, "").PortsAngleichen(alle, alle); err != nil {
+		t.Fatal(err)
+	}
+	pruefer(w, "").Pruefen(ctx, jetzt)
+	tcp := func(ports ...int) {
+		z := "  sl  local_address rem_address   st\n   0: 00000000:01BB 00000000:0000 0A\n"
+		for i, p := range ports {
+			z += fmt.Sprintf("   %d: 00000000:%04X 00000000:0000 0A\n", i+1, p)
+		}
+		schreibe(t, w, "/proc/net/tcp", z, 0o644)
+	}
+	// Wahl mit Föderation; zugleich lauscht ein fremder Port.
+	tcp(5222, 5223, 5269, 4444)
+	if err := pruefer(w, "").PortsAngleichen(alle, alle); err != nil {
+		t.Fatal(err)
+	}
+	e, _ := pruefer(w, "").Pruefen(ctx, jetzt.Add(time.Hour))
+	if s := arten(e); strings.Contains(s, "tcp/52") || !strings.Contains(s, "tcp/4444") {
+		t.Errorf("nach Wahl: %s", s)
+	}
+	// Föderation aus, tägliche Prüfung, wieder an: keine Meldung.
+	tcp(5222, 5223, 4444)
+	pruefer(w, "").PortsAngleichen(alle, []int{5222, 5223})
+	pruefer(w, "").Pruefen(ctx, jetzt.Add(2*time.Hour))
+	tcp(5222, 5223, 5269, 4444)
+	pruefer(w, "").PortsAngleichen(alle, alle)
+	if e, _ := pruefer(w, "").Pruefen(ctx, jetzt.Add(3*time.Hour)); strings.Contains(arten(e), "tcp/") {
+		t.Errorf("nach Föderation an: %s", arten(e))
+	}
+	// Ohne Angleichen bleibt ein neuer Port eine Meldung.
+	pruefer(w, "").PortsAngleichen(alle, nil)
+	if e, _ := pruefer(w, "").Pruefen(ctx, jetzt.Add(4*time.Hour)); !strings.Contains(arten(e), "tcp/5222") {
+		t.Errorf("Port ohne Angleichen nicht gemeldet: %s", arten(e))
+	}
+}
+
+func TestEigeneAktivierung(t *testing.T) {
+	for rel, ziel := range map[string]string{
+		"/etc/systemd/system/multi-user.target.wants/familienwoelkchen-toronion.service":         "/etc/systemd/system/familienwoelkchen-toronion.service",
+		"/etc/systemd/system/multi-user.target.wants/familienwoelkchen-verwaltung@admin.service": "/etc/systemd/system/familienwoelkchen-verwaltung@.service",
+	} {
+		if !eigeneAktivierung(rel, ziel) {
+			t.Errorf("%s nicht als eigene Aktivierung erkannt", rel)
+		}
+	}
+	for rel, ziel := range map[string]string{
+		"/etc/systemd/system/multi-user.target.wants/familienwoelkchen-tor.service": "/dev/null",
+		"/etc/systemd/system/multi-user.target.wants/familienwoelkchen-x.service":   "/tmp/x.service",
+		"/etc/systemd/system/multi-user.target.wants/fremd.service":                 "/etc/systemd/system/fremd.service",
+		"/etc/systemd/system/familienwoelkchen-tor.service":                         "/etc/systemd/system/familienwoelkchen-tor.service",
+		"/etc/systemd/system/multi-user.target.wants/familienwoelkchen-a.service":   "/etc/systemd/system/familienwoelkchen-b.service",
+	} {
+		if eigeneAktivierung(rel, ziel) {
+			t.Errorf("%s -> %s fälschlich übergangen", rel, ziel)
+		}
 	}
 }

@@ -465,7 +465,11 @@ func XMPPStarten(ctx context.Context, domain string, neu bool, beat sysx.Beat) e
 		}
 	}
 	for _, svc := range []string{xmppProsodyUnit, xmppPinDienstUnit} {
-		if neu || konfigNeu || !runsCurrent(ctx, svc) {
+		laeuft := runsCurrent(ctx, svc)
+		if svc == xmppProsodyUnit {
+			laeuft = prosodyLaeuft(ctx)
+		}
+		if neu || konfigNeu || !laeuft {
 			sysx.Run(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"reset-failed", svc}, Timeout: 30 * time.Second})
 			if err := lauf("restart", svc); err != nil {
 				return fmt.Errorf("%s startet nicht: %w", svc, err)
@@ -475,13 +479,17 @@ func XMPPStarten(ctx context.Context, domain string, neu bool, beat sysx.Beat) e
 	return waitFor(ctx, 45*time.Second, func() bool {
 		_, e1 := os.Stat(xmpp.AdminSocket)
 		_, e2 := os.Stat(xmpp.PinSocket)
-		return e1 == nil && e2 == nil && runsCurrent(ctx, xmppProsodyUnit)
+		return e1 == nil && e2 == nil && prosodyLaeuft(ctx)
 	}, func() {
 		if beat != nil {
 			beat()
 		}
 	})
 }
+
+// prosodyLaeuft meldet, ob Prosody läuft. runsCurrent passt nicht: Es
+// vergleicht mit dem Programm von FamilienWölkchen, Prosody läuft unter Lua.
+var prosodyLaeuft = func(ctx context.Context) bool { return runsCurrentUnit(ctx, xmppProsodyUnit) }
 
 func xmppStoppen(ctx context.Context) error {
 	units := []string{xmppPinDienstUnit, xmppPinSocket, xmppProsodyUnit, xmppZertTimer}
@@ -617,7 +625,7 @@ func XMPPZertifikat(ctx context.Context, domain string, laden bool) (bool, error
 			neu = true
 		}
 	}
-	if neu && laden && runsCurrent(ctx, xmppProsodyUnit) {
+	if neu && laden && prosodyLaeuft(ctx) {
 		if _, err := sysx.Output(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"reload", xmppProsodyUnit}, Timeout: time.Minute}); err != nil {
 			return neu, fmt.Errorf("Prosody nicht neu geladen: %w", err)
 		}
@@ -630,7 +638,7 @@ func XMPPZertifikat(ctx context.Context, domain string, laden bool) (bool, error
 
 // XMPPNeuLaden lädt Prosody neu, wenn es läuft (Konfiguration geändert).
 func XMPPNeuLaden(ctx context.Context) error {
-	if !runsCurrent(ctx, xmppProsodyUnit) {
+	if !prosodyLaeuft(ctx) {
 		return nil
 	}
 	_, err := sysx.Output(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"reload", xmppProsodyUnit}, Timeout: time.Minute})
@@ -639,6 +647,12 @@ func XMPPNeuLaden(ctx context.Context) error {
 
 var xmppAutostartAngleichen = func() {
 	(&integritaet.Pruefer{}).UnitsAngleichen(XMPPUnits()...)
+}
+
+// xmppPortsAngleichen übernimmt den gewollten Stand der festen Ports in die
+// Ausgangslage der Integritätsprüfung (SPEC.md 16.5).
+var xmppPortsAngleichen = func() {
+	(&integritaet.Pruefer{}).PortsAngleichen(erlaubteKomponentenPorts, KomponentenPorts())
 }
 
 // XMPPAnwaehlen wählt XMPP (Auftrag „xmpp-anwahl“).
@@ -662,6 +676,7 @@ func XMPPAnwaehlen(ctx context.Context, st *State, wahl map[string]bool, schritt
 	if err := KomponentenPortsAnwenden(ctx, true); err != nil {
 		return xmpp.Pruefung{}, err
 	}
+	xmppPortsAngleichen()
 	p, err := XMPPAnwenden(ctx, st, true)
 	if err != nil {
 		return p, err
@@ -689,8 +704,9 @@ func XMPPEinstellungenAnwenden(ctx context.Context, st *State, foederation bool,
 	if err := KomponentenPortsAnwenden(ctx, true); err != nil {
 		return err
 	}
+	xmppPortsAngleichen()
 	// Module wie s2s lädt Prosody nur beim Start zuverlässig um.
-	if neu && runsCurrent(ctx, xmppProsodyUnit) {
+	if neu && prosodyLaeuft(ctx) {
 		if _, err := sysx.Output(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"restart", xmppProsodyUnit}, Timeout: 2 * time.Minute}); err != nil {
 			return err
 		}
@@ -721,6 +737,7 @@ func XMPPAbwaehlen(ctx context.Context, st *State, schritt func(int)) error {
 		return err
 	}
 	xmppAutostartAngleichen()
+	xmppPortsAngleichen()
 	return nil
 }
 

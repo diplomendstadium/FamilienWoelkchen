@@ -2,6 +2,8 @@ package verwaltung
 
 import (
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -80,6 +82,52 @@ func TestXMPPZugangsText(t *testing.T) {
 		"Kontaktliste", "https://xmpp.familie.test/"} {
 		if !strings.Contains(txt, want) {
 			t.Errorf("Text ohne %q", want)
+		}
+	}
+}
+
+// TestXMPPVorschau schreibt die XMPP-Seiten des Adminbereichs mit den drei
+// Erscheinungsbildern nach FW_XMPP_VORSCHAU (nur zum Ansehen im Browser).
+func TestXMPPVorschau(t *testing.T) {
+	dir := os.Getenv("FW_XMPP_VORSCHAU")
+	if dir == "" {
+		t.Skip("nur mit FW_XMPP_VORSCHAU=VERZEICHNIS")
+	}
+	u := neueUmgebung(t, "admin")
+	c := u.client()
+	c.einrichten(neuPW)
+	u.uhr.add(6 * time.Minute)
+	jetzt := u.uhr.now()
+	var stat []xmpp.Statistik
+	for i := 30; i >= 0; i-- {
+		tag := jetzt.AddDate(0, 0, -i).In(berlin).Format(time.DateOnly)
+		stat = append(stat, xmpp.Statistik{Tag: tag, Einzel: int64(40 + (i*37)%90), Gruppe: int64((i * 13) % 60), Aktiv: int64(5 + i%9), Konten: 23, Uploads: int64(i % 7), Belegung: int64(i) * 3_000_000})
+	}
+	ansicht := xmpp.Ansicht{
+		Konten: []xmpp.KontoAnsicht{
+			{Konto: xmpp.Konto{Name: "anna", Herkunft: xmpp.HerkunftAdmin, Erstellt: jetzt.AddDate(0, -2, 0).Unix()}, Aktiv: jetzt.Add(-time.Hour).Unix(), Uploads: 12_500_000},
+			{Konto: xmpp.Konto{Name: "berta", Herkunft: xmpp.HerkunftPIN, Erstellt: jetzt.AddDate(0, 0, -3).Unix()}},
+			{Konto: xmpp.Konto{Name: "kiwi.7", Herkunft: xmpp.HerkunftBlock, BlockID: 1, BlockName: "Klasse 5b", Erstellt: jetzt.AddDate(0, 0, -10).Unix()}, Aktiv: jetzt.AddDate(0, 0, -1).Unix()},
+		},
+		Bloecke:   []xmpp.Block{{ID: 1, Name: "Klasse 5b", Ablauf: "2027-07-31", Konten: 21, Erstellt: jetzt.AddDate(0, 0, -10).Unix()}},
+		PIN:       &xmpp.PIN{Aktiv: true, GueltigBis: jetzt.Add(9 * 24 * time.Hour).Unix(), MaxKonten: 10, Konten: 1, Fehlversuche: 2},
+		PINOffen:  true,
+		Statistik: stat, Fremd: []string{}, UploadBelegung: 15_000_000,
+	}
+	u.br.daten = map[string]any{"xmpp.status": map[string]any{"gewaehlt": true, "prosody": "active", "seite": "active", "ipv4": "198.51.100.10", "ipv6": "2001:db8::10",
+		"pruefung": map[string]any{"aktiv": true, "zertifikat": true, "geprueft": jetzt.Unix()}, "einstellungen": map[string]any{"foederation": true},
+		"groesse": 1_000_000_000, "genutzt": 52_000_000, "vergroesserbar_gb": 3, "ansicht": ansicht,
+		"grenzen": map[string]any{"konten": 500, "block": 200}}}
+	seiten := map[string]string{"xmpp": c.do("GET", "/xmpp", nil).Body.String()}
+	u.br.daten["xmpp.block.anlegen"] = map[string]any{"block": ansicht.Bloecke[0], "zugaenge": []xmpp.Zugang{
+		{Adresse: "kiwi.7@xmpp.familie.test", Passwort: "apfel-birne-kirsche-dattel-feige"}, {Adresse: "mond.3@xmpp.familie.test", Passwort: "wolke-regen-sonne-wind-schnee"}}}
+	v := url.Values{"csrf": {c.csrf("/xmpp")}, "aktion": {"anlegen"}, "name": {"Klasse 5b"}, "anzahl": {"2"}, "ablauf": {"2027-07-31"}}
+	seiten["xmpp_zugang"] = c.do("POST", "/xmpp/block", v).Body.String()
+	for _, bild := range []string{"standard", "hell", "dunkel"} {
+		os.MkdirAll(filepath.Join(dir, bild), 0o755)
+		os.WriteFile(filepath.Join(dir, bild, "stil.css"), Stil(bild), 0o644)
+		for n, html := range seiten {
+			os.WriteFile(filepath.Join(dir, bild, n+".html"), []byte(html), 0o644)
 		}
 	}
 }

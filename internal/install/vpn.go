@@ -68,7 +68,13 @@ func (in *installer) vpnKonten(ctx context.Context) error {
 }
 
 // netzDaten sind die Werte für Firewall und SSH-Härtung.
-func (in *installer) netzDaten() (map[string]any, error) {
+func (in *installer) netzDaten() (map[string]any, error) { return in.netzDatenFuer(false) }
+
+// netzDatenFuer mit vorab: für die Prüfung vor einem Update, bevor die
+// Schritte neue Konten anlegen. Fehlt das Konto der Onion-Instanz (Update von
+// einer Version ohne Tor-Freigaben), steht ein Platzhalter in der Regel; sie
+// gehört zu den sicheren Zeilen (sichereNetzZeilen) und wird nie geladen.
+func (in *installer) netzDatenFuer(vorab bool) (map[string]any, error) {
 	k := vpn.Konfig{Domain: in.st.Inputs.Domain, ULA: in.st.VPNULA, IPv6: in.st.Inputs.UseIPv6}
 	n6, err := k.Netz6()
 	if err != nil {
@@ -83,6 +89,9 @@ func (in *installer) netzDaten() (map[string]any, error) {
 		return nil, err
 	}
 	onionUID, err := kontoUID(tordateien.OnionKonto)
+	if err != nil && vorab {
+		onionUID, err = "neu", nil
+	}
 	if err != nil {
 		return nil, err
 	}

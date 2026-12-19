@@ -1,6 +1,6 @@
 # FamilienWölkchen ☁️
 
-Stand: 15. Dezember 2026, Version v1.10. Lizenz: eigener Code [MIT](LICENSE); das
+Stand: 16. Dezember 2026, Version v2.0. Lizenz: eigener Code [MIT](LICENSE); das
 ausgelieferte Programm steht als Ganzes unter GPL-3.0, weil es den Listenparser AdGuard
 urlfilter (GPL-3.0) enthält (Einzelheiten in [DEPENDENCIES.md](DEPENDENCIES.md)).
 Was sich von Version zu Version geändert hat, steht in [CHANGELOG.md](CHANGELOG.md).
@@ -131,7 +131,7 @@ Werbung, Tauschbörsen oder Spam ist ebenfalls nicht möglich.
 > meist nicht auf x86 umstellen, sondern muss neu angelegt werden. Ob dein Server
 > passt, zeigt `uname -m`: Es muss `x86_64` erscheinen.
 
-Diese Anleitung gilt für v1.10. Du brauchst:
+Diese Anleitung gilt für v2.0. Du brauchst:
 
 - einen frisch installierten Server mit Debian 13 für x86-Prozessoren (amd64, kein
   ARM), der nur für
@@ -175,11 +175,11 @@ mkdir -p /root/familienwoelkchen && cd /root/familienwoelkchen
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.10/familienwoelkchen-install.sh
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.0/familienwoelkchen-install.sh
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v1.10/familienwoelkchen-install.sh.sig
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.0/familienwoelkchen-install.sh.sig
 ```
 
 Der öffentliche Schlüssel des Herausgebers lautet:
@@ -407,7 +407,7 @@ Oben neben dem Namen zeigt ein Punkt, ob das Gerät gerade über das eigene VPN 
 grün mit „Eigenes VPN aktiv“, sonst rot mit „Ohne eigenes VPN“; ein Klick darauf
 erklärt es. Geräte im Tor-Modus sehen Rot, weil ihre Verbindungen über das Tor-Netz
 kommen und der Server sie nicht von fremden unterscheiden kann. Unten stehen drei
-Knöpfe nebeneinander: **Impressum**, die installierte Version (etwa „v1.10“) und
+Knöpfe nebeneinander: **Impressum**, die installierte Version (etwa „v2.0“) und
 **Quelltext/GitHub**. „Sonstiges“ führt zuerst zu den Lernspielen (siehe unten) und
 dann zu kleinen Spielen und Werkzeugen, die ganz im Browser laufen: AudioTeppich (ein
 endloser Klangteppich aus Podcast-Gemurmel), CookieCollector (öffnet per Klick
@@ -515,8 +515,10 @@ Passwort, eigener zweiter Faktor). Der Adminbereich sieht deine Freigaben nicht.
   gibt das Passwort ein und speichert die Datei. Die Seite prüft das Passwort, bevor
   der Download zählt. Ohne JavaScript gibt es die verschlüsselte Datei mit einer
   Anleitung für das Programm [age](https://age-encryption.org/).
-- **Ende.** Nach Ablauf, nach dem letzten erlaubten Download oder wenn du die Freigabe
-  beendest, löscht der Server Datei und Onion-Adresse sofort. Der Eintrag bleibt dir
+- **Ende.** Nach Ablauf oder wenn du die Freigabe beendest, löscht der Server Datei
+  und Onion-Adresse sofort. Nach dem letzten erlaubten Download ist die Seite sofort
+  zu; Datei und Adresse verschwinden zwei Minuten später, damit Tor den Download
+  noch fertig ausliefert. Der Eintrag bleibt dir
   noch 30 Tage mit seinen Zählern sichtbar. Höchstens 20 Freigaben sind gleichzeitig
   aktiv.
 - **Speicher.** Die Tor-Freigaben haben einen eigenen Speicherbereich von 1 GB. Im

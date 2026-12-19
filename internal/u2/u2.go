@@ -190,7 +190,7 @@ func herkunftErlaubt(h string, f componentframe.Frame) bool {
 			for _, suite := range s.HerkunftsArchive() {
 				// Mit Label und Version „Label:Version/Archiv“, ohne beide
 				// nur das Archiv (Prosody: „stable“).
-				if strings.HasSuffix(teil, "/"+suite) || (len(s.Archives) > 0 && teil == suite) {
+				if strings.HasSuffix(teil, "/"+suite) || (s.EigeneArchive() && teil == suite) {
 					return true
 				}
 			}

@@ -1,6 +1,7 @@
 package install
 
 import (
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -63,5 +64,63 @@ func TestNftKomponenten(t *testing.T) {
 	}
 	if strings.Index(s, "include") < strings.Index(s, "table inet familienwoelkchen") {
 		t.Error("include vor der Tabelle")
+	}
+}
+
+// Ein Update, das die Firewall nur um die festen, sicheren Zeilen von v2.0
+// ergänzt, braucht keine Bestätigung aus einer neuen SSH-Verbindung; jede
+// andere Änderung schon (SPEC.md 3.3.1, 9.4). Vor dem Update fehlt das Konto
+// der Onion-Instanz noch.
+func TestNetzSichereAenderung(t *testing.T) {
+	alt := kontoUID
+	t.Cleanup(func() { kontoUID = alt })
+	kontoUID = func(name string) (string, error) {
+		if name == "fw-toronion" {
+			return "", errors.New("unbekannter Benutzer")
+		}
+		return "990", nil
+	}
+	st := &State{Inputs: StoredInputs{SSHPort: 2222}}
+	st.pruefeULA()
+	in := &installer{st: st}
+	if _, err := in.netzDaten(); err == nil {
+		t.Fatal("netzDaten ohne Onion-Konto")
+	}
+	data, err := in.netzDatenFuer(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := render("nftables.conf.tmpl", data)
+	neu := string(b)
+	sicher := sichereNetzZeilen(data)
+	var v110 []string
+	gefunden := 0
+	for _, z := range strings.Split(neu, "\n") {
+		if sicher[strings.TrimSpace(z)] {
+			gefunden++
+			continue
+		}
+		v110 = append(v110, z)
+	}
+	if gefunden != len(sicher) {
+		t.Fatalf("%d von %d sicheren Zeilen in der Vorlage", gefunden, len(sicher))
+	}
+	altText := strings.Join(v110, "\n")
+	if !nurSichereAenderung(altText, neu, sicher) {
+		t.Error("Ergänzung um sichere Zeilen gilt als Netzänderung")
+	}
+	if !nurSichereAenderung("# alter Kommentar\n"+altText, neu, sicher) {
+		t.Error("Kommentar gilt als Netzänderung")
+	}
+	for _, bloed := range []string{"tcp dport 2222 accept", "policy drop"} {
+		if !strings.Contains(altText, bloed) {
+			t.Fatalf("%q nicht in der Vorlage", bloed)
+		}
+		if nurSichereAenderung(strings.Replace(altText, bloed, "", 1), neu, sicher) {
+			t.Errorf("Änderung an %q gilt als sicher", bloed)
+		}
+	}
+	if nurSichereAenderung(altText+"\ntcp dport 8080 accept", neu, sicher) {
+		t.Error("weggefallene Regel gilt als sicher")
 	}
 }

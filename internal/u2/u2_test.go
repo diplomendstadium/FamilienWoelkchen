@@ -92,7 +92,7 @@ Remv chrony [4.6.1-3]`
 // nur über die ausdrücklich eingetragenen Archive der Rahmenquelle.
 func TestHerkunftProsody(t *testing.T) {
 	f := componentframe.Frame{APTSources: []componentframe.APTSource{{ID: "prosody", URI: "https://packages.prosody.im/debian/",
-		Suites: []string{"trixie"}, Archives: []string{"stable"}, Components: []string{"main"}, Packages: []string{"prosody"}}}}
+		Suites: []string{"trixie"}, Components: []string{"main"}, Packages: []string{"prosody"}}}}
 	for h, want := range map[string]bool{"stable": true, "Prosody:trixie/stable": true, "trixie": false, "andere:stable-x": false, "": false} {
 		if herkunftErlaubt(h, f) != want {
 			t.Errorf("%q: %v", h, !want)

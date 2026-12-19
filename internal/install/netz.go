@@ -29,9 +29,12 @@ const (
 // stepNetwork setzt Firewall und SSH-Härtung. Eine Änderung wird erst nach
 // einer neuen SSH-Anmeldung bestätigt; ohne Bestätigung nimmt ein unabhängiger
 // systemd-Timer sie zurück, auch wenn der Installer oder die Sitzung abbricht.
-// netzAenderung meldet, ob stepNetwork Firewall oder SSH ändern würde.
+// netzAenderung meldet, ob stepNetwork Firewall oder SSH so ändern würde,
+// dass die Bestätigung aus einer neuen SSH-Verbindung nötig ist. Eine
+// Änderung nur an Kommentaren und sicheren Zeilen (sichereNetzZeilen) zählt
+// nicht (SPEC.md 3.3.1, 9.4).
 func (in *installer) netzAenderung(ctx context.Context) (bool, error) {
-	data, err := in.netzDaten()
+	data, err := in.netzDatenFuer(true)
 	if err != nil {
 		return true, err
 	}
@@ -45,7 +48,84 @@ func (in *installer) netzAenderung(ctx context.Context) (bool, error) {
 	}
 	curNft, _ := os.ReadFile(nftConf)
 	curSshd, _ := os.ReadFile(sshdDropin)
-	return string(curNft) != string(nft) || string(curSshd) != string(sshd), nil
+	if string(curSshd) != string(sshd) {
+		return true, nil
+	}
+	return !nurSichereAenderung(string(curNft), string(nft), sichereNetzZeilen(data)), nil
+}
+
+// sichereNetzZeilen sind feste Zeilen der Firewallvorlage, deren Hinzukommen
+// den Zugang per SSH nicht berühren kann: das Set der Komponentenports und
+// seine Annahmeregel (nur zusätzliche feste Ports aus der signierten
+// Freigabe), Ausgangsregeln nur für das Konto der Onion-Instanz und für
+// Prosodys HTTP-Port auf lo sowie das Einbinden der Portdatei. Ein Update,
+// das die Firewall nur um sie ändert, lädt die Regeln ohne Bestätigung aus
+// einer neuen SSH-Verbindung (Entscheidung v2.0, SPEC.md 3.3.1, 9.4).
+func sichereNetzZeilen(data map[string]any) map[string]bool {
+	return map[string]bool{
+		"set komponenten_tcp { type inet_service; }":                                                                            true,
+		`tcp dport @komponenten_tcp accept comment "Ports gewählter Komponenten (XMPP)"`:                                        true,
+		fmt.Sprintf(`meta skuid %v oifname != "lo" meta l4proto != tcp reject`, data["OnionUID"]):                               true,
+		fmt.Sprintf(`oifname "lo" tcp dport %v meta skuid != %v reject with tcp reset`, data["XMPPHTTPPort"], data["CaddyUID"]): true,
+		fmt.Sprintf(`include %q`, data["KomponentenNft"]):                                                                       true,
+	}
+}
+
+// nurSichereAenderung meldet, ob sich alt und neu nur in Leerzeilen,
+// Kommentaren und sicheren Zeilen unterscheiden.
+func nurSichereAenderung(alt, neu string, sicher map[string]bool) bool {
+	kern := func(s string) []string {
+		var out []string
+		for _, z := range strings.Split(s, "\n") {
+			z = strings.TrimSpace(z)
+			if z == "" || strings.HasPrefix(z, "#") || sicher[z] {
+				continue
+			}
+			out = append(out, z)
+		}
+		return out
+	}
+	a, b := kern(alt), kern(neu)
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// netzOhneBestaetigung lädt eine Firewall, die sich nur um sichere Zeilen
+// ändert, sofort und ohne Rücknahmetimer; scheitert das Laden, gilt wieder
+// die alte Datei.
+func (in *installer) netzOhneBestaetigung(ctx context.Context, nft []byte) error {
+	if err := sysx.BackupOnce(nftConf, BackupDir); err != nil {
+		return err
+	}
+	alt, err := os.ReadFile(nftConf)
+	if err != nil {
+		return err
+	}
+	if err := KomponentenPortsAnwenden(ctx, false); err != nil {
+		return err
+	}
+	zurueck := func() { sysx.WriteFileAtomic(nftConf, alt, 0o755, 0, 0) }
+	if _, err := sysx.WriteFileAtomic(nftConf, nft, 0o755, 0, 0); err != nil {
+		return err
+	}
+	if err := in.run(ctx, "nft", "-c", "-f", nftConf); err != nil {
+		zurueck()
+		return fmt.Errorf("Firewallregeln ungültig: %w", err)
+	}
+	in.disp.Activity("Firewall um feste Regeln der Freigabe ergänzen")
+	if err := in.run(ctx, "nft", "-f", nftConf); err != nil {
+		zurueck()
+		in.run(context.Background(), "nft", "-f", nftConf)
+		return fmt.Errorf("Firewall nicht ladbar: %w", err)
+	}
+	return nil
 }
 
 func (in *installer) stepNetwork(ctx context.Context) error {
@@ -68,6 +148,9 @@ func (in *installer) stepNetwork(ctx context.Context) error {
 	enabled := unitEnabled(ctx, "nftables.service")
 	if string(curNft) == string(nft) && string(curSshd) == string(sshd) && loaded && enabled {
 		return nil
+	}
+	if string(curSshd) == string(sshd) && loaded && enabled && nurSichereAenderung(string(curNft), string(nft), sichereNetzZeilen(data)) {
+		return in.netzOhneBestaetigung(ctx, nft)
 	}
 	// Ursprungszustand einmalig sichern, den unmittelbaren Vorzustand dieser
 	// Änderung für die Rücknahme.

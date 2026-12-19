@@ -259,6 +259,10 @@ func (a *Ablage) onionFreigabe(r *http.Request) (Freigabe, bool) {
 	if err != nil || f.Ablauf <= a.now().Unix() {
 		return Freigabe{}, false
 	}
+	// Ausgeschöpft: Im Nachlauf liefert Tor nur noch den letzten Download aus.
+	if f.Grenze > 0 && f.Downloads >= f.Grenze {
+		return Freigabe{}, false
+	}
 	return f, true
 }
 
@@ -329,8 +333,8 @@ func (a *Ablage) freigeben(id string) {
 }
 
 // download liefert das Chiffrat. Gezählt wird nur ein vollständig an Tor
-// übergebener Download; ist danach die Grenze erreicht, endet die Freigabe
-// sofort (Datei und Onion-Dienst gelöscht).
+// übergebener Download; ist danach die Grenze erreicht, nimmt die Freigabe
+// keinen Download mehr an und endet nach dem Nachlauf (Aufraeumen).
 func (a *Ablage) download(w http.ResponseWriter, r *http.Request, f Freigabe) {
 	if !a.reservieren(r.Context(), f.ID) {
 		w.Header().Set("Retry-After", "60")
@@ -369,7 +373,4 @@ func (a *Ablage) download(w http.ResponseWriter, r *http.Request, f Freigabe) {
 		return
 	}
 	a.db.ExecContext(ctx, `UPDATE freigabe SET downloads = downloads + 1, zuletzt = ? WHERE id = ?`, a.now().Unix(), f.ID)
-	if g, err := a.lies(ctx, f.ID); err == nil && g.Status == StatusAktiv && g.Grenze > 0 && g.Downloads >= g.Grenze {
-		a.beendenGesperrt(ctx, f.ID, GrundGrenze)
-	}
 }

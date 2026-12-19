@@ -56,6 +56,8 @@ func Konfig(d KonfigDaten) (string, error) {
 	w("")
 	w("pidfile = %q", PIDDatei)
 	w("admin_socket = %q", AdminSocket)
+	w("-- Prosody setzt sonst umask 027; der Broker (Gruppe prosody) braucht Schreibrecht am Admin-Socket.")
+	w(`umask = "007"`)
 	w("data_path = %q", DatenDir)
 	w("plugin_paths = { %q }", ModulDir)
 	w("certificates = %q", TLSDir)

@@ -42,7 +42,7 @@
 <div class="karte" id="konten">
 <h2>Konten ({{.Anzahl}} von höchstens {{.MaxKonten}})</h2>
 <form method="post" action="/xmpp/konto"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="anlegen">
-<label>Name <input name="name" required minlength="3" maxlength="20" pattern="[a-z0-9._\-]{3,20}" autocomplete="off" spellcheck="false"></label>
+<label>Name <input type="text" name="name" required minlength="3" maxlength="20" pattern="[a-z0-9._\-]{3,20}" autocomplete="off" spellcheck="false"></label>
 <button type="submit">Konto anlegen</button>
 <p class="leise">3 bis 20 Zeichen: Kleinbuchstaben, Ziffern, Punkt, Bindestrich, Unterstrich. Das Passwort aus fünf Wörtern steht danach einmal auf dem Bildschirm.</p>
 </form>
@@ -64,7 +64,7 @@
 <h2>Blöcke</h2>
 <p>Ein Block legt 1 bis {{.BlockMax}} Konten mit gewürfelten Namen und Passwörtern an, etwa für eine Klasse oder einen Verein. Alle Konten eines Blocks stehen gegenseitig in ihren Kontaktlisten. Am Ablaufdatum werden alle Konten des Blocks mit Kontakten und Uploads gelöscht.</p>
 <form method="post" action="/xmpp/block"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="anlegen">
-<label>Name des Blocks <input name="name" required maxlength="40"></label>
+<label>Name des Blocks <input type="text" name="name" required maxlength="40"></label>
 <label>Anzahl <input type="number" name="anzahl" min="1" max="{{.BlockMax}}" value="10" required></label>
 <label>Gültig bis einschließlich <input type="date" name="ablauf" min="{{.Morgen}}" max="{{.InEinemJahr}}" value="{{.Vorschlag}}" required></label>
 <button type="submit">Block anlegen</button>
@@ -90,7 +90,7 @@
 <p>Mit einer PIN legen Menschen auf <a href="{{.Adresse}}">{{.Adresse}}</a> selbst ein Konto an und wählen Namen und Passwort. Die PIN gibst du gezielt weiter. Je Anschluss sind 3 Fehlversuche je Stunde möglich, insgesamt 10 je Stunde; nach 100 Fehlversuchen schließt die Seite und du bekommst eine Mail. Über neue Konten der Seite kommt einmal am Tag eine Sammelmeldung.</p>
 {{if .PINGesetzt}}<p><span class="zustand {{if .PINOffen}}gut{{else}}warn{{end}}">{{.PINText}}</span></p>{{else}}<p>Noch keine PIN gesetzt; die Seite legt keine Konten an.</p>{{end}}
 <form method="post" action="/xmpp/pin"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="setzen">
-<label>Neue PIN <input name="pin" required minlength="{{.PINMin}}" maxlength="64" autocomplete="off" spellcheck="false"></label>
+<label>Neue PIN <input type="text" name="pin" required minlength="{{.PINMin}}" maxlength="64" autocomplete="off" spellcheck="false"></label>
 <label>Gültig (Tage) <input type="number" name="tage" min="1" max="{{.PINTageMax}}" value="{{.PINTage}}" required></label>
 <label>Höchstens Konten <input type="number" name="konten" min="1" max="{{.PINKontenMax}}" value="{{.PINKonten}}" required></label>
 <button type="submit">PIN setzen</button>

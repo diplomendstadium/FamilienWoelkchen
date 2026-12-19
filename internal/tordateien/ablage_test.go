@@ -183,7 +183,25 @@ func TestAblageEinmal(t *testing.T) {
 	if w.Code != 200 || !bytes.Equal(w.Body.Bytes(), b) {
 		t.Fatal(w.Code)
 	}
-	// Grenze erreicht: Datei, Onion-Dienst und Seite sind weg, Eintrag bleibt.
+	// Grenze erreicht: Seite und Download sind sofort zu, Datei und
+	// Onion-Dienst bleiben für den Nachlauf.
+	if w := ta.holen(t, f, "/"); strings.Contains(w.Body.String(), "Download möglich") {
+		t.Error("Seite im Nachlauf", w.Body.String())
+	}
+	if w := ta.holen(t, f, "/datei.age"); w.Code == 200 && bytes.Equal(w.Body.Bytes(), b) {
+		t.Error("zweiter Download im Nachlauf")
+	}
+	if len(ta.on.dienste) != 1 {
+		t.Error("Onion schon im Nachlauf weg")
+	}
+	ta.zeit = ta.zeit.Add(Nachlauf - time.Second)
+	ta.Aufraeumen(context.Background())
+	if len(ta.on.dienste) != 1 {
+		t.Error("Onion vor Ende des Nachlaufs weg")
+	}
+	ta.zeit = ta.zeit.Add(2 * time.Second)
+	ta.Aufraeumen(context.Background())
+	// Danach sind Datei, Onion-Dienst und Seite weg, der Eintrag bleibt.
 	if _, err := os.Stat(filepath.Join(ta.dir, f.ID+".age")); !os.IsNotExist(err) {
 		t.Error("Datei noch da")
 	}

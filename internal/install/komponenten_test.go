@@ -118,3 +118,18 @@ func TestKomponentenNurBeiErstinstallation(t *testing.T) {
 		t.Fatal(code, out.String())
 	}
 }
+
+// Eine abgebrochene Erstinstallation setzt mit demselben Aufruf fort, auch mit
+// --komponenten (SPEC.md 9.3).
+func TestKomponentenBeimFortsetzen(t *testing.T) {
+	var out bytes.Buffer
+	st := &State{Steps: map[string]string{"pakete": "erledigt"}, Inputs: StoredInputs{Domain: "familie.test", Etherpad: true, DNSFilter: true, Tor: true}}
+	in := &installer{opt: Options{Komponenten: "etherpad,dnsfilter,tor,xmpp"}, st: st, out: &out}
+	if code := in.resolveInputs(); code != 0 || in.opt.NoXMPP || !in.opt.NoTorFreigaben || in.opt.NoEtherpad {
+		t.Fatalf("%d %+v %s", code, in.opt, out.String())
+	}
+	in = &installer{opt: Options{Komponenten: "pads"}, st: st, out: &out}
+	if code := in.resolveInputs(); code != ExitUsage {
+		t.Fatal(code)
+	}
+}

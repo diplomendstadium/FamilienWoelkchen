@@ -19,12 +19,12 @@
 </fieldset>
 
 <label for="notiz">Notiz (nur hier sichtbar, höchstens 80 Zeichen)</label>
-<input id="notiz" name="notiz" maxlength="80" autocomplete="off">
+<input type="text" id="notiz" name="notiz" maxlength="80" autocomplete="off">
 
 <fieldset>
 <legend>Passwort</legend>
 <label for="vorschlag">Vorschlag aus fünf zufälligen Wörtern</label>
-<input id="vorschlag" readonly autocomplete="off" spellcheck="false">
+<input type="text" id="vorschlag" readonly autocomplete="off" spellcheck="false">
 <button id="anderer" class="zweit" type="button">Anderer Vorschlag</button>
 <label class="wahl"><input id="wahl-eigen" type="checkbox"> Eigenes Passwort verwenden (mindestens 12 Zeichen)</label>
 <input id="eigen" type="text" minlength="12" disabled autocomplete="off" spellcheck="false" aria-label="Eigenes Passwort">
@@ -39,10 +39,10 @@
 <h2>Freigabe angelegt</h2>
 <p>Schick Link und Passwort auf <strong>zwei verschiedenen Wegen</strong>, etwa den Link per Mail und das Passwort per Telefon. Die Adresse funktioniert nur im <a href="https://www.torproject.org/download/">Tor Browser</a> und ist nach etwa ein bis zwei Minuten erreichbar.</p>
 <label for="link">Link</label>
-<input id="link" readonly>
+<input type="text" id="link" readonly>
 <button class="zweit" type="button" data-kopieren="link">Link kopieren</button>
 <label for="passwort">Passwort (wird nicht wieder angezeigt)</label>
-<input id="passwort" readonly>
+<input type="text" id="passwort" readonly>
 <button class="zweit" type="button" data-kopieren="passwort">Passwort kopieren</button>
 <p><a class="knopf" href="/">Zur Liste</a></p>
 </div>

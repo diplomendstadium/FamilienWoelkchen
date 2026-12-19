@@ -285,8 +285,19 @@ func (in *installer) resolveInputs() int {
 	o := &in.opt
 	if s := in.st; s != nil {
 		if o.Komponenten != "" {
-			fmt.Fprintln(in.out, "Die Komponenten dieser Installation werden im Adminbereich gewählt und abgewählt, nicht über --komponenten.")
-			return ExitUsage
+			// Eine abgebrochene Erstinstallation setzt mit demselben Aufruf
+			// fort (SPEC.md 9.3); erst eine eingerichtete Installation wählt
+			// im Adminbereich (SPEC.md 3.3.1).
+			if s.Steps["zugaenge"] == "erledigt" {
+				fmt.Fprintln(in.out, "Die Komponenten dieser Installation werden im Adminbereich gewählt und abgewählt, nicht über --komponenten.")
+				return ExitUsage
+			}
+			wahl, err := LiesKomponenten(o.Komponenten)
+			if err != nil {
+				fmt.Fprintln(in.out, err)
+				return ExitUsage
+			}
+			o.setzeWahl(wahl)
 		}
 		si := s.Inputs
 		mism := func(what, old, nw string) int {
@@ -324,7 +335,7 @@ func (in *installer) resolveInputs() int {
 			fmt.Fprintln(in.out, "Etherpad wird im Adminbereich unter „Etherpad“ abgewählt (mit Löschung aller Pads).")
 			return ExitUsage
 		}
-		if o.NoLernspiele && s.Steps["https"] == "erledigt" {
+		if o.NoLernspiele && s.Steps["https"] == "erledigt" && lernen.LiesWahl(LernenWahlPfad) {
 			fmt.Fprintln(in.out, "Die Lernspiele werden im Adminbereich unter „Lernspiele“ abgewählt (mit Löschung aller Konten und Spielstände).")
 			return ExitUsage
 		}

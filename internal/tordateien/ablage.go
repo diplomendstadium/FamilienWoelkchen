@@ -439,6 +439,15 @@ func (a *Ablage) Aufraeumen(ctx context.Context) error {
 			return err
 		}
 	}
+	voll, err := a.ids(ctx, `SELECT id FROM freigabe WHERE status = 'aktiv' AND grenze > 0 AND downloads >= grenze AND zuletzt <= ?`, jetzt.Add(-Nachlauf).Unix())
+	if err != nil {
+		return err
+	}
+	for _, id := range voll {
+		if err := a.beendenGesperrt(ctx, id, GrundGrenze); err != nil {
+			return err
+		}
+	}
 	alt, err := a.ids(ctx, `SELECT id FROM freigabe WHERE status = 'hochladen' AND angelegt <= ?`, jetzt.Add(-time.Hour).Unix())
 	if err != nil {
 		return err
@@ -526,6 +535,12 @@ func (a *Ablage) ids(ctx context.Context, q string, args ...any) ([]string, erro
 	}
 	return out, rows.Err()
 }
+
+// Nachlauf ist die Zeit zwischen dem letzten erlaubten Download und dem Ende
+// der Freigabe. Die Ablage hat das Chiffrat dann an Tor übergeben, Tor liefert
+// aus seinen Puffern aber noch aus; endete der Onion-Dienst sofort, risse der
+// Download kurz vor dem Ende ab (Laborbefund v2.0).
+const Nachlauf = 2 * time.Minute
 
 // Laufen räumt jede halbe Minute auf und gleicht jede fünfte Minute ab.
 func (a *Ablage) Laufen(ctx context.Context) {

@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -82,5 +84,47 @@ func TestPinDienst(t *testing.T) {
 	}
 	if (Zugang{Adresse: "a@b", Passwort: "geheim"}).String() != "a@b" {
 		t.Error("Passwort im Text")
+	}
+}
+
+// TestPinVorschau schreibt die öffentliche Seite (ohne PIN, mit PIN, mit
+// neuem Zugang) nach FW_XMPP_VORSCHAU (nur zum Ansehen im Browser).
+func TestPinVorschau(t *testing.T) {
+	dir := os.Getenv("FW_XMPP_VORSCHAU")
+	if dir == "" {
+		t.Skip("nur mit FW_XMPP_VORSCHAU=VERZEICHNIS")
+	}
+	for _, fall := range []struct {
+		name  string
+		offen bool
+		pin   string
+	}{{"seite-zu", false, ""}, {"seite-pin", true, ""}, {"seite-zugang", true, "sommerfest"}} {
+		p := NeuerPinDienst("familie.test", func(_ context.Context, op string, args, aus any) error {
+			switch op {
+			case "xmpp.pin.status":
+				*(aus.(*PINStatus)) = PINStatus{Offen: fall.offen, Foederation: true}
+			case "xmpp.pin.konto":
+				b, _ := json.Marshal(PINAntwort{Zugang: &Zugang{Adresse: "berta@xmpp.familie.test", Passwort: "ein langes passwort"}})
+				json.Unmarshal(b, aus)
+			}
+			return nil
+		})
+		var r *http.Request
+		if fall.pin != "" {
+			f := url.Values{"pin": {fall.pin}, "name": {"berta"}, "passwort": {"ein langes passwort"}, "passwort2": {"ein langes passwort"}}
+			r = httptest.NewRequest("POST", "/konto", strings.NewReader(f.Encode()))
+			r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			r.Header.Set("Origin", "https://xmpp.familie.test")
+			r.Header.Set(ClientIPHeader, "192.0.2.1")
+		} else {
+			r = httptest.NewRequest("GET", "/", nil)
+		}
+		r.Host = "xmpp.familie.test"
+		w := httptest.NewRecorder()
+		p.ServeHTTP(w, r)
+		for _, bild := range []string{"standard", "hell", "dunkel"} {
+			os.MkdirAll(filepath.Join(dir, bild), 0o755)
+			os.WriteFile(filepath.Join(dir, bild, fall.name+".html"), w.Body.Bytes(), 0o644)
+		}
 	}
 }

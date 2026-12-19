@@ -29,7 +29,6 @@
       "id": "prosody",
       "uri": "https://packages.prosody.im/debian/",
       "suites": ["trixie"],
-      "archives": ["stable"],
       "components": ["main"],
       "signing_key_fingerprints": ["AD3B912769C5F962DCBA7956F7A37EB33D0B25D7"],
       "packages": ["prosody"]
