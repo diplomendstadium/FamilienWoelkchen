@@ -11,6 +11,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lokalrpc"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/testadressen"
@@ -546,8 +547,8 @@ func (d *Dienst) TestblockAnlegen(ctx context.Context, domainID int64, anzahl in
 	}
 	if int64(anzahl)*kontingent > verfuegbar {
 		passt := verfuegbar / kontingent
-		text := fmt.Sprintf("Das passt nicht in den Plattenplan: %d Adressen mit je %d MB brauchen %d MB, neben den bestehenden Zusagen und %d GiB Reserve sind noch %d MB frei. ",
-			anzahl, kontingent/1_000_000, int64(anzahl)*kontingent/1_000_000, PlattenReserve>>30, verfuegbar/1_000_000)
+		text := fmt.Sprintf("Das passt nicht in den Plattenplan: %d Adressen mit je %d MB brauchen %d MB, neben den bestehenden Zusagen und %s Reserve sind noch %d MB frei. ",
+			anzahl, kontingent/1_000_000, int64(anzahl)*kontingent/1_000_000, bedarf.GiBText(uint64(PlattenReserve)), verfuegbar/1_000_000)
 		if passt > 0 {
 			text += fmt.Sprintf("Mit diesem Kontingent passen höchstens %d Adressen.", passt)
 		} else {

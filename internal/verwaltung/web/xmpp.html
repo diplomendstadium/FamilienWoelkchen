@@ -9,9 +9,10 @@
 {{if not .Gewaehlt}}<div class="karte">
 <h2>XMPP wählen</h2>
 {{if .Grund}}<p class="meldung hinweis">Das Update hat XMPP nicht eingeschaltet: {{.Grund}}</p>{{end}}
-<p>XMPP ist auf diesem Server nicht gewählt. Gewählt braucht es etwa 160 MiB Arbeitsspeicher und einen eigenen Speicherbereich von 1 GB (später vergrößerbar). In der Firewall öffnen sich die Ports 5222 und 5223 für Apps und, solange die Föderation an ist, 5269 für andere Server.</p>
+<p>XMPP ist auf diesem Server nicht gewählt. Gewählt braucht es etwa {{.Bedarf.RAMStandard}} MiB Arbeitsspeicher und {{.Bedarf.PlatzText}}. In der Firewall öffnen sich die Ports 5222 und 5223 für Apps und, solange die Föderation an ist, 5269 für andere Server.</p>
 <p>Vorher beim Domainanbieter die DNS-Einträge für <code>{{.Host}}</code> und <code>{{.Gruppen}}</code> setzen (siehe unten).</p>
 <form method="post" action="/xmpp"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="waehlen">
+{{template "platzwarnung" .Platz}}
 <button type="submit">XMPP wählen</button>
 </form>
 </div>{{end}}
@@ -136,8 +137,8 @@
 <div class="karte" id="speicher">
 <h2>Speicher</h2>
 {{if .Groesse}}<p>Der Speicherbereich von XMPP ist {{.Groesse}} groß, davon {{.Genutzt}} belegt. Er ist vorab belegt; andere Dienste können ihn nicht füllen.</p>
-{{if ge .VMaxGB 1}}<form method="post" action="/xmpp/vergroessern"><input type="hidden" name="csrf" value="{{$.CSRF}}">
-<label>Vergrößern um (GB) <input type="number" name="gb" min="1" max="{{.VMaxGB}}" value="1" required></label>
+{{if .VMax}}<form method="post" action="/xmpp/vergroessern"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+<label>Vergrößern um (GB, Schritte von 0,5) <input type="number" name="gb" min="0.5" max="{{.VMaxAttr}}" step="0.5" value="0.5" required></label>
 <label><input type="checkbox" name="verstanden" value="ja" required> Ich habe verstanden, dass sich der Speicher später nicht verkleinern lässt.</label>
 <button class="zweit" type="submit">Speicher vergrößern</button>
 </form>{{else}}<p class="leise">Für eine Vergrößerung fehlt freier Platz auf dem Server.</p>{{end}}{{else}}<p class="leise">Der Speicher wird gerade eingerichtet.</p>{{end}}

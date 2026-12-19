@@ -26,7 +26,6 @@ import (
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/integritaet"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
-	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/volume"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/xmpp"
@@ -177,24 +176,18 @@ func xmppDateienAnlegen() error {
 	return nil
 }
 
-func xmppPlatzNoetig() uint64 { return xmpp.VolumeStandard + preflight.FreiNachNextcloud() }
-
 func xmppVolumeVorhanden() bool {
 	fi, err := os.Stat(xmpp.VolumeImage)
 	return err == nil && fi.Mode().IsRegular()
 }
 
 // XMPPVoraussetzung prüft Arbeitsspeicher und Platz für das Einschalten;
-// leer heißt: passt.
-func XMPPVoraussetzung(wahl map[string]bool) string {
+// leer heißt: passt. trotz: im Adminbereich bestätigte Unterschreitung des
+// Plattenplans.
+func XMPPVoraussetzung(wahl map[string]bool, trotz bool) string {
 	if !xmppVolumeVorhanden() {
-		frei, err := torDateienFrei()
-		if err != nil {
-			return "Der freie Platz ist nicht lesbar."
-		}
-		if frei < xmppPlatzNoetig() {
-			return fmt.Sprintf("Zu wenig freier Platz: XMPP braucht %s für seinen Speicher und die Reserve der übrigen Bereiche; frei sind %s.",
-				gibText(xmppPlatzNoetig()), gibText(frei))
+		if g := kleinesVolumePlatz("XMPP", xmpp.VolumeStandard, trotz); g != "" {
+			return g
 		}
 	}
 	mem, err := torDateienMem()
@@ -234,7 +227,7 @@ func (in *installer) xmppWahlNachUpdate(ctx context.Context) (bool, string) {
 	w := in.aktuelleWahl()
 	w["torfreigaben"] = torDateienGewaehltFuerWahl()
 	delete(w, xmpp.KomponentenID)
-	if g := XMPPVoraussetzung(w); g != "" {
+	if g := XMPPVoraussetzung(w, false); g != "" {
 		return false, g
 	}
 	return true, ""
@@ -279,7 +272,8 @@ func (in *installer) stepXMPP(ctx context.Context) error {
 		}
 	}
 	if gewaehlt {
-		if err := XMPPStarten(ctx, in.st.Inputs.Domain, ch, in.disp.Heartbeat); err != nil {
+		in.volumeVerkleinern(ctx, "xmpp", []string{xmppProsodyUnit}, xmpp.MountUnit)
+		if err := XMPPStarten(ctx, in.st.Inputs.Domain, ch, in.disp.Heartbeat, false); err != nil {
 			return failStep(ExitStep, err.Error(), "Freien Platz prüfen und den Aufruf wiederholen. „sudo familienwoelkchen selbsttest“ zeigt den Zustand.")
 		}
 	} else if err := xmppStoppen(ctx); err != nil {
@@ -406,14 +400,10 @@ func xmppUnitsSchreiben(ctx context.Context) (bool, error) {
 
 // XMPPStarten legt Volume und Datenverzeichnis an, schreibt Konfiguration
 // und Zertifikate und startet Prosody, PIN-Dienst und Zertifikatsabgleich.
-func XMPPStarten(ctx context.Context, domain string, neu bool, beat sysx.Beat) error {
+func XMPPStarten(ctx context.Context, domain string, neu bool, beat sysx.Beat, trotz bool) error {
 	if !xmppVolumeVorhanden() {
-		frei, err := torDateienFrei()
-		if err != nil {
-			return err
-		}
-		if frei < xmppPlatzNoetig() {
-			return fmt.Errorf("zu wenig freier Platz für XMPP (nötig %s, frei %s)", gibText(xmppPlatzNoetig()), gibText(frei))
+		if g := kleinesVolumePlatz("XMPP", xmpp.VolumeStandard, trotz); g != "" {
+			return errors.New(g)
 		}
 	}
 	if err := os.MkdirAll(xmpp.VolumeDir, 0o700); err != nil {
@@ -656,9 +646,9 @@ var xmppPortsAngleichen = func() {
 }
 
 // XMPPAnwaehlen wählt XMPP (Auftrag „xmpp-anwahl“).
-func XMPPAnwaehlen(ctx context.Context, st *State, wahl map[string]bool, schritt func(int)) (xmpp.Pruefung, error) {
+func XMPPAnwaehlen(ctx context.Context, st *State, wahl map[string]bool, trotz bool, schritt func(int)) (xmpp.Pruefung, error) {
 	schritt(0)
-	if g := XMPPVoraussetzung(wahl); g != "" {
+	if g := XMPPVoraussetzung(wahl, trotz); g != "" {
 		return xmpp.Pruefung{}, errors.New(g)
 	}
 	if err := xmpp.SchreibeWahl(XMPPWahlPfad, true); err != nil {
@@ -668,7 +658,7 @@ func XMPPAnwaehlen(ctx context.Context, st *State, wahl map[string]bool, schritt
 		return xmpp.Pruefung{}, err
 	}
 	schritt(1)
-	if err := XMPPStarten(ctx, st.Inputs.Domain, false, nil); err != nil {
+	if err := XMPPStarten(ctx, st.Inputs.Domain, false, nil, trotz); err != nil {
 		return xmpp.Pruefung{}, err
 	}
 	xmppAutostartAngleichen()

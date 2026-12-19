@@ -10,10 +10,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/tordateien"
 )
@@ -31,9 +31,16 @@ type torFreigabenDaten struct {
 	Auftrag                  auftragAnzeige
 	Frisch                   bool
 	Groesse                  string
-	VMaxGB                   int
-	MaxAktiv, MaxTage        int
-	MaxDatei                 string
+	// VMax ist die größte Vergrößerung in Bytes (Schritte von 0,5 GB), als
+	// Attribut mit Punkt und als Text mit Komma.
+	VMax               uint64
+	VMaxAttr, VMaxText string
+	MaxAktiv, MaxTage  int
+	MaxDatei           string
+	// Platz ist die Platzlage für die Wahl (nil: passt oder unbekannt),
+	// Bedarf der Eintrag im Komponentenregister.
+	Platz  *platzAnzeige
+	Bedarf bedarf.Komponente
 }
 
 type torFreigabenRoh struct {
@@ -44,7 +51,7 @@ type torFreigabenRoh struct {
 	IPv4           string              `json:"ipv4"`
 	IPv6           string              `json:"ipv6"`
 	Groesse        uint64              `json:"groesse"`
-	Vergroesserbar int                 `json:"vergroesserbar_gb"`
+	Vergroesserbar uint64              `json:"vergroesserbar"`
 	Pruefen        *job.Job            `json:"tordateien-pruefen"`
 	Anwahl         *job.Job            `json:"tordateien-anwahl"`
 	Abwahl         *job.Job            `json:"tordateien-abwahl"`
@@ -68,6 +75,10 @@ func (s *Server) torFreigabenDaten(ctx context.Context, ss *Sitzung) torFreigabe
 		return d
 	}
 	d.Gewaehlt, d.Aktiv, d.Zertifikat = roh.Gewaehlt, roh.Gewaehlt && roh.Pruefung.Aktiv, roh.Pruefung.Zertifikat
+	d.Bedarf, _ = bedarf.Nach("torfreigaben")
+	if !roh.Gewaehlt {
+		d.Platz = s.platzlage(ctx, "torfreigaben")
+	}
 	d.IPv4, d.IPv6, d.Befund, d.Grund = roh.IPv4, roh.IPv6, roh.Pruefung.Befund, roh.Pruefung.Grund
 	if roh.Pruefung.Geprueft > 0 {
 		d.Geprueft = datum(roh.Pruefung.Geprueft)
@@ -92,7 +103,8 @@ func (s *Server) torFreigabenDaten(ctx context.Context, ss *Sitzung) torFreigabe
 		}
 		if roh.Groesse > 0 {
 			d.Groesse = strings.Replace(fmt.Sprintf("%.1f GB", float64(roh.Groesse)/1e9), ".", ",", 1)
-			d.VMaxGB = roh.Vergroesserbar
+			d.VMax = roh.Vergroesserbar
+			d.VMaxAttr, d.VMaxText = bedarf.GBAttribut(roh.Vergroesserbar), bedarf.GBZahl(roh.Vergroesserbar)
 		}
 	}
 	return d
@@ -115,13 +127,16 @@ func (s *Server) torFreigabenSeite(w http.ResponseWriter, r *http.Request) {
 // löscht alle Freigaben und den Zugang und verlangt Häkchen und frische
 // Bestätigung.
 func (s *Server) torFreigabenAuftrag(w http.ResponseWriter, r *http.Request) {
-	ss, f, ok := s.adminPost(w, r, "aktion", "verstanden")
+	ss, f, ok := s.adminPost(w, r, "aktion", "verstanden", "trotz")
 	if !ok {
 		return
 	}
 	art := map[string]string{"pruefen": "tordateien-pruefen", "waehlen": "tordateien-anwahl", "abwaehlen": "tordateien-abwahl"}[f["aktion"]]
 	if art == "" {
 		s.fehler(w, r, http.StatusBadRequest, "Ungültige Anfrage.")
+		return
+	}
+	if art == "tordateien-anwahl" && s.waehlenTrotzPlatz(w, r, ss, "torfreigaben", f["trotz"], "/torfreigaben") {
 		return
 	}
 	if art == "tordateien-abwahl" {
@@ -155,24 +170,24 @@ func (s *Server) torFreigabenVergroessern(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	gb, err := strconv.Atoi(strings.TrimSpace(f["gb"]))
+	um, lesbar := bedarf.GBLesen(f["gb"])
 	d := s.torFreigabenDaten(r.Context(), ss)
 	switch {
 	case f["verstanden"] != "ja":
 		ss.Hinweis = "Bitte bestätigen, dass sich der Speicher später nicht verkleinern lässt."
-	case d.BrokerFehler || !d.Gewaehlt || d.VMaxGB < 1:
+	case d.BrokerFehler || !d.Gewaehlt || d.VMax < bedarf.VolumeSchritt:
 		ss.Hinweis = "Eine Vergrößerung ist gerade nicht möglich."
-	case err != nil || gb < 1 || gb > d.VMaxGB:
-		ss.Hinweis = fmt.Sprintf("Bitte eine ganze Zahl von 1 bis %d GB angeben.", d.VMaxGB)
+	case !lesbar || bedarf.SchrittePruefen(um, d.VMax) != "":
+		ss.Hinweis = bedarf.SchrittePruefen(max(um, 1), d.VMax)
 	case !s.frisch(ss):
 		ss.Hinweis = "Bitte zuerst mit Passwort und Code bestätigen; danach die Vergrößerung erneut auslösen."
 		s.zurBestaetigung(w, r, ss)
 		return
 	default:
-		if _, ok := s.brokerOK(r.Context(), "tordateien.vergroessern", map[string]int{"gb": gb}); !ok {
+		if _, ok := s.brokerOK(r.Context(), "tordateien.vergroessern", map[string]uint64{"um": um}); !ok {
 			ss.Hinweis = "Die Vergrößerung konnte nicht gestartet werden, etwa weil gerade ein anderer Auftrag läuft. Bitte später erneut versuchen."
 		} else {
-			ss.Hinweis = fmt.Sprintf("Der Speicher der Tor-Freigaben wird um %d GB vergrößert; Freigaben bleiben dabei erreichbar.", gb)
+			ss.Hinweis = fmt.Sprintf("Der Speicher der Tor-Freigaben wird um %s GB vergrößert; Freigaben bleiben dabei erreichbar.", bedarf.GBZahl(um))
 		}
 	}
 	redirect(w, r, "/torfreigaben#speicher")

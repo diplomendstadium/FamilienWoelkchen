@@ -35,7 +35,7 @@ func TestXMPPSeite(t *testing.T) {
 	}
 	u.br.daten = map[string]any{"xmpp.status": map[string]any{"gewaehlt": true, "prosody": "active", "ipv4": "198.51.100.10", "ipv6": "",
 		"pruefung": map[string]any{"aktiv": true, "zertifikat": true}, "einstellungen": map[string]any{"foederation": true},
-		"groesse": 1_000_000_000, "genutzt": 12_000_000, "vergroesserbar_gb": 3, "ansicht": ansicht}}
+		"groesse": 1_000_000_000, "genutzt": 12_000_000, "vergroesserbar": 3_000_000_000, "ansicht": ansicht}}
 	b := c.do("GET", "/xmpp", nil).Body.String()
 	for _, want := range []string{"anna@xmpp.familie.test", "PIN-Seite", "Block „Klasse 5b“", "2,5 MB", "31.01.2027", "Föderation ausschalten",
 		"gruppen.xmpp", "Conversations", "Monal", "Gajim", "Dino", "1:1", "Nachrichten je Tag", "XMPP abwählen", "<svg"} {
@@ -116,7 +116,7 @@ func TestXMPPVorschau(t *testing.T) {
 	}
 	u.br.daten = map[string]any{"xmpp.status": map[string]any{"gewaehlt": true, "prosody": "active", "seite": "active", "ipv4": "198.51.100.10", "ipv6": "2001:db8::10",
 		"pruefung": map[string]any{"aktiv": true, "zertifikat": true, "geprueft": jetzt.Unix()}, "einstellungen": map[string]any{"foederation": true},
-		"groesse": 1_000_000_000, "genutzt": 52_000_000, "vergroesserbar_gb": 3, "ansicht": ansicht,
+		"groesse": 1_000_000_000, "genutzt": 52_000_000, "vergroesserbar": 3_000_000_000, "ansicht": ansicht,
 		"grenzen": map[string]any{"konten": 500, "block": 200}}}
 	seiten := map[string]string{"xmpp": c.do("GET", "/xmpp", nil).Body.String()}
 	u.br.daten["xmpp.block.anlegen"] = map[string]any{"block": ansicht.Bloecke[0], "zugaenge": []xmpp.Zugang{

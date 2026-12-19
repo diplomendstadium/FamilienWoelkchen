@@ -5,10 +5,11 @@
 {{if .Befunde}}<ul>{{range .Befunde}}<li>{{.}}</li>{{end}}</ul>{{end}}{{end}}{{end}}
 {{if not .Anwahl.Laeuft}}<div class="karte">
 <h2>Etherpad wieder wählen</h2>
-<p>Etherpad bietet öffentliche Pads unter <code>pad.{{.Domain}}</code>. Es braucht etwa 300 MiB Arbeitsspeicher und einen eigenen Speicherbereich; der Padbestand beginnt leer.</p>
+<p>Etherpad bietet öffentliche Pads unter <code>pad.{{.Domain}}</code>. Es braucht etwa {{.Bedarf.RAMStandard}} MiB Arbeitsspeicher (2-GB-Server: {{.Bedarf.RAMKlein}} MiB) und {{.Bedarf.PlatzText}}; der Padbestand beginnt leer.</p>
 <p>Vorher beim Domainanbieter für <code>pad.{{.Domain}}</code> dieselben Einträge (A, bei IPv6 auch AAAA) setzen wie für <code>cloud.{{.Domain}}</code>. Die Einrichtung prüft zuerst alles und ändert nichts, wenn etwas fehlt; dann steht hier, was zu tun ist. Firewall und SSH bleiben unverändert.</p>
 <form method="post" action="/etherpad/waehlen"><input type="hidden" name="csrf" value="{{$.CSRF}}">
 <label><input type="checkbox" name="dns" value="ja" required> Der DNS-Eintrag für pad.{{.Domain}} ist gesetzt.</label>
+{{template "platzwarnung" .Platz}}
 <button type="submit">Etherpad wählen</button>
 </form>
 </div>{{end}}
@@ -45,6 +46,18 @@
 <button class="gefahr" type="submit" name="aktion" value="loeschen">Endgültig löschen</button>
 </form>
 <p class="leise">Sperren macht das Pad sofort unzugänglich, auch für offene Editoren; der Inhalt bleibt bis zum Entsperren oder zum Fristablauf erhalten. Löschen entfernt Inhalt, Revisionen und Zähler sofort; vorhandene Sicherungen behalten das Pad bis zu ihrem Ablauf. Beides verlangt eine frische Bestätigung.</p>
+</div>{{end}}
+
+{{if .Groesse}}<div class="karte" id="speicher">
+<h2>Speicher</h2>
+{{with .Speicherauftrag}}{{if .Text}}<p><span class="zustand {{.Klasse}}">{{.Text}}</span></p>{{end}}{{end}}
+<p>Der Speicherbereich von Etherpad ist {{.Groesse}} groß. Er ist vorab belegt; andere Dienste können ihn nicht füllen.</p>
+{{if .VMax}}<form method="post" action="/etherpad/vergroessern"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+<label>Vergrößern um (GB, Schritte von 0,5) <input type="number" name="gb" min="0.5" max="{{.VMaxAttr}}" step="0.5" value="0.5" required></label>
+<label><input type="checkbox" name="verstanden" value="ja" required> Ich habe verstanden, dass sich der Speicher später nicht verkleinern lässt.</label>
+<button class="zweit" type="submit">Speicher vergrößern</button>
+</form>
+<p class="leise">Möglich sind bis zu {{.VMaxText}} GB; die Vergrößerung verlangt eine frische Bestätigung.</p>{{else}}<p class="leise">Für eine Vergrößerung fehlt freier Platz auf dem Server.</p>{{end}}
 </div>{{end}}
 
 {{if not .NichtErreichbar}}<div class="karte">

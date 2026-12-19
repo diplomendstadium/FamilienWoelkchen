@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/xmpp"
 )
@@ -31,7 +32,7 @@ type xmppRoh struct {
 	IPv6           string             `json:"ipv6"`
 	Groesse        uint64             `json:"groesse"`
 	Genutzt        int64              `json:"genutzt"`
-	Vergroesserbar int                `json:"vergroesserbar_gb"`
+	Vergroesserbar uint64             `json:"vergroesserbar"`
 	Ansicht        *xmpp.Ansicht      `json:"ansicht"`
 	AnsichtFehler  string             `json:"ansicht_fehler"`
 	Pruefen        *job.Job           `json:"xmpp-pruefen"`
@@ -53,18 +54,25 @@ type xmppBlockZeile struct {
 }
 
 type xmppDaten struct {
-	BrokerFehler                         bool
-	Domain, Host, Gruppen, Adresse       string
-	IPv4, IPv6                           string
-	Gewaehlt, Aktiv, Zertifikat          bool
-	Geprueft, Grund                      string
-	Befund                               []string
-	ProsodyText, ProsodyKlasse           string
-	Foederation                          bool
-	Auftrag                              auftragAnzeige
-	Frisch                               bool
-	Groesse, Genutzt                     string
-	VMaxGB                               int
+	// Platz ist die Platzlage für die Wahl (nil: passt oder unbekannt),
+	// Bedarf der Eintrag im Komponentenregister.
+	Platz                          *platzAnzeige
+	Bedarf                         bedarf.Komponente
+	BrokerFehler                   bool
+	Domain, Host, Gruppen, Adresse string
+	IPv4, IPv6                     string
+	Gewaehlt, Aktiv, Zertifikat    bool
+	Geprueft, Grund                string
+	Befund                         []string
+	ProsodyText, ProsodyKlasse     string
+	Foederation                    bool
+	Auftrag                        auftragAnzeige
+	Frisch                         bool
+	Groesse, Genutzt               string
+	// VMax ist die größte Vergrößerung in Bytes (Schritte von 0,5 GB), als
+	// Attribut mit Punkt und als Text mit Komma.
+	VMax                                 uint64
+	VMaxAttr, VMaxText                   string
 	Konten                               []xmppKontoZeile
 	Fremd                                []string
 	Bloecke                              []xmppBlockZeile
@@ -119,6 +127,10 @@ func (s *Server) xmppDaten(ctx context.Context, ss *Sitzung) xmppDaten {
 		return d
 	}
 	d.Gewaehlt, d.Aktiv, d.Zertifikat = roh.Gewaehlt, roh.Gewaehlt && roh.Pruefung.Aktiv, roh.Pruefung.Zertifikat
+	d.Bedarf, _ = bedarf.Nach("xmpp")
+	if !roh.Gewaehlt {
+		d.Platz = s.platzlage(ctx, "xmpp")
+	}
 	d.IPv4, d.IPv6, d.Befund, d.Grund = roh.IPv4, roh.IPv6, roh.Pruefung.Befund, roh.Pruefung.Grund
 	d.Foederation = roh.Einstellungen.Foederation
 	if roh.Pruefung.Geprueft > 0 {
@@ -144,7 +156,8 @@ func (s *Server) xmppDaten(ctx context.Context, ss *Sitzung) xmppDaten {
 	if roh.Groesse > 0 {
 		d.Groesse = strings.Replace(fmt.Sprintf("%.1f GB", float64(roh.Groesse)/1e9), ".", ",", 1)
 		d.Genutzt = xmppMB(roh.Genutzt)
-		d.VMaxGB = roh.Vergroesserbar
+		d.VMax = roh.Vergroesserbar
+		d.VMaxAttr, d.VMaxText = bedarf.GBAttribut(roh.Vergroesserbar), bedarf.GBZahl(roh.Vergroesserbar)
 	}
 	d.DatenFehler = roh.AnsichtFehler
 	a := roh.Ansicht
@@ -272,13 +285,16 @@ func (s *Server) xmppFrischNoetig(w http.ResponseWriter, r *http.Request, ss *Si
 
 // xmppAuftrag startet Prüfen, Wählen oder Abwählen.
 func (s *Server) xmppAuftrag(w http.ResponseWriter, r *http.Request) {
-	ss, f, ok := s.adminPost(w, r, "aktion", "verstanden")
+	ss, f, ok := s.adminPost(w, r, "aktion", "verstanden", "trotz")
 	if !ok {
 		return
 	}
 	art := map[string]string{"pruefen": "xmpp-pruefen", "waehlen": "xmpp-anwahl", "abwaehlen": "xmpp-abwahl"}[f["aktion"]]
 	if art == "" {
 		s.fehler(w, r, http.StatusBadRequest, "Ungültige Anfrage.")
+		return
+	}
+	if art == "xmpp-anwahl" && s.waehlenTrotzPlatz(w, r, ss, "xmpp", f["trotz"], "/xmpp") {
 		return
 	}
 	if art == "xmpp-abwahl" {
@@ -334,22 +350,22 @@ func (s *Server) xmppVergroessern(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	gb, err := strconv.Atoi(strings.TrimSpace(f["gb"]))
+	um, lesbar := bedarf.GBLesen(f["gb"])
 	switch {
 	case f["verstanden"] != "ja":
 		ss.Hinweis = "Bitte bestätigen, dass sich der Speicher später nicht verkleinern lässt."
-	case err != nil || gb < 1:
-		ss.Hinweis = "Bitte eine ganze Zahl von GB angeben."
+	case !lesbar || um < bedarf.VolumeSchritt || um%bedarf.VolumeSchritt != 0:
+		ss.Hinweis = "Bitte eine Größe in Schritten von 0,5 GB angeben, etwa 0,5 oder 1,5."
 	default:
 		if s.xmppFrischNoetig(w, r, ss, "die Vergrößerung") {
 			return
 		}
-		if fehler, ok := s.xmppBroker(r.Context(), "xmpp.vergroessern", map[string]int{"gb": gb}, nil); !ok {
+		if fehler, ok := s.xmppBroker(r.Context(), "xmpp.vergroessern", map[string]uint64{"um": um}, nil); !ok {
 			ss.Hinweis = xmppBrokerFehler
 		} else if fehler != "" {
 			ss.Hinweis = fehler
 		} else {
-			ss.Hinweis = fmt.Sprintf("Der Speicher von XMPP wird um %d GB vergrößert; Chats laufen dabei weiter.", gb)
+			ss.Hinweis = fmt.Sprintf("Der Speicher von XMPP wird um %s GB vergrößert; Chats laufen dabei weiter.", bedarf.GBZahl(um))
 		}
 	}
 	redirect(w, r, "/xmpp#speicher")

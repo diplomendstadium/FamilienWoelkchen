@@ -6,16 +6,18 @@ import (
 	"crypto/sha1"
 	"encoding/base64"
 	"encoding/hex"
+	"path/filepath"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/buildinfo"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lernen"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/verwaltung"
-	"path/filepath"
-	"sort"
-	"strings"
-	"testing"
 )
 
 func TestDropBackports(t *testing.T) {
@@ -281,14 +283,11 @@ func TestNextcloudPfadeKonsistent(t *testing.T) {
 	if preflight.NextcloudVolume != nextcloud.VolumeImage {
 		t.Fatal("Vorprüfung und Nextcloud nennen verschiedene Volumedateien")
 	}
-	if preflight.FreiNachNextcloud() < preflight.PlanRest() {
-		t.Fatal("Volume ließe weniger frei als der Plan verlangt")
-	}
 }
 
 func TestNextcloudPlatzText(t *testing.T) {
 	// 40-GB-Referenz vor der Installation: etwa 36,9 GiB frei.
-	p, err := nextcloud.Waehlbar(369*nextcloud.GiB/10, preflight.RestBeiInstallation(), nextcloud.MindestGroesse)
+	p, err := nextcloud.Waehlbar(369*nextcloud.GiB/10, bedarf.NebenNextcloud(nil, nil, false), nextcloud.MindestGroesse)
 	if err != nil {
 		t.Fatal(err)
 	}

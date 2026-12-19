@@ -28,6 +28,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson"
 )
 
@@ -55,12 +56,13 @@ const (
 	APISocket = AblageRunDir + "/api.sock"
 	APIGruppe = AblageKonto
 
-	// Datenvolume der Chiffrate (vorab belegt, Standard 1 GB).
+	// Datenvolume der Chiffrate (vorab belegt, Standard 500 MB aus
+	// internal/bedarf, im Adminbereich vergrößerbar).
 	VolumeDir      = AblageDir + "-volume"
 	VolumeImage    = VolumeDir + "/daten.img"
 	MountUnit      = "srv-torablage.mount"
 	Mount          = "/srv/torablage"
-	VolumeStandard = 1_000_000_000
+	VolumeStandard = bedarf.VolumeKlein
 
 	// Tor-Instanz der Onion-Dienste.
 	OnionKonto    = "fw-toronion"

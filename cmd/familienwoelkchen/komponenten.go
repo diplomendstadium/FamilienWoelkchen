@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/broker"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
@@ -132,7 +133,12 @@ func etherpadAnwahlAusfuehren(ctx context.Context, l *laufzeit, j job.Job, beat 
 	if st.Inputs.Etherpad && etherpad.Installiert() {
 		return job.Succeeded, "", ""
 	}
-	code, ausgabe, err := installerAufruf(ctx, beat, "install", "--mit-etherpad", "--nicht-interaktiv", "--ohne-netzaenderung")
+	args := []string{"install", "--mit-etherpad", "--nicht-interaktiv", "--ohne-netzaenderung"}
+	trotz := planUnterschreiten(ctx, l, "etherpad-anwahl")
+	if trotz {
+		args = append(args, "--plattenplan-unterschreiten")
+	}
+	code, ausgabe, err := installerAufruf(ctx, beat, args...)
 	if err != nil {
 		return job.Failed, "ETHERPAD_ANWAHL_FEHLER", ""
 	}
@@ -153,6 +159,9 @@ func etherpadAnwahlAusfuehren(ctx context.Context, l *laufzeit, j job.Job, beat 
 		return job.Failed, "ETHERPAD_ANWAHL_FEHLER", ""
 	}
 	l.ev.Record(ctx, "ETHERPAD_GEWAEHLT", "etherpad")
+	if trotz {
+		planUnterschrittenMelden(ctx, l, "etherpad")
+	}
 	return job.Succeeded, "", ""
 }
 
@@ -185,5 +194,70 @@ func nextcloudVergroessernAusfuehren(ctx context.Context, l *laufzeit, j job.Job
 		nachher = b.Groesse
 	}
 	e, _ := json.Marshal(VergroesserungErgebnis{Vorher: v.Groesse, Nachher: nachher})
+	return job.Succeeded, "", string(e)
+}
+
+// planUnterschreiten liest und löscht die im Adminbereich bestätigte
+// Unterschreitung des Plattenplans; sie gilt genau für einen Auftrag der Art
+// art (SPEC.md 3.3.1).
+func planUnterschreiten(ctx context.Context, l *laufzeit, art string) bool {
+	v := betriebdb.Einstellung(ctx, l.db, broker.SchluesselPlanUnterschreiten, "")
+	if v != "" {
+		betriebdb.SetzeEinstellung(context.Background(), l.db, broker.SchluesselPlanUnterschreiten, "", time.Now())
+	}
+	return v == art
+}
+
+// planUnterschrittenMelden hält nach einer Wahl trotz Platzmangel das
+// Ereignis offen; plattenplanPruefen löst es, sobald wieder genug frei ist.
+func planUnterschrittenMelden(ctx context.Context, l *laufzeit, komponente string) {
+	l.ev.RecordParam(ctx, "PLATTENPLAN_UNTERSCHRITTEN", "system", komponente)
+}
+
+// plattenplanFrei ist austauschbar (Tests).
+var plattenplanFrei = broker.TorDateienPlatteFrei
+
+// plattenplanPruefen löst „Plattenplan unterschritten“, sobald neben den
+// Volumes wieder der Rest des Plans frei ist (Festplatte vergrößert,
+// Komponente abgewählt).
+func plattenplanPruefen(ctx context.Context, l *laufzeit) {
+	if frei, err := plattenplanFrei(); err == nil && frei >= bedarf.Rest() {
+		for _, k := range []string{"etherpad", "torfreigaben", "xmpp", "nextcloud"} {
+			l.ev.ResolveParam(ctx, "PLATTENPLAN_UNTERSCHRITTEN", "system", k)
+		}
+	}
+}
+
+// etherpadVergroessern ist austauschbar (Tests).
+var etherpadVergroessern = func(ctx context.Context, um uint64) error { return etherpad.Daten.Vergroessern(ctx, um) }
+
+// etherpadVergroessernAusfuehren vergrößert Etherpads Speicherbereich im
+// laufenden Betrieb (Auftrag „etherpad-vergroessern“, v2.1).
+func etherpadVergroessernAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (string, string, string) {
+	l.js.Fortschritt(ctx, j.ID, 0, 0)
+	um, err := strconv.ParseUint(betriebdb.Einstellung(ctx, l.db, broker.SchluesselEtherpadVergroessern, ""), 10, 64)
+	// Die Wahl gilt genau einmal, auch wenn der Auftrag scheitert.
+	betriebdb.SetzeEinstellung(context.Background(), l.db, broker.SchluesselEtherpadVergroessern, "", time.Now())
+	if err != nil || um == 0 || !etherpad.Installiert() {
+		return job.Failed, "ETHERPAD_FEHLER", ""
+	}
+	vorher, err := broker.EtherpadBelegung()
+	if err != nil {
+		return job.Failed, "ETHERPAD_FEHLER", ""
+	}
+	// Seit der Wahl kann Platz verbraucht worden sein: neu prüfen.
+	if frei, err := broker.TorDateienPlatteFrei(); err != nil || frei < bedarf.NeuesVolume(um) {
+		return job.Failed, "VERGROESSERUNG_KEIN_PLATZ", ""
+	}
+	l.js.Fortschritt(ctx, j.ID, 1, 0)
+	if err := etherpadVergroessern(ctx, um); err != nil {
+		l.ev.Record(ctx, "ETHERPAD_FEHLER", "etherpad")
+		return job.Failed, "ETHERPAD_FEHLER", ""
+	}
+	nachher := vorher.Groesse + um
+	if b, err := broker.EtherpadBelegung(); err == nil {
+		nachher = b.Groesse
+	}
+	e, _ := json.Marshal(VergroesserungErgebnis{Vorher: vorher.Groesse, Nachher: nachher})
 	return job.Succeeded, "", string(e)
 }

@@ -114,6 +114,7 @@ func epStatus(ctx context.Context) (map[string]any, error) {
 	}
 	out["dienst"] = UnitZustand(ctx, etherpad.Unit)
 	out["eingehaengt"] = etherpad.Daten.Eingehaengt()
+	epSpeicherStatus(ctx, out)
 	if frei, gesamt, err := etherpad.Daten.Frei(); err == nil {
 		out["frei"], out["gesamt"] = frei, gesamt
 	}

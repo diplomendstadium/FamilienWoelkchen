@@ -19,8 +19,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
-	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/volume"
@@ -33,8 +33,8 @@ const (
 	SchluesselXMPPFoederation  = "xmpp.foederation_soll"
 )
 
-// XMPPVergroessernMaxGB ist die größte Vergrößerung je Auftrag.
-const XMPPVergroessernMaxGB = 20
+// XMPPVergroessernMax ist die größte Vergrößerung je Auftrag.
+const XMPPVergroessernMax = 20 * bedarf.GB
 
 // Im Test ersetzbar.
 var (
@@ -114,17 +114,14 @@ func xmppAbsichtlichGestoppt(u string) bool {
 	return (u == xmpp.Unit || u == xmpp.PinUnit) && !xmpp.LiesWahl(XMPPWahlPfad)
 }
 
-// xmppVergroesserbarGB ist die größte erlaubte Vergrößerung in GB.
-func xmppVergroesserbarGB() int {
+// xmppVergroesserbar ist die größte erlaubte Vergrößerung in Bytes
+// (Schritte von 0,5 GB).
+func xmppVergroesserbar() uint64 {
 	frei, err := TorDateienPlatteFrei()
 	if err != nil {
 		return 0
 	}
-	rest := preflight.FreiNachNextcloud()
-	if frei <= rest {
-		return 0
-	}
-	return min(int((frei-rest)/1_000_000_000), XMPPVergroessernMaxGB)
+	return bedarf.Vergroesserbar(frei, XMPPVergroessernMax)
 }
 
 // xmppAntwort wandelt Fehler der Fachlogik in anzeigbare Daten; andere
@@ -205,7 +202,7 @@ func init() {
 				"prosody":       UnitZustand(ctx, xmpp.Unit),
 				"seite":         UnitZustand(ctx, xmpp.PinUnit),
 				"ipv4":          is.IPv4, "ipv6": v6,
-				"vergroesserbar_gb": xmppVergroesserbarGB(),
+				"vergroesserbar": xmppVergroesserbar(),
 				"grenzen": map[string]any{"konten": xmpp.MaxKonten, "block": xmpp.BlockMax, "datei": xmpp.DateiMax, "tag": xmpp.TagMax,
 					"upload_tage": xmpp.UploadTage, "offline_tage": xmpp.OfflineTage, "pin_min": xmpp.PINMin, "pin_tage_max": xmpp.PINTageMax,
 					"pin_tage": xmpp.PINTageStd, "pin_konten": xmpp.PINKontenStd, "pin_konten_max": xmpp.PINKontenMax},
@@ -378,7 +375,7 @@ func init() {
 	operations["xmpp.vergroessern"] = operation{allowed: admin,
 		run: func(ctx context.Context, raw json.RawMessage) (any, error) {
 			var a struct {
-				GB int `json:"gb"`
+				Um uint64 `json:"um"`
 			}
 			if err := strictjson.Decode(raw, 64, &a); err != nil {
 				return nil, err
@@ -389,14 +386,10 @@ func init() {
 			if _, err := XMPPBelegung(); err != nil {
 				return map[string]any{"fehler": "Der Speicher von XMPP besteht noch nicht."}, nil
 			}
-			max := xmppVergroesserbarGB()
-			if a.GB < 1 || a.GB > max {
-				if max == 0 {
-					return map[string]any{"fehler": "Zu wenig freier Platz auf dem Server; erst die Festplatte beim Anbieter vergrößern."}, nil
-				}
-				return map[string]any{"fehler": "Möglich sind 1 bis " + strconv.Itoa(max) + " GB."}, nil
+			if f := bedarf.SchrittePruefen(a.Um, xmppVergroesserbar()); f != "" {
+				return map[string]any{"fehler": f}, nil
 			}
-			return xmppJob(ctx, "xmpp-vergroessern", SchluesselXMPPVergroessern, strconv.FormatUint(uint64(a.GB)*1_000_000_000, 10))
+			return xmppJob(ctx, "xmpp-vergroessern", SchluesselXMPPVergroessern, strconv.FormatUint(a.Um, 10))
 		}}
 
 	// Öffentliche Seite: Zustand der PIN und Konto mit PIN.

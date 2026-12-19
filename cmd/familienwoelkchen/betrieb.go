@@ -282,6 +282,8 @@ func ausfuehren(ctx context.Context, l *laufzeit, j job.Job) bool {
 		abschluss(erscheinungsbildAusfuehren(jctx, l, j))
 	case "etherpad-anwahl":
 		abschluss(etherpadAnwahlAusfuehren(jctx, l, j, beat))
+	case "etherpad-vergroessern":
+		abschluss(etherpadVergroessernAusfuehren(jctx, l, j))
 	case "nextcloud-vergroessern":
 		abschluss(nextcloudVergroessernAusfuehren(jctx, l, j))
 	case "abkuerzungen":

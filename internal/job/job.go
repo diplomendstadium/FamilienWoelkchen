@@ -139,6 +139,8 @@ var Arten = map[string]Art{
 		Schritte: []string{"Prosody-Konfiguration schreiben", "Firewall anpassen und Prosody neu laden"}},
 	"xmpp-vergroessern": {Name: "Speicher von XMPP vergrößern", Komponente: "xmpp", Exklusiv: true,
 		Schritte: []string{"Platz prüfen", "Speicher vergrößern"}},
+	"etherpad-vergroessern": {Name: "Speicher von Etherpad vergrößern", Komponente: "etherpad", Exklusiv: true,
+		Schritte: []string{"Platz prüfen", "Speicher vergrößern"}},
 }
 
 // WartungSchritte sind die Schritte des Wartungslaufs (SPEC.md 18.4).

@@ -133,6 +133,7 @@ func (in *installer) stepEtherpad(ctx context.Context) error {
 	if _, err := etherpad.Daten.Anlegen(ctx, etherpad.VolumeGroesse, in.disp.Heartbeat); err != nil {
 		return failStep(ExitStep, "Etherpad-Volume nicht anlegbar: "+err.Error(), "Freien Platz prüfen und den Aufruf wiederholen.")
 	}
+	in.volumeVerkleinern(ctx, "etherpad", []string{etherpad.Unit}, etherpad.MountUnit)
 	ch, err := put("/etc/systemd/system/"+etherpad.MountUnit, []byte(etherpad.Daten.MountUnitText()), 0o644)
 	if err != nil {
 		return err

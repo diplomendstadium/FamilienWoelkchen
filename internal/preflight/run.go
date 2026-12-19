@@ -59,6 +59,14 @@ type Inputs struct {
 	// (Wiederholung oder Update nach dem Schritt „Mailserver“); ihre Ports
 	// gelten nicht als fremd belegt.
 	EigeneMail bool
+	// Wahl ist die Wahl der Komponenten (IDs aus internal/bedarf); daraus
+	// folgt der Plattenplan. VolumesVorhanden meldet je ID, ob das Volume
+	// der Komponente schon besteht.
+	Wahl, VolumesVorhanden map[string]bool
+	// PlanUnterschreiten: Der Betreiber hat im Adminbereich bestätigt, eine
+	// Komponente trotz zu wenig Platz für den Plan zu wählen (SPEC.md
+	// 3.3.1). Die Sicherheitsreserve bleibt Pflicht.
+	PlanUnterschreiten bool
 }
 
 // Facts sind die sicher ermittelten Werte für die Installation.

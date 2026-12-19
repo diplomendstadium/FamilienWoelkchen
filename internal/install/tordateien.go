@@ -131,22 +131,13 @@ func torDateienDateienAnlegen() error {
 	return nil
 }
 
-// torDateienPlatzNoetig ist der freie Platz, den das Anlegen des Volumes
-// voraussetzt: Volume plus die Posten des Plattenplans, die frei bleiben
-// sollen (wie beim Nextcloud-Volume).
-func torDateienPlatzNoetig() uint64 { return tordateien.VolumeStandard + preflight.FreiNachNextcloud() }
-
 // TorDateienVoraussetzung prüft Arbeitsspeicher und Platz für das
-// Einschalten (Update oder Wahl im Adminbereich); leer heißt: passt.
-func TorDateienVoraussetzung(wahl map[string]bool) string {
+// Einschalten (Update oder Wahl im Adminbereich); leer heißt: passt. trotz:
+// im Adminbereich bestätigte Unterschreitung des Plattenplans.
+func TorDateienVoraussetzung(wahl map[string]bool, trotz bool) string {
 	if !volumeVorhanden() {
-		frei, err := torDateienFrei()
-		if err != nil {
-			return "Der freie Platz ist nicht lesbar."
-		}
-		if frei < torDateienPlatzNoetig() {
-			return fmt.Sprintf("Zu wenig freier Platz: Die Tor-Freigaben brauchen %s für ihren Speicher und die Reserve der übrigen Bereiche; frei sind %s.",
-				gibText(torDateienPlatzNoetig()), gibText(frei))
+		if g := kleinesVolumePlatz("die Tor-Freigaben", tordateien.VolumeStandard, trotz); g != "" {
+			return g
 		}
 	}
 	mem, err := torDateienMem()
@@ -202,7 +193,7 @@ func (in *installer) torDateienWahlNachUpdate(ctx context.Context) (bool, string
 	if len(befund) > 0 {
 		return false, "Der DNS-Eintrag für " + tordateien.Host(in.st.Inputs.Domain) + " fehlt oder zeigt nicht auf diesen Server."
 	}
-	if g := TorDateienVoraussetzung(in.aktuelleWahl()); g != "" {
+	if g := TorDateienVoraussetzung(in.aktuelleWahl(), false); g != "" {
 		return false, g
 	}
 	return true, ""
@@ -252,7 +243,8 @@ func (in *installer) stepTorDateien(ctx context.Context) error {
 		}
 	}
 	if gewaehlt {
-		if err := TorDateienStarten(ctx, ch, in.disp.Heartbeat); err != nil {
+		in.volumeVerkleinern(ctx, "torfreigaben", []string{tordateien.OnionSocketUnit, tordateien.AblageUnit}, tordateien.MountUnit)
+		if err := TorDateienStarten(ctx, ch, in.disp.Heartbeat, false); err != nil {
 			return failStep(ExitStep, err.Error(), "Freien Platz prüfen und den Aufruf wiederholen. „sudo familienwoelkchen selbsttest“ zeigt den Zustand.")
 		}
 	} else if err := torDateienStoppen(ctx); err != nil {
@@ -349,14 +341,10 @@ func torDateienUnitsSchreiben() (bool, error) {
 // TorDateienStarten legt Volume und Ablageverzeichnis an und startet Ablage
 // und Verwaltung. Die Tor-Instanz startet der Broker mit der ersten aktiven
 // Freigabe; läuft sie schon, lädt sie geänderte Units neu.
-func TorDateienStarten(ctx context.Context, neu bool, beat sysx.Beat) error {
+func TorDateienStarten(ctx context.Context, neu bool, beat sysx.Beat, trotz bool) error {
 	if !volumeVorhanden() {
-		frei, err := torDateienFrei()
-		if err != nil {
-			return err
-		}
-		if frei < torDateienPlatzNoetig() {
-			return fmt.Errorf("zu wenig freier Platz für die Tor-Freigaben (nötig %s, frei %s)", gibText(torDateienPlatzNoetig()), gibText(frei))
+		if g := kleinesVolumePlatz("die Tor-Freigaben", tordateien.VolumeStandard, trotz); g != "" {
+			return errors.New(g)
 		}
 	}
 	if err := os.MkdirAll(tordateien.VolumeDir, 0o700); err != nil {
@@ -533,9 +521,9 @@ var torDateienAutostartAngleichen = func() {
 // TorDateienAnwaehlen wählt die Tor-Freigaben (Auftrag „tordateien-anwahl“).
 // Der Zugang unter tor. bekommt sein erstes Passwort danach mit „sudo
 // familienwoelkchen account-reset tor“.
-func TorDateienAnwaehlen(ctx context.Context, st *State, wahl map[string]bool, schritt func(int)) (tordateien.Pruefung, error) {
+func TorDateienAnwaehlen(ctx context.Context, st *State, wahl map[string]bool, trotz bool, schritt func(int)) (tordateien.Pruefung, error) {
 	schritt(0)
-	if g := TorDateienVoraussetzung(wahl); g != "" {
+	if g := TorDateienVoraussetzung(wahl, trotz); g != "" {
 		return tordateien.Pruefung{}, errors.New(g)
 	}
 	if err := tordateien.SchreibeWahl(TorDateienWahlPfad, true); err != nil {
@@ -545,7 +533,7 @@ func TorDateienAnwaehlen(ctx context.Context, st *State, wahl map[string]bool, s
 		return tordateien.Pruefung{}, err
 	}
 	schritt(1)
-	if err := TorDateienStarten(ctx, false, nil); err != nil {
+	if err := TorDateienStarten(ctx, false, nil, trotz); err != nil {
 		return tordateien.Pruefung{}, err
 	}
 	torDateienAutostartAngleichen()

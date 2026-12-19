@@ -120,6 +120,11 @@ type Options struct {
 	// NextcloudGB ist die Größe des Nextcloud-Volumes in GB; 0 = interaktiv
 	// fragen (ohne Terminal: Empfehlung).
 	NextcloudGB int
+	// PlanUnterschreiten wählt eine Komponente, obwohl ihr Volume den
+	// Plattenplan unterschreitet: nur aus dem Adminbereich nach Warnung,
+	// Häkchen und frischer Bestätigung (SPEC.md 3.3.1), nur zusammen mit
+	// OhneNetzaenderung. Die Sicherheitsreserve bleibt Pflicht.
+	PlanUnterschreiten bool
 }
 
 type installer struct {
@@ -217,6 +222,8 @@ Es wurde nichts verändert.`)
 		Lernen: lernenPflicht(in.st, in.opt), TorFreigaben: torDateienPflicht(in.st, in.opt), XMPP: xmppPflicht(in.st, in.opt), SSHPort: in.opt.SSHPort, ReleaseDir: in.opt.ReleaseDir,
 		Installed: in.st != nil && in.st.Steps["zeit"] == "erledigt", Update: opt.Update,
 		EigeneMail: in.st != nil && in.st.Steps["mail"] == "erledigt",
+		Wahl:       in.volumeWahl(), VolumesVorhanden: VolumesVorhanden(),
+		PlanUnterschreiten: opt.PlanUnterschreiten && opt.OhneNetzaenderung && in.st != nil,
 	}
 	if padNeu(in.st, in.opt) {
 		pin.NeueNamen = []string{"pad." + in.opt.Domain}
@@ -492,11 +499,11 @@ var installSteps = []progress.Step{
 	{Name: "Systembroker", Max: 30 * time.Second},
 	{Name: "Verwaltungsoberflächen", Max: time.Minute},
 	{Name: "Betrieb und Überwachung", Max: time.Minute},
-	{Name: "Nextcloud", Max: 15 * time.Minute, WaitHint: "Download, Signaturprüfung, Datenvolume und Einrichtung von Nextcloud dauern einige Minuten."},
+	{Name: "Nextcloud", Max: 15 * time.Minute, WaitHint: "Download, Signaturprüfung, die vorab belegten Speicherbereiche aller gewählten Komponenten und die Einrichtung von Nextcloud dauern einige Minuten."},
 	{Name: "Etherpad", Max: 5 * time.Minute, WaitHint: "Entpacken, Datenvolume und erster Start von Etherpad dauern einige Minuten."},
 	{Name: "Lernspiele", Max: 2 * time.Minute},
-	{Name: "Tor-Freigaben", Max: 3 * time.Minute, WaitHint: "Der Speicher der Tor-Freigaben (1 GB) wird vorab belegt; das dauert je nach Platte bis zu einer Minute."},
-	{Name: "XMPP", Max: 3 * time.Minute, WaitHint: "Der Speicher von XMPP (1 GB) wird vorab belegt; das dauert je nach Platte bis zu einer Minute."},
+	{Name: "Tor-Freigaben", Max: 3 * time.Minute, WaitHint: "Dienste und Onion-Adressen der Tor-Freigaben werden eingerichtet; ein alter Speicherbereich wird beim Update gegebenenfalls verkleinert."},
+	{Name: "XMPP", Max: 3 * time.Minute, WaitHint: "Prosody und die PIN-Seite werden eingerichtet; ein alter Speicherbereich wird beim Update gegebenenfalls verkleinert."},
 	{Name: "Firewall und SSH", Max: 10 * time.Minute, WaitHint: "Hier wartet der Installer auf deine Bestätigung aus einer zweiten SSH-Verbindung."},
 	{Name: "VPN und DNS-Filter", Max: 2 * time.Minute},
 	{Name: "HTTPS-Zertifikate", Max: 7 * time.Minute, WaitHint: "Let's Encrypt stellt die Zertifikate nacheinander aus; Abwarten ist sinnvoll."},

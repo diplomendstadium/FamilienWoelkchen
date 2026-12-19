@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/konto"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
-	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/zugang"
 )
 
@@ -178,7 +178,7 @@ wirklich von dieser Person kommt.
 // GB; danach müssen weiterhin alle übrigen Bereiche des Plattenplans Platz
 // haben (SPEC.md 10.3).
 func volumeVergroessern(stdout, stderr io.Writer) int {
-	v, err := nextcloud.Vergroesserbar(preflight.FreiNachNextcloud())
+	v, err := nextcloud.Vergroesserbar(bedarf.BleibtFrei())
 	if err != nil {
 		fmt.Fprintln(stderr, "Nextcloud-Volume nicht lesbar:", err)
 		return 1

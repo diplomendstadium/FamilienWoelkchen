@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/componentframe"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
@@ -291,28 +292,11 @@ func (in *installer) ncServer(ctx context.Context, srv componentframe.Download) 
 	return nextcloud.Aktivieren(v)
 }
 
-// ncVolume legt das vorab belegte Datenvolume an und hängt es ein.
+// ncVolume legt die Speicherbereiche an (install/speicher.go) und hängt das
+// Nextcloud-Volume ein.
 func (in *installer) ncVolume(ctx context.Context) error {
-	if _, err := os.Stat(nextcloud.VolumeImage); errors.Is(err, os.ErrNotExist) {
-		gewaehlt := in.st.Inputs.NextcloudBytes
-		if gewaehlt == 0 {
-			// Zustand aus einer Version ohne Auswahl: Empfehlung nach der
-			// aktuellen Belegung.
-			p, err := nextcloud.Waehlbar(freiBytes(nextcloud.StateDir), preflight.FreiNachNextcloud(), nextcloud.MindestGroesse)
-			if err != nil {
-				return failStep(ExitPreflight, err.Error(), "Die Festplatte des Servers beim Anbieter vergrößern und den Aufruf wiederholen.")
-			}
-			gewaehlt = p.Empfohlen
-		}
-		g, err := nextcloud.Groesse(freiBytes(nextcloud.StateDir), preflight.FreiNachNextcloud(), gewaehlt)
-		if err != nil {
-			return failStep(ExitPreflight, err.Error(),
-				"Die bisherigen Schritte haben mehr Platz belegt als geplant. Den Aufruf mit kleinerer Größe wiederholen: --nextcloud-gb N",
-				"Oder die Festplatte des Servers beim Anbieter vergrößern und den Aufruf wiederholen.")
-		}
-		if _, err := nextcloud.VolumeAnlegen(ctx, g, in.disp.Heartbeat); err != nil {
-			return err
-		}
+	if err := in.speicherbereiche(ctx); err != nil {
+		return err
 	}
 	ch, err := put("/etc/systemd/system/"+nextcloud.MountUnit, []byte(nextcloud.MountUnitText()), 0o644)
 	if err != nil {
@@ -439,7 +423,10 @@ func (in *installer) waehleNextcloud() int {
 		}
 		return 0
 	}
-	p, err := nextcloud.Waehlbar(freiBytes("/var/lib"), preflight.RestBeiInstallation(), nextcloud.MindestGroesse)
+	// Neben Nextcloud: alle übrigen Posten des Plans, die kleinen Volumes der
+	// Wahl und die noch zu installierenden Programme (F-01).
+	wahl := in.volumeWahl()
+	p, err := nextcloud.Waehlbar(freiBytes("/var/lib"), bedarf.NebenNextcloud(wahl, VolumesVorhanden(), false), nextcloud.MindestGroesse)
 	if err != nil {
 		fmt.Fprintln(in.out, err)
 		fmt.Fprintln(in.out, "Die Festplatte des Servers beim Anbieter vergrößern und den Aufruf wiederholen. Es wurde nichts verändert.")

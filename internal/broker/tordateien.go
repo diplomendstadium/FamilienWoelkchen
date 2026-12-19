@@ -11,10 +11,11 @@ import (
 	"encoding/json"
 	"errors"
 	"strconv"
+	"strings"
 	"syscall"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
-	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/tordateien"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/volume"
@@ -24,8 +25,8 @@ import (
 // Start des Auftrags.
 const SchluesselTorVergroessern = "tordateien.vergroessern_um"
 
-// TorVergroessernMaxGB ist die größte Vergrößerung je Auftrag.
-const TorVergroessernMaxGB = 50
+// TorVergroessernMax ist die größte Vergrößerung je Auftrag.
+const TorVergroessernMax = 50 * bedarf.GB
 
 // Im Test ersetzbar.
 var (
@@ -51,19 +52,14 @@ func torDateienAbsichtlichGestoppt(u string) bool {
 	return (u == tordateien.AblageUnit || u == torVerwaltungUnit) && !tordateien.LiesWahl(TorDateienWahlPfad)
 }
 
-// torVergroesserbarGB ist die größte erlaubte Vergrößerung in GB (0: keine):
-// Nach der Vergrößerung bleibt die Reserve der übrigen Bereiche frei.
-func torVergroesserbarGB() int {
+// torVergroesserbar ist die größte erlaubte Vergrößerung in Bytes (0: keine;
+// Schritte von 0,5 GB): Danach bleiben die übrigen Bereiche des Plans frei.
+func torVergroesserbar() uint64 {
 	frei, err := TorDateienPlatteFrei()
 	if err != nil {
 		return 0
 	}
-	rest := preflight.FreiNachNextcloud()
-	if frei <= rest {
-		return 0
-	}
-	n := int((frei - rest) / 1_000_000_000)
-	return min(n, TorVergroessernMaxGB)
+	return bedarf.Vergroesserbar(frei, TorVergroessernMax)
 }
 
 func init() {
@@ -89,7 +85,7 @@ func init() {
 				"ablage":   UnitZustand(ctx, tordateien.AblageUnit),
 				"onion":    UnitZustand(ctx, tordateien.OnionUnit),
 				"ipv4":     is.IPv4, "ipv6": v6,
-				"vergroesserbar_gb": torVergroesserbarGB(),
+				"vergroesserbar": torVergroesserbar(),
 			}
 			if b, err := TorDateienBelegung(); err == nil {
 				out["groesse"] = b.Groesse
@@ -104,7 +100,7 @@ func init() {
 	operations["tordateien.vergroessern"] = operation{allowed: []string{"root", "fw-admin"},
 		run: func(ctx context.Context, raw json.RawMessage) (any, error) {
 			var a struct {
-				GB int `json:"gb"`
+				Um uint64 `json:"um"`
 			}
 			if err := strictjson.Decode(raw, 64, &a); err != nil {
 				return nil, err
@@ -115,18 +111,14 @@ func init() {
 			if _, err := TorDateienBelegung(); err != nil {
 				return nil, errors.New("strictjson: Der Speicher der Tor-Freigaben besteht noch nicht")
 			}
-			max := torVergroesserbarGB()
-			if a.GB < 1 || a.GB > max {
-				if max == 0 {
-					return nil, errors.New("strictjson: Zu wenig freier Platz auf dem Server; erst die Festplatte beim Anbieter vergrößern")
-				}
-				return nil, errors.New("strictjson: Möglich sind 1 bis " + strconv.Itoa(max) + " GB")
+			if f := bedarf.SchrittePruefen(a.Um, torVergroesserbar()); f != "" {
+				return nil, errors.New("strictjson: " + strings.TrimSuffix(f, "."))
 			}
 			js, err := jobs()
 			if err != nil {
 				return nil, err
 			}
-			um := uint64(a.GB) * 1_000_000_000
+			um := a.Um
 			id, err := js.AnlegenMit(ctx, "tordateien-vergroessern", herkunft[callerFrom(ctx)], SchluesselTorVergroessern, strconv.FormatUint(um, 10))
 			if errors.Is(err, job.ErrBelegt) {
 				return nil, errors.New("strictjson: Ein anderer Auftrag läuft gerade; bitte danach erneut versuchen")

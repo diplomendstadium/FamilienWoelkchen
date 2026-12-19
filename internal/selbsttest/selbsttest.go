@@ -25,6 +25,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/labor"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lernen"
@@ -186,7 +187,7 @@ func (r *runner) platte() {
 	p.Text = fmt.Sprintf("%.1f GiB von %.1f GiB für Dienste frei, %d freie Inoden; Schutzstufe %s (%s).",
 		frei, float64(m.GesamtBytes)/(1<<30), m.FreiInoden, s, s.Name())
 	switch {
-	case s == platte.D0 && m.FreiBytes >= preflight.PlattenplanSumme()/4:
+	case s == platte.D0 && m.FreiBytes >= bedarf.HarteUntergrenze:
 		p.Status = OK
 	case s == platte.D0:
 		p.Status = Hinweis

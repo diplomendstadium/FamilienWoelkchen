@@ -20,12 +20,12 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/broker"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lernen"
-	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/tordateien"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/verwaltung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/volume"
@@ -253,7 +253,8 @@ func torDateienAnwahlAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (st
 		return job.Failed, "TORDATEIEN_FEHLER", ""
 	}
 	torDateienCacheLeeren(ctx, st.Inputs.Domain)
-	p, err := torDateienAnwaehlen(ctx, st, torDateienWahl(st), func(i int) { l.js.Fortschritt(ctx, j.ID, i, 0) })
+	trotz := planUnterschreiten(ctx, l, "tordateien-anwahl")
+	p, err := torDateienAnwaehlen(ctx, st, torDateienWahl(st), trotz, func(i int) { l.js.Fortschritt(ctx, j.ID, i, 0) })
 	if err != nil {
 		l.ev.Record(ctx, "TORDATEIEN_FEHLER", "tordateien")
 		return job.Failed, "TORDATEIEN_FEHLER", ""
@@ -261,6 +262,9 @@ func torDateienAnwahlAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (st
 	l.ev.Resolve(ctx, "TORDATEIEN_FEHLER", "tordateien")
 	l.ev.Resolve(ctx, "TORDATEIEN_ABGEWAEHLT", "tordateien")
 	l.ev.Record(ctx, "TORDATEIEN_GEWAEHLT", "tordateien")
+	if trotz {
+		planUnterschrittenMelden(ctx, l, "torfreigaben")
+	}
 	torDateienEreignisse(ctx, l, p)
 	return job.Succeeded, "", torDateienErgebnis(p)
 }
@@ -297,7 +301,7 @@ func torDateienVergroessernAusfuehren(ctx context.Context, l *laufzeit, j job.Jo
 	}
 	// Seit der Wahl kann Platz verbraucht worden sein: neu prüfen.
 	frei, err := broker.TorDateienPlatteFrei()
-	if err != nil || frei < um+preflight.FreiNachNextcloud() {
+	if err != nil || frei < um+bedarf.BleibtFrei() {
 		return job.Failed, "TORDATEIEN_FEHLER", ""
 	}
 	l.js.Fortschritt(ctx, j.ID, 1, 0)

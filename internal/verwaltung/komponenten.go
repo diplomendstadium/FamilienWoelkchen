@@ -80,13 +80,16 @@ func vergroesserungAnzeige(j *job.Job) auftragAnzeige {
 // etherpadWaehlen startet „Etherpad wieder wählen“ (SPEC.md 3.3.1). Verlangt
 // eine frische Bestätigung und das Häkchen für den DNS-Eintrag.
 func (s *Server) etherpadWaehlen(w http.ResponseWriter, r *http.Request) {
-	ss, f, ok := s.adminPost(w, r, "dns")
+	ss, f, ok := s.adminPost(w, r, "dns", "trotz")
 	if !ok {
 		return
 	}
 	if f["dns"] != "ja" {
 		ss.Hinweis = "Bitte bestätigen, dass der DNS-Eintrag für pad. gesetzt ist."
 		redirect(w, r, "/etherpad")
+		return
+	}
+	if s.waehlenTrotzPlatz(w, r, ss, "etherpad", f["trotz"], "/etherpad") {
 		return
 	}
 	if !s.frisch(ss) {

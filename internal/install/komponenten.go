@@ -8,62 +8,21 @@ package install
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
 )
 
-// Komponente ist eine wählbare Komponente mit ihrem Bedarf.
-type Komponente struct {
-	// ID ist der Name in --komponenten.
-	ID string
-	// Name und Zweck für die Rückfrage.
-	Name, Zweck string
-	// Host ist der zusätzliche DNS-Name (leer: keiner), Weitere sind
-	// weitere Namen unterhalb der Hauptdomain.
-	Host    string
-	Weitere []string
-	// RAMKlein und RAMStandard sind der geplante Arbeitsspeicher in MiB im
-	// 2-GB- und im Standardprofil, einschließlich kurzer Spitzen (SPEC.md 20.1).
-	RAMKlein, RAMStandard int
-	// Platz beschreibt den Plattenbedarf.
-	Platz string
-}
+// Komponente ist eine wählbare Komponente mit ihrem Bedarf; das Register
+// steht in internal/bedarf (eine Quelle für Bedarf und Zusagen).
+type Komponente = bedarf.Komponente
 
 // Komponenten sind die wählbaren Komponenten in der Reihenfolge der Rückfrage.
-var Komponenten = []Komponente{
-	{ID: "etherpad", Name: "Etherpad", Zweck: "gemeinsame Textseiten ohne Anmeldung", Host: "pad",
-		RAMKlein: 300, RAMStandard: 380, Platz: "1 GiB eigener Speicherbereich"},
-	{ID: "lernspiele", Name: "Lernspiele", Zweck: "1x1-Trainer und Erdkundig mit Konten für Kinder", Host: "lernen",
-		RAMKlein: 64, RAMStandard: 64, Platz: "unter 50 MB"},
-	{ID: "dnsfilter", Name: "DNS-Filterlisten", Zweck: "Sperrlisten gegen Werbung, Schadseiten und Erwachseneninhalte für VPN-Geräte",
-		RAMKlein: 200, RAMStandard: 200, Platz: "etwa 100 MB für die Listen"},
-	{ID: "tor", Name: "Tor-Modus", Zweck: "einzelne VPN-Geräte über das Tor-Netz",
-		RAMKlein: 64, RAMStandard: 64, Platz: "etwa 50 MB"},
-	{ID: "torfreigaben", Name: "Tor-Freigaben", Zweck: "einzelne Dateien verschlüsselt über eine eigene Onion-Adresse weitergeben", Host: "tor",
-		RAMKlein: 160, RAMStandard: 160, Platz: "1 GB eigener Speicherbereich (später vergrößerbar)"},
-	{ID: "xmpp", Name: "XMPP", Zweck: "eigener Chatserver (name@xmpp.domain) mit Gruppenchats und Bildern", Host: "xmpp", Weitere: []string{"gruppen.xmpp"},
-		RAMKlein: 128, RAMStandard: 160, Platz: "1 GB eigener Speicherbereich (später vergrößerbar)"},
-}
-
-// Grundbedarf der Pflichtbestandteile (System, Nextcloud mit Datenbank, Mail,
-// WireGuard, Verwaltung) unter Last und die Reserve, die immer frei bleiben
-// soll, in MiB (gemessen in S9 und im Labor jeder Version, SPEC.md 20.1).
-const (
-	ramBasisKlein    = 840
-	ramBasisStandard = 920
-	ramReserve       = 256
-)
+var Komponenten = bedarf.Komponenten
 
 // KomponenteNach liefert eine Komponente nach ID.
-func KomponenteNach(id string) (Komponente, bool) {
-	i := slices.IndexFunc(Komponenten, func(k Komponente) bool { return k.ID == id })
-	if i < 0 {
-		return Komponente{}, false
-	}
-	return Komponenten[i], true
-}
+func KomponenteNach(id string) (Komponente, bool) { return bedarf.Nach(id) }
 
 // KomponentenIDs ist die Liste der IDs für Hilfe und Meldungen.
 func KomponentenIDs() string {
@@ -116,32 +75,13 @@ func KomponentenText(wahl map[string]bool) string {
 
 // RAMBedarf ist der geplante Bedarf in MiB für eine Wahl im Profil.
 func RAMBedarf(wahl map[string]bool, p preflight.Profil) int {
-	n := ramBasisStandard
-	if p == preflight.ProfilKlein {
-		n = ramBasisKlein
-	}
-	for _, k := range Komponenten {
-		if wahl[k.ID] {
-			n += k.ram(p)
-		}
-	}
-	return n
-}
-
-func (k Komponente) ram(p preflight.Profil) int {
-	if p == preflight.ProfilKlein {
-		return k.RAMKlein
-	}
-	return k.RAMStandard
+	return bedarf.RAMBedarf(wahl, p == preflight.ProfilKlein)
 }
 
 // RAMPasst prüft eine Wahl gegen den Arbeitsspeicher (MemTotal in Bytes):
 // Grundbedarf, Komponenten und Reserve müssen hineinpassen.
-func RAMPasst(wahl map[string]bool, memTotal uint64) (bedarf, verfuegbar int, ok bool) {
-	p := preflight.ProfilFuer(memTotal)
-	bedarf = RAMBedarf(wahl, p) + ramReserve
-	verfuegbar = int(memTotal >> 20)
-	return bedarf, verfuegbar, bedarf <= verfuegbar
+func RAMPasst(wahl map[string]bool, memTotal uint64) (benoetigt, verfuegbar int, ok bool) {
+	return bedarf.RAMPasst(wahl, memTotal)
 }
 
 // setzeWahl überträgt eine Wahl in die Optionen.
@@ -207,7 +147,7 @@ func (in *installer) waehleKomponenten() int {
 			} else {
 				fmt.Fprintln(in.out, "  DNS-Name: keiner")
 			}
-			fmt.Fprintf(in.out, "  Arbeitsspeicher: etwa %d MiB · Platz: %s\n", k.ram(profil), k.Platz)
+			fmt.Fprintf(in.out, "  Arbeitsspeicher: etwa %d MiB · Platz: %s\n", k.RAM(profil == preflight.ProfilKlein), k.PlatzText())
 			wahl[k.ID] = in.jaNein(fmt.Sprintf("  %s installieren? [ja/nein] ", k.Name))
 		}
 		fmt.Fprintln(in.out, "\nZusammenfassung")

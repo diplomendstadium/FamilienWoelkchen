@@ -13,23 +13,25 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lokalrpc"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson"
 )
+
+// PlattenReserve bleibt beim Prüfen der Kontingente frei: Reserve des
+// Festplattenschutzes und Budgets für Freigaben, Datenbanken und
+// Warteschlange (SPEC.md 20.1, internal/bedarf).
+var PlattenReserve = int64(bedarf.MailReserve())
 
 // Takte des Maildienstes.
 const (
 	// SichtTakt lädt die Momentaufnahme auch ohne Änderung neu.
 	SichtTakt = time.Minute
 	// DNSTakt prüft die DNS-Einträge aller Domains (SPEC.md 15.1).
-	DNSTakt = 6 * time.Hour
-	// PlattenReserve bleibt beim Prüfen der Kontingente frei: Reserve des
-	// Festplattenschutzes und Budgets für Freigaben, Datenbanken und
-	// Warteschlange (SPEC.md 20.1).
-	PlattenReserve = 8 << 30
-	MinKontingent  = 10_000_000 // 10 MB
-	MaxKontingent  = 1_000_000_000_000
-	MaxVersand     = 1000
+	DNSTakt       = 6 * time.Hour
+	MinKontingent = 10_000_000 // 10 MB
+	MaxKontingent = 1_000_000_000_000
+	MaxVersand    = 1000
 )
 
 // Konfig schreibt der Installer (KonfigPfad).
@@ -526,8 +528,8 @@ func (d *Dienst) kontingentPruefen(ctx context.Context, ausser, neu int64) error
 	}
 	if neu > verfuegbar {
 		return lokalrpc.NeuerFehler("MAIL_PLATTE", fmt.Sprintf(
-			"Das passt nicht in den Plattenplan: Neben den bestehenden Zusagen und %d GiB Reserve sind noch höchstens %d MB frei.",
-			PlattenReserve>>30, verfuegbar/1_000_000))
+			"Das passt nicht in den Plattenplan: Neben den bestehenden Zusagen und %s Reserve sind noch höchstens %d MB frei.",
+			bedarf.GiBText(uint64(PlattenReserve)), verfuegbar/1_000_000))
 	}
 	return nil
 }

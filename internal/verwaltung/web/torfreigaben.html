@@ -9,9 +9,10 @@
 {{if not .Gewaehlt}}<div class="karte">
 <h2>Tor-Freigaben wählen</h2>
 {{if .Grund}}<p class="meldung hinweis">Das Update hat die Tor-Freigaben nicht eingeschaltet: {{.Grund}}</p>{{end}}
-<p>Die Tor-Freigaben sind auf diesem Server nicht gewählt. Gewählt brauchen sie etwa 160 MiB Arbeitsspeicher und einen eigenen Speicherbereich von 1 GB (später vergrößerbar).</p>
+<p>Die Tor-Freigaben sind auf diesem Server nicht gewählt. Gewählt brauchen sie etwa {{.Bedarf.RAMStandard}} MiB Arbeitsspeicher und {{.Bedarf.PlatzText}}.</p>
 <p>Vorher beim Domainanbieter den DNS-Eintrag für <code>{{.Host}}</code> setzen (siehe unten). Nach der Wahl setzt <code>sudo familienwoelkchen account-reset tor</code> im Terminal das erste Passwort des Zugangs.</p>
 <form method="post" action="/torfreigaben"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="waehlen">
+{{template "platzwarnung" .Platz}}
 <button type="submit">Tor-Freigaben wählen</button>
 </form>
 </div>{{end}}
@@ -41,8 +42,8 @@
 {{if .Gewaehlt}}{{if .Groesse}}<div class="karte" id="speicher">
 <h2>Speicher</h2>
 <p>Der Speicherbereich der Tor-Freigaben ist {{.Groesse}} groß. Er ist vorab belegt; andere Dienste können ihn nicht füllen.</p>
-{{if ge .VMaxGB 1}}<form method="post" action="/torfreigaben/vergroessern"><input type="hidden" name="csrf" value="{{$.CSRF}}">
-<label>Vergrößern um (GB) <input type="number" name="gb" min="1" max="{{.VMaxGB}}" value="1" required></label>
+{{if .VMax}}<form method="post" action="/torfreigaben/vergroessern"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+<label>Vergrößern um (GB, Schritte von 0,5) <input type="number" name="gb" min="0.5" max="{{.VMaxAttr}}" step="0.5" value="0.5" required></label>
 <label><input type="checkbox" name="verstanden" value="ja" required> Ich habe verstanden, dass sich der Speicher später nicht verkleinern lässt.</label>
 <button class="zweit" type="submit">Speicher vergrößern</button>
 </form>{{else}}<p class="leise">Für eine Vergrößerung fehlt freier Platz auf dem Server.</p>{{end}}

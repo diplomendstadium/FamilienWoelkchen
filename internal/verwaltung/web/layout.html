@@ -43,3 +43,11 @@
 </main>
 </body>
 </html>{{end}}
+{{define "platzwarnung"}}{{with .}}{{if not .PlanOK}}<div class="meldung warnung">
+<p><strong>Zu wenig Platz für den Plattenplan.</strong> Frei sind {{.Frei}}; der Speicherbereich von {{.Volume}} und die übrigen Bereiche des Plans brauchen {{.Plan}} (es fehlen {{.Fehlt}}).</p>
+{{if .HartOK}}<p>Du kannst trotzdem wählen. Dann gilt:</p>
+<ul>{{range .Folgen}}<li>{{.}}</li>{{end}}</ul>
+<label><input type="checkbox" name="trotz" value="ja"> Ich habe die Warnung verstanden und wähle trotzdem.</label>
+<p class="leise">Die Wahl verlangt danach eine frische Bestätigung mit Passwort und Code.</p>
+{{else}}<p>Auch trotz Warnung nicht möglich: Nach dem Anlegen müssen mindestens {{.Hart}} frei sein (Speicherbereich, Sicherheitsreserve von 4 GiB und Spielraum), sonst sperrte der Festplattenschutz sofort. Bitte zuerst die Festplatte beim Serveranbieter vergrößern.</p>{{end}}
+</div>{{end}}{{end}}{{end}}

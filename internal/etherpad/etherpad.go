@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/volume"
 )
 
@@ -48,8 +49,9 @@ const (
 	Socket       = RunDir + "/etherpad.sock"
 	Unit         = "familienwoelkchen-etherpad.service"
 	MountUnit    = "srv-etherpad.mount"
-	// VolumeGroesse ist das harte Budget aus dem Plattenplan (SPEC.md 20.1).
-	VolumeGroesse = uint64(1) << 30
+	// VolumeGroesse ist das harte Budget aus dem Plattenplan bei der Anlage
+	// (SPEC.md 20.1, internal/bedarf); im Adminbereich vergrößerbar.
+	VolumeGroesse = uint64(bedarf.VolumeKlein)
 	// CaddySperre wird in den pad.-Block importiert (Notbetrieb D4).
 	CaddySperre = "/etc/caddy/familienwoelkchen-sperre/etherpad.caddy"
 )

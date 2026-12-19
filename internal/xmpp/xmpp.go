@@ -23,6 +23,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson"
 )
 
@@ -61,15 +62,15 @@ const (
 	ModulDir   = ProsodyDir + "/module"
 	TLSDir     = ProsodyDir + "/tls"
 
-	// Datenvolume (vorab belegt, Standard 1 GB): Prosodys SQLite-Datenbank
-	// und die Uploads.
+	// Datenvolume (vorab belegt, Standard 500 MB aus internal/bedarf, im
+	// Adminbereich vergrößerbar): Prosodys SQLite-Datenbank und die Uploads.
 	VolumeDir      = "/var/lib/familienwoelkchen-xmpp-volume"
 	VolumeImage    = VolumeDir + "/daten.img"
 	MountUnit      = "srv-xmpp.mount"
 	Mount          = "/srv/xmpp"
 	DatenDir       = Mount + "/daten"
 	ProsodyDB      = DatenDir + "/prosody.sqlite"
-	VolumeStandard = 1_000_000_000
+	VolumeStandard = bedarf.VolumeKlein
 
 	// RegisterDir hält das Kontenregister des Brokers (nur root).
 	RegisterDir = "/var/lib/familienwoelkchen-xmpp"

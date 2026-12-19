@@ -11,9 +11,9 @@ import (
 	"errors"
 	"strconv"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
-	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson"
 )
 
@@ -26,7 +26,7 @@ var ncInstalliert = nextcloud.Installiert
 
 // Vergroesserbar ist austauschbar (Tests).
 var Vergroesserbar = func() (nextcloud.Vergroesserung, error) {
-	return nextcloud.Vergroesserbar(preflight.FreiNachNextcloud())
+	return nextcloud.Vergroesserbar(bedarf.BleibtFrei())
 }
 
 // letzterAuftrag liefert den neuesten Auftrag einer Art für eine Anzeige

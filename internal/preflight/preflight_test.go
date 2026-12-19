@@ -3,9 +3,12 @@ package preflight
 import (
 	"bytes"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"github.com/miekg/dns"
 )
 
@@ -89,16 +92,47 @@ func TestParseProcAddr(t *testing.T) {
 }
 
 func TestPlattenplan(t *testing.T) {
-	// Nextcloud mit mindestens 5 GB: ein 25-GB-Server (etwa 22 GiB frei)
-	// muss passen, ein 20-GB-Server (etwa 17 GiB frei) nicht.
-	if s := PlattenplanSumme(); s > 22<<30 || s < 17<<30 {
-		t.Fatalf("Plattenplan %d außerhalb des erwarteten Bereichs", s)
+	alt := NextcloudVolume
+	t.Cleanup(func() { NextcloudVolume = alt })
+	NextcloudVolume = filepath.Join(t.TempDir(), "daten.img")
+	alle := map[string]bool{"etherpad": true, "torfreigaben": true, "xmpp": true}
+	// Erstinstallation: Plan der Wahl mit Nextcloud-Mindestgröße. Ein
+	// 25-GB-Server (etwa 22 GiB frei) muss mit allen Komponenten passen, ein
+	// 20-GB-Server (etwa 17 GiB frei) nicht.
+	need, besteht := PlattenBedarf(Inputs{Wahl: alle})
+	if besteht || need != bedarf.Erstinstallation(alle, bedarf.NextcloudMin) {
+		t.Fatalf("Erstinstallation: %d %v", need, besteht)
 	}
-	// Mindestrest neben dem gewählten Volume: alle übrigen Posten und der
-	// Betriebsspielraum.
-	if r := RestBeiInstallation(); r != PlattenplanSumme()-5_000_000_000+Betriebsspielraum {
-		t.Fatalf("Rest %d", r)
+	if need > 22<<30 || need < 17<<30 {
+		t.Fatalf("Plattenplan %d außerhalb des erwarteten Bereichs", need)
 	}
+	if ohne, _ := PlattenBedarf(Inputs{}); ohne != need-3*bedarf.VolumeKlein {
+		t.Fatalf("ohne Komponenten %d", ohne)
+	}
+	// Bestehende Installation: Rest plus die noch fehlenden Volumes.
+	if err := os.WriteFile(NextcloudVolume, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	need, besteht = PlattenBedarf(Inputs{Wahl: alle, VolumesVorhanden: map[string]bool{"etherpad": true}})
+	if !besteht || need != bedarf.Rest()+2*bedarf.VolumeKlein+bedarf.Spielraum {
+		t.Fatalf("bestehend: %d %v", need, besteht)
+	}
+	if need, _ = PlattenBedarf(Inputs{Wahl: alle, VolumesVorhanden: map[string]bool{"etherpad": true, "torfreigaben": true, "xmpp": true}}); need != bedarf.Rest() {
+		t.Fatalf("alle vorhanden: %d", need)
+	}
+}
+
+func TestRAMText(t *testing.T) {
+	// 4-GB-Server: alle Komponenten. 2-GB-Server: Text folgt der Regel des
+	// Installers und nennt, was hineinpasst (F-02).
+	if s := ramText(3900 << 20); !strings.Contains(s, "alle Komponenten wählbar") {
+		t.Fatal(s)
+	}
+	s := ramText(1900 << 20)
+	if strings.Contains(s, "alle Komponenten wählbar") || !strings.Contains(s, "Wählbar ist etwa") {
+		t.Fatal(s)
+	}
+	t.Log(s)
 }
 
 func TestReportPrintAndExit(t *testing.T) {

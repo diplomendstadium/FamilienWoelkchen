@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"golang.org/x/sys/unix"
 )
 
@@ -22,79 +23,26 @@ const (
 	ProfilKlein Profil = "reduziert-2gb"
 )
 
-// RAM-Schwellen auf MemTotal. Ein 4-GB-Server meldet etwa 3,8 GiB, ein
-// 2-GB-Server etwa 1,9 GiB (Kernel und Firmware belegen den Rest).
-const (
-	ramStandardMin = 3584 << 20 // 3,5 GiB
-	ramKleinMin    = 1792 << 20 // 1,75 GiB
-)
-
-// Plattenplan (SPEC.md 19.1, 20.1): Arbeitsbudget für die Erstinstallation.
-// Die Werte stehen in docs/s1/plattenplan.md und sind dort begründet.
-var plattenplan = []struct {
-	Name  string
-	Bytes uint64
-}{
-	{"Nextcloud-Volume (mindestens 5 GB, Größe bei der Installation gewählt)", 5_000_000_000},
-	{"Sammelpostfach (Kontingent 1 GB)", 1_000_000_000},
-	{"Etherpad-Daten", 1 << 30},
-	{"Programme, Pakete und Komponenten", 3 << 30},
-	{"Freigabeartefakte alt/neu, Updatepakete und Wartungscheckpoint", 3 << 30},
-	{"Datenbanken, Ereignisse, Filterlisten und Warteschlange", 3 << 29},
-	{"Sicherheitsreserve des Festplattenschutzes", 4 << 30},
-}
-
-// Posten des Plattenplans, die nach der Einrichtung von Nextcloud schon
-// belegt sind: das vorab belegte Nextcloud-Volume und die Programme.
-const (
-	postenNextcloud = "Nextcloud-Volume (mindestens 5 GB, Größe bei der Installation gewählt)"
-	postenProgramme = "Programme, Pakete und Komponenten"
-)
-
 // NextcloudVolume ist die vorab belegte Volumedatei (internal/nextcloud).
 var NextcloudVolume = "/var/lib/familienwoelkchen-nextcloud/daten.img"
 
-// Betriebsspielraum ist der zusätzliche freie Platz nach dem Anlegen des
-// Nextcloud-Volumes für Wachstum während der restlichen Einrichtung.
-const Betriebsspielraum = 512 << 20
+// Der Plattenplan (SPEC.md 19.1, 20.1) steht in internal/bedarf: feste
+// Posten plus das Volume jeder gewählten Komponente. Die Vorprüfung verlangt
+// bei der Erstinstallation den Plan der Wahl mit der Nextcloud-Mindestgröße,
+// bei einer bestehenden Installation den Rest plus die noch fehlenden Volumes.
 
-// PlanRest ist der Platzbedarf aller Posten außer Nextcloud-Volume und
-// Programmen: Er muss nach der Einrichtung von Nextcloud frei bleiben.
-func PlanRest() uint64 {
-	var s uint64
-	for _, x := range plattenplan {
-		if x.Name != postenNextcloud && x.Name != postenProgramme {
-			s += x.Bytes
+// PlattenBedarf ist der Platz, den die Vorprüfung verlangt, und ob die
+// Installation schon besteht (Nextcloud-Volume vorhanden).
+func PlattenBedarf(in Inputs) (need uint64, besteht bool) {
+	if fi, err := os.Stat(NextcloudVolume); err == nil && fi.Mode().IsRegular() {
+		fehlend := bedarf.VolumesKlein(in.Wahl, in.VolumesVorhanden)
+		need = bedarf.Rest()
+		if fehlend > 0 {
+			need += fehlend + bedarf.Spielraum
 		}
+		return need, true
 	}
-	return s
-}
-
-// FreiNachNextcloud ist der freie Platz, den das Nextcloud-Volume bei seiner
-// Anlage mindestens übrig lässt: Die übrigen Bereiche behalten ihren Plan.
-func FreiNachNextcloud() uint64 { return PlanRest() + Betriebsspielraum }
-
-// RestBeiInstallation ist der Mindestrest, der vor der Einrichtung neben dem
-// gewählten Nextcloud-Volume frei bleiben muss: alle Posten außer Nextcloud
-// einschließlich der noch zu installierenden Programme.
-func RestBeiInstallation() uint64 { return FreiNachNextcloud() + postenBytes(postenProgramme) }
-
-func postenBytes(name string) uint64 {
-	for _, x := range plattenplan {
-		if x.Name == name {
-			return x.Bytes
-		}
-	}
-	return 0
-}
-
-// PlattenplanSumme ist der mindestens freie Platz für die Erstinstallation.
-func PlattenplanSumme() uint64 {
-	var s uint64
-	for _, x := range plattenplan {
-		s += x.Bytes
-	}
-	return s
+	return bedarf.Erstinstallation(in.Wahl, bedarf.NextcloudMin), false
 }
 
 const inodesMin = 500_000
@@ -105,10 +53,10 @@ func MemTotal() (uint64, error) { return memTotal() }
 // ProfilFuer ordnet MemTotal einem Profil zu (unter 1,75 GiB ebenfalls das
 // kleine Profil; die Vorprüfung lehnt solche Server ab).
 func ProfilFuer(mem uint64) Profil {
-	if mem >= ramStandardMin {
-		return ProfilStandard
+	if bedarf.KleinesProfil(mem) {
+		return ProfilKlein
 	}
-	return ProfilKlein
+	return ProfilStandard
 }
 
 func memTotal() (uint64, error) {
@@ -129,18 +77,37 @@ func memTotal() (uint64, error) {
 
 func gib(b uint64) string { return fmt.Sprintf("%.1f GiB", float64(b)/(1<<30)) }
 
+// ramText beschreibt, was der Arbeitsspeicher trägt. Der Satz folgt aus
+// derselben Regel, mit der Installer und Adminbereich die Wahl prüfen
+// (internal/bedarf.RAMPasst), statt eine feste Zusage zu machen.
+func ramText(mem uint64) string {
+	profil := "Standardprofil"
+	if bedarf.KleinesProfil(mem) {
+		profil = "2-GB-Profil mit kleineren Einstellungen"
+	}
+	alle := map[string]bool{}
+	for _, k := range bedarf.Komponenten {
+		alle[k.ID] = true
+	}
+	b, v, ok := bedarf.RAMPasst(alle, mem)
+	if ok {
+		return fmt.Sprintf("%s nutzbar: %s, alle Komponenten wählbar (Plan mit Reserve %d MiB von %d MiB)", gib(mem), profil, b, v)
+	}
+	g := bedarf.GroessteWahl(mem)
+	gb, _, _ := bedarf.RAMPasst(g, mem)
+	return fmt.Sprintf("%s nutzbar: %s; alle Komponenten zusammen bräuchten mit Reserve %d MiB (vorhanden %d MiB). "+
+		"Wählbar ist etwa: %s (%d MiB); der Installer prüft die Wahl", gib(mem), profil, b, v, bedarf.Namen(g), gb)
+}
+
 func (p *runner) checkResources() {
 	mem, err := memTotal()
 	switch {
 	case err != nil:
 		p.fail(Result{Code: "PF_RES_RAM", Bereich: bRessourcen, Voraussetzung: "Arbeitsspeicher",
 			Beobachtet: "MemTotal nicht lesbar", Soll: "lesbares /proc/meminfo"})
-	case mem >= ramStandardMin:
-		p.facts.Profil = ProfilStandard
-		p.ok(bRessourcen, "Arbeitsspeicher", gib(mem)+" nutzbar: vollständiges Standardprofil (4 GB)")
-	case mem >= ramKleinMin:
-		p.facts.Profil = ProfilKlein
-		p.ok(bRessourcen, "Arbeitsspeicher", gib(mem)+" nutzbar: gemessene 2-GB-Auswahl mit allen Komponenten und kleineren Einstellungen")
+	case mem >= bedarf.RAMKleinMin:
+		p.facts.Profil = ProfilFuer(mem)
+		p.ok(bRessourcen, "Arbeitsspeicher", ramText(mem))
 	default:
 		p.fail(Result{Code: "PF_RES_RAM", Bereich: bRessourcen, Voraussetzung: "Arbeitsspeicher",
 			Beobachtet: gib(mem) + " nutzbar (MemTotal)",
@@ -163,31 +130,36 @@ func (p *runner) checkDisk(dir string) {
 		return
 	}
 	free := st.Bavail * uint64(st.Bsize)
-	need := PlattenplanSumme()
-	volume := false
-	if fi, err := os.Stat(NextcloudVolume); err == nil && fi.Mode().IsRegular() {
-		// Wiederholung oder Update: Nextcloud-Volume und Programme belegen
-		// ihren Posten bereits; frei bleiben müssen die übrigen Posten.
-		need, volume = PlanRest(), true
-	}
-	if free >= need {
-		if volume {
-			p.ok(bRessourcen, "Speicherplatz", fmt.Sprintf("%s frei, übrige Bereiche benötigen %s (Nextcloud-Volume besteht)", gib(free), gib(need)))
-		} else {
-			p.ok(bRessourcen, "Speicherplatz", fmt.Sprintf("%s frei, Plan benötigt %s", gib(free), gib(need)))
-		}
-	} else {
+	need, besteht := PlattenBedarf(p.in)
+	switch {
+	case free >= need && besteht:
+		p.ok(bRessourcen, "Speicherplatz", fmt.Sprintf("%s frei, der Plattenplan verlangt %s neben den bestehenden Speicherbereichen", gib(free), gib(need)))
+	case free >= need:
+		p.ok(bRessourcen, "Speicherplatz", fmt.Sprintf("%s frei, Plan der Auswahl benötigt %s (Nextcloud mit 5 GB)", gib(free), gib(need)))
+	case besteht && p.in.PlanUnterschreiten && free >= bedarf.VolumesKlein(p.in.Wahl, p.in.VolumesVorhanden)+bedarf.HarteUntergrenze:
+		// Ausdrücklich bestätigte Unterschreitung (Adminbereich, SPEC.md
+		// 3.3.1): Die Sicherheitsreserve bleibt unangetastet.
+		p.warn(Result{Code: "PF_RES_PLATTENPLAN", Bereich: bRessourcen, Voraussetzung: "Speicherplatz",
+			Beobachtet: fmt.Sprintf("%s frei, der Plattenplan verlangt %s", gib(free), gib(need)),
+			Soll:       "Unterschreitung im Adminbereich bestätigt; die Sicherheitsreserve von 4 GiB bleibt frei",
+			Abhilfe:    []string{"Die Festplatte beim Anbieter vergrößern, damit Updates und Wartungscheckpoints wieder sicher Platz haben."}})
+	default:
 		ab := []string{
 			"Einen Server mit mindestens 25 GB Festplatte wählen (empfohlen 40 GB) oder die Festplatte beim Anbieter vergrößern.",
-			"Der Plan setzt sich zusammen aus:",
 		}
-		for _, x := range plattenplan {
-			ab = append(ab, fmt.Sprintf("   %s: %s", x.Name, gib(x.Bytes)))
+		if !besteht {
+			ab = append(ab, "Der Plan der gewählten Komponenten setzt sich zusammen aus:")
+			for _, x := range bedarf.PlanZeilen(p.in.Wahl, bedarf.NextcloudMin) {
+				ab = append(ab, fmt.Sprintf("   %s: %s", x.Name, gib(x.Bytes)))
+			}
+		} else {
+			ab = append(ab, "Neben den bestehenden Speicherbereichen müssen Freigabeartefakte, Datenbanken, Sammelpostfach und die Sicherheitsreserve Platz haben"+
+				", dazu die Speicherbereiche neu gewählter Komponenten.")
 		}
 		ab = append(ab, "Die Reserve von 4 GiB schützt vor einer vollen Platte und wird nicht verkleinert.")
 		p.fail(Result{Code: "PF_RES_PLATTE", Bereich: bRessourcen, Voraussetzung: "Speicherplatz",
 			Beobachtet: fmt.Sprintf("%s frei auf dem Dateisystem von %s", gib(free), dir),
-			Soll:       fmt.Sprintf("mindestens %s frei für den vollständigen Plattenplan", gib(need)),
+			Soll:       fmt.Sprintf("mindestens %s frei für den Plattenplan", gib(need)),
 			Abhilfe:    ab})
 	}
 	if st.Ffree >= inodesMin {

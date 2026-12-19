@@ -18,12 +18,12 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/broker"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lernen"
-	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/tordateien"
@@ -317,7 +317,8 @@ func xmppAnwahlAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (string, 
 		return job.Failed, "XMPP_FEHLER", ""
 	}
 	xmppCacheLeeren(ctx, st.Inputs.Domain)
-	p, err := xmppAnwaehlen(ctx, st, xmppWahl(st), func(i int) { l.js.Fortschritt(ctx, j.ID, i, 0) })
+	trotz := planUnterschreiten(ctx, l, "xmpp-anwahl")
+	p, err := xmppAnwaehlen(ctx, st, xmppWahl(st), trotz, func(i int) { l.js.Fortschritt(ctx, j.ID, i, 0) })
 	if err != nil {
 		l.ev.Record(ctx, "XMPP_FEHLER", "xmpp")
 		return job.Failed, "XMPP_FEHLER", ""
@@ -325,6 +326,9 @@ func xmppAnwahlAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (string, 
 	l.ev.Resolve(ctx, "XMPP_FEHLER", "xmpp")
 	l.ev.Resolve(ctx, "XMPP_ABGEWAEHLT", "xmpp")
 	l.ev.Record(ctx, "XMPP_GEWAEHLT", "xmpp")
+	if trotz {
+		planUnterschrittenMelden(ctx, l, "xmpp")
+	}
 	xmppEreignisse(ctx, l, p)
 	return job.Succeeded, "", xmppErgebnis(p)
 }
@@ -377,7 +381,7 @@ func xmppVergroessernAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (st
 		return job.Failed, "XMPP_FEHLER", ""
 	}
 	frei, err := broker.TorDateienPlatteFrei()
-	if err != nil || frei < um+preflight.FreiNachNextcloud() {
+	if err != nil || frei < um+bedarf.BleibtFrei() {
 		return job.Failed, "XMPP_FEHLER", ""
 	}
 	l.js.Fortschritt(ctx, j.ID, 1, 0)

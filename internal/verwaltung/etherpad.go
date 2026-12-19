@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
 )
@@ -43,7 +44,17 @@ type etherpadDaten struct {
 	NichtGefunden                              bool
 	// Anwahl ist der letzte Auftrag „Etherpad wieder wählen“; Domain für den Hinweis.
 	Anwahl auftragAnzeige
-	Domain string
+	// Platz ist die Platzlage für die Wahl (nil: passt oder unbekannt),
+	// Bedarf der Eintrag im Komponentenregister.
+	Platz  *platzAnzeige
+	Bedarf bedarf.Komponente
+	// Speicher: Größe, größte Vergrößerung (Bytes, Attribut, Text) und der
+	// letzte Auftrag „Speicher vergrößern“.
+	Groesse            string
+	VMax               uint64
+	VMaxAttr, VMaxText string
+	Speicherauftrag    auftragAnzeige
+	Domain             string
 }
 
 func monatText(m string) string {
@@ -76,7 +87,8 @@ func (s *Server) padLink(name string) string {
 }
 
 func (s *Server) etherpadDaten(ctx context.Context) etherpadDaten {
-	d := etherpadDaten{Adresse: "https://pad." + s.cfg.Domain + "/", Domain: s.cfg.Domain}
+	k, _ := bedarf.Nach("etherpad")
+	d := etherpadDaten{Adresse: "https://pad." + s.cfg.Domain + "/", Domain: s.cfg.Domain, Bedarf: k}
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 	r, err := s.cfg.Broker(ctx, "etherpad.status", nil)
@@ -86,14 +98,17 @@ func (s *Server) etherpadDaten(ctx context.Context) etherpadDaten {
 	}
 	b, _ := json.Marshal(r.Daten)
 	var roh struct {
-		Installiert bool                 `json:"installiert"`
-		Eingehaengt bool                 `json:"eingehaengt"`
-		Frei        uint64               `json:"frei"`
-		Gesamt      uint64               `json:"gesamt"`
-		Stufe       int                  `json:"stufe"`
-		Fehler      string               `json:"fehler"`
-		Uebersicht  *etherpad.Uebersicht `json:"uebersicht"`
-		Anwahl      *job.Job             `json:"anwahl"`
+		Installiert    bool                 `json:"installiert"`
+		Eingehaengt    bool                 `json:"eingehaengt"`
+		Frei           uint64               `json:"frei"`
+		Gesamt         uint64               `json:"gesamt"`
+		Stufe          int                  `json:"stufe"`
+		Fehler         string               `json:"fehler"`
+		Uebersicht     *etherpad.Uebersicht `json:"uebersicht"`
+		Anwahl         *job.Job             `json:"anwahl"`
+		Groesse        uint64               `json:"groesse"`
+		Vergroesserbar uint64               `json:"vergroesserbar"`
+		Vergroessern   *job.Job             `json:"vergroessern"`
 	}
 	if json.Unmarshal(b, &roh) != nil {
 		d.BrokerFehler = true
@@ -102,8 +117,14 @@ func (s *Server) etherpadDaten(ctx context.Context) etherpadDaten {
 	d.Installiert = roh.Installiert
 	if !roh.Installiert {
 		d.Anwahl = anwahlAnzeige(roh.Anwahl, s.cfg.Domain)
+		d.Platz = s.platzlage(ctx, "etherpad")
 		return d
 	}
+	if roh.Groesse > 0 {
+		d.Groesse = bedarf.GBText(roh.Groesse)
+		d.VMax, d.VMaxAttr, d.VMaxText = roh.Vergroesserbar, bedarf.GBAttribut(roh.Vergroesserbar), bedarf.GBZahl(roh.Vergroesserbar)
+	}
+	d.Speicherauftrag = lernenAuftrag(lernenStatusRoh{Pruefen: roh.Vergroessern})
 	mib := func(x uint64) string { return fmt.Sprintf("%d MiB", x>>20) }
 	switch {
 	case !roh.Eingehaengt:
@@ -156,7 +177,7 @@ func (s *Server) etherpadSeite(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	refresh := 0
-	if d.Anwahl.Laeuft {
+	if d.Anwahl.Laeuft || d.Speicherauftrag.Laeuft {
 		refresh = 5
 	}
 	s.renderRefresh(w, http.StatusOK, "etherpad", "Etherpad", ss, "", d, refresh)
@@ -281,4 +302,34 @@ func (s *Server) dnsFilterWaehlen(w http.ResponseWriter, r *http.Request) {
 		ss.Hinweis = "Die Sperrlisten sind abgewählt. DNS wird weiter verschlüsselt weitergeleitet, aber nicht gefiltert."
 	}
 	redirect(w, r, "/")
+}
+
+// etherpadVergroessern vergrößert den Speicher von Etherpad (frische
+// Bestätigung, Häkchen: Verkleinern geht nicht).
+func (s *Server) etherpadVergroessern(w http.ResponseWriter, r *http.Request) {
+	ss, f, ok := s.adminPost(w, r, "gb", "verstanden")
+	if !ok {
+		return
+	}
+	um, lesbar := bedarf.GBLesen(f["gb"])
+	d := s.etherpadDaten(r.Context())
+	switch {
+	case f["verstanden"] != "ja":
+		ss.Hinweis = "Bitte bestätigen, dass sich der Speicher später nicht verkleinern lässt."
+	case d.BrokerFehler || !d.Installiert || d.VMax < bedarf.VolumeSchritt:
+		ss.Hinweis = "Eine Vergrößerung ist gerade nicht möglich."
+	case !lesbar || bedarf.SchrittePruefen(um, d.VMax) != "":
+		ss.Hinweis = bedarf.SchrittePruefen(max(um, 1), d.VMax)
+	case !s.frisch(ss):
+		ss.Hinweis = "Bitte zuerst mit Passwort und Code bestätigen; danach die Vergrößerung erneut auslösen."
+		s.zurBestaetigung(w, r, ss)
+		return
+	default:
+		if _, ok := s.brokerOK(r.Context(), "etherpad.vergroessern", map[string]uint64{"um": um}); !ok {
+			ss.Hinweis = "Die Vergrößerung konnte nicht gestartet werden, etwa weil gerade ein anderer Auftrag läuft. Bitte später erneut versuchen."
+		} else {
+			ss.Hinweis = fmt.Sprintf("Der Speicher von Etherpad wird um %s GB vergrößert; Pads bleiben dabei erreichbar.", bedarf.GBZahl(um))
+		}
+	}
+	redirect(w, r, "/etherpad#speicher")
 }
