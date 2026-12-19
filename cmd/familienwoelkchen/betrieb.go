@@ -286,6 +286,10 @@ func ausfuehren(ctx context.Context, l *laufzeit, j job.Job) bool {
 		abschluss(etherpadVergroessernAusfuehren(jctx, l, j))
 	case "nextcloud-vergroessern":
 		abschluss(nextcloudVergroessernAusfuehren(jctx, l, j))
+	case "nextcloud-anwahl":
+		abschluss(nextcloudAnwahlAusfuehren(jctx, l, j, beat))
+	case "nextcloud-abwahl":
+		abschluss(nextcloudAbwahlAusfuehren(jctx, l, j))
 	case "abkuerzungen":
 		abschluss(abkuerzungenAusfuehren(jctx, l, j))
 	case "lernen-pruefen":

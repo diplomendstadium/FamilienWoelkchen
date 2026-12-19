@@ -19,7 +19,7 @@
 {{if .Gewaehlt}}<p>{{if .DienstText}}<span class="zustand {{.DienstKlasse}}">{{.DienstText}}</span> {{end}}
 {{if .Aktiv}}<span class="zustand gut">{{.Host}} ist eingerichtet</span>{{if .Zertifikat}} <span class="zustand gut">Zertifikat gültig</span>{{else}} <span class="zustand warn">Zertifikat noch nicht bestätigt</span>{{end}}
 {{else}}<span class="zustand warn">wartet auf den DNS-Eintrag</span>{{end}}</p>{{end}}
-<p>Für <code>{{.Host}}</code> braucht es beim Domainanbieter diese Einträge (wie für <code>cloud.{{.Domain}}</code>):</p>
+<p>Für <code>{{.Host}}</code> braucht es beim Domainanbieter diese Einträge (wie für <code>{{.Domain}}</code>):</p>
 <table>
 <thead><tr><th scope="col">Name</th><th scope="col">Typ</th><th scope="col">Wert</th></tr></thead>
 <tbody>

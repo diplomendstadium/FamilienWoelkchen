@@ -99,25 +99,33 @@ func TestPlattenplan(t *testing.T) {
 	// Erstinstallation: Plan der Wahl mit Nextcloud-Mindestgröße. Ein
 	// 25-GB-Server (etwa 22 GiB frei) muss mit allen Komponenten passen, ein
 	// 20-GB-Server (etwa 17 GiB frei) nicht.
-	need, besteht := PlattenBedarf(Inputs{Wahl: alle})
+	need, besteht := PlattenBedarf(Inputs{Wahl: alle, Nextcloud: true})
 	if besteht || need != bedarf.Erstinstallation(alle, bedarf.NextcloudMin) {
 		t.Fatalf("Erstinstallation: %d %v", need, besteht)
 	}
 	if need > 22<<30 || need < 17<<30 {
 		t.Fatalf("Plattenplan %d außerhalb des erwarteten Bereichs", need)
 	}
-	if ohne, _ := PlattenBedarf(Inputs{}); ohne != need-3*bedarf.VolumeKlein {
+	if ohne, _ := PlattenBedarf(Inputs{}); ohne != need-3*bedarf.VolumeKlein-bedarf.NextcloudMin {
 		t.Fatalf("ohne Komponenten %d", ohne)
+	}
+	// Bestehende Installation ohne Nextcloud: Rest und fehlende Volumes; eine
+	// nachträgliche Wahl von Nextcloud braucht Mindestvolume und Code.
+	if n, b := PlattenBedarf(Inputs{Installed: true, Wahl: alle, VolumesVorhanden: alle}); !b || n != bedarf.Rest() {
+		t.Fatalf("ohne Nextcloud bestehend: %d %v", n, b)
+	}
+	if n, _ := PlattenBedarf(Inputs{Installed: true, Nextcloud: true, Wahl: alle, VolumesVorhanden: alle}); n != bedarf.Rest()+bedarf.NextcloudNachtraeglich()+bedarf.Spielraum {
+		t.Fatalf("Nextcloud nachträglich: %d", n)
 	}
 	// Bestehende Installation: Rest plus die noch fehlenden Volumes.
 	if err := os.WriteFile(NextcloudVolume, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	need, besteht = PlattenBedarf(Inputs{Wahl: alle, VolumesVorhanden: map[string]bool{"etherpad": true}})
+	need, besteht = PlattenBedarf(Inputs{Wahl: alle, Nextcloud: true, VolumesVorhanden: map[string]bool{"etherpad": true}})
 	if !besteht || need != bedarf.Rest()+2*bedarf.VolumeKlein+bedarf.Spielraum {
 		t.Fatalf("bestehend: %d %v", need, besteht)
 	}
-	if need, _ = PlattenBedarf(Inputs{Wahl: alle, VolumesVorhanden: map[string]bool{"etherpad": true, "torfreigaben": true, "xmpp": true}}); need != bedarf.Rest() {
+	if need, _ = PlattenBedarf(Inputs{Wahl: alle, Nextcloud: true, VolumesVorhanden: map[string]bool{"etherpad": true, "torfreigaben": true, "xmpp": true}}); need != bedarf.Rest() {
 		t.Fatalf("alle vorhanden: %d", need)
 	}
 }

@@ -29,6 +29,8 @@ type Inputs struct {
 	IPv4     string // optional, nur bei mehreren öffentlichen IPv4
 	IPv6     string // "ja", "nein" oder "" (nur ohne öffentliche IPv6 zulässig)
 	Etherpad bool
+	// Nextcloud ist gewählt (seit v2.1 wählbar): cloud. wird geprüft.
+	Nextcloud bool
 	// Lernen: Erstinstallation mit Lernspielen (lernen.DOMAIN wird geprüft).
 	Lernen bool
 	// TorFreigaben: Erstinstallation mit Tor-Freigaben (tor.DOMAIN wird
@@ -322,7 +324,7 @@ func (p *runner) checkTrust(ctx context.Context) {
 // checkInstalledCerts prüft bei einer bestehenden Installation, dass jeder
 // Name ein gültiges Zertifikat ausliefert (Nachweis über die Ausstellung).
 func (p *runner) checkInstalledCerts(ctx context.Context) {
-	names := Hostnames(p.in.Domain, p.in.Etherpad, p.in.Lernen, p.in.zusatz()...)
+	names := Hostnames(p.in.Domain, p.in.Nextcloud, p.in.Etherpad, p.in.Lernen, p.in.zusatz()...)
 	var bad []string
 	for _, n := range names {
 		if slices.Contains(p.in.NeueNamen, n) {

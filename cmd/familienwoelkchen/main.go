@@ -148,6 +148,7 @@ func installCmd(args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&o.IPv6, "ipv6", "", "IPv6 nutzen: ja oder nein (später umschalten: nur im Terminal, mit Bestätigung aus einer zweiten SSH-Verbindung)")
 	fs.StringVar(&o.Komponenten, "komponenten", "", "Erstinstallation: wählbare Komponenten, „keine“ oder Liste aus "+install.KomponentenIDs()+" (ohne Angabe: Rückfrage je Komponente; ohne Terminal Pflicht)")
 	fs.BoolVar(&o.MitEtherpad, "mit-etherpad", false, "früher abgewähltes Etherpad wieder wählen (mit Vorprüfung von pad.)")
+	fs.BoolVar(&o.MitNextcloud, "mit-nextcloud", false, "Nextcloud nachträglich wählen (mit Vorprüfung von cloud.; Größe mit --nextcloud-gb)")
 	// Bis v1.10 gab es Abwahlschalter; sie enden mit einem Hinweis.
 	var veraltet []string
 	for _, n := range []string{"ohne-etherpad", "ohne-dnsfilter", "ohne-tor", "ohne-lernspiele"} {

@@ -285,9 +285,13 @@ Das System verwendet Tor als Client; es betreibt keinen öffentlichen Tor-Exit.
 
 #### 3.3.1 Wählbare Komponenten
 
-Pflicht sind Startseite und Verwaltung, Mail, Nextcloud und WireGuard; alle übrigen
+Pflicht sind Startseite und Verwaltung, Mail und WireGuard; alle übrigen
 Komponenten wählt der Betreiber bei der Erstinstallation ausdrücklich und ändert die
-Wahl später im Adminpanel:
+Wahl später im Adminpanel. Seit v2.1 ist auch Nextcloud wählbar; Installationen aus
+früheren Versionen behalten sie (der Installationszustand führt nur ein
+verneintes Feld `ohne_nextcloud`). Bedarf und Zusagen jeder Komponente stehen an
+genau einer Stelle, im Komponentenregister `internal/bedarf`; Vorprüfung,
+Installer, Broker und Adminbereich leiten daraus ab:
 
 **Wahl bei der Erstinstallation.** Nach der Hauptdomain fragt der Installer im
 Terminal jede wählbare Komponente einzeln mit „ja“ oder „nein“ ab; es gibt keine
@@ -299,7 +303,8 @@ bietet eine neue Wahl an oder bricht ohne Änderung ab. Passt die Wahl nicht in 
 Arbeitsspeicher (Grundbedarf der Pflichtbestandteile, Bedarf der gewählten Komponenten
 und 256 MiB Reserve über MemTotal), fragt er erneut. Ohne Terminal
 (`--nicht-interaktiv`) ist `--komponenten LISTE` Pflicht: `keine` oder die IDs
-`etherpad`, `lernspiele`, `dnsfilter`, `tor`, `torfreigaben` und `xmpp` mit Komma getrennt; unbekannte oder
+`nextcloud`, `etherpad`, `lernspiele`, `dnsfilter`, `tor`, `torfreigaben` und `xmpp` mit Komma getrennt
+(`keine` heißt seit v2.1 auch: ohne Nextcloud); unbekannte oder
 doppelte IDs und eine Wahl über dem Arbeitsspeicher brechen vor jeder Änderung ab.
 `--komponenten` gilt nur für die Erstinstallation, auch wenn eine abgebrochene
 Erstinstallation mit demselben Aufruf fortsetzt; auf einer eingerichteten
@@ -320,13 +325,22 @@ Voraussetzung nie auf.
 
 | Komponente (ID) | Arbeitsspeicher 2 GB / 4 GB | Platz |
 |---|---|---|
-| Pflichtbestandteile zusammen | 840 / 920 MiB | – |
-| Etherpad (`etherpad`, pad.) | 300 / 380 MiB | 1 GiB Volume |
+| Pflichtbestandteile zusammen | 344 MiB | – |
+| Nextcloud mit Notizen (`nextcloud`, cloud.) | 496 / 576 MiB | eigenes Volume, mindestens 5 GB, Größe wählbar, vergrößerbar |
+| Etherpad (`etherpad`, pad.) | 300 / 380 MiB | 500 MB Volume, vergrößerbar |
 | Lernspiele (`lernspiele`, lernen.) | 64 MiB | unter 50 MB |
 | DNS-Filterlisten (`dnsfilter`) | 200 MiB | etwa 100 MB |
 | Tor-Modus (`tor`) | 64 MiB | etwa 50 MB |
-| Tor-Freigaben (`torfreigaben`, tor.) | 160 MiB | 1 GB Volume, vergrößerbar |
-| XMPP (`xmpp`, xmpp. und gruppen.xmpp.) | 128 / 160 MiB | 1 GB Volume, vergrößerbar |
+| Tor-Freigaben (`torfreigaben`, tor.) | 160 MiB | 500 MB Volume, vergrößerbar |
+| XMPP (`xmpp`, xmpp. und gruppen.xmpp.) | 128 / 160 MiB | 500 MB Volume, vergrößerbar |
+
+Pflichtbestandteile und Nextcloud zusammen ergeben den Grundbedarf bis v2.0
+(840 / 920 MiB). Die Volumes von Etherpad, Tor-Freigaben und XMPP beginnen mit
+500 MB und wachsen im Adminbereich in Schritten von 0,5 GB. Ein Update verkleinert
+Volumes in der Standardgröße bis v2.0 (Etherpad 1 GiB, Tor-Freigaben und XMPP
+1 GB) auf 500 MB, wenn höchstens 300 MB belegt sind (Dienste gestoppt, `e2fsck`,
+`resize2fs`, Datei gekürzt); vergrößerte Volumes bleiben unverändert, ein
+Fehlschlag lässt das Volume nutzbar und hält das Update nicht auf.
 
 Die Werte sind Planungswerte aus den Messungen in S9 einschließlich kurzer Spitzen
 (Abschnitt 20.1) und werden im Labor jeder Version bestätigt. Auf einem Server mit
@@ -338,7 +352,7 @@ Wirkung beim späteren Abwählen:
 | Komponente | Pflicht oder wählbar | Wirkung beim Abwählen |
 |---|---|---|
 | Startseite, Adminpanel, Selbsttests, Updates, Sicherung, Speicherschutz, Firewall | Pflicht | – |
-| Nextcloud mit Notizen | Pflicht | – |
+| Nextcloud mit Notizen | Wählbar (seit v2.1) | Erst nach Häkchen, eingetipptem „Nextcloud löschen“ und frischer Bestätigung; Datenbank, Datenvolume mit allen Dateien, Konfiguration und Programmcode werden gelöscht; PHP-FPM, Hintergrundjobs, MariaDB und Valkey gestoppt, die Debian-Dienste maskiert (Pakete bleiben installiert); cloud. muss nicht im DNS stehen und wird nicht ausgeliefert; kleine Sicherungen enthalten Nextcloud nicht mehr |
 | Mailserver | Pflicht; bei Port-25-Problem installiert, Mailempfang und -versand inaktiv | – |
 | WireGuard-VPN | Pflicht | – |
 | Etherpad | Wählbar | Erst nach ausdrücklicher Bestätigung; alle Pads werden aus dem Livebestand gelöscht; Dienst gestoppt und deaktiviert; pad. muss nicht im DNS stehen und wird nicht ausgeliefert |
@@ -402,6 +416,28 @@ gewählt, mit denselben Regeln wie die Tor-Freigaben (Aufträge `xmpp-abwahl` un
 gelöscht werden“, `XMPP_ABGEWAEHLT`); Wahl und Abwahl öffnen und schließen nur die
 festen Ports der Komponente (Abschnitt 10.7). Fehlt bei einem Update eine
 Voraussetzung, steht `XMPP_UPDATE_AUS` mit dem Grund in der Fehlerübersicht.
+Nextcloud wird nach der Erstinstallation nur im Adminpanel (Reiter „Nextcloud“) ab-
+und wieder gewählt. Die Wahl verlangt eine Größe (mindestens 5 GB; der Broker prüft
+sie gegen den freien Platz, neben dem der Rest des Plattenplans und 1 GiB für den
+Programmcode frei bleiben), das Häkchen „Der DNS-Eintrag für cloud. ist gesetzt“ und
+eine frische Bestätigung. Sie läuft als Auftrag `nextcloud-anwahl`: Der
+Jobausführer prüft den Arbeitsspeicher wie bei der Erstinstallation und ruft
+`install --mit-nextcloud --nextcloud-gb N --nicht-interaktiv --ohne-netzaenderung`
+auf, also mit Vorprüfung von cloud.; Ergebnisse und Abbrüche zeigt die Seite wie bei
+Etherpad, nach Erfolg steht `NEXTCLOUD_GEWAEHLT` in der Fehlerübersicht. Den ersten
+Zugang „hausmeister“ setzt wie bei den Tor-Freigaben
+`sudo familienwoelkchen account-reset nextcloud-hausmeister`; so liegt kein
+Passwort in der Auftragsdatenbank. Die Abwahl verlangt das Häkchen „Ich habe
+verstanden, dass alle Daten in Nextcloud gelöscht werden“, das eingetippte
+„Nextcloud löschen“, eine frische Bestätigung und nennt vorher das Vollbackup als
+Weg, die Daten zu behalten. Sie läuft als Auftrag `nextcloud-abwahl`: Zuerst
+stoppen Hintergrundjobs und PHP-FPM, dann wird die Datenbank gelöscht, dann das
+Volume ausgehängt und mit Konfiguration und Code entfernt; zuletzt schreibt sie
+Caddyfile und Startseite ohne cloud. (`NEXTCLOUD_ABGEWAEHLT` bleibt als Warnung
+offen). Ohne Nextcloud gibt es keinen DNS-Namen und kein Zertifikat für cloud.,
+keinen Startseitenlink, keine Selbsttests, Updates, Ausfallmeldungen und
+Sicherungsanteile von Nextcloud; eine Sicherung mit Nextcloud lässt sich erst nach
+erneuter Wahl zurückspielen.
 Sicherheitsregeln einer
 Komponente gelten unverändert, solange sie gewählt ist.
 

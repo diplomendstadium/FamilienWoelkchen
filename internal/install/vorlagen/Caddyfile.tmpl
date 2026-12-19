@@ -192,6 +192,7 @@ https://{{.Host}} {
 	}
 }
 {{end}}
+{{if .Cloud}}
 # Nextcloud (SPEC.md 10.2 bis 10.4) über PHP-FPM unter fw-nextcloud. Die
 # importierte Datei setzt der Festplattenschutz (Schreibsperre ab D1,
 # angehalten in D4). Formular- und JSON-Bodies werden begrenzt, weil
@@ -249,6 +250,7 @@ https://{{.Cloud}} {
 		file_server
 	}
 }
+{{end}}
 {{if .Pad}}
 # Etherpad (SPEC.md 11) über den Unix-Socket von fw-etherpad. Nur der Editor
 # und seine Assets werden weitergeleitet; Adminoberfläche, HTTP-API,

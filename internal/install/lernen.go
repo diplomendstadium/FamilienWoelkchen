@@ -52,7 +52,7 @@ var (
 	// lernenStartseite schreibt Startseite und „Sonstiges“ neu (Verweis auf
 	// die Lernspiele nur bei aktiver Komponente).
 	lernenStartseite = func(st *State) error {
-		_, err := writeStartseite(st.Inputs.Domain, st.Inputs.Etherpad)
+		_, err := writeStartseite(st.Inputs)
 		return err
 	}
 )

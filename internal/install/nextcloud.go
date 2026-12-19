@@ -62,6 +62,16 @@ func freiBytes(path string) uint64 {
 // auth.storeCryptedPassword=false stehen vorher fest (keine ungeschützte
 // Zwischenphase). Jeder Teil ist wiederholbar.
 func (in *installer) stepNextcloud(ctx context.Context) error {
+	if !in.st.Inputs.Nextcloud() {
+		// Ohne Nextcloud (v2.1): nur die Speicherbereiche der übrigen
+		// Komponenten; Datenbank, Cache und PHP-FPM bleiben installiert, aber
+		// maskiert, damit auch ein Paketupdate sie nicht startet.
+		in.disp.Activity("Speicherbereiche anlegen")
+		if err := in.speicherbereiche(ctx); err != nil {
+			return err
+		}
+		return in.ncRuhen(ctx)
+	}
 	occ := nextcloud.Occ{Beat: in.disp.Heartbeat}
 	if err := in.ncKonten(ctx); err != nil {
 		return err
@@ -190,6 +200,29 @@ func (in *installer) stepNextcloud(ctx context.Context) error {
 	return err
 }
 
+// ncRuheUnits laufen ohne Nextcloud nie: Debians Dienste maskiert, die
+// eigenen Units (falls aus einer früheren Wahl vorhanden) deaktiviert.
+var (
+	ncRuheMaskiert = []string{nextcloud.DBUnit, nextcloud.ValkeyUnit, "php8.4-fpm.service"}
+	ncRuheEigene   = []string{nextcloud.CronUnit, nextcloud.PHPUnit, nextcloud.MountUnit}
+)
+
+// ncRuhen hält die Nextcloud-Dienste einer Installation ohne Nextcloud an.
+func (in *installer) ncRuhen(ctx context.Context) error {
+	if nextcloud.Installiert() {
+		return failStep(ExitStep, "Nextcloud ist eingerichtet, aber laut Installationszustand nicht gewählt",
+			"Im Adminbereich unter „Nextcloud“ die Wahl prüfen; abgewählt wird sie dort mit Löschung aller Dateien.")
+	}
+	for _, u := range ncRuheEigene {
+		if dateiVorhanden("/etc/systemd/system/" + u) {
+			if err := in.run(ctx, "systemctl", "disable", "--now", u); err != nil {
+				return err
+			}
+		}
+	}
+	return in.run(ctx, "systemctl", append([]string{"mask", "--now"}, ncRuheMaskiert...)...)
+}
+
 // ncKonten legt die Gruppe fw-nextcloud-web an (Zugang von Caddy zum
 // PHP-Socket) und ordnet die Konten zu. fw-nextcloud selbst entsteht im
 // Schritt Dienstkonten.
@@ -212,6 +245,10 @@ func (in *installer) ncKonten(ctx context.Context) error {
 // ncDienste konfiguriert Valkey (nur Socket, ohne Persistenz) und MariaDB
 // (nur Socket) und legt Datenbank und Socket-Anmeldung an.
 func (in *installer) ncDienste(ctx context.Context) error {
+	// Eine Installation ohne Nextcloud hat sie maskiert (ncRuhen).
+	if err := in.run(ctx, "systemctl", "unmask", nextcloud.ValkeyUnit, nextcloud.DBUnit); err != nil {
+		return err
+	}
 	if err := in.dienstGrenzen(ctx, "valkey-server.service", "mariadb.service"); err != nil {
 		return err
 	}
@@ -425,8 +462,17 @@ func (in *installer) waehleNextcloud() int {
 	}
 	// Neben Nextcloud: alle übrigen Posten des Plans, die kleinen Volumes der
 	// Wahl und die noch zu installierenden Programme (F-01).
+	if in.opt.NoNextcloud {
+		return 0
+	}
 	wahl := in.volumeWahl()
-	p, err := nextcloud.Waehlbar(freiBytes("/var/lib"), bedarf.NebenNextcloud(wahl, VolumesVorhanden(), false), nextcloud.MindestGroesse)
+	neben := bedarf.NebenNextcloud(wahl, VolumesVorhanden(), false)
+	if in.st != nil && in.st.Steps["pakete"] == "erledigt" {
+		// Nachträgliche Wahl: Die übrigen Programme sind installiert, nur der
+		// Code von Nextcloud kommt hinzu.
+		neben = bedarf.NebenNextcloud(wahl, VolumesVorhanden(), true) + bedarf.NextcloudCode
+	}
+	p, err := nextcloud.Waehlbar(freiBytes("/var/lib"), neben, nextcloud.MindestGroesse)
 	if err != nil {
 		fmt.Fprintln(in.out, err)
 		fmt.Fprintln(in.out, "Die Festplatte des Servers beim Anbieter vergrößern und den Aufruf wiederholen. Es wurde nichts verändert.")

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/volume"
 )
 
@@ -94,5 +95,65 @@ func TestEtherpadVergroessern(t *testing.T) {
 	epSpeicherStatus(context.Background(), out)
 	if out["groesse"] != uint64(bedarf.VolumeKlein) || out["vergroesserbar"] != 2*bedarf.GB {
 		t.Fatalf("Status %v", out)
+	}
+}
+
+// Nextcloud nachträglich wählen (v2.1): nur ohne Wahl, Größe gegen den
+// Platz geprüft und für genau einen Auftrag gemerkt; Abwahl nur als
+// Admin-Auftrag.
+func TestNextcloudWaehlen(t *testing.T) {
+	betriebUmgebung(t)
+	altG, altP := ncGewaehlt, ncWahlPlatz
+	t.Cleanup(func() { ncGewaehlt, ncWahlPlatz = altG, altP })
+	gewaehlt := true
+	ncGewaehlt = func() bool { return gewaehlt }
+	frei := bedarf.BleibtFrei() + bedarf.NextcloudCode + 12*bedarf.GB
+	ncWahlPlatz = func() (nextcloud.Platzwahl, error) {
+		return nextcloud.Waehlbar(frei, bedarf.BleibtFrei()+bedarf.NextcloudCode, nextcloud.MindestGroesse)
+	}
+	if r := call(t, "fw-admin", "nextcloud.waehlen", map[string]int{"gb": 6}); r.OK {
+		t.Fatal("trotz Wahl angenommen")
+	}
+	gewaehlt = false
+	r := call(t, "fw-admin", "nextcloud.status", nil)
+	m, _ := r.Daten.(map[string]any)
+	w, _ := m["wahl"].(map[string]any)
+	if !r.OK || m["gewaehlt"] != false || w["max_gb"] != 11 {
+		t.Fatalf("Status ohne Nextcloud: %+v", r)
+	}
+	for _, c := range []struct {
+		caller string
+		args   any
+		code   string
+	}{
+		{"fw-mail", map[string]int{"gb": 6}, CodeForbidden},
+		{"fw-admin", map[string]int{"gb": 4}, CodeBadRequest},
+		{"fw-admin", map[string]int{"gb": 13}, CodeBadRequest},
+		{"fw-admin", map[string]any{"gb": "6"}, CodeBadRequest},
+	} {
+		if r := call(t, c.caller, "nextcloud.waehlen", c.args); r.OK || r.Code != c.code {
+			t.Errorf("%s %v: %+v", c.caller, c.args, r)
+		}
+	}
+	if r := call(t, "fw-admin", "nextcloud.waehlen", map[string]int{"gb": 6}); !r.OK {
+		t.Fatal(r)
+	}
+	if v := setting(context.Background(), SchluesselNextcloudGB); v != "6" {
+		t.Fatalf("gemerkt %q", v)
+	}
+	js, _ := jobs()
+	if j, err := js.Letzter(context.Background(), "nextcloud-anwahl"); err != nil || j.Herkunft != "admin" {
+		t.Fatalf("Auftrag %+v %v", j, err)
+	}
+	if !adminJobs["nextcloud-abwahl"] {
+		t.Fatal("Abwahl nicht als Admin-Auftrag erlaubt")
+	}
+	// Ohne Nextcloud gelten ihre Dienste nie als ausgefallen.
+	if !ncAbsichtlichGestoppt(nextcloud.DBUnit) {
+		t.Error("MariaDB ohne Nextcloud als Ausfall gewertet")
+	}
+	gewaehlt = true
+	if ncAbsichtlichGestoppt(nextcloud.DBUnit) {
+		t.Error("MariaDB mit Nextcloud als absichtlich gestoppt gewertet")
 	}
 }

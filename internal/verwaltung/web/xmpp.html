@@ -22,7 +22,7 @@
 {{if .Gewaehlt}}<p>{{if .ProsodyText}}<span class="zustand {{.ProsodyKlasse}}">{{.ProsodyText}}</span> {{end}}
 {{if .Aktiv}}<span class="zustand gut">{{.Host}} ist eingerichtet</span>{{if .Zertifikat}} <span class="zustand gut">Zertifikate gültig</span>{{else}} <span class="zustand warn">Zertifikate noch nicht bestätigt</span>{{end}}
 {{else}}<span class="zustand warn">wartet auf die DNS-Einträge</span>{{end}}</p>{{end}}
-<p>Beim Domainanbieter braucht es diese Einträge (wie für <code>cloud.{{.Domain}}</code>):</p>
+<p>Beim Domainanbieter braucht es diese Einträge (wie für <code>{{.Domain}}</code>):</p>
 <table>
 <thead><tr><th scope="col">Name</th><th scope="col">Typ</th><th scope="col">Wert</th></tr></thead>
 <tbody>

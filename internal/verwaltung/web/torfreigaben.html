@@ -24,7 +24,7 @@
 {{else}}<span class="zustand warn">wartet auf den DNS-Eintrag</span>{{end}}</p>
 {{if .OnionText}}<p class="leise">{{.OnionText}}.</p>{{end}}
 <p>Erstes Passwort oder Zugang verloren: im Terminal <code>sudo familienwoelkchen account-reset tor</code>.</p>{{end}}
-<p>Für <code>{{.Host}}</code> braucht es beim Domainanbieter diese Einträge (wie für <code>cloud.{{.Domain}}</code>):</p>
+<p>Für <code>{{.Host}}</code> braucht es beim Domainanbieter diese Einträge (wie für <code>{{.Domain}}</code>):</p>
 <table>
 <thead><tr><th scope="col">Name</th><th scope="col">Typ</th><th scope="col">Wert</th></tr></thead>
 <tbody>

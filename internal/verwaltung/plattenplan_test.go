@@ -89,3 +89,73 @@ func TestEtherpadSpeicherVergroessern(t *testing.T) {
 		t.Fatalf("Operation %v", a)
 	}
 }
+
+// Nextcloud wählen und abwählen (v2.1): Größe, DNS-Häkchen, frische
+// Bestätigung; Abwahl nur mit Häkchen und eingetipptem „Nextcloud löschen“.
+func TestNextcloudWahlUndAbwahl(t *testing.T) {
+	u := neueUmgebung(t, "admin")
+	c := u.client()
+	seed, _ := c.einrichten(neuPW)
+	u.uhr.add(6 * time.Minute)
+	u.br.daten = map[string]any{"nextcloud.status": map[string]any{"installiert": false, "gewaehlt": false,
+		"wahl": map[string]any{"max_gb": 20, "empfohlen_gb": 14, "frei": 34_000_000_000, "rest_min": 13_000_000_000}},
+		"nextcloud.waehlen": map[string]any{"id": 9}, "job.starten": map[string]any{"id": 10}}
+	b := c.do("GET", "/nextcloud", nil).Body.String()
+	for _, want := range []string{"nicht gewählt", `action="/nextcloud/waehlen"`, `max="20"`, `value="14"`, "cloud.familie.test", "576 MiB", "account-reset nextcloud-hausmeister"} {
+		if !strings.Contains(b, want) {
+			t.Errorf("Seite ohne %q", want)
+		}
+	}
+	if strings.Contains(b, "Nextcloud abwählen") {
+		t.Error("Abwahl ohne Wahl angeboten")
+	}
+	wantRedirect(t, c.do("POST", "/nextcloud/waehlen", url.Values{"csrf": {c.csrf("/nextcloud")}, "gb": {"14"}}), "/nextcloud")
+	wantRedirect(t, c.do("POST", "/nextcloud/waehlen", url.Values{"csrf": {c.csrf("/nextcloud")}, "gb": {"4"}, "dns": {"ja"}}), "/nextcloud")
+	wantRedirect(t, c.do("POST", "/nextcloud/waehlen", url.Values{"csrf": {c.csrf("/nextcloud")}, "gb": {"14"}, "dns": {"ja"}}), "/bestaetigen")
+	if _, ok := letzteOp(u, "nextcloud.waehlen"); ok {
+		t.Fatal("ohne gültige Eingabe oder Bestätigung gestartet")
+	}
+	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/nextcloud")
+	wantRedirect(t, c.do("POST", "/nextcloud/waehlen", url.Values{"csrf": {c.csrf("/nextcloud")}, "gb": {"14"}, "dns": {"ja"}}), "/nextcloud")
+	if a, ok := letzteOp(u, "nextcloud.waehlen"); !ok || a.(map[string]int)["gb"] != 14 {
+		t.Fatalf("Operation %v", a)
+	}
+	// Laufende Wahl: Hinweis und Neuladen, kein Formular.
+	u.br.daten["nextcloud.status"] = map[string]any{"installiert": false, "gewaehlt": false, "anwahl": map[string]any{"id": 9, "zustand": "running"}}
+	if b = c.do("GET", "/nextcloud", nil).Body.String(); !strings.Contains(b, "wird eingerichtet") || strings.Contains(b, `action="/nextcloud/waehlen"`) {
+		t.Errorf("laufende Wahl:\n%s", b)
+	}
+
+	// Gewählt und eingerichtet: Abwahlkarte, Hinweis auf fehlenden Hausmeister.
+	u.br.daten["nextcloud.status"] = map[string]any{"installiert": true, "gewaehlt": true, "version": "35.0.4", "eingehaengt": true,
+		"volume_groesse": 14_000_000_000, "volume_vollstaendig": true, "frei": 10 << 30, "gesamt": 13 << 30,
+		"anwahl": map[string]any{"id": 9, "zustand": "succeeded", "ergebnis": `{"hausmeister_fehlt":true}`}}
+	b = c.do("GET", "/nextcloud", nil).Body.String()
+	for _, want := range []string{"Nextcloud abwählen", `action="/nextcloud/abwaehlen"`, "Vollbackup", "Den ersten Zugang „hausmeister“"} {
+		if !strings.Contains(b, want) {
+			t.Errorf("Seite ohne %q", want)
+		}
+	}
+	u.br.ops, u.br.args = nil, nil
+	for _, v := range []url.Values{
+		{"wort": {"Nextcloud löschen"}},
+		{"verstanden": {"ja"}, "wort": {"nextcloud löschen"}},
+		{"verstanden": {"ja"}},
+	} {
+		v.Set("csrf", c.csrf("/nextcloud"))
+		wantRedirect(t, c.do("POST", "/nextcloud/abwaehlen", v), "/nextcloud")
+	}
+	if _, ok := letzteOp(u, "job.starten"); ok {
+		t.Fatal("Abwahl ohne vollständige Bestätigung gestartet")
+	}
+	wantRedirect(t, c.do("POST", "/nextcloud/abwaehlen", url.Values{"csrf": {c.csrf("/nextcloud")}, "verstanden": {"ja"}, "wort": {"Nextcloud löschen"}}), "/nextcloud")
+	if a, ok := letzteOp(u, "job.starten"); !ok || a.(map[string]string)["art"] != "nextcloud-abwahl" {
+		t.Fatalf("Abwahl %v", a)
+	}
+	// Abgewählt: Seite bietet wieder die Wahl an.
+	u.br.daten["nextcloud.status"] = map[string]any{"installiert": false, "gewaehlt": false, "wahl": map[string]any{"grund": "zu wenig freier Platz"},
+		"abwahl": map[string]any{"id": 11, "zustand": "succeeded"}}
+	if b = c.do("GET", "/nextcloud", nil).Body.String(); !strings.Contains(b, "Zu wenig freier Platz") || strings.Contains(b, `action="/nextcloud/waehlen"`) {
+		t.Errorf("ohne Platz:\n%s", b)
+	}
+}

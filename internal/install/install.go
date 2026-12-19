@@ -74,7 +74,11 @@ type Options struct {
 	// Komponenten ist die Wahl der Erstinstallation (--komponenten: „keine“
 	// oder IDs mit Komma, SPEC.md 3.3.1); leer: im Terminal fragen.
 	Komponenten string
-	NoEtherpad  bool
+	// NoNextcloud wählt Nextcloud bei der Erstinstallation ab (v2.1);
+	// MitNextcloud wählt sie nachträglich (Auftrag aus dem Adminbereich).
+	NoNextcloud  bool
+	MitNextcloud bool
+	NoEtherpad   bool
 	// MitEtherpad wählt ein früher abgewähltes Etherpad wieder (SPEC.md 3.3.1);
 	// die Vorprüfung prüft dann auch pad. erneut.
 	MitEtherpad bool
@@ -218,7 +222,7 @@ Es wurde nichts verändert.`)
 		}
 	}
 	pin := preflight.Inputs{
-		Domain: in.opt.Domain, IPv4: in.opt.IPv4, IPv6: in.opt.IPv6, Etherpad: !in.opt.NoEtherpad,
+		Domain: in.opt.Domain, IPv4: in.opt.IPv4, IPv6: in.opt.IPv6, Etherpad: !in.opt.NoEtherpad, Nextcloud: !in.opt.NoNextcloud,
 		Lernen: lernenPflicht(in.st, in.opt), TorFreigaben: torDateienPflicht(in.st, in.opt), XMPP: xmppPflicht(in.st, in.opt), SSHPort: in.opt.SSHPort, ReleaseDir: in.opt.ReleaseDir,
 		Installed: in.st != nil && in.st.Steps["zeit"] == "erledigt", Update: opt.Update,
 		EigeneMail: in.st != nil && in.st.Steps["mail"] == "erledigt",
@@ -227,6 +231,9 @@ Es wurde nichts verändert.`)
 	}
 	if padNeu(in.st, in.opt) {
 		pin.NeueNamen = []string{"pad." + in.opt.Domain}
+	}
+	if cloudNeu(in.st, in.opt) {
+		pin.NeueNamen = append(pin.NeueNamen, "cloud."+in.opt.Domain)
 	}
 	if in.st != nil && in.st.Version != "" {
 		v, err := version.Parse(in.st.Version)
@@ -336,6 +343,13 @@ func (in *installer) resolveInputs() int {
 		}
 		if o.Contact == "" {
 			o.Contact = si.Contact
+		}
+		// Nextcloud (v2.1): wie Etherpad; ein Zustand ohne das Feld stammt aus
+		// einer Version, in der Nextcloud Pflicht war, und behält sie.
+		o.NoNextcloud = o.NoNextcloud || (si.OhneNextcloud && !o.MitNextcloud)
+		if o.NoNextcloud && !si.OhneNextcloud {
+			fmt.Fprintln(in.out, "Nextcloud wird im Adminbereich unter „Nextcloud“ abgewählt (mit Löschung aller Dateien).")
+			return ExitUsage
 		}
 		o.NoEtherpad = o.NoEtherpad || (!si.Etherpad && !o.MitEtherpad)
 		if o.NoEtherpad && si.Etherpad {
@@ -596,9 +610,12 @@ func (in *installer) initState() error {
 	if in.ncWahl != 0 {
 		ncBytes = in.ncWahl
 	}
+	if in.opt.NoNextcloud {
+		ncBytes = 0
+	}
 	s.Inputs = StoredInputs{
-		NextcloudBytes: ncBytes,
-		Domain:         in.opt.Domain, IPv4: in.facts.IPv4.String(), UseIPv6: in.opt.IPv6 == "ja",
+		NextcloudBytes: ncBytes, OhneNextcloud: in.opt.NoNextcloud,
+		Domain: in.opt.Domain, IPv4: in.facts.IPv4.String(), UseIPv6: in.opt.IPv6 == "ja",
 		Etherpad: !in.opt.NoEtherpad, DNSFilter: !in.opt.NoDNSFilter, Tor: !in.opt.NoTor,
 		SSHPort: in.opt.SSHPort, Contact: in.opt.Contact, Profil: string(in.facts.Profil),
 	}
@@ -903,6 +920,15 @@ func padNeu(st *State, opt Options) bool {
 		return false
 	}
 	return !st.Inputs.Etherpad || !etherpadEingerichtet() || st.Steps["https"] != "erledigt"
+}
+
+// cloudNeu: wie padNeu für cloud. bei einer nachträglichen Wahl von
+// Nextcloud (v2.1).
+func cloudNeu(st *State, opt Options) bool {
+	if st == nil || opt.NoNextcloud {
+		return false
+	}
+	return !st.Inputs.Nextcloud() || !nextcloud.Installiert() || st.Steps["https"] != "erledigt"
 }
 
 func (in *installer) stepPackages(ctx context.Context) error {
@@ -1362,13 +1388,16 @@ func (in *installer) caddyfile(hsts bool) ([]byte, error) {
 		"BindAddrs": bind, "Contact": in.st.Inputs.Contact, "ACMEDir": preflight.ACMEProduction, "ACMERoot": "",
 		"Startseite": "https://" + d + ", https://www." + d, "StartseiteDir": StartseiteDir,
 		"Verwaltung": verw, "HSTS": hsts,
-		"Cloud": "cloud." + d, "CloudSperre": nextcloud.SperreDatei, "CloudApps": nextcloud.AppsDir,
+		"Cloud": "", "CloudSperre": nextcloud.SperreDatei, "CloudApps": nextcloud.AppsDir,
 		"CloudCode": nextcloud.CodeLink, "CloudSocket": nextcloud.PHPSocket,
 		"Pad": "", "PadStart": PadStartDir, "PadSocket": etherpad.Socket, "PadSperre": etherpad.CaddySperre,
 		"AutoconfigDir": mail.AutoconfigDir, "AutoconfigDatei": mail.AutoconfigDatei, "AutoconfigHosts": mail.AutoconfigHosts,
 		"Abkuerzungen": AbkuerzungenDatei,
 		"LernenHost":   LernenCaddyHost, "LernenUmleitung": LernenCaddyUmleitung,
 		"TorDateienHost": TorDateienCaddyHost, "XMPPHost": XMPPCaddyHost,
+	}
+	if in.st.Inputs.Nextcloud() {
+		data["Cloud"] = "cloud." + d
 	}
 	if in.st.Inputs.Etherpad {
 		data["Pad"] = "pad." + d
@@ -1460,7 +1489,7 @@ func (in *installer) stepHTTPS(ctx context.Context) error {
 	if xmppNoetig {
 		weitere = append(weitere, xmpp.Namen(in.st.Inputs.Domain)...)
 	}
-	names := preflight.Hostnames(in.st.Inputs.Domain, in.st.Inputs.Etherpad, lernenNoetig, weitere...)
+	names := preflight.Hostnames(in.st.Inputs.Domain, in.st.Inputs.Nextcloud(), in.st.Inputs.Etherpad, lernenNoetig, weitere...)
 	addr, _ := netip.ParseAddr(in.st.Inputs.IPv4)
 	in.disp.Activity("Zertifikate über TLS-ALPN-01 anfordern")
 	deadline := time.Now().Add(in.opt.CertTimeout)
@@ -1614,7 +1643,11 @@ func (in *installer) summary() {
 	fmt.Fprintln(w)
 	fmt.Fprintf(w, "FamilienWölkchen %s ist eingerichtet.\n", s.Version)
 	fmt.Fprintf(w, "Startseite: https://%s/\n", s.Inputs.Domain)
-	fmt.Fprintf(w, "Nextcloud: https://cloud.%s/ (Benutzer hausmeister; bei der ersten Anmeldung TOTP einrichten)\n", s.Inputs.Domain)
+	if s.Inputs.Nextcloud() {
+		fmt.Fprintf(w, "Nextcloud: https://cloud.%s/ (Benutzer hausmeister; bei der ersten Anmeldung TOTP einrichten)\n", s.Inputs.Domain)
+	} else {
+		fmt.Fprintln(w, "Nextcloud: nicht gewählt (im Adminbereich unter „Nextcloud“ nachträglich wählbar)")
+	}
 	fmt.Fprintln(w, "Verwaltung (Benutzer hausmeister, je eigenes Passwort und eigener zweiter Faktor):")
 	for _, x := range verwaltung.Dienste {
 		fmt.Fprintf(w, "  %-15s https://%s.%s/\n", verwaltung.DienstTitel[x], x, s.Inputs.Domain)

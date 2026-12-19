@@ -53,6 +53,10 @@ func ncAnwenden(ctx context.Context, alt, neu platte.Stufe) {
 
 // ncAbsichtlichGestoppt meldet, ob eine Unit im Notbetrieb gestoppt sein soll.
 func ncAbsichtlichGestoppt(u string) bool {
+	if _, ok := ncUnits[u]; ok && !ncGewaehlt() {
+		// Ohne Nextcloud (v2.1) laufen ihre Dienste nie.
+		return true
+	}
 	plMu.Lock()
 	d4 := plAut != nil && plAut.Stufe >= platte.D4
 	plMu.Unlock()
@@ -104,7 +108,17 @@ type NextcloudPruefung struct {
 const SchluesselPruefung = "nextcloud.pruefung"
 
 func ncStatus(ctx context.Context) (map[string]any, error) {
-	out := map[string]any{"installiert": nextcloud.Installiert()}
+	out := map[string]any{"installiert": nextcloud.Installiert(), "gewaehlt": ncGewaehlt()}
+	if !ncGewaehlt() {
+		ncWahlStatus(ctx, out)
+		return out, nil
+	}
+	if a := letzterAuftrag(ctx, "nextcloud-anwahl"); a != nil {
+		out["anwahl"] = a
+	}
+	if a := letzterAuftrag(ctx, "nextcloud-abwahl"); a != nil {
+		out["abwahl"] = a
+	}
 	if !nextcloud.Installiert() {
 		return out, nil
 	}

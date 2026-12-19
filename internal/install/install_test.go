@@ -187,6 +187,22 @@ func TestTemplates(t *testing.T) {
 	if cf, _ = inst.caddyfile(true); !strings.Contains(string(cf), "Strict-Transport-Security") {
 		t.Error("HSTS fehlt")
 	}
+	if !strings.Contains(s, "https://cloud.familie.test {") {
+		t.Error("Nextcloud fehlt, obwohl gewählt")
+	}
+	// Ohne Nextcloud (v2.1): kein cloud.-Block, kein PHP-Socket von Nextcloud.
+	ohne := &installer{st: &State{Inputs: StoredInputs{Domain: "familie.test", IPv4: "198.51.100.10", OhneNextcloud: true}}}
+	cf, err = ohne.caddyfile(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o := string(cf); strings.Contains(o, "cloud.familie.test") || strings.Contains(o, nextcloud.PHPSocket) || strings.Contains(o, "pad.familie.test") ||
+		!strings.Contains(o, "https://familie.test, https://www.familie.test") {
+		t.Errorf("Caddyfile ohne Nextcloud:\n%s", o)
+	}
+	if l := startLinks("familie.test", false, false); l[0].Name == "Nextcloud" || strings.Contains(l[0].Ziel, "cloud.") {
+		t.Errorf("Startseite verlinkt Nextcloud ohne Wahl: %v", l)
+	}
 }
 
 // TestCaddyKeyFingerprint prüft, dass der eingebettete Schlüssel der Caddy-
@@ -399,7 +415,7 @@ func TestMailVorlagenKontingent(t *testing.T) {
 // Versionsnummer und Quelltext in neuem Tab; kein Link in der Kopfleiste;
 // Anzeige „Eigenes VPN“ in zwei Fassungen.
 func TestStartseite(t *testing.T) {
-	d, err := seitenDateien("/x", startSeite{Titel: "Willkommen", Text: startHinweis, Links: startLinks("familie.test", false), MitFuss: true})
+	d, err := seitenDateien("/x", startSeite{Titel: "Willkommen", Text: startHinweis, Links: startLinks("familie.test", true, false), MitFuss: true})
 	if err != nil {
 		t.Fatal(err)
 	}

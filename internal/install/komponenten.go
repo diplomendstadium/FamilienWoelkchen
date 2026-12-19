@@ -1,7 +1,7 @@
 package install
 
 // Wählbare Komponenten bei der Erstinstallation (SPEC.md 3.3.1): Pflicht sind
-// Startseite und Verwaltung, Mail, Nextcloud und WireGuard. Jede wählbare
+// Startseite und Verwaltung, Mail und WireGuard (Nextcloud seit v2.1 wählbar). Jede wählbare
 // Komponente wird im Terminal ausdrücklich mit ja oder nein gewählt (ohne
 // Vorgabe); ohne Terminal verlangt der Installer --komponenten. Danach wählt
 // der Adminbereich.
@@ -11,7 +11,10 @@ import (
 	"strings"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/lernen"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/tordateien"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/xmpp"
 )
 
 // Komponente ist eine wählbare Komponente mit ihrem Bedarf; das Register
@@ -86,6 +89,7 @@ func RAMPasst(wahl map[string]bool, memTotal uint64) (benoetigt, verfuegbar int,
 
 // setzeWahl überträgt eine Wahl in die Optionen.
 func (o *Options) setzeWahl(wahl map[string]bool) {
+	o.NoNextcloud = !wahl["nextcloud"]
 	o.NoEtherpad = !wahl["etherpad"]
 	o.NoLernspiele = !wahl["lernspiele"]
 	o.NoDNSFilter = !wahl["dnsfilter"]
@@ -96,7 +100,7 @@ func (o *Options) setzeWahl(wahl map[string]bool) {
 
 // wahlAusOptionen ist die Wahl der Optionen.
 func (o *Options) wahlAusOptionen() map[string]bool {
-	return map[string]bool{"etherpad": !o.NoEtherpad, "lernspiele": !o.NoLernspiele, "dnsfilter": !o.NoDNSFilter, "tor": !o.NoTor, "torfreigaben": !o.NoTorFreigaben, "xmpp": !o.NoXMPP}
+	return map[string]bool{"nextcloud": !o.NoNextcloud, "etherpad": !o.NoEtherpad, "lernspiele": !o.NoLernspiele, "dnsfilter": !o.NoDNSFilter, "tor": !o.NoTor, "torfreigaben": !o.NoTorFreigaben, "xmpp": !o.NoXMPP}
 }
 
 // waehleKomponenten legt bei der Erstinstallation die Komponenten fest:
@@ -127,7 +131,7 @@ func (in *installer) waehleKomponenten() int {
 		return ExitUsage
 	}
 	profil := preflight.ProfilFuer(mem)
-	fmt.Fprintf(in.out, "\nKomponenten wählen\n  Immer dabei: Startseite und Verwaltung, Mail, Nextcloud und das WireGuard-VPN.\n"+
+	fmt.Fprintf(in.out, "\nKomponenten wählen\n  Immer dabei: Startseite und Verwaltung, Mail und das WireGuard-VPN.\n"+
 		"  Die folgenden Komponenten sind wählbar; später änderst du die Wahl im Adminbereich.\n"+
 		"  Bitte jede Frage mit ja oder nein beantworten.\n")
 	for {
@@ -192,4 +196,10 @@ func (in *installer) jaNein(frage string) bool {
 		fmt.Fprintln(in.out, "  Bitte „ja“ oder „nein“ eingeben.")
 	}
 	return false
+}
+
+// WeitereWahl liest die im Betrieb gespeicherte Wahl von Lernspielen,
+// Tor-Freigaben und XMPP (für die RAM-Rechnung einer nachträglichen Wahl).
+func WeitereWahl() (lernspiele, torfreigaben, xmppGewaehlt bool) {
+	return lernen.LiesWahl(LernenWahlPfad), tordateien.LiesWahl(TorDateienWahlPfad), xmpp.LiesWahl(XMPPWahlPfad)
 }

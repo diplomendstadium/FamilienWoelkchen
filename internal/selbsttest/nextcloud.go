@@ -13,6 +13,12 @@ import (
 // 10.4). Der Selbsttest ändert nichts; das Nachbelegen des Volumes erledigt
 // die stündliche Kontrolle des Brokers.
 func (r *runner) nextcloudPruefen(ctx context.Context) {
+	if !r.st.Inputs.Nextcloud() {
+		// Seit v2.1 wählbar: ohne Wahl gibt es nichts zu prüfen.
+		r.add(Pruefung{Bereich: "Nextcloud", Titel: "Einrichtung", Status: OK,
+			Text: "Nextcloud ist nicht gewählt; ihre Dienste sind angehalten. Wählen geht im Adminbereich unter „Nextcloud“."})
+		return
+	}
 	if !nextcloud.Installiert() {
 		r.add(Pruefung{Bereich: "Nextcloud", Titel: "Einrichtung", Status: Problem,
 			Text: "Nextcloud ist nicht eingerichtet.", Schritt: "„sudo familienwoelkchen install“ erneut ausführen."})

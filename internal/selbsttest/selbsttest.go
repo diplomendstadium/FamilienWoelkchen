@@ -138,9 +138,18 @@ func Ausfuehren(ctx context.Context, fp Fortschritt, db *sql.DB) (Ergebnis, erro
 	return r.e, nil
 }
 
+// ncUnits gehören zu Nextcloud; ohne Nextcloud (v2.1) laufen sie nicht.
+var ncUnits = map[string]bool{"srv-nextcloud.mount": true, "mariadb.service": true, "valkey-server.service": true,
+	"familienwoelkchen-nextcloud-php.service": true, "familienwoelkchen-nextcloud-cron.timer": true}
+
 func (r *runner) dienste(ctx context.Context) {
 	var aus, nichtAktiviert []string
+	n := 0
 	for _, u := range Units {
+		if ncUnits[u.Unit] && !r.st.Inputs.Nextcloud() {
+			continue
+		}
+		n++
 		r.fp.Herzschlag()
 		act := show(ctx, u.Unit, "ActiveState")
 		en := show(ctx, u.Unit, "UnitFileState")
@@ -160,7 +169,7 @@ func (r *runner) dienste(ctx context.Context) {
 		p.Status, p.Text = Problem, "Laufen, starten aber nach einem Neustart nicht von selbst: "+strings.Join(nichtAktiviert, ", ")+"."
 		p.Schritt = "„sudo familienwoelkchen install“ erneut ausführen; es aktiviert den Autostart."
 	default:
-		p.Status, p.Text = OK, fmt.Sprintf("Alle %d Dienste laufen und sind für den Autostart aktiviert.", len(Units))
+		p.Status, p.Text = OK, fmt.Sprintf("Alle %d Dienste laufen und sind für den Autostart aktiviert.", n)
 	}
 	r.add(p)
 }
@@ -262,7 +271,7 @@ func (r *runner) rohlogs(ctx context.Context) {
 func (r *runner) vorpruefung(ctx context.Context) {
 	si := r.st.Inputs
 	in := preflight.Inputs{Domain: si.Domain, IPv4: si.IPv4, IPv6: map[bool]string{true: "ja", false: "nein"}[si.UseIPv6],
-		Etherpad: si.Etherpad, SSHPort: si.SSHPort, Installed: true, SSHKonten: preflight.Anmeldekonten(),
+		Etherpad: si.Etherpad, Nextcloud: si.Nextcloud(), SSHPort: si.SSHPort, Installed: true, SSHKonten: preflight.Anmeldekonten(),
 		EigeneMail: r.st.Steps["mail"] == "erledigt"}
 	if r.st.Version != "" {
 		in.ReleaseDir = install.ReleasesDir + "/" + r.st.Version
@@ -327,7 +336,7 @@ func (r *runner) zertifikate(ctx context.Context) {
 	}
 	min := -1
 	var fehler []string
-	for _, n := range preflight.Hostnames(r.st.Inputs.Domain, r.st.Inputs.Etherpad, lernen.Aktiv(), append(torDateienNamen(r.st.Inputs.Domain), xmppNamen(r.st.Inputs.Domain)...)...) {
+	for _, n := range preflight.Hostnames(r.st.Inputs.Domain, r.st.Inputs.Nextcloud(), r.st.Inputs.Etherpad, lernen.Aktiv(), append(torDateienNamen(r.st.Inputs.Domain), xmppNamen(r.st.Inputs.Domain)...)...) {
 		r.fp.Herzschlag()
 		d := &tls.Dialer{NetDialer: &net.Dialer{Timeout: 10 * time.Second}, Config: &tls.Config{ServerName: n, RootCAs: pool, MinVersion: tls.VersionTLS12}}
 		c, err := d.DialContext(ctx, "tcp", netip.AddrPortFrom(addr, 443).String())

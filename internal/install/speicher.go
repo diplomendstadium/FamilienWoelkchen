@@ -100,7 +100,7 @@ func speicherPruefung(frei uint64, wahl, vorhanden map[string]bool, nc uint64, t
 func (in *installer) speicherbereiche(ctx context.Context) error {
 	wahl, vorhanden := in.volumeWahl(), VolumesVorhanden()
 	var nc uint64
-	if !dateiVorhanden(nextcloud.VolumeImage) {
+	if in.st.Inputs.Nextcloud() && !dateiVorhanden(nextcloud.VolumeImage) {
 		nc = in.st.Inputs.NextcloudBytes
 		if nc == 0 {
 			// Zustand aus einer Version ohne Auswahl: Empfehlung nach der

@@ -225,6 +225,8 @@ type installStand struct {
 		IPv6     string `json:"ipv6"`
 		UseIPv6  bool   `json:"ipv6_aktiv"`
 		Etherpad bool   `json:"etherpad"`
+		// OhneNextcloud: seit v2.1 wählbar (fehlt bei früheren Zuständen).
+		OhneNextcloud bool `json:"ohne_nextcloud"`
 	} `json:"eingaben"`
 }
 
@@ -237,6 +239,10 @@ func leseInstallStand() installStand {
 }
 
 func domain() string { return leseInstallStand().Eingaben.Domain }
+
+// ncGewaehlt meldet, ob Nextcloud gewählt ist (eingerichtet oder laut
+// Installationszustand vorgesehen); austauschbar für Tests.
+var ncGewaehlt = func() bool { return ncInstalliert() || !leseInstallStand().Eingaben.OhneNextcloud }
 
 func phase() string { return leseInstallStand().Phase }
 

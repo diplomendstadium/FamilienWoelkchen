@@ -34,15 +34,23 @@ var NextcloudVolume = "/var/lib/familienwoelkchen-nextcloud/daten.img"
 // PlattenBedarf ist der Platz, den die Vorprüfung verlangt, und ob die
 // Installation schon besteht (Nextcloud-Volume vorhanden).
 func PlattenBedarf(in Inputs) (need uint64, besteht bool) {
-	if fi, err := os.Stat(NextcloudVolume); err == nil && fi.Mode().IsRegular() {
-		fehlend := bedarf.VolumesKlein(in.Wahl, in.VolumesVorhanden)
-		need = bedarf.Rest()
-		if fehlend > 0 {
-			need += fehlend + bedarf.Spielraum
-		}
-		return need, true
+	fi, err := os.Stat(NextcloudVolume)
+	ncDa := err == nil && fi.Mode().IsRegular()
+	if !ncDa && !in.Installed {
+		return bedarf.Erstinstallation(in.Wahl, bedarf.NextcloudPlan(in.Nextcloud)), false
 	}
-	return bedarf.Erstinstallation(in.Wahl, bedarf.NextcloudMin), false
+	// Bestehende Installation: Die Programme sind installiert; frei bleiben
+	// muss der Rest des Plans neben den fehlenden Speicherbereichen – bei
+	// einer nachträglichen Wahl von Nextcloud auch ihr Programmcode.
+	fehlend := bedarf.VolumesKlein(in.Wahl, in.VolumesVorhanden)
+	if in.Nextcloud && !ncDa {
+		fehlend += bedarf.NextcloudNachtraeglich()
+	}
+	need = bedarf.Rest()
+	if fehlend > 0 {
+		need += fehlend + bedarf.Spielraum
+	}
+	return need, true
 }
 
 const inodesMin = 500_000
@@ -135,7 +143,7 @@ func (p *runner) checkDisk(dir string) {
 	case free >= need && besteht:
 		p.ok(bRessourcen, "Speicherplatz", fmt.Sprintf("%s frei, der Plattenplan verlangt %s neben den bestehenden Speicherbereichen", gib(free), gib(need)))
 	case free >= need:
-		p.ok(bRessourcen, "Speicherplatz", fmt.Sprintf("%s frei, Plan der Auswahl benötigt %s (Nextcloud mit 5 GB)", gib(free), gib(need)))
+		p.ok(bRessourcen, "Speicherplatz", fmt.Sprintf("%s frei, Plan der Auswahl benötigt %s%s", gib(free), gib(need), map[bool]string{true: " (Nextcloud mit 5 GB)"}[p.in.Nextcloud]))
 	case besteht && p.in.PlanUnterschreiten && free >= bedarf.VolumesKlein(p.in.Wahl, p.in.VolumesVorhanden)+bedarf.HarteUntergrenze:
 		// Ausdrücklich bestätigte Unterschreitung (Adminbereich, SPEC.md
 		// 3.3.1): Die Sicherheitsreserve bleibt unangetastet.
@@ -149,7 +157,7 @@ func (p *runner) checkDisk(dir string) {
 		}
 		if !besteht {
 			ab = append(ab, "Der Plan der gewählten Komponenten setzt sich zusammen aus:")
-			for _, x := range bedarf.PlanZeilen(p.in.Wahl, bedarf.NextcloudMin) {
+			for _, x := range bedarf.PlanZeilen(p.in.Wahl, bedarf.NextcloudPlan(p.in.Nextcloud)) {
 				ab = append(ab, fmt.Sprintf("   %s: %s", x.Name, gib(x.Bytes)))
 			}
 		} else {

@@ -83,7 +83,7 @@ func (in *installer) stepVerwaltung(ctx context.Context) error {
 		}
 	}
 	in.disp.Activity("Startseite")
-	if _, err := writeStartseite(in.st.Inputs.Domain, in.st.Inputs.Etherpad); err != nil {
+	if _, err := writeStartseite(in.st.Inputs); err != nil {
 		return err
 	}
 	in.disp.Activity("Dienste der Verwaltung einrichten")
@@ -212,8 +212,11 @@ const startHinweis = "Dies ist eine private Cloud für den eigenen und familiär
 
 // startLinks sind die aktivierten Komponenten mit eigener Oberfläche
 // (SPEC.md 3.3.1: nur gewählte Komponenten erscheinen), danach „Sonstiges“.
-func startLinks(domain string, pad bool) []startLink {
-	l := []startLink{{"https://cloud." + domain + "/", "Nextcloud", "Dateien und Notizen der Familie", ""}}
+func startLinks(domain string, nc, pad bool) []startLink {
+	var l []startLink
+	if nc {
+		l = append(l, startLink{"https://cloud." + domain + "/", "Nextcloud", "Dateien und Notizen der Familie", ""})
+	}
 	if pad {
 		l = append(l, startLink{"https://pad." + domain + "/", "Etherpad", "Gemeinsam Texte schreiben, öffentlich und ohne Anmeldung", ""})
 	}
@@ -275,7 +278,8 @@ func seitenDateien(dir string, s startSeite) (map[string][]byte, error) {
 	return out, nil
 }
 
-func writeStartseite(domain string, pad bool) (bool, error) {
+func writeStartseite(si StoredInputs) (bool, error) {
+	domain := si.Domain
 	impressum, err := gespeichertesImpressum()
 	if err != nil {
 		return false, err
@@ -289,7 +293,7 @@ func writeStartseite(domain string, pad bool) (bool, error) {
 		dir   string
 		seite startSeite
 	}{
-		{StartseiteDir, startSeite{Titel: "Willkommen", Text: startHinweis, Links: startLinks(domain, pad), MitFuss: true}},
+		{StartseiteDir, startSeite{Titel: "Willkommen", Text: startHinweis, Links: startLinks(domain, si.Nextcloud(), si.Etherpad), MitFuss: true}},
 		{filepath.Join(StartseiteDir, "sonstiges"), startSeite{Titel: "Sonstiges", Unterseite: true, MitFuss: true,
 			Text:  "Spiele und kleine Werkzeuge, die ganz im Browser laufen. Was du dort eingibst, bleibt auf deinem Gerät.",
 			Links: sonstigesLinks(domain)}},
@@ -369,11 +373,21 @@ func (in *installer) stepZugaenge(ctx context.Context) error {
 			fehlen = append(fehlen, d)
 		}
 	}
-	in.disp.Activity("Nextcloud-Konto hausmeister prüfen")
 	occ := nextcloud.Occ{Beat: in.disp.Heartbeat}
-	ncDa, err := occ.KontoVorhanden(ctx, nextcloud.Hausmeister)
-	if err != nil {
-		return err
+	ncDa := true
+	if in.st.Inputs.Nextcloud() {
+		in.disp.Activity("Nextcloud-Konto hausmeister prüfen")
+		var err error
+		if ncDa, err = occ.KontoVorhanden(ctx, nextcloud.Hausmeister); err != nil {
+			return err
+		}
+	}
+	if len(fehlen) == 0 && !ncDa && in.opt.OhneNetzaenderung && !in.zugangsdatenKanal() {
+		// Nachträgliche Wahl aus dem Adminbereich (v2.1): Das erste Passwort
+		// setzt wie bei den Tor-Freigaben der Root-Befehl; kein Geheimnis
+		// landet in der Auftragsdatenbank.
+		fmt.Fprintln(in.out, "Hinweis: Den ersten Nextcloud-Zugang „hausmeister“ setzt auf dem Server: sudo familienwoelkchen account-reset nextcloud-hausmeister")
+		return nil
 	}
 	if len(fehlen) == 0 && ncDa {
 		// Wiederholung rotiert nichts (T04).
@@ -404,6 +418,7 @@ func (in *installer) stepZugaenge(ctx context.Context) error {
 	}
 	ncPW := ""
 	if !ncDa {
+		var err error
 		if ncPW, err = konto.GeneratePassword(); err != nil {
 			return fmt.Errorf("Initialpasswort nicht erzeugbar: %v", err)
 		}

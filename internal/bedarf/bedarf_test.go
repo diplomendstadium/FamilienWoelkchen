@@ -148,3 +148,27 @@ func TestRegister(t *testing.T) {
 		t.Fatal("unbekannte ID gefunden")
 	}
 }
+
+// Nextcloud ist seit v2.1 wählbar: Plan und RAM nur, wenn gewählt.
+func TestNextcloudWaehlbar(t *testing.T) {
+	if NextcloudPlan(true) != NextcloudMin || NextcloudPlan(false) != 0 {
+		t.Fatal("NextcloudPlan")
+	}
+	if NextcloudNachtraeglich() != NextcloudMin+NextcloudCode {
+		t.Fatal("NextcloudNachtraeglich")
+	}
+	k, ok := Nach("nextcloud")
+	if !ok || k.Host != "cloud" || k.Volume != 0 || Komponenten[0].ID != "nextcloud" {
+		t.Fatalf("Register: %+v", k)
+	}
+	// Grundbedarf und Nextcloud zusammen sind der Grundbedarf bis v2.0.
+	if RAMBedarf(map[string]bool{"nextcloud": true}, true) != 840 || RAMBedarf(map[string]bool{"nextcloud": true}, false) != 920 {
+		t.Fatal("Summe weicht vom Grundbedarf bis v2.0 ab")
+	}
+	if VolumesKlein(map[string]bool{"nextcloud": true}, nil) != 0 {
+		t.Fatal("Nextcloud zählt als kleines Volume")
+	}
+	if !strings.Contains(k.PlatzText(), "mindestens 5 GB") {
+		t.Fatal(k.PlatzText())
+	}
+}

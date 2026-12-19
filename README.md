@@ -235,14 +235,16 @@ Voraussetzung mit genauer Abhilfe.
 sh familienwoelkchen-install.sh --domain DEINE-DOMAIN
 ```
 
-Der Installer fragt nach IPv6, nach den wählbaren Komponenten, der Größe des
-Nextcloud-Speichers (mit Empfehlung) und zeigt den Fingerprint noch einmal zur
-Bestätigung. Immer dabei sind Startseite und Verwaltung, Mail, Nextcloud und das
-WireGuard-VPN. Etherpad, die Lernspiele, die DNS-Filterlisten, den Tor-Modus, die
+Der Installer fragt nach IPv6, nach den wählbaren Komponenten, bei Nextcloud nach der
+Größe ihres Speichers (mit Empfehlung) und zeigt den Fingerprint noch einmal zur
+Bestätigung. Immer dabei sind Startseite und Verwaltung, Mail und das WireGuard-VPN.
+Nextcloud, Etherpad, die Lernspiele, die DNS-Filterlisten, den Tor-Modus, die
 Tor-Freigaben und XMPP beantwortest du jeweils mit `ja` oder `nein`; jede Frage nennt den nötigen
 DNS-Namen, den Arbeitsspeicher und den Platz, am Ende kommt eine Zusammenfassung.
+Ohne Nextcloud brauchst du keinen DNS-Eintrag für `cloud.`, und der Server kommt mit
+weniger Platz und Arbeitsspeicher aus.
 Ohne Rückfragen gibst du die Wahl mit `--komponenten` an, etwa
-`--komponenten etherpad,lernspiele,dnsfilter,tor,torfreigaben,xmpp` oder `--komponenten keine`;
+`--komponenten nextcloud,etherpad,lernspiele,dnsfilter,tor,torfreigaben,xmpp` oder `--komponenten keine`;
 `--help` nennt alle Optionen. Später wählst du das alles im Adminbereich. Am Ende zeigt er die
 Startpasswörter für admin, mail und vpn (mit den Tor-Freigaben auch für tor) **einmalig**; schreibe sie sofort in deinen
 Passwortmanager.

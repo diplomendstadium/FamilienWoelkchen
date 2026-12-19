@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -272,4 +273,86 @@ func TestVolumeWahlUndVorhanden(t *testing.T) {
 			t.Logf("%s: Volume auf dem Testrechner vorhanden", id)
 		}
 	}
+}
+
+// Plattenplan ohne Nextcloud (v2.1): Die Vorprüfung verlangt kein
+// Nextcloud-Volume, und eine spätere Wahl im Adminbereich braucht neben dem
+// Rest des Plans Mindestvolume und Code.
+func TestPlattenplanOhneNextcloud(t *testing.T) {
+	alle := map[string]bool{"etherpad": true, "torfreigaben": true, "xmpp": true}
+	mit, ohne := bedarf.Erstinstallation(alle, bedarf.NextcloudPlan(true)), bedarf.Erstinstallation(alle, bedarf.NextcloudPlan(false))
+	if mit-ohne != bedarf.NextcloudMin {
+		t.Fatalf("mit %d, ohne %d", mit, ohne)
+	}
+	// Ein 20-GB-Server (etwa 17 GiB frei) trägt alle Komponenten ohne Nextcloud.
+	if 17*bedarf.GiB < ohne {
+		t.Fatalf("20-GB-Server ohne Nextcloud: Plan %s", bedarf.GBText(ohne))
+	}
+	// Nach der Installation ohne Nextcloud: Was übrig ist, reicht für eine
+	// spätere Wahl, sobald neben dem Rest Volume und Code frei sind.
+	frei := 22*bedarf.GiB - (bedarf.FestSumme() - bedarf.Rest()) - bedarf.VolumesKlein(alle, nil)
+	if frei < bedarf.Rest()+bedarf.NextcloudNachtraeglich()+bedarf.Spielraum {
+		t.Fatalf("25-GB-Server: spätere Wahl von Nextcloud passt nicht (frei %s)", bedarf.GBText(frei))
+	}
+	if err := speicherPruefung(frei, alle, nil, 0, false); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Abwahl von Nextcloud: Reihenfolge der Systembefehle, gelöschte Pfade und
+// Zustand; ein noch eingehängtes Volume bricht ab, bevor etwas gelöscht wird.
+func TestNextcloudAbwaehlen(t *testing.T) {
+	dir := t.TempDir()
+	altL, altS, altLauf, altPfade, altEin, altCS := ncZustandLaden, ncZustandSpeichern, ncAbwahlLauf, ncAbwahlPfade, ncEingehaengt, caddyUndStartseite
+	t.Cleanup(func() {
+		ncZustandLaden, ncZustandSpeichern, ncAbwahlLauf, ncAbwahlPfade, ncEingehaengt, caddyUndStartseite = altL, altS, altLauf, altPfade, altEin, altCS
+	})
+	st := &State{Phase: PhaseComplete, Steps: map[string]string{}, Inputs: StoredInputs{Domain: "familie.test", NextcloudBytes: 7_000_000_000}}
+	var gespeichert *State
+	ncZustandLaden = func() (*State, error) { k := *st; return &k, nil }
+	ncZustandSpeichern = func(s *State) error { gespeichert = s; return nil }
+	daten := filepath.Join(dir, "nc-state")
+	os.MkdirAll(filepath.Join(daten, "config"), 0o700)
+	ncAbwahlPfade = []string{daten}
+	var befehle []string
+	ncAbwahlLauf = func(_ context.Context, prog string, args ...string) error {
+		befehle = append(befehle, prog+" "+strings.Join(args, " "))
+		return nil
+	}
+	eingehaengt := true
+	ncEingehaengt = func() bool { return eingehaengt }
+	geschrieben := false
+	caddyUndStartseite = func(_ context.Context, s *State) error {
+		geschrieben = !s.Inputs.Nextcloud()
+		return nil
+	}
+	if err := NextcloudAbwaehlen(context.Background(), func(int) {}); err == nil || !verzeichnisDa(filepath.Join(daten, "config")) {
+		t.Fatalf("eingehängtes Volume: Abbruch erwartet, nichts gelöscht (%v)", err)
+	}
+	eingehaengt, befehle = false, nil
+	if err := NextcloudAbwaehlen(context.Background(), func(int) {}); err != nil {
+		t.Fatal(err)
+	}
+	alle := strings.Join(befehle, "\n")
+	for _, want := range []string{"systemctl disable --now " + nextcloud.CronUnit, "systemctl disable --now " + nextcloud.PHPUnit,
+		"mariadb --protocol=socket -e DROP DATABASE IF EXISTS `nextcloud`", "systemctl disable --now " + nextcloud.MountUnit,
+		"systemctl mask --now mariadb.service valkey-server.service php8.4-fpm.service"} {
+		if !strings.Contains(alle, want) {
+			t.Errorf("Befehl fehlt: %q in\n%s", want, alle)
+		}
+	}
+	if strings.Index(alle, "DROP DATABASE") > strings.Index(alle, "mask --now") {
+		t.Error("Datenbank erst nach dem Maskieren gelöscht")
+	}
+	if _, err := os.Stat(daten); !errors.Is(err, os.ErrNotExist) || !geschrieben {
+		t.Fatalf("Daten noch da oder Caddy nicht neu geschrieben: %v %v", err, geschrieben)
+	}
+	if gespeichert == nil || gespeichert.Inputs.Nextcloud() || gespeichert.Inputs.NextcloudBytes != 0 {
+		t.Fatalf("Zustand %+v", gespeichert)
+	}
+}
+
+func verzeichnisDa(p string) bool {
+	fi, err := os.Stat(p)
+	return err == nil && fi.IsDir()
 }

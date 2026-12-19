@@ -435,7 +435,7 @@ func EtherpadAbwaehlen(ctx context.Context, schritt func(int)) error {
 	if err := lauf("reload", "caddy.service"); err != nil {
 		return err
 	}
-	if _, err := writeStartseite(st.Inputs.Domain, false); err != nil {
+	if _, err := writeStartseite(st.Inputs); err != nil {
 		return err
 	}
 	return os.RemoveAll(PadStartDir)

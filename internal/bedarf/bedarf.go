@@ -63,7 +63,24 @@ const (
 	VolumeKlein   = 500 * 1_000_000
 	VolumeSchritt = 500 * 1_000_000
 	NextcloudMin  = 5 * GB
+	// NextcloudCode ist der Programmcode von Nextcloud mit Notizen
+	// (entpackt etwa 0,8 GB). Er gehört zum Posten „Programme“; bei einer
+	// nachträglichen Wahl im Betrieb muss er zusätzlich Platz haben.
+	NextcloudCode = GiB
 )
+
+// NextcloudPlan ist das Nextcloud-Volume im Plan der Erstinstallation:
+// die Mindestgröße, wenn Nextcloud gewählt ist, sonst 0.
+func NextcloudPlan(gewaehlt bool) uint64 {
+	if gewaehlt {
+		return NextcloudMin
+	}
+	return 0
+}
+
+// NextcloudNachtraeglich ist der Platz, den eine nachträgliche Wahl von
+// Nextcloud über den Rest des Plans hinaus braucht: Mindestvolume und Code.
+func NextcloudNachtraeglich() uint64 { return NextcloudMin + NextcloudCode }
 
 // Komponente ist eine wählbare Komponente mit ihrem Bedarf
 // (Komponentenregister, SPEC.md 3.3.1).
@@ -77,8 +94,8 @@ type Komponente struct {
 	Host    string
 	Weitere []string
 	// Volume ist die Größe des eigenen, vorab belegten Datenvolumes bei der
-	// Anlage (0: keines). Bei Nextcloud ist es die Mindestgröße; die
-	// tatsächliche Größe wählt der Betreiber.
+	// Anlage (0: keines). Nextcloud hat 0: Ihre Größe wählt der Betreiber
+	// (mindestens NextcloudMin), der Plan rechnet sie getrennt.
 	Volume uint64
 	// Sonst ist der übrige Plattenbedarf (Programme, Listen) für die Anzeige;
 	// er gehört zum Posten „Programme, Pakete und Komponenten“.
@@ -90,6 +107,8 @@ type Komponente struct {
 
 // Komponenten sind die wählbaren Komponenten in der Reihenfolge der Rückfrage.
 var Komponenten = []Komponente{
+	{ID: "nextcloud", Name: "Nextcloud mit Notizen", Zweck: "Dateien, Fotos, Kalender, Kontakte und Notizen der Familie", Host: "cloud",
+		Sonst: "eigener Speicherbereich, mindestens 5 GB (Größe wählbar, später vergrößerbar)", RAMKlein: 496, RAMStandard: 576},
 	{ID: "etherpad", Name: "Etherpad", Zweck: "gemeinsame Textseiten ohne Anmeldung", Host: "pad",
 		Volume: VolumeKlein, RAMKlein: 300, RAMStandard: 380},
 	{ID: "lernspiele", Name: "Lernspiele", Zweck: "1x1-Trainer und Erdkundig mit Konten für Kinder", Host: "lernen",
@@ -151,12 +170,15 @@ func Namen(wahl map[string]bool) string {
 	return strings.Join(n, ", ")
 }
 
-// Grundbedarf der Pflichtbestandteile (System, Nextcloud mit Datenbank, Mail,
-// WireGuard, Verwaltung) unter Last und die Reserve, die immer frei bleiben
-// soll, in MiB (gemessen in S9 und im Labor jeder Version, SPEC.md 20.1).
+// Grundbedarf der Pflichtbestandteile (System, Mail, WireGuard, Verwaltung)
+// unter Last und die Reserve, die immer frei bleiben soll, in MiB (gemessen
+// in S9 und im Labor jeder Version, SPEC.md 20.1). Bis v2.0 war Nextcloud
+// Pflicht und im Grundbedarf enthalten (840/920 MiB); seit v2.1 steht sie
+// mit 496/576 MiB im Register (PHP-FPM mit Caddy-Anteil 384 MiB, MariaDB und
+// Valkey 192 MiB; im 2-GB-Profil kleinerer Pufferpool und weniger Worker).
 const (
-	RAMBasisKlein    = 840
-	RAMBasisStandard = 920
+	RAMBasisKlein    = 344
+	RAMBasisStandard = 344
 	RAMReserve       = 256
 )
 

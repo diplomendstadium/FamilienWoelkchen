@@ -1,7 +1,30 @@
 {{define "inhalt"}}<h1>Nextcloud</h1>
 {{with .Daten}}{{if .BrokerFehler}}<p class="meldung warnung">Der Systembroker ist nicht erreichbar; der Zustand von Nextcloud ist gerade nicht abrufbar.</p>
-{{else if not .Installiert}}<p class="meldung warnung">Nextcloud ist auf diesem Server nicht eingerichtet. Abhilfe: auf dem Server <code>sudo familienwoelkchen install</code> erneut ausführen.</p>
+{{else if not .Gewaehlt}}<p class="meldung">Nextcloud ist auf diesem Server nicht gewählt.</p>
+{{with .Abwahl}}{{if .Text}}<p><span class="zustand {{.Klasse}}">{{.Text}}</span></p>{{end}}{{end}}
+{{with .Anwahl}}{{if .Text}}<p><span class="zustand {{.Klasse}}">{{.Text}}</span></p>
+{{if .Befunde}}<ul>{{range .Befunde}}<li>{{.}}</li>{{end}}</ul>{{end}}{{end}}{{end}}
+{{if not .Anwahl.Laeuft}}<div class="karte">
+<h2>Nextcloud wählen</h2>
+<p>Nextcloud mit Notizen bietet {{.Bedarf.Zweck}} unter <code>cloud.{{.Domain}}</code>. Sie braucht etwa {{.Bedarf.RAMStandard}} MiB Arbeitsspeicher (2-GB-Server: {{.Bedarf.RAMKlein}} MiB) und einen eigenen, fest reservierten Speicherbereich von mindestens 5 GB. Sie beginnt ohne Dateien und Konten.</p>
+<p>Vorher beim Domainanbieter für <code>cloud.{{.Domain}}</code> dieselben Einträge (A, bei IPv6 auch AAAA) setzen wie für <code>{{.Domain}}</code>. Die Einrichtung prüft zuerst alles und ändert nichts, wenn etwas fehlt; dann steht hier, was zu tun ist. Firewall und SSH bleiben unverändert.</p>
+{{if .WGrund}}<p class="meldung warnung">Zu wenig freier Platz: {{.WGrund}}. Abhilfe: die Festplatte beim Serveranbieter vergrößern oder eine Komponente mit eigenem Speicherbereich abwählen.</p>
+{{else if .WMaxGB}}<p>Auf der Festplatte sind {{.WFrei}} frei; davon bleiben mindestens {{.WRest}} für Mail, Sicherungen, Updates, die übrigen Bereiche und den Programmcode von Nextcloud. Möglich sind 5 bis {{.WMaxGB}} GB, empfohlen {{.WEmpfohlenGB}} GB. Vergrößern geht später, verkleinern nicht.</p>
+<form method="post" action="/nextcloud/waehlen"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+<label for="gb">Größe des Speicherbereichs in GB</label>
+<input type="number" id="gb" name="gb" min="5" max="{{.WMaxGB}}" step="1" value="{{.WEmpfohlenGB}}" required>
+<label><input type="checkbox" name="dns" value="ja" required> Der DNS-Eintrag für cloud.{{.Domain}} ist gesetzt.</label>
+<button type="submit">Nextcloud wählen</button>
+</form>
+<p class="leise">Den ersten Zugang „hausmeister“ setzt danach auf dem Server <code>sudo familienwoelkchen account-reset nextcloud-hausmeister</code>; das Passwort erscheint nur dort.</p>
+{{else}}<p class="leise">Der freie Platz ist gerade nicht abrufbar.</p>{{end}}
+</div>{{end}}
+{{else if not .Installiert}}{{with .Anwahl}}{{if .Text}}<p><span class="zustand {{.Klasse}}">{{.Text}}</span></p>{{end}}{{end}}
+{{with .Abwahl}}{{if .Text}}<p><span class="zustand {{.Klasse}}">{{.Text}}</span></p>{{end}}{{end}}
+{{if not .Abwahl.Laeuft}}<p class="meldung warnung">Nextcloud ist gewählt, aber nicht eingerichtet. Abhilfe: auf dem Server <code>sudo familienwoelkchen install</code> erneut ausführen.</p>{{end}}
 {{else}}
+{{if .HausmeisterFehlt}}<p class="meldung warnung">Nextcloud ist eingerichtet. Den ersten Zugang „hausmeister“ setzt auf dem Server <code>sudo familienwoelkchen account-reset nextcloud-hausmeister</code>; das Passwort erscheint nur dort. Ist das schon geschehen, gilt dieser Hinweis nicht mehr.</p>{{end}}
+{{with .Abwahl}}{{if .Text}}<p><span class="zustand {{.Klasse}}">{{.Text}}</span></p>{{end}}{{end}}
 <div class="karte">
 <p>Nextcloud {{.Version}}{{if .Notizen}} mit Notizen {{.Notizen}}{{end}} unter <a href="{{.Adresse}}">{{.Adresse}}</a>.</p>
 <p><span class="zustand {{.SperreKlasse}}">{{.SperreText}}</span></p>
@@ -41,4 +64,16 @@
 <li><strong>Speicher voll:</strong> Nextcloud hat einen festen Bereich. Ist er voll, lehnt Nextcloud neue Dateien ab; vorhandene bleiben lesbar. Nach dem Vergrößern der Festplatte beim Anbieter oben unter „Speicher vergrößern“ mehr Platz zuweisen.</li>
 </ul>
 </div>
+
+{{if not .Abwahl.Laeuft}}<div class="karte">
+<h2>Nextcloud abwählen</h2>
+<p>Abwählen spart etwa {{.Bedarf.RAMStandard}} MiB Arbeitsspeicher und gibt den Speicherbereich ({{.VGroesse}}) frei. Dabei werden <strong>alle Dateien, Fotos, Kalender, Kontakte, Notizen und Konten</strong> endgültig gelöscht, ebenso Datenbank und Programmcode; danach wird <code>cloud.</code> nicht mehr ausgeliefert. Kleine Sicherungen enthalten Nextcloud danach nicht mehr.</p>
+<p><strong>Wer die Daten behalten will, erstellt vorher ein Vollbackup</strong> (Übersicht → Sicherung) und lädt in Nextcloud wichtige Dateien herunter. Wieder wählen geht später hier; Nextcloud beginnt dann leer.</p>
+<form method="post" action="/nextcloud/abwaehlen"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+<label><input type="checkbox" name="verstanden" value="ja" required> Ich habe verstanden, dass alle Daten in Nextcloud gelöscht werden.</label>
+<label for="wort">Zur Bestätigung „Nextcloud löschen“ eintippen</label>
+<input type="text" id="wort" name="wort" required autocomplete="off" spellcheck="false" pattern="Nextcloud löschen">
+<button class="gefahr" type="submit">Nextcloud abwählen</button>
+</form>
+</div>{{end}}
 {{end}}{{end}}{{end}}

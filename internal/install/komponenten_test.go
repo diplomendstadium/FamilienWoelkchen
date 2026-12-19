@@ -66,21 +66,21 @@ func komponentenInstaller(eingabe string, o Options) (*installer, *bytes.Buffer)
 
 func TestWaehleKomponentenInteraktiv(t *testing.T) {
 	// Leere Antwort und Unsinn werden wiederholt; keine Vorgabe.
-	in, out := komponentenInstaller("\nvielleicht\nja\nnein\nja\nnein\nnein\nnein\nja\n", Options{})
+	in, out := komponentenInstaller("\nvielleicht\nja\nja\nnein\nja\nnein\nnein\nnein\nja\n", Options{})
 	if code := in.waehleKomponenten(); code != 0 {
 		t.Fatal(code, out.String())
 	}
 	o := in.opt
-	if o.NoEtherpad || !o.NoLernspiele || o.NoDNSFilter || !o.NoTor || !o.NoTorFreigaben || !o.NoXMPP || o.Komponenten != "etherpad,dnsfilter" {
+	if o.NoEtherpad || !o.NoLernspiele || o.NoDNSFilter || !o.NoTor || !o.NoTorFreigaben || !o.NoXMPP || o.NoNextcloud || o.Komponenten != "nextcloud,etherpad,dnsfilter" {
 		t.Fatalf("%+v", o)
 	}
-	for _, want := range []string{"pad.familie.test", "lernen.familie.test", "Arbeitsspeicher: etwa", "Bitte „ja“ oder „nein“", "Zusammenfassung", "Immer dabei"} {
+	for _, want := range []string{"cloud.familie.test", "pad.familie.test", "lernen.familie.test", "Arbeitsspeicher: etwa", "Bitte „ja“ oder „nein“", "Zusammenfassung", "Immer dabei"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("Ausgabe ohne %q", want)
 		}
 	}
 	// Bestätigung verneint, neu wählen verneint: Abbruch ohne Änderung.
-	in, out = komponentenInstaller("ja\nja\nja\nja\nja\nja\nnein\nnein\n", Options{})
+	in, out = komponentenInstaller("ja\nja\nja\nja\nja\nja\nja\nnein\nnein\n", Options{})
 	if code := in.waehleKomponenten(); code != ExitUsage || !strings.Contains(out.String(), "nichts verändert") {
 		t.Fatal(code, out.String())
 	}
@@ -97,7 +97,7 @@ func TestWaehleKomponentenOhneTerminal(t *testing.T) {
 		t.Fatal(code, out.String())
 	}
 	in, _ = komponentenInstaller("", Options{NonInteractive: true, Komponenten: "tor,lernspiele"})
-	if code := in.waehleKomponenten(); code != 0 || !in.opt.NoEtherpad || in.opt.NoTor || in.opt.NoLernspiele || !in.opt.NoDNSFilter {
+	if code := in.waehleKomponenten(); code != 0 || !in.opt.NoEtherpad || in.opt.NoTor || in.opt.NoLernspiele || !in.opt.NoDNSFilter || !in.opt.NoNextcloud {
 		t.Fatalf("%d %+v", code, in.opt)
 	}
 	in, _ = komponentenInstaller("", Options{NonInteractive: true, Komponenten: "pads"})
@@ -124,9 +124,24 @@ func TestKomponentenNurBeiErstinstallation(t *testing.T) {
 func TestKomponentenBeimFortsetzen(t *testing.T) {
 	var out bytes.Buffer
 	st := &State{Steps: map[string]string{"pakete": "erledigt"}, Inputs: StoredInputs{Domain: "familie.test", Etherpad: true, DNSFilter: true, Tor: true}}
-	in := &installer{opt: Options{Komponenten: "etherpad,dnsfilter,tor,xmpp"}, st: st, out: &out}
-	if code := in.resolveInputs(); code != 0 || in.opt.NoXMPP || !in.opt.NoTorFreigaben || in.opt.NoEtherpad {
+	in := &installer{opt: Options{Komponenten: "nextcloud,etherpad,dnsfilter,tor,xmpp"}, st: st, out: &out}
+	if code := in.resolveInputs(); code != 0 || in.opt.NoXMPP || !in.opt.NoTorFreigaben || in.opt.NoEtherpad || in.opt.NoNextcloud {
 		t.Fatalf("%d %+v %s", code, in.opt, out.String())
+	}
+	// Ohne Nextcloud begonnen: Die Fortsetzung bleibt ohne; eine Wahl über
+	// --komponenten, die sie nachträglich abwählt, lehnt der Installer ab.
+	ohne := &State{Steps: map[string]string{"pakete": "erledigt"}, Inputs: StoredInputs{Domain: "familie.test", OhneNextcloud: true}}
+	in = &installer{opt: Options{Komponenten: "xmpp"}, st: ohne, out: &out}
+	if code := in.resolveInputs(); code != 0 || !in.opt.NoNextcloud {
+		t.Fatalf("ohne Nextcloud fortgesetzt: %d %+v", code, in.opt)
+	}
+	in = &installer{opt: Options{MitNextcloud: true}, st: ohne, out: &out}
+	if code := in.resolveInputs(); code != 0 || in.opt.NoNextcloud {
+		t.Fatalf("nachträglich gewählt: %d %+v", code, in.opt)
+	}
+	in = &installer{opt: Options{Komponenten: "xmpp"}, st: st, out: &out}
+	if code := in.resolveInputs(); code != ExitUsage || !strings.Contains(out.String(), "Nextcloud wird im Adminbereich") {
+		t.Fatalf("Abwahl beim Fortsetzen: %d", code)
 	}
 	in = &installer{opt: Options{Komponenten: "pads"}, st: st, out: &out}
 	if code := in.resolveInputs(); code != ExitUsage {

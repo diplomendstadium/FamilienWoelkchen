@@ -72,7 +72,14 @@ type StoredInputs struct {
 	// NextcloudBytes ist die bei der Installation gewählte Größe des
 	// Nextcloud-Volumes (SPEC.md 10.3); 0 = noch nicht gewählt.
 	NextcloudBytes uint64 `json:"nextcloud_bytes,omitempty"`
+	// OhneNextcloud: Nextcloud ist nicht gewählt (seit v2.1 wählbar). Das
+	// Feld ist verneint, damit Installationen aus früheren Versionen, in
+	// denen Nextcloud Pflicht war, sie behalten.
+	OhneNextcloud bool `json:"ohne_nextcloud,omitempty"`
 }
+
+// Nextcloud meldet, ob Nextcloud gewählt ist.
+func (si StoredInputs) Nextcloud() bool { return !si.OhneNextcloud }
 
 // LoadState liest den Zustand; ohne Datei liefert es nil.
 func LoadState() (*State, error) {
