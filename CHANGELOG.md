@@ -54,6 +54,9 @@ alle zwölf Befunde behoben, dazu Schutz gegen ähnliche Fehler.
 `docs/v2.1/labor`). Die Grenzfälle fanden vor der Veröffentlichung einen Abbruch der
 Erstinstallation ohne Nextcloud (behoben).
 
+**Nachtrag nach der Veröffentlichung:** Die Download-Befehle im README der Freigabe zeigten
+noch auf v2.0. Im README auf main berichtigt; ein Doku-Test prüft das jetzt.
+
 ### Hinweise für Betreiber
 
 - Das Update braucht keine Bestätigung aus einer zweiten SSH-Verbindung.

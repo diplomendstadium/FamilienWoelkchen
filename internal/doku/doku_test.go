@@ -78,6 +78,24 @@ func TestVersionskoepfe(t *testing.T) {
 	}
 }
 
+// TestDownloadVersion: Die Download-Befehle im README laden die aktuelle
+// Version. In der Freigabe v2.1 zeigten sie noch auf v2.0, weil nur der Kopf
+// geprüft wurde (gefunden bei der Abnahme der veröffentlichten Dateien).
+func TestDownloadVersion(t *testing.T) {
+	v := aktuelleVersion(t)
+	re := regexp.MustCompile(`releases/download/(v[0-9]+\.[0-9]+)/`)
+	for _, datei := range []string{"README.md", "SPEC.md", "PROZESS.md", "PROMPT.md", "release/README.md"} {
+		for _, m := range re.FindAllStringSubmatch(lies(t, datei), -1) {
+			if m[1] != v {
+				t.Errorf("%s: Download-Adresse nennt %s statt der aktuellen Version %s", datei, m[1], v)
+			}
+		}
+	}
+	if !regexp.MustCompile(`releases/download/` + regexp.QuoteMeta(v) + `/familienwoelkchen-install\.sh\.sig`).MatchString(lies(t, "README.md")) {
+		t.Errorf("README.md: Download der Signatur des Startskripts für %s fehlt", v)
+	}
+}
+
 var zahlwort = map[string]int{"eins": 1, "zwei": 2, "drei": 3, "vier": 4, "fünf": 5, "sechs": 6, "sieben": 7,
 	"acht": 8, "neun": 9, "zehn": 10, "elf": 11, "zwölf": 12, "dreizehn": 13, "vierzehn": 14, "fünfzehn": 15,
 	"sechzehn": 16, "siebzehn": 17, "achtzehn": 18, "neunzehn": 19, "zwanzig": 20}
