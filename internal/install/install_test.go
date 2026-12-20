@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -546,5 +547,22 @@ func TestNextcloudOhneNetz(t *testing.T) {
 		if !strings.Contains(u, "\nRestrictAddressFamilies=AF_UNIX\n") || !strings.Contains(u, "\nIPAddressDeny=any\n") || strings.Contains(u, "AF_INET") {
 			t.Errorf("%s mit Netzzugang", n)
 		}
+	}
+}
+
+// TestAutostartOhneNextcloud: Ohne Nextcloud schaltet der Abschluss keine
+// ihrer Units ein (MariaDB und Valkey sind dann maskiert; Laborabnahme v2.1).
+func TestAutostartOhneNextcloud(t *testing.T) {
+	ohne, mit := autostartUnits(false), autostartUnits(true)
+	for _, u := range nextcloud.Units {
+		if slices.Contains(ohne, u) {
+			t.Errorf("ohne Nextcloud: %s wird eingeschaltet", u)
+		}
+		if !slices.Contains(mit, u) {
+			t.Errorf("mit Nextcloud: %s fehlt", u)
+		}
+	}
+	if len(mit) != len(ohne)+len(nextcloud.Units) || !slices.Contains(ohne, "caddy.service") {
+		t.Errorf("übrige Units weichen ab: %v", ohne)
 	}
 }

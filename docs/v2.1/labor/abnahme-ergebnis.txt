@@ -1,0 +1,187 @@
+# v2.1-Abnahme, 20. Dezember 2026, Testbuilds mit Testschlüssel (docs/v2.1/labor/abnahme.sh)
+# Teil A, B und C je eigener Lauf in einer frischen VM; 51 Prüfungen, 0 Fehler.
+# Frühere Läufe fanden einen Produktfehler (Erstinstallation ohne Nextcloud brach im
+# Abschluss ab; behoben vor diesem Lauf) und Fehler im Laborskript (berichtigt).
+# Die Onion-Adresse der Laborfreigabe ist durch <onion> ersetzt.
+
+== A: Grenzinstallation v2.1 auf 25 GB mit allen Komponenten und größter Nextcloud
+VM v21-ziel läuft (SSH-Port 2280, Labor-IP 198.51.100.10)
+Installation 1 in v21-ziel beendet mit Exitcode 2
+  Speicherplatz für Nextcloud
+    Freier Platz auf der Festplatte jetzt:          24,1 GB
+    Mindestens frei für alle übrigen Bereiche:      15,4 GB
+      (Programme, Mailpostfächer, Etherpad, Updates und Wartungscheckpoint,
+  --nextcloud-gb 999: höchstens 8 GB, sonst bleiben weniger als 15,4 GB für die übrigen Bereiche frei. Es wurde nichts verändert.
+OK      zu große Nextcloud abgelehnt, größte mögliche genannt (8 GB), nichts verändert
+Installation 2 in v21-ziel beendet mit Exitcode 0
+OK      Installation v2.1 mit allen Komponenten und Nextcloud 8 GB auf 25 GB: Exitcode 0
+  frei nach der Installation: 12344 MB
+  etherpad 500000000
+  torablage-volume 500000000
+  xmpp-volume 500000000
+OK      Sicherheitsreserve von 4 GiB bleibt frei
+OK      Speicherbereiche von Etherpad, Tor-Freigaben und XMPP je 500 MB
+OK      kein „Plattenplan unterschritten“
+== A: Nextcloud ohne Netz (F-12)
+  
+  IPAddressDeny=::/0 0.0.0.0/0
+  RestrictAddressFamilies=AF_UNIX
+OK      PHP-FPM und Hintergrundjobs: nur AF_UNIX, IPAddressDeny=any
+  status.php: {"installed":true,"maintenance":false,"needsDbUpgrade":false,"version":"35.0.4.3","versionstring":"35.0.4","edition":"","productname":"Nextcloud","extendedSupport":false}
+OK      zweiter Faktor für alle Pflicht: WebDAV mit Kontopasswort abgewiesen (401)
+  WebDAV PUT 201, gleich: ja
+OK      Nextcloud ohne Netz: Upload und Download über WebDAV mit App-Passwort
+  Anmeldeseite 200, Hintergrundjob: Result=success ExecMainStatus=0 
+OK      Anmeldeseite und Hintergrundjob laufen ohne Netz
+OK      Notizen-App aktiv
+== A: VPN-Gerät, Proxy-Schlüssel (F-11) und Firewall-Sets (F-10)
+  Peers im Set: 1
+  Adressanzeige: https://familie.test/werkzeuge/proxy.php?schluessel=…
+OK      proxy.php zeigt bei direktem Aufruf die Adresse mit instanzeigenem Schlüssel
+  Origin null ohne Schlüssel 403, falscher Schlüssel 403, richtiger 200, fremde Seite mit Schlüssel 403
+OK      Origin null nur mit dem Schlüssel der Instanz, fremde Seiten nie
+OK      Schlüsseldatei root 0600
+  Föderation aus: succeeded -, Peers direkt danach: 1
+OK      nach dem Laden der Firewall durch den Installer stehen die Peers sofort wieder im Set
+  Set von Hand geleert: Peers 0, nach 5 s wieder 1
+OK      Set von Hand geleert: Minutenprüfung schreibt es binnen zwei Minuten neu
+  nftables neu gestartet: nach 57 s Peers 1
+OK      nach Neustart von nftables kommt das Gerät binnen zwei Minuten wieder durch
+== A: größte Tor-Freigabe (F-03)
+  größte Datei jetzt: 444907520 Bytes
+  genau: {"angenommen":true}; 5 MB mehr: {"angenommen":false,"meldung":"Die Datei passt nicht in den Speicher der Tor-Freigaben: Gerade passen Dateien bis 444 MB. Mehr Platz schaffen laufende Freigaben beenden oder den Speicher im Adminbereich unter „Tor-Freigaben“ vergrößern."}
+OK      Grenze folgt dem Speicherbereich: die genannte Größe passt, 5 MB mehr nicht
+  443 MB: aktiv 444018694 in 5 s
+OK      Freigabe knapp unter der Grenze angelegt und aktiv
+== A: Tor-Freigabe über HTTP mit 1 Mbit/s (F-04)
+  OK      tor.familie.test: zehn Wiederherstellungscodes einmal angezeigt
+  OK      tor.familie.test: Codes nicht erneut abrufbar
+  {"ok": true}
+  {"ok": true, "id": "c5c1544901fa7cd7", "groesse": 12005926, "dauern": [67.1, 29.0], "onion": "<onion>"} (121 s)
+OK      Upload über Caddy und Verwaltung mit 1 Mbit/s: Teil von 8 MiB braucht über eine Minute und kommt an, Freigabe aktiv
+  DIENST_AUSGEFALLEN seit der Installation: keine
+OK      keine Ausfallmeldung
+OK      Teil A: 14 Dienstprofile erzwingend geladen (gefunden: 14)
+  [Hinweis] Freigabe – Vertrauensanker
+  [Hinweis] Domain und DNS – Reverse-DNS 198.51.100.10
+  [Hinweis] VPN – Tor-Modus
+  [Hinweis] Updates – Updates und Versionen
+  [Hinweis] Sicherung – Backupstatus
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+  [Hinweis] Mail – Port 25 ausgehend und eingehend
+OK      Teil A: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      Teil A: Integritätsprüfung ohne Befund
+OK      Teil A: AppArmor hat nichts verweigert
+
+Abnahme v2.1: 24 Prüfungen, 0 Fehler
+# (Die Schlusszeile von Teil A schrieb das Skript nicht selbst: Es wurde während des
+#  Laufs an einer späteren Stelle bearbeitet; alle Prüfungen von Teil A sind oben vollständig.)
+
+== B: 2 GB RAM, ohne Nextcloud
+VM v21-ziel läuft (SSH-Port 2280, Labor-IP 198.51.100.10)
+Installation 1 in v21-ziel beendet mit Exitcode 0
+    [OK] Arbeitsspeicher: 1.9 GiB nutzbar: 2-GB-Profil mit kleineren Einstellungen; alle Komponenten zusammen bräuchten mit Reserve 2012 MiB (vorhanden 1974 MiB). Wählbar ist etwa: Nextcloud mit Notizen, Etherpad, Lernspiele, DNS-Filterlisten, Tor-Modus, Tor-Freigaben (1884 MiB); der Installer prüft die Wahl
+  Nextcloud: nicht gewählt (im Adminbereich unter „Nextcloud“ nachträglich wählbar)
+  Hinweis: Reverse-DNS fehlt oder passt nicht (siehe Vorprüfung).
+OK      Installation v2.1 ohne Nextcloud auf 2 GB RAM: Exitcode 0
+  masked masked masked inactive
+OK      MariaDB, Valkey und PHP-FPM maskiert, kein cloud., kein Startseitenlink
+  familienwoelkchen-etherpad.service                 253 MiB
+  familienwoelkchen-dns.service                      201 MiB
+  caddy.service                                       35 MiB
+  familienwoelkchen-tor.service                       29 MiB
+  familienwoelkchen-vpn.service                       16 MiB
+  familienwoelkchen-lernen.service                    16 MiB
+  familienwoelkchen-broker.service                    15 MiB
+  familienwoelkchen-podcast.service                   15 MiB
+  Summe der Spitzen: 742 MiB
+  Mem:            1974         796         309           4        1051        1178
+  Swap:              0           0           0
+  642
+  0
+OK      Messlauf auf 2 GB: kein Abbruch wegen Speichermangel
+== B: Paketupdate mit maskierten Nextcloud-Diensten
+  Setting up php8.4-fpm (8.4.29-1~deb13u1) ...
+  Processing triggers for man-db (2.13.1-1) ...
+  Processing triggers for php8.4-fpm (8.4.29-1~deb13u1) ...
+  danach: masked/inactive masked/inactive masked/inactive 
+OK      Neuinstallation der Pakete läuft durch, Dienste bleiben maskiert und aus
+== B: XMPP trotz knappem Platz wählen
+  xmpp-abwahl: succeeded -
+  frei 21717 MB, Plan 11163 MB, hart 5331 MB, Füllung 13469 MB
+  Lage: {'fehlt': 2915987200, 'frei': 8247689216, 'hart': 5331838208, 'hart_ok': True, 'plan': 11163676416, 'plan_ok': False, 'volume': 500000000}
+OK      Lage: Plan unterschritten, harte Grenze eingehalten
+  normale Wahl: failed XMPP_FEHLER
+  Wahl trotz Platz: succeeded -
+OK      normale Wahl scheitert, Wahl trotz Warnung gelingt, „Plattenplan unterschritten“ offen
+OK      nach dem Freiräumen gilt das Ereignis binnen drei Minuten als behoben
+== B: Nextcloud nachträglich wählen und abwählen
+  Wahl: {'empfohlen_gb': 5, 'frei': 21217046528, 'max_gb': 9, 'rest_min': 11737418240}
+  mit allen Komponenten: failed NEXTCLOUD_RAM
+  {"befunde":["Zu wenig Arbeitsspeicher: Die bisherige Wahl braucht zusammen mit Nextcloud etwa 2012 MiB mit Reserve; vorhanden sind 1974 MiB.","Abhilfe: eine andere Komponente abwählen (etwa Etherpad) oder einen Server mit mehr Arbeitsspeicher nehmen."]}
+OK      2 GB mit allen Komponenten: Nextcloud abgelehnt mit Bedarf und Abhilfe, nichts verändert
+  xmpp-abwahl: succeeded -
+  nextcloud-anwahl ohne XMPP: succeeded -
+OK      Nextcloud nachträglich gewählt: läuft, cloud. ausgeliefert
+  Nextcloud-Konto „hausmeister“ zurückgesetzt. Bei der nächsten Anmeldung folgt die TOTP-Einrichtung.
+OK      Hausmeister-Zugang über account-reset nextcloud-hausmeister
+  nextcloud-abwahl: succeeded -
+  danach: masked masked masked volume-weg
+OK      Abwahl: Dienste maskiert, Speicherbereich gelöscht, cloud. aus
+  DIENST_AUSGEFALLEN: keine
+OK      keine Ausfallmeldung
+OK      Teil B: 14 Dienstprofile erzwingend geladen (gefunden: 14)
+  [Hinweis] Freigabe – Vertrauensanker
+  [Hinweis] Domain und DNS – Reverse-DNS 198.51.100.10
+  [Hinweis] Updates – Updates und Versionen
+  [Hinweis] Sicherung – Backupstatus
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+  [Hinweis] Mail – Port 25 ausgehend und eingehend
+OK      Teil B: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      Teil B: Integritätsprüfung ohne Befund
+OK      Teil B: AppArmor hat nichts verweigert
+
+Abnahme v2.1: 16 Prüfungen, 0 Fehler
+
+== C: Grenzinstallation v2.0 auf 25 GB mit allen Komponenten
+VM v21-ziel läuft (SSH-Port 2280, Labor-IP 198.51.100.10)
+Installation 1 in v21-ziel beendet mit Exitcode 0
+OK      Installation v2.0 mit allen Komponenten auf 25 GB: Exitcode 0
+  vorher: etherpad 1073741824
+  vorher: torablage-volume 1000000000
+  vorher: xmpp-volume 1000000000
+== C: Update v2.0 → v2.1 ohne SSH-Bestätigung
+Running as unit: fw-freigaben.service; invocation ID: 8ca01744599848ccb334b01404c16dbb
+  Erfolgreich abgeschlossen nach 1:21: erfolgreich
+  FamilienWölkchen: installiert v2.1 
+  Debian-Updates: installiert (4 Pakete) 
+  Nextcloud: keine 35.0.4
+  Der Server startet in einer Minute einmal neu, damit die Updates wirksam werden.
+  Dauer des Updates: 181 s
+OK      Update v2.0 → v2.1 auf 25 GB läuft ohne SSH-Bestätigung durch
+  nachher: etherpad 500000000
+  nachher: torablage-volume 500000000
+  nachher: xmpp-volume 500000000
+OK      Speicherbereiche in alter Standardgröße auf 500 MB verkleinert
+OK      Inhalt des verkleinerten Speicherbereichs erhalten
+OK      bestehende Installation behält Nextcloud
+== C: Grenze für neue Postfachzugänge (F-05)
+  sechs neue Zugänge: ok ok ok ok ok abgelehnt
+OK      fünf neue Zugänge gemeldet, der sechste abgelehnt und als Problem gemeldet
+  DIENST_AUSGEFALLEN seit Beginn des Updates: keine
+OK      keine Ausfallmeldung seit dem Update
+OK      nach dem Update: 14 Dienstprofile erzwingend geladen (gefunden: 14)
+  [Hinweis] Freigabe – Vertrauensanker
+  [Hinweis] Domain und DNS – Reverse-DNS 198.51.100.10
+  [Hinweis] Sicherung – Backupstatus
+  [Hinweis] Mail – Reputation der Server-IP (Sperrlisten)
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+  [Hinweis] Mail – Port 25 ausgehend und eingehend
+OK      nach dem Update: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      nach dem Update: Integritätsprüfung ohne Befund
+OK      nach dem Update: AppArmor hat nichts verweigert
+
+Abnahme v2.1: 11 Prüfungen, 0 Fehler

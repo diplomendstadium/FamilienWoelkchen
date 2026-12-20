@@ -1609,13 +1609,23 @@ func LaeuftNach(ctx context.Context, unit string, zustand func(string) string, w
 	}
 }
 
-func (in *installer) stepFinish(ctx context.Context) error {
+// autostartUnits sind die Units, die der Abschluss einschaltet und als
+// laufend verlangt. Die Nextcloud-Units nur mit gewählter Nextcloud: Ohne sie
+// sind MariaDB und Valkey maskiert, und „systemctl enable“ schlüge fehl
+// (gefunden in der Laborabnahme v2.1, Teil B).
+func autostartUnits(mitNextcloud bool) []string {
 	units := []string{"nftables.service", "unbound.service", "chrony.service", "caddy.service", "familienwoelkchen-broker.service", "ssh.service"}
 	sockets, services := verwaltungUnits()
 	units = append(append(units, sockets...), services...)
 	units = append(units, betriebUnitsAktiv...)
-	units = append(units, nextcloud.Units...)
-	units = append(units, vpnUnits...)
+	if mitNextcloud {
+		units = append(units, nextcloud.Units...)
+	}
+	return append(units, vpnUnits...)
+}
+
+func (in *installer) stepFinish(ctx context.Context) error {
+	units := autostartUnits(in.st.Inputs.Nextcloud())
 	if err := in.run(ctx, "systemctl", append([]string{"enable"}, units...)...); err != nil {
 		return err
 	}

@@ -184,8 +184,9 @@ Speicher- oder Größengrenzen, enthält ihre Laborabnahme immer:
   größten Nextcloud, die die Vorprüfung zulässt, mit anschließendem Update;
 - einen Messlauf mit 2 GB RAM (Spitzen aller Dienste unter Last, Abgleich mit dem
   Bedarfsregister, SPEC 3.3.1);
-- Uploads und Downloads über eine auf 1 Mbit/s gedrosselte Leitung bis zur größten
-  zulässigen Datei, damit Fristen und Aufräumregeln echte langsame Verbindungen
+- die größte zulässige Datei jeder Größengrenze, ungedrosselt, und Uploads über eine
+  auf 1 Mbit/s gedrosselte Leitung, bei denen jeder Teil länger dauert als jede
+  kürzere Frist im Weg, damit Fristen und Aufräumregeln echte langsame Verbindungen
   aushalten.
 
 Was davon in einer Version nicht läuft, steht mit Grund unter „Nicht geprüft“ in

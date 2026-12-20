@@ -4,6 +4,68 @@ Alle Versionen von FamilienWölkchen. Format: neueste Version oben. Jede Version
 einen Abschnitt **Hinweise für Betreiber**. Ausführlich mit allen Prüfnachweisen stehen
 die Versionen in [release-notes/](release-notes/).
 
+## v2.1 – 20. Dezember 2026
+
+Antwort auf das externe Review vom 19. Dezember 2026 ([audits](audits/README.md)):
+alle zwölf Befunde behoben, dazu Schutz gegen ähnliche Fehler.
+
+**Neu:**
+
+- **Nextcloud wählbar:** Bei der Installation an- oder abwählbar wie die übrigen
+  Komponenten (`--komponenten nextcloud,…`), im Adminbereich nachträglich mit
+  Größenwahl wählbar und nach Häkchen, eingetipptem „Nextcloud löschen“ und frischer
+  Bestätigung abwählbar. Ohne Nextcloud laufen MariaDB, Valkey und PHP-FPM nicht.
+- **Komponenten trotz knappem Platz:** Etherpad, Tor-Freigaben und XMPP lassen sich
+  nach ausführlicher Warnung auch über den Plattenplan hinaus wählen; die
+  Sicherheitsreserve bleibt frei, „Plattenplan unterschritten“ steht in der
+  Fehlerübersicht, bis wieder Platz ist.
+- **Neue Postfachzugänge begrenzt (F-05):** höchstens fünf in 24 Stunden, jeder als
+  Sicherheitsereignis mit Warnmail gemeldet.
+- **Dienstmatrix** in SPEC.md 5.9 und **PROZESS.md** für die Arbeitsweise.
+
+**Geändert:**
+
+- **Plattenplan nach Auswahl (F-01, F-02):** eine Quelle für Platten- und RAM-Bedarf;
+  12,9 GiB ohne, 19,0 GiB mit allen wählbaren Komponenten.
+- **Speicherbereiche 500 MB** für Etherpad, Tor-Freigaben und XMPP, in Schritten von
+  0,5 GB vergrößerbar; alte 1-GB-Bereiche schrumpfen beim Update, wenn höchstens
+  300 MB belegt sind.
+- **Tor-Freigaben (F-03, F-04):** Größte Datei folgt dem freien Speicher; ein Teil des
+  Uploads darf 10 Minuten dauern, unfertige Uploads verfallen erst nach einer Stunde
+  ohne Fortschritt.
+- **Podcast-Abruf (F-11):** `Origin: null` nur mit dem instanzeigenen Schlüssel.
+- **Weniger Dauertakt (F-10):** eine gebündelte Dienstprüfung, Firewall-Sets nur bei
+  Änderung, minütlich gegen den Kernel geprüft, nach jedem Laden sofort neu.
+- **VPN-Ausgangs-Mixer** mit bis zu 20 Verbindungen; Pause zwischen
+  Geschwindigkeitsmessungen 60 bis 240 Minuten.
+- **Nextcloud ohne Netz (F-12).**
+- **DNS-Transparenz (F-08), Begleitdokumente (F-07, F-09):** README nennt, wer welche
+  DNS-Anfragen sieht; veraltete Angaben berichtigt, Doku-Tests verhindern neue.
+- **Prüfwerkzeuge (F-06):** GitHub Actions, Race-Detektor, Formatprüfung,
+  Abdeckungs-Sperrklinke.
+- **Abhängigkeiten:** Etherpad 3.3.30, Node.js 26.15.1, Prosody 13.0.9 und Go-Module.
+
+**Behoben:**
+
+- Die 1-MiB-Grenze für die Ausgabe von Hilfsprogrammen wirkte nicht.
+
+**Geprüft:** `tools/test` mit GitHub Actions; Laborabnahme mit 25-GB-Grenzinstallation,
+2-GB-Messlauf ohne Nextcloud und Update v2.0 → v2.1 auf 25 GB (51 Prüfungen bestanden,
+`docs/v2.1/labor`). Die Grenzfälle fanden vor der Veröffentlichung einen Abbruch der
+Erstinstallation ohne Nextcloud (behoben).
+
+### Hinweise für Betreiber
+
+- Das Update braucht keine Bestätigung aus einer zweiten SSH-Verbindung.
+- Bestehende Installationen behalten Nextcloud.
+- Speicherbereiche in der alten Standardgröße mit höchstens 300 MB Inhalt werden auf
+  500 MB verkleinert; vergrößerte bleiben, wie sie sind.
+- Wer AudioTeppich als lokale Datei nutzt, trägt die Adresse des Abrufdiensts einmal
+  neu ein: über das VPN `https://DEINE-DOMAIN/werkzeuge/proxy.php` öffnen und die
+  angezeigte Adresse unter „Werkstatt → Proxy“ eintragen.
+- Nach einer nachträglichen Wahl von Nextcloud zeigt
+  `sudo familienwoelkchen account-reset nextcloud-hausmeister` das erste Passwort.
+
 ## v2.0 – 16. Dezember 2026
 
 **Neu:**
