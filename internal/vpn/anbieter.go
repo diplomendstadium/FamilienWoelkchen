@@ -22,8 +22,9 @@ import (
 // Schnittstelle AnbSchnittstelle(n), die Routingtabelle AnbTabelle(n) und die
 // Hilfsadressen Hilfe4(n) und Hilfe6(netz6, n).
 const (
-	// MaxAnbieter ist die höchste Zahl hinterlegter Verbindungen.
-	MaxAnbieter = 10
+	// MaxAnbieter ist die höchste Zahl hinterlegter Verbindungen (seit v2.1
+	// 20; Tabellen 51831–51850, Hilfsadressen .1–.20, Namen bis wg-fw-anb20).
+	MaxAnbieter = 20
 	// anbPraefix ist der gemeinsame Anfang der Anbieter-Schnittstellen.
 	anbPraefix = "wg-fw-anb"
 	// anbTabelleBasis + n ist die Routingtabelle der Verbindung n; sie kennt

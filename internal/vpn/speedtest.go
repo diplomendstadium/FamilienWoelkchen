@@ -2,7 +2,7 @@ package vpn
 
 // Speedtests der Anbieter-Verbindungen (SPEC.md 12.5): Stehen mehr als vier
 // gesunde Verbindungen zur Verfügung, lädt der WireGuard-Adapter nach einer
-// zufälligen Pause von 20 bis 90 Minuten über jede von ihnen nacheinander
+// zufälligen Pause von 60 bis 240 Minuten über jede von ihnen nacheinander
 // eine Testdatei (höchstens SpeedtestBytes oder SpeedtestDauer). Bis zur
 // nächsten Runde meiden neue Zuweisungen das langsamste Fünftel (abgerundet);
 // Geräte auf einer solchen Verbindung wechseln im Ruhezustand. Schaffen alle
@@ -34,9 +34,11 @@ import (
 const (
 	// SpeedtestAb: so viele gesunde Verbindungen braucht es mindestens.
 	SpeedtestAb = 5
-	// Pause zwischen zwei Runden (zufällig, gleichverteilt).
-	SpeedtestPauseMin = 20 * time.Minute
-	SpeedtestPauseMax = 90 * time.Minute
+	// Pause zwischen zwei Runden, vor jeder Runde neu zufällig und
+	// gleichverteilt (seit v2.1 60–240 statt 20–90 Minuten: mit bis zu 20
+	// Verbindungen bleibt die Datenmenge so bei höchstens etwa 4,8 GB am Tag).
+	SpeedtestPauseMin = 60 * time.Minute
+	SpeedtestPauseMax = 240 * time.Minute
 	// SpeedtestSchnellMbps: Liegen alle Messungen einer Runde darüber,
 	// bleiben alle Verbindungen in Gebrauch.
 	SpeedtestSchnellMbps = 100
@@ -100,7 +102,7 @@ func (d *Dienst) speedSpeichern(ctx context.Context) {
 	}
 }
 
-// speedPlanen legt den nächsten Zeitpunkt fest: 20 bis 90 Minuten ab jetzt.
+// speedPlanen legt den nächsten Zeitpunkt fest: 60 bis 240 Minuten ab jetzt.
 func (d *Dienst) speedPlanen() {
 	if d.SpeedtestPause > 0 {
 		d.speedNaechste = d.jetzt().Add(d.SpeedtestPause)

@@ -467,7 +467,7 @@ func TestAnbieterGrenzen(t *testing.T) {
 	if l := ansichten(t, r); l[3].Nr != 4 || l[3].Endpunkt != "198.51.100.7:51820" || !fs.anbSoll.Verbindungen[4].Erzwingen {
 		t.Fatalf("%+v", l)
 	}
-	for _, nr := range []int{0, 11, -1} {
+	for _, nr := range []int{0, MaxAnbieter + 1, -1} {
 		if r, _ := rufe(t, d, "anbieter.entfernen", map[string]int{"nr": nr}); r.OK {
 			t.Fatalf("Nummer %d angenommen", nr)
 		}
@@ -726,5 +726,38 @@ func TestAnbieterTabelleText(t *testing.T) {
 		if !strings.Contains(s, teil) {
 			t.Errorf("fehlt: %s\n%s", teil, s)
 		}
+	}
+}
+
+// v2.1: Bis zu 20 Verbindungen; Schnittstellennamen passen in IFNAMSIZ,
+// Tabellen und Hilfsadressen sind eindeutig und kollidieren mit nichts
+// Bekanntem; die Speedtest-Pause liegt bei 60 bis 240 Minuten.
+func TestAnbieterZwanzig(t *testing.T) {
+	if MaxAnbieter != 20 || SpeedtestPauseMin != 60*time.Minute || SpeedtestPauseMax != 240*time.Minute {
+		t.Fatal("Grenzen")
+	}
+	n6 := netip.MustParsePrefix("fd12:3456:789a:1::/64")
+	tab, hilfe4, hilfe6 := map[int]bool{AltTabelle: true, 253: true, 254: true, 255: true}, map[netip.Addr]bool{}, map[netip.Addr]bool{}
+	for nr := 1; nr <= MaxAnbieter; nr++ {
+		if s := AnbSchnittstelle(nr); len(s) > 15 {
+			t.Errorf("%s zu lang", s)
+		} else if n, ok := anbNrAusSchnittstelle(s); !ok || n != nr {
+			t.Errorf("%s nicht erkannt", s)
+		}
+		if tab[AnbTabelle(nr)] {
+			t.Errorf("Tabelle %d doppelt", AnbTabelle(nr))
+		}
+		tab[AnbTabelle(nr)] = true
+		if n, ok := anbNrAusTabelle(AnbTabelle(nr)); !ok || n != nr {
+			t.Errorf("Tabelle %d nicht erkannt", AnbTabelle(nr))
+		}
+		h4, h6 := Hilfe4(nr), Hilfe6(n6, nr)
+		if hilfe4[h4] || !HilfeNetz4.Contains(h4) || hilfe6[h6] || !HilfeNetz6(n6).Contains(h6) {
+			t.Errorf("Hilfsadressen %d: %v %v", nr, h4, h6)
+		}
+		hilfe4[h4], hilfe6[h6] = true, true
+	}
+	if _, ok := anbNrAusTabelle(AnbTabelle(MaxAnbieter + 1)); ok {
+		t.Error("Tabelle 21 erkannt")
 	}
 }

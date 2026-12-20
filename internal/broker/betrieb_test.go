@@ -37,6 +37,14 @@ func betriebUmgebung(t *testing.T) *time.Time {
 		return "active"
 	}
 	Laufzeit = func() (time.Duration, error) { return time.Hour, nil }
+	// Die gebündelte Abfrage folgt dem jeweils gesetzten UnitZustand.
+	UnitZustaende = func(ctx context.Context, units []string) map[string]string {
+		z := map[string]string{}
+		for _, u := range units {
+			z[u] = UnitZustand(ctx, u)
+		}
+		return z
+	}
 	t.Cleanup(func() {
 		if evStore != nil {
 			evStore.Close()
@@ -494,5 +502,24 @@ func TestAbkuerzungOps(t *testing.T) {
 	}
 	if l := lesen()["liste"].([]any); len(l) != 0 {
 		t.Fatal(l)
+	}
+}
+
+// Befund F-10: Ein Aufruf für alle Units; die Blöcke folgen der Reihenfolge
+// der Argumente. Unvollständige oder fremde Ausgaben ergeben „unbekannt“.
+func TestZustaendeLesen(t *testing.T) {
+	units := []string{"caddy.service", "ssh.service", "gibtsnicht.service"}
+	z := zustaendeLesen(units, "ActiveState=active\n\nActiveState=failed\n\nActiveState=inactive\n")
+	if z["caddy.service"] != "active" || z["ssh.service"] != "failed" || z["gibtsnicht.service"] != "inactive" {
+		t.Fatal(z)
+	}
+	for _, out := range []string{"", "ActiveState=active\n\nActiveState=failed\n", "Id=x\n\nActiveState=a\n\nActiveState=b"} {
+		z := zustaendeLesen(units, out)
+		if z["caddy.service"] != "unbekannt" && out != "Id=x\n\nActiveState=a\n\nActiveState=b" {
+			t.Errorf("%q: %v", out, z)
+		}
+		if out == "Id=x\n\nActiveState=a\n\nActiveState=b" && (z["caddy.service"] != "unbekannt" || z["ssh.service"] != "a") {
+			t.Errorf("%q: %v", out, z)
+		}
 	}
 }

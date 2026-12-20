@@ -16,7 +16,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/lokalrpc"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/vpn"
 )
 
 const (
@@ -125,6 +127,7 @@ func (in *installer) netzOhneBestaetigung(ctx context.Context, nft []byte) error
 		in.run(context.Background(), "nft", "-f", nftConf)
 		return fmt.Errorf("Firewall nicht ladbar: %w", err)
 	}
+	vpnSetsErneuern(ctx)
 	return nil
 }
 
@@ -202,6 +205,7 @@ func (in *installer) stepNetwork(ctx context.Context) error {
 		NetRollback(context.Background())
 		return fmt.Errorf("Firewall nicht ladbar: %w", err)
 	}
+	vpnSetsErneuern(ctx)
 	if err := in.run(ctx, "systemctl", "enable", "nftables.service"); err != nil {
 		NetRollback(context.Background())
 		return err
@@ -401,4 +405,15 @@ func hstsClient(pool *x509.CertPool, addr netip.Addr) *http.Client {
 		},
 		TLSClientConfig: &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12},
 	}}
+}
+
+// vpnSetsErneuern bittet den VPN-Adapter nach dem Laden der Firewall, seine
+// Peer-Sets sofort neu zu schreiben (Befund F-10: er schreibt sonst nur bei
+// Änderung und prüft den Kernel einmal je Minute). Läuft er nicht oder kennt
+// er die Operation noch nicht (Update), genügt diese Prüfung; deshalb
+// zählt ein Fehler hier nicht.
+var vpnSetsErneuern = func(ctx context.Context) {
+	c, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	lokalrpc.Aufruf(c, vpn.Socket, "sets.erneuern", nil, nil)
 }

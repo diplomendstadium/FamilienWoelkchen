@@ -41,7 +41,7 @@ FamilienWölkchen bietet:
   direkt zu einer IP-Adresse umgehen ihn (Einzelheiten unter „DNS: wer sieht was“
   in Teil 2). Auf Wunsch
   läuft der Verkehr eines Geräts zusätzlich über das Tor-Netz oder über den
-  VPN-Ausgangs-Mixer: bis zu zehn Verbindungen zu kommerziellen VPN-Anbietern wie
+  VPN-Ausgangs-Mixer: bis zu zwanzig Verbindungen zu kommerziellen VPN-Anbietern wie
   Mullvad oder IVPN, auf die der Server die Geräte zufällig und wechselnd verteilt;
   die langsamsten meidet er dabei von selbst. Die Startseite zeigt mit einem
   grünen oder roten Punkt, ob das Gerät gerade über das eigene VPN verbunden ist.
@@ -1013,12 +1013,13 @@ Nutzt du Verbindungen verschiedener Anbieter, sieht außerdem kein einzelner Anb
 alle deine Aktivitäten, und das, ohne dass du selbst ständig Zugänge wechseln musst.
 
 Unter „VPN-Ausgangs-Mixer“ fügst du die WireGuard-Konfigurationen der Anbieter ein;
-bis zu zehn solcher Verbindungen sind möglich, etwa zu Servern in verschiedenen
+bis zu zwanzig solcher Verbindungen sind möglich, etwa zu Servern in verschiedenen
 Ländern. Jedes Mixer-Gerät nutzt zufällig eine davon und erhält
 alle zwei Stunden eine andere, aber nur, wenn es gerade nichts überträgt; fällt eine
 Verbindung aus, wechseln ihre Geräte sofort auf eine funktionierende. Jeder
 Verbindung kannst du einen Namen geben, etwa „Mullvad Frankfurt“. Hast du fünf oder
-mehr Verbindungen, misst der Server alle 20 bis 90 Minuten (zufällig) ihre
+mehr Verbindungen, misst der Server nach einer jedes Mal neu ausgelosten Pause von
+60 bis 240 Minuten ihre
 Geschwindigkeit, indem er über jede eine Testdatei von Cloudflare lädt (höchstens
 25 MB oder 10 Sekunden; Cloudflare sieht nur die Adresse des Anbieters). Bis zur
 nächsten Messung meidet er das langsamste Fünftel, außer alle schaffen über

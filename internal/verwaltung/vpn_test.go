@@ -471,7 +471,7 @@ func TestVPNAnbieter(t *testing.T) {
 	}
 	wantRedirect(t, c.post("/mixer", "aktion", "speichern", "konfig", konfig), "/mixer")
 	b = c.do("GET", "/mixer", nil).Body.String()
-	for _, w := range []string{"vpn.example.net:51820", "10.66.1.2", "10.64.0.1", "verbunden", "<h2>Verbindung 1</h2>", "Mit Passwort und Code bestätigen", "bis zu 10 Ausgangsverbindungen"} {
+	for _, w := range []string{"vpn.example.net:51820", "10.66.1.2", "10.64.0.1", "verbunden", "<h2>Verbindung 1</h2>", "Mit Passwort und Code bestätigen", "bis zu 20 Ausgangsverbindungen"} {
 		if !strings.Contains(b, w) && !(w == "verbunden" && strings.Contains(b, "noch kein Handshake")) {
 			t.Errorf("Mixer-Seite ohne %q", w)
 		}
@@ -533,8 +533,8 @@ func TestVPNAnbieter(t *testing.T) {
 	if b = c.do("GET", "/mixer", nil).Body.String(); !strings.Contains(b, "nur Buchstaben") || !strings.Contains(b, "IVPN Berlin") {
 		t.Fatalf("ungültiger Name:\n%s", b)
 	}
-	if r := c.post("/mixer", "aktion", "entfernen", "nr", "11", "verstanden", "ja"); r.Code != http.StatusBadRequest {
-		t.Fatalf("Nummer 11: %d", r.Code)
+	if r := c.post("/mixer", "aktion", "entfernen", "nr", "21", "verstanden", "ja"); r.Code != http.StatusBadRequest {
+		t.Fatalf("Nummer 21: %d", r.Code)
 	}
 	wantRedirect(t, c.post("/mixer", "aktion", "entfernen", "nr", "1"), "/mixer")
 	if len(wg.sets.Anb4) != 1 {

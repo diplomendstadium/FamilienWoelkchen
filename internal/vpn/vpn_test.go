@@ -633,10 +633,40 @@ func TestAbgleichNachReload(t *testing.T) {
 	d.TorGewaehlt = func() bool { return true }
 	a, _ := d.S.Anlegen(ctx, "A", neuerPub(t), 0)
 	d.Abgleichen(ctx)
+	// Befund F-10: Ohne Änderung schreibt der Abgleich nicht.
+	fs.log = nil
+	d.Abgleichen(ctx)
+	if slices.Contains(fs.log, "sets") {
+		t.Fatal("ohne Änderung geschrieben", fs.log)
+	}
+	// Neuladen der Firewall leert die Sets: die Minutenprüfung schreibt neu,
+	// ohne Verbindungen zu trennen.
 	fs.v4, fs.v6, fs.getrennt = nil, nil, nil
+	if neu, err := d.SetsPruefen(ctx); !neu || err != nil {
+		t.Fatal(neu, err)
+	}
+	if !enthaelt(fs.v4, Adresse4(a.Index)) || len(fs.getrennt) != 0 {
+		t.Fatal(fs.v4, fs.getrennt)
+	}
+	if neu, _ := d.SetsPruefen(ctx); neu {
+		t.Fatal("ohne Abweichung neu geschrieben")
+	}
+	// sets.erneuern (Installer nach nft -f): der nächste Abgleich schreibt.
+	fs.v4, fs.v6 = nil, nil
+	if r, _ := rufe(t, d, "sets.erneuern", nil); r.OK {
+		t.Fatal("fw-vpn darf sets.erneuern")
+	}
+	if a := lokalrpc.Verteile(ctx, d.Ops(), "root", []byte(`{"v":1,"op":"sets.erneuern","args":null}`)); !a.OK {
+		t.Fatal(a)
+	}
 	d.Abgleichen(ctx)
 	if !enthaelt(fs.v4, Adresse4(a.Index)) || len(fs.getrennt) != 0 {
 		t.Fatal(fs.v4, fs.getrennt)
+	}
+	// Ein Lesefehler gilt als Abweichung.
+	fs.lesenFehler = errors.New("nft")
+	if neu, _ := d.SetsPruefen(ctx); !neu {
+		t.Fatal("Lesefehler übergangen")
 	}
 }
 

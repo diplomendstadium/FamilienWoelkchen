@@ -103,7 +103,7 @@ func TestAnbieterSpeedtest(t *testing.T) {
 	// Nur vier gesunde Verbindungen: keine Messung, später erneut schauen.
 	now = now.Add(SpeedtestPauseMin)
 	frisch()
-	wahl = []int{4200}
+	wahl = []int{int((SpeedtestPauseMax - SpeedtestPauseMin) / time.Second)}
 	d.SpeedtestRunde(ctx)
 	if len(gemessen) != 0 || d.speedNaechste != now.Add(SpeedtestPauseMax) {
 		t.Fatalf("gemessen %v, nächste in %v", gemessen, d.speedNaechste.Sub(now))

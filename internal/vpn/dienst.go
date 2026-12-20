@@ -66,7 +66,7 @@ type Dienst struct {
 	// Speedtest misst eine Ausgangsverbindung (nil: keine Speedtests;
 	// im Betrieb die Funktion Speedtest, SPEC.md 12.5).
 	Speedtest SpeedtestFunk
-	// SpeedtestPause ersetzt die zufällige Pause von 20 bis 90 Minuten
+	// SpeedtestPause ersetzt die zufällige Pause von 60 bis 240 Minuten
 	// durch eine feste (nur Testbuild im Labor, SPEC.md 22.4); 0 = Standard.
 	SpeedtestPause time.Duration
 	// Ausgang liest Boot-ID und gesendete Bytes der Ethernet-Schnittstellen
@@ -77,7 +77,14 @@ type Dienst struct {
 	netz6     netip.Prefix
 	serverPub string
 	fehler    bool
-	zuletzt   time.Time
+	// setsText ist der zuletzt geschriebene Stand der Firewall-Sets (Befund
+	// F-10): Der Abgleich schreibt nur bei Änderung; SetsPruefen vergleicht
+	// jede Minute mit dem Kernel, und SetsErneuern (nach dem Neuladen der
+	// Firewall) leert ihn, damit der nächste Abgleich sofort schreibt.
+	setsText string
+	setsSoll Sets
+	erneuern chan struct{}
+	zuletzt  time.Time
 	// klassen ist der zuletzt eingetragene Pfad je Adresse (normal/tor/anbieter).
 	klassen map[netip.Addr]string
 
@@ -289,8 +296,12 @@ func (d *Dienst) abgleichen(ctx context.Context) error {
 			}
 		}
 	}
-	if err := d.Sys.SetsSetzen(ctx, sets); err != nil {
-		return fmt.Errorf("Firewall-Sets: %w", err)
+	if text := SetsText(sets); text != d.setsText {
+		if err := d.Sys.SetsSetzen(ctx, sets); err != nil {
+			d.setsText = ""
+			return fmt.Errorf("Firewall-Sets: %w", err)
+		}
+		d.setsText, d.setsSoll = text, sets
 	}
 	// Wechselt eine Adresse den Pfad oder fällt sie heraus, werden ihre
 	// bestehenden Verbindungen getrennt: Die Sets prüfen zwar jedes Paket,
@@ -408,6 +419,8 @@ func (d *Dienst) Umschalten(ctx context.Context, id, modus string) (Geraet, erro
 		return g, err
 	}
 	adressen := []netip.Addr{Adresse4(g.Index), Adresse6(d.netz6, g.Index)}
+	// Der Kernelstand dient gleich als Nachweis: erzwungen schreiben.
+	d.setsText = ""
 	if err := d.abgleichen(ctx); err != nil {
 		return g, fmt.Errorf("%w: Sperre: %v", ErrUmschaltung, err)
 	}
@@ -456,6 +469,7 @@ func (d *Dienst) Umschalten(ctx context.Context, id, modus string) (Geraet, erro
 	if err := d.S.UmschaltungBeenden(ctx, id); err != nil {
 		return g, err
 	}
+	d.setsText = ""
 	if err := d.abgleichen(ctx); err != nil {
 		return g, fmt.Errorf("Freigabe: %w", err)
 	}
@@ -467,6 +481,7 @@ func (d *Dienst) Umschalten(ctx context.Context, id, modus string) (Geraet, erro
 		if k := ist.Klasse(a); k != soll {
 			// Nicht im erwarteten Pfad: wieder sperren.
 			d.S.UmschaltungBeginnen(ctx, id, modus)
+			d.setsText = ""
 			d.abgleichen(ctx)
 			return g, fmt.Errorf("%w: %s im Pfad %q statt %q", ErrUmschaltung, a, k, soll)
 		}
@@ -533,10 +548,75 @@ func (d *Dienst) dnsBereinigen(ctx context.Context) {
 	}
 }
 
+// SetsErneuern lässt den nächsten Abgleich die Sets sofort schreiben (nach
+// dem Neuladen der Firewall, Operation „sets.erneuern“).
+func (d *Dienst) SetsErneuern() {
+	d.mu.Lock()
+	d.setsText = ""
+	if d.erneuern == nil {
+		d.erneuern = make(chan struct{}, 1)
+	}
+	ch := d.erneuern
+	d.mu.Unlock()
+	select {
+	case ch <- struct{}{}:
+	default:
+	}
+}
+
+// SetsPruefen vergleicht den Kernelstand mit dem zuletzt geschriebenen und
+// schreibt bei Abweichung sofort neu (etwa nach einem Neustart von
+// nftables, der die Sets leert). Meldet, ob neu geschrieben wurde.
+func (d *Dienst) SetsPruefen(ctx context.Context) (bool, error) {
+	d.mu.Lock()
+	text, soll := d.setsText, d.setsSoll
+	d.mu.Unlock()
+	if text == "" {
+		return false, nil // der nächste Abgleich schreibt ohnehin
+	}
+	ist, err := d.Sys.SetsLesen(ctx)
+	if err == nil && gleicheSets(ist, soll) {
+		return false, nil
+	}
+	d.mu.Lock()
+	if d.setsText == text {
+		d.setsText = ""
+	}
+	d.mu.Unlock()
+	return true, d.Abgleichen(ctx)
+}
+
+// gleicheSets vergleicht die Peer-Sets ohne Rücksicht auf die Reihenfolge.
+func gleicheSets(a, b Sets) bool {
+	fa, fb := a.felder(), b.felder()
+	for i := range fa {
+		x, y := *fa[i].a, *fb[i].a
+		if len(x) != len(y) {
+			return false
+		}
+		m := make(map[netip.Addr]bool, len(x))
+		for _, v := range x {
+			m[v] = true
+		}
+		for _, v := range y {
+			if !m[v] {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // Laufen führt die Takte aus, bis ctx endet.
 func (d *Dienst) Laufen(ctx context.Context) {
 	ab := time.NewTicker(AbgleichTakt)
 	defer ab.Stop()
+	d.mu.Lock()
+	if d.erneuern == nil {
+		d.erneuern = make(chan struct{}, 1)
+	}
+	erneuern := d.erneuern
+	d.mu.Unlock()
 	mess := time.NewTicker(MessTakt)
 	defer mess.Stop()
 	d.Messen(ctx)
@@ -544,6 +624,10 @@ func (d *Dienst) Laufen(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
+		case <-erneuern:
+			if err := d.Abgleichen(ctx); err != nil {
+				d.Logf("Abgleich fehlgeschlagen: %v", err)
+			}
 		case <-ab.C:
 			if err := d.Abgleichen(ctx); err != nil {
 				d.Logf("Abgleich fehlgeschlagen: %v", err)
@@ -559,6 +643,9 @@ func (d *Dienst) Laufen(ctx context.Context) {
 		case <-mess.C:
 			if err := d.Messen(ctx); err != nil {
 				d.Logf("Messung fehlgeschlagen: %v", err)
+			}
+			if neu, err := d.SetsPruefen(ctx); neu {
+				d.Logf("Firewall-Sets wichen vom Soll ab und wurden neu geschrieben (Fehler: %v)", err)
 			}
 			d.dnsBereinigen(ctx)
 		}
@@ -701,6 +788,15 @@ func (d *Dienst) konfig(g Geraet) (map[string]string, error) {
 // Ops liefert die Operationsliste.
 func (d *Dienst) Ops() map[string]lokalrpc.Op {
 	ops := map[string]lokalrpc.Op{
+		// Nach dem Neuladen der Firewall (Installer als root): Sets sofort
+		// neu schreiben, damit Geräte nicht bis zur Minutenprüfung fehlen.
+		"sets.erneuern": {Erlaubt: []string{"root"}, Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
+			if err := lokalrpc.Leer(raw); err != nil {
+				return nil, err
+			}
+			d.SetsErneuern()
+			return nil, nil
+		}},
 		"status": {Erlaubt: append([]string{"fw-monitor"}, erlaubt...), Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
 			if err := lokalrpc.Leer(raw); err != nil {
 				return nil, err

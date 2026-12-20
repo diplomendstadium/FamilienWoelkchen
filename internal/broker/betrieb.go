@@ -39,9 +39,10 @@ var (
 		_, err := sysx.Run(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"start", "--no-block", JobsUnit}, Timeout: 10 * time.Second})
 		return err
 	}
-	UnitZustand                              = unitState
-	Zustellweg   benachrichtigung.Zustellweg = benachrichtigung.KeinMailweg{}
-	InstallState                             = "/var/lib/familienwoelkchen/installation.json"
+	UnitZustand                               = unitState
+	UnitZustaende                             = unitStates
+	Zustellweg    benachrichtigung.Zustellweg = benachrichtigung.KeinMailweg{}
+	InstallState                              = "/var/lib/familienwoelkchen/installation.json"
 )
 
 // unitParam ordnet die überwachten Units ihrem Ereignisparameter zu.
@@ -61,6 +62,40 @@ func unitState(ctx context.Context, u string) string {
 		return "unbekannt"
 	}
 	return s
+}
+
+// unitStates fragt die Zustände aller Units mit einem einzigen Aufruf ab
+// (Befund F-10: bisher ein systemctl-Prozess je Unit und Minute). Fehlt
+// eine Unit in der Antwort, gilt sie als „unbekannt“.
+func unitStates(ctx context.Context, units []string) map[string]string {
+	args := append([]string{"show", "--property=ActiveState"}, units...)
+	b, err := sysx.Output(ctx, sysx.Cmd{Prog: "systemctl", Args: args, Timeout: 20 * time.Second})
+	if err != nil {
+		b = nil
+	}
+	return zustaendeLesen(units, string(b))
+}
+
+// zustaendeLesen ordnet die Blöcke von „systemctl show“ (je Unit einer, in
+// der Reihenfolge der Argumente, durch Leerzeilen getrennt) den Units zu.
+func zustaendeLesen(units []string, out string) map[string]string {
+	z := make(map[string]string, len(units))
+	var bloecke []string
+	for _, b := range strings.Split(strings.TrimSpace(out), "\n\n") {
+		if strings.TrimSpace(b) != "" {
+			bloecke = append(bloecke, b)
+		}
+	}
+	for i, u := range units {
+		z[u] = "unbekannt"
+		if len(bloecke) != len(units) {
+			continue
+		}
+		if s, ok := strings.CutPrefix(strings.TrimSpace(bloecke[i]), "ActiveState="); ok && s != "" && !strings.Contains(s, "\n") {
+			z[u] = s
+		}
+	}
+	return z
 }
 
 // Zustand des Festplattenschutzes im Broker (eine Instanz, persistiert).
@@ -329,13 +364,14 @@ func init() {
 				// vermerkt und löst keine Mail aus.
 				ruhe := ruhegrund(ctx)
 				aus := []string{}
+				zustaende := UnitZustaende(ctx, FixedUnits)
 				for _, u := range FixedUnits {
 					p := unitParam[u]
 					if ncAbsichtlichGestoppt(u) || epAbsichtlichGestoppt(u) || torAbsichtlichGestoppt(u) || lernenAbsichtlichGestoppt(u) || torDateienAbsichtlichGestoppt(u) || xmppAbsichtlichGestoppt(u) || mailAbsichtlichGestoppt(u) || vollbackupGesperrt(u) {
 						st.ResolveParam(ctx, "DIENST_AUSGEFALLEN", "system", p)
 						continue
 					}
-					switch UnitZustand(ctx, u) {
+					switch zustaende[u] {
 					case "active", "reloading":
 						st.ResolveParam(ctx, "DIENST_AUSGEFALLEN", "system", p)
 					case "failed", "inactive":

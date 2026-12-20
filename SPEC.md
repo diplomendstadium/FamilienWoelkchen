@@ -554,7 +554,7 @@ Server ohne IPv6 läuft.
 | A42 | Mailprogramme lassen sich einrichten: automatische Einrichtung für Thunderbird (Autoconfig) und schriftliche Anleitung für die manuelle Einrichtung in README und Mailoberfläche | S8, T38 |
 | A43 | Startseite mit Impressum, dessen Text der Betreiber im Adminbereich anpasst; Werkzeuge unter „Sonstiges“ als eigenständige HTML-Dateien ohne externe Abhängigkeiten, als Progressive Web App installierbar und offline nutzbar, mit Rückweg, gemeinsamen Namen und Symbolen | S2, T39, T45 |
 | A44 | Empfangsvermerk mit Zeit und Aliasadresse über jeder ins Sammelpostfach zugestellten Mail, ohne Adressen anderer Empfänger preiszugeben | S8, T46 |
-| A45 | Ausgang über bis zu zehn VPN-Anbieter-Verbindungen pro Gerät mit zufälliger Zuweisung, Wechsel im Ruhezustand, sofortigem Ausweichen bei Störung und geschlossenem Ausfallverhalten einschließlich DNS und IPv6 | S7, T47 |
+| A45 | Ausgang über bis zu zwanzig (bis v2.0: zehn) VPN-Anbieter-Verbindungen pro Gerät mit zufälliger Zuweisung, Wechsel im Ruhezustand, sofortigem Ausweichen bei Störung und geschlossenem Ausfallverhalten einschließlich DNS und IPv6 | S7, T47 |
 | A46 | Update aus dem Adminbereich mit Anzeige, die angehaltene Verwaltung und geplanten Neustart übersteht | S3, T48 |
 | A47 | „DNS jetzt prüfen“ erkennt gerade geänderte Einträge einer Maildomain sofort | S8, T49 |
 | A48 | Startseite zeigt, ob das Gerät über das eigene VPN verbunden ist, und öffentlich die installierte Version | S2, T50 |
@@ -2849,7 +2849,7 @@ gesperrt ist.
 
 ### 12.5 VPN-Ausgangs-Mixer: Ausgang über kommerzielle VPN-Anbieter
 
-Der Betreiber kann in der VPN-Verwaltung bis zu zehn WireGuard-Verbindungen zu
+Der Betreiber kann in der VPN-Verwaltung bis zu zwanzig (bis v2.0: zehn) WireGuard-Verbindungen zu
 kommerziellen VPN-Anbietern hinterlegen (auch mehrere Server desselben Anbieters).
 Geräte im Modus anbieter erreichen das Internet nach dem DNS-Filter ausschließlich
 über eine dieser Verbindungen. Der Modus wird je Gerät bewusst gewählt; welche
@@ -2926,7 +2926,8 @@ die Nummer seiner Verbindung, die Geräteseite den Endpunkt.
 
 **Aufbau.** Alles liegt im Hauptnamensraum und braucht nur CAP_NET_ADMIN. Verbindung
 N hat die Schnittstelle `wg-fw-anbN` (MTU des Gerätetunnels), die ihr verschlüsseltes
-UDP über die normale Route des Servers schickt, und die Routingtabelle 51830+N, die nur
+UDP über die normale Route des Servers schickt, und die Routingtabelle 51830+N (51831
+bis 51850; keine andere Tabelle des Systems liegt in diesem Bereich), die nur
 die Standardroute über `wg-fw-anbN` kennt (IPv6 nur, wenn IPv6 über diese Verbindung
 geht). Für jede Adresse eines Anbieter-Geräts und für die Hilfsadressen des
 DNS-Filters gibt es ein Regelpaar: Priorität 9100 `from ADRESSE lookup TABELLE` der
@@ -2951,7 +2952,15 @@ Hilfsadressen die Tabelle selbst. Ein Anbieter-Gerät steht nur dann in den Peer
 wenn Schnittstelle, Gegenstelle, Adressen, Routen und das Regelpaar jeder Adresse
 seiner Verbindung im Kernel gelesen und nachgewiesen sind und der DNS-Filter die
 aktuelle Zuordnung übernommen hat. Lädt die Firewall neu, sind Peer-Sets und Tabelle
-leer; der nächste Abgleich (höchstens 15 Sekunden) setzt beide nur gemeinsam wieder.
+leer; der Abgleich setzt beide nur gemeinsam wieder. Seit v2.1 (Befund F-10)
+schreibt der Abgleich (alle 15 Sekunden) die Sets nur, wenn sich der Soll-Stand
+geändert hat; einmal je Minute liest der Adapter die Sets aus dem Kernel und
+schreibt bei jeder Abweichung oder einem Lesefehler sofort neu. Lädt der Installer
+die Firewall, ruft er danach die Operation `sets.erneuern` (nur root) am Socket des
+Adapters auf, der dann sofort schreibt; nach einem Neustart von nftables auf
+anderem Weg bleiben Geräte bis zur Minutenprüfung gesperrt, nie offen.
+Moduswechsel schreiben weiter erzwungen, weil der Kernelstand danach als Nachweis
+gelesen wird.
 Ein eigener Netz-Namensraum wäre gleichwertig, bräuchte aber CAP_SYS_ADMIN.
 
 Für Anbieter-Geräte gelten die Regeln normaler Geräte weiter: Sperrlisten,
@@ -2978,7 +2987,8 @@ höchstens 20 Sekunden) den Weg nach; scheitert sie, bleiben die Geräte dieser
 Verbindung gesperrt.
 
 **Geschwindigkeit.** Stehen mindestens fünf gesunde Verbindungen zur Verfügung, misst
-der WireGuard-Adapter nach einer zufälligen Pause von 20 bis 90 Minuten nacheinander
+der WireGuard-Adapter nach einer vor jeder Runde neu zufällig und gleichverteilt
+gezogenen Pause von 60 bis 240 Minuten (bis v2.0: 20 bis 90) nacheinander
 über jede von ihnen die Datenrate: Er lädt von `speed.cloudflare.com` (Pfad `__down`)
 eine Testdatei, höchstens 25 MB oder 10 Sekunden je Verbindung, samt Aufbau höchstens
 25 Sekunden. Die Verbindung geht von der Hilfsadresse der Verbindung aus und damit
@@ -3861,7 +3871,10 @@ Ist ein Mailweg gestört, etwa weil Port 25 für die externe Adresse noch nicht
 nachgewiesen ist oder das Sammelpostfach sein Kontingent erreicht hat, zeigt das
 Adminpanel das dauerhaft an; es gibt keinen Ausweichkanal über fremde Dienste.
 
-**Ruhezeiten der Ausfallmeldung.** Die minütliche Dienstprüfung vermerkt
+**Ruhezeiten der Ausfallmeldung.** Die minütliche Dienstprüfung fragt die Zustände
+aller überwachten Units mit einem einzigen `systemctl show` ab (seit v2.1, Befund
+F-10; bisher ein Prozess je Unit); eine Antwort, die nicht genau einen Block je Unit
+enthält, gilt für alle als „unbekannt“ und löst nichts aus. Sie vermerkt
 `DIENST_AUSGEFALLEN` (und löst damit eine Mail aus) nicht, wenn ein Dienst planmäßig
 angehalten ist: während einer laufenden Installation oder Wiederholung (Phase nicht
 fertig und Installationszustand in den letzten 30 Minuten geschrieben; eine
@@ -4911,7 +4924,7 @@ beauftragt:
 | T44 | `prepare` bricht ab, wenn es frühere Freigaben gibt und der Updatepfad fehlt oder die neueste ausschließt; eine v1.0-Instanz lehnt eine Freigabe ohne Pfad ab (`U1_FREIGABE_ABGELEHNT/pfad`) und aktualisiert danach auf v1.2; v1.1 aktualisiert auf v1.2; jedes Update in höchstens 20 Minuten, das Kopieren einer großen Freigabedatei belegt kaum Speicher (`TestCopyNoFollowStreamt`) |
 | T45 | Jedes Werkzeug ohne externe Skripte, Stile, Schriften und Bilder (Test); lokal per `file://` vollständig nutzbar ohne Fehlermeldung; je Werkzeug ein Manifest mit Name „FamilienWölkchen · NAME“, Kurzname, eigenem Geltungsbereich und Symbolen in 192 und 512 Pixeln, ausgeliefert als `application/manifest+json`; in Chromium als App installierbar; Service Worker hält das Werkzeug ohne Netz nutzbar und liefert nach Änderung den neuen Stand, sobald Netz besteht; Link „← FamilienWölkchen“ online sichtbar, lokal ausgeblendet; keine Versionsnummern; Kfz-Kosten und Zählerstände zeigen zuerst nur „JSON-Datei öffnen“ und „Neu beginnen“ bzw. „Fahrzeug anlegen“, laden keine Datendatei automatisch und schreiben nichts in den Browserspeicher; ein früher im Browser gespeicherter Zählerstand lässt sich übernehmen und verschwindet erst nach dem Speichern als Datei; Favicon-Daten-URL vollständig (Test); Impressum: Knopf in der Fußleiste von Startseite und Sonstiges, Standardtext bei leerem Feld, Betreibertext nach Speichern, Reparatur und Update unverändert, eingegebenes HTML erscheint als Text, Text über 4000 Zeichen abgelehnt, Hinweis im Adminbereich nur bei leerem Feld |
 | T46 | Mail an einen Alias ohne Postfach: Vermerk mit Datum, Uhrzeit (Europe/Berlin, Sommer- und Winterzeit per Unit-Test mit eingestellter Uhr) und Adresse oben im Klartext und in der Kopfzeile; zwei Aliase in einer Mail: beide genannt; gemischte Empfänger mit Alias-Postfach und Bcc: Alias-Postfach erhält die Mail unverändert, kein Vermerk nennt eine fremde Adresse; signierte und verschlüsselte Mail nur mit Kopfzeile, S/MIME- und OpenPGP-Signatur bleiben gültig; Benachrichtigung des Servers ohne Vermerk; Klartext-, HTML- und Mail mit Anhängen bleiben in Thunderbird vollständig lesbar; Zustellschritt gestoppt: Mails bleiben in der Warteschlange und werden nach dem Start zugestellt; Kontingentablehnung von Dovecot kommt bei Postfix unverändert an; große Mail bis zur Größengrenze ohne übermäßigen Speicher; ein von außen gesetztes ORCPT auf Port 25 wird abgelehnt, ein ORCPT, das nicht ins Sammelpostfach führt, ergibt keinen Vermerk |
-| T47 | Labor mit Anbieter-VM und zwei hinterlegten Verbindungen: Anbieter-Gerät erreicht das Internet nur über seine zugewiesene Verbindung und DNS nur über deren DNS-Server durch den Tunnel (Beobachtung am äußeren Interface); Geräte verteilen sich zufällig auf beide Verbindungen; Verbindung gestoppt oder Endpunkt blockiert: ihre Geräte weichen innerhalb von drei Minuten plus einem Abgleich auf die andere aus, ohne direkten Weg dazwischen; beide gestört, Schnittstelle `wg-fw-anbN`, Routingregel, Route oder Tabelle `inet familienwoelkchen-anbieter` entfernt, Firewall neu geladen, Neustart, Wiederherstellung, Moduswechsel normal↔anbieter mit bestehenden Verbindungen, IPv6 mit und ohne IPv6 beim Anbieter: kein direkter Nutzdaten-, DNS- oder IPv6-Weg; Übernahme einer gespeicherten Einzelverbindung als Verbindung 1 und Abbau von `wg-fw-anb` und Tabelle 51821 beim Update; elfte Verbindung und doppelte Konfiguration abgelehnt; Dienste des Servers und Podcast-Abruf bleiben erreichbar; Sperrlisten und Torrent-Regeln wirken; Konfiguration mit unzulässigen Schlüsseln abgelehnt; private Schlüssel in keiner Status-API und keinem Protokoll; normale und Tor-Geräte unbeeinflusst; zufällige Erstzuweisung, Ausweichen, Wechsel nach zwei Stunden nur im Ruhezustand, Übernahme der Zuweisung aus dem Kernel, Warnung nach zehn Minuten ohne Handshake, Ereignis je Verbindung mit Benachrichtigung nach einer Stunde (Unit-Tests mit eingestellter Uhr und festem Zufall); Regelpaare und Verbindungswechsel im unprivilegierten Netz-Namensraum geprüft (Unit-Test); mit vier echten kommerziellen Verbindungen auf einem echten Server geprüft (Abschnitt 22.3, v1.5): Verteilung, Ausweichen, alle gestört, Regeln gelöscht, Tor gestört, Moduswechsel und Wechsel im Ruhezustand ohne ein einziges direktes Paket |
+| T47 | Labor mit Anbieter-VM und zwei hinterlegten Verbindungen: Anbieter-Gerät erreicht das Internet nur über seine zugewiesene Verbindung und DNS nur über deren DNS-Server durch den Tunnel (Beobachtung am äußeren Interface); Geräte verteilen sich zufällig auf beide Verbindungen; Verbindung gestoppt oder Endpunkt blockiert: ihre Geräte weichen innerhalb von drei Minuten plus einem Abgleich auf die andere aus, ohne direkten Weg dazwischen; beide gestört, Schnittstelle `wg-fw-anbN`, Routingregel, Route oder Tabelle `inet familienwoelkchen-anbieter` entfernt, Firewall neu geladen, Neustart, Wiederherstellung, Moduswechsel normal↔anbieter mit bestehenden Verbindungen, IPv6 mit und ohne IPv6 beim Anbieter: kein direkter Nutzdaten-, DNS- oder IPv6-Weg; Übernahme einer gespeicherten Einzelverbindung als Verbindung 1 und Abbau von `wg-fw-anb` und Tabelle 51821 beim Update; einundzwanzigste Verbindung und doppelte Konfiguration abgelehnt; Dienste des Servers und Podcast-Abruf bleiben erreichbar; Sperrlisten und Torrent-Regeln wirken; Konfiguration mit unzulässigen Schlüsseln abgelehnt; private Schlüssel in keiner Status-API und keinem Protokoll; normale und Tor-Geräte unbeeinflusst; zufällige Erstzuweisung, Ausweichen, Wechsel nach zwei Stunden nur im Ruhezustand, Übernahme der Zuweisung aus dem Kernel, Warnung nach zehn Minuten ohne Handshake, Ereignis je Verbindung mit Benachrichtigung nach einer Stunde (Unit-Tests mit eingestellter Uhr und festem Zufall); Regelpaare und Verbindungswechsel im unprivilegierten Netz-Namensraum geprüft (Unit-Test); mit vier echten kommerziellen Verbindungen auf einem echten Server geprüft (Abschnitt 22.3, v1.5): Verteilung, Ausweichen, alle gestört, Regeln gelöscht, Tor gestört, Moduswechsel und Wechsel im Ruhezustand ohne ein einziges direktes Paket |
 | T48 | Update aus dem Adminbereich mit Checkpoint und anschließendem Neustart: die Seite zeigt durchgehend Stand oder erwartete Unterbrechung, die Verwaltungsdomains zeigen während der angehaltenen Verwaltung die Wartungsseite mit Schritt und ohne Version, nach dem Ende erscheint das Ergebnis ohne Handgriff oder, wenn die Verwaltung neu gestartet wurde, nach dem Hinweis auf die neue Anmeldung; ohne Skript lädt sich die Seite selbst neu |
 | T49 | „DNS jetzt prüfen“ erkennt einen geänderten Eintrag sofort, obwohl vorher eine andere oder negative Antwort im Cache lag; nur der Maildienst darf den Cache leeren lassen, nur vor „DNS jetzt prüfen“ und nur für eingetragene Domains; der Broker lehnt ungültige, einstufige, lokale und reservierte Namen ab; scheitert das Leeren, läuft die Prüfung trotzdem; `unbound-control` ist nur über `/run/unbound.ctl` erreichbar (keine Netzadresse), Mitglied der Gruppe unbound ist nur der Broker |
 | T50 | Startseite, Sonstiges und Impressum aus dem VPN (normales und Anbieter-Gerät) mit grüner Anzeige „Eigenes VPN aktiv“, von außen und im Tor-Modus mit roter Anzeige und Erklärung; `index.vpn.html` von außen 404; beide Fassungen mit `Cache-Control: no-store`; Anzeige ohne Skript und nicht allein über Farbe; Fußleiste mit drei gleich gestalteten Knöpfen, Versionsnummer gleich der installierten Version; Quelltext-Link öffnet einen neuen Tab |
