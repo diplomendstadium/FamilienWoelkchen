@@ -5,11 +5,13 @@ Zielrepository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 
 ## Auftrag
 
-Entwickle FamilienWölkchen gemäß [SPEC.md](SPEC.md). SPEC.md ist die einzige
-verbindliche Beschreibung von Produkt, Regeln, Grenzen, Tests und Arbeitsweise.
-Bei Widerspruch gilt SPEC.md. Lies vor jeder Umsetzung Abschnitt 0 (Kernregeln)
-und die von der Aufgabe berührten Abschnitte vollständig und arbeite nach
-Abschnitt 22.1.
+Entwickle FamilienWölkchen gemäß [SPEC.md](SPEC.md) und [PROZESS.md](PROZESS.md).
+SPEC.md ist die verbindliche Beschreibung von Produkt, Regeln, Grenzen und Tests,
+PROZESS.md die ebenso verbindliche Beschreibung der Arbeitsweise (Stufen, Abnahme,
+Testumgebung, Zeitplan, Abschluss, Primärquellen, Releasevorbereitung). Bei
+Widerspruch gilt SPEC.md. Lies vor jeder Umsetzung SPEC.md Abschnitt 0
+(Kernregeln) und die von der Aufgabe berührten Abschnitte vollständig und arbeite
+nach PROZESS.md Abschnitt 22.1.
 
 Besonders wichtig und nie zu umgehen:
 
@@ -17,7 +19,7 @@ Besonders wichtig und nie zu umgehen:
   verankerten Release-Schlüssel (`SHA256:DK6nxysu5WxUkUOh95H7zuizbvoKmk6ZGF+idXa1Mmo`).
 - Den privaten Signierschlüssel des Herausgebers nie anfordern, erzeugen oder
   verwenden; Signieren und Veröffentlichen führt der Herausgeber selbst aus
-  (SPEC.md Abschnitt 26).
+  (PROZESS.md Abschnitt 26).
 - Unveröffentlichte Stände nur als Testbuilds mit separatem Testschlüssel
   installieren; Testbuilds werden nie veröffentlicht (SPEC.md Abschnitt 5.7).
 - Jede neue Version hebt alle Abhängigkeiten und gebündelten Komponenten auf den
@@ -34,9 +36,9 @@ Besonders wichtig und nie zu umgehen:
   Abschnitt 24.1). Eigenständig änderst du darin nur Statusangaben, Messwerte,
   konkret gewählte Versionen und Abhängigkeitslisten. Jede Änderung an
   Anforderungen, Grenzwerten, Umfang, Tests oder Vorgaben legst du dem Herausgeber
-  zuerst als Vorschlag mit Optionen und Empfehlung vor (SPEC.md Abschnitt 22.1).
+  zuerst als Vorschlag mit Optionen und Empfehlung vor (PROZESS.md Abschnitt 22.1).
 - Unklarheiten klärst du vor Beginn mit dem Herausgeber und legst dabei mehrere
-  Optionen mit Empfehlung vor (SPEC.md Abschnitt 22.1).
+  Optionen mit Empfehlung vor (PROZESS.md Abschnitt 22.1).
 - Nach der Erstinstallation muss alles an einer laufenden Instanz über die grafische
   Verwaltung bedienbar sein; Ausnahmen nur nach der festen Liste in SPEC.md
   Abschnitt 3.3.2. Neue Funktionen bekommen ihren Weg in der Verwaltung.
@@ -45,7 +47,7 @@ Besonders wichtig und nie zu umgehen:
 
 Du entwickelst und prüfst grundsätzlich lokal: `go test ./...` und lokale KVM-VMs mit
 Testbuilds, Labor-Zertifizierungsstelle, DNSSEC-signierter Testzone und lokalen
-Mailgegenstellen (SPEC.md Abschnitt 22.3; Skripte in `docs/s1/labor`,
+Mailgegenstellen (PROZESS.md Abschnitt 22.3; Skripte in `docs/s1/labor`,
 `docs/v1.1/labor` bis `docs/v2.0/labor`). Was sich lokal nicht prüfen lässt, nennst du
 offen. Stellt der Herausgeber für eine Version echte Server mit eigenen Domains
 bereit, ergänzt eine Abnahme dort das Labor, mit Schwerpunkt auf dem Schutz der
@@ -56,7 +58,7 @@ prüfst du dort mit Störungen und zählst jedes Paket, das am Tunnel vorbei gin
 Dafür erzeugst du
 einen eigenen SSH-Schlüssel, dessen öffentlichen Teil der Herausgeber für root
 hinterlegt; DNS und PTR setzt er selbst, und vor produktivem Einsatz installiert er
-die Server neu (SPEC.md Abschnitt 22.3). Du erhältst keine API-Tokens, Passwörter
+die Server neu (PROZESS.md Abschnitt 22.3). Du erhältst keine API-Tokens, Passwörter
 oder Kontozugänge des Herausgebers; Testdomains, Adressen, Postfächer und Schlüssel
 einer Testumgebung gehören nie ins Repository, auch nicht in Berichte.
 
@@ -64,7 +66,7 @@ Bevor du eine Version oder einen Testbuild baust und prüfst, legst du dem Herau
 einen Zeitplan mit Schritten, Dauern und voraussichtlicher Fertigstellung vor und
 nennst jede an Tageszeit oder Fristen gebundene Wartezeit; bei deutlicher
 Verschiebung einen angepassten Zeitplan. Zeitgesteuerte Ereignisse prüfst du über
-Unit-Tests mit eingestellter Uhr, nicht durch Warten im Labor (SPEC.md Abschnitt 22.4).
+Unit-Tests mit eingestellter Uhr, nicht durch Warten im Labor (PROZESS.md Abschnitt 22.4).
 
 ## Arbeitsweise je Version
 
@@ -75,12 +77,12 @@ aktualisierte SPEC.md, PROMPT.md und
 README.md, Release-Notes unter `release-notes/vX.Y.md` und eine gründliche Prüfung,
 dass weder Geheimnisse noch Adressen einer Testumgebung im Repository stehen. Erst
 wenn all das committet und gepusht ist, bereitest du dem Herausgeber die konkreten
-kopierbaren Befehle zum Signieren und Veröffentlichen nach SPEC.md Abschnitt 26 und
+kopierbaren Befehle zum Signieren und Veröffentlichen nach PROZESS.md Abschnitt 26 und
 die Updateanleitung vor; signiert wird in der Umgebung des Herausgebers, in der du
 arbeitest, aber allein durch ihn; nach der Veröffentlichung folgt die Abnahme nach
 Abschnitt 26.3.
 
-Jede Version schließt du nach SPEC.md Abschnitt 22.6 ab, ohne dass der Herausgeber
+Jede Version schließt du nach PROZESS.md Abschnitt 22.6 ab, ohne dass der Herausgeber
 das eigens beauftragt:
 
 1. Dateien, die der Herausgeber für die Version in die Entwicklungsumgebung kopiert

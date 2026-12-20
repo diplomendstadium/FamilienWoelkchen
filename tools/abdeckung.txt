@@ -42,7 +42,7 @@ github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung 63.7
 github.com/diplomendstadium/FamilienWoelkchen/internal/sonstiges 85.7
 github.com/diplomendstadium/FamilienWoelkchen/internal/sshsig 76.8
 github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson 87.6
-github.com/diplomendstadium/FamilienWoelkchen/internal/sysx 66.5
+github.com/diplomendstadium/FamilienWoelkchen/internal/sysx 77.0
 github.com/diplomendstadium/FamilienWoelkchen/internal/testadressen 88.9
 github.com/diplomendstadium/FamilienWoelkchen/internal/tor 68.4
 github.com/diplomendstadium/FamilienWoelkchen/internal/tordateien 58.3

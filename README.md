@@ -530,7 +530,8 @@ Passwort, eigener zweiter Faktor). Der Adminbereich sieht deine Freigaben nicht.
   noch fertig ausliefert. Der Eintrag bleibt dir
   noch 30 Tage mit seinen Zählern sichtbar. Höchstens 20 Freigaben sind gleichzeitig
   aktiv.
-- **Speicher.** Die Tor-Freigaben haben einen eigenen Speicherbereich von 1 GB. Im
+- **Speicher.** Die Tor-Freigaben haben einen eigenen Speicherbereich von anfangs
+  500 MB. Im
   Adminbereich unter **Tor-Freigaben** vergrößerst du ihn, wählst die Komponente ab
   (dabei wird alles gelöscht) oder siehst, warum ein Update sie nicht eingeschaltet
   hat.
@@ -574,7 +575,7 @@ Im Adminbereich unter **XMPP** verwaltest du alles:
   nicht online war, verfallen. Gruppenchats sind nur für Mitglieder und merken sich
   die letzten 20 Nachrichten bis zum nächsten Neustart. Bilder und Dateien: höchstens
   20 MB je Datei und 100 MB je Konto und Tag, nach 7 Tagen gelöscht. XMPP hat einen
-  eigenen Speicherbereich von 1 GB, den du hier vergrößern kannst.
+  eigenen Speicherbereich von anfangs 500 MB, den du hier vergrößern kannst.
 - **Ehrlich gesagt.** Die Ende-zu-Ende-Verschlüsselung (OMEMO) machen die Apps; der
   Server kennt aber Kontaktlisten und Gruppen. Anrufe zwischen den Apps klappen nicht
   in jedem Netz, weil FamilienWölkchen keinen Vermittlungsserver dafür betreibt.
@@ -712,8 +713,8 @@ gibt es das Pad noch nicht, wird es angelegt.
 - **Abgeschaltet:** Chat, Import von Dateien, Etherpads eigene Verwaltung, Plugins und
   jeder Kontakt zu fremden Diensten. Herunterladen als Text oder HTML geht.
 - **Grenzen:** höchstens 1.000 Pads, 256 KiB Text je Pad, 30 gleichzeitige Editoren
-  und ein fester Speicherbereich von 1 GiB; ist er fast voll, nimmt Etherpad keine
-  neuen Pads mehr an.
+  und ein eigener Speicherbereich von anfangs 500 MB, den du im Adminbereich unter
+  „Etherpad“ vergrößerst; ist er fast voll, nimmt Etherpad keine neuen Pads mehr an.
 - **Missbrauch:** Im Adminbereich unter „Etherpad“ suchst du ein Pad über seinen
   Namen oder Link und kannst es sperren (sofort unzugänglich, umkehrbar) oder
   endgültig löschen; beides verlangt eine frische Bestätigung mit Passwort und Code.
@@ -864,10 +865,10 @@ nötig**. Einzelne Bestandteile lassen sich bewusst nicht auf dem Server austaus
 Die Go-Bibliotheken sind ins signierte Programm einkompiliert, und Pakete direkt aus
 der npm-Registry nachzuladen, wäre ein Einfallstor für Angriffe über die Lieferkette.
 Funde in Programmteilen, die gar nicht ins Programm eingebaut sind, führt die Seite
-gesondert als „kein Handlungsbedarf“; sie lösen keine Mail aus. Seit v1.10 enthält das
-Etherpad-Bündel außerdem nur noch den Datenbanktreiber, den es wirklich nutzt
-(SQLite), und keine Proxy-Automatik mehr; damit fallen die früheren Funde in
-`@azure/msal-node` und `basic-ftp` weg. Einzelheiten in
+gesondert als „kein Handlungsbedarf“; sie lösen keine Mail aus. Das
+Etherpad-Bündel enthält außerdem nur den Datenbanktreiber, den es wirklich nutzt
+(SQLite), und keine Proxy-Automatik; Lücken in `@azure/msal-node` oder `basic-ftp`
+betreffen es deshalb nicht. Einzelheiten in
 [docs/s8/etherpad-npm-luecken.md](docs/s8/etherpad-npm-luecken.md).
 
 **Reputation.** Einmal täglich prüft der Server, ob seine öffentliche IPv4-Adresse auf

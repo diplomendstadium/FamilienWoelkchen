@@ -1,7 +1,8 @@
 # Dienstkonten, Dateirechte und Berechtigungen
 
 SPEC.md 5.2 verlangt dokumentierte Identitäten, Dateirechte und tatsächliche
-Berechtigungen je Sicherheitsdomäne. Diese Datei beschreibt den aktuellen Stand und
+Berechtigungen je Sicherheitsdomäne; was jedes Konto darf und was seine Übernahme
+bedeutet, fasst die Dienstmatrix in SPEC.md 5.9 zusammen. Diese Datei beschreibt den aktuellen Stand und
 wird mit jeder Version fortgeschrieben; ein Test in `tools/test` gleicht die Konten
 mit dem Installer ab. Die Spalte „Seit“ nennt die Stufe oder Version, in der das
 Konto hinzukam.
@@ -30,7 +31,7 @@ Konto hinzukam.
 | `fw-vmail` | eigenes Systemkonto, gesperrt | besitzt die Postfächer; Dovecot greift als dieses Konto zu (`first_valid_uid` = `last_valid_uid`) | `fw-vmail` | S8 |
 | `postfix`, `dovecot`, `dovenull` | Pakete `postfix`, `dovecot-core` | Postfix (SMTP, Submission, Warteschlange, Chroot wie Debian), Dovecot (IMAP, LMTP, Anmeldeprüfung) | Debian-Vorgabe | S8 |
 | `fw-lernen` | eigenes Systemkonto | Lernspiele: Konten der Kinder, Spielstände, Einladungscodes, Bestenlisten (v1.8) | Primärgruppe `fw-lernen-rpc` (Socketgruppe des Verwaltungssockets, ohne `chown`); nicht `fw-broker` | v1.8 |
-| `fw-podcast` | eigenes Systemkonto | Podcast-Proxy von AudioTeppich (eigener PHP-FPM-Pool, speichert nichts) | `fw-podcast`; im Dienst `fw-podcast-web` | v1.1 |
+| `fw-podcast` | eigenes Systemkonto | Podcast-Proxy von AudioTeppich (eigener PHP-FPM-Pool, speichert nichts; `Origin: null` nur mit dem Instanzschlüssel aus `/etc/familienwoelkchen/podcast/schluessel.env`, root 0600, den systemd als Umgebungsvariable übergibt, v2.1) | `fw-podcast`; im Dienst `fw-podcast-web` | v1.1 |
 | `fw-tordateien` | eigenes Systemkonto | Verwaltung der Tor-Freigaben unter `tor.` (Zugang `tordateien`, eigene Datenbank und TOTP) | `fw-tordateien`, `fw-broker`, `fw-torablage` (API-Socket der Ablage) | v2.0 |
 | `fw-torablage` | eigenes Systemkonto | Ablage der Tor-Freigaben: Chiffrate auf dem Volume `/srv/torablage`, Freigabeliste, Auslieferung an die Onion-Tor-Instanz; kein Netz | `fw-torablage`, `fw-broker` | v2.0 |
 | `fw-toronion` | eigenes Systemkonto | eigene Tor-Instanz nur für die Onion-Dienste der Freigaben (kein SOCKS-, kein Steuerport) | `fw-toronion` (nicht `fw-broker`) | v2.0 |
@@ -99,8 +100,8 @@ aufrufen darf, entscheidet der Broker nach der Identität des Aufrufers.
 | `familienwoelkchen-monitor` | `fw-monitor` | wie die Verwaltung (keine Capabilities, nur Loopback, `ProtectSystem=strict`, Systemaufruffilter), aber ohne `ProcSubset=pid`, weil sie `/proc/stat` und `/proc/meminfo` liest; `MemoryMax=32M`, `TasksMax=16` | nichts; schreibt nur über Brokeroperationen |
 | `familienwoelkchen-protokoll.socket` | systemd | Datagramm-Socket `/run/systemd/journal/syslog`, `root:root` 0600: nur root (journald) schreibt; `Conflicts=syslog.socket` | – |
 | `familienwoelkchen-protokoll` | `fw-protokoll` | wie die Verwaltung (keine Capabilities, nur Loopback, `ProcSubset=pid`), `MemoryMax=32M`; höchstens 2 000 Zeilen je Sekunde, darüber verworfen | nur `/run/familienwoelkchen-protokoll` (0700) mit dem Diagnosesocket (0600) |
-| `familienwoelkchen-nextcloud-php` | `fw-nextcloud` (eigener PHP-FPM-Master, nicht Debians `php8.4-fpm`, das abgeschaltet ist) | keine Capabilities, `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, `MemoryDenyWriteExecute` (Opcache-JIT aus), Systemaufruffilter `@system-service`, `UMask=0077`, `MemoryHigh=512M`, `MemoryMax=768M`, `TasksMax=64`, höchstens fünf Worker; Sitzungen nur im RAM (`/run/familienwoelkchen-nextcloud/sitzungen`, 0700); `systemd-analyze security`: 1.7 (OK) | `/var/lib/familienwoelkchen-nextcloud/config`, `/srv/nextcloud` |
-| `familienwoelkchen-nextcloud-cron` (Timer alle 5 Minuten) | `fw-nextcloud` | dieselbe Sandbox, `MemoryMax=600M`; der Festplattenschutz hält den Timer ab D1 an | wie PHP-FPM |
+| `familienwoelkchen-nextcloud-php` | `fw-nextcloud` (eigener PHP-FPM-Master, nicht Debians `php8.4-fpm`, das abgeschaltet ist) | keine Capabilities, nur `AF_UNIX` und `IPAddressDeny=any` (v2.1), `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, `MemoryDenyWriteExecute` (Opcache-JIT aus), Systemaufruffilter `@system-service`, `UMask=0077`, `MemoryHigh=512M`, `MemoryMax=768M`, `TasksMax=64`, höchstens fünf Worker; Sitzungen nur im RAM (`/run/familienwoelkchen-nextcloud/sitzungen`, 0700); `systemd-analyze security`: 1.7 (OK) | `/var/lib/familienwoelkchen-nextcloud/config`, `/srv/nextcloud` |
+| `familienwoelkchen-nextcloud-cron` (Timer alle 5 Minuten) | `fw-nextcloud` | dieselbe Sandbox (ohne Netz), `MemoryMax=600M`; der Festplattenschutz hält den Timer ab D1 an | wie PHP-FPM |
 | `srv-nextcloud.mount` | systemd | vorab belegtes ext4-Volume (`/var/lib/familienwoelkchen-nextcloud/daten.img`, root 0600) mit `nodiscard,nosuid,nodev,noexec`, nicht in `/etc/fstab` | – |
 | `mariadb`, `valkey-server` | `mysql`, `valkey` (Debian-Units) | nur Unix-Sockets; MariaDB-Anmeldung von `fw-nextcloud` per `unix_socket` ohne Passwort; Valkey `save ""`, `appendonly no`, `maxmemory 32mb` | Debian-Vorgabe |
 | `familienwoelkchen-vpn` | `fw-wg`, nur `CAP_NET_ADMIN` (ambient und Grenze) | `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, `ProtectKernelModules` (das Modul `wireguard` lädt der Installer), `MemoryDenyWriteExecute`, Systemaufruffilter `@system-service`, Adressfamilien `AF_UNIX`, `AF_NETLINK`, `AF_INET`, `AF_INET6`, `UMask=0077`, `MemoryMax=96M`, `TasksMax=64`; ruft nur `wg`, `ip`, `nft` und `conntrack` mit festen Argumenten auf | `/var/lib/familienwoelkchen-wg` (0700: `vpn.db`, `server.key` 0600), `/run/familienwoelkchen-wg` |
@@ -318,3 +319,15 @@ strengem Schema an. Brokeroperation `lernen.status` (`root`, `fw-admin`): Wahl,
 Prüfergebnis, Dienstzustand, Serveradressen und die letzten Aufträge
 `lernen-pruefen`, `lernen-anwahl`, `lernen-abwahl`; die Aufträge selbst laufen im
 Jobausführer (root).
+
+## Ergänzungen v2.1
+
+- Ohne gewählte Nextcloud sind `mariadb.service`, `valkey-server.service` und
+  `php8.4-fpm.service` maskiert, die eigenen Nextcloud-Units deaktiviert; die Pakete
+  bleiben installiert.
+- Operation `sets.erneuern` am Socket des VPN-Adapters, nur für `root`: Der Installer
+  ruft sie nach jedem Laden der Firewall auf, der Adapter schreibt dann seine
+  Peer-Sets sofort (sonst nur bei Änderung, mit Kernelprüfung je Minute).
+- Operation `nextcloud.waehlen` des Brokers (`root`, `fw-admin`) und Jobarten
+  `nextcloud-anwahl`, `nextcloud-abwahl`; `ereignis.melden` mit `MAIL_ZUGANG_NEU`
+  und `MAIL_ZUGANG_GRENZE` durch `fw-maild`.

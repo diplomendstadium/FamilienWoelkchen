@@ -1,5 +1,5 @@
 #!/bin/sh
-# tools/release – lokales Releasewerkzeug des Herausgebers (SPEC.md Abschnitt 26).
+# tools/release – lokales Releasewerkzeug des Herausgebers (PROZESS.md Abschnitt 26).
 # Baut cmd/fw-release aus diesem Repository und ruft es im aktuellen
 # Verzeichnis auf. Läuft nie auf dem Produktivserver.
 set -eu

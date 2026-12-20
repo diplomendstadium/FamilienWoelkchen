@@ -158,17 +158,23 @@ func processAlive(pid int) bool {
 	return b[i+2] != 'Z'
 }
 
+// limitedBuffer sammelt höchstens max Bytes und verwirft den Rest. Der Puffer
+// ist ein benanntes Feld und nicht eingebettet: Sonst reichte bytes.Buffer sein
+// ReadFrom durch, io.Copy in os/exec nähme diesen Weg, und die Grenze wirkte nie.
 type limitedBuffer struct {
-	bytes.Buffer
+	buf bytes.Buffer
 	max int
 }
 
+// Bytes liefert die gesammelte Ausgabe.
+func (l *limitedBuffer) Bytes() []byte { return l.buf.Bytes() }
+
 func (l *limitedBuffer) Write(p []byte) (int, error) {
-	if room := l.max - l.Buffer.Len(); room > 0 {
+	if room := l.max - l.buf.Len(); room > 0 {
 		if len(p) > room {
-			l.Buffer.Write(p[:room])
+			l.buf.Write(p[:room])
 		} else {
-			l.Buffer.Write(p)
+			l.buf.Write(p)
 		}
 	}
 	return len(p), nil

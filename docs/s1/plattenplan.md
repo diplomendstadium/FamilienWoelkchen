@@ -1,5 +1,10 @@
 # Plattenplan der Erstinstallation (Stand S1)
 
+> Historischer Bericht der Stufe S1. Der aktuelle Plattenplan steht in SPEC.md 20.1
+> und als einzige Quelle im Komponentenregister `internal/bedarf` (seit v2.1:
+> Nextcloud wählbar, Speicherbereiche 500 MB, Spielraum 512 MiB). Die Begründungen
+> der festen Posten unten gelten weiter.
+
 Die Vorprüfung verlangt freien Platz für den vollständigen Plattenplan
 (SPEC.md 19.1, 20.1), gemessen als für unprivilegierte Dienste nutzbarer Platz
 (`statfs` → `f_bavail`) auf dem Dateisystem von `/var/lib`. Die Werte stehen in

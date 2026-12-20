@@ -90,3 +90,61 @@ func TestWriteReaderAtomic(t *testing.T) {
 		t.Fatalf("Reste: %v", es)
 	}
 }
+
+// TestAusgabeUndSuche deckt die Wege ab, die sonst nur zufällig (je nach
+// Umgebung und Zeitpunkt) durchlaufen werden, damit die Abdeckungs-Sperrklinke
+// nicht schwankt.
+func TestAusgabeUndSuche(t *testing.T) {
+	ctx := context.Background()
+	out, err := Output(ctx, Cmd{Prog: "sh", Args: []string{"-c", "printf hallo"}})
+	if err != nil || string(out) != "hallo" {
+		t.Fatalf("%q %v", out, err)
+	}
+	_, err = Output(ctx, Cmd{Prog: "sh", Args: []string{"-c", "echo kaputt >&2; exit 3"}})
+	if err == nil || !strings.Contains(err.Error(), "Code 3") || !strings.Contains(err.Error(), "kaputt") {
+		t.Fatalf("Fehlerfall: %v", err)
+	}
+	if _, err := Output(ctx, Cmd{Prog: "gibtesnicht-fw"}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("fehlendes Programm: %v", err)
+	}
+	r, err := Run(ctx, Cmd{Prog: "sh", Args: []string{"-c", "printf 0123456789; printf abcdefgh >&2"}, MaxOutput: 4})
+	if err != nil || string(r.Stdout) != "0123" || string(r.Stderr) != "abcd" {
+		t.Fatalf("Begrenzung: %q %q %v", r.Stdout, r.Stderr, err)
+	}
+	// Viel Ausgabe in vielen Schreibvorgängen: die Grenze hält, der Prozess
+	// läuft trotzdem zu Ende (kein Blockieren an einer vollen Pipe).
+	r, err = Run(ctx, Cmd{Prog: "sh", Args: []string{"-c", "i=0; while [ $i -lt 2000 ]; do echo 0123456789abcdef; i=$((i+1)); done"}, MaxOutput: 1000})
+	if err != nil || r.ExitCode != 0 || len(r.Stdout) != 1000 {
+		t.Fatalf("große Ausgabe: %d %d %v", len(r.Stdout), r.ExitCode, err)
+	}
+	if s := Short([]byte(strings.Repeat("x", 500))); len(s) != 400+len(" …") {
+		t.Fatalf("Short: %d", len(s))
+	}
+	if Short([]byte("  kurz \n")) != "kurz" {
+		t.Fatal("Short trimmt nicht")
+	}
+
+	sh, err := LookPath("sh")
+	if err != nil || !filepath.IsAbs(sh) {
+		t.Fatalf("sh: %q %v", sh, err)
+	}
+	if p, err := LookPath(sh); err != nil || p != sh {
+		t.Fatalf("absoluter Pfad: %q %v", p, err)
+	}
+	if _, err := LookPath(t.TempDir()); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("Verzeichnis als Programm: %v", err)
+	}
+	if _, err := LookPath("bin/sh"); err == nil || errors.Is(err, ErrNotFound) {
+		t.Fatalf("Name mit Schrägstrich: %v", err)
+	}
+	if _, err := LookPath("gibtesnicht-fw"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("fehlt: %v", err)
+	}
+
+	if !processAlive(os.Getpid()) {
+		t.Fatal("eigener Prozess nicht lebendig")
+	}
+	if processAlive(-1) {
+		t.Fatal("ungültige PID lebendig")
+	}
+}

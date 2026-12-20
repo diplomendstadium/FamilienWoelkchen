@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/zugang"
@@ -63,9 +64,7 @@ func TestVersionskoepfe(t *testing.T) {
 		"PROMPT.md":       {"Aktuelle Softwareversion: **" + v + "**."},
 		"DEPENDENCIES.md": {"Version " + v + "."},
 	}
-	if _, err := os.Stat(filepath.Join(wurzel, "PROZESS.md")); err == nil {
-		pruefe["PROZESS.md"] = []string{"Aktuelle Softwareversion: **" + v + "**."}
-	}
+	pruefe["PROZESS.md"] = []string{"Aktuelle Softwareversion: **" + v + "**."}
 	for datei, soll := range pruefe {
 		kopf := lies(t, datei)
 		if i := strings.Index(kopf, "\n## "); i > 0 && datei != "README.md" {
@@ -239,6 +238,110 @@ func TestLinks(t *testing.T) {
 			if _, err := os.Stat(p); err != nil {
 				t.Errorf("%s: Link auf %s führt ins Leere", datei, m[1])
 			}
+		}
+	}
+}
+
+// Befund F-01, Vorbeugung E2: Der Plattenplan in SPEC 20.1 folgt dem
+// Komponentenregister; eine Änderung dort verlangt die Tabelle mit.
+func TestPlattenplanTabelle(t *testing.T) {
+	spec := lies(t, "SPEC.md")
+	alle := map[string]bool{}
+	for _, k := range bedarf.Komponenten {
+		alle[k.ID] = true
+	}
+	ohneNC := map[string]bool{}
+	for k := range alle {
+		ohneNC[k] = k != "nextcloud"
+	}
+	soll := map[string]uint64{
+		"| **Summe ohne wählbare Komponenten** | **":                                                    bedarf.Erstinstallation(nil, 0),
+		"| **Summe nur mit Nextcloud (Mindestgröße)** | **":                                             bedarf.Erstinstallation(map[string]bool{"nextcloud": true}, bedarf.NextcloudMin),
+		"| **Summe mit allen Komponenten (Nextcloud Mindestgröße)** | **":                               bedarf.Erstinstallation(alle, bedarf.NextcloudMin),
+		"| Spielraum während der Einrichtung | ":                                                        bedarf.Spielraum,
+		"| Sicherheitsreserve des Festplattenschutzes | ":                                               bedarf.Sicherheitsreserve,
+		"| Je gewählter Komponente: Etherpad, Tor-Freigaben, XMPP (je 500 MB) | je ":                    bedarf.VolumeKlein,
+		"| Je gewählter Komponente: Nextcloud (mindestens 5 GB, Größe bei der Installation gewählt) | ": bedarf.NextcloudMin,
+	}
+	for zeile, b := range soll {
+		if !strings.Contains(spec, zeile+bedarf.GiBText(b)) {
+			t.Errorf("SPEC 20.1: %q nennt nicht %s", zeile, bedarf.GiBText(b))
+		}
+	}
+	for _, p := range bedarf.Fest {
+		if !strings.Contains(spec, " | "+bedarf.GiBText(p.Bytes)+" |") {
+			t.Errorf("SPEC 20.1 ohne Posten %q (%s)", p.Name, bedarf.GiBText(p.Bytes))
+		}
+	}
+	for _, k := range bedarf.Komponenten {
+		if k.Volume != 0 && k.Volume != bedarf.VolumeKlein {
+			t.Errorf("%s: Volume %d nicht in der Tabelle abgebildet", k.ID, k.Volume)
+		}
+	}
+	// Die Summe aus den Bausteinen der Tabelle ergibt die Gesamtsumme.
+	if bedarf.Erstinstallation(alle, bedarf.NextcloudMin) != bedarf.FestSumme()+bedarf.Spielraum+bedarf.NextcloudMin+bedarf.VolumesKlein(ohneNC, nil) {
+		t.Error("Bausteine und Summe weichen ab")
+	}
+}
+
+// Befund F-07, Vorbeugung E3: Die vier Hauptdokumente zeichnen keinen
+// Verlauf nach (SPEC.md 24.1), nennen in Befehlsvorlagen die aktuelle
+// Version und keine „zu implementierenden“ Werkzeuge; SPEC.md enthält den
+// Prozess nur als Verweis auf PROZESS.md.
+func TestAktuelleFassung(t *testing.T) {
+	v := aktuelleVersion(t)
+	verlauf := regexp.MustCompile(`[Ss]eit v[0-9]+\.[0-9]+|\((bis|ab) v[0-9]+\.[0-9]+:|zu implementierende|FW_VERSION='(v[0-9.]+)'`)
+	for _, datei := range []string{"SPEC.md", "PROZESS.md", "PROMPT.md", "README.md"} {
+		for i, zeile := range strings.Split(lies(t, datei), "\n") {
+			for _, m := range verlauf.FindAllStringSubmatch(zeile, -1) {
+				if m[2] != "" && m[2] == v {
+					continue
+				}
+				t.Errorf("%s:%d: %q", datei, i+1, m[0])
+			}
+		}
+	}
+	if !strings.Contains(lies(t, "PROZESS.md"), "FW_VERSION='"+v+"'") {
+		t.Error("PROZESS.md 26.2 nennt nicht FW_VERSION der aktuellen Version")
+	}
+	spec := lies(t, "SPEC.md")
+	for _, n := range []string{"22", "25", "26"} {
+		if !strings.Contains(spec, "Steht in [PROZESS.md](PROZESS.md), Abschnitt "+n) {
+			t.Errorf("SPEC.md: Abschnitt %s ist kein Verweis auf PROZESS.md", n)
+		}
+		if strings.Contains(spec, "### "+n+".1 ") {
+			t.Errorf("SPEC.md enthält Unterabschnitte von %s", n)
+		}
+	}
+	prozess := lies(t, "PROZESS.md")
+	for _, h := range []string{"## 22. ", "### 22.4 ", "### 22.6 ", "## 25. ", "## 26. ", "### 26.2 "} {
+		if !strings.Contains(prozess, h) {
+			t.Errorf("PROZESS.md ohne %q", h)
+		}
+	}
+}
+
+// Vorbeugung E3: Die Dienstmatrix in SPEC 5.9 hat für jedes eigene
+// Dienstkonto eine Zeile (Rechte, Grenzen, Folgen einer Übernahme).
+func TestDienstmatrix(t *testing.T) {
+	spec := lies(t, "SPEC.md")
+	i := strings.Index(spec, "### 5.9 Dienstmatrix")
+	j := strings.Index(spec, "## 6. ")
+	if i < 0 || j < i {
+		t.Fatal("SPEC.md: Abschnitt 5.9 Dienstmatrix fehlt")
+	}
+	matrix := spec[i:j]
+	for _, k := range eigeneKonten(t) {
+		zeile := ""
+		for _, z := range strings.Split(matrix, "\n") {
+			if strings.HasPrefix(z, "| `"+k+"` |") {
+				zeile = z
+			}
+		}
+		if zeile == "" {
+			t.Errorf("Dienstmatrix ohne Konto %s", k)
+		} else if n := strings.Count(zeile, "|"); n != 6 {
+			t.Errorf("Dienstmatrix %s: %d statt 5 Spalten", k, n-1)
 		}
 	}
 }
