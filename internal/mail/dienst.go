@@ -460,6 +460,28 @@ type Uebersicht struct {
 }
 
 // Fehler für die Oberfläche.
+// zugangFreigeben prüft vor jedem neu erzeugten Zugang eines bestehenden
+// Postfachs die Grenze und meldet ihn (Befund F-05): Die Mailverwaltung darf
+// Zugänge neu erzeugen und so Postfächer lesen; maild selbst begrenzt das und
+// meldet jeden neuen Zugang vorher. Ohne Meldung kein Zugang.
+func (d *Dienst) zugangFreigeben(ctx context.Context) error {
+	n, aeltester, err := d.S.NeueZugaenge(ctx)
+	if err != nil {
+		return err
+	}
+	if n >= MaxNeueZugaenge {
+		d.melden("MAIL_ZUGANG_GRENZE")
+		return eingabe(fmt.Sprintf("In den letzten 24 Stunden wurden schon %d Zugänge neu erzeugt; das ist die Grenze des Mailservers. Der nächste ist ab %s möglich.",
+			n, time.Unix(aeltester+ZugangFenster+60, 0).In(berlin).Format("02.01. 15:04 Uhr")))
+	}
+	if d.Broker != nil {
+		if err := d.Broker(ctx, "ereignis.melden", map[string]string{"code": "MAIL_ZUGANG_NEU", "param": strconv.Itoa(n + 1)}, nil); err != nil {
+			return eingabe("Der neue Zugang wird vorher als Sicherheitsereignis gemeldet, und diese Meldung ging gerade nicht durch. Bitte in einer Minute erneut versuchen.")
+		}
+	}
+	return nil
+}
+
 func eingabe(msg string) error { return lokalrpc.NeuerFehler("MAIL_EINGABE", msg) }
 
 func fach(err error) error {
@@ -789,8 +811,11 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			if p.Art == "test" {
 				return nil, errNurBlock
 			}
+			if err := d.zugangFreigeben(ctx); err != nil {
+				return nil, err
+			}
 			pw := NeuesPasswort()
-			if err := d.S.ZugangSetzen(ctx, id, Pruefwert(pw)); err != nil {
+			if err := d.S.ZugangNeuSetzen(ctx, id, Pruefwert(pw)); err != nil {
 				return nil, err
 			}
 			// Dateien vor dem Beenden der Sitzungen schreiben, damit die

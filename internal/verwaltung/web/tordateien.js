@@ -152,7 +152,7 @@ var FWTar = (function () {
     var datei = feldDatei.files[0];
     var passwort = wahlEigen.checked ? feldEigen.value : feldVorschlag.value;
     if (!datei) return sage("Bitte eine Datei wählen.");
-    if (datei.size > maxDatei) return sage("Die Datei ist zu groß; höchstens 1 GB je Freigabe.");
+    if (datei.size > maxDatei) return sage("Die Datei ist zu groß: Gerade passen Dateien bis " + form.dataset.maxText + ". Mehr Platz schaffen laufende Freigaben beenden oder den Speicher im Adminbereich unter „Tor-Freigaben“ vergrößern.");
     if ([...passwort].length < 12) return sage("Das Passwort braucht mindestens 12 Zeichen.");
     var knopf = form.querySelector("button[type=submit]");
     knopf.disabled = true;

@@ -27,6 +27,8 @@ type Zugang interface {
 // Client spricht die API der Ablage über einen Unix-Socket an.
 type Client struct {
 	hc *http.Client
+	// hcTeil hat die lange Frist für Upload-Teile (TeilFrist).
+	hcTeil *http.Client
 }
 
 // NeuerClient erzeugt einen Client für socket.
@@ -38,13 +40,17 @@ func NeuerClient(socket string) *Client {
 		},
 		MaxIdleConns: 2, IdleConnTimeout: 30 * time.Second, ResponseHeaderTimeout: 2 * time.Minute,
 	}
-	return &Client{hc: &http.Client{Transport: tr, Timeout: 3 * time.Minute}}
+	return &Client{hc: &http.Client{Transport: tr, Timeout: 3 * time.Minute}, hcTeil: &http.Client{Transport: tr, Timeout: TeilFrist + time.Minute}}
 }
 
 // ErrNichtErreichbar: Die Ablage antwortet nicht.
 var ErrNichtErreichbar = &Fehler{Meldung: "Die Ablage der Tor-Freigaben ist gerade nicht erreichbar. Bitte in einer Minute erneut versuchen."}
 
 func (c *Client) rufe(ctx context.Context, methode, pfad string, body io.Reader, typ string, aus any) error {
+	return c.rufeMit(c.hc, ctx, methode, pfad, body, typ, aus)
+}
+
+func (c *Client) rufeMit(hc *http.Client, ctx context.Context, methode, pfad string, body io.Reader, typ string, aus any) error {
 	req, err := http.NewRequestWithContext(ctx, methode, "http://ablage"+pfad, body)
 	if err != nil {
 		return err
@@ -52,7 +58,7 @@ func (c *Client) rufe(ctx context.Context, methode, pfad string, body io.Reader,
 	if typ != "" {
 		req.Header.Set("Content-Type", typ)
 	}
-	resp, err := c.hc.Do(req)
+	resp, err := hc.Do(req)
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
 			return err
@@ -98,7 +104,11 @@ func (c *Client) Teil(ctx context.Context, id string, ab int64, r io.Reader) (in
 		return 0, ErrUnbekannt
 	}
 	var d struct{ Hochgeladen int64 }
-	err := c.rufe(ctx, "PUT", fmt.Sprintf("/v1/freigaben/%s/teil?ab=%d", id, ab), r, "application/octet-stream", &d)
+	hc := c.hcTeil
+	if hc == nil {
+		hc = c.hc
+	}
+	err := c.rufeMit(hc, ctx, "PUT", fmt.Sprintf("/v1/freigaben/%s/teil?ab=%d", id, ab), r, "application/octet-stream", &d)
 	return d.Hochgeladen, err
 }
 

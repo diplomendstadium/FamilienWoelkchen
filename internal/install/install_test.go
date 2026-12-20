@@ -6,6 +6,7 @@ import (
 	"crypto/sha1"
 	"encoding/base64"
 	"encoding/hex"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -508,5 +509,42 @@ func TestImpressumSeite(t *testing.T) {
 	b, _ := renderStart(impressumSeite(""))
 	if !strings.Contains(string(b), "Unbeteiligte Dritte bitten wir, einfach weiterzugehen.") {
 		t.Error("Standardtext fehlt bei leerem Feld")
+	}
+}
+
+// Befund F-11: Der Proxy-Schlüssel entsteht einmal und bleibt.
+func TestPodcastSchluessel(t *testing.T) {
+	alt := PodcastSchluesselDatei
+	defer func() { PodcastSchluesselDatei = alt }()
+	PodcastSchluesselDatei = filepath.Join(t.TempDir(), "schluessel.env")
+	if os.Getuid() != 0 {
+		// WriteFileAtomic chownt auf root; ohne root nur das Erkennen prüfen.
+		os.WriteFile(PodcastSchluesselDatei, []byte("FW_PROXY_SCHLUESSEL="+strings.Repeat("ab", 32)+"\n"), 0o600)
+		if neu, err := podcastSchluessel(); err != nil || neu {
+			t.Fatal(neu, err)
+		}
+		os.WriteFile(PodcastSchluesselDatei, []byte("FW_PROXY_SCHLUESSEL=kurz\n"), 0o600)
+		if _, err := podcastSchluessel(); err == nil {
+			t.Fatal("ungültiger Schlüssel ohne root ersetzt")
+		}
+		return
+	}
+	neu, err := podcastSchluessel()
+	if err != nil || !neu {
+		t.Fatal(neu, err)
+	}
+	b, _ := os.ReadFile(PodcastSchluesselDatei)
+	if neu, err := podcastSchluessel(); err != nil || neu || !schluesselZeile.Match(b) {
+		t.Fatal(neu, err, string(b))
+	}
+}
+
+// Befund F-12: PHP-FPM und Hintergrundjobs von Nextcloud ohne Netzzugang.
+func TestNextcloudOhneNetz(t *testing.T) {
+	for _, n := range []string{"nextcloud-php.service", "nextcloud-cron.service"} {
+		u := string(file(n))
+		if !strings.Contains(u, "\nRestrictAddressFamilies=AF_UNIX\n") || !strings.Contains(u, "\nIPAddressDeny=any\n") || strings.Contains(u, "AF_INET") {
+			t.Errorf("%s mit Netzzugang", n)
+		}
 	}
 }

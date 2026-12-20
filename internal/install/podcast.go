@@ -9,7 +9,11 @@ package install
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"os"
 	"os/user"
+	"regexp"
 	"strings"
 	"time"
 
@@ -27,6 +31,29 @@ const (
 	PodcastSocket  = "/run/familienwoelkchen-podcast/php.sock"
 	podcastFPMConf = "/etc/familienwoelkchen/podcast/php-fpm.conf"
 )
+
+// PodcastSchluesselDatei hält den Instanzschlüssel des Proxys für Anfragen
+// der lokal gespeicherten AudioTeppich-Datei (Befund F-11). Nur root liest
+// sie; systemd reicht den Wert an PHP-FPM weiter (podcast.service).
+var PodcastSchluesselDatei = "/etc/familienwoelkchen/podcast/schluessel.env"
+
+// podcastSchluessel legt den Schlüssel einmal an; vorhandene bleiben, damit
+// eingetragene Adressen gültig bleiben. Meldet, ob er neu ist.
+func podcastSchluessel() (bool, error) {
+	if b, err := os.ReadFile(PodcastSchluesselDatei); err == nil && schluesselZeile.Match(b) {
+		return false, nil
+	}
+	k := make([]byte, 32)
+	if _, err := rand.Read(k); err != nil {
+		return false, err
+	}
+	if _, err := sysx.WriteFileAtomic(PodcastSchluesselDatei, []byte("FW_PROXY_SCHLUESSEL="+hex.EncodeToString(k)+"\n"), 0o600, 0, 0); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+var schluesselZeile = regexp.MustCompile(`^FW_PROXY_SCHLUESSEL=[0-9a-f]{64}\n$`)
 
 func (in *installer) podcastProxy(ctx context.Context) error {
 	if _, err := user.LookupGroup(podcastWebGruppe); err != nil {
@@ -49,6 +76,11 @@ func (in *installer) podcastProxy(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	ch3, err := podcastSchluessel()
+	if err != nil {
+		return err
+	}
+	ch1 = ch1 || ch3
 	ch2, err := put("/etc/systemd/system/"+PodcastUnit, file("podcast.service"), 0o644)
 	if err != nil {
 		return err

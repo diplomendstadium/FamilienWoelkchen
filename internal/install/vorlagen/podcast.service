@@ -12,6 +12,7 @@ SupplementaryGroups=fw-podcast-web
 UMask=0077
 RuntimeDirectory=familienwoelkchen-podcast
 RuntimeDirectoryMode=0755
+EnvironmentFile=/etc/familienwoelkchen/podcast/schluessel.env
 ExecStart=/usr/sbin/php-fpm8.4 --nodaemonize --fpm-config /etc/familienwoelkchen/podcast/php-fpm.conf -d opcache.enable=0 -d opcache.jit=disable
 ExecReload=/bin/kill -USR2 $MAINPID
 Restart=on-failure

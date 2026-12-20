@@ -1,9 +1,10 @@
 {{define "inhalt"}}<h1>Neue Freigabe</h1>
 {{with .Daten}}
 <p id="ohne-js" class="meldung warnung">Für eine neue Freigabe braucht diese Seite JavaScript: Dein Browser verschlüsselt die Datei, bevor sie hochgeladen wird.</p>
-<form id="neu" hidden data-max-datei="{{.MaxDatei}}" data-max-teil="{{.MaxTeil}}">
+{{if .Knapp}}<p class="meldung hinweis">Der Speicher der Tor-Freigaben lässt gerade Dateien bis {{.MaxText}} zu (je Freigabe sonst bis 1 GB). Für größere Dateien laufende Freigaben beenden oder den Speicher im Adminbereich unter „Tor-Freigaben“ vergrößern.</p>{{end}}
+<form id="neu" hidden data-max-datei="{{.MaxDatei}}" data-max-text="{{.MaxText}}" data-max-teil="{{.MaxTeil}}">
 <input type="hidden" name="csrf" value="{{$.CSRF}}">
-<label for="datei">Datei (höchstens 1 GB)</label>
+<label for="datei">Datei (höchstens {{.MaxText}})</label>
 <input id="datei" name="datei" type="file" required>
 
 <label for="tage">Läuft ab nach</label>

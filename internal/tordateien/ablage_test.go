@@ -325,8 +325,20 @@ func TestAblageGrenzen(t *testing.T) {
 	if _, err := ta.Anlegen(ctx, Neu{Tage: 1, Grenze: 1, Groesse: 10}); err == nil {
 		t.Fatal("21. Freigabe")
 	}
-	// Liegengebliebene Uploads verschwinden nach einer Stunde.
-	ta.zeit = ta.zeit.Add(time.Hour)
+	// Liegengebliebene Uploads verschwinden nach einer Stunde ohne Teil;
+	// ein langsamer Upload, der noch Teile bekommt, bleibt (Befund F-04).
+	u0, _ := ta.Liste(ctx)
+	langsam := u0.Freigaben[0].ID
+	ta.zeit = ta.zeit.Add(50 * time.Minute)
+	if _, err := ta.Teil(ctx, langsam, 0, strings.NewReader("abc")); err != nil {
+		t.Fatal(err)
+	}
+	ta.zeit = ta.zeit.Add(10 * time.Minute)
+	ta.Aufraeumen(ctx)
+	if u, _ := ta.Liste(ctx); len(u.Freigaben) != 1 || u.Freigaben[0].ID != langsam {
+		t.Fatal(len(u.Freigaben))
+	}
+	ta.zeit = ta.zeit.Add(50 * time.Minute)
 	ta.Aufraeumen(ctx)
 	if u, _ := ta.Liste(ctx); len(u.Freigaben) != 0 {
 		t.Fatal(len(u.Freigaben))
@@ -400,5 +412,29 @@ func TestAblageAPI(t *testing.T) {
 	konto = "fw-admin"
 	if code, _ := frage("GET", "/v1/freigaben", ""); code != 403 {
 		t.Fatal(code)
+	}
+}
+
+// Befund F-03: Die Höchstgröße folgt dem freien Platz, und eine Datei mit
+// genau dieser Größe passt noch (gleiche Regel wie Anlegen).
+func TestMaxKlartext(t *testing.T) {
+	if MaxKlartext(5_000_000_000, 0) != MaxDatei || MaxKlartext(1<<20, 0) != 0 || MaxKlartext(0, 0) != 0 {
+		t.Fatal("Grenzen")
+	}
+	for _, frei := range []uint64{490_000_000, 500_000_000, 999_999_999, 1_100_000_000} {
+		for _, res := range []int64{0, 100_000_000} {
+			k := MaxKlartext(frei, res)
+			chiffrat := k + k/4096 + 128<<10
+			if k > 0 && uint64(chiffrat+res)+platzReserve > frei {
+				t.Errorf("frei %d, reserviert %d: %d passt nicht", frei, res, k)
+			}
+			if k < MaxDatei && uint64(k+4096+(k+4096)/4096+128<<10+res)+platzReserve <= frei-4096 {
+				t.Errorf("frei %d, reserviert %d: %d zu knapp", frei, res, k)
+			}
+		}
+	}
+	// Bei 490 MB freiem Platz sind es etwa 481 MB.
+	if k := MaxKlartext(490_000_000, 0); k < 470_000_000 || k > 490_000_000 {
+		t.Fatal(k)
 	}
 }

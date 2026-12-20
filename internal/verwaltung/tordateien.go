@@ -137,6 +137,17 @@ func torMeldung(err error) string {
 type torNeuDaten struct {
 	MaxDatei, MaxTeil int64
 	MaxTage           int
+	// MaxText nennt MaxDatei; Knapp: Der Speicher lässt weniger als 1 GB zu.
+	MaxText string
+	Knapp   bool
+}
+
+// torHoechstText nennt eine Höchstgröße abgerundet, damit sie sicher passt.
+func torHoechstText(n int64) string {
+	if n >= tordateien.MaxDatei {
+		return "1 GB"
+	}
+	return strconv.FormatInt(n/1_000_000, 10) + " MB"
 }
 
 func (s *Server) torNeuForm(w http.ResponseWriter, r *http.Request) {
@@ -144,9 +155,17 @@ func (s *Server) torNeuForm(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// Befund F-03: Die Grenze folgt dem freien Speicher; der Browser lehnt
+	// größere Dateien vor dem Verschlüsseln ab (Anlegen prüft noch einmal).
+	d := torNeuDaten{MaxDatei: tordateien.MaxDatei, MaxTeil: tordateien.MaxTeil, MaxTage: tordateien.MaxTage}
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	if u, err := s.cfg.TorAblage.Liste(ctx); err == nil && u.MaxJetzt < d.MaxDatei {
+		d.MaxDatei, d.Knapp = u.MaxJetzt, true
+	}
+	d.MaxText = torHoechstText(d.MaxDatei)
 	w.Header().Set("Content-Security-Policy", cspSkript)
-	s.renderSeite(w, http.StatusOK, "tordateien_neu", seite{Titel: "Neue Freigabe", TorSkript: true,
-		Daten: torNeuDaten{MaxDatei: tordateien.MaxDatei, MaxTeil: tordateien.MaxTeil, MaxTage: tordateien.MaxTage}}, ss)
+	s.renderSeite(w, http.StatusOK, "tordateien_neu", seite{Titel: "Neue Freigabe", TorSkript: true, Daten: d}, ss)
 }
 
 func torJSON(w http.ResponseWriter, err error, daten any) {
@@ -192,7 +211,12 @@ func (s *Server) torTeil(w http.ResponseWriter, r *http.Request) {
 		torJSON(w, &tordateien.Fehler{Meldung: "Ungültiger Versatz."}, nil)
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
+	// Langsame Anschlüsse (Befund F-04): Nur diese Route verlängert Lese-
+	// und Schreibfrist des Servers (30 s) auf die Frist je Teil.
+	rc := http.NewResponseController(w)
+	rc.SetReadDeadline(time.Now().Add(tordateien.TeilFrist))
+	rc.SetWriteDeadline(time.Now().Add(tordateien.TeilFrist + 30*time.Second))
+	ctx, cancel := context.WithTimeout(r.Context(), tordateien.TeilFrist)
 	defer cancel()
 	n, err := s.cfg.TorAblage.Teil(ctx, r.PathValue("id"), ab, r.Body)
 	torJSON(w, err, map[string]int64{"hochgeladen": n})

@@ -16,6 +16,23 @@ var katalogV21 = map[string]Def{
 		Erklaerung: "Nextcloud wurde im Adminbereich abgewählt. Alle Dateien, Konten, Kalender, Kontakte und Notizen wurden gelöscht, ebenso Datenbank und Speicherbereich; cloud. wird nicht mehr ausgeliefert.",
 		Abhilfe:    "Nichts zu tun, wenn du das selbst warst. Ein Vollbackup von vorher enthält Nextcloud weiterhin.",
 	},
+	// Befund F-05: maild meldet jeden neu erzeugten Postfachzugang selbst.
+	"MAIL_ZUGANG_NEU": {
+		Schwere: Warnung, Sicherheit: true, Komponenten: []string{"mail"}, Art: "sicherheit",
+		Params: map[string]string{"1": "1. neuer Zugang in 24 Stunden", "2": "2. neuer Zugang in 24 Stunden", "3": "3. neuer Zugang in 24 Stunden",
+			"4": "4. neuer Zugang in 24 Stunden", "5": "5. neuer Zugang in 24 Stunden (Grenze erreicht)"},
+		Titel: "Zugangsdaten eines Postfachs neu erzeugt",
+		Erklaerung: "In der Mailverwaltung wurden die Zugangsdaten eines bestehenden Postfachs neu erzeugt. Wer sie hat, kann alle Mails dieses Postfachs lesen; das bisherige Passwort gilt nicht mehr. " +
+			"Der Mailserver meldet jeden neuen Zugang selbst und erzeugt höchstens fünf in 24 Stunden; die Mailverwaltung kann das weder umgehen noch unterdrücken.",
+		Abhilfe: "Nichts zu tun, wenn du das selbst warst. Wenn nicht: sofort das Passwort des Kontos mail ändern (Notfall: sudo familienwoelkchen account-reset mail), " +
+			"dann in der Mailverwaltung die Zugangsdaten der betroffenen Postfächer erneut erzeugen und den Nutzern geben.",
+	},
+	"MAIL_ZUGANG_GRENZE": {
+		Schwere: Problem, Sicherheit: true, Komponenten: []string{"mail"}, Art: "sicherheit",
+		Titel:      "Grenze für neue Postfachzugänge erreicht",
+		Erklaerung: "In 24 Stunden wurden fünf Zugänge bestehender Postfächer neu erzeugt, und ein weiterer wurde verlangt. Der Mailserver hat ihn abgelehnt. So viele neue Zugänge sind ungewöhnlich und können bedeuten, dass jemand anderes die Mailverwaltung bedient.",
+		Abhilfe:    "Wenn du das nicht selbst warst: sofort das Passwort des Kontos mail ändern (Notfall: sudo familienwoelkchen account-reset mail) und die Zugangsdaten der betroffenen Postfächer erneut erzeugen, sobald die Grenze es zulässt.",
+	},
 	"PLATTENPLAN_UNTERSCHRITTEN": {
 		Schwere: Warnung, NurRoot: true, Komponenten: []string{"system"}, Art: "platte",
 		Params: map[string]string{"etherpad": "Etherpad", "torfreigaben": "Tor-Freigaben", "xmpp": "XMPP", "nextcloud": "Nextcloud"},

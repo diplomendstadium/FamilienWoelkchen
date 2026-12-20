@@ -27,7 +27,7 @@
 <h2>Zugangsdaten</h2>
 <form method="post" class="karte">
 <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="zugang">
-{{if .P.HatZugang}}<p>Das Passwort erzeugt der Server; es wird nur einmal angezeigt. Neue Zugangsdaten machen das bisherige Passwort sofort ungültig und beenden bestehende Verbindungen der Mailprogramme.</p>
+{{if .P.HatZugang}}<p>Das Passwort erzeugt der Server; es wird nur einmal angezeigt. Neue Zugangsdaten machen das bisherige Passwort sofort ungültig und beenden bestehende Verbindungen der Mailprogramme. Zum Schutz der Postfächer meldet der Mailserver jeden neuen Zugang als Sicherheitsereignis (Warnmail an dich) und erzeugt höchstens fünf in 24 Stunden.</p>
 <p><label><input type="checkbox" name="verstanden" value="ersetzen" required> Das bisherige Passwort soll nicht mehr gelten.</label></p>
 <p><button type="submit">Zugangsdaten neu erzeugen</button> <span class="leise klein">Verlangt eine frische Bestätigung mit Passwort und Code.</span></p>
 {{else}}<p>Dieses Postfach hat noch keine Zugangsdaten. Das Passwort erzeugt der Server; es wird nur einmal angezeigt.</p>

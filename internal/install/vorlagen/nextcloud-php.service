@@ -39,7 +39,10 @@ LockPersonality=yes
 MemoryDenyWriteExecute=yes
 CapabilityBoundingSet=
 AmbientCapabilities=
-RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+# Befund F-12: Nextcloud braucht kein Netz; Datenbank und Valkey über
+# Unix-Sockets, App-Store, Updateprüfung und Mailversand sind aus.
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallErrorNumber=EPERM

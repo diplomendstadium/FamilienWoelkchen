@@ -2,7 +2,7 @@
 {{with .Daten}}{{if .BrokerFehler}}<p class="meldung fehler" role="alert">Der Systembroker ist nicht erreichbar; der Zustand der Tor-Freigaben ist gerade nicht abrufbar.</p>
 {{else}}
 {{with .Auftrag}}{{if .Text}}<p><span class="zustand {{.Klasse}}">{{.Text}}</span></p>{{end}}{{end}}
-<p>Mit den Tor-Freigaben gibst du einzelne Dateien bis {{.MaxDatei}} weiter: Der Browser verschlüsselt die Datei mit einem Passwort, bevor sie den Rechner verlässt, und jede Freigabe bekommt eine eigene Onion-Adresse, erreichbar nur über den Tor Browser. Verwaltet werden die Freigaben mit einem eigenen Zugang unter <a href="{{.Adresse}}">{{.Adresse}}</a>; der Adminbereich sieht sie nicht.</p>
+<p>Mit den Tor-Freigaben gibst du einzelne Dateien bis {{.MaxDatei}} weiter (so weit der Speicherbereich reicht; mit den anfänglichen 500 MB etwas weniger als 500 MB): Der Browser verschlüsselt die Datei mit einem Passwort, bevor sie den Rechner verlässt, und jede Freigabe bekommt eine eigene Onion-Adresse, erreichbar nur über den Tor Browser. Verwaltet werden die Freigaben mit einem eigenen Zugang unter <a href="{{.Adresse}}">{{.Adresse}}</a>; der Adminbereich sieht sie nicht.</p>
 <p>Grenzen: höchstens {{.MaxAktiv}} Freigaben gleichzeitig, Laufzeit höchstens {{.MaxTage}} Tage. Freigaben sind weder in Sicherungen noch in Wartungscheckpoints enthalten.</p>
 {{if not .Frisch}}<p class="meldung hinweis">Abwahl und Vergrößern verlangen eine frische Bestätigung. <a class="knopf zweit" href="/bestaetigen">Mit Passwort und Code bestätigen</a></p>{{end}}
 

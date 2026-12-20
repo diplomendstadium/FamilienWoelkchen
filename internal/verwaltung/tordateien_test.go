@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -13,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/tordateien"
 )
@@ -136,5 +139,119 @@ func TestTorDateien(t *testing.T) {
 	adm := neueUmgebung(t, "admin").client()
 	if w := adm.do("GET", "/age.js", nil); w.Code != 404 {
 		t.Fatal(w.Code)
+	}
+}
+
+// langsamerLeser liefert b in kleinen Stücken mit Pausen (gedrosselter Upload).
+type langsamerLeser struct {
+	b     []byte
+	pause time.Duration
+}
+
+func (l *langsamerLeser) Read(p []byte) (int, error) {
+	if len(l.b) == 0 {
+		return 0, io.EOF
+	}
+	time.Sleep(l.pause)
+	n := copy(p[:min(len(p), 2000)], l.b)
+	l.b = l.b[n:]
+	return n, nil
+}
+
+// Befund F-04: Ein Teil darf länger brauchen als die Lese- und
+// Schreibfrist des Servers; nur die Teil-Route verlängert sie. Der Server
+// läuft hier mit 300 ms statt 30 s, der Upload braucht über eine Sekunde.
+func TestTorTeilGedrosselt(t *testing.T) {
+	u := neueUmgebung(t, DienstTorDateien)
+	dir := t.TempDir()
+	a, err := tordateien.Oeffnen(tordateien.Optionen{DB: filepath.Join(dir, "f.db"), Dir: dir, Onions: &fakeOnions{n: map[string]string{}},
+		Platz: func() (uint64, uint64, error) { return 900_000_000, 1_000_000_000, nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Schliessen()
+	u.s.cfg.TorAblage = a
+	c := u.client()
+	c.einrichten(neuPW)
+	c.do("GET", "/einrichtung/codes", nil)
+	csrf := hiddenRe.FindStringSubmatch(c.do("GET", "/neu", nil).Body.String())[1]
+	b, _ := os.ReadFile("../tordateien/testdata/probe.age")
+	w := c.do("POST", "/freigaben/neu", url.Values{"csrf": {csrf}, "tage": {"3"}, "grenze": {"10"}, "groesse": {strconv.Itoa(len(b))}, "notiz": {"langsam"}})
+	id := regexp.MustCompile(`"id":"([0-9a-f]{16})"`).FindStringSubmatch(w.Body.String())
+	if id == nil {
+		t.Fatal(w.Body.String())
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := &http.Server{Handler: u.s.Handler(), ReadHeaderTimeout: time.Second, ReadTimeout: 300 * time.Millisecond, WriteTimeout: 300 * time.Millisecond}
+	go srv.Serve(ln)
+	defer srv.Close()
+	teil := b[:30000]
+	req, _ := http.NewRequest("POST", "http://"+ln.Addr().String()+"/freigaben/"+id[1]+"/teil?ab=0", &langsamerLeser{b: teil, pause: 80 * time.Millisecond})
+	req.ContentLength = int64(len(teil))
+	req.Host = u.s.host
+	req.Header.Set("Origin", u.s.origin)
+	req.Header.Set("Content-Type", "application/octet-stream")
+	req.Header.Set("X-FW-CSRF", csrf)
+	req.Header.Set(ClientIPHeader, c.ip)
+	for k, v := range c.cookies {
+		req.AddCookie(&http.Cookie{Name: k, Value: v})
+	}
+	start := time.Now()
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("gedrosselter Teil abgebrochen: %v", err)
+	}
+	defer resp.Body.Close()
+	antwort, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != 200 || !strings.Contains(string(antwort), `"hochgeladen":30000`) || time.Since(start) < time.Second {
+		t.Fatalf("%d %s nach %v", resp.StatusCode, antwort, time.Since(start))
+	}
+	// Andere Routen behalten die kurze Frist.
+	req, _ = http.NewRequest("POST", "http://"+ln.Addr().String()+"/freigaben/neu", &langsamerLeser{b: []byte("csrf=" + csrf + "&tage=3&grenze=1&groesse=10&notiz=x"), pause: 400 * time.Millisecond})
+	req.ContentLength = int64(len("csrf=" + csrf + "&tage=3&grenze=1&groesse=10&notiz=x"))
+	req.Host = u.s.host
+	req.Header.Set("Origin", u.s.origin)
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	for k, v := range c.cookies {
+		req.AddCookie(&http.Cookie{Name: k, Value: v})
+	}
+	if resp, err := http.DefaultClient.Do(req); err == nil {
+		x, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode == 200 && strings.Contains(string(x), `"ok":true`) {
+			t.Error("kurze Frist der übrigen Routen nicht mehr wirksam")
+		}
+	}
+}
+
+// Befund F-03: Ist der Speicher knapp, nennt die Seite die echte Grenze und
+// gibt sie dem Browser; mit genug Platz bleibt es bei 1 GB.
+func TestTorNeuGrenzeFolgtSpeicher(t *testing.T) {
+	for _, fall := range []struct {
+		frei  uint64
+		text  string
+		knapp bool
+	}{{490_000_000, "Datei (höchstens 481 MB)", true}, {5_000_000_000, "Datei (höchstens 1 GB)", false}} {
+		u := neueUmgebung(t, DienstTorDateien)
+		dir := t.TempDir()
+		frei := fall.frei
+		a, err := tordateien.Oeffnen(tordateien.Optionen{DB: filepath.Join(dir, "f.db"), Dir: dir, Onions: &fakeOnions{n: map[string]string{}},
+			Platz: func() (uint64, uint64, error) { return frei, 500_000_000, nil }})
+		if err != nil {
+			t.Fatal(err)
+		}
+		u.s.cfg.TorAblage = a
+		c := u.client()
+		c.einrichten(neuPW)
+		c.do("GET", "/einrichtung/codes", nil)
+		b := c.do("GET", "/neu", nil).Body.String()
+		a.Schliessen()
+		max := strconv.FormatInt(min(tordateien.MaxKlartext(frei, 0), tordateien.MaxDatei), 10)
+		if !strings.Contains(b, fall.text) || !strings.Contains(b, `data-max-datei="`+max+`"`) || strings.Contains(b, "unter „Tor-Freigaben“ vergrößern") != fall.knapp {
+			t.Errorf("frei %d:\n%s", frei, b)
+		}
 	}
 }

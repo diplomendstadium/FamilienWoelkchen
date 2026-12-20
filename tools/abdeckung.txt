@@ -17,7 +17,7 @@ github.com/diplomendstadium/FamilienWoelkchen/internal/ereignis 86.8
 github.com/diplomendstadium/FamilienWoelkchen/internal/erscheinungsbild 100.0
 github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad 66.6
 github.com/diplomendstadium/FamilienWoelkchen/internal/impressum 96.0
-github.com/diplomendstadium/FamilienWoelkchen/internal/install 14.5
+github.com/diplomendstadium/FamilienWoelkchen/internal/install 14.6
 github.com/diplomendstadium/FamilienWoelkchen/internal/integritaet 82.6
 github.com/diplomendstadium/FamilienWoelkchen/internal/job 73.8
 github.com/diplomendstadium/FamilienWoelkchen/internal/konto 75.6
@@ -45,7 +45,7 @@ github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson 87.6
 github.com/diplomendstadium/FamilienWoelkchen/internal/sysx 65.9
 github.com/diplomendstadium/FamilienWoelkchen/internal/testadressen 88.9
 github.com/diplomendstadium/FamilienWoelkchen/internal/tor 68.4
-github.com/diplomendstadium/FamilienWoelkchen/internal/tordateien 57.7
+github.com/diplomendstadium/FamilienWoelkchen/internal/tordateien 58.3
 github.com/diplomendstadium/FamilienWoelkchen/internal/u1 56.7
 github.com/diplomendstadium/FamilienWoelkchen/internal/u2 69.6
 github.com/diplomendstadium/FamilienWoelkchen/internal/version 84.8

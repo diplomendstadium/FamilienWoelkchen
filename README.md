@@ -79,7 +79,7 @@ FamilienWölkchen bietet:
   die Bestenliste der anderen. Codes erzeugst du im Adminbereich als Zettel zum
   Ausdrucken und Zerschneiden.
 - **Tor-Freigaben** unter `tor.DEINE-DOMAIN`: Du gibst eine einzelne Datei bis 1 GB
-  an jemanden weiter, der kein Konto bei dir hat. Dein Browser verschlüsselt sie mit
+  (so weit der Speicherbereich reicht; anfangs 500 MB) an jemanden weiter, der kein Konto bei dir hat. Dein Browser verschlüsselt sie mit
   einem Passwort, bevor sie den Rechner verlässt; der Server sieht weder Inhalt noch
   Dateinamen. Jede Freigabe bekommt eine eigene Onion-Adresse für den Tor Browser,
   läuft nach höchstens 31 Tagen ab und endet auf Wunsch nach dem ersten oder zehnten
@@ -449,7 +449,10 @@ Server, weil viele Podcast-Server Webseiten den direkten Abruf verbieten. Dieser
 Abrufdienst antwortet nur Geräten, die über das eigene VPN verbunden sind (nicht im
 Tor-Modus); aus dem übrigen Internet ist er gesperrt, damit dein Server nicht zum
 offenen Download-Relais wird. Er speichert nichts und erreicht keine Adressen im
-eigenen Netz.
+eigenen Netz. Hast du AudioTeppich als Datei auf deinem Gerät gespeichert, braucht
+der Abrufdienst seine vollständige Adresse mit Schlüssel: Öffne über das VPN
+`https://DEINE-DOMAIN/werkzeuge/proxy.php` im Browser und trage die angezeigte
+Adresse in AudioTeppich unter „Werkstatt → Proxy“ ein.
 
 <p>
 <img src="docs/bilder/startseite-ohne-vpn.png" width="49%" alt="Startseite ohne eigenes VPN: rote Anzeige „Ohne eigenes VPN“">
@@ -509,7 +512,8 @@ Passwort, eigener zweiter Faktor). Der Adminbereich sieht deine Freigaben nicht.
   ihr Startpasswort bei den anderen. Kamen sie mit einem Update oder hast du sie
   später im Adminbereich gewählt, setzt du das erste Passwort im Terminal:
   `sudo familienwoelkchen account-reset tor`. Bis dahin ist der Zugang gesperrt.
-- **Freigabe anlegen.** Unter „Neue Freigabe“ wählst du die Datei (bis 1 GB), wie
+- **Freigabe anlegen.** Unter „Neue Freigabe“ wählst du die Datei (bis 1 GB; die
+  Seite nennt die Grenze, die der Speicherbereich gerade zulässt), wie
   lange sie bereitsteht (1 bis 31 Tage) und wie oft sie geladen werden darf (einmal,
   zehnmal oder unbegrenzt bis zum Ablauf). Der Browser schlägt ein Passwort aus fünf
   Wörtern vor; ein eigenes braucht mindestens 12 Zeichen. Er verschlüsselt die Datei

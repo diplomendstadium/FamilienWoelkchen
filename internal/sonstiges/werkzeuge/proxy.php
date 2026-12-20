@@ -9,17 +9,21 @@
  * Installation: Neben die index.html legen. Voraussetzung: PHP 8.0 oder neuer mit curl-Erweiterung.
  * Unter nginx + PHP-FPM ggf. fastcgi_buffering ausschalten, damit der Download
  * ohne Zwischenspeicherung durchläuft (der Header X-Accel-Buffering erledigt das meist).
+ *
+ * FamilienWölkchen v2.1 (Befund F-11): Anfragen mit „Origin: null“ kommen von
+ * der lokal gespeicherten HTML-Datei, aber auch von fremden Seiten in
+ * Sandbox-iframes. Sie brauchen deshalb den instanzeigenen Schlüssel
+ * (Parameter „schluessel“). Die vollständige Adresse zeigt diese Datei, wenn
+ * man sie über das VPN direkt im Browser öffnet.
  */
 declare(strict_types=1);
 
 /* ---------- Einstellungen ------------------------------------------------ */
 
-// Webseiten, die den Proxy nutzen dürfen (Origin-Header). 'null' steht für die
-// lokal gespeicherte HTML-Datei. Anfragen von derselben Domain senden keinen
-// Origin-Header und sind immer erlaubt.
-const ALLOWED_ORIGINS = [
-    'null',
-];
+// Webseiten, die den Proxy nutzen dürfen (Origin-Header). Anfragen von
+// derselben Domain senden keinen Origin-Header und sind immer erlaubt. 'null'
+// (lokal gespeicherte HTML-Datei) ist nur mit dem Schlüssel erlaubt.
+const ALLOWED_ORIGINS = [];
 
 const MAX_BYTES     = 1024 * 1024 * 1024;   // höchstens 1 GB pro Datei
 const MAX_REDIRECTS = 10;
@@ -114,10 +118,49 @@ function resolve_url(string $base, string $rel): string
     return $origin . substr($path, 0, strrpos($path, '/') + 1) . $rel;
 }
 
+/** Instanzschlüssel aus der Umgebung des PHP-FPM-Pools ('' ohne Schlüssel). */
+function schluessel(): string
+{
+    $k = getenv('FW_PROXY_SCHLUESSEL');
+    return is_string($k) && preg_match('~^[0-9a-f]{64}$~', $k) ? $k : '';
+}
+
+/* ---------- Adresse für die lokale Datei ---------------------------------- */
+
+// Direkt im Browser geöffnet (Navigation ohne Origin, nur über das VPN
+// erreichbar): vollständige Adresse mit Schlüssel anzeigen. Fremde Seiten
+// können eine Navigation nicht lesen, und ihre Abrufe senden einen Origin.
+if (!isset($_GET['url']) && !isset($_SERVER['HTTP_ORIGIN'])
+    && ($_SERVER['HTTP_SEC_FETCH_MODE'] ?? '') === 'navigate' && schluessel() !== '') {
+    $host = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
+    if (!preg_match('~^[a-z0-9.-]{1,253}$~', $host)) {
+        fail(400, 'Ungültiger Host');
+    }
+    header('Content-Type: text/plain; charset=utf-8');
+    header('Cache-Control: no-store');
+    header('X-Content-Type-Options: nosniff');
+    header("Content-Security-Policy: sandbox; default-src 'none'");
+    header('Referrer-Policy: no-referrer');
+    echo "Podcast-Proxy von FamilienWölkchen\n\n";
+    echo "Die AudioTeppich-Seite unter /werkzeuge/ nutzt den Proxy von selbst.\n";
+    echo "Für eine lokal gespeicherte AudioTeppich-Datei diese Adresse unter\n";
+    echo "Werkstatt → Proxy eintragen (funktioniert nur über das VPN):\n\n";
+    echo 'https://' . $host . '/werkzeuge/proxy.php?schluessel=' . schluessel() . "\n\n";
+    echo "Die Adresse nicht weitergeben: Mit ihr darf jede Webseite den Proxy\n";
+    echo "nutzen, solange das Gerät im VPN ist.\n";
+    exit;
+}
+
 /* ---------- CORS ---------------------------------------------------------- */
 
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-if ($origin !== '' && !in_array($origin, ALLOWED_ORIGINS, true)) {
+if ($origin === 'null') {
+    $k = schluessel();
+    if ($k === '' || !hash_equals($k, (string)($_GET['schluessel'] ?? ''))) {
+        fail(403, 'Für eine lokal gespeicherte Datei braucht der Proxy seine vollständige Adresse mit Schlüssel. '
+            . 'Du siehst sie, wenn du über das VPN /werkzeuge/proxy.php im Browser öffnest.');
+    }
+} elseif ($origin !== '' && !in_array($origin, ALLOWED_ORIGINS, true)) {
     fail(403, 'Diese Webseite darf den Proxy nicht nutzen');
 }
 header('Access-Control-Allow-Origin: ' . ($origin !== '' ? $origin : '*'));

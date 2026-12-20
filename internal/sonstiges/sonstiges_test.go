@@ -15,11 +15,11 @@ import (
 // Namen, Symbole und Installation als App (SPEC.md 10.1). Jede Änderung an
 // ihnen ist eine bewusste Entscheidung und muss diese Prüfsummen mit anpassen.
 var pruefsummen = map[string]string{
-	"AudioTeppich.html":    "e2b84cda24de3a44c8507c5eea7e5deeedf149e5984600dbacee5574963b82df",
+	"AudioTeppich.html":    "133190d4f881676300446fa961c009a47b2c466170cdee98279ca5f8c78b2c5b",
 	"CookieCollector.html": "6950430cd328626076ee2271bed96e5862eacb275d2f1cf2f73eb7c9e95ce4d4",
 	"einhornball.html":     "592630647f022f191a2b468ea8d5031af1af4432feeb091845c8bb256e86b0ab",
 	"Kfz-Kosten.html":      "698fce9faa8159af86724ea7a280eb02e8a63ed84ff64afb176a0f319894c73d",
-	"proxy.php":            "25ce67e43212eb9b3d5ad6587047979e508601c1f668b3b8150e6aa79b8fed19",
+	"proxy.php":            "8029ffdf54199f3c61495a2e2a732717ab8c9d7ba69460b8d1427a2f45992d17",
 	"Zaehlerstaende.html":  "739ca540e3e6fb67850c950ced63996bba38518dca96e4bf89fdeb38bb359763",
 }
 
@@ -216,5 +216,24 @@ func TestZaehlerstaendeNurMitDatei(t *testing.T) {
 		if !strings.Contains(b, soll) {
 			t.Errorf("Zählerstände: %q fehlt", soll)
 		}
+	}
+}
+
+// Befund F-11: „Origin: null“ nur mit dem Instanzschlüssel, verglichen in
+// konstanter Zeit; keine pauschal erlaubten Herkünfte.
+func TestProxyNullNurMitSchluessel(t *testing.T) {
+	d, err := Dateien()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := string(d[ProxyDatei])
+	for _, want := range []string{"const ALLOWED_ORIGINS = [];", "if ($origin === 'null') {", "hash_equals($k, (string)($_GET['schluessel'] ?? ''))",
+		"getenv('FW_PROXY_SCHLUESSEL')", "'navigate'", "!isset($_SERVER['HTTP_ORIGIN'])"} {
+		if !strings.Contains(p, want) {
+			t.Errorf("proxy.php ohne %q", want)
+		}
+	}
+	if strings.Contains(p, "    'null',") {
+		t.Error("null pauschal erlaubt")
 	}
 }

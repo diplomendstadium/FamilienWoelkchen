@@ -611,6 +611,14 @@ func (d *Dienst) TestblockZugaengeNeu(ctx context.Context, id int64) (TestZugaen
 	if err != nil {
 		return TestZugaenge{}, err
 	}
+	// Befund F-05: Das Erneuern eines Blocks zählt als ein neuer Zugang und
+	// wird vorher gemeldet; vermerkt wird es vor dem Setzen.
+	if err := d.zugangFreigeben(ctx); err != nil {
+		return TestZugaenge{}, err
+	}
+	if err := d.S.ZugangVermerken(ctx); err != nil {
+		return TestZugaenge{}, err
+	}
 	pruef := map[int64]string{}
 	out := TestZugaenge{ID: id, Name: b.Name, Domain: DomainAnzeige(b.Domain), Ablauf: b.Ablauf, Host: Hostname(d.K.Domain)}
 	for i, p := range ps {

@@ -97,6 +97,20 @@ type Uebersicht struct {
 	Gesamt    uint64     `json:"gesamt"`
 	Aktiv     int        `json:"aktiv"`
 	MaxAktiv  int        `json:"max_aktiv"`
+	// MaxJetzt ist die größte Datei, deren Chiffrat jetzt neben den offenen
+	// Uploads in den Speicher passt (höchstens MaxDatei; Befund F-03).
+	MaxJetzt int64 `json:"max_jetzt"`
+}
+
+// MaxKlartext ist die größte Datei, deren Chiffrat (tar- und age-Rahmen,
+// siehe MaxChiffrat) neben reserviert Bytes offener Uploads und der Reserve
+// in frei Bytes passt; Anlegen rechnet mit derselben Regel.
+func MaxKlartext(frei uint64, reserviert int64) int64 {
+	platz := int64(min(frei, 1<<62)) - platzReserve - reserviert - 128<<10
+	if platz <= 0 {
+		return 0
+	}
+	return min(platz/4097*4096, MaxDatei)
 }
 
 // Onions ist der Zugang zum Broker (onion.anlegen, onion.entfernen,
@@ -187,7 +201,8 @@ func (a *Ablage) lies(ctx context.Context, id string) (Freigabe, error) {
 // Liste liefert alle Einträge, neueste zuerst, mit dem Fortschritt laufender
 // Uploads.
 func (a *Ablage) Liste(ctx context.Context) (Uebersicht, error) {
-	u := Uebersicht{Freigaben: []Freigabe{}, MaxAktiv: MaxAktiv}
+	u := Uebersicht{Freigaben: []Freigabe{}, MaxAktiv: MaxAktiv, MaxJetzt: MaxDatei}
+	var reserviert int64
 	rows, err := a.db.QueryContext(ctx, `SELECT `+spalten+` FROM freigabe ORDER BY angelegt DESC, id`)
 	if err != nil {
 		return u, err
@@ -203,6 +218,7 @@ func (a *Ablage) Liste(ctx context.Context) (Uebersicht, error) {
 			if st, err := os.Stat(a.pfad(f.ID, ".teil")); err == nil {
 				f.Hochgeladen = st.Size()
 			}
+			reserviert += f.Groesse
 			u.Aktiv++
 		case StatusAktiv:
 			f.Hochgeladen = f.Groesse
@@ -214,7 +230,10 @@ func (a *Ablage) Liste(ctx context.Context) (Uebersicht, error) {
 		return u, err
 	}
 	if a.platz != nil {
-		u.Frei, u.Gesamt, _ = a.platz()
+		var err error
+		if u.Frei, u.Gesamt, err = a.platz(); err == nil {
+			u.MaxJetzt = MaxKlartext(u.Frei, reserviert)
+		}
 	}
 	return u, nil
 }
@@ -253,7 +272,8 @@ func (a *Ablage) Anlegen(ctx context.Context, n Neu) (string, error) {
 		// Bereits hochgeladene Teile belegen schon Platz; grob genug ist,
 		// die vollen Größen offener Uploads freizuhalten.
 		if uint64(n.Groesse+reserviert)+platzReserve > frei {
-			return "", fachfehler("Im Speicher der Tor-Freigaben ist nicht genug Platz (frei: %d MB). Freigaben beenden oder den Speicher im Adminbereich vergrößern.", frei/1_000_000)
+			return "", fachfehler("Die Datei passt nicht in den Speicher der Tor-Freigaben: Gerade passen Dateien bis %d MB. "+
+				"Mehr Platz schaffen laufende Freigaben beenden oder den Speicher im Adminbereich unter „Tor-Freigaben“ vergrößern.", MaxKlartext(frei, reserviert)/1_000_000)
 		}
 	}
 	b := make([]byte, 8)
@@ -325,7 +345,14 @@ func (a *Ablage) Teil(ctx context.Context, id string, ab int64, r io.Reader) (in
 		d.Truncate(ab)
 		return ab, fachfehler("Der Upload ist länger als angekündigt.")
 	}
-	return ab + n, d.Sync()
+	if err := d.Sync(); err != nil {
+		return ab, err
+	}
+	// Fortschritt vermerken: Aufräumen verwirft nur Uploads, die eine Stunde
+	// lang keinen Teil mehr bekommen haben (langsame Anschlüsse, Befund F-04).
+	// Während des Uploads zählt zuletzt den letzten Teil; Fertig setzt es zurück.
+	a.db.ExecContext(ctx, `UPDATE freigabe SET zuletzt = ? WHERE id = ? AND status = 'hochladen'`, a.now().Unix(), id)
+	return ab + n, nil
 }
 
 // Fertig schließt den Upload ab: Länge und age-Kopf prüfen, Onion-Dienst
@@ -369,7 +396,7 @@ func (a *Ablage) Fertig(ctx context.Context, id string) (Freigabe, error) {
 		return f, err
 	}
 	jetzt := a.now().Unix()
-	if _, err := a.db.ExecContext(ctx, `UPDATE freigabe SET status = 'aktiv', onion = ?, kopf = ?, ablauf = ? WHERE id = ?`,
+	if _, err := a.db.ExecContext(ctx, `UPDATE freigabe SET status = 'aktiv', onion = ?, kopf = ?, ablauf = ?, zuletzt = 0 WHERE id = ?`,
 		adr, kopf, jetzt+int64(f.Tage)*86400, id); err != nil {
 		a.onions.Entfernen(ctx, id)
 		os.Rename(a.pfad(id, ".age"), teil)
@@ -448,7 +475,7 @@ func (a *Ablage) Aufraeumen(ctx context.Context) error {
 			return err
 		}
 	}
-	alt, err := a.ids(ctx, `SELECT id FROM freigabe WHERE status = 'hochladen' AND angelegt <= ?`, jetzt.Add(-time.Hour).Unix())
+	alt, err := a.ids(ctx, `SELECT id FROM freigabe WHERE status = 'hochladen' AND max(angelegt, zuletzt) <= ?`, jetzt.Add(-time.Hour).Unix())
 	if err != nil {
 		return err
 	}

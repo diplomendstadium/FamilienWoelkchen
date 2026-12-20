@@ -108,6 +108,9 @@ var migrationen = []string{
 	// mindestens einem Empfänger außerhalb des Servers, intern solche nur an
 	// Adressen dieses Servers.
 	`ALTER TABLE versand ADD COLUMN intern INTEGER NOT NULL DEFAULT 0;`,
+	// v2.1 (Befund F-05): Zeitpunkte neu erzeugter Postfachzugänge der
+	// letzten 24 Stunden; maild zieht daraus seine eigene Grenze.
+	`CREATE TABLE zugang_neu (zeit INTEGER NOT NULL);`,
 }
 
 // Standardwerte (SPEC.md 15.2).
@@ -123,6 +126,12 @@ const (
 	SammelLokalteil = "sammelpostfach"
 	// DKIMSelektor ist der Selektor der ersten Schlüsselgeneration.
 	DKIMSelektor = "fw1"
+	// MaxNeueZugaenge: So viele Zugänge bestehender Postfächer erzeugt maild
+	// höchstens in ZugangFenster Sekunden neu (Befund F-05); jeder wird als
+	// Sicherheitsereignis gemeldet. Erstzugänge neuer Postfächer zählen nicht;
+	// das Erneuern eines Testadressen-Blocks zählt als ein Zugang.
+	MaxNeueZugaenge = 5
+	ZugangFenster   = 24 * 60 * 60
 )
 
 var (
@@ -641,6 +650,47 @@ func (s *Store) PostfachEntfernen(ctx context.Context, id int64) error {
 // ZugangSetzen ersetzt den Prüfwert atomar und erhöht die Version.
 func (s *Store) ZugangSetzen(ctx context.Context, id int64, pruefwert string) error {
 	return s.aendern(ctx, `UPDATE mailbox SET password_verifier = ?, credential_version = credential_version + 1 WHERE id = ?`, pruefwert, id)
+}
+
+// NeueZugaenge nennt die in den letzten 24 Stunden neu erzeugten Zugänge
+// und den ältesten Zeitpunkt darunter (0 ohne Zugang).
+func (s *Store) NeueZugaenge(ctx context.Context) (n int, aeltester int64, err error) {
+	var a sql.NullInt64
+	err = s.DB.QueryRowContext(ctx, `SELECT count(*), min(zeit) FROM zugang_neu WHERE zeit > ?`, s.jetzt()-ZugangFenster).Scan(&n, &a)
+	return n, a.Int64, err
+}
+
+// ZugangVermerken vermerkt einen neu erzeugten Zugang (Testadressen-Block).
+func (s *Store) ZugangVermerken(ctx context.Context) error {
+	if _, err := s.DB.ExecContext(ctx, `DELETE FROM zugang_neu WHERE zeit <= ?`, s.jetzt()-ZugangFenster); err != nil {
+		return err
+	}
+	_, err := s.DB.ExecContext(ctx, `INSERT INTO zugang_neu (zeit) VALUES (?)`, s.jetzt())
+	return err
+}
+
+// ZugangNeuSetzen setzt den Prüfwert eines neu erzeugten Zugangs und
+// vermerkt den Zeitpunkt in einem Zug; Einträge älter als 24 Stunden fallen weg.
+func (s *Store) ZugangNeuSetzen(ctx context.Context, id int64, pruefwert string) error {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `UPDATE mailbox SET password_verifier = ?, credential_version = credential_version + 1 WHERE id = ?`, pruefwert, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNichtGefunden
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM zugang_neu WHERE zeit <= ?`, s.jetzt()-ZugangFenster); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO zugang_neu (zeit) VALUES (?)`, s.jetzt()); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // PostfachEinstellen setzt Kontingent und Versandgrenze.

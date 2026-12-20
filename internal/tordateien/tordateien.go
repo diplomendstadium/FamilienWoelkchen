@@ -102,6 +102,10 @@ const (
 	Aufbewahren = 30 * 24 * time.Hour
 	// MaxTeil ist ein Teil des Uploads.
 	MaxTeil = 8 << 20
+	// TeilFrist ist die Zeit für einen Teil von Browser bis Ablage (Befund
+	// F-04): 8 MiB in 10 Minuten reichen bis etwa 0,11 Mbit/s. Die übrigen
+	// Fristen der Verwaltungen bleiben kurz.
+	TeilFrist = 10 * time.Minute
 	// KopfGrenze: Bis zu dieser Länge liefert die Ablage den Anfang des
 	// Chiffrats ungezählt aus (Passwortprüfung und Dateiname vor dem Download).
 	KopfGrenze = 128 << 10

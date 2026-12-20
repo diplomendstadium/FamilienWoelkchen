@@ -1464,6 +1464,10 @@ nextcloud_announcements, serverseitige Linkvorschauen und der Push-Proxy für
 Mobil-Apps. Die Nextcloud-Apps auf Mobilgeräten erhalten deshalb keine
 Push-Benachrichtigungen; README und Adminpanel erklären das. App-Store und
 Releasequelle von Nextcloud gehören zu den geprüften Releasequellen (Abschnitt 18.1).
+Seit v2.1 erzwingt systemd das auch (Befund F-12): PHP-FPM und Hintergrundjobs von
+Nextcloud laufen mit `RestrictAddressFamilies=AF_UNIX` und `IPAddressDeny=any`;
+Datenbank und Valkey erreichen sie über Unix-Sockets, und Code und Apps holt der
+Installer als root.
 Für Nextcloud 35 ist in S0 nachgewiesen, dass folgende unterstützte Einstellungen
 alle Standardkontakte abschalten (0 DNS-Abfragen und 0 Verbindungen über alle
 Hintergrundjobs, Setup-Prüfungen und Seiten): Systemwerte `has_internet_connection`,
@@ -1827,7 +1831,15 @@ Geräte im Tor-Modus erreichen den Server über Tor und gelten deshalb nicht als
 Prozessen, 32 MiB PHP-Speicher, ohne Uploads, mit `open_basedir` auf das
 Werkzeugverzeichnis, gesperrten Prozessfunktionen, `MemoryMax=128M` und
 systemd-Härtung. `proxy.php` selbst lässt nur http(s), öffentliche Zieladressen,
-Feeds und Audio bis 1 GB zu und speichert nichts. AudioTeppich selbst ist für alle
+Feeds und Audio bis 1 GB zu und speichert nichts. Fremde Herkünfte weist es ab;
+`Origin: null` (die lokal gespeicherte AudioTeppich-Datei, aber auch fremde Seiten in
+Sandbox-iframes) nur mit dem instanzeigenen Schlüssel im Parameter `schluessel`
+(Befund F-11, seit v2.1). Den Schlüssel (32 Zufallsbytes) legt der Installer einmal
+in `/etc/familienwoelkchen/podcast/schluessel.env` an (nur root lesbar, systemd
+reicht ihn als Umgebungsvariable an den Pool); `proxy.php` vergleicht in konstanter
+Zeit. Öffnet man `/werkzeuge/proxy.php` über das VPN direkt im Browser (Navigation
+ohne `Origin`), zeigt die Datei die vollständige Adresse zum Eintragen in der lokalen
+Datei; fremde Seiten können eine Navigation nicht lesen. AudioTeppich selbst ist für alle
 nutzbar, die die Seite öffnen: Es lädt Feeds und Folgen zuerst direkt im Browser
 und nimmt den Podcast-Abruf nur für Server, die den direkten Abruf verbieten. Das
 belastet den Server nicht. Auf der Unterseite steht bei AudioTeppich deshalb der
@@ -2306,7 +2318,10 @@ PoW-Abwehr (`HiddenServicePoWDefensesEnabled`), Schutz am Einführungspunkt und
 höchstens 8 Ströme je Circuit.
 
 **Freigabe anlegen.** In der Verwaltung wählt der Betreiber eine Datei (höchstens
-1 GB), die Laufzeit (1 bis 31 Tage, Pflicht), die Downloadgrenze (1, 10 oder
+1 GB, aber nie mehr, als neben offenen Uploads und Reserve in den Speicherbereich
+passt; mit den anfänglichen 500 MB also etwas weniger als 500 MB, Befund F-03); die
+Seite nennt die aktuelle Grenze, der Browser lehnt größere Dateien vor dem
+Verschlüsseln ab und nennt den Weg „Speicher vergrößern“. Dazu kommen die Laufzeit (1 bis 31 Tage, Pflicht), die Downloadgrenze (1, 10 oder
 unbegrenzt bis zum Ablauf) und optional eine Notiz für sich (höchstens 80 Zeichen,
 nur in der Verwaltung sichtbar). Als Passwort schlägt der Browser fünf Wörter aus der
 deutschen Wortliste vor (Zufall mit Rückweisung, keine Verzerrung); ein eigenes
@@ -2314,11 +2329,14 @@ Passwort braucht mindestens 12 Zeichen. Der Browser packt die Datei in ein
 tar-Archiv mit PAX-Kopf (Name und Inhaltstyp stehen damit nur im Chiffrat) und
 verschlüsselt es mit age (typage, scrypt-Passphrase, eine einzige Stanza). Das
 Chiffrat geht in Teilen zu 8 MiB an den Server; ein abgebrochener Teil wird bis zu
-dreimal wiederholt, der Server schneidet auf den angegebenen Versatz ab. Beim
+dreimal wiederholt, der Server schneidet auf den angegebenen Versatz ab. Für einen
+Teil gelten 10 Minuten von Browser bis Ablage (bis etwa 0,11 Mbit/s, Befund F-04);
+nur diese Route verlängert dafür Lese- und Schreibfrist der Verwaltung, alle übrigen
+Fristen bleiben kurz. Beim
 Fertigstellen prüft die Ablage Größe und age-Kopf, legt die Onion-Adresse an und
 setzt den Ablauf. Die Verwaltung zeigt Link und Passwort genau einmal. Der Server
-kennt das Passwort nie. Uploads, die nach einer Stunde nicht fertig sind, werden
-gelöscht. Höchstens 20 Freigaben sind gleichzeitig aktiv; ohne Platz (mit 8 MiB
+kennt das Passwort nie. Uploads, die eine Stunde lang keinen Teil mehr bekommen
+haben, werden gelöscht. Höchstens 20 Freigaben sind gleichzeitig aktiv; ohne Platz (mit 8 MiB
 Reserve) lehnt die Ablage das Anlegen ab.
 
 **Onion-Seite.** Unter `http://ADRESSE.onion/` liefert die Ablage eine neutrale
@@ -3374,7 +3392,16 @@ zufälliges Passwort mit mindestens 32 Zeichen aus einem kryptografisch sicheren
 Zufallsgenerator, einmalig in der Mailoberfläche angezeigt. Nutzer wählen keine
 eigenen Postfachpasswörter. „Zugangsdaten neu erzeugen“ verlangt eine frische
 Bestätigung, ersetzt das alte Passwort atomar und beendet bestehende IMAP- und
-Submissionsitzungen dieses Postfachs. Gespeichert wird nur ein Prüfwert mit
+Submissionsitzungen dieses Postfachs. Wer die Mailverwaltung bedient, kann damit
+jedes Postfach lesen (Befund F-05). Deshalb zieht maild selbst eine Grenze, die die
+Mailverwaltung weder umgehen noch unterdrücken kann: Höchstens fünf Zugänge
+bestehender Postfächer entstehen in 24 Stunden neu (das Erneuern eines
+Testadressen-Blocks zählt als einer, Erstzugänge neuer Postfächer zählen nicht), und
+jeden meldet maild vorher über den Broker als Sicherheitsereignis
+`MAIL_ZUGANG_NEU` (Warnmail an den Betreiber); geht die Meldung nicht durch,
+entsteht kein Zugang. Ein abgelehnter sechster meldet `MAIL_ZUGANG_GRENZE`. Ein
+einzelner Abgriff bleibt möglich, fällt aber auf, und der echte Nutzer merkt ihn,
+weil sein altes Passwort nicht mehr gilt. Gespeichert wird nur ein Prüfwert mit
 Dovecots ARGON2ID in den Standardwerten (64 MiB, drei Durchläufe). In S0 gemessen:
 etwa 64 ms je Anmeldung; Dovecot 2.4 rechnet seriell im auth-Prozess, der
 zusätzliche Speicher bleibt dadurch auch bei vielen gleichzeitigen Anmeldungen bei
