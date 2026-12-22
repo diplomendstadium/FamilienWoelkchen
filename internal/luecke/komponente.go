@@ -47,8 +47,8 @@ var goKomponenten = map[string]string{
 // Test hält beides gleich). Etherpad bringt teils dieselben Pakete mit; bei
 // gleicher Version nennt die Zuordnung deshalb beide Teile.
 var TypagePakete = map[string]bool{
-	"age-encryption@0.3.1": true, "@noble/ciphers@2.5.0": true, "@noble/curves@2.5.0": true, "@noble/curves@2.0.1": true,
-	"@noble/hashes@2.5.0": true, "@noble/hashes@2.0.1": true, "@noble/post-quantum@0.5.4": true, "@scure/base@2.5.1": true,
+	"age-encryption@0.4.0": true, "@noble/ciphers@2.5.0": true, "@noble/curves@2.5.2": true,
+	"@noble/hashes@2.5.1": true, "@noble/post-quantum@0.8.1": true, "@scure/base@2.5.1": true,
 }
 
 // Komponente nennt den Teil von FamilienWölkchen, zu dem ein Bestandteil

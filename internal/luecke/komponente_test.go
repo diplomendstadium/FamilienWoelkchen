@@ -209,7 +209,7 @@ func TestKomponenteVollstaendig(t *testing.T) {
 	if Komponente("npm", "basic-ftp", "5.0.0") != "Etherpad (Pads)" {
 		t.Error("npm")
 	}
-	if k := Komponente("npm", "@noble/hashes", "2.5.0"); !strings.HasPrefix(k, "Tor-Freigaben") {
+	if k := Komponente("npm", "@noble/hashes", "2.5.1"); !strings.HasPrefix(k, "Tor-Freigaben") {
 		t.Error("typage:", k)
 	}
 	if Komponente("npm", "@noble/hashes", "1.4.0") != "Etherpad (Pads)" {

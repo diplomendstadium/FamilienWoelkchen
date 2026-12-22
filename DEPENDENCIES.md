@@ -51,10 +51,10 @@ Programmarchivs):
 | `github.com/AdguardTeam/dnscrypt` | v0.0.3 | von `dnsproxy` genutzt (DNSCrypt wird nicht verwendet) | https://proxy.golang.org/ | Unlicense |
 | `github.com/ameshkov/dnsstamps` | v1.0.3 | von `dnsproxy` genutzt | https://proxy.golang.org/ | Unlicense |
 | `github.com/bluele/gcache` | v0.0.2 | von `dnsproxy` genutzt (nur im QUIC-Server, den FamilienWölkchen nicht startet) | https://proxy.golang.org/ | MIT |
-| `github.com/quic-go/quic-go` | v0.66.0 | von `dnsproxy` genutzt (HTTP/3, DoQ; FamilienWölkchen nutzt nur DoH über HTTP/2) | https://proxy.golang.org/ | MIT |
+| `github.com/quic-go/quic-go` | v0.67.0 | von `dnsproxy` genutzt (HTTP/3, DoQ; FamilienWölkchen nutzt nur DoH über HTTP/2) | https://proxy.golang.org/ | MIT |
 | `github.com/quic-go/qpack` | v0.6.0 | von `quic-go` genutzt | https://proxy.golang.org/ | MIT |
 | `github.com/robfig/cron/v3` | v3.0.1 | von `golibs` genutzt (Zeitpläne) | https://proxy.golang.org/ | MIT |
-| `golang.org/x/exp` | v0.0.0-20261218190411-d2ce13eaf1d9 | von `golibs` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
+| `golang.org/x/exp` | v0.0.0-20261221221335-b60be12c2001 | von `golibs` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
 | `golang.org/x/text` | v0.45.0 | Unicode-Normalisierung und Sortierung der Benutzernamen der Lernspiele; außerdem von `x/net` und `golibs` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
 | `gonum.org/v1/gonum` | v0.18.0 | von `dnsproxy` genutzt (gewichtete Upstreamwahl; hier ohne Wirkung, weil der DNS-Filter genau einen Upstream mit eigener fester Rangfolge übergibt) | https://proxy.golang.org/ | BSD-3-Clause |
 | `github.com/c2h5oh/datasize` | v0.0.0-20231215233829-aa82cc1e6500 | von `dnsproxy` genutzt (Größenangaben) | https://proxy.golang.org/ | MIT |
@@ -178,11 +178,11 @@ geprüft eingetragen ist.
 
 | Bestandteil | Version | Zweck | Herkunft | SPDX-Lizenz |
 |---|---|---|---|---|
-| typage (`age-encryption`) | 0.3.1 | age-Format mit scrypt-Passphrase im Browser | https://www.npmjs.com/package/age-encryption (https://github.com/FiloSottile/typage) | BSD-3-Clause |
+| typage (`age-encryption`) | 0.4.0 | age-Format mit scrypt-Passphrase im Browser | https://www.npmjs.com/package/age-encryption (https://github.com/FiloSottile/typage) | BSD-3-Clause |
 | `@noble/ciphers` | 2.5.0 | ChaCha20-Poly1305 für typage | npm | MIT |
-| `@noble/hashes` | 2.5.0 (und 2.0.1 über `@noble/post-quantum`) | scrypt, HKDF, HMAC, SHA-2 für typage | npm | MIT |
-| `@noble/curves` | 2.5.0 (und 2.0.1 über `@noble/post-quantum`) | X25519 (für Passphrasen nicht genutzt, im Bündel enthalten) | npm | MIT |
-| `@noble/post-quantum` | 0.5.4 | hybride Empfänger von typage (für Passphrasen nicht genutzt, im Bündel enthalten) | npm | MIT |
+| `@noble/hashes` | 2.5.1 | scrypt, HKDF, HMAC, SHA-2 für typage | npm | MIT |
+| `@noble/curves` | 2.5.2 | X25519 (für Passphrasen nicht genutzt, im Bündel enthalten) | npm | MIT |
+| `@noble/post-quantum` | 0.8.1 | hybride Empfänger von typage (für Passphrasen nicht genutzt, im Bündel enthalten) | npm | MIT |
 | `@scure/base` | 2.5.1 | Base64 und Bech32 für typage | npm | MIT |
 | Bündelungswerkzeug esbuild | 0.28.2 | baut `age.js` (nur Entwicklung, nicht ausgeliefert) | npm | MIT |
 | Seiten, Stil und Skripte der Onion-Seite und der Verwaltung unter `tor.` | – | eigene Werke | Herausgeber | MIT |
