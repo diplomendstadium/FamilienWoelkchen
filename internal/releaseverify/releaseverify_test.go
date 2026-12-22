@@ -117,7 +117,7 @@ func TestBuildKindSeparation(t *testing.T) {
 
 func TestPayloadManipulation(t *testing.T) {
 	f := newFixture(t)
-	for _, name := range []string{"SPEC.md", "sbom.json", "familienwoelkchen-install.sh", "familienwoelkchen-v0.1-linux-amd64.tar.gz"} {
+	for _, name := range []string{"SPEC.md", manifest.SBOMFuer(manifest.EigeneArch), "familienwoelkchen-install.sh", manifest.ProgramName(version.MustParse("v0.1"), manifest.EigeneArch)} {
 		t.Run("verändert "+name, func(t *testing.T) {
 			c, dir := f.release(t, testutil.Release{Version: "v0.1"})
 			p := filepath.Join(dir, name)
@@ -235,7 +235,7 @@ func TestStrictManifestAfterValidSignature(t *testing.T) {
 			return bytes.Replace(b, []byte(`"version": "v0.1"`), []byte(`"version": "v0.1-rc1"`), 1)
 		},
 		"anderes Zielsystem": func(b []byte) []byte {
-			return bytes.Replace(b, []byte(`"arch": "amd64"`), []byte(`"arch": "arm64"`), 1)
+			return bytes.Replace(b, []byte(`"os_version": "13"`), []byte(`"os_version": "12"`), 1)
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

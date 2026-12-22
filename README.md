@@ -1,6 +1,6 @@
 # FamilienWölkchen ☁️
 
-Stand: 19. Dezember 2026, Version v2.1. Lizenz: eigener Code [MIT](LICENSE); das
+Stand: 22. Dezember 2026, Version v2.2. Lizenz: eigener Code [MIT](LICENSE); das
 ausgelieferte Programm steht als Ganzes unter GPL-3.0, weil es den Listenparser AdGuard
 urlfilter (GPL-3.0) enthält (Einzelheiten in [DEPENDENCIES.md](DEPENDENCIES.md)).
 Was sich von Version zu Version geändert hat, steht in [CHANGELOG.md](CHANGELOG.md).
@@ -127,17 +127,17 @@ Werbung, Tauschbörsen oder Spam ist ebenfalls nicht möglich.
 
 ## Teil 2: Für Betreiber – Installation und Nutzung
 
-> ⚠️ **Nur Server mit x86-Prozessor (Intel oder AMD, „amd64“/„x86_64“).** Server mit
-> ARM-Prozessor (bei Hetzner etwa die CAX-Reihe, „Ampere“, „arm64“/„aarch64“)
-> funktionieren **nicht**: Das Startskript bricht gleich zu Beginn ab. Achte
-> beim Mieten auf den Prozessortyp; ein bestehender ARM-Server lässt sich beim Anbieter
-> meist nicht auf x86 umstellen, sondern muss neu angelegt werden. Ob dein Server
-> passt, zeigt `uname -m`: Es muss `x86_64` erscheinen.
+> **Server mit x86- oder ARM-Prozessor.** FamilienWölkchen läuft auf Servern mit
+> Intel- oder AMD-Prozessor („amd64“/„x86_64“) und auf Servern mit ARM-Prozessor
+> („arm64“/„aarch64“, bei Hetzner etwa die CAX-Reihe). Das Startskript erkennt den
+> Prozessor selbst und lädt die passenden Dateien. Andere Prozessoren gehen nicht.
+> Was dein Server hat, zeigt `uname -m`: `x86_64` oder `aarch64`. Auf ARM ist
+> FamilienWölkchen in einer emulierten ARM-Maschine getestet, die Messwerte zum
+> Speicherbedarf stammen von x86-Servern.
 
-Diese Anleitung gilt für v2.1. Du brauchst:
+Diese Anleitung gilt für v2.2. Du brauchst:
 
-- einen frisch installierten Server mit Debian 13 für x86-Prozessoren (amd64, kein
-  ARM), der nur für
+- einen frisch installierten Server mit Debian 13 (für amd64 oder arm64), der nur für
   FamilienWölkchen genutzt wird, als vollwertige virtuelle Maschine mit etwa
   zwei CPU-Kernen, 4 GB Arbeitsspeicher und 40 GB Speicherplatz (mindestens etwa
   25 GB; dann bleibt für Nextcloud nur wenig Platz) sowie öffentlicher IPv4; mit 2 GB
@@ -178,11 +178,11 @@ mkdir -p /root/familienwoelkchen && cd /root/familienwoelkchen
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.1/familienwoelkchen-install.sh
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.2/familienwoelkchen-install.sh
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.1/familienwoelkchen-install.sh.sig
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.2/familienwoelkchen-install.sh.sig
 ```
 
 Der öffentliche Schlüssel des Herausgebers lautet:
@@ -211,9 +211,9 @@ ssh-keygen -Y verify -f allowed_signers.bootstrap -I familienwoelkchen-release -
 ```
 
 Nur wenn die Ausgabe mit `Good "familienwoelkchen-bootstrap" signature` beginnt,
-geht es weiter. Das Startskript lädt die übrigen Dateien der Freigabe, prüft jede
-gegen die eingebetteten Prüfsummen und startet erst dann den Installer, der das
-signierte Manifest noch einmal vollständig prüft.
+geht es weiter. Das Startskript lädt die übrigen Dateien der Freigabe für den
+Prozessor deines Servers, prüft jede gegen die eingebetteten Prüfsummen und startet
+erst dann den Installer, der das signierte Manifest noch einmal vollständig prüft.
 
 **2. Vorprüfung (ändert nichts).**
 
@@ -1043,7 +1043,9 @@ wird dabei nichts, der Adminbereich zeigt den laufenden Abgriff an, und nach
 sudo familienwoelkchen diagnose caddy
 ```
 
-Statt `caddy` geht auch `unbound`, `chrony`, `ssh`, `familienwoelkchen` oder `system`.
+Statt `caddy` geht auch `unbound`, `chrony`, `ssh`, `familienwoelkchen`, `system`
+und je nach gewählten Bestandteilen `mail`, `nextcloud`, `mariadb`, `etherpad`,
+`tor` oder `xmpp`.
 
 ### Schutz gegen Zugriffe beim Serveranbieter (für sehr Vorsichtige)
 
@@ -1093,7 +1095,7 @@ Zeit bei den Absendern liegen und kommen später an.
 **Anleitung für Hetzner Cloud** (vor der Installation von FamilienWölkchen):
 
 1. Einen Server mit Debian 13 anlegen und in der Cloud Console unter „ISO-Images“
-   das Debian-13-Installationsabbild (netinst, amd64) einhängen. Fehlt es in der
+   das Debian-13-Installationsabbild (netinst, amd64 oder bei ARM-Servern arm64) einhängen. Fehlt es in der
    Liste, stellt der Hetzner-Support auf Anfrage ein eigenes ISO bereit. Den Server
    neu starten und die „Konsole“ in der Cloud Console öffnen.
 2. Den Debian-Installer durchlaufen. Netzwerk: IPv4 kommt per DHCP. Für IPv6 die

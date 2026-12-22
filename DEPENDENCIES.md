@@ -1,6 +1,6 @@
 # Abhängigkeiten von FamilienWölkchen
 
-Stand: 19. Dezember 2026, Version v2.1.
+Stand: 22. Dezember 2026, Version v2.2.
 Diese Liste erfasst jede direkte und transitive Abhängigkeit mit genauer Version,
 Zweck, Herkunft und SPDX-Lizenz (SPEC.md Abschnitt 5.4). Die maschinenlesbare
 Fassung ist die `sbom.json` jeder Freigabe; `release/go-licenses.json` ordnet jedem
@@ -18,7 +18,7 @@ Die Auswahl beruht auf der Recherche in
 | `familienwoelkchen-install.sh` (Startskript) | eigener Code | MIT | umgesetzt |
 | DNS-Filterdienst (Unterbefehl `dns-filter` von `familienwoelkchen`) | eigener Code, dnsproxy (Apache-2.0), urlfilter (GPL-3.0) | Teil des Programmarchivs, also GPL-3.0-only wie dieses | umgesetzt (S6) |
 | Mail-Milter und Empfangsvermerk (Absenderkorrektur, DKIM, SPF, DMARC, LMTP zum Sammelpostfach, Unterbefehl von `familienwoelkchen`) | eigener Code, go-milter (BSD-2-Clause), go-msgauth (MIT), spf (MIT), go-smtp (MIT) | Teil des Programmarchivs, also GPL-3.0-only wie dieses | umgesetzt (S8) |
-| Etherpad-Komponente (gebündelt, `familienwoelkchen-vX.Y-etherpad-linux-amd64.tar.gz`) | Etherpad 3.3.26 (Apache-2.0) mit 579 npm-Paketversionen für linux-x64, darunter `languages4translatewiki` (GPL-2.0-or-later), und das eigene Plugin `ep_familienwoelkchen` (MIT) | GPL-3.0-or-later für die Komponente als Ganzes | umgesetzt (S5) |
+| Etherpad-Komponente (gebündelt je Architektur, `familienwoelkchen-vX.Y-etherpad-linux-amd64.tar.gz` und `…-etherpad-linux-arm64.tar.gz`) | Etherpad 3.3.30 (Apache-2.0) mit 470 npm-Paketen, je Architektur mit den nativen Paketen in deren Fassung (`rusty-store-kv-linux-x64-gnu` bzw. `rusty-store-kv-linux-arm64-gnu` für die Datenbank, `@esbuild/linux-x64` bzw. `@esbuild/linux-arm64`), darunter `languages4translatewiki` (GPL-2.0-or-later), und das eigene Plugin `ep_familienwoelkchen` (MIT) | GPL-3.0-or-later für die Komponente als Ganzes | umgesetzt (S5) |
 
 ## Einkompilierte Go-Module
 

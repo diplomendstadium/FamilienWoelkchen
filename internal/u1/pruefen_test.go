@@ -90,7 +90,7 @@ func freigabe(t *testing.T, q *fakeQuelle, v string, publiziert string, kaputt f
 	dir := t.TempDir()
 	k := testutil.NewKey(t, "test")
 	man := testutil.Release{Version: v, Anchor: k.Public, UpdateFrom: "v0.1", PublishedAt: publiziert}.Build(t, dir)
-	files := map[string][]byte{manifest.ManifestName: man, manifest.SignatureName: sigFuer(man)}
+	files := map[string][]byte{manifest.EigenesManifest(): man, manifest.EigeneSignatur(): sigFuer(man)}
 	ents, _ := os.ReadDir(dir)
 	for _, e := range ents {
 		b, _ := os.ReadFile(filepath.Join(dir, e.Name()))
@@ -155,7 +155,7 @@ func TestGueltigeFreigabeWirdKandidat(t *testing.T) {
 	if s := stand(t, p); s.Hoechste.String() != "v0.2" || s.Installiert.String() != "v0.1" || s.LetzterZustand != "ok" {
 		t.Fatal(s)
 	}
-	if _, err := os.Stat(filepath.Join(p.Dir, "v0.2", manifest.ManifestName)); err != nil {
+	if _, err := os.Stat(filepath.Join(p.Dir, "v0.2", manifest.EigenesManifest())); err != nil {
 		t.Fatal("Kandidat nicht abgelegt")
 	}
 	if !offen(t, p)["U1_FREIGABE_GEFUNDEN/"] {
@@ -172,9 +172,11 @@ func TestGueltigeFreigabeWirdKandidat(t *testing.T) {
 func TestAbgelehnteFreigabenAendernNichts(t *testing.T) {
 	ctx := context.Background()
 	p, q, _ := umgebung(t)
-	freigabe(t, q, "v0.5", "", func(f map[string][]byte) { f[manifest.SignatureName] = []byte("gefälscht") })
+	freigabe(t, q, "v0.5", "", func(f map[string][]byte) { f[manifest.EigeneSignatur()] = []byte("gefälscht") })
 	freigabe(t, q, "v0.4", "", func(f map[string][]byte) { f["README.md"] = []byte("manipuliert") })
-	freigabe(t, q, "v0.3", "", func(f map[string][]byte) { f[manifest.ManifestName] = bytes.Repeat([]byte("x"), manifest.MaxBytes+1) })
+	freigabe(t, q, "v0.3", "", func(f map[string][]byte) {
+		f[manifest.EigenesManifest()] = bytes.Repeat([]byte("x"), manifest.MaxBytes+1)
+	})
 	e, err := p.Pruefen(ctx, stand(t, p))
 	if err != nil || len(e.Neu) != 0 {
 		t.Fatal(e, err)

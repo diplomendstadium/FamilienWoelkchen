@@ -1,6 +1,6 @@
 # FamilienWölkchen – Produktspezifikation
 
-Aktuelle Softwareversion: **v2.1**. Stand: 19. Dezember 2026.
+Aktuelle Softwareversion: **v2.2**. Stand: 22. Dezember 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 
@@ -124,7 +124,7 @@ Wartungszeitpunkte verwenden Europe/Berlin einschließlich Sommerzeit.
 
 | ID | Vorgabe |
 |---|---|
-| E01 | Debian 13 amd64 (x86-Prozessor; ARM/arm64 wird nicht unterstützt, README und Startskript sagen das ausdrücklich) auf einer vollwertigen VM bei einem beliebigen Anbieter; Standardprofil ungefähr zwei vCPU, 4 GB RAM und 40 GB Festplatte; reduziertes Profil mit 2 GB RAM und der gemessenen Komponentenauswahl (Abschnitte 3.3.1, 20); öffentliche IPv4 Pflicht, IPv6 optional; Referenz- und Testplattform ist Hetzner, Standort Deutschland |
+| E01 | Debian 13 für amd64 (x86-Prozessor) oder arm64 (ARM-Prozessor, etwa Hetzner CAX) auf einer vollwertigen VM bei einem beliebigen Anbieter; Standardprofil ungefähr zwei vCPU, 4 GB RAM und 40 GB Festplatte; reduziertes Profil mit 2 GB RAM und der gemessenen Komponentenauswahl (Abschnitte 3.3.1, 20); öffentliche IPv4 Pflicht, IPv6 optional; Referenz- und Testplattform ist Hetzner, Standort Deutschland |
 | E02 | Ungefähr drei Nextcloud-Nutzer und 20 GB Dateien; eine verwaltende Person |
 | E03 | admin., mail. und vpn. sind öffentlich per HTTPS erreichbar |
 | E04 | Für diese drei Verwaltungsoberflächen sind getrennte Passwörter und verpflichtendes TOTP vorgeschrieben |
@@ -163,7 +163,7 @@ die Netzwerkvoraussetzungen aus Abschnitt 9, bevor die Installation dauerhafte
 
 FamilienWölkchen ist anbieterunabhängig. Die Vorprüfung testet Eigenschaften,
 nicht Anbieternamen: vollwertige VM mit eigenem Kernel (kein Container-vServer
-wie OpenVZ oder LXC), Debian 13 amd64, feste öffentliche IPv4, Port 25 ein- und
+wie OpenVZ oder LXC), Debian 13 für amd64 oder arm64, feste öffentliche IPv4, Port 25 ein- und
 ausgehend sowie die übrigen Voraussetzungen aus Abschnitt 9.2. Anbieterspezifisches
 Wissen, etwa zur Port-25-Freigabe oder zum Setzen von Reverse-DNS, erscheint nur
 als Hinweis in der Fehlerhilfe; Hetzner ist dafür der erste dokumentierte Anbieter.
@@ -806,8 +806,16 @@ Freigabesignatur gilt.
 Private-Key und Passphrase bleiben auf dem Signierrechner oder in dessen SSH-Agent.
 Kein privater Release-Schlüssel auf Zielserver, Repository, CI oder Weboberfläche.
 
-Jede Freigabe enthält die exakten UTF-8-Bytes von `release.json` und deren
-abgetrennte SSHSIG-Datei `release.json.sig`. Das Manifest enthält mindestens:
+Jede Freigabe enthält je Architektur ein Manifest mit seinen exakten UTF-8-Bytes
+und seiner abgetrennten SSHSIG-Datei: `release.json` und `release.json.sig` für
+amd64, `release-arm64.json` und `release-arm64.json.sig` für arm64. Beide gehören
+zu derselben Version und demselben Quellcommit; Startskript, Quellarchiv und
+Dokumente sind gemeinsam, Programmarchiv, Etherpad-Bündel und SBOM gibt es je
+Architektur (`…-linux-amd64.tar.gz`/`sbom.json`, `…-linux-arm64.tar.gz`/
+`sbom-arm64.json`). Eine Instanz liest nur das Manifest ihrer eigenen Architektur
+und lehnt ein Manifest ab, dessen Zielarchitektur nicht ihre ist; ein Wechsel der
+Architektur geht nur über eine Neuinstallation mit Wiederherstellung einer
+Sicherung (Abschnitt 17.5). Das Manifest enthält mindestens:
 
 - Schemaformat, genaues Repository `diplomendstadium/FamilienWoelkchen`,
   Produktversion vX.Y und vollständige Quellcommit-ID;
@@ -929,8 +937,11 @@ Jede Freigabe enthält das Startskript `familienwoelkchen-install.sh` und dessen
 Signatur `familienwoelkchen-install.sh.sig` im Namespace `familienwoelkchen-bootstrap`.
 Das Skript ist zugleich Nutzlastdatei des Manifests. Es ist klein, lesbar, für die
 POSIX-Shell geschrieben und enthält die Release-Schlüsselkonstante sowie die
-SHA256-Werte und Größen aller Nutzlastdateien seiner Freigabe; so kommt die erste
-Prüfung ohne JSON-Werkzeuge aus. Das Archivformat der Nutzlast lässt sich mit den
+SHA256-Werte und Größen aller Nutzlastdateien seiner Freigabe für beide
+Architekturen; so kommt die erste Prüfung ohne JSON-Werkzeuge aus. Es erkennt den
+Prozessor mit `uname -m` (`x86_64` → amd64, `aarch64` → arm64), lädt und prüft
+nur die Dateien dieser Architektur und bricht bei jedem anderen Prozessor mit
+Hinweis ab. Das Archivformat der Nutzlast lässt sich mit den
 Bordmitteln eines frischen Debian 13 entpacken.
 
 Der Betreiber prüft vor dem ersten Ausführen ausschließlich mit Bordmitteln
@@ -1518,7 +1529,7 @@ Die eigentliche Installation startet ohne erfolgreiche vollständige Vorprüfung
 
 | Bereich | Erforderlicher Nachweis und Fehlerbehandlung |
 |---|---|
-| System | Debian 13/trixie, amd64, ausreichende Rechte und unterstützter Kernel; bei anderer Plattform Abbruch mit Installationshinweis |
+| System | Debian 13/trixie, Prozessor passend zum Programm (amd64 oder arm64), ausreichende Rechte und unterstützter Kernel; bei anderer Plattform Abbruch mit Installationshinweis |
 | Virtualisierung und Kernel | Vollwertige VM mit eigenem Kernel; WireGuard-Kernelmodul, nftables, cgroups v2 und die benötigten systemd-Sandboxfunktionen nachweisbar nutzbar; Container-vServer führen zum Abbruch mit Erklärung |
 | Ressourcen | Gewählte Komponenten passen zum tatsächlich nutzbaren RAM: vollständiges Profil ab MemTotal 3,5 GiB (ein 4-GB-Server meldet etwa 3,8 GiB), darunter ab 1,75 GiB nur die gemessene 2-GB-Auswahl (Abschnitt 20.1), sonst Abbruch mit Hinweis auf Abwahl oder mehr RAM; nutzbarer Platz für den Plattenplan der gewählten Komponenten aus Abschnitt 20.1 (12,9 GiB ohne, 19,0 GiB mit allen wählbaren Komponenten bei der Mindestgröße von Nextcloud; die tatsächliche Größe wählt der Betreiber danach, Abschnitt 10.3), mindestens 500 000 freie Inodes und funktionierendes hartes Budget; vollständiger Installations-/Transaktionsbedarf plus Reserve muss passen |
 | Werkzeuge und Zeit | Erforderliche Bootstrap-/SSH-Signatur-/Netzprüfwerkzeuge vorhanden; über NTS synchronisierte Uhr (Abschnitt 6.1), Abbruch bei mehr als 1 Sekunde Abweichung der Systemuhr von der NTS-Zeit; funktionierender lokaler validierender Resolver, gültige CA-Basis und kein unsicherer TLS-Zwangsfallback |
@@ -1698,9 +1709,10 @@ Geheimnisse oder fremden Clientadressen.
 ### 10.1 Startseite
 
 Schlichte Übersicht unter Hauptdomain und www mit Links zu den aktivierten
-Komponenten und danach „Sonstiges“. Oben neben dem Namen steht die Anzeige „Eigenes VPN“,
+Komponenten (auch zur Verwaltung der Tor-Freigaben unter tor., sobald diese aktiv
+sind; Wahl und Abwahl schreiben die Startseite neu) und danach „Sonstiges“. Oben neben dem Namen steht die Anzeige „Eigenes VPN“,
 unten eine Fußleiste mit drei gleich gestalteten Knöpfen: „Impressum“, die
-installierte Versionsnummer (etwa „v2.1“) und „Quelltext/GitHub“ auf das Repository
+installierte Versionsnummer (etwa „v2.2“) und „Quelltext/GitHub“ auf das Repository
 (neuer Tab). Die Versionsnummer ist bewusst öffentlich, damit Familienmitglieder
 sehen, ob ihr Wölkchen aktuell ist. Keine öffentliche Anzeige von Auslastung,
 Nutzern, Padlisten oder internen Fehlern. Hinweistext in einfacher Sprache:
@@ -2448,7 +2460,10 @@ wenn sie sich geändert haben. Prosody verlangt TLS ab Version 1.2 für Apps und
 Set `komponenten_tcp`, das eine eingebundene Datei
 (`/etc/familienwoelkchen/nft-komponenten.nft`) füllt. Wahl, Abwahl und der
 Föderationsschalter ändern nur diese Datei und laden sie mit `nft -f`, nie die übrigen
-Regeln; die Datei darf nur diese festen Ports der signierten Freigabe enthalten. Diese
+Regeln; die Datei darf nur diese festen Ports der signierten Freigabe enthalten. Das
+Set gilt öffentlich und für Geräte im eigenen VPN: Apps auf VPN-Geräten verbinden
+sich mit der öffentlichen Adresse des Servers, ihr Verkehr kommt aber über die
+WireGuard-Schnittstelle an und durchläuft deshalb die VPN-Eingangsregeln. Diese
 Änderungen gelten deshalb nicht als Netzänderung und brauchen keine Bestätigung aus
 einer neuen SSH-Sitzung (Abschnitt 6); ebenso das Update, das diese festen Regeln
 zum ersten Mal mitbringt (Abschnitt 18.4). Den HTTP-Port 5280 auf 127.0.0.1 erreicht nur
@@ -4573,7 +4588,8 @@ Zusätzlich mindestens 500 000 freie Inodes.
 
 Standardreferenz: saubere VM mit ungefähr zwei vCPU, 4 GB RAM und 40-GB-Datenträger,
 Debian 13 amd64, beim Referenzanbieter Hetzner auf dem kleinsten passenden amd64-Typ;
-der konkrete Typ steht im Testbericht. Reduzierte Referenz: dieselbe Plattform mit
+der konkrete Typ steht im Testbericht. arm64 ist funktional in einer emulierten
+ARM-VM abgenommen; Referenzmessungen auf ARM-Hardware gibt es nicht. Reduzierte Referenz: dieselbe Plattform mit
 2 GB RAM und der gemessenen 2-GB-Auswahl. Die Referenzläufe nutzen IPv4 und IPv6.
 Betrieb nur mit IPv4 (auch mit der 2-GB-Auswahl) ist vorgesehen und theoretisch
 möglich, unter Referenzlast aber nicht getestet; geprüft sind dafür nur Vorprüfung
@@ -4712,7 +4728,7 @@ Steht in [PROZESS.md](PROZESS.md), Abschnitt 22 mit den Unterabschnitten 22.1 bi
 | T24 | Listentreffer, echter Nichttreffer, Timeout, Zugangs-/Lizenz-/Resolverfehler getrennt; unerreichbare Quelle ergibt niemals grüne Entwarnung |
 | T25 | Frische README-Installation ohne Insiderwissen; alle Optionen und Abhängigkeiten nachvollziehbar; ausführbare Dokumentationsbeispiele enthalten keine echten Secrets; erster README-Teil ohne Fachbegriffe verständlich; SPEC.md, PROMPT.md und README.md entsprechen dem Release und enthalten nach Abschnitt 24.1 keine überholten oder als Verlauf nachgezeichneten Aussagen |
 | T26 | Vollprofil mit drei Konten und weitgehend gefülltem Nextcloud-Volume (Abschnitt 20.2), acht Listen, Mail/VPN/Tor und definierter Parallel-/Spitzenlast auf der Standardreferenz; Messbericht enthält Istwerte und begründete Unterstützung oder tatsächliche Blockade; zusätzlich RAM-Messung je Abwahl von Etherpad, DNS-Filterlisten und Tor-Modus und Nachweis der 2-GB-Auswahl; Ab- und Wiederanwahl jeder wählbaren Komponente ohne unbestätigten Datenverlust: Etherpad-Abwahl löscht Pads erst nach Bestätigung, Wiederanwahl beginnt leer; Tor-Peers bleiben bei abgewähltem Tor gesperrt |
-| T27 | Gültige Herausgeber-SSHSIG akzeptieren; fehlende/fremde/manipulierte Signatur, falschen Namespace/Prinzipal, ausgetauschtes Artefakt, Schlüsselersatz vom Download, Rückstufung und Replay einer älteren Version ablehnen; alte gültige Freigabe ohne Ablaufprüfung akzeptieren und Altershinweis anzeigen; Signatur eines anderen Ed25519-Schlüssels mit Kommentar `diplomendstadium` ablehnen; signiertes Update, das einen zusätzlichen oder anderen Release-Schlüssel einführen will, ablehnen; Build-/Testabbruch bei abweichender Schlüsselkonstante; Manipulation am GitHub-Repository (geänderte Dateien, neue Quelle, fremder Upstream-Schlüssel im Repository statt im signierten Rahmen) führt zu keiner Installation; vor Ablehnung keine dauerhaften Änderungen; Releasebuild mit Testbuild-Schalter oder Testschlüssel bricht ab, Produktivinstanz lehnt Testbuild-Freigaben ab; eine Signatur im Namespace familienwoelkchen-bootstrap wird von der Instanz nie als Freigabesignatur akzeptiert; das Startskript lässt sich mit den README-Befehlen auf frischem Debian 13 prüfen und verweigert den Start bei abweichender Nutzlast; Feldnamen des Manifests unverändert gegenüber v1.10, damit ältere Versionen das Manifest der neuen lesen |
+| T27 | Gültige Herausgeber-SSHSIG akzeptieren; fehlende/fremde/manipulierte Signatur, falschen Namespace/Prinzipal, ausgetauschtes Artefakt, Schlüsselersatz vom Download, Rückstufung und Replay einer älteren Version ablehnen; alte gültige Freigabe ohne Ablaufprüfung akzeptieren und Altershinweis anzeigen; Signatur eines anderen Ed25519-Schlüssels mit Kommentar `diplomendstadium` ablehnen; signiertes Update, das einen zusätzlichen oder anderen Release-Schlüssel einführen will, ablehnen; Build-/Testabbruch bei abweichender Schlüsselkonstante; Manipulation am GitHub-Repository (geänderte Dateien, neue Quelle, fremder Upstream-Schlüssel im Repository statt im signierten Rahmen) führt zu keiner Installation; vor Ablehnung keine dauerhaften Änderungen; Releasebuild mit Testbuild-Schalter oder Testschlüssel bricht ab, Produktivinstanz lehnt Testbuild-Freigaben ab; eine Signatur im Namespace familienwoelkchen-bootstrap wird von der Instanz nie als Freigabesignatur akzeptiert; das Startskript lässt sich mit den README-Befehlen auf frischem Debian 13 prüfen und verweigert den Start bei abweichender Nutzlast; Feldnamen des Manifests unverändert gegenüber v1.10, damit ältere Versionen das Manifest der neuen lesen; je Architektur ein Manifest, eine Instanz lehnt das Manifest einer fremden Architektur ab, das Startskript wählt die Dateien nach `uname -m` und bricht bei fremdem Prozessor ab |
 | T28 | v1.0 als erste Freigabe; numerische Reihenfolge v0.9/v0.10, v2.39/v2.100 und v2.999/v10.0 sowie Komponenten weit oberhalb 64 Bit korrekt; führende Nullen, dritte Komponente, Suffixe und gleiche Version mit anderem Manifest zurückweisen |
 | T29 | Für jede zwingende Vorprüfung einen Fehler injizieren: insbesondere Haupt-/Subdomain, falsches AAAA, fehlende Zertifikatsausstellung, nicht synchronisierte Uhr und ausgefallener lokaler Resolver; sofortiger Abbruch mit Exitcode, präziser Hilfe und ohne produktive Pakete/Konten/Firewalländerungen; bereinigte Wiederholung besteht; Port 25 eingehend oder ausgehend gesperrt erzeugt nur Warnung, Installation läuft weiter, Mailempfang und -versand bleiben bis zum Nachweis inaktiv und werden danach aktiv, IMAP und lokale Benachrichtigungen funktionieren währenddessen; Container-vServer und fehlendes WireGuard-Modul führen zum Abbruch; Server ohne IPv6 mit verbliebenem AAAA-Eintrag bricht ab, ohne AAAA besteht; fehlender oder falscher PTR erzeugt nur Warnung und dauerhaften Panelhinweis, der nach Korrektur verschwindet |
 | T30 | Vorbereitete Befehle erzeugen in isolierter Prüfumgebung exakt die versionierten Artefakte einschließlich Startskript, Quellarchiv und SBOM, verifizierbare SSHSIG-Dateien für Manifest und Startskript und passenden signierten Tag; GitHub-Draft enthält die gebundenen Dateien unverändert; private Schlüssel werden nicht hochgeladen; der Veröffentlichungsablauf stoppt bei fehlender Prüfung und Instanzen lehnen ungültige Freigaben ab |
@@ -4757,6 +4773,7 @@ Steht in [PROZESS.md](PROZESS.md), Abschnitt 22 mit den Unterabschnitten 22.1 bi
 | T69 | Komponentenwahl: Rückfrage je Komponente ohne Vorgabe (leere und ungültige Antworten wiederholt, Ende der Eingabe als nein), Zusammenfassung, Abbruch ohne Änderung; `--komponenten` mit Liste und `keine`, unbekannte und doppelte IDs abgelehnt, Pflicht ohne Terminal, beim Fortsetzen einer abgebrochenen Erstinstallation übernommen, auf eingerichteter Installation abgelehnt; RAM-Prüfung (alle Komponenten passen auf 2 GB, nicht auf 1,5 GiB); entfallene `--ohne-*`-Schalter mit Hinweis; im Labor frische Installation mit allen und mit keiner Komponente |
 | T70 | Tor-Freigaben: Chiffrat aus dem Browser mit Go-age entschlüsselbar (Name, Typ, Inhalt im Chiffrat); Passwortprüfung nur über Kopf und Nonce; Teilupload mit Wiederaufnahme, Größen- und Kopfprüfung; Download zählt nur vollständig, Grenze 1/10/unbegrenzt sperrt sofort und beendet nach zwei Minuten Nachlauf; Ablauf, vorzeitiges Ende und letzter Download löschen Datei und Onion, Einträge 30 Tage sichtbar; höchstens 20 aktive; Onion-Seite ohne Date-, Server- und Domainangaben; Onion-Schlüssel im Tor-Format mit passender Adresse; Broker nur für root und fw-torablage; Abwahl löscht alles; Update schaltet nur bei passenden Voraussetzungen ein; im Labor Upload, Download über Tor, Ablauf und Abwahl |
 | T71 | XMPP: Konfiguration ohne MAM und ohne Selbstregistrierung, Föderation an/aus mit `s2s_secure_auth` und Port 5269 nur mit Föderation; Portdatei nur mit festen Ports; Namen (Form, reserviert, gesperrt, Grundform); Konto, Passwort und Löschen über den Admin-Socket mit sicherer Lua-Zeichenkette; Block mit 1–200 Konten, gegenseitigen Kontakten, Rückbau bei Fehler, Ablauf löscht; höchstens 500 Konten; PIN: Länge, falsche PIN zählt, 3 je Quelle, 10 je Stunde, nach 100 geschlossen mit Meldung, Höchstzahl schließt, Tagesmeldung genau einmal; Seite prüft Host und Origin, strenge Header; Uploads eines Kontos werden mit ihm gelöscht; Adminseite mit frischer Bestätigung; im Labor: Anmeldung mit Conversations und Gajim, Gruppenchat, Upload, AppArmor ohne Verstöße |
+| T72 | Empfohlene Befehle: jeder empfohlene Root-Befehl von `familienwoelkchen` in Programm, Seiten, Vorlagen und Hauptdokumenten nennt einen echten Unterbefehl mit gültigen Optionen, Diagnose-Namen und Zugängen; jede Anmeldeseite empfiehlt `account-reset` mit ihrem eigenen Zugang; die Startseite verlinkt tor. genau bei aktiven Tor-Freigaben und wird bei Wahl und Abwahl neu geschrieben; die VPN-Eingangsregeln lassen die Komponentenports zu (XMPP aus dem eigenen VPN), ohne eine Netzänderung mit SSH-Bestätigung auszulösen |
 
 Datenschutztests können nur die untersuchten Pfade und Versionen nachweisen;
 zusätzlich sind Konfiguration und Datenmodell zu prüfen. Ein einfaches Suchen nach

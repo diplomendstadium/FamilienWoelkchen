@@ -4,6 +4,35 @@ Alle Versionen von FamilienWölkchen. Format: neueste Version oben. Jede Version
 einen Abschnitt **Hinweise für Betreiber**. Ausführlich mit allen Prüfnachweisen stehen
 die Versionen in [release-notes/](release-notes/).
 
+## v2.2 – 22. Dezember 2026
+
+ARM-Server und drei Fehler aus dem Betrieb.
+
+**Neu:**
+
+- **ARM-Server (arm64):** zweites signiertes Manifest `release-arm64.json` mit eigenem
+  Programm, Etherpad-Bündel und SBOM; ein gemeinsames Startskript erkennt den
+  Prozessor und lädt die passenden Dateien. `release.json` (amd64) bleibt im Format
+  gleich.
+- **Umzug zwischen x86 und ARM** über eine kleine Sicherung und Wiederherstellung auf
+  dem neuen Server.
+
+**Behoben:**
+
+- **XMPP aus dem eigenen VPN:** Apps auf VPN-Geräten (etwa Conversations) fanden den
+  Server nicht, weil die Firewall 5222/5223 aus dem VPN sperrte. Das Update öffnet
+  die Ports ohne SSH-Bestätigung.
+- **Tor-Freigaben auf der Startseite:** Der Link auf `tor.` fehlte immer; jetzt
+  erscheint er, sobald die Tor-Freigaben aktiv sind.
+- **Empfohlene Befehle:** `account-reset tor` statt `tordateien` auf der Anmeldeseite,
+  `diagnose xmpp` und `diagnose familienwoelkchen` statt nicht vorhandener Namen in
+  den Selbsttests; ein Test prüft künftig jeden empfohlenen Befehl.
+
+**Hinweise für Betreiber:**
+
+- Wer die Chat-App vorübergehend vom VPN ausgenommen hat, kann das rückgängig machen.
+- Ein Wechsel auf ARM geht nur über eine Neuinstallation mit Wiederherstellung.
+
 ## v2.1 – 20. Dezember 2026
 
 Antwort auf das externe Review vom 19. Dezember 2026 ([audits](audits/README.md)):

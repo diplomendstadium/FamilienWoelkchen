@@ -7,11 +7,13 @@ und die Prüfwege. Verbindlich bleibt SPEC.md (Abschnitte 5.5 bis 5.8, 18.1, 26)
 
 | Datei | Rolle | Signatur |
 |---|---|---|
-| `release.json` | Manifest, höchstens 256 KiB, exakte UTF-8-Bytes | `release.json.sig`, Namespace `familienwoelkchen-release` |
-| `familienwoelkchen-install.sh` | Startskript (POSIX-Shell), Nutzlast | `familienwoelkchen-install.sh.sig`, Namespace `familienwoelkchen-bootstrap` |
-| `familienwoelkchen-vX.Y-linux-amd64.tar.gz` | Programmarchiv | über Manifest-Hash |
+| `release.json` | Manifest für amd64, höchstens 256 KiB, exakte UTF-8-Bytes | `release.json.sig`, Namespace `familienwoelkchen-release` |
+| `release-arm64.json` | Manifest für arm64 (seit v2.2), sonst wie `release.json` | `release-arm64.json.sig`, Namespace `familienwoelkchen-release` |
+| `familienwoelkchen-install.sh` | Startskript (POSIX-Shell) für beide Architekturen, Nutzlast beider Manifeste | `familienwoelkchen-install.sh.sig`, Namespace `familienwoelkchen-bootstrap` |
+| `familienwoelkchen-vX.Y-linux-amd64.tar.gz`, `…-linux-arm64.tar.gz` | Programmarchiv je Architektur | über den Hash im Manifest der Architektur |
+| `familienwoelkchen-vX.Y-etherpad-linux-amd64.tar.gz`, `…-etherpad-linux-arm64.tar.gz` | Etherpad-Bündel je Architektur (Rolle `component`) | über den Hash im Manifest der Architektur |
 | `familienwoelkchen-vX.Y-source.tar.gz` | Quellarchiv der exakten Revision (`git archive`) | über Manifest-Hash |
-| `sbom.json` | CycloneDX 1.6, aus den Modulangaben des gebauten Programms | über Manifest-Hash |
+| `sbom.json`, `sbom-arm64.json` | CycloneDX 1.6, aus den Modulangaben des gebauten Programms je Architektur | über den Hash im Manifest der Architektur |
 | `DEPENDENCIES.md`, `LICENSE`, `README.md`, `PROMPT.md`, `SPEC.md`, `RELEASE_NOTES.md` | mitgelieferte Dokumente | über Manifest-Hash |
 
 `allowed_signers.release`, `allowed_signers.bootstrap` und `allowed_signers.git`
@@ -31,14 +33,16 @@ Ablehnung. Versionswerte sind Zeichenketten.
 | `source_commit` | vollständige 40-stellige Commit-ID |
 | `build_kind` | `release` oder `testbuild`; eine Instanz akzeptiert nur ihre eigene Build-Art |
 | `published_at` | UTC `JJJJ-MM-TTThh:mm:ssZ`, nur zur Anzeige; `SOURCE_DATE_EPOCH` oder Zeitpunkt von `prepare` |
-| `target` | `{"os":"debian","os_version":"13","arch":"amd64"}` |
+| `target` | `{"os":"debian","os_version":"13","arch":"amd64"}` oder `"arch":"arm64"`; eine Instanz akzeptiert nur ihre eigene Architektur, die Namen von Programm, Etherpad-Bündel und SBOM müssen zur Architektur passen |
 | `paths` | `fresh_install`, `update_from_minimum_version`, `restore_from_minimum_version` (leer = Pfad nicht angeboten) |
 | `payload` | je Datei `name` (sicherer Name ohne Verzeichnis), `role`, `sha256` (Kleinbuchstaben), `size` (Bytes) |
 | `component_frame` | Komponentenrahmen `familienwoelkchen-component-frame/1` (siehe unten) |
 | `maintenance` | `required_free_bytes`, `checkpoint_required`, `migrations` (`component`, `from_schema`, `to_schema`, `reversible`) |
 
 Rollen: genau ein `program`, `bootstrap`, `source` und `sbom` mit festem Namen,
-dazu genau die sechs Dokumente als `document`.
+dazu genau die sechs Dokumente als `document` und das Etherpad-Bündel als
+`component`. Startskript, Quellarchiv und Dokumente sind in beiden Manifesten
+dieselben Dateien; beide Manifeste nennen dieselbe Version und denselben Commit.
 
 ## Komponentenrahmen `familienwoelkchen-component-frame/1`
 
@@ -82,7 +86,9 @@ Optionen der Installation reicht es unverändert an `familienwoelkchen install` 
 2. `ssh-keygen -Y verify` mit einer aus dem eingebauten Anker erzeugten
    allowed_signers-Zeile, Prinzipal und Namespace `familienwoelkchen-release`;
    zusätzlich muss OpenSSH den erwarteten Fingerprint melden.
-3. Strenges Parsen, Repository, Version, Zielsystem, Build-Art.
+3. Strenges Parsen, Repository, Version, Zielsystem einschließlich Architektur
+   (nur das Manifest der eigenen: `release.json` auf amd64, `release-arm64.json`
+   auf arm64), Build-Art.
 4. Versionshöchststand: nur numerisch höher; gleiche Version nur mit identischem
    Manifesthash (idempotente Fortsetzung); Update nur ab `update_from_minimum_version`.
 5. Größe und SHA256 jeder Nutzlastdatei, geöffnet ohne Symlinkfolgen.
@@ -99,8 +105,9 @@ abgewiesen). Der transaktionssichere Versionshöchststand für U1 folgt in S3.
 
 | Unterbefehl | Zweck |
 |---|---|
-| `prepare` | verlangt sauberen Arbeitsbaum, `--commit` = HEAD, unveröffentlichte Version (lokaler Tag und Remote-Tag geprüft), Public-Key exakt gleich dem Release-Schlüssel; baut aus `git archive` des Commits, erzeugt alle Dateien ohne Signatur und überschreibt nie |
-| `verify` | prüft beide Signaturen, Namespacetrennung, Manifest, Nutzlast, eingebettete Werte des Startskripts, Programmarchiv und die vollständige Dateiliste |
+| `etherpad` | baut das Etherpad-Bündel reproduzierbar, mit `--arch arm64` für ARM; `--pin-aktualisieren` schreibt die Prüfsumme der Architektur in `release/etherpad.json` |
+| `prepare` | verlangt `--etherpad` und `--etherpad-arm64`, sauberen Arbeitsbaum, `--commit` = HEAD, unveröffentlichte Version (lokaler Tag und Remote-Tag geprüft), Public-Key exakt gleich dem Release-Schlüssel; baut aus `git archive` des Commits, erzeugt alle Dateien beider Architekturen ohne Signatur und überschreibt nie |
+| `verify` | prüft im Verzeichnis `--artifact-dir` die Signaturen beider Manifeste und des Startskripts, gleiche Version und gleichen Commit beider Manifeste, Namespacetrennung, Manifest, Nutzlast, eingebettete Werte des Startskripts, Programmarchiv und die vollständige Dateiliste |
 | `verify-published` | prüft GitHub-Draft oder -Release: Assetliste, Tag auf den Quellcommit, Download Byte für Byte gleich den lokal geprüften Dateien, danach dieselbe Vollprüfung |
 | `testkey` | erzeugt einen Testschlüssel unter `.testkeys/` (nicht versioniert) |
 | `sign-test` | signiert nur Testbuilds mit dem Testschlüssel; lehnt den Release-Schlüssel und Releasebuilds ab |

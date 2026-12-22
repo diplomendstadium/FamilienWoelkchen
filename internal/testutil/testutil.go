@@ -92,7 +92,7 @@ type Release struct {
 	PublishedAt string
 	UpdateFrom  string
 	Commit      string
-	Arch        string // Standard: amd64
+	Arch        string // Standard: die eigene Architektur (manifest.EigeneArch)
 }
 
 // Build schreibt die Nutzlast nach dir und liefert die Manifestbytes.
@@ -108,7 +108,7 @@ func (r Release) Build(t testing.TB, dir string) []byte {
 		r.BuildKind = manifest.BuildTestbuild
 	}
 	if r.Arch == "" {
-		r.Arch = manifest.ArchAMD64
+		r.Arch = manifest.EigeneArch
 	}
 	v := version.MustParse(r.Version)
 	// Programm: Text mit eingebettetem Schlüssel und ggf. Testbuild-Markierung.

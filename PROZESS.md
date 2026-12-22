@@ -1,6 +1,6 @@
 # FamilienWölkchen – Arbeitsprozess
 
-Aktuelle Softwareversion: **v2.1**. Stand: 20. Dezember 2026.
+Aktuelle Softwareversion: **v2.2**. Stand: 22. Dezember 2026.
 Produktspezifikation: [SPEC.md](SPEC.md). Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 
 Dieses Dokument beschreibt, wie FamilienWölkchen entwickelt, geprüft und
@@ -397,7 +397,7 @@ eingerichtetem GitHub-Schreibzugang. Sie erzeugt keine neuen Signierschlüssel.
 ```bash
 set -euo pipefail
 
-FW_VERSION='v2.1'
+FW_VERSION='v2.2'
 FW_SIGNING_KEY='/ABSOLUTER/PFAD/ZUM/SSH-SIGNIERSCHLUESSEL'
 FW_SIGNING_PUBLIC_KEY="${FW_SIGNING_KEY}.pub"
 FW_RELEASE_DIR="dist/${FW_VERSION}"
@@ -409,29 +409,33 @@ ssh-keygen -l -E sha256 -f "$FW_SIGNING_PUBLIC_KEY"
 test "$(ssh-keygen -l -E sha256 -f "$FW_SIGNING_PUBLIC_KEY" | awk '{print $2}')" \
   = "$FW_EXPECTED_FINGERPRINT"
 
-# Etherpad-Bündel reproduzierbar bauen (Node.js 26, Netz zu GitHub und npm). Die
-# Prüfsumme muss dem Pin release/etherpad.json im Commit entsprechen.
+# Etherpad-Bündel je Architektur reproduzierbar bauen (Node.js 26, Netz zu GitHub
+# und npm). Die Prüfsummen müssen dem Pin release/etherpad.json im Commit entsprechen.
 tools/release etherpad --output "$FW_RELEASE_DIR.etherpad.tar.gz"
+tools/release etherpad --arch arm64 --output "$FW_RELEASE_DIR.etherpad-arm64.tar.gz"
 
 tools/release prepare \
   --version "$FW_VERSION" \
   --commit "$FW_SOURCE_COMMIT" \
   --etherpad "$FW_RELEASE_DIR.etherpad.tar.gz" \
+  --etherpad-arm64 "$FW_RELEASE_DIR.etherpad-arm64.tar.gz" \
   --signing-public-key "$FW_SIGNING_PUBLIC_KEY" \
   --git-signer-identity "$FW_GIT_SIGNER_IDENTITY" \
   --output "$FW_RELEASE_DIR"
 
-ssh-keygen -Y sign \
-  -f "$FW_SIGNING_KEY" \
-  -n familienwoelkchen-release \
-  "$FW_RELEASE_DIR/release.json"
+for FW_MANIFEST in release.json release-arm64.json; do
+  ssh-keygen -Y sign \
+    -f "$FW_SIGNING_KEY" \
+    -n familienwoelkchen-release \
+    "$FW_RELEASE_DIR/$FW_MANIFEST"
 
-ssh-keygen -Y verify \
-  -f "$FW_RELEASE_DIR/allowed_signers.release" \
-  -I familienwoelkchen-release \
-  -n familienwoelkchen-release \
-  -s "$FW_RELEASE_DIR/release.json.sig" \
-  < "$FW_RELEASE_DIR/release.json"
+  ssh-keygen -Y verify \
+    -f "$FW_RELEASE_DIR/allowed_signers.release" \
+    -I familienwoelkchen-release \
+    -n familienwoelkchen-release \
+    -s "$FW_RELEASE_DIR/$FW_MANIFEST.sig" \
+    < "$FW_RELEASE_DIR/$FW_MANIFEST"
+done
 
 ssh-keygen -Y sign \
   -f "$FW_SIGNING_KEY" \
@@ -446,8 +450,6 @@ ssh-keygen -Y verify \
   < "$FW_RELEASE_DIR/familienwoelkchen-install.sh"
 
 tools/release verify \
-  --manifest "$FW_RELEASE_DIR/release.json" \
-  --signature "$FW_RELEASE_DIR/release.json.sig" \
   --allowed-signers "$FW_RELEASE_DIR/allowed_signers.release" \
   --bootstrap-allowed-signers "$FW_RELEASE_DIR/allowed_signers.bootstrap" \
   --artifact-dir "$FW_RELEASE_DIR"
@@ -471,12 +473,17 @@ gh release create "$FW_VERSION" \
   --notes-file "$FW_RELEASE_DIR/RELEASE_NOTES.md" \
   "$FW_RELEASE_DIR/release.json" \
   "$FW_RELEASE_DIR/release.json.sig" \
+  "$FW_RELEASE_DIR/release-arm64.json" \
+  "$FW_RELEASE_DIR/release-arm64.json.sig" \
   "$FW_RELEASE_DIR/familienwoelkchen-install.sh" \
   "$FW_RELEASE_DIR/familienwoelkchen-install.sh.sig" \
   "$FW_RELEASE_DIR/familienwoelkchen-${FW_VERSION}-linux-amd64.tar.gz" \
   "$FW_RELEASE_DIR/familienwoelkchen-${FW_VERSION}-etherpad-linux-amd64.tar.gz" \
+  "$FW_RELEASE_DIR/familienwoelkchen-${FW_VERSION}-linux-arm64.tar.gz" \
+  "$FW_RELEASE_DIR/familienwoelkchen-${FW_VERSION}-etherpad-linux-arm64.tar.gz" \
   "$FW_RELEASE_DIR/familienwoelkchen-${FW_VERSION}-source.tar.gz" \
   "$FW_RELEASE_DIR/sbom.json" \
+  "$FW_RELEASE_DIR/sbom-arm64.json" \
   "$FW_RELEASE_DIR/DEPENDENCIES.md" \
   "$FW_RELEASE_DIR/LICENSE" \
   "$FW_RELEASE_DIR/README.md" \
@@ -504,12 +511,13 @@ Aufgabenteilung: Alles ohne privaten Schlüssel führt der Agent aus – Build, 
 Etherpad-Bündel, `prepare`, nach dem Signieren `verify`, Draft und Upload,
 `verify-published`, Veröffentlichung und Abnahme. Dafür nutzt er den auf dem
 Signierrechner angemeldeten GitHub-Zugang des Herausgebers (`gh auth login`). Der
-Herausgeber führt nur die beiden `ssh-keygen -Y sign`, den signierten Tag mit
+Herausgeber führt nur die drei `ssh-keygen -Y sign` (zwei Manifeste, Startskript), den signierten Tag mit
 `git tag -v` und den Push des Tags aus; der Agent legt ihm diese Befehle mit
 konkreten Pfaden und Commit-ID kopierfertig vor, wenn alles andere erledigt ist.
 
 Ein neuer Etherpad-Stand wird vorab mit `tools/release etherpad --output DATEI
---pin-aktualisieren` gebaut; der geänderte Pin `release/etherpad.json` wird
+--pin-aktualisieren`, für ARM zusätzlich mit `--arch arm64`, gebaut; der geänderte
+Pin `release/etherpad.json` (je Architektur eine Prüfsumme) wird
 committet, sodass jeder das Bündel nachbauen und die Prüfsumme vergleichen kann.
 `prepare` lehnt ein Bündel ab, dessen Prüfsumme oder Pluginstand vom Pin im Commit
 abweicht.
@@ -520,8 +528,10 @@ Commit sein; kein unbemerkter Wechsel durch neue Arbeitsbaumänderungen.
 Tagprüfung erfolgt separat mit `git tag -v`; die für Instanzen maßgebliche
 Artefaktauthentifizierung bleibt die lokale SSHSIG-Prüfung des Manifests.
 
-Die vorbereitete Assetliste besteht aus Manifest, dessen Signatur, der Signatur
-des Startskripts und genau den im Manifest gehashten Nutzlastdateien. Das
+Die vorbereitete Assetliste besteht aus den Manifesten beider Architekturen
+(`release.json` für amd64, `release-arm64.json` für arm64), deren Signaturen, der
+Signatur des Startskripts und genau den in den Manifesten gehashten
+Nutzlastdateien. Das
 Archivformat `.tar.gz` ist auf frischem Debian 13 ohne Zusatzpakete entpackbar;
 S0 darf ein anderes Format nur vorschlagen, wenn das ebenso gilt. Zusätzliche
 Architekturen oder notwendige Migrationsartefakte benötigen ihre konkreten
@@ -546,7 +556,8 @@ echte Server bereit, kommt die Abnahme auf echten Servern nach Abschnitt 22.3 hi
    GitHub geladen und mit Fingerprint und `ssh-keygen -Y verify` geprüft; das
    Startskript lädt die übrigen Dateien, prüft sie gegen die eingebetteten
    Prüfsummen, der Installer prüft das signierte Manifest und führt die Vorprüfung
-   aus. Weil die VM keine öffentliche Domain hat, endet die Vorprüfung erwartungsgemäß
+   aus. Das geschieht für beide Architekturen: in einer amd64-VM und in einer
+   emulierten arm64-VM (`FW_LABOR_ARCH=arm64 docs/s1/labor/vm.sh start …`). Weil die VM keine öffentliche Domain hat, endet die Vorprüfung erwartungsgemäß
    bei den Domain- und Zertifikatsprüfungen; bestanden ist dieser Teil, wenn alle
    Signatur- und Prüfsummenschritte gelingen und die Vorprüfung nur an diesen Stellen
    abbricht. Eine echte Freigabe lädt kein Laborprofil (Abschnitt 5.7); eine
