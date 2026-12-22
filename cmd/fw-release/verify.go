@@ -19,37 +19,38 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sshsig"
 )
 
+// verifyOpts: Die Manifeste und ihre Signaturen liegen unter festen Namen je
+// Architektur im Freigabeverzeichnis (release.json, release-arm64.json, …).
 type verifyOpts struct {
-	manifest, signature, allowed, bootAllowed, dir, testPub string
+	allowed, bootAllowed, dir, testPub string
 }
 
 func cmdVerify(args []string, stdout, stderr io.Writer) error {
 	var o verifyOpts
 	fs := flag.NewFlagSet("verify", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	fs.StringVar(&o.manifest, "manifest", "", "release.json")
-	fs.StringVar(&o.signature, "signature", "", "release.json.sig")
 	fs.StringVar(&o.allowed, "allowed-signers", "", "allowed_signers.release")
 	fs.StringVar(&o.bootAllowed, "bootstrap-allowed-signers", "", "allowed_signers.bootstrap")
 	fs.StringVar(&o.dir, "artifact-dir", "", "Verzeichnis mit allen Freigabedateien")
 	fs.StringVar(&o.testPub, "testbuild-public-key", "", "nur Testbuild: Public-Key des Testschlüssels")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || o.manifest == "" || o.signature == "" || o.allowed == "" || o.bootAllowed == "" || o.dir == "" {
-		fmt.Fprintln(stderr, "verify benötigt --manifest, --signature, --allowed-signers, --bootstrap-allowed-signers und --artifact-dir")
+	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || o.allowed == "" || o.bootAllowed == "" || o.dir == "" {
+		fmt.Fprintln(stderr, "verify benötigt --allowed-signers, --bootstrap-allowed-signers und --artifact-dir")
 		return errUsage
 	}
-	m, err := verifyRelease(o, true)
+	ms, err := verifyRelease(o, true)
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(stdout, "OK: %s %s (Commit %s) ist vollständig geprüft.\n", m.BuildKind, m.Version, m.SourceCommit)
-	fmt.Fprintln(stdout, "Geprüft: SSHSIG von Manifest und Startskript, Namespacetrennung, strenges Manifest, Hash und Größe jeder Nutzlastdatei,")
+	m := ms[0]
+	fmt.Fprintf(stdout, "OK: %s %s (Commit %s) ist für %s vollständig geprüft.\n", m.BuildKind, m.Version, m.SourceCommit, strings.Join(manifest.Archs, " und "))
+	fmt.Fprintln(stdout, "Geprüft: SSHSIG aller Manifeste und des Startskripts, Namespacetrennung, strenges Manifest, Hash und Größe jeder Nutzlastdatei,")
 	fmt.Fprintln(stdout, "eingebettete Werte im Startskript, Vertrauensanker und Testbuild-Markierung im Programmarchiv, vollständige Dateiliste.")
 	return nil
 }
 
 // verifyRelease prüft ein Freigabeverzeichnis. strictListing verlangt, dass
 // es außer den gebundenen Dateien nur die lokalen allowed_signers-Dateien enthält.
-func verifyRelease(o verifyOpts, strictListing bool) (*manifest.Manifest, error) {
+func verifyRelease(o verifyOpts, strictListing bool) ([]*manifest.Manifest, error) {
 	anchor := releasekey.Release()
 	kind := manifest.BuildRelease
 	if o.testPub != "" {
@@ -79,14 +80,6 @@ func verifyRelease(o verifyOpts, strictListing bool) (*manifest.Manifest, error)
 		}
 	}
 
-	manBytes, err := readLimited(o.manifest, manifest.MaxBytes)
-	if err != nil {
-		return nil, err
-	}
-	sig, err := readLimited(o.signature, sshsig.MaxSignatureBytes)
-	if err != nil {
-		return nil, fmt.Errorf("Manifestsignatur: %w", err)
-	}
 	ctx := context.Background()
 	req := func(ns string, s, msg []byte) sshsig.Request {
 		return sshsig.Request{
@@ -95,15 +88,36 @@ func verifyRelease(o verifyOpts, strictListing bool) (*manifest.Manifest, error)
 			Signature: s, Message: msg,
 		}
 	}
-	if err := sshsig.Verify(ctx, req(releasekey.ReleaseNamespace, sig, manBytes)); err != nil {
-		return nil, fmt.Errorf("Manifestsignatur: %w", err)
-	}
-	m, err := manifest.Parse(manBytes)
-	if err != nil {
-		return nil, err
-	}
-	if m.BuildKind != kind {
-		return nil, fmt.Errorf("Manifest ist %s, erwartet %s", m.BuildKind, kind)
+	// Ein Manifest je Architektur (SPEC.md 5.6, v2.2), alle zur selben
+	// Version, Revision und Build-Art.
+	var ms []*manifest.Manifest
+	var sigs, mans [][]byte
+	for _, arch := range manifest.Archs {
+		manBytes, err := readLimited(filepath.Join(o.dir, manifest.ManifestFuer(arch)), manifest.MaxBytes)
+		if err != nil {
+			return nil, err
+		}
+		sig, err := readLimited(filepath.Join(o.dir, manifest.SignaturFuer(arch)), sshsig.MaxSignatureBytes)
+		if err != nil {
+			return nil, fmt.Errorf("Manifestsignatur (%s): %w", arch, err)
+		}
+		if err := sshsig.Verify(ctx, req(releasekey.ReleaseNamespace, sig, manBytes)); err != nil {
+			return nil, fmt.Errorf("Manifestsignatur (%s): %w", arch, err)
+		}
+		m, err := manifest.Parse(manBytes)
+		if err != nil {
+			return nil, err
+		}
+		if m.BuildKind != kind {
+			return nil, fmt.Errorf("Manifest ist %s, erwartet %s", m.BuildKind, kind)
+		}
+		if m.Target.Arch != arch {
+			return nil, fmt.Errorf("%s nennt die Architektur %s", manifest.ManifestFuer(arch), m.Target.Arch)
+		}
+		if len(ms) > 0 && (m.Version != ms[0].Version || m.SourceCommit != ms[0].SourceCommit) {
+			return nil, errors.New("Manifeste der Architekturen nennen verschiedene Versionen oder Revisionen")
+		}
+		ms, sigs, mans = append(ms, m), append(sigs, sig), append(mans, manBytes)
 	}
 
 	bootPath := filepath.Join(o.dir, manifest.BootstrapName)
@@ -118,19 +132,25 @@ func verifyRelease(o verifyOpts, strictListing bool) (*manifest.Manifest, error)
 	if err := sshsig.Verify(ctx, req(releasekey.BootstrapNamespace, bootSig, boot)); err != nil {
 		return nil, fmt.Errorf("Startskriptsignatur: %w", err)
 	}
-	// Namespacetrennung: Keine der beiden Signaturen gilt im anderen Namespace.
-	if sshsig.Verify(ctx, req(releasekey.ReleaseNamespace, bootSig, boot)) == nil ||
-		sshsig.Verify(ctx, req(releasekey.BootstrapNamespace, sig, manBytes)) == nil {
+	// Namespacetrennung: Keine Signatur gilt im anderen Namespace.
+	if sshsig.Verify(ctx, req(releasekey.ReleaseNamespace, bootSig, boot)) == nil {
 		return nil, errors.New("Namespacetrennung verletzt")
 	}
+	for i := range ms {
+		if sshsig.Verify(ctx, req(releasekey.BootstrapNamespace, sigs[i], mans[i])) == nil {
+			return nil, errors.New("Namespacetrennung verletzt")
+		}
+	}
 
-	if err := m.VerifyPayload(o.dir); err != nil {
-		return nil, err
+	for _, m := range ms {
+		if err := m.VerifyPayload(o.dir); err != nil {
+			return nil, err
+		}
+		if err := checkProgramArchive(filepath.Join(o.dir, manifest.ProgramName(m.Version, m.Target.Arch)), anchor, kind, m.Version.String(), m.SourceCommit); err != nil {
+			return nil, err
+		}
 	}
-	if err := checkBootstrapEmbeds(boot, m, anchor); err != nil {
-		return nil, err
-	}
-	if err := checkProgramArchive(filepath.Join(o.dir, manifest.ProgramName(m.Version)), anchor, kind, m.Version.String(), m.SourceCommit); err != nil {
+	if err := checkBootstrapEmbeds(boot, ms, anchor); err != nil {
 		return nil, err
 	}
 	if strictListing {
@@ -140,7 +160,7 @@ func verifyRelease(o verifyOpts, strictListing bool) (*manifest.Manifest, error)
 			return nil, err
 		}
 		want := map[string]bool{}
-		for _, n := range assetNames(m) {
+		for _, n := range assetNames(ms) {
 			want[n] = true
 		}
 		for _, e := range got {
@@ -153,18 +173,22 @@ func verifyRelease(o verifyOpts, strictListing bool) (*manifest.Manifest, error)
 			return nil, fmt.Errorf("Freigabedateien fehlen: %v", keys(want))
 		}
 	}
-	return m, nil
+	return ms, nil
 }
 
-// assetNames ist die vollständige Assetliste: Manifest, Signaturen und genau
-// die im Manifest gehashten Nutzlastdateien (SPEC.md Abschnitt 26.2).
-func assetNames(m *manifest.Manifest) []string {
-	n := []string{manifest.ManifestName, manifest.SignatureName, manifest.BootstrapSig}
-	for _, f := range m.Payload {
-		n = append(n, f.Name)
+// assetNames ist die vollständige Assetliste: die Manifeste aller
+// Architekturen, die Signaturen und genau die in den Manifesten gehashten
+// Nutzlastdateien (SPEC.md Abschnitt 26.2).
+func assetNames(ms []*manifest.Manifest) []string {
+	set := map[string]bool{manifest.BootstrapSig: true}
+	for _, m := range ms {
+		set[manifest.ManifestFuer(m.Target.Arch)] = true
+		set[manifest.SignaturFuer(m.Target.Arch)] = true
+		for _, f := range m.Payload {
+			set[f.Name] = true
+		}
 	}
-	sort.Strings(n)
-	return n
+	return keys(set)
 }
 
 func keys(m map[string]bool) []string {
@@ -176,11 +200,11 @@ func keys(m map[string]bool) []string {
 	return k
 }
 
-var shVarRe = regexp.MustCompile(`(?m)^(FW_[A-Z_]+)='([^']*)'$`)
+var shVarRe = regexp.MustCompile(`(?m)^(FW_[A-Z0-9_]+)='([^']*)'$`)
 
 // checkBootstrapEmbeds prüft, dass das Startskript genau Version, Anker und
-// Nutzlastliste des Manifests enthält.
-func checkBootstrapEmbeds(boot []byte, m *manifest.Manifest, anchor releasekey.Key) error {
+// je Architektur Programmname und Nutzlastliste des Manifests enthält.
+func checkBootstrapEmbeds(boot []byte, ms []*manifest.Manifest, anchor releasekey.Key) error {
 	vars := map[string]string{}
 	for _, mm := range shVarRe.FindAllSubmatch(boot, -1) {
 		if _, dup := vars[string(mm[1])]; dup {
@@ -189,34 +213,40 @@ func checkBootstrapEmbeds(boot []byte, m *manifest.Manifest, anchor releasekey.K
 		vars[string(mm[1])] = string(mm[2])
 	}
 	want := map[string]string{
-		"FW_VERSION":             m.Version.String(),
-		"FW_BUILD_KIND":          m.BuildKind,
+		"FW_VERSION":             ms[0].Version.String(),
+		"FW_BUILD_KIND":          ms[0].BuildKind,
 		"FW_REPOSITORY":          releasekey.Repository,
 		"FW_TRUST_ANCHOR":        anchor.String(),
 		"FW_TRUST_FINGERPRINT":   anchor.Fingerprint(),
 		"FW_RELEASE_FINGERPRINT": releasekey.ReleaseFingerprint,
-		"FW_PROGRAM":             manifest.ProgramName(m.Version),
+	}
+	for _, m := range ms {
+		A := strings.ToUpper(m.Target.Arch)
+		want["FW_PROGRAM_"+A] = manifest.ProgramName(m.Version, m.Target.Arch)
 	}
 	for k, v := range want {
 		if vars[k] != v {
 			return fmt.Errorf("Startskript: %s ist %q statt %q", k, vars[k], v)
 		}
 	}
-	var lines []string
-	for _, f := range m.Payload {
-		if f.Role != manifest.RoleBootstrap {
-			lines = append(lines, fmt.Sprintf("%s %s %s", f.Name, f.Size, f.SHA256))
+	for _, m := range ms {
+		A := strings.ToUpper(m.Target.Arch)
+		var lines []string
+		for _, f := range m.Payload {
+			if f.Role != manifest.RoleBootstrap {
+				lines = append(lines, fmt.Sprintf("%s %s %s", f.Name, f.Size, f.SHA256))
+			}
 		}
-	}
-	sort.Strings(lines)
-	var got []string
-	for _, l := range strings.Split(strings.TrimSpace(vars["FW_PAYLOAD"]), "\n") {
-		if l = strings.TrimSpace(l); l != "" {
-			got = append(got, l)
+		sort.Strings(lines)
+		var got []string
+		for _, l := range strings.Split(strings.TrimSpace(vars["FW_PAYLOAD_"+A]), "\n") {
+			if l = strings.TrimSpace(l); l != "" {
+				got = append(got, l)
+			}
 		}
-	}
-	if strings.Join(got, "\n") != strings.Join(lines, "\n") {
-		return errors.New("Startskript: eingebettete Nutzlastliste weicht vom Manifest ab")
+		if strings.Join(got, "\n") != strings.Join(lines, "\n") {
+			return fmt.Errorf("Startskript: eingebettete Nutzlastliste für %s weicht vom Manifest ab", m.Target.Arch)
+		}
 	}
 	return nil
 }
@@ -228,7 +258,7 @@ func cmdVerifyPublished(args []string, stdout, stderr io.Writer) error {
 	fs.SetOutput(stderr)
 	repo := fs.String("repo", "", "GitHub-Repository")
 	ver := fs.String("version", "", "Version vX.Y")
-	man := fs.String("manifest", "", "lokal geprüftes release.json")
+	man := fs.String("manifest", "", "lokal geprüftes release.json (die Manifeste der übrigen Architekturen liegen daneben)")
 	allowed := fs.String("allowed-signers", "", "allowed_signers.release")
 	draft := fs.Bool("include-draft", false, "auch einen noch nicht veröffentlichten Draft prüfen")
 	remote := fs.String("remote", "origin", "Git-Remote für die Tagprüfung")
@@ -256,12 +286,12 @@ func verifyPublished(p publishedOpts) (string, error) {
 		return "", fmt.Errorf("Repository muss %s sein", releasekey.Repository)
 	}
 	localDir := filepath.Dir(*man)
-	o := verifyOpts{manifest: *man, signature: filepath.Join(localDir, manifest.SignatureName), allowed: *allowed,
-		bootAllowed: filepath.Join(localDir, "allowed_signers.bootstrap"), dir: localDir, testPub: p.testPub}
-	m, err := verifyRelease(o, true)
+	o := verifyOpts{allowed: *allowed, bootAllowed: filepath.Join(localDir, "allowed_signers.bootstrap"), dir: localDir, testPub: p.testPub}
+	ms, err := verifyRelease(o, true)
 	if err != nil {
 		return "", fmt.Errorf("lokale Dateien: %w", err)
 	}
+	m := ms[0]
 	if m.Version.String() != *ver {
 		return "", fmt.Errorf("lokales Manifest ist %s, nicht %s", m.Version, *ver)
 	}
@@ -279,8 +309,8 @@ func verifyPublished(p publishedOpts) (string, error) {
 	if f[0] == "true" && !*draft {
 		return "", errors.New("Release ist noch ein Draft; mit --include-draft prüfen")
 	}
-	if f[2] != strings.Join(assetNames(m), ",") {
-		return "", fmt.Errorf("GitHub-Assets weichen von der gebundenen Liste ab:\n  GitHub:   %s\n  erwartet: %s", f[2], strings.Join(assetNames(m), ","))
+	if f[2] != strings.Join(assetNames(ms), ",") {
+		return "", fmt.Errorf("GitHub-Assets weichen von der gebundenen Liste ab:\n  GitHub:   %s\n  erwartet: %s", f[2], strings.Join(assetNames(ms), ","))
 	}
 
 	// Tag muss auf den Quellcommit zeigen.
@@ -300,7 +330,7 @@ func verifyPublished(p publishedOpts) (string, error) {
 	if _, err := runGH("release", "download", *ver, "--repo", *repo, "--dir", dl); err != nil {
 		return "", err
 	}
-	for _, n := range assetNames(m) {
+	for _, n := range assetNames(ms) {
 		a, err := readLimited(filepath.Join(localDir, n), manifest.MaxFileBytes)
 		if err != nil {
 			return "", err
@@ -314,7 +344,7 @@ func verifyPublished(p publishedOpts) (string, error) {
 		}
 	}
 	ents, _ := os.ReadDir(dl)
-	if len(ents) != len(assetNames(m)) {
+	if len(ents) != len(assetNames(ms)) {
 		return "", errors.New("Download enthält zusätzliche Dateien")
 	}
 	// Dieselbe vollständige Prüfung auf den heruntergeladenen Bytes.
@@ -324,8 +354,7 @@ func verifyPublished(p publishedOpts) (string, error) {
 			return "", err
 		}
 	}
-	if _, err := verifyRelease(verifyOpts{manifest: filepath.Join(dl, manifest.ManifestName), signature: filepath.Join(dl, manifest.SignatureName),
-		allowed: filepath.Join(dl, "allowed_signers.release"), bootAllowed: filepath.Join(dl, "allowed_signers.bootstrap"), dir: dl, testPub: p.testPub}, true); err != nil {
+	if _, err := verifyRelease(verifyOpts{allowed: filepath.Join(dl, "allowed_signers.release"), bootAllowed: filepath.Join(dl, "allowed_signers.bootstrap"), dir: dl, testPub: p.testPub}, true); err != nil {
 		return "", fmt.Errorf("heruntergeladene Dateien: %w", err)
 	}
 	state := "veröffentlicht"

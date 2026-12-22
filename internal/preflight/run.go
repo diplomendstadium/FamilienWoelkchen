@@ -263,8 +263,8 @@ func (p *runner) checkTrust(ctx context.Context) {
 			Abhilfe:    []string{"Die Installation über familienwoelkchen-install.sh starten (README Teil 2)."}})
 		return
 	}
-	man, err1 := readLimited(filepath.Join(p.in.ReleaseDir, manifest.ManifestName), manifest.MaxBytes)
-	sig, err2 := readLimited(filepath.Join(p.in.ReleaseDir, manifest.SignatureName), sshsig.MaxSignatureBytes)
+	man, err1 := readLimited(filepath.Join(p.in.ReleaseDir, manifest.EigenesManifest()), manifest.MaxBytes)
+	sig, err2 := readLimited(filepath.Join(p.in.ReleaseDir, manifest.EigeneSignatur()), sshsig.MaxSignatureBytes)
 	if err1 != nil || err2 != nil {
 		p.fail(Result{Code: "PF_TRUST_SIGNATUR_FEHLT", Bereich: "Freigabe", Voraussetzung: "Geprüfte Freigabe",
 			Beobachtet: "release.json oder release.json.sig fehlt oder ist zu groß",

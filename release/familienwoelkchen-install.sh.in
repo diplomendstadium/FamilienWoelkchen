@@ -3,9 +3,10 @@
 #
 # Prüfe dieses Skript vor dem ersten Ausführen selbst mit OpenSSH, wie in
 # README.md Teil 2 beschrieben (Namespace familienwoelkchen-bootstrap).
-# Das Skript prüft danach jede Nutzlastdatei dieser Freigabe gegen die unten
-# eingebetteten Größen und SHA256-Werte und startet erst dann den Installer,
-# der zusätzlich die vollständige signierte Manifestprüfung ausführt.
+# Das Skript erkennt den Prozessor (amd64 oder arm64), prüft danach jede
+# Nutzlastdatei dieser Freigabe für ihn gegen die unten eingebetteten Größen
+# und SHA256-Werte und startet erst dann den Installer, der zusätzlich die
+# vollständige signierte Manifestprüfung ausführt.
 #
 # Installation als root:  sh familienwoelkchen-install.sh --domain DEINEDOMAIN.de [Optionen]
 # Nur die Vorprüfung:     sh familienwoelkchen-install.sh --vorpruefung --domain DEINEDOMAIN.de [Optionen]
@@ -27,11 +28,15 @@ FW_REPOSITORY='diplomendstadium/FamilienWoelkchen'
 FW_TRUST_ANCHOR='@@TRUST_ANCHOR@@'
 FW_TRUST_FINGERPRINT='@@TRUST_FINGERPRINT@@'
 FW_RELEASE_FINGERPRINT='SHA256:DK6nxysu5WxUkUOh95H7zuizbvoKmk6ZGF+idXa1Mmo'
-FW_PROGRAM='@@PROGRAM@@'
+FW_PROGRAM_AMD64='@@PROGRAM_AMD64@@'
+FW_PROGRAM_ARM64='@@PROGRAM_ARM64@@'
 
-# Nutzlastdateien dieser Freigabe: Name, Größe in Bytes, SHA256
-FW_PAYLOAD='
-@@PAYLOAD@@
+# Nutzlastdateien dieser Freigabe je Prozessor: Name, Größe in Bytes, SHA256
+FW_PAYLOAD_AMD64='
+@@PAYLOAD_AMD64@@
+'
+FW_PAYLOAD_ARM64='
+@@PAYLOAD_ARM64@@
 '
 
 fail() {
@@ -60,6 +65,21 @@ for tool in ssh-keygen sha256sum tar gzip mktemp wc awk cp mkdir rm uname; do
 	command -v "$tool" >/dev/null 2>&1 || fail "das Werkzeug $tool fehlt" \
 		"Auf Debian 13 mit apt install openssh-client coreutils tar gzip gawk nachinstallieren." 4
 done
+
+# 0. Prozessor: Jede Architektur hat Programm, Etherpad-Bündel und ein
+#    eigenes signiertes Manifest; die übrigen Dateien sind gemeinsam.
+case "$(uname -m)" in
+	x86_64)
+		FW_ARCH=amd64 FW_PROGRAM=$FW_PROGRAM_AMD64 FW_PAYLOAD=$FW_PAYLOAD_AMD64 FW_MANIFEST=release.json
+		;;
+	aarch64 | arm64)
+		FW_ARCH=arm64 FW_PROGRAM=$FW_PROGRAM_ARM64 FW_PAYLOAD=$FW_PAYLOAD_ARM64 FW_MANIFEST=release-arm64.json
+		;;
+	*)
+		fail "dieser Prozessor ($(uname -m)) wird nicht unterstützt; unterstützt sind amd64 (x86_64) und arm64 (aarch64)" \
+			"Einen Server mit 64-Bit-Prozessor von Intel/AMD oder ARM (etwa Hetzner CX/CPX oder CAX) verwenden." 9
+		;;
+esac
 
 # 1. Eingebetteten Vertrauensanker prüfen.
 STAGE=$(mktemp -d "${TMPDIR:-/tmp}/familienwoelkchen-start.XXXXXXXX") ||
@@ -126,16 +146,15 @@ EOF_PAYLOAD
 # Das Startskript kann seinen eigenen Hash nicht enthalten; der Installer prüft
 # die Kopie gegen das signierte Manifest.
 fetch familienwoelkchen-install.sh 1048576
-fetch release.json 262144
-fetch release.json.sig 16384
-printf 'Alle Nutzlastdateien von FamilienWölkchen %s stimmen mit dem Startskript überein.\n' "$FW_VERSION"
+fetch "$FW_MANIFEST" 262144
+fetch "$FW_MANIFEST.sig" 16384
+printf 'Alle Nutzlastdateien von FamilienWölkchen %s für %s stimmen mit dem Startskript überein.\n' "$FW_VERSION" "$FW_ARCH"
 
 if [ "$CHECK_ONLY" -eq 1 ]; then
 	exit 0
 fi
 
 # 3. Erst jetzt den Installer aus der geprüften Nutzlast starten.
-[ "$(uname -m)" = x86_64 ] || fail "nur Server mit x86-Prozessor (amd64/x86_64) werden unterstützt, dieser meldet $(uname -m); ARM-Server (arm64/aarch64) gehen nicht" "Einen Server mit Intel- oder AMD-Prozessor verwenden; ARM-Server lassen sich beim Anbieter meist nicht umstellen und müssen neu angelegt werden." 9
 [ "$(id -u)" -eq 0 ] || fail "Installation nur als root möglich" "Mit sudo -i root werden und erneut starten." 9
 mkdir "$STAGE/program"
 tar -xzf "$STAGE/release/$FW_PROGRAM" -C "$STAGE/program" --no-same-owner ||

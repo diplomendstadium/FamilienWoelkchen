@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"syscall"
 	"time"
@@ -34,7 +35,9 @@ const (
 	MaxFileBytes    = 4 << 30 // eine Nutzlastdatei höchstens 4 GiB
 )
 
-// Feste Dateinamen.
+// Feste Dateinamen. ManifestName, SignatureName und SBOMName gelten für
+// amd64; für andere Architekturen liefern ManifestFuer, SignaturFuer und
+// SBOMFuer eigene Namen (SPEC.md 5.6, v2.2).
 const (
 	ManifestName  = "release.json"
 	SignatureName = "release.json.sig"
@@ -42,6 +45,57 @@ const (
 	BootstrapSig  = "familienwoelkchen-install.sh.sig"
 	SBOMName      = "sbom.json"
 )
+
+// Architekturen einer Freigabe (Debian-Namen, gleich GOARCH). Jede hat ein
+// eigenes signiertes Manifest; amd64 behält release.json, damit Instanzen
+// vor v2.2 unverändert aktualisieren.
+const (
+	ArchAMD64 = "amd64"
+	ArchARM64 = "arm64"
+)
+
+// Archs sind alle unterstützten Architekturen in fester Reihenfolge.
+var Archs = []string{ArchAMD64, ArchARM64}
+
+// ArchBekannt meldet, ob a eine unterstützte Architektur ist.
+func ArchBekannt(a string) bool { return a == ArchAMD64 || a == ArchARM64 }
+
+// EigeneArch ist die Architektur dieses Programms.
+var EigeneArch = runtime.GOARCH
+
+// archZusatz ist der Namenszusatz einer Architektur ohne eigenen Altnamen.
+func archZusatz(arch string) string {
+	if arch == ArchAMD64 {
+		return ""
+	}
+	return "-" + arch
+}
+
+// ManifestFuer liefert den Namen des Manifests einer Architektur.
+func ManifestFuer(arch string) string { return "release" + archZusatz(arch) + ".json" }
+
+// SignaturFuer liefert den Namen der Manifestsignatur einer Architektur.
+func SignaturFuer(arch string) string { return ManifestFuer(arch) + ".sig" }
+
+// SBOMFuer liefert den Namen der SBOM einer Architektur.
+func SBOMFuer(arch string) string { return "sbom" + archZusatz(arch) + ".json" }
+
+// EigenesManifest und EigeneSignatur sind die Namen für diese Instanz.
+func EigenesManifest() string { return ManifestFuer(EigeneArch) }
+
+// EigeneSignatur ist die Manifestsignatur für diese Instanz.
+func EigeneSignatur() string { return SignaturFuer(EigeneArch) }
+
+// ArchVonUname ordnet „uname -m“ einer Architektur zu ("" = nicht unterstützt).
+func ArchVonUname(m string) string {
+	switch m {
+	case "x86_64":
+		return ArchAMD64
+	case "aarch64", "arm64":
+		return ArchARM64
+	}
+	return ""
+}
 
 // Rollen der Nutzlastdateien.
 const (
@@ -128,14 +182,28 @@ var (
 	timeRe   = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$`)
 )
 
-// ProgramName liefert den festen Namen des Programmarchivs.
-func ProgramName(v version.Version) string {
-	return "familienwoelkchen-" + v.String() + "-linux-amd64.tar.gz"
+// ProgramName liefert den festen Namen des Programmarchivs einer Architektur.
+func ProgramName(v version.Version, arch string) string {
+	return "familienwoelkchen-" + v.String() + "-linux-" + arch + ".tar.gz"
 }
 
-// EtherpadName liefert den festen Namen des Etherpad-Bündels.
-func EtherpadName(v version.Version) string {
-	return "familienwoelkchen-" + v.String() + "-etherpad-linux-amd64.tar.gz"
+// EtherpadName liefert den festen Namen des Etherpad-Bündels einer Architektur.
+func EtherpadName(v version.Version, arch string) string {
+	return "familienwoelkchen-" + v.String() + "-etherpad-linux-" + arch + ".tar.gz"
+}
+
+// IstManifestDatei meldet Manifest- und Signaturnamen aller Architekturen
+// sowie die Signatur des Startskripts (nie Nutzlast).
+func IstManifestDatei(n string) bool {
+	if n == BootstrapSig {
+		return true
+	}
+	for _, a := range Archs {
+		if n == ManifestFuer(a) || n == SignaturFuer(a) {
+			return true
+		}
+	}
+	return false
 }
 
 // SourceName liefert den festen Namen des Quellarchivs.
@@ -175,7 +243,7 @@ func (m *Manifest) Validate() error {
 	if _, err := m.Published(); err != nil {
 		return err
 	}
-	if m.Target != (Target{OS: "debian", OSVersion: "13", Arch: "amd64"}) {
+	if m.Target.OS != "debian" || m.Target.OSVersion != "13" || !ArchBekannt(m.Target.Arch) {
 		return fmt.Errorf("manifest: Zielsystem %+v nicht unterstützt", m.Target)
 	}
 	for _, p := range []string{m.Paths.UpdateFromMinimumVersion, m.Paths.RestoreFromMinimumVersion} {
@@ -229,7 +297,7 @@ func (m *Manifest) validatePayload() error {
 		if !nameRe.MatchString(f.Name) || f.Name == "." || f.Name == ".." || seen[f.Name] {
 			return fmt.Errorf("manifest: Dateiname %q unsicher oder doppelt", f.Name)
 		}
-		if f.Name == ManifestName || f.Name == SignatureName || f.Name == BootstrapSig {
+		if IstManifestDatei(f.Name) {
 			return fmt.Errorf("manifest: %s darf keine Nutzlastdatei sein", f.Name)
 		}
 		seen[f.Name] = true
@@ -246,15 +314,15 @@ func (m *Manifest) validatePayload() error {
 		want := ""
 		switch f.Role {
 		case RoleProgram:
-			want = ProgramName(m.Version)
+			want = ProgramName(m.Version, m.Target.Arch)
 		case RoleBootstrap:
 			want = BootstrapName
 		case RoleSource:
 			want = SourceName(m.Version)
 		case RoleSBOM:
-			want = SBOMName
+			want = SBOMFuer(m.Target.Arch)
 		case RoleComponent:
-			want = EtherpadName(m.Version)
+			want = EtherpadName(m.Version, m.Target.Arch)
 		case RoleDocument:
 			want = f.Name
 			found := false

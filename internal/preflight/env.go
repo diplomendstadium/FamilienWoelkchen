@@ -199,7 +199,7 @@ func yesNo(b bool) string {
 }
 
 func (t *tempUmgebung) startUnbound(root string) error {
-	lib := filepath.Join(root, "usr/lib/x86_64-linux-gnu")
+	lib := filepath.Join(root, "usr/lib/"+sysx.Triplett())
 	bin := filepath.Join(root, "usr/sbin/unbound")
 	null, _ := os.OpenFile(os.DevNull, os.O_RDWR, 0)
 	defer null.Close()
@@ -255,7 +255,7 @@ func (t *tempUmgebung) ClockOffset(ctx context.Context, beat sysx.Beat) (float64
 		args = append(args, "server "+s+" iburst nts maxsamples 4")
 	}
 	r, err := sysx.Run(ctx, sysx.Cmd{Prog: "unshare", Args: args, Timeout: 70 * time.Second, Beat: beat,
-		Env: []string{"LD_LIBRARY_PATH=" + filepath.Join(root, "usr/lib/x86_64-linux-gnu")}})
+		Env: []string{"LD_LIBRARY_PATH=" + filepath.Join(root, "usr/lib/"+sysx.Triplett())}})
 	if err != nil {
 		return 0, err
 	}

@@ -106,8 +106,8 @@ func (u *Updater) Installieren(ctx context.Context, jobID int64, ziel version.Ve
 		return a, errors.New("Freigabestand nicht lesbar")
 	}
 	dir := u1.Verzeichnis(u.Dir, ziel)
-	man, err1 := os.ReadFile(filepath.Join(dir, manifest.ManifestName))
-	sig, err2 := os.ReadFile(filepath.Join(dir, manifest.SignatureName))
+	man, err1 := os.ReadFile(filepath.Join(dir, manifest.EigenesManifest()))
+	sig, err2 := os.ReadFile(filepath.Join(dir, manifest.EigeneSignatur()))
 	if err1 != nil || err2 != nil || len(sig) > sshsig.MaxSignatureBytes {
 		a.Zustand, a.Grund = "zurueckgestellt", "nutzlast"
 		return a, nil

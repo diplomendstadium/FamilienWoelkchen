@@ -148,3 +148,9 @@ func TestAusgabeUndSuche(t *testing.T) {
 		t.Fatal("ungültige PID lebendig")
 	}
 }
+
+func TestTriplett(t *testing.T) {
+	if triplett("amd64") != "x86_64-linux-gnu" || triplett("arm64") != "aarch64-linux-gnu" {
+		t.Fatal(triplett("arm64"))
+	}
+}

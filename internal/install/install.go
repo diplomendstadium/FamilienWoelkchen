@@ -659,7 +659,7 @@ func (in *installer) stepRelease(ctx context.Context) error {
 		if err := os.MkdirAll(dst, 0o700); err != nil {
 			return err
 		}
-		names := []string{manifest.ManifestName, manifest.SignatureName}
+		names := []string{manifest.EigenesManifest(), manifest.EigeneSignatur()}
 		for _, p := range in.rel.Manifest.Payload {
 			names = append(names, p.Name)
 		}
@@ -670,11 +670,11 @@ func (in *installer) stepRelease(ctx context.Context) error {
 		}
 	}
 	// Die Kopie erneut vollständig prüfen, bevor daraus etwas installiert wird.
-	man, err := os.ReadFile(filepath.Join(dst, manifest.ManifestName))
+	man, err := os.ReadFile(filepath.Join(dst, manifest.EigenesManifest()))
 	if err != nil {
 		return err
 	}
-	sig, err := os.ReadFile(filepath.Join(dst, manifest.SignatureName))
+	sig, err := os.ReadFile(filepath.Join(dst, manifest.EigeneSignatur()))
 	if err != nil || len(sig) > sshsig.MaxSignatureBytes {
 		return errors.New("Signatur der gesicherten Freigabe fehlt")
 	}

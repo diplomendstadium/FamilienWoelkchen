@@ -104,8 +104,14 @@ func extractTarReader(r io.Reader, dst string) error {
 	}
 }
 
-// goBuild baut ein Programm reproduzierbar für linux/amd64.
-func goBuild(srcDir, pkg, out string, tags []string, ldflags string) error {
+// goBuild baut ein Programm reproduzierbar für linux/ARCH (amd64 mit
+// GOAMD64=v1, arm64 mit GOARM64=v8.0: jeweils die Grundstufe, damit jeder
+// Server der Architektur das Programm ausführt).
+func goBuild(srcDir, pkg, out string, tags []string, ldflags, arch string) error {
+	stufe := map[string]string{"amd64": "GOAMD64=v1", "arm64": "GOARM64=v8.0"}[arch]
+	if stufe == "" {
+		return fmt.Errorf("Architektur %q nicht unterstützt", arch)
+	}
 	args := []string{"build", "-trimpath", "-buildvcs=false", "-o", out}
 	if len(tags) > 0 {
 		args = append(args, "-tags", strings.Join(tags, ","))
@@ -115,8 +121,8 @@ func goBuild(srcDir, pkg, out string, tags []string, ldflags string) error {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "go", args...)
 	cmd.Dir = srcDir
-	cmd.Env = append(filteredEnv("GOFLAGS", "GOOS", "GOARCH", "CGO_ENABLED", "GOTOOLCHAIN", "GOWORK", "GOAMD64", "GOEXPERIMENT"),
-		"CGO_ENABLED=0", "GOOS=linux", "GOARCH=amd64", "GOAMD64=v1", "GOTOOLCHAIN="+pinnedToolchain(srcDir), "GOWORK=off", "GOFLAGS=-mod=readonly")
+	cmd.Env = append(filteredEnv("GOFLAGS", "GOOS", "GOARCH", "CGO_ENABLED", "GOTOOLCHAIN", "GOWORK", "GOAMD64", "GOARM64", "GOEXPERIMENT"),
+		"CGO_ENABLED=0", "GOOS=linux", "GOARCH="+arch, stufe, "GOTOOLCHAIN="+pinnedToolchain(srcDir), "GOWORK=off", "GOFLAGS=-mod=readonly")
 	var errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &errb, &errb
 	if err := cmd.Run(); err != nil {

@@ -29,10 +29,10 @@ import (
 // temporären Git-Repository mit lokalem Bare-Remote.
 
 type env struct {
-	repo, origin, commit string
-	etherpad             string
-	key                  testutil.Key
-	pub                  string
+	repo, origin, commit    string
+	etherpad, etherpadARM64 string
+	key                     testutil.Key
+	pub                     string
 }
 
 func newEnv(t *testing.T) *env {
@@ -75,7 +75,7 @@ func newEnv(t *testing.T) *env {
 	if err := os.WriteFile(pol, pb, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	e.etherpad = fakeEtherpad(t, e.repo, base)
+	e.etherpad, e.etherpadARM64 = fakeEtherpad(t, e.repo, base)
 	runCmd(t, base, "git", "init", "-q", "--bare", e.origin)
 	runCmd(t, e.repo, "git", "init", "-q", "-b", "main")
 	runCmd(t, e.repo, "git", "add", "-A")
@@ -88,41 +88,47 @@ func newEnv(t *testing.T) *env {
 	return e
 }
 
-// fakeEtherpad baut ein kleines Bündel im echten Format mit dem Plugin des
-// Arbeitsbaums und trägt seinen SHA256 in release/etherpad.json ein.
-func fakeEtherpad(t *testing.T, repo, base string) string {
+// fakeEtherpad baut je Architektur ein kleines Bündel im echten Format mit
+// dem Plugin des Arbeitsbaums und einem nativen Plattformpaket und trägt die
+// SHA256-Werte in release/etherpad.json ein.
+func fakeEtherpad(t *testing.T, repo, base string) (string, string) {
 	t.Helper()
-	baum := filepath.Join(base, "ep-baum")
-	pdir := filepath.Join(repo, "etherpad", etherpad.PluginName)
-	ver := filepath.Join(baum, "src", "plugin_packages", ".versions", etherpad.PluginName+"@0.1.0")
-	os.MkdirAll(ver, 0o755)
-	ents, _ := os.ReadDir(pdir)
-	for _, d := range ents {
-		if d.IsDir() {
-			continue
-		}
-		b, _ := os.ReadFile(filepath.Join(pdir, d.Name()))
-		os.WriteFile(filepath.Join(ver, d.Name()), b, 0o644)
-	}
 	var pin etherpadPin
 	if err := decodeFile(filepath.Join(repo, "release", "etherpad.json"), &pin); err != nil {
 		t.Fatal(err)
 	}
-	meta := filepath.Join(baum, etherpad.MetaDir)
-	os.MkdirAll(meta, 0o755)
-	info, _ := json.Marshal(etherpad.Info{Etherpad: pin.Version, Commit: pin.Commit, PluginVersion: "0.1.0", PNPM: pin.PNPM, NodeMajor: pin.NodeMajor, Pakete: 1})
-	os.WriteFile(filepath.Join(meta, "BUNDLE.json"), info, 0o644)
-	os.WriteFile(filepath.Join(meta, "npm-pakete.json"), []byte(`[{"name":"@x/y","version":"1.0.0","lizenz":"(MIT OR Apache-2.0)"}]`), 0o644)
-	var buf bytes.Buffer
-	if err := etherpad.Schreibe(&buf, baum, time.Unix(1764475200, 0)); err != nil {
-		t.Fatal(err)
+	var pfade []string
+	for _, arch := range []string{"amd64", "arm64"} {
+		baum := filepath.Join(base, "ep-baum-"+arch)
+		pdir := filepath.Join(repo, "etherpad", etherpad.PluginName)
+		ver := filepath.Join(baum, "src", "plugin_packages", ".versions", etherpad.PluginName+"@0.1.0")
+		os.MkdirAll(ver, 0o755)
+		ents, _ := os.ReadDir(pdir)
+		for _, d := range ents {
+			if d.IsDir() {
+				continue
+			}
+			b, _ := os.ReadFile(filepath.Join(pdir, d.Name()))
+			os.WriteFile(filepath.Join(ver, d.Name()), b, 0o644)
+		}
+		meta := filepath.Join(baum, etherpad.MetaDir)
+		os.MkdirAll(meta, 0o755)
+		info, _ := json.Marshal(etherpad.Info{Etherpad: pin.Version, Commit: pin.Commit, PluginVersion: "0.1.0", PNPM: pin.PNPM, NodeMajor: pin.NodeMajor, Pakete: 2})
+		os.WriteFile(filepath.Join(meta, "BUNDLE.json"), info, 0o644)
+		os.WriteFile(filepath.Join(meta, "npm-pakete.json"), []byte(`[{"name":"@x/y","version":"1.0.0","lizenz":"(MIT OR Apache-2.0)"},`+
+			`{"name":"rusty-store-kv-linux-`+nodeCPU[arch]+`-gnu","version":"1.3.1","lizenz":"MIT"}]`), 0o644)
+		var buf bytes.Buffer
+		if err := etherpad.Schreibe(&buf, baum, time.Unix(1764475200, 0)); err != nil {
+			t.Fatal(err)
+		}
+		p := filepath.Join(base, "etherpad-"+arch+".tar.gz")
+		os.WriteFile(p, buf.Bytes(), 0o644)
+		pin.setzeSumme(arch, sha256Hex(buf.Bytes()))
+		pfade = append(pfade, p)
 	}
-	p := filepath.Join(base, "etherpad.tar.gz")
-	os.WriteFile(p, buf.Bytes(), 0o644)
-	pin.BundleSHA256 = sha256Hex(buf.Bytes())
 	b, _ := json.MarshalIndent(pin, "", "  ")
 	os.WriteFile(filepath.Join(repo, "release", "etherpad.json"), b, 0o644)
-	return p
+	return pfade[0], pfade[1]
 }
 
 func runCmd(t *testing.T, dir string, name string, args ...string) string {
@@ -138,7 +144,7 @@ func runCmd(t *testing.T, dir string, name string, args ...string) string {
 
 func (e *env) prepareTest(t *testing.T, out string) {
 	t.Helper()
-	if _, err := prepare(prepareOpts{etherpad: e.etherpad, version: "v0.1", commit: e.commit, pubKeyPath: e.pub, output: out, testbuild: true, remote: "origin"}); err != nil {
+	if _, err := prepare(prepareOpts{etherpad: e.etherpad, etherpadARM64: e.etherpadARM64, version: "v0.1", commit: e.commit, pubKeyPath: e.pub, output: out, testbuild: true, remote: "origin"}); err != nil {
 		t.Fatalf("prepare: %v", err)
 	}
 	if err := cmdSignTest([]string{"--key", e.key.Private, "--dir", out}, io.Discard, io.Discard); err != nil {
@@ -148,7 +154,6 @@ func (e *env) prepareTest(t *testing.T, out string) {
 
 func (e *env) verify(out string) error {
 	_, err := verifyRelease(verifyOpts{
-		manifest: filepath.Join(out, "release.json"), signature: filepath.Join(out, "release.json.sig"),
 		allowed: filepath.Join(out, "allowed_signers.release"), bootAllowed: filepath.Join(out, "allowed_signers.bootstrap"),
 		dir: out, testPub: e.pub,
 	}, true)
@@ -227,7 +232,7 @@ func TestTestbuildRoundTrip(t *testing.T) {
 
 	t.Run("reproduzierbar", func(t *testing.T) {
 		out2 := filepath.Join(t.TempDir(), "out2")
-		if _, err := prepare(prepareOpts{etherpad: e.etherpad, version: "v0.1", commit: e.commit, pubKeyPath: e.pub, output: out2, testbuild: true}); err != nil {
+		if _, err := prepare(prepareOpts{etherpad: e.etherpad, etherpadARM64: e.etherpadARM64, version: "v0.1", commit: e.commit, pubKeyPath: e.pub, output: out2, testbuild: true}); err != nil {
 			t.Fatal(err)
 		}
 		ents, _ := os.ReadDir(out2)
@@ -269,11 +274,42 @@ func TestTestbuildRoundTrip(t *testing.T) {
 		runSh(t, forged, 6)
 	})
 
+	t.Run("Startskript wählt die Dateien nach Prozessor", func(t *testing.T) {
+		if out := runShAuf(t, out, "aarch64", 0); !strings.Contains(out, "für arm64 stimmen") {
+			t.Fatalf("arm64: %s", out)
+		}
+		if out := runShAuf(t, out, "x86_64", 0); !strings.Contains(out, "für amd64 stimmen") {
+			t.Fatalf("amd64: %s", out)
+		}
+		// Ohne arm64-Dateien läuft amd64 weiter, arm64 bricht ab.
+		ohne := copyDir(t, out)
+		os.Remove(filepath.Join(ohne, "familienwoelkchen-v0.1-linux-arm64.tar.gz"))
+		os.Remove(filepath.Join(ohne, "release-arm64.json"))
+		runShAuf(t, ohne, "x86_64", 0)
+		runShAuf(t, ohne, "aarch64", 7)
+		if out := runShAuf(t, out, "riscv64", 9); !strings.Contains(out, "nicht unterstützt") {
+			t.Fatalf("riscv64: %s", out)
+		}
+	})
+
 	t.Run("verify lehnt Manipulationen ab", func(t *testing.T) {
 		cases := map[string]func(dir string){
-			"zusätzliche Datei": func(d string) { os.WriteFile(filepath.Join(d, "evil.sh"), []byte("x"), 0o644) },
-			"Signatur fehlt":    func(d string) { os.Remove(filepath.Join(d, "familienwoelkchen-install.sh.sig")) },
-			"SBOM verändert":    func(d string) { os.WriteFile(filepath.Join(d, "sbom.json"), []byte("{}"), 0o644) },
+			"zusätzliche Datei":    func(d string) { os.WriteFile(filepath.Join(d, "evil.sh"), []byte("x"), 0o644) },
+			"Signatur fehlt":       func(d string) { os.Remove(filepath.Join(d, "familienwoelkchen-install.sh.sig")) },
+			"SBOM verändert":       func(d string) { os.WriteFile(filepath.Join(d, "sbom.json"), []byte("{}"), 0o644) },
+			"arm64-SBOM verändert": func(d string) { os.WriteFile(filepath.Join(d, "sbom-arm64.json"), []byte("{}"), 0o644) },
+			"arm64-Manifest fehlt": func(d string) { os.Remove(filepath.Join(d, "release-arm64.json")) },
+			"arm64-Signatur fehlt": func(d string) { os.Remove(filepath.Join(d, "release-arm64.json.sig")) },
+			"Manifeste vertauscht": func(d string) {
+				a, _ := os.ReadFile(filepath.Join(d, "release.json"))
+				b, _ := os.ReadFile(filepath.Join(d, "release-arm64.json"))
+				os.WriteFile(filepath.Join(d, "release.json"), b, 0o644)
+				os.WriteFile(filepath.Join(d, "release-arm64.json"), a, 0o644)
+				a, _ = os.ReadFile(filepath.Join(d, "release.json.sig"))
+				b, _ = os.ReadFile(filepath.Join(d, "release-arm64.json.sig"))
+				os.WriteFile(filepath.Join(d, "release.json.sig"), b, 0o644)
+				os.WriteFile(filepath.Join(d, "release-arm64.json.sig"), a, 0o644)
+			},
 			"Startskript neu signiert, aber verändert": func(d string) {
 				p := filepath.Join(d, manifest.BootstrapName)
 				b, _ := os.ReadFile(p)
@@ -303,8 +339,7 @@ func TestTestbuildRoundTrip(t *testing.T) {
 			}
 		}
 		// Release-Prüfung (ohne Testschlüssel) lehnt den Testbuild ab.
-		if _, err := verifyRelease(verifyOpts{manifest: filepath.Join(out, "release.json"), signature: filepath.Join(out, "release.json.sig"),
-			allowed: filepath.Join(out, "allowed_signers.release"), bootAllowed: filepath.Join(out, "allowed_signers.bootstrap"), dir: out}, true); err == nil {
+		if _, err := verifyRelease(verifyOpts{allowed: filepath.Join(out, "allowed_signers.release"), bootAllowed: filepath.Join(out, "allowed_signers.bootstrap"), dir: out}, true); err == nil {
 			t.Error("Testbuild als Release akzeptiert")
 		}
 	})
@@ -312,9 +347,13 @@ func TestTestbuildRoundTrip(t *testing.T) {
 	t.Run("verify-published", func(t *testing.T) {
 		runCmd(t, e.repo, "git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "tag", "-a", "v0.1", "-m", "v0.1", e.commit)
 		runCmd(t, e.repo, "git", "push", "-q", "origin", "refs/tags/v0.1")
-		m, _ := manifest.Parse(mustRead(t, filepath.Join(out, "release.json")))
+		var ms []*manifest.Manifest
+		for _, a := range manifest.Archs {
+			m, _ := manifest.Parse(mustRead(t, filepath.Join(out, manifest.ManifestFuer(a))))
+			ms = append(ms, m)
+		}
 		served := t.TempDir()
-		for _, n := range assetNames(m) {
+		for _, n := range assetNames(ms) {
 			b := mustRead(t, filepath.Join(out, n))
 			os.WriteFile(filepath.Join(served, n), b, 0o644)
 		}
@@ -373,8 +412,23 @@ esac
 // runSh führt das Startskript im Nur-Prüfen-Modus aus und erwartet rc.
 func runSh(t *testing.T, dir string, rc int) string {
 	t.Helper()
+	return runShAuf(t, dir, "", rc)
+}
+
+// runShAuf wie runSh, aber „uname -m“ meldet maschine (leer: echter Rechner).
+func runShAuf(t *testing.T, dir, maschine string, rc int) string {
+	t.Helper()
 	cmd := exec.Command("sh", filepath.Join(dir, manifest.BootstrapName), "--nur-pruefen")
 	cmd.Env = append(os.Environ(), "TMPDIR="+t.TempDir())
+	if maschine != "" {
+		bin := t.TempDir()
+		echt, err := exec.LookPath("uname")
+		if err != nil {
+			t.Fatal(err)
+		}
+		os.WriteFile(filepath.Join(bin, "uname"), []byte("#!/bin/sh\nif [ \"${1:-}\" = -m ]; then echo "+maschine+"; else exec "+echt+" \"$@\"; fi\n"), 0o755)
+		cmd.Env = append(cmd.Env, "PATH="+bin+":"+os.Getenv("PATH"))
+	}
 	out, err := cmd.CombinedOutput()
 	got := 0
 	if ee, ok := err.(*exec.ExitError); ok {
@@ -393,7 +447,7 @@ func TestPrepareRefusals(t *testing.T) {
 	relPub := filepath.Join(t.TempDir(), "release.pub")
 	os.WriteFile(relPub, []byte(releasekey.ReleasePublicKey+" diplomendstadium\n"), 0o644)
 	out := func() string { return filepath.Join(t.TempDir(), "out") }
-	base := prepareOpts{etherpad: e.etherpad, version: "v0.1", commit: e.commit, pubKeyPath: relPub, gitIdentity: "release@example.invalid", remote: "origin"}
+	base := prepareOpts{etherpad: e.etherpad, etherpadARM64: e.etherpadARM64, version: "v0.1", commit: e.commit, pubKeyPath: relPub, gitIdentity: "release@example.invalid", remote: "origin"}
 
 	cases := map[string]func(o *prepareOpts){
 		"Release mit Testschlüssel":       func(o *prepareOpts) { o.pubKeyPath = e.pub },
@@ -448,8 +502,7 @@ func TestPrepareRefusals(t *testing.T) {
 		t.Fatalf("allowed_signers.git: %q", as)
 	}
 	// Ohne Signatur des Herausgebers ist die Freigabe ungültig.
-	if _, err := verifyRelease(verifyOpts{manifest: filepath.Join(o.output, "release.json"), signature: filepath.Join(o.output, "release.json.sig"),
-		allowed: filepath.Join(o.output, "allowed_signers.release"), bootAllowed: filepath.Join(o.output, "allowed_signers.bootstrap"), dir: o.output}, true); err == nil {
+	if _, err := verifyRelease(verifyOpts{allowed: filepath.Join(o.output, "allowed_signers.release"), bootAllowed: filepath.Join(o.output, "allowed_signers.bootstrap"), dir: o.output}, true); err == nil {
 		t.Error("unsignierte Releasefreigabe akzeptiert")
 	}
 	// Der Releasebuild weist sich nicht als Testbuild aus.
@@ -494,9 +547,10 @@ func TestPrepareRefusals(t *testing.T) {
 // Der Testbuild-Binärcode trägt Markierung und Testschlüssel; der Releasebuild
 // (dieser Testlauf) kennt keine Markierung.
 func TestAssetListIsExact(t *testing.T) {
-	m := &manifest.Manifest{Payload: []manifest.File{{Name: "b"}, {Name: "a"}}}
-	got := assetNames(m)
-	want := []string{"a", "b", "familienwoelkchen-install.sh.sig", "release.json", "release.json.sig"}
+	m := &manifest.Manifest{Target: manifest.Target{Arch: "amd64"}, Payload: []manifest.File{{Name: "b"}, {Name: "a"}}}
+	m2 := &manifest.Manifest{Target: manifest.Target{Arch: "arm64"}, Payload: []manifest.File{{Name: "c"}, {Name: "a"}}}
+	got := assetNames([]*manifest.Manifest{m, m2})
+	want := []string{"a", "b", "c", "familienwoelkchen-install.sh.sig", "release.json", "release.json.sig", "release-arm64.json", "release-arm64.json.sig"}
 	sort.Strings(want)
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("%v", got)
@@ -509,7 +563,7 @@ func TestPrepareEtherpadAbgelehnt(t *testing.T) {
 	b, _ := os.ReadFile(e.etherpad)
 	falsch := filepath.Join(t.TempDir(), "falsch.tar.gz")
 	os.WriteFile(falsch, append(b, 0), 0o644)
-	o := prepareOpts{etherpad: falsch, version: "v0.1", commit: e.commit, pubKeyPath: e.pub, output: filepath.Join(t.TempDir(), "a"), testbuild: true}
+	o := prepareOpts{etherpad: falsch, etherpadARM64: e.etherpadARM64, version: "v0.1", commit: e.commit, pubKeyPath: e.pub, output: filepath.Join(t.TempDir(), "a"), testbuild: true}
 	if _, err := prepare(o); err == nil || !strings.Contains(err.Error(), "SHA256") {
 		t.Fatalf("verändertes Bündel: %v", err)
 	}

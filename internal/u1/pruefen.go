@@ -145,14 +145,14 @@ func (p *Pruefer) einen(ctx context.Context, v version.Version, st Stand) (code 
 		return "", false, err
 	}
 	defer os.RemoveAll(lade)
-	if err := ladeDatei(ctx, p.Quelle, tag, manifest.ManifestName, filepath.Join(lade, manifest.ManifestName), manifest.MaxBytes); err != nil {
+	if err := ladeDatei(ctx, p.Quelle, tag, manifest.EigenesManifest(), filepath.Join(lade, manifest.EigenesManifest()), manifest.MaxBytes); err != nil {
 		return quellFehler(err), false, nil
 	}
-	if err := ladeDatei(ctx, p.Quelle, tag, manifest.SignatureName, filepath.Join(lade, manifest.SignatureName), sshsig.MaxSignatureBytes); err != nil {
+	if err := ladeDatei(ctx, p.Quelle, tag, manifest.EigeneSignatur(), filepath.Join(lade, manifest.EigeneSignatur()), sshsig.MaxSignatureBytes); err != nil {
 		return quellFehler(err), false, nil
 	}
-	man, _ := os.ReadFile(filepath.Join(lade, manifest.ManifestName))
-	sig, _ := os.ReadFile(filepath.Join(lade, manifest.SignatureName))
+	man, _ := os.ReadFile(filepath.Join(lade, manifest.EigenesManifest()))
+	sig, _ := os.ReadFile(filepath.Join(lade, manifest.EigeneSignatur()))
 	m, err := p.Verifier.VerifyManifest(ctx, man, sig)
 	if err != nil {
 		return releaseverify.CodeOf(err), false, nil

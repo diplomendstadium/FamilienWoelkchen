@@ -70,24 +70,25 @@ func cmdSignTest(args []string, stdout, stderr io.Writer) error {
 	if releasekey.IsRelease(k) {
 		return errors.New("sign-test signiert nie mit dem Release-Schlüssel")
 	}
-	manBytes, err := readLimited(filepath.Join(*dir, manifest.ManifestName), manifest.MaxBytes)
-	if err != nil {
-		return err
+	var m *manifest.Manifest
+	ziele := []struct{ file, ns string }{{manifest.BootstrapName, releasekey.BootstrapNamespace}}
+	for _, arch := range manifest.Archs {
+		manBytes, err := readLimited(filepath.Join(*dir, manifest.ManifestFuer(arch)), manifest.MaxBytes)
+		if err != nil {
+			return err
+		}
+		if m, err = manifest.Parse(manBytes); err != nil {
+			return err
+		}
+		if m.BuildKind != manifest.BuildTestbuild || m.Target.Arch != arch {
+			return errors.New("sign-test signiert nur Testbuilds mit passender Architektur")
+		}
+		if err := checkProgramArchive(filepath.Join(*dir, manifest.ProgramName(m.Version, arch)), k, manifest.BuildTestbuild, m.Version.String(), m.SourceCommit); err != nil {
+			return err
+		}
+		ziele = append(ziele, struct{ file, ns string }{manifest.ManifestFuer(arch), releasekey.ReleaseNamespace})
 	}
-	m, err := manifest.Parse(manBytes)
-	if err != nil {
-		return err
-	}
-	if m.BuildKind != manifest.BuildTestbuild {
-		return errors.New("sign-test signiert nur Testbuilds")
-	}
-	if err := checkProgramArchive(filepath.Join(*dir, manifest.ProgramName(m.Version)), k, manifest.BuildTestbuild, m.Version.String(), m.SourceCommit); err != nil {
-		return err
-	}
-	for _, s := range []struct{ file, ns string }{
-		{manifest.ManifestName, releasekey.ReleaseNamespace},
-		{manifest.BootstrapName, releasekey.BootstrapNamespace},
-	} {
+	for _, s := range ziele {
 		cmd := exec.Command("ssh-keygen", "-Y", "sign", "-f", *key, "-n", s.ns, filepath.Join(*dir, s.file))
 		if out, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("ssh-keygen -Y sign %s: %v: %s", s.file, err, out)

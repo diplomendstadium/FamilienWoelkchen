@@ -156,8 +156,8 @@ func installierteFreigabe(ctx context.Context) (*install.State, *manifest.Manife
 		return nil, nil, "", errors.New("Installationszustand nicht lesbar")
 	}
 	dir := filepath.Join(install.ReleasesDir, st.Version)
-	man, err1 := os.ReadFile(filepath.Join(dir, manifest.ManifestName))
-	sig, err2 := os.ReadFile(filepath.Join(dir, manifest.SignatureName))
+	man, err1 := os.ReadFile(filepath.Join(dir, manifest.EigenesManifest()))
+	sig, err2 := os.ReadFile(filepath.Join(dir, manifest.EigeneSignatur()))
 	if err1 != nil || err2 != nil || len(sig) > sshsig.MaxSignatureBytes {
 		return st, nil, "", errors.New("installierte Freigabe nicht lesbar")
 	}
@@ -478,8 +478,8 @@ func kandidatSBOM(ctx context.Context, l *laufzeit, installiert string) (string,
 	}
 	kv := hoechste.String()
 	dir := u1.Verzeichnis(u1.KandidatenDir, *hoechste)
-	man, err1 := os.ReadFile(filepath.Join(dir, manifest.ManifestName))
-	sig, err2 := os.ReadFile(filepath.Join(dir, manifest.SignatureName))
+	man, err1 := os.ReadFile(filepath.Join(dir, manifest.EigenesManifest()))
+	sig, err2 := os.ReadFile(filepath.Join(dir, manifest.EigeneSignatur()))
 	if err1 != nil || err2 != nil || len(sig) > sshsig.MaxSignatureBytes {
 		return kv, nil, false
 	}

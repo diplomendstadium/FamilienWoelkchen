@@ -92,6 +92,7 @@ type Release struct {
 	PublishedAt string
 	UpdateFrom  string
 	Commit      string
+	Arch        string // Standard: amd64
 }
 
 // Build schreibt die Nutzlast nach dir und liefert die Manifestbytes.
@@ -106,6 +107,9 @@ func (r Release) Build(t testing.TB, dir string) []byte {
 	if r.BuildKind == "" {
 		r.BuildKind = manifest.BuildTestbuild
 	}
+	if r.Arch == "" {
+		r.Arch = manifest.ArchAMD64
+	}
 	v := version.MustParse(r.Version)
 	// Programm: Text mit eingebettetem Schlüssel und ggf. Testbuild-Markierung.
 	prog := "fake-binary " + r.Anchor.String() + "\n"
@@ -119,17 +123,17 @@ func (r Release) Build(t testing.TB, dir string) []byte {
 		BuildKind: r.BuildKind, TrustAnchor: r.Anchor.String(), Fingerprint: r.Anchor.Fingerprint(), GoVersion: "go1.24.4"})
 	root := "familienwoelkchen-" + r.Version
 	files := map[string][]byte{
-		manifest.ProgramName(v): TarGz(t, map[string][]byte{root + "/bin/familienwoelkchen": []byte(prog), root + "/BUILDINFO.json": bi}),
-		manifest.SourceName(v):  TarGz(t, map[string][]byte{root + "-source/README.md": []byte("quelle")}),
-		manifest.SBOMName:       []byte(`{"bomFormat":"CycloneDX"}`),
-		manifest.BootstrapName:  []byte("#!/bin/sh\nFW_TRUST_ANCHOR='" + r.Anchor.String() + "'\n"),
+		manifest.ProgramName(v, r.Arch): TarGz(t, map[string][]byte{root + "/bin/familienwoelkchen": []byte(prog), root + "/BUILDINFO.json": bi}),
+		manifest.SourceName(v):          TarGz(t, map[string][]byte{root + "-source/README.md": []byte("quelle")}),
+		manifest.SBOMFuer(r.Arch):       []byte(`{"bomFormat":"CycloneDX"}`),
+		manifest.BootstrapName:          []byte("#!/bin/sh\nFW_TRUST_ANCHOR='" + r.Anchor.String() + "'\n"),
 	}
 	for _, d := range manifest.RequiredDocuments {
 		files[d] = []byte("# " + d + "\n")
 	}
 	var payload []manifest.File
-	roles := map[string]string{manifest.ProgramName(v): manifest.RoleProgram, manifest.SourceName(v): manifest.RoleSource,
-		manifest.SBOMName: manifest.RoleSBOM, manifest.BootstrapName: manifest.RoleBootstrap}
+	roles := map[string]string{manifest.ProgramName(v, r.Arch): manifest.RoleProgram, manifest.SourceName(v): manifest.RoleSource,
+		manifest.SBOMFuer(r.Arch): manifest.RoleSBOM, manifest.BootstrapName: manifest.RoleBootstrap}
 	for name, b := range files {
 		if err := os.WriteFile(filepath.Join(dir, name), b, 0o644); err != nil {
 			t.Fatal(err)
@@ -144,7 +148,7 @@ func (r Release) Build(t testing.TB, dir string) []byte {
 	m := &manifest.Manifest{
 		Schema: manifest.Schema, Repository: releasekey.Repository, Version: v, SourceCommit: r.Commit,
 		BuildKind: r.BuildKind, PublishedAt: r.PublishedAt,
-		Target:         manifest.Target{OS: "debian", OSVersion: "13", Arch: "amd64"},
+		Target:         manifest.Target{OS: "debian", OSVersion: "13", Arch: r.Arch},
 		Paths:          manifest.Paths{FreshInstall: true, UpdateFromMinimumVersion: r.UpdateFrom, RestoreFromMinimumVersion: "v0.1"},
 		Payload:        payload,
 		ComponentFrame: Frame(),

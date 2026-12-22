@@ -30,8 +30,8 @@ func FreigabeAbweichungen(ctx context.Context) ([]string, error) {
 		return nil, errors.New("Installationszustand nicht lesbar")
 	}
 	dir := filepath.Join(ReleasesDir, st.Version)
-	man, err1 := os.ReadFile(filepath.Join(dir, manifest.ManifestName))
-	sig, err2 := os.ReadFile(filepath.Join(dir, manifest.SignatureName))
+	man, err1 := os.ReadFile(filepath.Join(dir, manifest.EigenesManifest()))
+	sig, err2 := os.ReadFile(filepath.Join(dir, manifest.EigeneSignatur()))
 	if err1 != nil || err2 != nil || len(sig) > sshsig.MaxSignatureBytes {
 		return nil, errors.New("Manifest oder Signatur fehlt")
 	}

@@ -1,7 +1,7 @@
 #!/bin/sh
 # tools/test – vollständige lokale Prüfung (läuft gleich im automatischen
 # Testlauf auf GitHub, .github/workflows/tests.yml):
-#   1. gofmt und go vet (Release- und Testbuild),
+#   1. gofmt und go vet (Release- und Testbuild, amd64 und arm64),
 #   2. alle Tests mit Race-Detektor und Abdeckungsmessung (das Releasewerkzeug
 #      und Speichermessungen ohne Race, siehe unten),
 #   3. Abdeckungs-Sperrklinke: Kein Paket darf unter den in tools/abdeckung.txt
@@ -40,6 +40,9 @@ if [ -n "$unformatted" ]; then
 fi
 go vet ./...
 go vet -tags fw_testbuild ./...
+# Zweite Zielarchitektur (arm64): muss ebenso kompilieren und vet bestehen.
+GOARCH=arm64 go vet ./...
+GOARCH=arm64 go vet -tags fw_testbuild ./...
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 # Das Releasewerkzeug packt und prüft echte Archive; unter dem Race-Detektor

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/manifest"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 )
 
@@ -49,16 +50,20 @@ func (p *runner) checkSystem(ctx context.Context) {
 		p.fail(Result{Code: "PF_SYS_OS", Bereich: bSystem, Voraussetzung: "Betriebssystem",
 			Beobachtet: "gefunden: " + name, Soll: "Debian 13 (trixie), frisch installiert",
 			Abhilfe: []string{
-				"Den Server beim Anbieter mit dem Abbild „Debian 13“ (amd64) neu installieren.",
+				"Den Server beim Anbieter mit dem Abbild „Debian 13“ (amd64 oder arm64) neu installieren.",
 				"FamilienWölkchen auf einem frischen, nur dafür genutzten Server erneut starten.",
 			}})
 	}
-	if runtime.GOARCH == "amd64" && p.unameMachine() == "x86_64" {
-		p.ok(bSystem, "Architektur", "amd64")
+	// Das Startskript wählt das Programm passend zum Prozessor (v2.2: amd64
+	// und arm64); ein Programm der falschen Architektur käme gar nicht bis
+	// hierher, die Prüfung bleibt als zweite Sicherung.
+	if m := p.unameMachine(); manifest.ArchVonUname(m) == runtime.GOARCH {
+		p.ok(bSystem, "Architektur", runtime.GOARCH)
 	} else {
 		p.fail(Result{Code: "PF_SYS_ARCH", Bereich: bSystem, Voraussetzung: "Architektur",
-			Beobachtet: "gefunden: " + p.unameMachine(), Soll: "amd64 (x86_64)",
-			Abhilfe: []string{"Einen Servertyp mit amd64-Prozessor (Intel oder AMD) wählen; ARM-Server werden nicht unterstützt."}})
+			Beobachtet: "gefunden: " + m, Soll: runtime.GOARCH + " (dieses Programm); unterstützt sind amd64 (x86_64) und arm64 (aarch64)",
+			Abhilfe: []string{"Das Startskript der Freigabe verwenden; es wählt das Programm passend zum Prozessor.",
+				"Andere Prozessoren (etwa 32-Bit-ARM) werden nicht unterstützt; dann einen Servertyp mit amd64- oder arm64-Prozessor wählen."}})
 	}
 	if os.Geteuid() == 0 {
 		p.ok(bSystem, "Rechte", "läuft als root")
@@ -80,7 +85,7 @@ func (p *runner) checkSystem(ctx context.Context) {
 	} else {
 		p.fail(Result{Code: "PF_SYS_KERNEL", Bereich: bSystem, Voraussetzung: "Kernel",
 			Beobachtet: "Kernel " + rel, Soll: "Linux 6.1 oder neuer mit eigenem Kernel (Debian 13 liefert 6.12)",
-			Abhilfe: []string{"Den Debian-Kernel verwenden („apt install linux-image-amd64“ und Neustart) oder ein Standardabbild des Anbieters wählen."}})
+			Abhilfe: []string{"Den Debian-Kernel verwenden („apt install " + sysx.KernelPaket() + "“ und Neustart) oder ein Standardabbild des Anbieters wählen."}})
 	}
 	p.checkVirt(ctx)
 	p.checkKernelFeatures(ctx)
@@ -154,7 +159,7 @@ func (p *runner) checkKernelFeatures(ctx context.Context) {
 			Beobachtet: "eine WireGuard-Testschnittstelle ließ sich nicht anlegen",
 			Soll:       "Kernelmodul wireguard ladbar (im Debian-13-Kernel enthalten)",
 			Abhilfe: []string{
-				"Den Debian-Standardkernel verwenden: „apt install linux-image-amd64“, danach neu starten.",
+				"Den Debian-Standardkernel verwenden: „apt install " + sysx.KernelPaket() + "“, danach neu starten.",
 				"Prüfen, ob das Modul gesperrt ist: „grep -r wireguard /etc/modprobe.d/“ und eine Sperre entfernen.",
 				"Bei Container-vServern ist WireGuard nicht verfügbar; dann eine KVM-VM wählen.",
 			}})
@@ -166,7 +171,7 @@ func (p *runner) checkKernelFeatures(ctx context.Context) {
 	} else {
 		p.fail(Result{Code: "PF_KERN_NFTABLES", Bereich: bSystem, Voraussetzung: "nftables im Kernel",
 			Beobachtet: "Kernelmodul nf_tables nicht ladbar", Soll: "nf_tables verfügbar (Debian-13-Kernel)",
-			Abhilfe: []string{"Den Debian-Standardkernel verwenden („apt install linux-image-amd64“) und neu starten."}})
+			Abhilfe: []string{"Den Debian-Standardkernel verwenden („apt install " + sysx.KernelPaket() + "“) und neu starten."}})
 	}
 	// cgroups v2 mit den nötigen Controllern.
 	b, err := os.ReadFile("/sys/fs/cgroup/cgroup.controllers")

@@ -31,6 +31,45 @@ type etherpadPin struct {
 	PNPM         string `json:"pnpm"`
 	NodeMajor    string `json:"node_major"`
 	BundleSHA256 string `json:"bundle_sha256"`
+	// BundleSHA256ARM64 ist der SHA256 des arm64-Bündels (v2.2); es
+	// unterscheidet sich nur in den nativen Paketen (rusty-store-kv, esbuild).
+	BundleSHA256ARM64 string `json:"bundle_sha256_arm64"`
+}
+
+// summeFuer liefert den gepinnten SHA256 des Bündels einer Architektur.
+func (p etherpadPin) summeFuer(arch string) string {
+	if arch == "arm64" {
+		return p.BundleSHA256ARM64
+	}
+	return p.BundleSHA256
+}
+
+func (p *etherpadPin) setzeSumme(arch, sum string) {
+	if arch == "arm64" {
+		p.BundleSHA256ARM64 = sum
+	} else {
+		p.BundleSHA256 = sum
+	}
+}
+
+// nodeCPU ist der Node.js-Name einer Architektur (für pnpm --cpu).
+var nodeCPU = map[string]string{"amd64": "x64", "arm64": "arm64"}
+
+// nativFremd meldet ein npm-Paket mit nativem Code einer anderen
+// Architektur als arch (Namensmuster der Plattformpakete, etwa
+// rusty-store-kv-linux-x64-gnu oder @esbuild/linux-arm64).
+func nativFremd(name, arch string) bool {
+	for a, cpu := range nodeCPU {
+		if a == arch {
+			continue
+		}
+		for _, muster := range []string{"-linux-" + cpu, "/linux-" + cpu} {
+			if strings.HasSuffix(name, muster) || strings.Contains(name, muster+"-") {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 var semverRe = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
@@ -40,8 +79,10 @@ func (p etherpadPin) validate() error {
 		!semverRe.MatchString(p.PNPM) || p.NodeMajor == "" || !strings.HasPrefix(p.Repository, "https://github.com/") {
 		return errors.New("release/etherpad.json unvollständig oder ungültig")
 	}
-	if p.BundleSHA256 != "" && !regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(p.BundleSHA256) {
-		return errors.New("release/etherpad.json: bundle_sha256 ungültig")
+	for _, x := range []string{p.BundleSHA256, p.BundleSHA256ARM64} {
+		if x != "" && !regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(x) {
+			return errors.New("release/etherpad.json: bundle_sha256 oder bundle_sha256_arm64 ungültig")
+		}
 	}
 	return nil
 }
@@ -57,9 +98,10 @@ func cmdEtherpad(args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("etherpad", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	out := fs.String("output", "", "Zieldatei des Bündels (neu)")
-	pinNeu := fs.Bool("pin-aktualisieren", false, "bundle_sha256 in release/etherpad.json auf das Ergebnis setzen")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || *out == "" {
-		fmt.Fprintln(stderr, "etherpad benötigt --output DATEI")
+	pinNeu := fs.Bool("pin-aktualisieren", false, "bundle_sha256 (bzw. bundle_sha256_arm64) in release/etherpad.json auf das Ergebnis setzen")
+	arch := fs.String("arch", "amd64", "Architektur des Bündels: amd64 oder arm64")
+	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || *out == "" || nodeCPU[*arch] == "" {
+		fmt.Fprintln(stderr, "etherpad benötigt --output DATEI und --arch amd64|arm64")
 		return errUsage
 	}
 	repo, err := git(".", "rev-parse", "--show-toplevel")
@@ -82,24 +124,24 @@ func cmdEtherpad(args []string, stdout, stderr io.Writer) error {
 	if _, err := os.Lstat(*out); err == nil {
 		return fmt.Errorf("%s besteht bereits", *out)
 	}
-	sum, info, err := baueEtherpad(repo, pin, *out, stdout)
+	sum, info, err := baueEtherpad(repo, pin, *out, *arch, stdout)
 	if err != nil {
 		os.Remove(*out)
 		return err
 	}
-	fmt.Fprintf(stdout, "Etherpad-Bündel %s: Etherpad %s, Plugin %s, %d npm-Pakete\nSHA256 %s\n", *out, info.Etherpad, info.PluginVersion, info.Pakete, sum)
+	fmt.Fprintf(stdout, "Etherpad-Bündel %s (%s): Etherpad %s, Plugin %s, %d npm-Pakete\nSHA256 %s\n", *out, *arch, info.Etherpad, info.PluginVersion, info.Pakete, sum)
 	switch {
-	case pin.BundleSHA256 == sum:
+	case pin.summeFuer(*arch) == sum:
 		fmt.Fprintln(stdout, "Stimmt mit release/etherpad.json überein.")
 	case *pinNeu:
-		pin.BundleSHA256 = sum
+		pin.setzeSumme(*arch, sum)
 		b, _ := json.MarshalIndent(pin, "", "  ")
 		if err := os.WriteFile(pinPfad, append(b, '\n'), 0o644); err != nil {
 			return err
 		}
 		fmt.Fprintln(stdout, "release/etherpad.json aktualisiert; vor prepare committen.")
 	default:
-		return fmt.Errorf("SHA256 %s weicht von release/etherpad.json (%q) ab; nach geprüfter Änderung mit --pin-aktualisieren übernehmen", sum, pin.BundleSHA256)
+		return fmt.Errorf("SHA256 %s weicht von release/etherpad.json (%s: %q) ab; nach geprüfter Änderung mit --pin-aktualisieren übernehmen", sum, *arch, pin.summeFuer(*arch))
 	}
 	return nil
 }
@@ -390,7 +432,7 @@ func cmdEtherpadLockfile(args []string, stdout, stderr io.Writer) error {
 // lockPaketZeile erkennt geänderte Paketschlüssel im Abschnitt packages: der Lockfile.
 var lockPaketZeile = regexp.MustCompile(`^[-+]  '?(@[a-z0-9._-]+/)?[a-z0-9._-]+@[0-9][^:(']*'?:$`)
 
-func baueEtherpad(repo string, pin etherpadPin, out string, stdout io.Writer) (string, etherpad.Info, error) {
+func baueEtherpad(repo string, pin etherpadPin, out, arch string, stdout io.Writer) (string, etherpad.Info, error) {
 	var info etherpad.Info
 	overrides, err := gitBytes(repo, "show", "HEAD:"+abhOverrides)
 	if err != nil {
@@ -412,9 +454,11 @@ func baueEtherpad(repo string, pin etherpadPin, out string, stdout io.Writer) (s
 	if err := abhaengigkeitenAnwenden(src, overrides, patch, true); err != nil {
 		return "", info, err
 	}
-	fmt.Fprintln(stdout, "Produktionsabhängigkeiten nach pnpm-lock.yaml (mit eigenen Overrides) installieren …")
+	fmt.Fprintf(stdout, "Produktionsabhängigkeiten nach pnpm-lock.yaml (mit eigenen Overrides) für linux/%s installieren …\n", arch)
 	env := pnpmEnv(work)
-	if err := run2(src, env, "npx", "-y", "pnpm@"+pin.PNPM, "install", "--recursive", "--prod", "--frozen-lockfile"); err != nil {
+	// Plattformpakete ausdrücklich für das Ziel, unabhängig vom Baurechner.
+	if err := run2(src, env, "npx", "-y", "pnpm@"+pin.PNPM, "install", "--recursive", "--prod", "--frozen-lockfile",
+		"--cpu="+nodeCPU[arch], "--os=linux", "--libc=glibc"); err != nil {
 		return "", info, err
 	}
 	for _, e := range etherpadEntfernen {
@@ -457,6 +501,9 @@ func baueEtherpad(repo string, pin etherpadPin, out string, stdout io.Writer) (s
 	}
 	weg := entfernteOverrides(overrides)
 	for _, p := range pakete {
+		if nativFremd(p.Name, arch) {
+			return "", info, fmt.Errorf("%s@%s gehört zu einer anderen Architektur als %s", p.Name, p.Version, arch)
+		}
 		if weg[p.Name] {
 			return "", info, fmt.Errorf("%s@%s ist im Bündel, obwohl %s es entfernt; %s mit tools/release etherpad-lockfile erneuern", p.Name, p.Version, abhOverrides, abhPatch)
 		}
@@ -600,7 +647,7 @@ func decodeLoose(p string, v any) error {
 // pruefeEtherpadBuendel prüft ein Bündel für prepare: SHA256 wie im Pin des
 // Commits, Angaben in BUNDLE.json passend, Plugin byte-gleich mit dem Commit.
 // Liefert Info und Paketliste für SBOM und Notizen.
-func pruefeEtherpadBuendel(pfad, src string) (etherpad.Info, []etherpad.Paket, []byte, error) {
+func pruefeEtherpadBuendel(pfad, src, arch string) (etherpad.Info, []etherpad.Paket, []byte, error) {
 	var info etherpad.Info
 	var pin etherpadPin
 	if err := decodeFile(filepath.Join(src, "release", "etherpad.json"), &pin); err != nil {
@@ -609,15 +656,15 @@ func pruefeEtherpadBuendel(pfad, src string) (etherpad.Info, []etherpad.Paket, [
 	if err := pin.validate(); err != nil {
 		return info, nil, nil, err
 	}
-	if pin.BundleSHA256 == "" {
-		return info, nil, nil, errors.New("release/etherpad.json nennt keinen bundle_sha256; zuerst tools/release etherpad --pin-aktualisieren und committen")
+	if pin.summeFuer(arch) == "" {
+		return info, nil, nil, fmt.Errorf("release/etherpad.json nennt keinen SHA256 für %s; zuerst tools/release etherpad --arch %s --pin-aktualisieren und committen", arch, arch)
 	}
 	b, err := os.ReadFile(pfad)
 	if err != nil {
 		return info, nil, nil, err
 	}
-	if sha256Hex(b) != pin.BundleSHA256 {
-		return info, nil, nil, fmt.Errorf("Etherpad-Bündel %s hat SHA256 %s, release/etherpad.json verlangt %s", pfad, sha256Hex(b), pin.BundleSHA256)
+	if sha256Hex(b) != pin.summeFuer(arch) {
+		return info, nil, nil, fmt.Errorf("Etherpad-Bündel %s hat SHA256 %s, release/etherpad.json verlangt für %s %s", pfad, sha256Hex(b), arch, pin.summeFuer(arch))
 	}
 	// Plugin des Commits ohne Tests.
 	soll := map[string][]byte{}
@@ -670,6 +717,11 @@ func pruefeEtherpadBuendel(pfad, src string) (etherpad.Info, []etherpad.Paket, [
 	}
 	if len(ist) != len(soll) {
 		return info, nil, nil, errors.New("Etherpad-Bündel: Plugin weicht vom Commit ab (Dateiliste)")
+	}
+	for _, p := range pakete {
+		if nativFremd(p.Name, arch) {
+			return info, nil, nil, fmt.Errorf("Etherpad-Bündel für %s enthält %s@%s einer anderen Architektur", arch, p.Name, p.Version)
+		}
 	}
 	for k, v := range soll {
 		if !bytes.Equal(ist[k], v) {

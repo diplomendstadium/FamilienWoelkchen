@@ -126,3 +126,25 @@ func TestLockPaketZeile(t *testing.T) {
 		}
 	}
 }
+
+// TestNativFremd: Plattformpakete einer anderen Architektur fallen auf, die
+// eigenen und plattformneutrale nicht (v2.2, arm64-Bündel).
+func TestNativFremd(t *testing.T) {
+	for _, c := range []struct {
+		name, arch string
+		fremd      bool
+	}{
+		{"rusty-store-kv-linux-x64-gnu", "arm64", true},
+		{"rusty-store-kv-linux-x64-gnu", "amd64", false},
+		{"rusty-store-kv-linux-arm64-gnu", "amd64", true},
+		{"@esbuild/linux-arm64", "amd64", true},
+		{"@esbuild/linux-x64", "arm64", true},
+		{"@esbuild/linux-arm64", "arm64", false},
+		{"rusty-store-kv", "arm64", false},
+		{"linux-x64-irgendwas-im-namen", "arm64", false},
+	} {
+		if nativFremd(c.name, c.arch) != c.fremd {
+			t.Errorf("%s auf %s: %v", c.name, c.arch, !c.fremd)
+		}
+	}
+}

@@ -50,7 +50,7 @@ type policy struct {
 
 type prepareOpts struct {
 	version, commit, pubKeyPath, gitIdentity, output, remote string
-	etherpad                                                 string
+	etherpad, etherpadARM64                                  string
 	testbuild                                                bool
 	testUpdateFrom                                           string
 }
@@ -64,15 +64,16 @@ func cmdPrepare(args []string, stdout, stderr io.Writer) error {
 	fs.StringVar(&o.pubKeyPath, "signing-public-key", "", "Public-Key-Datei des Signierschlüssels (.pub)")
 	fs.StringVar(&o.gitIdentity, "git-signer-identity", "", "Git-Tagger-Prinzipal für allowed_signers.git")
 	fs.StringVar(&o.output, "output", "", "neues, leeres Ausgabeverzeichnis")
-	fs.StringVar(&o.etherpad, "etherpad", "", "Etherpad-Bündel aus tools/release etherpad (SHA256 wie in release/etherpad.json)")
+	fs.StringVar(&o.etherpad, "etherpad", "", "Etherpad-Bündel für amd64 aus tools/release etherpad (SHA256 wie in release/etherpad.json)")
+	fs.StringVar(&o.etherpadARM64, "etherpad-arm64", "", "Etherpad-Bündel für arm64 aus tools/release etherpad --arch arm64")
 	fs.StringVar(&o.remote, "remote", "origin", "Git-Remote für die Prüfung bereits veröffentlichter Tags")
 	fs.BoolVar(&o.testbuild, "testbuild", false, "Testbuild mit Testschlüssel bauen (nie veröffentlichen)")
 	fs.StringVar(&o.testUpdateFrom, "test-update-from", "", "nur Testbuild: Updatepfad ab dieser Version anbieten")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
 		return errUsage
 	}
-	if o.version == "" || o.commit == "" || o.pubKeyPath == "" || o.output == "" || o.etherpad == "" || (!o.testbuild && o.gitIdentity == "") {
-		fmt.Fprintln(stderr, "prepare benötigt --version, --commit, --signing-public-key, --output, --etherpad und für Releases --git-signer-identity")
+	if o.version == "" || o.commit == "" || o.pubKeyPath == "" || o.output == "" || o.etherpad == "" || o.etherpadARM64 == "" || (!o.testbuild && o.gitIdentity == "") {
+		fmt.Fprintln(stderr, "prepare benötigt --version, --commit, --signing-public-key, --output, --etherpad, --etherpad-arm64 und für Releases --git-signer-identity")
 		return errUsage
 	}
 	res, err := prepare(o)
@@ -85,19 +86,34 @@ func cmdPrepare(args []string, stdout, stderr io.Writer) error {
 	}
 	fmt.Fprintf(stdout, "%s %s aus Commit %s vorbereitet in %s\n", kind, o.version, o.commit, o.output)
 	fmt.Fprintf(stdout, "Vertrauensanker: %s\n", res.anchor.Fingerprint())
-	fmt.Fprintf(stdout, "Manifest-SHA256: %s\n", res.manifestSHA)
-	fmt.Fprintln(stdout, "Nutzlast:")
-	for _, f := range res.manifest.Payload {
-		fmt.Fprintf(stdout, "  %-48s %12s  %s\n", f.Name, f.Size, f.SHA256)
+	for _, t := range res.teile {
+		fmt.Fprintf(stdout, "\n%s (%s): Manifest-SHA256 %s\nNutzlast:\n", manifest.ManifestFuer(t.arch), t.arch, t.manifestSHA)
+		for _, f := range t.manifest.Payload {
+			fmt.Fprintf(stdout, "  %-52s %12s  %s\n", f.Name, f.Size, f.SHA256)
+		}
 	}
 	fmt.Fprintln(stdout, "Noch nicht signiert. Prüfe den Fingerprint gegen deinen eigenen Schlüssel, bevor du signierst.")
 	return nil
 }
 
 type prepared struct {
+	teile  []preparedArch
+	anchor releasekey.Key
+}
+
+// preparedArch ist das vorbereitete Manifest einer Architektur.
+type preparedArch struct {
+	arch        string
 	manifest    *manifest.Manifest
 	manifestSHA string
-	anchor      releasekey.Key
+}
+
+// etherpadFuer liefert das Etherpad-Bündel einer Architektur.
+func (o prepareOpts) etherpadFuer(arch string) string {
+	if arch == manifest.ArchARM64 {
+		return o.etherpadARM64
+	}
+	return o.etherpad
 }
 
 func prepare(o prepareOpts) (*prepared, error) {
@@ -237,29 +253,8 @@ func prepare(o prepareOpts) (*prepared, error) {
 		docs[d] = b
 	}
 
-	// Etherpad-Bündel (gebündelte Fremdkomponente in U1, SPEC.md 18.1).
-	epInfo, epPakete, epBytes, err := pruefeEtherpadBuendel(o.etherpad, src)
-	if err != nil {
-		return nil, err
-	}
-
-	// Programme bauen.
+	// Gemeinsame Teile aller Architekturen.
 	gover, err := goVersion()
-	if err != nil {
-		return nil, err
-	}
-	bin := filepath.Join(work, "familienwoelkchen")
-	ld := fmt.Sprintf("-s -w -buildid= -X %s/internal/buildinfo.version=%s -X %s/internal/buildinfo.sourceCommit=%s",
-		modulePath, v, modulePath, o.commit)
-	var tags []string
-	if o.testbuild {
-		tags = []string{"fw_testbuild"}
-		ld += fmt.Sprintf(" -X '%s/internal/releasekey.testPublicKey=%s'", modulePath, anchor.String())
-	}
-	if err := goBuild(src, "./cmd/familienwoelkchen", bin, tags, ld); err != nil {
-		return nil, err
-	}
-	binData, err := os.ReadFile(bin)
 	if err != nil {
 		return nil, err
 	}
@@ -267,34 +262,7 @@ func prepare(o prepareOpts) (*prepared, error) {
 	if err != nil {
 		return nil, err
 	}
-	sbom, err := makeSBOM(bin, v, o.commit, commitTime, gover, licenses, epInfo, append(append([]etherpad.Paket{}, epPakete...), tyPakete...))
-	if err != nil {
-		return nil, err
-	}
-	notices, err := makeNotices(src, bin, licenses)
-	if err != nil {
-		return nil, err
-	}
-
-	// Programmarchiv.
 	root := "familienwoelkchen-" + v.String()
-	bi := artifactscan.BuildInfo{
-		Product: "familienwoelkchen", Version: v.String(), SourceCommit: o.commit,
-		BuildKind: buildKind, TrustAnchor: anchor.String(), Fingerprint: anchor.Fingerprint(), GoVersion: gover,
-	}
-	biJSON, _ := json.MarshalIndent(bi, "", "  ")
-	var prog bytes.Buffer
-	if err := writeTarGz(&prog, []tarEntry{
-		{name: root, mode: 0o755, dir: true},
-		{name: root + "/bin", mode: 0o755, dir: true},
-		{name: root + "/bin/familienwoelkchen", mode: 0o755, data: binData},
-		{name: root + "/BUILDINFO.json", mode: 0o644, data: append(biJSON, '\n')},
-		{name: root + "/LICENSE", mode: 0o644, data: docs["LICENSE"]},
-		{name: root + "/" + NoticesName, mode: 0o644, data: notices},
-	}, commitTime); err != nil {
-		return nil, err
-	}
-
 	// Quellarchiv des eigenen Codes der exakten Revision.
 	srcTar, err := gitBytes(repo, "archive", "--format=tar", "--prefix="+root+"-source/", o.commit)
 	if err != nil {
@@ -304,32 +272,78 @@ func prepare(o prepareOpts) (*prepared, error) {
 	if err != nil {
 		return nil, err
 	}
-
-	files := map[string][]byte{
-		manifest.ProgramName(v):  prog.Bytes(),
-		manifest.SourceName(v):   srcGz,
-		manifest.SBOMName:        sbom,
-		manifest.EtherpadName(v): epBytes,
-	}
+	files := map[string][]byte{manifest.SourceName(v): srcGz}
 	for d, b := range docs {
 		files[d] = b
 	}
-	payload := []manifest.File{
-		fileEntry(manifest.ProgramName(v), manifest.RoleProgram, prog.Bytes()),
-		fileEntry(manifest.SourceName(v), manifest.RoleSource, srcGz),
-		fileEntry(manifest.SBOMName, manifest.RoleSBOM, sbom),
-		fileEntry(manifest.EtherpadName(v), manifest.RoleComponent, epBytes),
+
+	// Je Architektur (SPEC.md 5.6, v2.2): Programm, Etherpad-Bündel, SBOM
+	// und ein eigenes Manifest. Das Startskript ist gemeinsam.
+	payloads := map[string][]manifest.File{}
+	for _, arch := range manifest.Archs {
+		// Etherpad-Bündel (gebündelte Fremdkomponente in U1, SPEC.md 18.1).
+		epInfo, epPakete, epBytes, err := pruefeEtherpadBuendel(o.etherpadFuer(arch), src, arch)
+		if err != nil {
+			return nil, err
+		}
+		bin := filepath.Join(work, "familienwoelkchen-"+arch)
+		ld := fmt.Sprintf("-s -w -buildid= -X %s/internal/buildinfo.version=%s -X %s/internal/buildinfo.sourceCommit=%s",
+			modulePath, v, modulePath, o.commit)
+		var tags []string
+		if o.testbuild {
+			tags = []string{"fw_testbuild"}
+			ld += fmt.Sprintf(" -X '%s/internal/releasekey.testPublicKey=%s'", modulePath, anchor.String())
+		}
+		if err := goBuild(src, "./cmd/familienwoelkchen", bin, tags, ld, arch); err != nil {
+			return nil, err
+		}
+		binData, err := os.ReadFile(bin)
+		if err != nil {
+			return nil, err
+		}
+		sbom, err := makeSBOM(bin, v, o.commit, commitTime, gover, licenses, epInfo, append(append([]etherpad.Paket{}, epPakete...), tyPakete...), arch)
+		if err != nil {
+			return nil, err
+		}
+		notices, err := makeNotices(src, bin, licenses)
+		if err != nil {
+			return nil, err
+		}
+		bi := artifactscan.BuildInfo{
+			Product: "familienwoelkchen", Version: v.String(), SourceCommit: o.commit,
+			BuildKind: buildKind, TrustAnchor: anchor.String(), Fingerprint: anchor.Fingerprint(), GoVersion: gover,
+		}
+		biJSON, _ := json.MarshalIndent(bi, "", "  ")
+		var prog bytes.Buffer
+		if err := writeTarGz(&prog, []tarEntry{
+			{name: root, mode: 0o755, dir: true},
+			{name: root + "/bin", mode: 0o755, dir: true},
+			{name: root + "/bin/familienwoelkchen", mode: 0o755, data: binData},
+			{name: root + "/BUILDINFO.json", mode: 0o644, data: append(biJSON, '\n')},
+			{name: root + "/LICENSE", mode: 0o644, data: docs["LICENSE"]},
+			{name: root + "/" + NoticesName, mode: 0o644, data: notices},
+		}, commitTime); err != nil {
+			return nil, err
+		}
+		files[manifest.ProgramName(v, arch)] = prog.Bytes()
+		files[manifest.SBOMFuer(arch)] = sbom
+		files[manifest.EtherpadName(v, arch)] = epBytes
+		pl := []manifest.File{
+			fileEntry(manifest.ProgramName(v, arch), manifest.RoleProgram, prog.Bytes()),
+			fileEntry(manifest.SourceName(v), manifest.RoleSource, srcGz),
+			fileEntry(manifest.SBOMFuer(arch), manifest.RoleSBOM, sbom),
+			fileEntry(manifest.EtherpadName(v, arch), manifest.RoleComponent, epBytes),
+		}
+		for _, d := range manifest.RequiredDocuments {
+			pl = append(pl, fileEntry(d, manifest.RoleDocument, docs[d]))
+		}
+		payloads[arch] = pl
 	}
-	for _, d := range manifest.RequiredDocuments {
-		payload = append(payload, fileEntry(d, manifest.RoleDocument, docs[d]))
-	}
-	boot, err := renderBootstrap(tmpl, v, buildKind, anchor, manifest.ProgramName(v), payload)
+	boot, err := renderBootstrap(tmpl, v, buildKind, anchor, payloads)
 	if err != nil {
 		return nil, err
 	}
 	files[manifest.BootstrapName] = boot
-	payload = append(payload, fileEntry(manifest.BootstrapName, manifest.RoleBootstrap, boot))
-	sort.Slice(payload, func(i, j int) bool { return payload[i].Name < payload[j].Name })
 
 	published := time.Now().UTC()
 	if s := os.Getenv("SOURCE_DATE_EPOCH"); s != "" {
@@ -342,32 +356,40 @@ func prepare(o prepareOpts) (*prepared, error) {
 	if pol.Migrations == nil {
 		pol.Migrations = []manifest.Migration{}
 	}
-	m := &manifest.Manifest{
-		Schema: manifest.Schema, Repository: releasekey.Repository, Version: v, SourceCommit: o.commit,
-		BuildKind: buildKind, PublishedAt: published.Format("2006-01-02T15:04:05Z"),
-		Target: manifest.Target{OS: "debian", OSVersion: "13", Arch: "amd64"},
-		Paths: manifest.Paths{
-			FreshInstall: pol.FreshInstall, UpdateFromMinimumVersion: pol.UpdateFromMinimumVersion,
-			RestoreFromMinimumVersion: pol.RestoreFromMinimumVersion,
-		},
-		Payload: payload, ComponentFrame: frame,
-		Maintenance: manifest.Maintenance{RequiredFreeBytes: pol.RequiredFreeBytes, CheckpointRequired: pol.CheckpointRequired, Migrations: pol.Migrations},
+	if frame.APTSources == nil {
+		frame.APTSources = []componentframe.APTSource{}
 	}
-	if m.ComponentFrame.APTSources == nil {
-		m.ComponentFrame.APTSources = []componentframe.APTSource{}
+	if frame.Downloads == nil {
+		frame.Downloads = []componentframe.Download{}
 	}
-	if m.ComponentFrame.Downloads == nil {
-		m.ComponentFrame.Downloads = []componentframe.Download{}
+	if frame.Components == nil {
+		frame.Components = []componentframe.Component{}
 	}
-	if m.ComponentFrame.Components == nil {
-		m.ComponentFrame.Components = []componentframe.Component{}
-	}
-	manBytes, err := manifest.Marshal(m)
-	if err != nil {
-		return nil, err
-	}
-	if _, err := manifest.Parse(manBytes); err != nil {
-		return nil, fmt.Errorf("erzeugtes Manifest besteht die eigene Prüfung nicht: %w", err)
+	res := &prepared{anchor: anchor}
+	manifeste := map[string][]byte{}
+	for _, arch := range manifest.Archs {
+		payload := append(payloads[arch], fileEntry(manifest.BootstrapName, manifest.RoleBootstrap, boot))
+		sort.Slice(payload, func(i, j int) bool { return payload[i].Name < payload[j].Name })
+		m := &manifest.Manifest{
+			Schema: manifest.Schema, Repository: releasekey.Repository, Version: v, SourceCommit: o.commit,
+			BuildKind: buildKind, PublishedAt: published.Format("2006-01-02T15:04:05Z"),
+			Target: manifest.Target{OS: "debian", OSVersion: "13", Arch: arch},
+			Paths: manifest.Paths{
+				FreshInstall: pol.FreshInstall, UpdateFromMinimumVersion: pol.UpdateFromMinimumVersion,
+				RestoreFromMinimumVersion: pol.RestoreFromMinimumVersion,
+			},
+			Payload: payload, ComponentFrame: frame,
+			Maintenance: manifest.Maintenance{RequiredFreeBytes: pol.RequiredFreeBytes, CheckpointRequired: pol.CheckpointRequired, Migrations: pol.Migrations},
+		}
+		manBytes, err := manifest.Marshal(m)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := manifest.Parse(manBytes); err != nil {
+			return nil, fmt.Errorf("erzeugtes Manifest (%s) besteht die eigene Prüfung nicht: %w", arch, err)
+		}
+		manifeste[manifest.ManifestFuer(arch)] = manBytes
+		res.teile = append(res.teile, preparedArch{arch: arch, manifest: m, manifestSHA: manifest.SHA256Hex(manBytes)})
 	}
 
 	// Schreiben (nie überschreiben).
@@ -380,8 +402,10 @@ func prepare(o prepareOpts) (*prepared, error) {
 			return nil, err
 		}
 	}
-	if err := writeNew(filepath.Join(o.output, manifest.ManifestName), manBytes, 0o644); err != nil {
-		return nil, err
+	for name, b := range manifeste {
+		if err := writeNew(filepath.Join(o.output, name), b, 0o644); err != nil {
+			return nil, err
+		}
 	}
 	as := map[string]string{
 		"allowed_signers.release":   anchor.AllowedSignersLine(releasekey.Principal, releasekey.ReleaseNamespace),
@@ -397,13 +421,15 @@ func prepare(o prepareOpts) (*prepared, error) {
 	}
 
 	// Selbstprüfung am fertigen Artefakt (Testbuild-Trennung, Hashes).
-	if err := m.VerifyPayload(o.output); err != nil {
-		return nil, err
+	for _, t := range res.teile {
+		if err := t.manifest.VerifyPayload(o.output); err != nil {
+			return nil, err
+		}
+		if err := checkProgramArchive(filepath.Join(o.output, manifest.ProgramName(v, t.arch)), anchor, buildKind, v.String(), o.commit); err != nil {
+			return nil, err
+		}
 	}
-	if err := checkProgramArchive(filepath.Join(o.output, manifest.ProgramName(v)), anchor, buildKind, v.String(), o.commit); err != nil {
-		return nil, err
-	}
-	return &prepared{manifest: m, manifestSHA: manifest.SHA256Hex(manBytes), anchor: anchor}, nil
+	return res, nil
 }
 
 func fileEntry(name, role string, b []byte) manifest.File {
@@ -531,20 +557,32 @@ func checkProgramArchive(p string, anchor releasekey.Key, buildKind, ver, commit
 }
 
 // renderBootstrap setzt Version, Anker und Nutzlastliste in die Vorlage ein.
-func renderBootstrap(tmpl []byte, v version.Version, kind string, anchor releasekey.Key, program string, payload []manifest.File) ([]byte, error) {
-	var lines []string
-	for _, f := range payload {
-		lines = append(lines, fmt.Sprintf("%s %s %s", f.Name, f.Size, f.SHA256))
-	}
-	sort.Strings(lines)
-	r := strings.NewReplacer(
+// renderBootstrap setzt Version, Anker und je Architektur Programmname und
+// Nutzlastliste (ohne das Startskript selbst) in die Vorlage ein.
+func renderBootstrap(tmpl []byte, v version.Version, kind string, anchor releasekey.Key, payloads map[string][]manifest.File) ([]byte, error) {
+	ersatz := []string{
 		"@@VERSION@@", v.String(),
 		"@@BUILD_KIND@@", kind,
 		"@@TRUST_ANCHOR@@", anchor.String(),
 		"@@TRUST_FINGERPRINT@@", anchor.Fingerprint(),
-		"@@PROGRAM@@", program,
-		"@@PAYLOAD@@", strings.Join(lines, "\n"),
-	)
+	}
+	for _, arch := range manifest.Archs {
+		var lines []string
+		program := ""
+		for _, f := range payloads[arch] {
+			lines = append(lines, fmt.Sprintf("%s %s %s", f.Name, f.Size, f.SHA256))
+			if f.Role == manifest.RoleProgram {
+				program = f.Name
+			}
+		}
+		if program == "" {
+			return nil, fmt.Errorf("Startskript: kein Programm für %s", arch)
+		}
+		sort.Strings(lines)
+		A := strings.ToUpper(arch)
+		ersatz = append(ersatz, "@@PROGRAM_"+A+"@@", program, "@@PAYLOAD_"+A+"@@", strings.Join(lines, "\n"))
+	}
+	r := strings.NewReplacer(ersatz...)
 	out := r.Replace(string(tmpl))
 	if strings.Contains(out, "@@") {
 		return nil, errors.New("Startskriptvorlage enthält unbekannte Platzhalter")
@@ -554,7 +592,7 @@ func renderBootstrap(tmpl []byte, v version.Version, kind string, anchor release
 
 // makeSBOM erzeugt eine reproduzierbare CycloneDX-1.6-SBOM aus den
 // Modulangaben des gebauten Programms.
-func makeSBOM(bin string, v version.Version, commit string, t time.Time, gover string, licenses map[string]string, ep etherpad.Info, npm []etherpad.Paket) ([]byte, error) {
+func makeSBOM(bin string, v version.Version, commit string, t time.Time, gover string, licenses map[string]string, ep etherpad.Info, npm []etherpad.Paket, arch string) ([]byte, error) {
 	info, err := buildinfo.ReadFile(bin)
 	if err != nil {
 		return nil, err
@@ -633,7 +671,11 @@ func makeSBOM(bin string, v version.Version, commit string, t time.Time, gover s
 		comps = append(comps, comp{Type: "library", BOMRef: purl, Name: p.Name, Version: p.Version, PURL: purl,
 			Licenses: npmLic(p.Lizenz)})
 	}
-	serial := sha256.Sum256([]byte("familienwoelkchen-sbom:" + v.String() + ":" + commit))
+	seed := "familienwoelkchen-sbom:" + v.String() + ":" + commit
+	if arch != manifest.ArchAMD64 {
+		seed += ":" + arch
+	}
+	serial := sha256.Sum256([]byte(seed))
 	u := serial[:16]
 	u[6] = (u[6] & 0x0f) | 0x50
 	u[8] = (u[8] & 0x3f) | 0x80
@@ -651,7 +693,7 @@ func makeSBOM(bin string, v version.Version, commit string, t time.Time, gover s
 				// Eigener Code MIT; das Programm enthält AdGuard urlfilter
 				// (GPL-3.0) und steht als Ganzes unter GPL-3.0 (SPEC.md 5.4).
 				"licenses":   mkLic("GPL-3.0-only"),
-				"properties": []map[string]string{{"name": "familienwoelkchen:source_commit", "value": commit}},
+				"properties": []map[string]string{{"name": "familienwoelkchen:source_commit", "value": commit}, {"name": "familienwoelkchen:arch", "value": arch}},
 			},
 		},
 		"components": comps,

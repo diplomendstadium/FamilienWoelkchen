@@ -151,6 +151,10 @@ func (v *Verifier) VerifyManifest(ctx context.Context, man, sig []byte) (*manife
 	if m.BuildKind != v.buildKind {
 		return nil, fail(CodeBuildKind, fmt.Errorf("Freigabe ist %s, dieses Programm ist %s", m.BuildKind, v.buildKind))
 	}
+	// Jede Architektur hat ihr eigenes Manifest (v2.2); ein fremdes passt nie.
+	if m.Target.Arch != manifest.EigeneArch {
+		return nil, fail(CodeManifest, fmt.Errorf("Freigabe ist für %s, dieser Server ist %s", m.Target.Arch, manifest.EigeneArch))
+	}
 	return m, nil
 }
 

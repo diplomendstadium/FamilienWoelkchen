@@ -319,12 +319,12 @@ func verifyRelease(args []string, stdout, stderr io.Writer) int {
 		usage(stderr)
 		return 2
 	}
-	man, err := readLimited(filepath.Join(*dir, manifest.ManifestName), manifest.MaxBytes)
+	man, err := readLimited(filepath.Join(*dir, manifest.EigenesManifest()), manifest.MaxBytes)
 	if err != nil {
 		fmt.Fprintln(stderr, "Manifest nicht lesbar:", err)
 		return 1
 	}
-	sig, err := readLimited(filepath.Join(*dir, manifest.SignatureName), sshsig.MaxSignatureBytes)
+	sig, err := readLimited(filepath.Join(*dir, manifest.EigeneSignatur()), sshsig.MaxSignatureBytes)
 	if err != nil {
 		fmt.Fprintln(stderr, "Signatur nicht lesbar:", err)
 		return 1

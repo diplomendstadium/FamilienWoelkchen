@@ -153,7 +153,7 @@ var appArmorProfile = []appArmorProfil{
 			"/usr/lib/prosody/** mr,",
 			"/usr/share/lua/ r,",
 			"/usr/share/lua/** r,",
-			"/usr/lib/x86_64-linux-gnu/lua/** mr,",
+			"/usr/lib/" + sysx.Triplett() + "/lua/** mr,",
 			"/usr/share/zoneinfo/** r,",
 			"/etc/localtime r,",
 			"/etc/mime.types r,",

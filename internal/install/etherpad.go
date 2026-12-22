@@ -97,7 +97,7 @@ func (in *installer) stepEtherpad(ctx context.Context) error {
 		if err := os.MkdirAll(etherpad.CodeRoot, 0o755); err != nil {
 			return err
 		}
-		archiv := filepath.Join(ReleasesDir, v.String(), manifest.EtherpadName(v))
+		archiv := filepath.Join(ReleasesDir, v.String(), manifest.EtherpadName(v, manifest.EigeneArch))
 		if err := etherpad.Entpacke(archiv, code); err != nil {
 			return failStep(ExitStep, "Etherpad-Bündel nicht entpackbar: "+err.Error(), "Den Aufruf wiederholen; bleibt der Fehler, ist die Freigabe beschädigt.")
 		}

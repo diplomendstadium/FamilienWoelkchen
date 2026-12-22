@@ -74,3 +74,47 @@ func TestVerifyFileRejectsNonRegular(t *testing.T) {
 		t.Fatalf("gültige Datei abgelehnt: %v", err)
 	}
 }
+
+// TestArchitekturen: Jede Architektur hat eigene Namen für Manifest, SBOM,
+// Programm und Etherpad; amd64 behält die Namen vor v2.2. Ein arm64-Manifest
+// mit amd64-Namen und eine unbekannte Architektur werden abgelehnt.
+func TestArchitekturen(t *testing.T) {
+	if ManifestFuer(ArchAMD64) != "release.json" || SignaturFuer(ArchAMD64) != "release.json.sig" || SBOMFuer(ArchAMD64) != "sbom.json" {
+		t.Fatal("amd64-Namen geändert")
+	}
+	if ManifestFuer(ArchARM64) != "release-arm64.json" || SignaturFuer(ArchARM64) != "release-arm64.json.sig" || SBOMFuer(ArchARM64) != "sbom-arm64.json" {
+		t.Fatal("arm64-Namen")
+	}
+	for m, want := range map[string]string{"x86_64": "amd64", "aarch64": "arm64", "armv7l": "", "riscv64": ""} {
+		if ArchVonUname(m) != want {
+			t.Fatal(m)
+		}
+	}
+	for _, n := range []string{"release.json", "release-arm64.json.sig", "familienwoelkchen-install.sh.sig"} {
+		if !IstManifestDatei(n) {
+			t.Fatal(n)
+		}
+	}
+	k := testutil.NewKey(t, "t")
+	dir := t.TempDir()
+	b := testutil.Release{Version: "v0.1", Anchor: k.Public, Arch: ArchARM64}.Build(t, dir)
+	m, err := Parse(b)
+	if err != nil || m.Target.Arch != ArchARM64 {
+		t.Fatal(err)
+	}
+	if err := m.VerifyPayload(dir); err != nil {
+		t.Fatal(err)
+	}
+	for name, r := range map[string][2]string{
+		"amd64-Programm im arm64-Manifest": {`-linux-arm64.tar.gz"`, `-linux-amd64.tar.gz"`},
+		"amd64-SBOM im arm64-Manifest":     {`"sbom-arm64.json"`, `"sbom.json"`},
+		"Architektur unbekannt":            {`"arch": "arm64"`, `"arch": "riscv64"`},
+	} {
+		if !bytes.Contains(b, []byte(r[0])) {
+			t.Fatalf("%s: %q nicht im Manifest", name, r[0])
+		}
+		if _, err := Parse(bytes.Replace(b, []byte(r[0]), []byte(r[1]), 1)); err == nil {
+			t.Errorf("%s angenommen", name)
+		}
+	}
+}

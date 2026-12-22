@@ -303,3 +303,24 @@ func TestNewUsesEmbeddedAnchor(t *testing.T) {
 		t.Fatal("New verwendet nicht den eingebauten Vertrauensanker")
 	}
 }
+
+// TestFremdeArchitektur: Ein korrekt signiertes Manifest einer anderen
+// Architektur wird abgewiesen, das eigene angenommen (v2.2, arm64).
+func TestFremdeArchitektur(t *testing.T) {
+	alt := manifest.EigeneArch
+	t.Cleanup(func() { manifest.EigeneArch = alt })
+	f := newFixture(t)
+	for _, eigen := range manifest.Archs {
+		manifest.EigeneArch = eigen
+		for _, arch := range manifest.Archs {
+			c, _ := f.release(t, testutil.Release{Version: "v0.1", Arch: arch})
+			_, err := f.verifier.Verify(context.Background(), c, State{}, ModeInstall)
+			if arch == eigen && err != nil {
+				t.Fatalf("%s auf %s: %v", arch, eigen, err)
+			}
+			if arch != eigen {
+				wantCode(t, err, CodeManifest)
+			}
+		}
+	}
+}
