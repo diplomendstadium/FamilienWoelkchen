@@ -413,6 +413,24 @@ func restoreCmd(args []string, stdout, stderr io.Writer) int {
 			return 1
 		}
 	}
+	// Als Auftrag „restore“ angemeldet: Updates und Sicherungen warten, und
+	// das Anhalten der Dienste gilt nicht als Ausfall (SPEC.md 16.4, 17.5).
+	jid, err := restoreAnmelden(ctx, l)
+	if err != nil {
+		verwerfen()
+		if errors.Is(err, job.ErrBelegt) {
+			fmt.Fprintln(stderr, "Gerade läuft ein anderer Auftrag (etwa ein Update oder eine Sicherung). Bitte warten, bis er fertig ist (Adminbereich, Aufträge), und dann erneut wiederherstellen. Es wurde nichts verändert.")
+		} else {
+			fmt.Fprintln(stderr, "Betriebsspeicher nicht nutzbar. Es wurde nichts verändert.")
+		}
+		return 1
+	}
+	herzStop := restoreHerzschlag(l, jid)
+	ergebnis := job.Failed
+	defer func() {
+		herzStop()
+		l.js.Abschluss(context.Background(), jid, ergebnis, "", "")
+	}()
 	for _, k := range m.Komponenten {
 		var err error
 		if sa, ok := ad[k.Name].(sicherung.StromAdapter); ok && hatGrosse(k, sa) {
@@ -427,6 +445,7 @@ func restoreCmd(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	verwerfen()
+	ergebnis = job.Succeeded
 	l.ev.RecordParam(ctx, "SICHERUNG_WIEDERHERGESTELLT", "system", "")
 	fmt.Fprintln(stdout, "Wiederhergestellt. Bitte die Einstellungen im Adminbereich prüfen.")
 	for _, k := range m.Komponenten {
@@ -444,6 +463,65 @@ func restoreCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, "VPN: Die Sicherung nutzt ein anderes Gerätenetz. Damit die Geräte ihre Adressen behalten, jetzt „sudo familienwoelkchen install“ ausführen; erst danach lassen sich die Geräte freigeben.")
 	}
 	return 0
+}
+
+// restoreAnmelden legt den Auftrag „restore“ an und setzt ihn auf laufend.
+func restoreAnmelden(ctx context.Context, l *laufzeit) (int64, error) {
+	id, err := l.js.Anlegen(ctx, "restore", "root")
+	if err != nil {
+		return 0, err
+	}
+	for _, z := range []string{job.Preflight, job.Running} {
+		if err := l.js.Setze(ctx, id, z); err != nil {
+			l.js.Abschluss(ctx, id, job.Failed, "", "")
+			return 0, err
+		}
+	}
+	return id, nil
+}
+
+// restoreHerzTakt: so oft bestätigt restore, dass es noch läuft (weit unter
+// job.HerzschlagFrist).
+var restoreHerzTakt = 30 * time.Second
+
+// restoreHerzschlag schreibt den Herzschlag des Auftrags, bis die
+// zurückgegebene Funktion aufgerufen wird.
+func restoreHerzschlag(l *laufzeit, id int64) func() {
+	fertig := make(chan struct{})
+	beendet := make(chan struct{})
+	go func() {
+		defer close(beendet)
+		t := time.NewTicker(restoreHerzTakt)
+		defer t.Stop()
+		for {
+			select {
+			case <-fertig:
+				return
+			case <-t.C:
+				l.js.Herzschlag(context.Background(), id)
+			}
+		}
+	}()
+	return func() { close(fertig); <-beendet }
+}
+
+// restoreVerwaist beendet einen Auftrag „restore“, dessen Befehl ohne
+// Abschluss endete (abgeschossen, Absturz, Neustart): Sein Herzschlag ist
+// älter als job.HerzschlagFrist. Sonst blockierte er Updates und Sicherungen.
+func restoreVerwaist(ctx context.Context, l *laufzeit, jetzt time.Time) {
+	j, err := l.js.Letzter(ctx, "restore")
+	if err != nil || job.IsFinal(j.Zustand) {
+		return
+	}
+	letztes := j.Herzschlag
+	if letztes == 0 {
+		letztes = j.Erstellt
+	}
+	if jetzt.Unix()-letztes <= int64(job.HerzschlagFrist/time.Second) {
+		return
+	}
+	l.js.Abschluss(ctx, j.ID, job.Failed, "JOB_UNTERBROCHEN", "")
+	l.ev.RecordParam(ctx, "JOB_UNTERBROCHEN", "system", "restore")
 }
 
 // hatGrosse meldet, ob die Komponente große Dateien im Archiv hat (diese

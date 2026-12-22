@@ -103,6 +103,11 @@ var Arten = map[string]Art{
 		Schritte: []string{"Sperrlisten abfragen", "Ergebnis speichern"}},
 	"sicherung-klein": {Name: "Kleine Sicherung", Komponente: "system", Abbrechbar: true, Exklusiv: true,
 		Schritte: []string{"Größe prüfen und Platz reservieren", "Komponenten sichern", "Verschlüsseln und bereitstellen"}},
+	// Die Wiederherstellung führt der Root-Befehl restore selbst aus; der
+	// Auftrag schließt Updates und Sicherungen aus und hält die
+	// Ausfallmeldungen der Dienstüberwachung ruhig (v2.2).
+	"restore": {Name: "Wiederherstellung", Komponente: "system", Exklusiv: true, EigenerDienst: true, DiensteUnterbrochen: true,
+		Schritte: []string{"Komponenten wiederherstellen"}},
 	"sicherung-voll": {Name: "Vollbackup", Komponente: "system", Exklusiv: true, EigenerDienst: true,
 		Schritte: []string{"Auf den Browser warten", "Schreibzugriffe sperren und Stand sichern", "Größe bestimmen", "Verschlüsselt übertragen"}},
 	"etherpad-anwahl": {Name: "Etherpad wieder wählen", Komponente: "etherpad", Exklusiv: true, DiensteUnterbrochen: true,

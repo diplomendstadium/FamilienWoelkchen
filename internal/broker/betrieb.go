@@ -434,7 +434,8 @@ func init() {
 				if err := strictjson.Decode(raw, 64, &a); err != nil {
 					return nil, err
 				}
-				if _, ok := job.Arten[a.Art]; !ok {
+				// „restore“ legt nur der Root-Befehl restore selbst an.
+				if _, ok := job.Arten[a.Art]; !ok || a.Art == "restore" {
 					return nil, errors.New("strictjson: unbekannte Jobart")
 				}
 				js, err := jobs()

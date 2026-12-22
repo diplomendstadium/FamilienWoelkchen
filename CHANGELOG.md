@@ -27,6 +27,9 @@ ARM-Server und drei Fehler aus dem Betrieb.
 - **Empfohlene Befehle:** `account-reset tor` statt `tordateien` auf der Anmeldeseite,
   `diagnose xmpp` und `diagnose familienwoelkchen` statt nicht vorhandener Namen in
   den Selbsttests; ein Test prüft künftig jeden empfohlenen Befehl.
+- **Wiederherstellung ohne falsche Ausfallmeldung:** `restore` läuft als Auftrag;
+  keine Warnmail mehr für planmäßig angehaltene Dienste, und Updates und Sicherungen
+  warten so lange.
 
 **Hinweise für Betreiber:**
 

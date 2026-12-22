@@ -2,9 +2,17 @@ package main
 
 import (
 	"bufio"
+	"context"
+	"errors"
 	"io"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/ereignis"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
 )
 
 func TestRestoreArgs(t *testing.T) {
@@ -40,5 +48,72 @@ func TestSchluesselVorspann(t *testing.T) {
 		if _, err := schluesselVorspann(bufio.NewReader(strings.NewReader(kaputt))); err == nil {
 			t.Errorf("%q angenommen", kaputt[:min(len(kaputt), 20)])
 		}
+	}
+}
+
+// Die Wiederherstellung läuft als Auftrag „restore“ (v2.2): Sie schließt
+// Updates und Sicherungen aus, hält die Ausfallmeldungen ruhig, schreibt
+// ihren Herzschlag und wird nach einem Abbruch ohne Abschluss beendet.
+func TestRestoreAuftrag(t *testing.T) {
+	db, err := betriebdb.Open(filepath.Join(t.TempDir(), "betrieb.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	l := &laufzeit{db: db, js: &job.Store{DB: db}, ev: ereignis.New(db, nil)}
+	ctx := context.Background()
+
+	id, err := restoreAnmelden(ctx, l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	j, _ := l.js.Holen(ctx, id)
+	if j.Zustand != job.Running || j.Art != "restore" {
+		t.Fatalf("Auftrag: %+v", j)
+	}
+	if ja, err := l.js.DiensteUnterbrochen(ctx); err != nil || !ja {
+		t.Fatalf("Dienstüberwachung nicht ruhig: %v %v", ja, err)
+	}
+	if _, err := l.js.Anlegen(ctx, "wartung", "zeitplan"); !errors.Is(err, job.ErrBelegt) {
+		t.Fatalf("Wartung während der Wiederherstellung: %v", err)
+	}
+	if _, err := restoreAnmelden(ctx, l); !errors.Is(err, job.ErrBelegt) {
+		t.Fatalf("zweite Wiederherstellung: %v", err)
+	}
+	// Der Jobausführer übernimmt den Auftrag nicht.
+	if _, err := l.js.Naechster(ctx); !errors.Is(err, job.ErrNichtDa) {
+		t.Fatalf("Jobausführer greift zu: %v", err)
+	}
+
+	// Herzschlag im Takt.
+	alt := restoreHerzTakt
+	restoreHerzTakt = 10 * time.Millisecond
+	t.Cleanup(func() { restoreHerzTakt = alt })
+	db.Exec(`UPDATE job SET heartbeat_at = 1 WHERE id = ?`, id)
+	stop := restoreHerzschlag(l, id)
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		j, _ = l.js.Holen(ctx, id)
+		if j.Herzschlag > 1 || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	stop()
+	if j.Herzschlag <= 1 {
+		t.Fatal("kein Herzschlag")
+	}
+
+	// Frischer Herzschlag: bleibt; älter als die Frist: beendet.
+	restoreVerwaist(ctx, l, time.Unix(j.Herzschlag, 0).Add(job.HerzschlagFrist))
+	if j, _ = l.js.Holen(ctx, id); j.Zustand != job.Running {
+		t.Fatalf("frischer Auftrag beendet: %s", j.Zustand)
+	}
+	restoreVerwaist(ctx, l, time.Unix(j.Herzschlag, 0).Add(job.HerzschlagFrist+time.Second))
+	if j, _ = l.js.Holen(ctx, id); j.Zustand != job.Failed {
+		t.Fatalf("verwaister Auftrag: %s", j.Zustand)
+	}
+	if _, err := l.js.Anlegen(ctx, "wartung", "zeitplan"); err != nil {
+		t.Fatalf("Wartung nach dem verwaisten Auftrag: %v", err)
 	}
 }

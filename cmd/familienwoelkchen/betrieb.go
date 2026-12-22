@@ -147,6 +147,7 @@ func jobsCmd(stderr io.Writer) int {
 		l.ev.RecordParam(ctx, "JOB_UNTERBROCHEN", "system", j.Art)
 	}
 	vollVerwaist(ctx, l)
+	restoreVerwaist(ctx, l, time.Now())
 	// Eine Wartungsseite ohne laufenden Job stammt von einem Abbruch.
 	job.WartungsseiteEntfernen()
 	zeitplan(ctx, l, time.Now())

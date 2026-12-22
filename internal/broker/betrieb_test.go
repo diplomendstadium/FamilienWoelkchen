@@ -79,6 +79,9 @@ func TestBetriebBerechtigungen(t *testing.T) {
 		{"fw-mail", "job.starten", map[string]string{"art": "selbsttest"}, CodeForbidden},
 		{"fw-admin", "job.starten", map[string]string{"art": "/bin/sh"}, CodeBadRequest},
 		{"fw-admin", "job.starten", map[string]any{"art": "selbsttest", "argumente": []string{"-x"}}, CodeBadRequest},
+		// Die Wiederherstellung legt nur der Root-Befehl restore selbst an.
+		{"root", "job.starten", map[string]string{"art": "restore"}, CodeBadRequest},
+		{"fw-admin", "job.starten", map[string]string{"art": "restore"}, CodeForbidden},
 		// Live-Diagnose meldet nur die Protokollauswertung; Admin kann sie nicht fälschen oder beenden.
 		{"fw-admin", "diagnose.melden", map[string]string{"dienst": "caddy", "zustand": "ende"}, CodeForbidden},
 		{"root", "diagnose.melden", map[string]string{"dienst": "caddy", "zustand": "beginn"}, CodeForbidden},

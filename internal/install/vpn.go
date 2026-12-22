@@ -236,7 +236,7 @@ func (in *installer) stepVPN(ctx context.Context) error {
 		}
 		in.disp.Activity(u.titel + " prüfen")
 		var letzter error
-		if err := waitFor(ctx, 30*time.Second, func() bool {
+		if err := waitFor(ctx, vpnStartFrist, func() bool {
 			letzter = lokalrpc.Aufruf(ctx, u.socket, "status", nil, nil)
 			return letzter == nil
 		}, in.disp.Heartbeat); err != nil {
@@ -246,6 +246,12 @@ func (in *installer) stepVPN(ctx context.Context) error {
 	}
 	return in.torEinrichten(ctx)
 }
+
+// vpnStartFrist: so lange darf der Start von WireGuard-Adapter und DNS-Filter
+// dauern, bis ihr Socket antwortet. Der DNS-Filter liest vorher seine
+// Sperrlisten; auf langsamen Servern (im Labor: emulierte ARM-VM, v2.2)
+// dauert das über eine Minute.
+const vpnStartFrist = 2 * time.Minute
 
 // torEinrichten schreibt Konfiguration, Wahl und Unit von Tor und startet
 // oder stoppt den Dienst nach der Wahl (SPEC.md 3.3.1, 14). Der Tor-Pfad

@@ -127,7 +127,23 @@ tcp_vpn() { aussen "sudo ip netns exec $1 timeout 8 bash -c '</dev/tcp/198.51.10
 torlink() { web familie.test / | grep -c 'https://tor.familie.test/'; }
 pads() { br etherpad.status | feld "d['uebersicht']['pads']" 2>/dev/null; }
 pad() { innen "cd /opt/familienwoelkchen-etherpad/aktuell/src && NODE_EXTRA_CA_CERTS=/home/labor/pebble.pem node --require tsx/cjs /home/labor/pad-pruefen.cjs $*"; }
-elf() { innen "sudo od -An -tx1 -j18 -N2 $1" | tr -d ' \n'; }
+elf() { innen "sudo od -An -tx1 -j18 -N2 \$(sudo sh -c 'readlink -f \$(command -v $1)')" | tr -d ' \n'; }
+# Betreiberschritt nach einer Wiederherstellung mit anderem Gerätenetz
+# („jetzt sudo familienwoelkchen install ausführen“), mit Bestätigung aus
+# einer zweiten SSH-Verbindung; gibt den Exitcode aus.
+netz_uebernehmen() {
+	innen "rm -f /home/labor/netz.log /home/labor/netz.log.rc; sudo sh -c '(familienwoelkchen install --nicht-interaktiv > /home/labor/netz.log 2>&1; echo \$? > /home/labor/netz.log.rc) </dev/null >/dev/null 2>&1 &'"
+	bestaetigt=0; ende=$(($(date +%s) + 3600))
+	while [ "$(date +%s)" -lt $ende ]; do
+		sleep 5
+		innen 'test -f /home/labor/netz.log.rc' 2>/dev/null && break
+		if [ $bestaetigt = 0 ] && innen 'grep -q ssh-bestaetigen /home/labor/netz.log' 2>/dev/null; then
+			sleep 2; innen 'sudo familienwoelkchen install --ssh-bestaetigen' >/dev/null && bestaetigt=1
+		fi
+	done
+	echo "  Bestätigung aus zweiter SSH-Verbindung: $([ $bestaetigt = 1 ] && echo ja || echo nein)" >&2
+	innen 'cat /home/labor/netz.log.rc 2>/dev/null'
+}
 
 mkdir -p "$L/v22"
 prof=$L/v22/testlabor.json
@@ -226,7 +242,7 @@ innen 'grep -a "stimmen mit dem Startskript" /home/labor/install-1.log' | sed 's
 pruef $([ "$rc" = 0 ] && [ "$(version)" = v2.2 ]; echo $?) "Installation v2.2 mit allen Komponenten auf arm64: Exitcode 0"
 [ "$rc" = 0 ] || { innen 'grep -a -v "^{" /home/labor/install-1.log | tail -20'; echo "Abnahme v2.2: abgebrochen (Installation B)"; exit 1; }
 t0=$(jetzt)
-m=$(innen 'uname -m'); e1=$(elf /usr/local/bin/familienwoelkchen); e2=$(elf "$(innen 'readlink -f /usr/bin/node')")
+m=$(innen 'uname -m'); e1=$(elf familienwoelkchen); e2=$(elf node)
 echo "  uname -m: $m, ELF-Maschine Programm: $e1, Node: $e2"
 pruef $([ "$m" = aarch64 ] && [ "$e1" = b700 ] && [ "$e2" = b700 ] && innen 'grep -aq "für arm64 stimmen" /home/labor/install-1.log'; echo $?) "Startskript wählt arm64; Programm und Node.js sind ARM-Programme"
 innen 'ls /opt/familienwoelkchen-etherpad/aktuell/node_modules/.pnpm | grep -E "rusty-store-kv-linux|@esbuild\+linux"' | sed 's/^/  /' > "$tmp/nat"; cat "$tmp/nat"
@@ -254,24 +270,34 @@ ap=$(cat "$L/v22/umzug.ap")
 web cloud.familie.test /remote.php/dav/files/labornc/umzug.bin "-u labornc:$ap" | sha256sum | cut -c1-16 > "$tmp/n1"
 ms uebersicht > "$tmp/mu"
 vs geraete > "$tmp/vl"
-echo "  Pads: $(pads) (vorher $(cat "$L/v22/umzug.pads")), Nextcloud-Datei gleich: $(cmp -s "$tmp/n1" "$L/v22/umzug.sha" && echo ja || echo nein), Alias umzug: $(grep -c '"umzug"' "$tmp/mu"), Gerät „Labor a“: $(grep -c 'Labor a' "$tmp/vl")"
-pruef $([ "$(pads)" = "$(cat "$L/v22/umzug.pads")" ] && cmp -s "$tmp/n1" "$L/v22/umzug.sha" && grep -q '"umzug"' "$tmp/mu" && grep -q 'Labor a' "$tmp/vl"; echo $?) "Pads, Nextcloud-Datei (mit App-Passwort), Mail-Alias und VPN-Gerät aus der amd64-Sicherung da"
+echo "  Pads: $(pads) (vorher $(cat "$L/v22/umzug.pads")), Nextcloud-Datei gleich: $(cmp -s "$tmp/n1" "$L/v22/umzug.sha" && echo ja || echo nein), Postfach umzug@: $(grep -c '"umzug@familie.test"' "$tmp/mu"), Gerät „Labor a“: $(grep -c 'Labor a' "$tmp/vl")"
+pruef $([ "$(pads)" = "$(cat "$L/v22/umzug.pads")" ] && cmp -s "$tmp/n1" "$L/v22/umzug.sha" && grep -q '"umzug@familie.test"' "$tmp/mu" && grep -q 'Labor a' "$tmp/vl"; echo $?) "Pads, Nextcloud-Datei (mit App-Passwort), Postfach und VPN-Gerät aus der amd64-Sicherung da"
+a=$(ausfall_seit "$t0"); echo "  DIENST_AUSGEFALLEN seit der Installation: ${a:-keine}"
+pruef $([ -z "$a" ]; echo $?) "Wiederherstellung ohne Ausfallmeldung (läuft als Auftrag „restore“)"
+if grep -aq 'anderes Gerätenetz' "$tmp/rs"; then
+	echo "== B: Gerätenetz der Sicherung übernehmen (Betreiberschritt)"
+	rc=$(netz_uebernehmen)
+	innen 'grep -a -v "^{" /home/labor/netz.log | tail -3' | sed 's/^/  /'
+	pruef $([ "$rc" = 0 ]; echo $?) "sudo familienwoelkchen install übernimmt das Gerätenetz der Sicherung (Exitcode $rc)"
+fi
 apparmor_pruefen "nach der Wiederherstellung" 14
+geraet c
 
 echo "== B: Update v2.2 → v2.3 auf arm64"
 freigaben v2.3 "$rel23"
 t1=$(jetzt); s0=$(date +%s)
 update_lauf; rc=$?
 echo "  Dauer des Updates: $(( $(date +%s) - s0 )) s"
-pruef $([ $rc = 0 ] && [ "$(version)" = v2.3 ] && [ "$(elf /usr/local/bin/familienwoelkchen)" = b700 ]; echo $?) "Update v2.2 → v2.3 auf arm64 (signiertes release-arm64.json) läuft durch"
-aussen "sudo sh /home/labor/geraet.sh auf b /home/labor/b.conf" > /dev/null 2>&1
-xcvpn b anmelden bert@xmpp.familie.test "'$pb2'" | ok_json
-pruef $? "nach dem Update: XMPP aus dem VPN"
+pruef $([ $rc = 0 ] && [ "$(version)" = v2.3 ] && [ "$(elf familienwoelkchen)" = b700 ]; echo $?) "Update v2.2 → v2.3 auf arm64 (signiertes release-arm64.json) läuft durch"
+aussen "sudo sh /home/labor/geraet.sh auf c /home/labor/c.conf" > /dev/null 2>&1
+bis 120 "ns c 'curl -s -m 8 --cacert /home/labor/pebble.pem --resolve familie.test:443:198.51.100.10 https://familie.test/' | grep -q ."
+xcvpn c anmelden bert@xmpp.familie.test "'$pb2'" | ok_json
+pruef $? "nach dem Update: XMPP aus dem VPN (neues Gerät nach der Wiederherstellung)"
 pruef $([ "$(pads)" -ge 1 ] && grep -q '"installed":true' "$tmp/ncs"; echo $?) "nach dem Update: Etherpad und Nextcloud"
 a=$(ausfall_seit "$t0"); echo "  DIENST_AUSGEFALLEN seit der Installation: ${a:-keine}"
 pruef $([ -z "$a" ]; echo $?) "keine Ausfallmeldung"
 apparmor_pruefen "nach dem Update auf arm64" 14
-aussen 'sudo sh /home/labor/geraet.sh ab b' >/dev/null 2>&1
+for g in b c; do aussen "sudo sh /home/labor/geraet.sh ab $g" >/dev/null 2>&1; done
 ;; esac
 
 echo
