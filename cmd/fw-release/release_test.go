@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 	"testing"
@@ -505,9 +506,10 @@ func TestPrepareRefusals(t *testing.T) {
 	if _, err := verifyRelease(verifyOpts{allowed: filepath.Join(o.output, "allowed_signers.release"), bootAllowed: filepath.Join(o.output, "allowed_signers.bootstrap"), dir: o.output}, true); err == nil {
 		t.Error("unsignierte Releasefreigabe akzeptiert")
 	}
-	// Der Releasebuild weist sich nicht als Testbuild aus.
+	// Der Releasebuild weist sich nicht als Testbuild aus (das Programm der
+	// Architektur des Testrechners, damit es hier läuft).
 	pdir := t.TempDir()
-	runCmd(t, pdir, "tar", "-xzf", filepath.Join(o.output, "familienwoelkchen-v0.1-linux-amd64.tar.gz"))
+	runCmd(t, pdir, "tar", "-xzf", filepath.Join(o.output, "familienwoelkchen-v0.1-linux-"+runtime.GOARCH+".tar.gz"))
 	ver := runCmd(t, pdir, filepath.Join(pdir, "familienwoelkchen-v0.1", "bin", "familienwoelkchen"), "version")
 	if strings.Contains(ver, "TESTBUILD") || !strings.Contains(ver, releasekey.ReleaseFingerprint) || !strings.Contains(ver, "Build-Art: release") {
 		t.Fatalf("Versionsausgabe: %s", ver)
