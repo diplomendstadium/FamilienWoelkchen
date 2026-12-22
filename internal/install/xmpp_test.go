@@ -2,10 +2,12 @@ package install
 
 import (
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/xmpp"
 )
 
@@ -133,5 +135,21 @@ func TestNetzSichereAenderung(t *testing.T) {
 	}
 	if nurSichereAenderung(altText+"\ntcp dport 8080 accept", neu, sicher) {
 		t.Error("weggefallene Regel gilt als sicher")
+	}
+}
+
+// „Noch kein Zertifikat“ gilt für den Abgleich nur, wenn jeder Name daran
+// scheitert; ein anderer Fehler bei einem Namen bleibt ein Fehler.
+func TestXMPPZertFehlerZusammenfassung(t *testing.T) {
+	fehlt := fmt.Errorf("x: %w", mail.ErrNochKeinZertifikat)
+	anders := errors.New("Schlüssel passt nicht zum Zertifikat")
+	if e := (alleFehler{fehlt, fehlt}); !errors.Is(e, mail.ErrNochKeinZertifikat) || e.Error() != fehlt.Error()+"; "+fehlt.Error() {
+		t.Fatalf("beide fehlen: %v", e)
+	}
+	if e := (alleFehler{fehlt, anders}); errors.Is(e, mail.ErrNochKeinZertifikat) {
+		t.Fatal("ein anderer Fehler gilt als „noch kein Zertifikat“")
+	}
+	if errors.Is(alleFehler{}, mail.ErrNochKeinZertifikat) {
+		t.Fatal("leere Liste")
 	}
 }

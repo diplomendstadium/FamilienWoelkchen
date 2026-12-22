@@ -27,6 +27,19 @@ type Zertifikat struct {
 	Schluessel []byte
 }
 
+// ErrNochKeinZertifikat: Caddy hat für den Namen noch gar kein Zertifikat
+// abgelegt (etwa während der ersten Ausstellung). Ein vorhandenes, aber
+// ungültiges Zertifikat ist ein anderer Fehler.
+var ErrNochKeinZertifikat = errors.New("noch kein Zertifikat")
+
+type nochKeinZertifikat struct{ host string }
+
+func (e nochKeinZertifikat) Error() string {
+	return fmt.Sprintf("Caddy hat noch kein Zertifikat für %s ausgestellt", e.host)
+}
+
+func (e nochKeinZertifikat) Is(ziel error) bool { return ziel == ErrNochKeinZertifikat }
+
 // ZertifikatSuchen sucht in Caddys Ablage das beste gültige Paar für host.
 func ZertifikatSuchen(caddyDir, host string, now time.Time) (Zertifikat, error) {
 	treffer, _ := filepath.Glob(filepath.Join(caddyDir, "*", host, host+".crt"))
@@ -44,7 +57,7 @@ func ZertifikatSuchen(caddyDir, host string, now time.Time) (Zertifikat, error) 
 	}
 	if best.Kette == nil {
 		if len(gruende) == 0 {
-			return best, fmt.Errorf("Caddy hat noch kein Zertifikat für %s ausgestellt", host)
+			return best, nochKeinZertifikat{host}
 		}
 		return best, fmt.Errorf("kein gültiges Zertifikat für %s (%v)", host, gruende)
 	}

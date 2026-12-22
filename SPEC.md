@@ -2454,7 +2454,13 @@ den Lernspielen bedient Caddy die Namen erst nach dem DNS-Nachweis beider Namen 
 Prosody bekommt die Zertifikate von Caddy: Der Abgleich
 `familienwoelkchen-xmpp-zertifikat` (stündlich, root) kopiert sie nach
 `/etc/familienwoelkchen/xmpp/prosody/tls` (root:prosody 0640) und lädt Prosody neu,
-wenn sie sich geändert haben. Prosody verlangt TLS ab Version 1.2 für Apps und Server.
+wenn sie sich geändert haben. Hat Caddy für einen oder beide Namen noch gar kein
+Zertifikat abgelegt (etwa während der ersten Ausstellung) und schlägt sonst nichts
+fehl, endet der Abgleich mit einem Hinweis ohne Fehler; ob die Namen gültige Zertifikate haben, zeigt der
+Selbsttest. Andere Fehler (abgelaufenes oder unpassendes Zertifikat, Schreib- oder
+Neuladefehler) wiederholt er bis zu viermal im Abstand von 20 Sekunden, weil Caddy
+oder Prosody während eines Updates kurz nicht bereitstehen können; erst danach endet
+er mit Fehler. Prosody verlangt TLS ab Version 1.2 für Apps und Server.
 
 **Firewall.** Die Ports 5222 und 5223 und mit Föderation 5269 stehen in einem eigenen
 Set `komponenten_tcp`, das eine eingebundene Datei

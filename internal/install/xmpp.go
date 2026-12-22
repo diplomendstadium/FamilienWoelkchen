@@ -594,11 +594,11 @@ func XMPPZertifikat(ctx context.Context, domain string, laden bool) (bool, error
 		return false, err
 	}
 	neu := false
-	var fehler []string
+	var fehler alleFehler
 	for _, h := range xmpp.Namen(domain) {
 		z, err := mail.ZertifikatSuchen(mail.CaddyZertDir, h, time.Now())
 		if err != nil {
-			fehler = append(fehler, err.Error())
+			fehler = append(fehler, err)
 			continue
 		}
 		for _, f := range []struct {
@@ -621,9 +621,31 @@ func XMPPZertifikat(ctx context.Context, domain string, laden bool) (bool, error
 		}
 	}
 	if len(fehler) > 0 {
-		return neu, errors.New(strings.Join(fehler, "; "))
+		return neu, fehler
 	}
 	return neu, nil
+}
+
+// alleFehler fasst die Fehler je Name zusammen. errors.Is trifft nur zu, wenn
+// jeder einzelne Fehler zutrifft: „noch kein Zertifikat“ gilt also nur, wenn
+// kein Name einen anderen Fehler hat.
+type alleFehler []error
+
+func (a alleFehler) Error() string {
+	t := make([]string, len(a))
+	for i, e := range a {
+		t[i] = e.Error()
+	}
+	return strings.Join(t, "; ")
+}
+
+func (a alleFehler) Is(ziel error) bool {
+	for _, e := range a {
+		if !errors.Is(e, ziel) {
+			return false
+		}
+	}
+	return len(a) > 0
 }
 
 // XMPPNeuLaden lädt Prosody neu, wenn es läuft (Konfiguration geändert).

@@ -24,6 +24,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lernen"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/tordateien"
@@ -160,16 +161,45 @@ func xmppZertifikatCmd(stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "Installationszustand fehlt")
 		return 1
 	}
-	neu, err := install.XMPPZertifikat(context.Background(), st.Inputs.Domain, true)
-	if neu {
-		fmt.Fprintln(stdout, "Neue Zertifikate für", xmpp.Host(st.Inputs.Domain), "übernommen.")
-	}
-	if err != nil {
-		fmt.Fprintln(stderr, err)
-		return 1
-	}
-	return 0
+	return xmppZertAbgleichen(context.Background(), st.Inputs.Domain, stdout, stderr)
 }
+
+// xmppZertAbgleichen führt den Abgleich mit Wiederholung aus und liefert den
+// Exitcode: 0 auch, solange Caddy noch kein Zertifikat ausgestellt hat.
+func xmppZertAbgleichen(ctx context.Context, domain string, stdout, stderr io.Writer) int {
+	for versuch := 1; ; versuch++ {
+		neu, err := xmppZertAbgleich(ctx, domain)
+		if neu {
+			fmt.Fprintln(stdout, "Neue Zertifikate für", xmpp.Host(domain), "übernommen.")
+		}
+		switch {
+		case err == nil:
+			return 0
+		case errors.Is(err, mail.ErrNochKeinZertifikat):
+			// Kein Fehlerzustand: Caddy stellt noch aus; der nächste Lauf
+			// übernimmt das Zertifikat. Ob die Namen Zertifikate haben, zeigt
+			// der Selbsttest.
+			fmt.Fprintln(stdout, "Hinweis:", err.Error()+"; der nächste stündliche Abgleich versucht es wieder.")
+			return 0
+		case versuch >= xmppZertVersuche:
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		time.Sleep(xmppZertPause)
+	}
+}
+
+// Zertifikatsabgleich, im Test ersetzbar. Ein Fehler wird nach einer Pause
+// wiederholt, weil Caddy oder Prosody während eines Updates kurz nicht
+// bereitstehen können; 4 Versuche mit 20 s Pause bleiben unter der
+// Startfrist der Unit (120 s).
+var (
+	xmppZertAbgleich = func(ctx context.Context, domain string) (bool, error) {
+		return install.XMPPZertifikat(ctx, domain, true)
+	}
+	xmppZertVersuche = 4
+	xmppZertPause    = 20 * time.Second
+)
 
 // xmppPakete sind die Pakete, nach deren Update Prosody neu starten muss.
 var xmppPakete = []string{"prosody", "lua5.4", "liblua5.4-0", "lua-dbi-sqlite3", "lua-dbi-common", "lua-sec", "lua-socket", "lua-expat", "lua-filesystem", "lua-unbound"}

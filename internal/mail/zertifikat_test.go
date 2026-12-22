@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"errors"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -36,15 +37,15 @@ func TestZertifikatAdapter(t *testing.T) {
 	now := time.Now()
 	caddy, ziel := t.TempDir(), filepath.Join(t.TempDir(), "mail-tls")
 	host := "mail.familie.test"
-	if _, err := ZertifikatSuchen(caddy, host, now); err == nil {
-		t.Fatal("ohne Zertifikat kein Erfolg")
+	if _, err := ZertifikatSuchen(caddy, host, now); !errors.Is(err, ErrNochKeinZertifikat) {
+		t.Fatalf("ohne Zertifikat: %v", err)
 	}
 	// Ungültige Kandidaten: fremder Name, abgelaufen, unpassender Schlüssel.
 	testZert(t, caddy, "a", host, "andere.familie.test", now.Add(-time.Hour), now.Add(48*time.Hour), false)
 	testZert(t, caddy, "b", host, host, now.Add(-90*24*time.Hour), now.Add(-time.Hour), false)
 	testZert(t, caddy, "c", host, host, now.Add(-time.Hour), now.Add(90*24*time.Hour), true)
-	if _, err := ZertifikatSuchen(caddy, host, now); err == nil {
-		t.Fatal("ungültige Kandidaten angenommen")
+	if _, err := ZertifikatSuchen(caddy, host, now); err == nil || errors.Is(err, ErrNochKeinZertifikat) {
+		t.Fatalf("ungültige Kandidaten: %v", err)
 	}
 	// Zwei gültige: das länger gültige gewinnt.
 	testZert(t, caddy, "d", host, host, now.Add(-time.Hour), now.Add(30*24*time.Hour), false)
