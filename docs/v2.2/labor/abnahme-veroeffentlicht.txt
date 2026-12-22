@@ -1,0 +1,331 @@
+== Frische Debian-13-VM (22.12.2026 18:00 UTC, amd64)
+VM v22-pub läuft (amd64, SSH-Port 2292, Labor-IP 198.51.100.28)
+13.8
+x86_64
+== README Teil 2, Schritte 1 und 2, als root (Befehle wörtlich aus README.md auf main, Download-Adressen v2.2)
+   Antworten der Komponentenwahl: siebenmal ja, dann ja zur Zusammenfassung
++ mkdir -p /root/familienwoelkchen
++ cd /root/familienwoelkchen
++ curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.2/familienwoelkchen-install.sh
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+100  8769  100  8769    0     0  16825      0 --:--:-- --:--:-- --:--:-- 16825
++ curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.2/familienwoelkchen-install.sh.sig
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+100   326  100   326    0     0    809      0 --:--:-- --:--:-- --:--:--   809
++ echo ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPGq8HBs2FY0oY1P3J0f3RTCerSrCauABqa1vi09OP6k
++ ssh-keygen -l -E sha256 -f herausgeber.pub
+256 SHA256:DK6nxysu5WxUkUOh95H7zuizbvoKmk6ZGF+idXa1Mmo no comment (ED25519)
++ echo familienwoelkchen-release namespaces="familienwoelkchen-bootstrap" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPGq8HBs2FY0oY1P3J0f3RTCerSrCauABqa1vi09OP6k
++ ssh-keygen -Y verify -f allowed_signers.bootstrap -I familienwoelkchen-release -n familienwoelkchen-bootstrap -s familienwoelkchen-install.sh.sig
+Good "familienwoelkchen-bootstrap" signature for familienwoelkchen-release with ED25519 key SHA256:DK6nxysu5WxUkUOh95H7zuizbvoKmk6ZGF+idXa1Mmo
++ sh familienwoelkchen-install.sh --vorpruefung --domain familie.test --ipv6 nein
+Alle Nutzlastdateien von FamilienWölkchen v2.2 für amd64 stimmen mit dem Startskript überein.
+
+Komponenten wählen
+  Immer dabei: Startseite und Verwaltung, Mail und das WireGuard-VPN.
+  Die folgenden Komponenten sind wählbar; später änderst du die Wahl im Adminbereich.
+  Bitte jede Frage mit ja oder nein beantworten.
+
+Nextcloud mit Notizen – Dateien, Fotos, Kalender, Kontakte und Notizen der Familie
+  DNS-Name: cloud.familie.test (A-Eintrag, bei IPv6 auch AAAA, auf diesen Server)
+  Arbeitsspeicher: etwa 576 MiB · Platz: eigener Speicherbereich, mindestens 5 GB (Größe wählbar, später vergrößerbar)
+  Nextcloud mit Notizen installieren? [ja/nein] 
+Etherpad – gemeinsame Textseiten ohne Anmeldung
+  DNS-Name: pad.familie.test (A-Eintrag, bei IPv6 auch AAAA, auf diesen Server)
+  Arbeitsspeicher: etwa 380 MiB · Platz: 0,5 GB eigener Speicherbereich (später vergrößerbar)
+  Etherpad installieren? [ja/nein] 
+Lernspiele – 1x1-Trainer und Erdkundig mit Konten für Kinder
+  DNS-Name: lernen.familie.test (A-Eintrag, bei IPv6 auch AAAA, auf diesen Server)
+  Arbeitsspeicher: etwa 64 MiB · Platz: unter 50 MB
+  Lernspiele installieren? [ja/nein] 
+DNS-Filterlisten – Sperrlisten gegen Werbung, Schadseiten und Erwachseneninhalte für VPN-Geräte
+  DNS-Name: keiner
+  Arbeitsspeicher: etwa 200 MiB · Platz: etwa 100 MB für die Listen
+  DNS-Filterlisten installieren? [ja/nein] 
+Tor-Modus – einzelne VPN-Geräte über das Tor-Netz
+  DNS-Name: keiner
+  Arbeitsspeicher: etwa 64 MiB · Platz: etwa 50 MB
+  Tor-Modus installieren? [ja/nein] 
+Tor-Freigaben – einzelne Dateien verschlüsselt über eine eigene Onion-Adresse weitergeben
+  DNS-Name: tor.familie.test (A-Eintrag, bei IPv6 auch AAAA, auf diesen Server)
+  Arbeitsspeicher: etwa 160 MiB · Platz: 0,5 GB eigener Speicherbereich (später vergrößerbar)
+  Tor-Freigaben installieren? [ja/nein] 
+XMPP – eigener Chatserver (name@xmpp.domain) mit Gruppenchats und Bildern
+  DNS-Namen: xmpp.familie.test und gruppen.xmpp.familie.test (A-Eintrag, bei IPv6 auch AAAA, auf diesen Server)
+  Arbeitsspeicher: etwa 160 MiB · Platz: 0,5 GB eigener Speicherbereich (später vergrößerbar)
+  XMPP installieren? [ja/nein] 
+Zusammenfassung
+  Nextcloud mit Notizen ja
+  Etherpad           ja
+  Lernspiele         ja
+  DNS-Filterlisten   ja
+  Tor-Modus          ja
+  Tor-Freigaben      ja
+  XMPP               ja
+  Arbeitsspeicher: etwa 2204 MiB mit Reserve, vorhanden 3922 MiB
+
+Mit dieser Auswahl fortfahren? [ja/nein] {"ereignis":"start","schritte":11,"verstrichen_s":0,"vorgang":"Vorprüfung"}
+{"ereignis":"schritt","name":"System und Kernel","nr":1,"taetigkeit":"System und Kernel","verstrichen_s":0,"von":11}
+{"ereignis":"schritt","name":"Ressourcen","nr":2,"taetigkeit":"Ressourcen","verstrichen_s":0,"von":11}
+{"ereignis":"schritt","name":"Werkzeuge, Zertifikate und Paketquellen","nr":3,"taetigkeit":"Werkzeuge, Zertifikate und Paketquellen","verstrichen_s":0,"von":11}
+{"ereignis":"schritt","name":"Freigabe und Vertrauensanker","nr":4,"taetigkeit":"Freigabe und Vertrauensanker","verstrichen_s":0,"von":11}
+{"ereignis":"schritt","name":"Administrativer Zugang und Ports","nr":5,"taetigkeit":"Administrativer Zugang und Ports","verstrichen_s":1,"von":11}
+{"ereignis":"schritt","name":"Öffentliche Adressen","nr":6,"taetigkeit":"Öffentliche Adressen","verstrichen_s":1,"von":11}
+{"dauer_s":1,"ereignis":"ende","erfolg":false,"verstrichen_s":1,"zusammenfassung":"6 Fehler, 0 Warnungen"}
+
+Ergebnis der Vorprüfung
+=======================
+
+System und Kernel
+  [OK] Betriebssystem: Debian 13 (trixie)
+  [OK] Architektur: amd64
+  [OK] Rechte: läuft als root
+  [OK] Init-System: systemd
+  [OK] Kernel: 6.12.121+deb13-cloud-amd64
+  [OK] Vollwertige VM mit eigenem Kernel: kvm
+  [OK] WireGuard-Kernelmodul: nutzbar
+  [OK] nftables im Kernel: verfügbar
+  [OK] cgroups v2: cpu, memory, pids, io
+  [OK] systemd-Sandboxen: ProtectSystem, PrivateTmp, Systemaufruffilter und Speichergrenzen wirksam
+  [OK] AppArmor: aktiv; die eigenen Dienste bekommen erzwingende Profile
+
+Ressourcen
+  [OK] Arbeitsspeicher: 3.8 GiB nutzbar: Standardprofil, alle Komponenten wählbar (Plan mit Reserve 2204 MiB von 3922 MiB)
+  [OK] Speicherplatz: 36.9 GiB frei, Plan der Auswahl benötigt 19.0 GiB (Nextcloud mit 5 GB)
+  [OK] Inodes: 2587764 frei
+  [OK] Hartes Speicherbudget: vorab belegter Platz wird vom Dateisystem garantiert (fallocate)
+
+Werkzeuge, Zertifikate und Paketquellen
+  [OK] Bootstrap- und Prüfwerkzeuge: vollständig
+  [OK] Zertifikatsbasis: 148 Wurzelzertifikate
+  [OK] Kein unsicherer TLS-Fallback: keine abschwächenden Einstellungen
+  [OK] Paketquellen: nur Debian-Quellen; trixie-backports wird bei der Installation entfernt
+
+Freigabe
+  [OK] Vertrauensanker: Release-Schlüssel SHA256:DK6nxysu5WxUkUOh95H7zuizbvoKmk6ZGF+idXa1Mmo
+  [OK] Geprüfte Freigabe: v2.2 gültig signiert, veröffentlicht 2026-12-22 UTC
+
+Administrativer Zugang
+  [OK] SSH-Schlüssel für die Verwaltung: labor: ED25519 <Fingerprint des Laborschlüssels>
+
+Adressen und Ports
+  [OK] Freie Ports: 443, 25, 465, 993, 51820/udp und 53 auf Loopback sind frei oder eigene Dienste
+  [FEHLER] Öffentliche IPv4 (Code PF_NET_IPV4)
+      Beobachtet: keiner Netzwerkschnittstelle ist eine öffentliche IPv4-Adresse zugeordnet
+      Erforderlich: eine feste öffentliche IPv4-Adresse direkt auf dem Server (nicht nur hinter NAT)
+      So behebst du das:
+        1. Beim Anbieter eine öffentliche IPv4-Adresse für den Server buchen.
+        2. Server hinter NAT (nur private Adresse wie 10.x oder 192.168.x) werden nicht unterstützt.
+
+Domain und DNS
+  [NICHT GEPRÜFT] Lokaler validierender Resolver (Code PF_NICHT_GEPRUEFT)
+      Beobachtet: nicht prüfbar: Voraussetzung „Öffentliche IPv4“ fehlt
+      So behebst du das:
+        1. Zuerst die oben genannten Fehler beheben.
+  [NICHT GEPRÜFT] NTS-gesicherte Zeit (Code PF_NICHT_GEPRUEFT)
+      Beobachtet: nicht prüfbar: Voraussetzung „Öffentliche IPv4“ fehlt
+      So behebst du das:
+        1. Zuerst die oben genannten Fehler beheben.
+  [NICHT GEPRÜFT] DNS-Einträge (Code PF_NICHT_GEPRUEFT)
+      Beobachtet: nicht prüfbar: Voraussetzung „Öffentliche IPv4“ fehlt
+      So behebst du das:
+        1. Zuerst die oben genannten Fehler beheben.
+
+Öffentliche Pfade
+  [NICHT GEPRÜFT] Externer Nachweis für TCP 443 (Code PF_NICHT_GEPRUEFT)
+      Beobachtet: nicht prüfbar: Voraussetzung „Öffentliche IPv4“ fehlt
+      So behebst du das:
+        1. Zuerst die oben genannten Fehler beheben.
+
+Port 25 (Mail)
+  [NICHT GEPRÜFT] Port 25 (Code PF_NICHT_GEPRUEFT)
+      Beobachtet: nicht prüfbar: Voraussetzung „Öffentliche IPv4“ fehlt
+      So behebst du das:
+        1. Zuerst die oben genannten Fehler beheben.
+
+Vorprüfung NICHT bestanden: 6 zwingende Voraussetzung(en) fehlen.
+Es wurden keine dauerhaften Änderungen am Server vorgenommen.
+Nach der Korrektur erneut prüfen mit:
+  sh familienwoelkchen-install.sh --vorpruefung --domain familie.test --ipv6 nein --komponenten nextcloud,etherpad,lernspiele,dnsfilter,tor,torfreigaben,xmpp
+Exitcode der Vorprüfung: 10
+== Programm aus dem veröffentlichten Archiv (erneut von GitHub geladen)
+97aa496ab250cee3a476d514d28037acabf41d2b558153aed9c826a29314aee7  familienwoelkchen-v2.2-linux-amd64.tar.gz
+FamilienWölkchen v2.2
+Quellcommit: ebf11a10e082a5fbd815f99c29e266b7ce49558a
+Build-Art: release
+Vertrauensanker: SHA256:DK6nxysu5WxUkUOh95H7zuizbvoKmk6ZGF+idXa1Mmo
+SSH-Exitcode: 0
+
+== Frische Debian-13-VM (22.12.2026 18:00 UTC, arm64)
+VM v22-pubarm läuft (arm64, SSH-Port 2293, Labor-IP 198.51.100.29)
+13.8
+aarch64
+== README Teil 2, Schritte 1 und 2, als root (Befehle wörtlich aus README.md auf main, Download-Adressen v2.2)
+   Antworten der Komponentenwahl: siebenmal ja, dann ja zur Zusammenfassung
++ mkdir -p /root/familienwoelkchen
++ cd /root/familienwoelkchen
++ curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.2/familienwoelkchen-install.sh
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+100  8769  100  8769    0     0   7945      0  0:00:01  0:00:01 --:--:--  7945
++ curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.2/familienwoelkchen-install.sh.sig
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+100   326  100   326    0     0    440      0 --:--:-- --:--:-- --:--:--   440
++ echo ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPGq8HBs2FY0oY1P3J0f3RTCerSrCauABqa1vi09OP6k
++ ssh-keygen -l -E sha256 -f herausgeber.pub
+256 SHA256:DK6nxysu5WxUkUOh95H7zuizbvoKmk6ZGF+idXa1Mmo no comment (ED25519)
++ echo familienwoelkchen-release namespaces="familienwoelkchen-bootstrap" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPGq8HBs2FY0oY1P3J0f3RTCerSrCauABqa1vi09OP6k
++ ssh-keygen -Y verify -f allowed_signers.bootstrap -I familienwoelkchen-release -n familienwoelkchen-bootstrap -s familienwoelkchen-install.sh.sig
+Good "familienwoelkchen-bootstrap" signature for familienwoelkchen-release with ED25519 key SHA256:DK6nxysu5WxUkUOh95H7zuizbvoKmk6ZGF+idXa1Mmo
++ sh familienwoelkchen-install.sh --vorpruefung --domain familie.test --ipv6 nein
+Alle Nutzlastdateien von FamilienWölkchen v2.2 für arm64 stimmen mit dem Startskript überein.
+
+Komponenten wählen
+  Immer dabei: Startseite und Verwaltung, Mail und das WireGuard-VPN.
+  Die folgenden Komponenten sind wählbar; später änderst du die Wahl im Adminbereich.
+  Bitte jede Frage mit ja oder nein beantworten.
+
+Nextcloud mit Notizen – Dateien, Fotos, Kalender, Kontakte und Notizen der Familie
+  DNS-Name: cloud.familie.test (A-Eintrag, bei IPv6 auch AAAA, auf diesen Server)
+  Arbeitsspeicher: etwa 576 MiB · Platz: eigener Speicherbereich, mindestens 5 GB (Größe wählbar, später vergrößerbar)
+  Nextcloud mit Notizen installieren? [ja/nein] 
+Etherpad – gemeinsame Textseiten ohne Anmeldung
+  DNS-Name: pad.familie.test (A-Eintrag, bei IPv6 auch AAAA, auf diesen Server)
+  Arbeitsspeicher: etwa 380 MiB · Platz: 0,5 GB eigener Speicherbereich (später vergrößerbar)
+  Etherpad installieren? [ja/nein] 
+Lernspiele – 1x1-Trainer und Erdkundig mit Konten für Kinder
+  DNS-Name: lernen.familie.test (A-Eintrag, bei IPv6 auch AAAA, auf diesen Server)
+  Arbeitsspeicher: etwa 64 MiB · Platz: unter 50 MB
+  Lernspiele installieren? [ja/nein] 
+DNS-Filterlisten – Sperrlisten gegen Werbung, Schadseiten und Erwachseneninhalte für VPN-Geräte
+  DNS-Name: keiner
+  Arbeitsspeicher: etwa 200 MiB · Platz: etwa 100 MB für die Listen
+  DNS-Filterlisten installieren? [ja/nein] 
+Tor-Modus – einzelne VPN-Geräte über das Tor-Netz
+  DNS-Name: keiner
+  Arbeitsspeicher: etwa 64 MiB · Platz: etwa 50 MB
+  Tor-Modus installieren? [ja/nein] 
+Tor-Freigaben – einzelne Dateien verschlüsselt über eine eigene Onion-Adresse weitergeben
+  DNS-Name: tor.familie.test (A-Eintrag, bei IPv6 auch AAAA, auf diesen Server)
+  Arbeitsspeicher: etwa 160 MiB · Platz: 0,5 GB eigener Speicherbereich (später vergrößerbar)
+  Tor-Freigaben installieren? [ja/nein] 
+XMPP – eigener Chatserver (name@xmpp.domain) mit Gruppenchats und Bildern
+  DNS-Namen: xmpp.familie.test und gruppen.xmpp.familie.test (A-Eintrag, bei IPv6 auch AAAA, auf diesen Server)
+  Arbeitsspeicher: etwa 160 MiB · Platz: 0,5 GB eigener Speicherbereich (später vergrößerbar)
+  XMPP installieren? [ja/nein] 
+Zusammenfassung
+  Nextcloud mit Notizen ja
+  Etherpad           ja
+  Lernspiele         ja
+  DNS-Filterlisten   ja
+  Tor-Modus          ja
+  Tor-Freigaben      ja
+  XMPP               ja
+  Arbeitsspeicher: etwa 2204 MiB mit Reserve, vorhanden 3917 MiB
+
+Mit dieser Auswahl fortfahren? [ja/nein] {"ereignis":"start","schritte":11,"verstrichen_s":0,"vorgang":"Vorprüfung"}
+{"ereignis":"schritt","name":"System und Kernel","nr":1,"taetigkeit":"System und Kernel","verstrichen_s":0,"von":11}
+{"ereignis":"schritt","name":"Ressourcen","nr":2,"taetigkeit":"Ressourcen","verstrichen_s":3,"von":11}
+{"ereignis":"schritt","name":"Werkzeuge, Zertifikate und Paketquellen","nr":3,"taetigkeit":"Werkzeuge, Zertifikate und Paketquellen","verstrichen_s":3,"von":11}
+{"ereignis":"schritt","name":"Freigabe und Vertrauensanker","nr":4,"taetigkeit":"Freigabe und Vertrauensanker","verstrichen_s":4,"von":11}
+{"ereignis":"schritt","name":"Administrativer Zugang und Ports","nr":5,"taetigkeit":"Administrativer Zugang und Ports","verstrichen_s":10,"von":11}
+{"ereignis":"schritt","name":"Öffentliche Adressen","nr":6,"taetigkeit":"Öffentliche Adressen","verstrichen_s":11,"von":11}
+{"dauer_s":11,"ereignis":"ende","erfolg":false,"verstrichen_s":11,"zusammenfassung":"6 Fehler, 0 Warnungen"}
+
+Ergebnis der Vorprüfung
+=======================
+
+System und Kernel
+  [OK] Betriebssystem: Debian 13 (trixie)
+  [OK] Architektur: arm64
+  [OK] Rechte: läuft als root
+  [OK] Init-System: systemd
+  [OK] Kernel: 6.12.122+deb13-cloud-arm64
+  [OK] Vollwertige VM mit eigenem Kernel: qemu
+  [OK] WireGuard-Kernelmodul: nutzbar
+  [OK] nftables im Kernel: verfügbar
+  [OK] cgroups v2: cpu, memory, pids, io
+  [OK] systemd-Sandboxen: ProtectSystem, PrivateTmp, Systemaufruffilter und Speichergrenzen wirksam
+  [OK] AppArmor: aktiv; die eigenen Dienste bekommen erzwingende Profile
+
+Ressourcen
+  [OK] Arbeitsspeicher: 3.8 GiB nutzbar: Standardprofil, alle Komponenten wählbar (Plan mit Reserve 2204 MiB von 3917 MiB)
+  [OK] Speicherplatz: 36.9 GiB frei, Plan der Auswahl benötigt 19.0 GiB (Nextcloud mit 5 GB)
+  [OK] Inodes: 2588219 frei
+  [OK] Hartes Speicherbudget: vorab belegter Platz wird vom Dateisystem garantiert (fallocate)
+
+Werkzeuge, Zertifikate und Paketquellen
+  [OK] Bootstrap- und Prüfwerkzeuge: vollständig
+  [OK] Zertifikatsbasis: 148 Wurzelzertifikate
+  [OK] Kein unsicherer TLS-Fallback: keine abschwächenden Einstellungen
+  [OK] Paketquellen: nur Debian-Quellen; trixie-backports wird bei der Installation entfernt
+
+Freigabe
+  [OK] Vertrauensanker: Release-Schlüssel SHA256:DK6nxysu5WxUkUOh95H7zuizbvoKmk6ZGF+idXa1Mmo
+  [OK] Geprüfte Freigabe: v2.2 gültig signiert, veröffentlicht 2026-12-22 UTC
+
+Administrativer Zugang
+  [OK] SSH-Schlüssel für die Verwaltung: labor: ED25519 <Fingerprint des Laborschlüssels>
+
+Adressen und Ports
+  [OK] Freie Ports: 443, 25, 465, 993, 51820/udp und 53 auf Loopback sind frei oder eigene Dienste
+  [FEHLER] Öffentliche IPv4 (Code PF_NET_IPV4)
+      Beobachtet: keiner Netzwerkschnittstelle ist eine öffentliche IPv4-Adresse zugeordnet
+      Erforderlich: eine feste öffentliche IPv4-Adresse direkt auf dem Server (nicht nur hinter NAT)
+      So behebst du das:
+        1. Beim Anbieter eine öffentliche IPv4-Adresse für den Server buchen.
+        2. Server hinter NAT (nur private Adresse wie 10.x oder 192.168.x) werden nicht unterstützt.
+
+Domain und DNS
+  [NICHT GEPRÜFT] Lokaler validierender Resolver (Code PF_NICHT_GEPRUEFT)
+      Beobachtet: nicht prüfbar: Voraussetzung „Öffentliche IPv4“ fehlt
+      So behebst du das:
+        1. Zuerst die oben genannten Fehler beheben.
+  [NICHT GEPRÜFT] NTS-gesicherte Zeit (Code PF_NICHT_GEPRUEFT)
+      Beobachtet: nicht prüfbar: Voraussetzung „Öffentliche IPv4“ fehlt
+      So behebst du das:
+        1. Zuerst die oben genannten Fehler beheben.
+  [NICHT GEPRÜFT] DNS-Einträge (Code PF_NICHT_GEPRUEFT)
+      Beobachtet: nicht prüfbar: Voraussetzung „Öffentliche IPv4“ fehlt
+      So behebst du das:
+        1. Zuerst die oben genannten Fehler beheben.
+
+Öffentliche Pfade
+  [NICHT GEPRÜFT] Externer Nachweis für TCP 443 (Code PF_NICHT_GEPRUEFT)
+      Beobachtet: nicht prüfbar: Voraussetzung „Öffentliche IPv4“ fehlt
+      So behebst du das:
+        1. Zuerst die oben genannten Fehler beheben.
+
+Port 25 (Mail)
+  [NICHT GEPRÜFT] Port 25 (Code PF_NICHT_GEPRUEFT)
+      Beobachtet: nicht prüfbar: Voraussetzung „Öffentliche IPv4“ fehlt
+      So behebst du das:
+        1. Zuerst die oben genannten Fehler beheben.
+
+Vorprüfung NICHT bestanden: 6 zwingende Voraussetzung(en) fehlen.
+Es wurden keine dauerhaften Änderungen am Server vorgenommen.
+Nach der Korrektur erneut prüfen mit:
+  sh familienwoelkchen-install.sh --vorpruefung --domain familie.test --ipv6 nein --komponenten nextcloud,etherpad,lernspiele,dnsfilter,tor,torfreigaben,xmpp
+Exitcode der Vorprüfung: 10
+== Programm aus dem veröffentlichten Archiv (erneut von GitHub geladen)
+2973d885fe57eeb6710ff80519076d5bbd36c6c2a533bdf772e72eed5f02efb7  familienwoelkchen-v2.2-linux-arm64.tar.gz
+FamilienWölkchen v2.2
+Quellcommit: ebf11a10e082a5fbd815f99c29e266b7ce49558a
+Build-Art: release
+Vertrauensanker: SHA256:DK6nxysu5WxUkUOh95H7zuizbvoKmk6ZGF+idXa1Mmo
+SSH-Exitcode: 0
+
+Ergebnis: In je einer frischen Debian-13-VM für amd64 (KVM) und arm64 (emuliert mit
+qemu-system-aarch64) liefen die Befehle wörtlich aus README.md (Teil 2, Schritte 1 und
+2, aus einer Datei ausgeführt). Fingerprint und `ssh-keygen -Y verify` des Startskripts
+gelingen („Good "familienwoelkchen-bootstrap" signature“). Das eine Startskript erkennt
+den Prozessor und bestätigt alle Nutzlastdateien „für amd64“ bzw. „für arm64“; der
+Installer bestätigt die signierte, veröffentlichte Freigabe v2.2 und meldet die
+Architektur. Die Programmarchive entsprechen den Manifesten (amd64 97aa496a…, arm64
+2973d885…); beide Programme melden v2.2, Quellcommit ebf11a1, Build-Art release und
+den Vertrauensanker des Herausgebers. Die Vorprüfung bricht in beiden VMs nur an der
+fehlenden öffentlichen IPv4 ab (Exitcode 10); die davon abhängigen Netz-, DNS-, NTS-
+und Portprüfungen bleiben ungeprüft. Bestanden (PROZESS.md 26.3, Teil 2).
+
+Hinweis zum Ablauf: Ein erster Versuch kopierte wegen eines Fehlers im Hilfsskript die
+README-Befehle nicht in die VMs; die Programmprüfung dieses Versuchs war bereits
+bestanden. Die Abnahme oben ist der wiederholte, vollständige Lauf.
