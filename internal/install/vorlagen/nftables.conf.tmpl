@@ -78,6 +78,10 @@ table inet familienwoelkchen {
 		meta l4proto icmp icmp type { echo-request, destination-unreachable, time-exceeded, parameter-problem } limit rate 50/second accept
 		meta l4proto ipv6-icmp icmpv6 type { echo-request, destination-unreachable, packet-too-big, time-exceeded, parameter-problem } limit rate 50/second accept
 		tcp dport { {{.SSHPort}}, 443, 465, 993 } accept comment "Dienste des Servers über ihre normale Adresse"
+		# Ports gewählter Komponenten (XMPP 5222/5223) auch für Geräte im
+		# eigenen VPN; sonst erreichen Chat-Apps den Server nur ohne VPN (v2.2).
+		# Dieselbe sichere Zeile wie in input (sichereNetzZeilen).
+		tcp dport @komponenten_tcp accept comment "Ports gewählter Komponenten (XMPP)"
 		drop
 	}
 

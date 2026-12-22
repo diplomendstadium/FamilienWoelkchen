@@ -50,12 +50,15 @@ type seite struct {
 	Titel       string
 	Dienst      string
 	DienstTitel string
-	Voll        bool
-	Sitzung     bool
-	CSRF        string
-	Fehler      string
-	Hinweis     string
-	Daten       any
+	// Zugang ist der Name des Zugangs für „account-reset“ (wie die
+	// Unterdomain: tor statt tordateien).
+	Zugang  string
+	Voll    bool
+	Sitzung bool
+	CSRF    string
+	Fehler  string
+	Hinweis string
+	Daten   any
 	// Refresh lädt die Seite nach so vielen Sekunden neu (begrenztes Polling
 	// laufender Aufträge ohne JavaScript).
 	Refresh int
@@ -84,7 +87,7 @@ func (s *Server) renderRefresh(w http.ResponseWriter, status int, name, titel st
 }
 
 func (s *Server) renderSeite(w http.ResponseWriter, status int, name string, p seite, ss *Sitzung) {
-	p.Dienst, p.DienstTitel = s.cfg.Dienst, DienstTitel[s.cfg.Dienst]
+	p.Dienst, p.DienstTitel, p.Zugang = s.cfg.Dienst, DienstTitel[s.cfg.Dienst], Unterdomain(s.cfg.Dienst)
 	if ss != nil {
 		p.Sitzung = true
 		p.Voll = ss.Stufe == StufeVoll

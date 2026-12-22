@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -129,10 +130,10 @@ func usage(w io.Writer) {
   familienwoelkchen status
   sudo familienwoelkchen selbsttest
   sudo familienwoelkchen integritaet
-  sudo familienwoelkchen update
+  sudo familienwoelkchen update [--netz-bestaetigen]
   sudo familienwoelkchen restore --archiv DATEI.age
-  sudo familienwoelkchen diagnose caddy|unbound|chrony|ssh|nextcloud|mariadb|etherpad|tor|familienwoelkchen|system
-  sudo familienwoelkchen account-reset admin|mail|vpn|nextcloud-hausmeister
+  sudo familienwoelkchen diagnose `+strings.Join(diagnoseNamen(), "|")+`
+  sudo familienwoelkchen account-reset `+strings.Join(resetZugaenge, "|")+`
   sudo familienwoelkchen nextcloud faktor-zuruecksetzen KONTO
   sudo familienwoelkchen nextcloud volume-vergroessern`)
 }

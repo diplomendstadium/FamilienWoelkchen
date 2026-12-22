@@ -458,7 +458,14 @@ func TorDateienAnwenden(ctx context.Context, st *State, neuLaden bool) (tordatei
 	if geaendert {
 		p.Zertifikat = false
 	}
-	return p, tordateien.SchreibePruefung(TorDateienPruefungPfad, p)
+	if err := tordateien.SchreibePruefung(TorDateienPruefungPfad, p); err != nil {
+		return p, err
+	}
+	// Die Startseite verweist nur auf aktive Tor-Freigaben (v2.2; wie XMPP).
+	if p.Aktiv != vorher.Aktiv && st.Steps["verwaltung"] == "erledigt" {
+		return p, lernenStartseite(st)
+	}
+	return p, nil
 }
 
 // TorDateienZertifikatPruefen wartet bis zu frist auf ein gültiges

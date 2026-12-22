@@ -12,6 +12,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/ereignis"
 )
 
 func TestParseUndBewerten(t *testing.T) {
@@ -204,5 +206,20 @@ func TestDiagnoseEndetNachHoechstdauer(t *testing.T) {
 	}
 	if !br.has("diagnose.melden:ende") {
 		t.Fatal("Ende nicht gemeldet")
+	}
+}
+
+// TestDiagnoseZuordnung: Prosody (Kennung prosody) gehört zu „diagnose xmpp“,
+// die Onion-Instanz der Tor-Freigaben zu „diagnose tor“; jeder Zieldienst ist
+// ein gültiger Diagnosedienst (v2.2).
+func TestDiagnoseZuordnung(t *testing.T) {
+	for ident, want := range map[string]string{"prosody": "xmpp", "toronion": "tor", "tor": "tor", "familienwoelkchen": "familienwoelkchen", "lua5.4": "system"} {
+		z, ok := Parse([]byte("<30>Nov 30 12:00:01 " + ident + "[9]: x"))
+		if !ok || z.Dienst != want {
+			t.Fatalf("%s: %+v", ident, z)
+		}
+		if _, ok := ereignis.DiagnoseDienste[want]; !ok {
+			t.Fatalf("%s ist kein Diagnosedienst", want)
+		}
 	}
 }

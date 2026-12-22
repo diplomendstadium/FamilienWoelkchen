@@ -65,7 +65,7 @@ func (r *runner) xmppPruefen(ctx context.Context) {
 		p.Schritt = "„sudo familienwoelkchen install“ erneut ausführen; es belegt den Speicher nach."
 	case adminErr != nil:
 		p.Status, p.Text = Problem, "Prosody antwortet nicht auf seiner lokalen Verwaltungsschnittstelle."
-		p.Schritt = "„sudo familienwoelkchen diagnose familienwoelkchen-xmpp“ ansehen; danach „sudo systemctl restart familienwoelkchen-xmpp“."
+		p.Schritt = "„sudo familienwoelkchen diagnose xmpp“ ansehen; danach „sudo systemctl restart familienwoelkchen-xmpp“."
 	default:
 		p.Status, p.Text = OK, "Prosody, die öffentliche Seite und der Zertifikatsabgleich laufen mit fester Speichergrenze; "+gbText(bel.Groesse)+" Speicher."
 	}

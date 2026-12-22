@@ -24,5 +24,5 @@ func init() {
 	}
 	Komponenten["tor"] = "Tor-Modus"
 	DienstParams["tor"] = "Tor-Client"
-	DiagnoseDienste["tor"] = "Tor-Client"
+	DiagnoseDienste["tor"] = "Tor (Tor-Modus und Onion-Dienste der Tor-Freigaben)"
 }

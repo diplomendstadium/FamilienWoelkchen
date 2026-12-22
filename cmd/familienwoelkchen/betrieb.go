@@ -15,6 +15,7 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -584,14 +585,25 @@ func protokollCmd(stderr io.Writer) int {
 
 // --- Live-Diagnose (root, Terminal) -----------------------------------------
 
+// diagnoseNamen sind die Dienste der Live-Diagnose in fester Reihenfolge
+// (eine Quelle: ereignis.DiagnoseDienste).
+func diagnoseNamen() []string {
+	n := make([]string, 0, len(ereignis.DiagnoseDienste))
+	for k := range ereignis.DiagnoseDienste {
+		n = append(n, k)
+	}
+	slices.Sort(n)
+	return n
+}
+
 func diagnoseCmd(args []string, stdout, stderr io.Writer) int {
 	if len(args) != 1 {
 		fmt.Fprintln(stderr, "Aufruf: sudo familienwoelkchen diagnose DIENST")
-		fmt.Fprintln(stderr, "Dienste: caddy, unbound, chrony, ssh, nextcloud, mariadb, etherpad, tor, mail, familienwoelkchen, system")
+		fmt.Fprintln(stderr, "Dienste: "+strings.Join(diagnoseNamen(), ", "))
 		return 2
 	}
 	if _, ok := ereignis.DiagnoseDienste[args[0]]; !ok {
-		fmt.Fprintln(stderr, "Unbekannter Dienst. Möglich: caddy, unbound, chrony, ssh, nextcloud, mariadb, etherpad, tor, mail, familienwoelkchen, system")
+		fmt.Fprintln(stderr, "Unbekannter Dienst. Möglich: "+strings.Join(diagnoseNamen(), ", "))
 		return 2
 	}
 	if os.Geteuid() != 0 {

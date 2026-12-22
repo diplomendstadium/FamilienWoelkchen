@@ -57,7 +57,7 @@ func (r *runner) torDateienPruefen(ctx context.Context) {
 	switch {
 	case err != nil:
 		p.Status, p.Text = Problem, "Die Ablage der Tor-Freigaben antwortet nicht oder ihre Datenbank ist beschädigt."
-		p.Schritt = "„sudo familienwoelkchen diagnose familienwoelkchen-torablage“ ansehen; danach „sudo familienwoelkchen install“ erneut ausführen."
+		p.Schritt = "„sudo familienwoelkchen diagnose familienwoelkchen“ ansehen; danach „sudo familienwoelkchen install“ erneut ausführen."
 	case len(ohne) > 0:
 		p.Status, p.Text = Problem, "Startet nach einem Neustart nicht von selbst: "+strings.Join(ohne, ", ")+"."
 		p.Schritt = "„sudo familienwoelkchen install“ erneut ausführen; es aktiviert den Autostart."

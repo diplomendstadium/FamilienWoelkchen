@@ -74,8 +74,10 @@ func dienstVon(ident string) string {
 		return "mariadb"
 	case "etherpad":
 		return "etherpad"
-	case "tor":
+	case "tor", "toronion":
 		return "tor"
+	case "prosody":
+		return "xmpp"
 	case "dovecot":
 		return "mail"
 	}

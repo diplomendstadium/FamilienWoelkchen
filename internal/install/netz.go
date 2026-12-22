@@ -59,7 +59,8 @@ func (in *installer) netzAenderung(ctx context.Context) (bool, error) {
 // sichereNetzZeilen sind feste Zeilen der Firewallvorlage, deren Hinzukommen
 // den Zugang per SSH nicht berühren kann: das Set der Komponentenports und
 // seine Annahmeregel (nur zusätzliche feste Ports aus der signierten
-// Freigabe), Ausgangsregeln nur für das Konto der Onion-Instanz und für
+// Freigabe; in input und seit v2.2 auch in vpn_ein, damit Chat-Apps im
+// eigenen VPN XMPP erreichen), Ausgangsregeln nur für das Konto der Onion-Instanz und für
 // Prosodys HTTP-Port auf lo sowie das Einbinden der Portdatei. Ein Update,
 // das die Firewall nur um sie ändert, lädt die Regeln ohne Bestätigung aus
 // einer neuen SSH-Verbindung (Entscheidung v2.0, SPEC.md 3.3.1, 9.4).

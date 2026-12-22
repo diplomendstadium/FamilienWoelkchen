@@ -224,6 +224,10 @@ func startLinks(domain string, nc, pad bool) []startLink {
 	if xmpp.LiesWahl(XMPPWahlPfad) && xmpp.LiesPruefung(XMPPPruefungPfad).Aktiv {
 		l = append(l, startLink{"https://" + xmpp.Host(domain) + "/", "XMPP", "Eigener Chatserver: Apps, Anleitung und Konto mit PIN", ""})
 	}
+	// Tor-Freigaben nur, wenn gewählt und eingerichtet (SPEC.md 10.6, v2.2).
+	if tordateien.LiesWahl(TorDateienWahlPfad) && tordateien.LiesPruefung(TorDateienPruefungPfad).Aktiv {
+		l = append(l, startLink{"https://" + tordateien.Host(domain) + "/", "Tor-Freigaben", "Dateien verschlüsselt über einen eigenen Onion-Link teilen", ""})
+	}
 	return append(l, []startLink{
 		{"https://admin." + domain + "/", "Adminbereich", "Zustand des Servers, Ereignisse und Wartung", ""},
 		{"https://mail." + domain + "/", "Mailverwaltung", "Maildomains, Aliase und Postfächer", ""},

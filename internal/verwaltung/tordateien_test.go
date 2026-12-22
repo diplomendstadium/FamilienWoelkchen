@@ -255,3 +255,15 @@ func TestTorNeuGrenzeFolgtSpeicher(t *testing.T) {
 		}
 	}
 }
+
+// TestAnmeldenNotfallbefehl: Die Loginseite nennt den Zugang so, wie ihn
+// „account-reset“ erwartet (tor, nicht der interne Dienst tordateien; v2.2).
+func TestAnmeldenNotfallbefehl(t *testing.T) {
+	for dienst, zugang := range map[string]string{DienstTorDateien: "tor", "admin": "admin", "mail": "mail", "vpn": "vpn"} {
+		u := neueUmgebung(t, dienst)
+		w := u.client().do("GET", "/anmelden", nil)
+		if w.Code != 200 || !strings.Contains(w.Body.String(), "<code>sudo familienwoelkchen account-reset "+zugang+"</code>") {
+			t.Fatalf("%s: %d %s", dienst, w.Code, w.Body.String())
+		}
+	}
+}

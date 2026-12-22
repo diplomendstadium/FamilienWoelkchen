@@ -16,6 +16,9 @@ User=prosody
 Group=prosody
 ExecStart=/usr/bin/lua5.4 /usr/bin/prosody --config /etc/familienwoelkchen/xmpp/prosody/prosody.cfg.lua -F
 ExecReload=/bin/kill -HUP $MAINPID
+# Eigene Kennung, damit „familienwoelkchen diagnose xmpp“ die Ausgabe findet
+# (sonst hieße sie nach dem Interpreter lua5.4).
+SyslogIdentifier=prosody
 Restart=on-failure
 RestartSec=5
 UMask=0007

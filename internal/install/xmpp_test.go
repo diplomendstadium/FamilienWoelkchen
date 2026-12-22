@@ -94,16 +94,27 @@ func TestNetzSichereAenderung(t *testing.T) {
 	neu := string(b)
 	sicher := sichereNetzZeilen(data)
 	var v110 []string
-	gefunden := 0
+	gefunden := map[string]int{}
 	for _, z := range strings.Split(neu, "\n") {
 		if sicher[strings.TrimSpace(z)] {
-			gefunden++
+			gefunden[strings.TrimSpace(z)]++
 			continue
 		}
 		v110 = append(v110, z)
 	}
-	if gefunden != len(sicher) {
-		t.Fatalf("%d von %d sicheren Zeilen in der Vorlage", gefunden, len(sicher))
+	if len(gefunden) != len(sicher) {
+		t.Fatalf("%d von %d sicheren Zeilen in der Vorlage", len(gefunden), len(sicher))
+	}
+	// Die Annahmeregel der Komponentenports steht in input und, seit v2.2,
+	// in vpn_ein (XMPP aus dem eigenen VPN); beides lädt ein Update ohne
+	// Bestätigung aus einer neuen SSH-Verbindung.
+	if gefunden[`tcp dport @komponenten_tcp accept comment "Ports gewählter Komponenten (XMPP)"`] != 2 {
+		t.Fatalf("Komponentenports nicht in input und vpn_ein: %v", gefunden)
+	}
+	ein := neu[strings.Index(neu, "chain vpn_ein {"):]
+	ein = ein[:strings.Index(ein, "\n\t}")]
+	if i := strings.Index(ein, "@komponenten_tcp accept"); i < 0 || i < strings.Index(ein, "saddr != @vpn_peer6 drop") || i > strings.LastIndex(ein, "drop") {
+		t.Fatalf("vpn_ein ohne Komponentenports hinter der Peer-Sperre:\n%s", ein)
 	}
 	altText := strings.Join(v110, "\n")
 	if !nurSichereAenderung(altText, neu, sicher) {

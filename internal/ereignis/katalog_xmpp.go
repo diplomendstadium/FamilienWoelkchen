@@ -53,6 +53,7 @@ var katalogXMPP = map[string]Def{
 }
 
 func init() {
+	DiagnoseDienste["xmpp"] = "XMPP-Server (Prosody)"
 	pinKonten := katalogXMPP["XMPP_PIN_KONTEN"]
 	pinKonten.Params = map[string]string{}
 	for n := 1; n <= 100; n++ {

@@ -102,13 +102,16 @@ func verwaltungKontoCmd(args []string, stdout io.Writer) int {
 	return zugang.ChildMain(*dienst, os.Stdin, stdout)
 }
 
+// resetZugaenge sind die Zugänge des Notfallbefehls; „tor“ ist der Zugang der
+// Tor-Freigaben unter tor.HAUPTDOMAIN (intern Dienst tordateien).
+var resetZugaenge = []string{"admin", "mail", "vpn", "tor", "nextcloud-hausmeister"}
+
 // accountReset ist der einzige Notfallweg für verlorene Verwaltungszugänge
 // (SPEC.md 7.3): nur Root, nur interaktiv, mit Bestätigung durch Eingabe des
 // Zugangsnamens. Es gibt keinen Web-, API- oder Brokerweg.
 func accountReset(args []string, stdout, stderr io.Writer) int {
-	zugaenge := []string{"admin", "mail", "vpn", "tor", "nextcloud-hausmeister"}
-	if len(args) != 1 || !contains(zugaenge, args[0]) {
-		fmt.Fprintln(stderr, "Aufruf: sudo familienwoelkchen account-reset admin|mail|vpn|tor|nextcloud-hausmeister")
+	if len(args) != 1 || !contains(resetZugaenge, args[0]) {
+		fmt.Fprintln(stderr, "Aufruf: sudo familienwoelkchen account-reset "+strings.Join(resetZugaenge, "|"))
 		return 2
 	}
 	// „tor“ ist der Zugang der Tor-Freigaben unter tor.HAUPTDOMAIN.
