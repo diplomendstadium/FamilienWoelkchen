@@ -36,6 +36,12 @@ docs/v2.2/labor/abnahme.sh $R/v21/freigabe-v2.1 $R/v22/freigabe-v2.2 $R/v22/frei
 
 Teil B braucht die Sicherung aus Teil A (`$R/v22/s.age` und Schlüssel).
 
+Der erste Lauf von Teil B fand zwei Fehler, die in v2.2 behoben sind: Die
+Wiederherstellung erzeugte für die planmäßig angehaltene Nextcloud eine
+Ausfallmeldung, und der Installer wartete nur 30 Sekunden auf den DNS-Filter, der
+unter Emulation nach der Wiederherstellung (mit geladenen Sperrlisten) 51 Sekunden
+zum Start brauchte.
+
 ## Was das Skript prüft
 
 | Teil | Nachweis |
@@ -47,6 +53,7 @@ Teil B braucht die Sicherung aus Teil A (`$R/v22/s.age` und Schlüssel).
 | A: Befehle | Anmeldeseiten von admin., tor., vpn., mail. empfehlen `account-reset` mit ihrem Zugang; `diagnose xmpp` gültig, `diagnose familienwoelkchen-xmpp` abgelehnt |
 | A: Sicherung | Alias, Pads, Nextcloud-Datei mit App-Passwort, VPN-Gerät; kleine Sicherung mit Etherpad, Nextcloud, Mail und VPN |
 | B: ARM-Installation | v2.2 mit allen Komponenten auf arm64; Startskript meldet arm64; Programm und Node.js sind ARM-Programme (ELF-Maschine `b7 00`); Etherpad mit `rusty-store-kv-linux-arm64-gnu` ohne x64-Pakete legt Pads an; Nextcloud; XMPP aus dem VPN und von außen; Tor-Link, Lernspiele |
-| B: Umzug | Wiederherstellung der amd64-Sicherung auf arm64: Pads, Nextcloud-Datei (gleiche Prüfsumme, App-Passwort gilt), Mail-Alias, VPN-Gerät |
-| B: Update auf ARM | v2.2 → v2.3 über das signierte `release-arm64.json`, danach XMPP, Etherpad, Nextcloud |
+| B: Umzug | Wiederherstellung der amd64-Sicherung auf arm64: Pads, Nextcloud-Datei (gleiche Prüfsumme, App-Passwort gilt), Postfach, VPN-Gerät; keine Ausfallmeldung während der Wiederherstellung (Auftrag „restore“) |
+| B: Gerätenetz | Nennt die Wiederherstellung ein anderes Gerätenetz, übernimmt es `sudo familienwoelkchen install` mit Bestätigung aus einer zweiten SSH-Verbindung (Betreiberschritt wie im README); danach Selbsttest ohne Problem |
+| B: Update auf ARM | v2.2 → v2.3 über das signierte `release-arm64.json`, danach XMPP aus dem VPN (neues Gerät), Etherpad, Nextcloud |
 | Betrieb | in jedem Teil 14 AppArmor-Profile erzwingend, Selbsttest und Integritätsprüfung ohne Befund, keine AppArmor-Verweigerungen, keine Ausfallmeldung |

@@ -1,0 +1,143 @@
+Laborabnahme v2.2 (2026-12-22), Testbuilds aus Commit 1f6839e (Programmstand), docs/v2.2/labor/abnahme.sh
+
+### Teil A (amd64, KVM)
+== A: Installation v2.1 (amd64) mit allen Komponenten
+VM v22-ziel läuft (amd64, SSH-Port 2282, Labor-IP 198.51.100.10)
+Installation 1 in v22-ziel beendet mit Exitcode 0
+OK      Installation v2.1 mit allen Komponenten: Exitcode 0
+== A: Fehlerbilder in v2.1
+  Anmeldung von außen: ja, 5222 aus dem VPN erreichbar: nein, Tor-Link auf der Startseite: 0
+OK      v2.1: XMPP von außen ja, aus dem eigenen VPN gesperrt; Startseite ohne Tor-Freigaben
+== A: Update v2.1 → v2.2 ohne SSH-Bestätigung
+Running as unit: fw-freigaben.service; invocation ID: a0a31cfdc01f4e4d86460352f6598a2d
+  Erfolgreich abgeschlossen nach 1:22: erfolgreich
+  FamilienWölkchen: installiert v2.2 
+  Debian-Updates: installiert (5 Pakete) 
+  Nextcloud: keine 35.0.4
+  Der Server startet in einer Minute einmal neu, damit die Updates wirksam werden.
+  Dauer des Updates: 199 s
+OK      Update v2.1 → v2.2 läuft ohne SSH-Bestätigung durch
+== A: XMPP aus dem eigenen VPN
+  		tcp dport @komponenten_tcp accept comment "Ports gewählter Komponenten (XMPP)"
+  aus dem VPN: 5222 ok, 5223 ok, 5269 erreichbar: ja
+OK      XMPP-Anmeldung aus dem eigenen VPN über 5222 (STARTTLS) und 5223 (TLS)
+OK      XMPP-Anmeldung von außen weiterhin
+OK      aus dem VPN bleiben andere Ports zu (25, 8443)
+== A: Tor-Freigaben auf der Startseite
+OK      nach dem Update verweist die Startseite auf tor.familie.test
+  tordateien-abwahl: succeeded -, Link: 0
+  tordateien-anwahl: succeeded -, Link: 1
+OK      Abwahl entfernt den Link, nachträgliche Wahl setzt ihn wieder
+== A: Befehlsempfehlungen
+  Anmeldeseiten: admin:admin tor:tor vpn:vpn mail:mail 
+OK      Anmeldeseiten empfehlen account-reset mit dem richtigen Zugang
+  /tmp/tmp.RpOWYKUSYs/dx:Dec 22 15:28:24 prosody: fw-labor: Zeile von Prosody
+  /tmp/tmp.RpOWYKUSYs/dy:Unbekannter Dienst. Möglich: caddy, chrony, etherpad, familienwoelkchen, mail, mariadb, nextcloud, ssh, system, tor, unbound, xmpp
+OK      diagnose xmpp zeigt Zeilen von Prosody (und nur diese), alter Name abgelehnt
+== A: Daten für die Wiederherstellung auf ARM
+  Pads: 2, WebDAV PUT: 201
+  sicherung-klein: succeeded -
+  Inhalt: betrieb dns etherpad lernen mail manifest.json nextcloud vpn 
+OK      kleine Sicherung auf amd64 mit Etherpad, Nextcloud, Mail und VPN
+  DIENST_AUSGEFALLEN seit dem Update: keine
+OK      keine Ausfallmeldung seit dem Update
+OK      Teil A nach dem Update: 14 Dienstprofile erzwingend geladen (gefunden: 14)
+  [Hinweis] Freigabe – Vertrauensanker
+  [Hinweis] Domain und DNS – Reverse-DNS 198.51.100.10
+  [Hinweis] Sicherung – Backupstatus
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+  [Hinweis] Mail – Port 25 ausgehend und eingehend
+OK      Teil A nach dem Update: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      Teil A nach dem Update: Integritätsprüfung ohne Befund
+OK      Teil A nach dem Update: AppArmor hat nichts verweigert
+
+Abnahme v2.2: 16 Prüfungen, 0 Fehler
+
+### Teil B (arm64, emuliert mit qemu-system-aarch64)
+== B: Frische Installation v2.2 auf arm64 (emuliert)
+VM v22-ziel läuft (arm64, SSH-Port 2282, Labor-IP 198.51.100.10)
+Installation 1 in v22-ziel beendet mit Exitcode 0
+  Dauer der Installation: 2129 s
+  Alle Nutzlastdateien von FamilienWölkchen v2.2 für arm64 stimmen mit dem Startskript überein.
+OK      Installation v2.2 mit allen Komponenten auf arm64: Exitcode 0
+  uname -m: aarch64, ELF-Maschine Programm: b700, Node: b700
+OK      Startskript wählt arm64; Programm und Node.js sind ARM-Programme
+  @esbuild+linux-arm64@0.28.2
+  rusty-store-kv-linux-arm64-gnu@1.3.1
+  Pads nach dem Anlegen: 1
+OK      Etherpad mit nativem Speicher für arm64 (ohne x64-Pakete) legt Pads an
+  status.php: {"installed":true,"maintenance":false,"needsDbUpgrade":false,"version":"35.0.4.3","versionstring":"35.0.4","edition":"","productname":"Nextcloud","extendedSupport":false}
+OK      Nextcloud läuft auf arm64
+OK      XMPP auf arm64: Anmeldung aus dem eigenen VPN und von außen
+OK      Startseite verweist auf die Tor-Freigaben; Lernspiele erreichbar
+OK      Teil B arm64: 14 Dienstprofile erzwingend geladen (gefunden: 14)
+  [Hinweis] Freigabe – Vertrauensanker
+  [Hinweis] Domain und DNS – Reverse-DNS 198.51.100.10
+  [Hinweis] Updates – Updates und Versionen
+  [Hinweis] Sicherung – Backupstatus
+  [Hinweis] Mail – Reputation der Server-IP (Sperrlisten)
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+  [Hinweis] Mail – Port 25 ausgehend und eingehend
+OK      Teil B arm64: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      Teil B arm64: Integritätsprüfung ohne Befund
+OK      Teil B arm64: AppArmor hat nichts verweigert
+== B: Wiederherstellung der amd64-Sicherung auf arm64
+  VPN: Die wiederhergestellten Geräte bleiben gesperrt. Unter vpn. die Geräteliste prüfen (Unbekanntes widerrufen oder löschen) und sie dann freigeben.
+  Lernspiele: Alle Anmeldungen sind beendet. Einladungscodes aus der Sicherung gelten nur, wenn sie auf diesem Server erzeugt wurden.
+  Mail: Der Bestand ist im Prüfzustand und nimmt nichts an, bis du ihn unter mail. freigibst. Der Port-25-Nachweis gehört zur Server-IP; erbringe ihn dort neu.
+  VPN: Die Sicherung nutzt ein anderes Gerätenetz. Damit die Geräte ihre Adressen behalten, jetzt „sudo familienwoelkchen install“ ausführen; erst danach lassen sich die Geräte freigeben.
+OK      Wiederherstellung der amd64-Sicherung auf arm64: Exitcode 0
+  Pads: 2 (vorher 2), Nextcloud-Datei gleich: ja, Postfach umzug@: 1, Gerät „Labor a“: 1
+OK      Pads, Nextcloud-Datei (mit App-Passwort), Postfach und VPN-Gerät aus der amd64-Sicherung da
+  DIENST_AUSGEFALLEN seit der Installation: keine
+OK      Wiederherstellung ohne Ausfallmeldung (läuft als Auftrag „restore“)
+== B: Gerätenetz der Sicherung übernehmen (Betreiberschritt)
+  Bestätigung aus zweiter SSH-Verbindung: ja
+  Hinweis: Port 25 ist noch nicht in beide Richtungen nachgewiesen; Mailempfang und -versand bleiben bis dahin inaktiv.
+  Hinweis: Reverse-DNS fehlt oder passt nicht (siehe Vorprüfung).
+  Zustand prüfen: familienwoelkchen status   Selbsttest: sudo familienwoelkchen selbsttest
+OK      sudo familienwoelkchen install übernimmt das Gerätenetz der Sicherung (Exitcode 0)
+OK      nach der Wiederherstellung: 14 Dienstprofile erzwingend geladen (gefunden: 14)
+  [Hinweis] Freigabe – Vertrauensanker
+  [Hinweis] Domain und DNS – Reverse-DNS 198.51.100.10
+  [Hinweis] VPN – WireGuard-Tunnel
+  [Hinweis] Updates – Updates und Versionen
+  [Hinweis] Sicherung – Backupstatus
+  [Hinweis] Mail – Reputation der Server-IP (Sperrlisten)
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+  [Hinweis] Mail – Port 25 ausgehend und eingehend
+  [Hinweis] Mail – Prüfzustand nach Wiederherstellung
+OK      nach der Wiederherstellung: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      nach der Wiederherstellung: Integritätsprüfung ohne Befund
+OK      nach der Wiederherstellung: AppArmor hat nichts verweigert
+== B: Update v2.2 → v2.3 auf arm64
+Running as unit: fw-freigaben.service; invocation ID: 36be05f321c542079c8931c724ce4c29
+  Erfolgreich abgeschlossen nach 13:40: erfolgreich
+  FamilienWölkchen: installiert v2.3 
+  Debian-Updates: installiert (1 Pakete) 
+  Nextcloud: keine 35.0.4
+  Dauer des Updates: 2275 s
+OK      Update v2.2 → v2.3 auf arm64 (signiertes release-arm64.json) läuft durch
+OK      nach dem Update: XMPP aus dem VPN (neues Gerät nach der Wiederherstellung)
+OK      nach dem Update: Etherpad und Nextcloud
+  DIENST_AUSGEFALLEN seit der Installation: keine
+OK      keine Ausfallmeldung
+OK      nach dem Update auf arm64: 14 Dienstprofile erzwingend geladen (gefunden: 14)
+  [Hinweis] Freigabe – Vertrauensanker
+  [Hinweis] Domain und DNS – Reverse-DNS 198.51.100.10
+  [Hinweis] VPN – WireGuard-Tunnel
+  [Hinweis] DNS-Filter – Filter und verschlüsselte Weiterleitung
+  [Hinweis] Sicherung – Backupstatus
+  [Hinweis] Mail – Reputation der Server-IP (Sperrlisten)
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+  [Hinweis] Mail – Port 25 ausgehend und eingehend
+  [Hinweis] Mail – Prüfzustand nach Wiederherstellung
+OK      nach dem Update auf arm64: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      nach dem Update auf arm64: Integritätsprüfung ohne Befund
+OK      nach dem Update auf arm64: AppArmor hat nichts verweigert
+
+Abnahme v2.2: 26 Prüfungen, 0 Fehler

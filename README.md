@@ -948,6 +948,12 @@ Lernspiele, müssen sie auf dem Server gewählt sein; sonst bricht die Wiederher
 ab, bevor sie etwas ändert. Offene Einladungscodes gelten nur auf dem Server, der sie
 erzeugt hat; Konten und Spielstände kommen überall mit.
 
+Während der Wiederherstellung startet kein Update und keine Sicherung; läuft gerade
+eines davon, bricht sie ohne Änderung ab, und du versuchst es danach noch einmal.
+Eine Sicherung passt auf Server mit x86- und mit ARM-Prozessor gleichermaßen: Zum
+Umzug auf einen ARM-Server (oder zurück) installierst du dort FamilienWölkchen mit
+denselben Bestandteilen frisch und stellst die Sicherung wieder her.
+
 **VPN-Geräte.** In der VPN-Verwaltung (`vpn.DEINE-DOMAIN`) richtest du jedes Gerät
 einzeln ein: Name, auf Wunsch ein Ablaufdatum, dann zeigt die Seite einmalig einen
 QR-Code und eine Konfigurationsdatei. Den QR-Code scannt die offizielle
