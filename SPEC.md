@@ -1,6 +1,6 @@
 # FamilienWölkchen – Produktspezifikation
 
-Aktuelle Softwareversion: **v2.4**. Stand: 23. Dezember 2026.
+Aktuelle Softwareversion: **v2.5**. Stand: 23. Dezember 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 
@@ -504,7 +504,7 @@ Server ohne IPv6 läuft.
 | A21 | TLS für Mailinhalte (IMAP/Submission nur mit TLS, ausgehend immer verschlüsselt, Zertifikatsprüfung für DANE-/MTA-STS-Ziele), begrenzte temporäre Warteschlange und Postfachzugang per IMAP mit servererzeugten Zugangsdaten | S8, T19 |
 | A22 | Verschlüsselter Vollbackup-Stream und ausgewählte kleine Backups mit 48-Stunden-Löschung | S3/S9, T20 |
 | A23 | Geprüfte Wiederherstellung auf frischem Server mit den dort neu eingerichteten Verwaltungszugängen; abgelaufene Pads, Absenderzuordnungen und Geräte bleiben gesperrt | S9, T21 |
-| A24 | Deutsch, Europe/Berlin, wählbares Erscheinungsbild (Neon-Werkstatt als Standard, Schlicht hell, Schlicht dunkel) und keine externen Browserressourcen | S2–S9, T22, T53 |
+| A24 | Deutsch, Europe/Berlin, wählbares Erscheinungsbild (Neon-Werkstatt als Standard, Matrix, Schlicht hell, Schlicht dunkel) und keine externen Browserressourcen | S2–S9, T22, T53 |
 | A25 | CPU-/RAM-Mittelwerte über sieben Tage, aktueller Plattenfüllstand, Statusblöcke und 90-Tage-Fehlerübersicht | S2/S3, T23 |
 | A26 | Täglicher konfigurierter Reputationscheck mit ehrlichen Ergebnissen einschließlich unbekannt/Fehler | S3/S8, T24 |
 | A27 | Zweiteiliges deutsches README (einfache Projektbeschreibung, ausführliche Betreiberanleitung) mit dem Kasten „Für Paranoide“ vor dem ersten Installationsschritt (Nachbau aus SPEC.md und PROMPT.md, auf Wunsch mit eigenem Release-Schlüssel) und dem Schlussabschnitt „Auf den Schultern von Riesen“ (die wichtigsten freien Projekte mit je einem Satz zu ihrer Rolle, Verweis auf DEPENDENCIES.md), vollständige Optionen, Versionen/Lizenzen; SPEC.md, PROMPT.md und README.md nach jeder Änderung ausschließlich in aktueller Fassung ohne nachgezeichneten Verlauf | Alle Stufen, T25 |
@@ -532,7 +532,7 @@ Server ohne IPv6 läuft.
 | A49 | Nextcloud erscheint im Stil der übrigen Seiten (Name, Farben, Hintergrund, Logo, Favicon) allein über das mitgelieferte Theming | S4, T51 |
 | A50 | Nach der Erstinstallation ist eine laufende Instanz vollständig über die grafische Verwaltung bedienbar, einschließlich Etherpad-Wiederwahl und Speichervergrößerung; Ausnahmen nur nach der festen Liste in Abschnitt 3.3.2 | S2–S9, T54 |
 | A51 | Keine Ausfallmeldung für Dienste, die Wartung, Update oder Systemstart planmäßig anhalten, ohne echte Ausfälle danach zu verschweigen | S3, T52 |
-| A52 | Erscheinungsbild im Adminbereich wählbar: Neon-Werkstatt (Standard), Schlicht hell und Schlicht dunkel für alle eigenen Seiten und Nextcloud | S2/S4, T53 |
+| A52 | Erscheinungsbild im Adminbereich wählbar: Neon-Werkstatt (Standard), Matrix, Schlicht hell und Schlicht dunkel für alle eigenen Seiten und Nextcloud | S2/S4, T53 |
 | A53 | IPv6 lässt sich nachträglich im Terminal ein- und ausschalten, mit Vorprüfung der DNS-Einträge und Bestätigung der Firewall-/SSH-Änderung | S1, T55 |
 | A54 | Im Tor-Modus gehen die DNS-Anfragen jedes Geräts über einen eigenen Tor-Kreis (eigene Loopback-Absenderadresse); ein Tor-Prozess, gemeinsamer Cache | v1.8, T58 |
 | A55 | Lernspiele 1x1-Trainer und Erdkundig unter lernen. als wählbare Komponente: ohne Konto lokal, mit Konto (Einladungscode) gemeinsame Spielstände und Bestenlisten nur für Angemeldete; Adminreiter mit Codes, Konten und Summenstatistik; in Sicherungen; Kontaktadressen 1x1@ und erdkundig@ | v1.8, T59–T61 |
@@ -1617,7 +1617,12 @@ eine solche Änderung nur aus einer neuen SSH-Sitzung, die nach der Änderung
 aufgebaut wurde (`familienwoelkchen install --ssh-bestaetigen`); die Frist beträgt
 standardmäßig 9 Minuten und ist mit `--ssh-bestaetigungsfrist` zwischen 2 und 30
 Minuten einstellbar. Ohne Bestätigung nimmt ein systemd-Timer die Änderung zurück,
-auch wenn der Installer nicht mehr läuft. Abgebrochene
+auch wenn der Installer nicht mehr läuft. Bei einem Update läuft der Installer im
+Auftragsdienst; `familienwoelkchen update --netz-bestaetigen` führt deshalb selbst durch
+die Bestätigung: Vorab steht der Ablauf. Sobald die Änderung wartet, erscheinen einmal
+„JETZT BESTÄTIGEN“ mit Befehl, SSH-Port und Uhrzeit des Fristendes und danach ein
+Countdown. Auf die Bestätigung folgt eine Rückmeldung, nach verstrichener Frist der
+Hinweis auf die Rücknahme (Unit-Test mit eingestellter Uhr; Labor). Abgebrochene
 Installation reparierbar und erneut ausführbar halten; vorhandene Schlüssel,
 Passwörter und Daten nicht überschreiben. Der Paketschritt schließt vor
 `apt-get install` eine unterbrochene Paketinstallation mit
@@ -1717,7 +1722,7 @@ Schlichte Übersicht unter Hauptdomain und www mit Links zu den aktivierten
 Komponenten (auch zur Verwaltung der Tor-Freigaben unter tor., sobald diese aktiv
 sind; Wahl und Abwahl schreiben die Startseite neu) und danach „Sonstiges“. Oben neben dem Namen steht die Anzeige „Eigenes VPN“,
 unten eine Fußleiste mit drei gleich gestalteten Knöpfen: „Impressum“, die
-installierte Versionsnummer (etwa „v2.4“) und „Quelltext/GitHub“ auf das Repository
+installierte Versionsnummer (etwa „v2.5“) und „Quelltext/GitHub“ auf das Repository
 (neuer Tab). Die Versionsnummer ist bewusst öffentlich, damit Familienmitglieder
 sehen, ob ihr Wölkchen aktuell ist. Keine öffentliche Anzeige von Auslastung,
 Nutzern, Padlisten oder internen Fehlern. Hinweistext in einfacher Sprache:
@@ -1876,15 +1881,29 @@ es gilt für alle Besucher und für Nextcloud (Abschnitt 10.2):
 
 | Erscheinungsbild | Aussehen |
 |---|---|
-| Neon-Werkstatt (Standard nach der Installation und für die Bildschirmfotos im README) | Synthwave-Gitter auf dunklem Violett, Neon in Cyan, Magenta und Giftgrün, Messingnieten an Flächen und Zahnräder an Marke und Überschriften; Animationen (Zahnrad, Cursor, kurzer Glitch) nur ohne „Bewegung reduzieren“ |
+| Neon-Werkstatt (Standard nach der Installation) | Synthwave-Gitter auf dunklem Violett, Neon in Cyan, Magenta und Giftgrün, Messingnieten an Flächen und Zahnräder an Marke und Überschriften; Animationen (Zahnrad, Cursor, kurzer Glitch) nur ohne „Bewegung reduzieren“ |
+| Matrix | grüne Zeichen fallen in drei Ebenen über Schwarz `#000000`; Terminalschrift in Grün `#b9ffca` mit Akzent `#2bff6e`, Warnungen gelb, Fehler rot; Kopfleiste und Mittelspalte fast deckend schwarz, Flächen deckend `#020b05` |
 | Schlicht hell („Leinen“) | einfarbig warmweiß `#f7f5f0`, weiße Flächen, dunkle Schrift `#2b2722`, Akzent Petrol `#0e6655` |
 | Schlicht dunkel („Schiefer“) | einfarbig dunkelgrau `#1c1a17`, Flächen `#25221e`, helle Schrift `#ece5d8`, Akzent Bernstein `#e3b766` |
 
 Die beiden schlichten Fassungen sind auf Lesbarkeit ausgelegt: einfarbige
 Hintergründe ohne Verläufe, Schatten, Animationen, Übergänge oder Muster, dieselben
 Klassen wie die Neon-Werkstatt (ein Test prüft beides) und bedeutungstragende
-Zeichen (✓, !, ✗, ←, ↗) auch ohne Farbe. Für alle drei gilt: nur Systemschriften und
-CSS, keine Bilder, Webfonts oder fremden Ressourcen; Textkontrast mindestens 4,5:1,
+Zeichen (✓, !, ✗, ←, ↗) auch ohne Farbe.
+
+Matrix besteht aus dem Stylesheet der Neon-Werkstatt und den Änderungen aus
+`matrix.css` und `matrix-regen.css`, beide nur für Bildschirme ohne erzwungene Farben.
+Der Regen sind drei Kacheln mit eigenen Strichzeichnungen (keine Schrift, daher auf
+jedem Gerät gleich), die `tools/matrix-regen.py` reproduzierbar erzeugt und die als
+`data:`-SVG im Stylesheet stehen; bewegt wird nur die Ebene (`transform`), ohne Skript
+und ohne Neuzeichnen. Bei „Bewegung reduzieren“ steht der Regen still. Text steht nie
+direkt auf dem Regen, und der Kontrast von 4,5:1 gilt auch, wenn sich hinter dem Text
+die hellsten Zeichen aller Ebenen treffen (Test). Für die Kacheln erlaubt die
+Content-Security-Policy aller Seiten mit `/stil.css` neben den eigenen Bildern nur
+`img-src data:`; andere Bildquellen bleiben gesperrt.
+
+Für alle vier gilt: nur Systemschriften und
+CSS, keine Webfonts oder fremden Ressourcen, eingebettete Bilder nur bei Matrix; Textkontrast mindestens 4,5:1,
 Ränder von Eingabefeldern mindestens 3:1 (Test); Erzwungene-Farben- und Druckansicht
 ohne Effekte. Die Wahl startet einen Auftrag `erscheinungsbild`: Er schreibt
 `stil.css` ins Verzeichnis der Startseite (für die Hauptdomain, die
@@ -2006,12 +2025,13 @@ eigene Wolke der Familie“, Adresse der Startseite als Link und je Erscheinungs
 | Erscheinungsbild | Akzent | Hintergrund | Bilder | Darstellung |
 |---|---|---|---|---|
 | Neon-Werkstatt | `#7a52ff` | `#0f0820` mit Neon-Hintergrundbild (Synthwave-Himmel mit Sonne und Gitter, ohne eigenes Wölkchen, weil Nextcloud das Logo darüber zeigt, SVG) für Anmeldeseite und Dashboard | Wölkchen als Logo und Kopfleistenlogo (SVG), Favicon (PNG) | Nutzer wählen hell, dunkel und eigenen Hintergrund selbst |
+| Matrix | `#2bff6e` | `#000000` mit stehendem Zeichenregen (SVG); bewegt müsste der Browser das Bild in jedem Einzelbild neu zeichnen (gemessen 2,6 Prozessorkerne ohne Grafikbeschleunigung) | Wölkchen in Grün | dunkel erzwungen (`enforce_theme dark`) |
 | Schlicht hell | `#0e6655` | einfarbig `#f7f5f0` (`background backgroundColor`) | Wölkchen in Petrol | hell erzwungen (`enforce_theme light`) |
 | Schlicht dunkel | `#e3b766` | einfarbig `#1c1a17` | Wölkchen in Bernstein | dunkel erzwungen (`enforce_theme dark`) |
 
 Favicons sind PNG mit 256 Pixeln, weil Nextcloud SVG-Favicons nur mit Imagick
 annimmt, das nicht installiert ist. Die Bilder liegen eingebettet im Programm;
-`tools/nextcloud-thema.py` erzeugt sie reproduzierbar, ein Test verbietet darin
+`tools/nextcloud-thema.py` und `tools/matrix-regen.py` erzeugen sie reproduzierbar, ein Test verbietet darin
 Skripte und Bezüge nach außen. Der Installer und der Auftrag `erscheinungsbild`
 setzen das Erscheinungsbild nach der Härtung, aber nur, wenn sich der Stand geändert
 hat (Prüfsumme über Werte, Bilder und Darstellung in der App-Konfiguration
@@ -4814,7 +4834,7 @@ Steht in [PROZESS.md](PROZESS.md), Abschnitt 22 mit den Unterabschnitten 22.1 bi
 | T19 | Eingehend DATA vor TLS und ausgehend unverschlüsseltes Ziel blockiert, Absender erhält Nichtzustellnachricht; DANE- und MTA-STS-Ziel mit ungültigem Zertifikat werden nicht beliefert, übrige Ziele verschlüsselt ohne Zertifikatsprüfung mit korrekter Statusanzeige; IMAP nur auf 993 und Submission nur auf 465 mit TLS, keine Anmeldung ohne TLS, Ports 143/110/587 geschlossen; Postfachpasswort nur einmal angezeigt, Neuerzeugung beendet bestehende Sitzungen; Passwortraten begrenzt ohne persistente IP-Daten; volles Kontingent lehnt neue Mails während SMTP vorübergehend ab, nie Annahme mit späterem Verlust; Kontingentänderung je Postfach und Prüfung gegen den Plattenplan; verzögerte/abgebrochene finale SMTP-Bestätigung, Queuegrenze und 48-Stunden-Ablauf geprüft; Erfolgssummen nicht bei jedem Retry erhöht |
 | T20 | Kleine Sicherung läuft exakt ab; Fullstream mit der Datenmenge der Referenz (Abschnitt 20.2) mit konstantem RAM-/Diskbudget; Abbruch/Timeout hebt Schreibsperren sicher auf; Entschlüsselung und Integritätsprüfung mit gesichertem Eigentümerschlüssel; Backup-Erinnerung erscheint nach eingestellter Frist und verschwindet nach vollständig ausgeliefertem Vollbackup, ein abgebrochener Stream zählt nicht |
 | T21 | Frischer Restore aller Komponenten und bewusster Teilrestore; falscher Schlüssel, falsche Version, Archivbombe und Traversal zurückgewiesen; abgelaufene Daten/Peers nie öffentlich; nach Vorfall keine stille alte Berechtigung; die Verwaltungszugänge der frischen Installation gelten nach dem Restore, Sicherungen enthalten keine Zugangsdaten von admin/mail/vpn; Backup einer Instanz mit altem Release-Schlüssel lässt sich auf einer Neuinstallation mit neuem Schlüssel wiederherstellen, ohne dass der alte Schlüssel übernommen wird |
-| T22 | Browsernetzprüfung lädt ausschließlich eigene Assets; deutsche Texte/Datum/Berlin, responsive Oberfläche in allen drei Erscheinungsbildern, Tastaturbedienung, ausreichender Kontrast und verständliche Farben/Zahlen |
+| T22 | Browsernetzprüfung lädt ausschließlich eigene Assets; deutsche Texte/Datum/Berlin, responsive Oberfläche in allen vier Erscheinungsbildern, Tastaturbedienung, ausreichender Kontrast und verständliche Farben/Zahlen |
 | T23 | CPU-/RAM-Gewichtung, fehlende Messtage, aktuelle Platte und 90-Tage-Ereignisdeduplizierung einschließlich vieler Wiederholungen; keine erfundene historische Abdeckung |
 | T24 | Listentreffer, echter Nichttreffer, Timeout, Zugangs-/Lizenz-/Resolverfehler getrennt; unerreichbare Quelle ergibt niemals grüne Entwarnung |
 | T25 | Frische README-Installation ohne Insiderwissen; alle Optionen und Abhängigkeiten nachvollziehbar; ausführbare Dokumentationsbeispiele enthalten keine echten Secrets; erster README-Teil ohne Fachbegriffe verständlich; SPEC.md, PROMPT.md und README.md entsprechen dem Release und enthalten nach Abschnitt 24.1 keine überholten oder als Verlauf nachgezeichneten Aussagen |
@@ -4845,7 +4865,7 @@ Steht in [PROZESS.md](PROZESS.md), Abschnitt 22 mit den Unterabschnitten 22.1 bi
 | T50 | Startseite, Sonstiges und Impressum aus dem VPN (normales und Anbieter-Gerät) mit grüner Anzeige „Eigenes VPN aktiv“, von außen und im Tor-Modus mit roter Anzeige und Erklärung; `index.vpn.html` von außen 404; beide Fassungen mit `Cache-Control: no-store`; Anzeige ohne Skript und nicht allein über Farbe; Fußleiste mit drei gleich gestalteten Knöpfen, Versionsnummer gleich der installierten Version; Quelltext-Link öffnet einen neuen Tab |
 | T51 | Nach Installation zeigen Anmeldeseite und Dashboard von Nextcloud Name „FamilienWölkchen“, Slogan, Akzentfarbe, Neon-Hintergrund, Wölkchen-Logo und Favicon (PNG); ohne zusätzliche App; zweite Installation oder Reparatur ruft occ für das Erscheinungsbild nicht erneut auf (Stand unverändert); Fehler beim Setzen bricht die Installation nicht ab; eingebettete Bilder ohne Skripte und Bezüge nach außen (Unit-Test); in der Neon-Werkstatt können Nutzer eigenes Design und Hintergrund weiter wählen |
 | T52 | Während eines Auftrags, der Dienste anhält, bis zehn Minuten nach seinem Ende und in den ersten zehn Minuten nach dem Systemstart vermerkt die Dienstprüfung keinen Ausfall und meldet „übersprungen“ mit Grund (Unit-Test mit eingestellter Uhr; Labor: Etherpad-Wiederwahl, Update mit Neustart und Wiederherstellung ohne `DIENST_AUSGEFALLEN`); die Wiederherstellung schließt Updates und Sicherungen aus und wird ohne Herzschlag nach zehn Minuten beendet; Gegenprobe: nach der Ruhezeit wird ein gestoppter Dienst vermerkt und nach dem Start als behoben geführt; ein laufender Dienst gilt auch in der Ruhezeit als behoben; eine abgebrochene Installation, deren Zustand seit mehr als 30 Minuten nicht geschrieben wurde, unterdrückt keine Ausfälle mehr (Unit-Test) |
-| T53 | Erscheinungsbild im Adminbereich wählbar (CSRF, nur bekannte Werte, kein Zusatzfeld, im Mailbereich nicht vorhanden); nach der Wahl liefern Startseite, Verwaltung und Etherpad-Startseite das gewählte Stylesheet mit `Cache-Control: no-cache`, Nextcloud Akzent, Hintergrund, Logo, Favicon und erzwungene Darstellung der Tabelle in 10.2; zwei Wahlen kurz nacheinander: die letzte gilt; zurück zur Neon-Werkstatt entfernt `enforce_theme`; Wahl bleibt über Updates erhalten; schlichte Fassungen ohne Verläufe, Schatten, Animationen und Übergänge, mit denselben Klassen wie die Neon-Werkstatt und Kontrast nach WCAG (Unit-Tests) |
+| T53 | Erscheinungsbild im Adminbereich wählbar (CSRF, nur bekannte Werte, kein Zusatzfeld, im Mailbereich nicht vorhanden); nach der Wahl liefern Startseite, Verwaltung und Etherpad-Startseite das gewählte Stylesheet mit `Cache-Control: no-cache`, Nextcloud Akzent, Hintergrund, Logo, Favicon und erzwungene Darstellung der Tabelle in 10.2; zwei Wahlen kurz nacheinander: die letzte gilt; zurück zur Neon-Werkstatt entfernt `enforce_theme`; Wahl bleibt über Updates erhalten; schlichte Fassungen ohne Verläufe, Schatten, Animationen und Übergänge, mit denselben Klassen wie die Neon-Werkstatt und Kontrast nach WCAG; Matrix ohne Skript und fremde Quellen, Bewegung nur ohne „Bewegung reduzieren“, Kontrast auch vor den hellsten Zeichen (Unit-Tests); Zeichenregen im Browser über HTTPS sichtbar und bewegt (Labor) |
 | T54 | Etherpad wieder wählen aus dem Adminbereich: ohne Häkchen und ohne frische Bestätigung kein Auftrag; fehlender DNS-Eintrag für pad.: Auftrag scheitert in der Vorprüfung, nichts verändert, Befunde mit Abhilfe auf der Etherpad-Seite; Abbruch mitten in der Einrichtung (Labor: Node.js per apt-Pin gesperrt): Ursache auf der Etherpad-Seite, erneute Wahl nach der Behebung setzt fort und meldet die Installation vollständig; nach einer Installation ohne Etherpad wird Node.js nachinstalliert; mit Eintrag: Etherpad unter pad. erreichbar im gewählten Erscheinungsbild, `ETHERPAD_GEWAEHLT` vermerkt, keine Ausfallmeldung; eine nötige Firewall-/SSH-Änderung bricht vor jeder Änderung ab. Speicher vergrößern: nur ganze GB bis zum Höchstwert, nur fw-admin und root, Häkchen und frische Bestätigung, zweiter Auftrag abgelehnt ohne die erste Wahl zu ändern; Volume und Dateisystem wachsen im laufenden Betrieb, Nextcloud bleibt erreichbar; laufender und letzter Auftrag werden angezeigt |
 | T55 | `install --ipv6 ja` auf einer Installation ohne IPv6: mit `--nicht-interaktiv`, `--aktualisieren` oder `--ohne-netzaenderung` abgelehnt, „nein“ auf die Rückfrage ändert nichts; ohne AAAA-Einträge scheitert die Vorprüfung mit Wiederholungsbefehl `install --check --ipv6 ja`; mit Einträgen: Hinweis, Rückfrage, Bestätigung aus zweiter SSH-Verbindung, danach SSH (`AddressFamily any`), Postfix (`inet_protocols all`), Nextcloud und Verwaltung über IPv6 erreichbar, Installationszustand mit IPv6-Adresse; `install --ipv6 nein` nach Entfernen der AAAA-Einträge stellt reines IPv4 wieder her; keine Ausfallmeldung währenddessen |
 | T56 | Domain-Abkürzung: Hauptdomain, ihre Unternamen, doppelte Namen, IP-Adressen, Ziele außerhalb der Liste und ungültige Padnamen abgelehnt (Verwaltung und Broker); Hinzufügen und Entfernen nur mit frischer Bestätigung, „Jetzt prüfen“ ohne; DNS passend: Weiterleitung 302 auf das Ziel mit gültigem Zertifikat über TLS-ALPN-01, auch für `www`; AAAA ohne IPv6 am Server oder fehlender A-Eintrag: keine Weiterleitung, Befund mit Abhilfe; nachträglich gesetzter Eintrag wird mit „Jetzt prüfen“ aktiv; verlorener Eintrag schaltet ab und meldet `ABKUERZUNG_DNS`; ungültige Caddy-Datei: vorheriger Inhalt gilt weiter, `ABKUERZUNG_FEHLER`; Etherpad abgewählt: Pad-Ziel ohne Weiterleitung; entfernte Abkürzung leitet nicht mehr weiter; Liste in der Betriebssicherung, manipulierte Liste bei der Wiederherstellung abgelehnt |
@@ -4886,7 +4906,10 @@ ersten Login, TOTP, Root-Notfallbefehl, täglichen Betrieb, Benachrichtigungen,
 U1-Verzögerung, Signaturstatus, Lückenabgleich mit osv.dev, Integritätsprüfung,
 Sicherung und Restore sowie den Schutz gegen Zugriffe beim Serveranbieter mit der
 LUKS-Anleitung für Hetzner (Abschnitt 9.4). Ganz oben steht augenzwinkernd, aber gut
-sichtbar die Spendenbitte mit ko-fi.com/posteulen (Abschnitt 10.1), gleich danach der
+sichtbar die Spendenbitte mit ko-fi.com/posteulen (Abschnitt 10.1), davor ein buntes
+Statistikbild (Zeilen Code, Größe des Repositorys, erstes Release, Zahl, Abstand und
+Alter der Releases; `tools/statistik.py`, täglich per GitHub-Workflow auf dem Zweig
+`statistik` erneuert, ohne Fremddienst), gleich danach der
 Hinweis, dass FamilienWölkchen nach der Installation ohne weitere Einstellungen
 benutzbar ist und alle Wahlmöglichkeiten Angebote für später sind. Alle Optionen, Defaults und Auswirkungen
 aus einer mit der Implementierung synchron gehaltenen Liste dokumentieren.

@@ -1,0 +1,65 @@
+Laborabnahme v2.5 (2026-12-23), Testbuilds aus dem Programmstand der Freigabe, docs/v2.5/labor/abnahme.sh
+
+Ergebnis: amd64 26 von 26 Prüfungen bestanden, ein durchgehender Lauf mit denselben Dateien
+(Teile v, u, m, n). Ein erster Lauf bestand ebenso, zeigte aber die Uhrzeit der Aufforderung in
+der Zeitzone des Servers (UTC); sie steht jetzt in deutscher Zeit, danach wurde alles wiederholt.
+Die Bildschirmfotos stammen aus dem ersten Lauf; die Oberflächen sind in beiden gleich.
+
+== v: Vorbereitung
+  Version v2.4, Bestand 3/3/nc/1, Dienste: 24
+OK      v2.4 mit Bestand läuft, Zertifikate gültig
+== u: Update v2.4 → v2.5
+OK      Update v2.4 → v2.5 ohne SSH-Bestätigung
+  Bestand 3/3/nc/1, nicht aktiv: keine
+OK      Bestand vollständig, alle Dienste laufen
+OK      nach dem Update weiter Neon-Werkstatt
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+OK      nach dem Update: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      nach dem Update: Integritätsprüfung ohne Befund
+OK      nach dem Update: AppArmor hat nichts verweigert
+== m: Erscheinungsbild Matrix
+OK      Matrix gewählt, Auftrag beendet
+OK      familie.test: Stylesheet Matrix, Richtlinie erlaubt eingebettete Bilder
+OK      admin.familie.test: Stylesheet Matrix, Richtlinie erlaubt eingebettete Bilder
+OK      mail.familie.test: Stylesheet Matrix, Richtlinie erlaubt eingebettete Bilder
+OK      vpn.familie.test: Stylesheet Matrix, Richtlinie erlaubt eingebettete Bilder
+OK      pad.familie.test: Stylesheet Matrix, Richtlinie erlaubt eingebettete Bilder
+OK      lernen.familie.test: Stylesheet Matrix, Richtlinie erlaubt eingebettete Bilder
+OK      xmpp.familie.test: Stylesheet Matrix, Richtlinie erlaubt eingebettete Bilder
+OK      tor.familie.test: Stylesheet Matrix, Richtlinie erlaubt eingebettete Bilder
+  Nextcloud: Farbe #2bff6e, Thema dark
+OK      Nextcloud: Akzent, dunkles Thema und Hintergrundbild
+  linker Rand: grüne Pixel und nach 3 s geänderte Pixel: 2162 15744
+OK      Zeichenregen im Browser sichtbar und bewegt
+OK      zurück zur Neon-Werkstatt, Nextcloud wieder frei wählbar
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+OK      nach dem Wechsel: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      nach dem Wechsel: Integritätsprüfung ohne Befund
+OK      nach dem Wechsel: AppArmor hat nichts verweigert
+== n: Update v2.5 → v2.6 mit Firewalländerung
+OK      Aufforderung erscheint im Terminal des Updates
+  | Dieses Update darf Firewall und SSH ändern. So läuft es ab:
+  |   1. Das Update startet jetzt. Du musst zunächst nichts tun; lass dieses Fenster offen.
+  |   2. Ist eine Bestätigung nötig, erscheint hier groß „JETZT BESTÄTIGEN“ mit dem genauen Befehl.
+  |   3. Danach läuft das Update von selbst zu Ende.
+  | Erscheint keine Aufforderung, ist keine Bestätigung nötig.
+  | ════════════════════════ JETZT BESTÄTIGEN ════════════════════════
+  | Firewall und SSH sind geändert. Prüfe jetzt, dass du dich noch anmelden kannst:
+  |   1. Dieses Fenster offen lassen.
+  |   2. Ein ZWEITES Fenster öffnen und dich NEU per SSH anmelden (Port 22).
+  |   3. Dort als root ausführen (sonst mit „sudo“ davor):
+  |        familienwoelkchen install --ssh-bestaetigen
+  | Zeit bis 21:56 Uhr deutscher Zeit. Ohne Bestätigung wird alles auf den vorherigen Stand zurückgesetzt.
+  | ══════════════════════════════════════════════════════════════════
+  zweites Fenster: Bestätigt: Die neue SSH-Verbindung funktioniert. Die Installation setzt fort.
+  | ✓ Bestätigung angekommen, Firewall und SSH bleiben aktiv. Das Update läuft weiter; du musst nichts mehr tun.
+  | FamilienWölkchen: installiert v2.6 
+  Countdown: JETZT BESTÄTIGEN, noch 9:00
+OK      eine Aufforderung mit Countdown, Rückmeldung nach der Bestätigung, Update beendet
+OK      v2.6 mit geänderter Firewall aktiv
+  Bestand 3/3/nc/1, nicht aktiv: keine
+OK      Bestand vollständig, alle Dienste laufen
+
+Abnahme v2.5 (Teile vumn): 26 Prüfungen, 0 Fehler

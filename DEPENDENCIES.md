@@ -1,6 +1,6 @@
 # Abhängigkeiten von FamilienWölkchen
 
-Stand: 23. Dezember 2026, Version v2.4.
+Stand: 23. Dezember 2026, Version v2.5.
 Diese Liste erfasst jede direkte und transitive Abhängigkeit mit genauer Version,
 Zweck, Herkunft und SPDX-Lizenz (SPEC.md Abschnitt 5.4). Die maschinenlesbare
 Fassung ist die `sbom.json` jeder Freigabe; `release/go-licenses.json` ordnet jedem
@@ -60,7 +60,7 @@ Programmarchivs):
 | `github.com/c2h5oh/datasize` | v0.0.0-20231215233829-aa82cc1e6500 | von `dnsproxy` genutzt (Größenangaben) | https://proxy.golang.org/ | MIT |
 | `golang.org/x/sync` | v0.25.0 | von `dnsproxy` genutzt (`singleflight`) | https://proxy.golang.org/ | BSD-3-Clause |
 | `github.com/emersion/go-milter` | v0.5.0 | Milter-Protokoll zwischen Postfix und Maildienst (Absenderregeln, Basisprüfung; S8) | https://proxy.golang.org/ | BSD-2-Clause |
-| `github.com/emersion/go-msgauth` | v0.7.1 | DKIM-Signatur und -Prüfung, DMARC-Einträge, Authentication-Results (S8) | https://proxy.golang.org/ | MIT |
+| `github.com/emersion/go-msgauth` | v0.7.2 | DKIM-Signatur und -Prüfung, DMARC-Einträge, Authentication-Results (S8) | https://proxy.golang.org/ | MIT |
 | `github.com/emersion/go-message` | v0.18.2 | von `go-msgauth` genutzt (Kopfzeilen) | https://proxy.golang.org/ | MIT |
 | `github.com/emersion/go-smtp` | v0.26.0 | LMTP zwischen Postfix, Maildienst und Dovecot für den Empfangsvermerk im Sammelpostfach (Server mit ORCPT, Client mit Antwort je Empfänger; v1.3) | https://proxy.golang.org/ | MIT |
 | `github.com/emersion/go-sasl` | v0.0.0-20241020182733-b788ff22d5a6 | von `go-smtp` genutzt (SASL wird nicht angeboten) | https://proxy.golang.org/ | MIT |

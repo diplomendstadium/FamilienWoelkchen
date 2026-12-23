@@ -1,6 +1,10 @@
 # FamilienWölkchen ☁️
 
-Stand: 23. Dezember 2026, Version v2.4. Lizenz: eigener Code [MIT](LICENSE); das
+<p align="center">
+<img src="https://raw.githubusercontent.com/diplomendstadium/FamilienWoelkchen/statistik/statistik.svg" width="100%" alt="FamilienWölkchen in Zahlen: Zeilen Code, Größe des Repositorys, Datum des ersten Releases, Zahl der Releases, durchschnittlicher Abstand zwischen zwei Releases und Alter des neuesten Releases, täglich neu gezählt">
+</p>
+
+Stand: 23. Dezember 2026, Version v2.5. Lizenz: eigener Code [MIT](LICENSE); das
 ausgelieferte Programm steht als Ganzes unter GPL-3.0, weil es den Listenparser AdGuard
 urlfilter (GPL-3.0) enthält (Einzelheiten in [DEPENDENCIES.md](DEPENDENCIES.md)).
 Was sich von Version zu Version geändert hat, steht in [CHANGELOG.md](CHANGELOG.md).
@@ -65,7 +69,7 @@ FamilienWölkchen bietet:
 - **Drei Verwaltungsseiten** für Betrieb, E-Mail und VPN, die zeigen, ob alles
   läuft, und Sicherungen erstellen. Nach der Installation erledigst du dort alles
   per Mausklick, auch Etherpad wieder einschalten, mehr Speicher für Nextcloud und
-  das Aussehen: bunte „Neon-Werkstatt“, „Schlicht hell“ oder „Schlicht dunkel“. Bei
+  das Aussehen: bunte „Neon-Werkstatt“, „Matrix“, „Schlicht hell“ oder „Schlicht dunkel“. Bei
   Problemen schickt der Server eine Mail; während Updates und Wartung, wenn Dienste
   planmäßig kurz stehen, bleibt sie aus.
   Updates spielt der Server jede Nacht selbst ein; neue FamilienWölkchen-Versionen
@@ -117,12 +121,26 @@ Werbung, Tauschbörsen oder Spam ist ebenfalls nicht möglich.
 ### So sieht es aus
 
 <p>
-<img src="docs/bilder/startseite.png" width="49%" alt="Startseite mit grüner Anzeige „Eigenes VPN aktiv“, Links zu Nextcloud, Etherpad, den drei Verwaltungsbereichen und Sonstiges, unten Impressum, Version und Quelltext">
-<img src="docs/bilder/nextcloud-anmeldung.png" width="49%" alt="Anmeldeseite von Nextcloud im Stil von FamilienWölkchen mit Neon-Hintergrund und Wölkchen-Logo">
+<img src="docs/bilder/startseite.png" width="49%" align="top" alt="Startseite mit grüner Anzeige „Eigenes VPN aktiv“, Links zu Nextcloud, Etherpad, den drei Verwaltungsbereichen und Sonstiges, unten Impressum, Version und Quelltext">
+<img src="docs/bilder/nextcloud-anmeldung.png" width="49%" align="top" alt="Anmeldeseite von Nextcloud im Stil von FamilienWölkchen mit Neon-Hintergrund und Wölkchen-Logo">
 </p>
 <p>
-<img src="docs/bilder/vpn-anbieter.png" width="49%" alt="VPN-Verwaltung, Seite mit den Verbindungen des Ausgangs-Mixers (Aufnahme einer älteren Version, damals „VPN-Anbieter“)">
-<img src="docs/bilder/admin-uebersicht.png" width="49%" alt="Übersicht des Adminbereichs mit CPU-, RAM- und Festplattenanzeige">
+<img src="docs/bilder/vpn-anbieter.png" width="49%" align="top" alt="VPN-Verwaltung, Seite „VPN-Ausgangs-Mixer“">
+<img src="docs/bilder/admin-uebersicht.png" width="49%" align="top" alt="Übersicht des Adminbereichs mit CPU-, RAM- und Festplattenanzeige">
+</p>
+
+**Vier Erscheinungsbilder zur Wahl.** Die Bilder oben zeigen die Neon-Werkstatt, den
+Standard. Mit einem Klick im Adminbereich sehen alle Seiten so aus:
+
+| | Startseite | Adminbereich |
+|---|---|---|
+| **Neon-Werkstatt** (Standard) | <img src="docs/bilder/startseite.png" width="380" alt="Startseite in der Neon-Werkstatt"> | <img src="docs/bilder/admin-uebersicht.png" width="380" alt="Adminbereich in der Neon-Werkstatt"> |
+| **Matrix** (grüne Zeichen fallen im Hintergrund) | <img src="docs/bilder/matrix-startseite.png" width="380" alt="Startseite in Matrix: grüne Terminalschrift, links und rechts fallende grüne Zeichen auf Schwarz"> | <img src="docs/bilder/matrix-admin.png" width="380" alt="Adminbereich in Matrix"> |
+| **Schlicht hell** | <img src="docs/bilder/hell-startseite.png" width="380" alt="Startseite in Schlicht hell: warmweiß mit Petrol"> | <img src="docs/bilder/hell-admin.png" width="380" alt="Adminbereich in Schlicht hell"> |
+| **Schlicht dunkel** | <img src="docs/bilder/dunkel-startseite.png" width="380" alt="Startseite in Schlicht dunkel: dunkelgrau mit Bernstein"> | <img src="docs/bilder/dunkel-admin.png" width="380" alt="Adminbereich in Schlicht dunkel"> |
+
+<p>
+<img src="docs/bilder/matrix-nextcloud.png" width="49%" align="top" alt="Anmeldeseite von Nextcloud in Matrix: grünes Wölkchen vor stehenden grünen Zeichen auf Schwarz">
 </p>
 
 ## Teil 2: Für Betreiber – Installation und Nutzung
@@ -135,7 +153,7 @@ Werbung, Tauschbörsen oder Spam ist ebenfalls nicht möglich.
 > FamilienWölkchen in einer emulierten ARM-Maschine getestet, die Messwerte zum
 > Speicherbedarf stammen von x86-Servern.
 
-Diese Anleitung gilt für v2.4. Du brauchst:
+Diese Anleitung gilt für v2.5. Du brauchst:
 
 - einen frisch installierten Server mit Debian 13 (für amd64 oder arm64), der nur für
   FamilienWölkchen genutzt wird, als vollwertige virtuelle Maschine mit etwa
@@ -167,9 +185,7 @@ Diese Anleitung gilt für v2.4. Du brauchst:
 > und die Bauanleitung ([PROMPT.md](PROMPT.md)). Unter uns: In der SPEC.md steckt
 > eigentlich die Essenz der kompletten geistigen Arbeit und der diversen Tests, die in
 > dieses Projekt geflossen sind – der Code ist im Grunde nur eine fleißige
-> Übersetzung. Wer ganz unabhängig sein will, ersetzt beim Nachbau den
-> Release-Schlüssel in der SPEC.md durch einen eigenen und ist damit sein eigener
-> Herausgeber.
+> Übersetzung.
 
 **1. Startskript herunterladen und prüfen.** Auf dem Server, als root:
 
@@ -178,11 +194,11 @@ mkdir -p /root/familienwoelkchen && cd /root/familienwoelkchen
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.4/familienwoelkchen-install.sh
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.5/familienwoelkchen-install.sh
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.4/familienwoelkchen-install.sh.sig
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.5/familienwoelkchen-install.sh.sig
 ```
 
 Der öffentliche Schlüssel des Herausgebers lautet:
@@ -455,8 +471,8 @@ der Abrufdienst seine vollständige Adresse mit Schlüssel: Öffne über das VPN
 Adresse in AudioTeppich unter „Werkstatt → Proxy“ ein.
 
 <p>
-<img src="docs/bilder/startseite-ohne-vpn.png" width="49%" alt="Startseite ohne eigenes VPN: rote Anzeige „Ohne eigenes VPN“">
-<img src="docs/bilder/sonstiges.png" width="49%" alt="Seite Sonstiges mit den Spielen und Werkzeugen">
+<img src="docs/bilder/startseite-ohne-vpn.png" width="49%" align="top" alt="Startseite ohne eigenes VPN: rote Anzeige „Ohne eigenes VPN“">
+<img src="docs/bilder/sonstiges.png" width="49%" align="top" alt="Seite Sonstiges mit den Spielen und Werkzeugen">
 </p>
 
 ### Lernspiele (1x1-Trainer und Erdkundig)
@@ -640,8 +656,8 @@ erzwungenen Passwortwechsel, weil Nextcloud ihn nicht kennt). Einen Weg über
 die Webseite gibt es dafür bewusst nicht.
 
 <p>
-<img src="docs/bilder/vpn-uebersicht.png" width="49%" alt="Übersicht der VPN-Verwaltung mit Geräten und ihren Modi">
-<img src="docs/bilder/admin-uebersicht.png" width="49%" alt="Übersicht des Adminbereichs">
+<img src="docs/bilder/vpn-uebersicht.png" width="49%" align="top" alt="Übersicht der VPN-Verwaltung mit Geräten und ihren Modi">
+<img src="docs/bilder/admin-uebersicht.png" width="49%" align="top" alt="Übersicht des Adminbereichs">
 </p>
 
 ### Nextcloud (Dateien und Notizen)
@@ -649,8 +665,10 @@ die Webseite gibt es dafür bewusst nicht.
 Nextcloud läuft unter `cloud.DEINE-DOMAIN` und trägt Namen, Farben, Hintergrund
 und Wölkchen-Logo im gewählten Erscheinungsbild von FamilienWölkchen. In der
 Neon-Werkstatt kann jedes Konto in den persönlichen Einstellungen unter „Design“ ein
-eigenes Aussehen wählen; bei „Schlicht hell“ und „Schlicht dunkel“ ist die
-Darstellung für alle fest hell bzw. dunkel. Die Installation
+eigenes Aussehen wählen; bei „Matrix“, „Schlicht hell“ und „Schlicht dunkel“ ist die
+Darstellung für alle fest dunkel bzw. hell. Bei „Matrix“ steht der Zeichenregen in
+Nextcloud still, weil er bewegt den Rechner dauerhaft belasten würde, und die Schrift
+bleibt hell statt grün. Die Installation
 zeigt das Startpasswort
 für das Konto **hausmeister** zusammen mit den Verwaltungspasswörtern einmal an. Bei
 der ersten Anmeldung richtest du den zweiten Faktor (TOTP) ein und bekommst
@@ -777,10 +795,11 @@ was zu tun ist. Erledigte Ereignisse kannst du als behoben markieren.
 
 **Erscheinungsbild.** Auf der Übersicht des Adminbereichs wählst du unter
 „Erscheinungsbild“, wie alle Seiten und Nextcloud aussehen: **Neon-Werkstatt** (bunt,
-Standard nach der Installation, so wie auf den Bildern oben), **Schlicht hell**
-(warmweiß mit Petrol) oder **Schlicht dunkel** (dunkelgrau mit Bernstein). Die
+Standard nach der Installation), **Matrix** (grüne Zeichen fallen über schwarzen
+Hintergrund, grüne Schrift auf ruhigem Grund), **Schlicht hell** (warmweiß mit Petrol) oder **Schlicht dunkel** (dunkelgrau mit Bernstein). Die
 schlichten Fassungen verzichten auf Verläufe, Leuchteffekte und Bewegung und sind auf
-gute Lesbarkeit ausgelegt. Die Wahl gilt nach einigen Sekunden für alle Besucher und
+gute Lesbarkeit ausgelegt. Wer auf dem eigenen Gerät „Bewegung reduzieren“ eingestellt
+hat, sieht den Zeichenregen stillstehen. Die Wahl gilt nach einigen Sekunden für alle Besucher und
 bleibt bei Updates erhalten.
 
 **Keine Fehlalarme bei Wartung.** Hält ein Update, die Wartung oder das Wiederwählen

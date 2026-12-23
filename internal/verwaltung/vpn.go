@@ -29,7 +29,7 @@ type LokalClient func(ctx context.Context, socket, op string, args, aus any) err
 
 // CSP der Seiten mit Schlüsselerzeugung im Browser: nur eigene Skripte,
 // Anfragen nur an die eigene Herkunft.
-const cspSkript = "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+const cspSkript = "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 
 func (s *Server) lokal(ctx context.Context, socket, op string, args, aus any) error {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)

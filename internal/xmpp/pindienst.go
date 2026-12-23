@@ -98,7 +98,7 @@ type seitenDaten struct {
 	OfflineTage, UploadTage, DateiMB int
 }
 
-const csp = "default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+const csp = "default-src 'none'; style-src 'self'; img-src data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 
 func (p *PinDienst) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()

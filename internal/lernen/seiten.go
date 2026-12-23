@@ -237,7 +237,7 @@ const (
 	cacheSeite  = "no-cache"
 	cacheSymbol = "public, max-age=86400"
 	// cspSeite gilt für Übersicht und Datenschutz (ohne Skript).
-	cspSeite = "default-src 'none'; style-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+	cspSeite = "default-src 'none'; style-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 )
 
 // SpielSeite liefert die ausgelieferte Fassung einer Spieleseite (Tests).

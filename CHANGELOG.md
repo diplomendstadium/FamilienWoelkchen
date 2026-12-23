@@ -4,6 +4,33 @@ Alle Versionen von FamilienWölkchen. Format: neueste Version oben. Jede Version
 einen Abschnitt **Hinweise für Betreiber**. Ausführlich mit allen Prüfnachweisen stehen
 die Versionen in [release-notes/](release-notes/).
 
+## v2.5 – 23. Dezember 2026
+
+Neues Erscheinungsbild und klare Führung durch Updates mit Firewalländerung.
+
+**Neu:**
+
+- **Erscheinungsbild „Matrix“:** grüne Zeichen fallen über Schwarz, grüne Schrift auf
+  ruhigem Grund; Nextcloud mit stehendem Bild. Standard bleibt die Neon-Werkstatt.
+- README mit täglich gezählter Statistik und Bildern aller vier Erscheinungsbilder.
+
+**Behoben:**
+
+- `update --netz-bestaetigen` zeigt die Aufforderung zur Bestätigung jetzt wirklich an,
+  mit Befehl, SSH-Port, Countdown und Rückmeldung.
+
+**Geändert:**
+
+- Content-Security-Policy erlaubt eingebettete Bilder (`img-src data:`) für den
+  Zeichenregen. `go-msgauth` 0.7.2.
+
+**Geprüft:** `tools/test` vollständig, Laborabnahme mit 26 Prüfungen (Update v2.4 → v2.5,
+Matrix auf allen Seiten, Update mit Firewalländerung und Bestätigung).
+
+**Hinweise für Betreiber:**
+
+- Das Update ändert weder Firewall noch SSH und läuft ohne Bestätigung.
+
 ## v2.4 – 23. Dezember 2026
 
 Sicherheitsversion nach der zweiten externen Prüfung.

@@ -46,9 +46,9 @@ func TestSchaubild(t *testing.T) {
 	}
 }
 
-// Jede Linienfarbe hat in den schlichten Fassungen mindestens 3:1 zur Fläche.
+// Jede Linienfarbe hat in Matrix und den schlichten Fassungen mindestens 3:1 zur Fläche.
 func TestSchaubildFarben(t *testing.T) {
-	for _, bild := range []string{erscheinungsbild.Neon, erscheinungsbild.Hell, erscheinungsbild.Dunkel} {
+	for _, bild := range []string{erscheinungsbild.Neon, erscheinungsbild.Matrix, erscheinungsbild.Hell, erscheinungsbild.Dunkel} {
 		css := string(Stil(bild))
 		farben := map[string]string{}
 		for _, m := range regexp.MustCompile(`--([a-z0-9-]+): (#[0-9a-f]{6});`).FindAllStringSubmatch(css, -1) {

@@ -42,8 +42,8 @@ func TestThemaStand(t *testing.T) {
 	if a != b || len(a) != 16 || a == ThemaStand("andere.test", "neon") {
 		t.Fatalf("%s %s", a, b)
 	}
-	h, d := ThemaStand("familie.test", "hell"), ThemaStand("familie.test", "dunkel")
-	if h == a || d == a || h == d {
+	h, d, m := ThemaStand("familie.test", "hell"), ThemaStand("familie.test", "dunkel"), ThemaStand("familie.test", "matrix")
+	if h == a || d == a || h == d || m == a || m == h || m == d {
 		t.Fatal("Erscheinungsbilder ergeben denselben Stand")
 	}
 	w := themaWerte("familie.test", "neon")
@@ -61,7 +61,7 @@ func TestThemaFassungen(t *testing.T) {
 		modus   string
 		mitBild bool
 		akzent  string
-	}{"neon": {"", true, "#7a52ff"}, "hell": {"light", false, "#0e6655"}, "dunkel": {"dark", false, "#e3b766"}} {
+	}{"neon": {"", true, "#7a52ff"}, "hell": {"light", false, "#0e6655"}, "dunkel": {"dark", false, "#e3b766"}, "matrix": {"dark", true, "#2bff6e"}} {
 		f := fassung(bild)
 		mit := false
 		for _, b := range f.Bilder {

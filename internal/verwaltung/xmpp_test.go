@@ -139,7 +139,7 @@ func TestXMPPVorschau(t *testing.T) {
 		{Adresse: "kiwi.7@xmpp.familie.test", Passwort: "apfel-birne-kirsche-dattel-feige"}, {Adresse: "mond.3@xmpp.familie.test", Passwort: "wolke-regen-sonne-wind-schnee"}}}
 	v := url.Values{"csrf": {c.csrf("/xmpp")}, "aktion": {"anlegen"}, "name": {"Klasse 5b"}, "anzahl": {"2"}, "ablauf": {"2027-07-31"}}
 	seiten["xmpp_zugang"] = c.do("POST", "/xmpp/block", v).Body.String()
-	for _, bild := range []string{"standard", "hell", "dunkel"} {
+	for _, bild := range []string{"standard", "matrix", "hell", "dunkel"} {
 		os.MkdirAll(filepath.Join(dir, bild), 0o755)
 		os.WriteFile(filepath.Join(dir, bild, "stil.css"), Stil(bild), 0o644)
 		for n, html := range seiten {

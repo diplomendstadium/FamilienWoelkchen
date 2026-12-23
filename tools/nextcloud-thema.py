@@ -12,7 +12,9 @@ Himmel, Neon-Wölkchen. Das Skript schreibt
 und für die schlichten Erscheinungsbilder (SPEC.md 10.1) Logo und Favicon
 als logo-hell.svg, favicon-hell.png, logo-dunkel.svg und favicon-dunkel.png:
 dasselbe Wölkchen in den Farben von „Schlicht hell“ und „Schlicht dunkel“,
-ohne Hintergrundbild (Nextcloud zeigt dort eine einfarbige Fläche).
+ohne Hintergrundbild (Nextcloud zeigt dort eine einfarbige Fläche). Ebenso
+logo-matrix.svg und favicon-matrix.png für „Matrix“; dessen Hintergrund
+hintergrund-matrix.svg erzeugt tools/matrix-regen.py.
 
 Die PNG-Datei rendert ein lokales Firefox im Headless-Modus (ImageMagick
 verliert Verläufe und Konturen). Aufruf aus dem
@@ -96,9 +98,10 @@ def favicon() -> str:
             f'<circle cx="214" cy="300" r="15" fill="{MAGENTA}"/><circle cx="300" cy="300" r="15" fill="{MAGENTA}"/></svg>')
 
 
-# Schlichte Erscheinungsbilder: Grund, Fläche des Wölkchens und Akzent wie in
-# internal/verwaltung/web/schlicht-hell.css und schlicht-dunkel.css.
-SCHLICHT = {"hell": ("#f7f5f0", "#ffffff", "#0e6655"), "dunkel": ("#1c1a17", "#25221e", "#e3b766")}
+# Schlichte Erscheinungsbilder und Matrix: Grund, Fläche des Wölkchens und Akzent wie in
+# internal/verwaltung/web/schlicht-hell.css, schlicht-dunkel.css und matrix.css.
+SCHLICHT = {"matrix": ("#000000", "#020b05", "#2bff6e"),
+            "hell": ("#f7f5f0", "#ffffff", "#0e6655"), "dunkel": ("#1c1a17", "#25221e", "#e3b766")}
 
 
 def favicon_schlicht(grund: str, flaeche: str, akzent: str) -> str:

@@ -1,0 +1,85 @@
+/* „Matrix“ (SPEC.md 10.1): Zeichenregen auf Schwarz, grüne Terminalschrift.
+   Steht hinter der Neon-Werkstatt (stil.css) und ändert nur Farben, Flächen
+   und Schmuck; die Ebenen des Regens folgen in matrix-regen.css. Der Text
+   steht nie direkt auf dem Regen: Kopfleiste und Mittelspalte sind fast
+   schwarz, Flächen ganz deckend. Selbst wenn sich hinter dem Text die hellsten
+   Zeichen aller Ebenen treffen, bleibt der Kontrast über 4.5:1 (Test).
+   Druck und erzwungene Farben: ohne Matrix, wie die Neon-Werkstatt. */
+@media screen and (forced-colors: none) {
+  :root {
+    --grund: #000000;
+    --flaeche: #020b05;
+    --eingabe: #000000;
+    --kopf: #031208;
+    --rand: #12a544;
+    --text: #b9ffca;
+    --leise: #7fdc98;
+    --akzent: #2bff6e;
+    --akzent-text: #001a08;
+    --magenta: #2bff6e;
+    --gift: #d8ffe2;
+    --messing: #12a544;
+    --gut: #2bff6e;
+    --warn: #ffd84a;
+    --schlecht: #ff7b7b;
+    /* Linien der Schaubilder: unterscheidbar bleiben geht vor Grün. */
+    --reihe-1: #2bff6e;
+    --reihe-2: #ffd84a;
+    --reihe-3: #5fd7ff;
+    --reihe-4: #ff9d5c;
+    --reihe-5: #d8ffe2;
+    --reihe-6: #b9a6ff;
+    --reihe-7: #ff7b7b;
+    --reihe-8: #12a544;
+    --glimmen: 0 0 .35rem rgb(43 255 110 / .6), 0 0 1.1rem rgb(43 255 110 / .3);
+    --glimmen-magenta: var(--glimmen);
+    --nieten: linear-gradient(transparent, transparent);
+    --linie: rgb(18 165 68 / .8);
+    --schleier-kopf: rgb(0 8 3 / .9);
+    --schleier: rgb(0 5 2 / .93);
+  }
+  html { background: var(--grund); }
+  body { background: none; font-family: var(--mono); font-size: .95rem; }
+  body::after { content: none; }
+
+  .kopf { background: var(--schleier-kopf); border-bottom: 1px solid var(--rand); border-image: none; box-shadow: 0 0 1.2rem rgb(43 255 110 / .25); }
+  .marke::before, h2::before { content: "❯" / ""; color: var(--akzent); }
+  .vpn-status p { font-family: var(--mono); }
+  main {
+    min-height: 100vh; padding-inline: 1.4rem; background: var(--schleier);
+    border-inline: 1px solid rgb(18 165 68 / .6); box-shadow: 0 0 2.5rem 1rem rgb(0 0 0 / .85);
+  }
+  h1 { text-shadow: var(--glimmen); }
+  h2 { text-shadow: none; }
+
+  .karte, .anzeige, .klartext, .links a { background: var(--flaeche); border: 1px solid var(--linie); border-radius: 0; box-shadow: none; }
+  .links a strong, .links li:nth-child(3n) a strong, .links li:nth-child(3n+2) a strong { color: var(--akzent); }
+  .links a strong::before { content: "> " / ""; }
+  .links a:hover, .links a:focus-visible { box-shadow: var(--glimmen); }
+  .spende { background: var(--flaeche); border-color: var(--rand); border-radius: 0; box-shadow: none; }
+  .spende strong, .spende a { color: var(--akzent); }
+
+  button, a.knopf, .fuss .version, fieldset, .geheim, .meldung,
+  input[type=text], input[type=password], input[type=number], input[type=date], select, textarea { border-radius: 0; }
+  button:hover, a.knopf:hover { box-shadow: var(--glimmen); }
+  button.zweit, button.zweit:hover, button.link, button.link:hover { box-shadow: none; }
+  button.link { border-radius: 0; }
+  button.gefahr { box-shadow: none; }
+  button.gefahr:hover { background: #ffb3b3; border-color: #ffb3b3; box-shadow: none; }
+  .meldung.fehler, .meldung.hinweis, .meldung.warnung { box-shadow: none; }
+
+  th, td { border-bottom-color: rgb(18 165 68 / .5); }
+  .anzeige .spur { stroke: #0b3d1c; }
+  .balken .spur { fill: #0b3d1c; }
+  svg.verlauf, .schaubild svg { border-color: var(--linie); border-radius: 0; }
+  .schaubild .raster { stroke: #0b3d1c; }
+}
+/* Schmale Bildschirme: keine Ränder neben der Spalte, dafür schimmert der
+   Regen etwas stärker zwischen den Flächen durch. */
+@media screen and (forced-colors: none) and (max-width: 50rem) {
+  :root { --schleier: rgb(0 5 2 / .82); }
+  main { padding-inline: 1rem; border-inline: 0; box-shadow: none; }
+}
+@media screen and (forced-colors: none) and (prefers-reduced-motion: no-preference) {
+  .marke::before, h1 { animation: none; }
+}

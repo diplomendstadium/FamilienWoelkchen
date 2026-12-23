@@ -113,21 +113,25 @@ func (s *Server) fehler(w http.ResponseWriter, r *http.Request, status int, msg 
 
 // Stil liefert das gemeinsame Stylesheet eines Erscheinungsbilds (SPEC.md
 // 10.1) für Startseite, Verwaltung und Etherpad-Startseite: die
-// Neon-Werkstatt oder den Farbblock einer schlichten Fassung vor deren
-// gemeinsamem Aufbau. Unbekannte Werte ergeben den Standard.
+// Neon-Werkstatt, diese mit den Änderungen und dem Zeichenregen von Matrix
+// dahinter oder den Farbblock einer schlichten Fassung vor deren gemeinsamem
+// Aufbau. Unbekannte Werte ergeben den Standard.
 func Stil(bild string) []byte {
 	switch erscheinungsbild.Normal(bild) {
 	case erscheinungsbild.Hell:
-		return schlicht("web/schlicht-hell.css")
+		return stilAus("web/schlicht-hell.css", "web/schlicht.css")
 	case erscheinungsbild.Dunkel:
-		return schlicht("web/schlicht-dunkel.css")
+		return stilAus("web/schlicht-dunkel.css", "web/schlicht.css")
+	case erscheinungsbild.Matrix:
+		return stilAus("web/stil.css", "web/matrix.css", "web/matrix-regen.css")
 	}
-	b, _ := webFS.ReadFile("web/stil.css")
-	return b
+	return stilAus("web/stil.css")
 }
 
-func schlicht(farben string) []byte {
-	f, _ := webFS.ReadFile(farben)
-	a, _ := webFS.ReadFile("web/schlicht.css")
-	return append(append(f, '\n'), a...)
+func stilAus(dateien ...string) []byte {
+	teile := make([][]byte, len(dateien))
+	for i, d := range dateien {
+		teile[i], _ = webFS.ReadFile(d)
+	}
+	return bytes.Join(teile, []byte("\n"))
 }

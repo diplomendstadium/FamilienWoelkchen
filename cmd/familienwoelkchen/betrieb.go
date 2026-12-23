@@ -509,9 +509,7 @@ func updateCmd(args []string, stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if art == "update-netz" {
-		fmt.Fprintln(stdout, "Dieses Update darf Firewall und SSH ändern. Sobald die Anzeige „warte auf Bestätigung“ meldet,")
-		fmt.Fprintln(stdout, "eine zweite SSH-Verbindung öffnen und dort „sudo familienwoelkchen install --ssh-bestaetigen“ ausführen.")
-		fmt.Fprintln(stdout, "Ohne Bestätigung innerhalb von 9 Minuten werden Firewall und SSH zurückgenommen und das Update zurückgesetzt.")
+		fmt.Fprint(stdout, netzVorabText)
 	}
 	r, err := broker.Call(ctx, "job.starten", map[string]string{"art": art})
 	if err != nil || !r.OK {
@@ -588,7 +586,13 @@ func folgeJob(ctx context.Context, stdout io.Writer, id int64) (job.Job, bool) {
 	t := time.NewTicker(time.Second)
 	defer t.Stop()
 	var brokerWeg time.Time
+	netz := netzAnsage{lesen: install.LeseNetzWarten, jetzt: time.Now, zeile: disp.Println, taetigkeit: disp.Activity, terminal: disp.Interactive()}
 	for {
+		// Vor dem Abruf des Auftrags: Die Aufforderung muss auch erscheinen,
+		// während das Update den Broker neu startet.
+		if j.Art == "update-netz" && netz.takt() {
+			brokerWeg = time.Time{}
+		}
 		if j.Schritt != schritt && j.Schritt < len(steps) && j.Zustand != job.Queued {
 			schritt = j.Schritt
 			disp.Begin(schritt, steps[schritt].Name)

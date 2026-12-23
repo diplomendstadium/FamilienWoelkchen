@@ -1,0 +1,50 @@
+# Statistikbild am Anfang des README (tools/statistik.py): täglich und nach jeder
+# Freigabe neu gezählt. Das Bild liegt allein auf dem Zweig „statistik“, der stets
+# aus genau einem Commit besteht; main, Tags und Freigaben berührt der Lauf nicht.
+# Er braucht außer dem Token des Laufs keine Geheimnisse; schreiben darf er nur
+# Inhalte dieses Repositorys.
+# Fremde Actions sind auf einen Commit festgelegt, nicht auf ein Tag.
+name: statistik
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  release:
+    types: [published]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: statistik
+  cancel-in-progress: false
+
+jobs:
+  bild:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Bild erzeugen und auf dem Zweig „statistik“ ablegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          mkdir "$RUNNER_TEMP/bild"
+          python3 -I tools/statistik.py "$RUNNER_TEMP/bild/statistik.svg"
+          export GIT_INDEX_FILE="$RUNNER_TEMP/index"
+          blob=$(git hash-object -w "$RUNNER_TEMP/bild/statistik.svg")
+          git update-index --add --cacheinfo "100644,$blob,statistik.svg"
+          baum=$(git write-tree)
+          export GIT_AUTHOR_NAME="github-actions[bot]" GIT_AUTHOR_EMAIL="41898282+github-actions[bot]@users.noreply.github.com"
+          export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+          commit=$(git commit-tree "$baum" -m "Statistikbild für das README")
+          git push --force origin "$commit:refs/heads/statistik"

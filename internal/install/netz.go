@@ -322,6 +322,42 @@ func NetRollback(ctx context.Context) error {
 	return nil
 }
 
+// BestaetigungsFrist ist die Standardfrist für die Bestätigung einer
+// Netzänderung aus einer neuen SSH-Verbindung.
+const BestaetigungsFrist = 9 * time.Minute
+
+// NetzWarten beschreibt, ob gerade eine Netzänderung auf ihre Bestätigung
+// wartet. Der Installer eines Updates läuft im Hintergrund und kann selbst
+// nichts im Terminal zeigen; „familienwoelkchen update“ liest den Stand hier
+// (nur root).
+type NetzWarten struct {
+	// Seit ist der Zeitpunkt der Änderung, null ohne wartende Änderung.
+	Seit time.Time
+	// Port ist der SSH-Port, auf dem die zweite Verbindung ankommt.
+	Port int
+	// Bestaetigt: Die Bestätigung liegt vor, der Installer übernimmt sie gleich.
+	Bestaetigt bool
+	// Zurueckgenommen: Die letzte Netzänderung wurde zurückgenommen.
+	Zurueckgenommen bool
+}
+
+// LeseNetzWarten liefert den aktuellen Stand.
+func LeseNetzWarten() NetzWarten {
+	var w NetzWarten
+	if b, err := os.ReadFile(ChangeFile); err == nil {
+		if s, err := strconv.ParseInt(strings.TrimSpace(string(b)), 10, 64); err == nil {
+			w.Seit, w.Port = time.Unix(s, 0), currentSSHPort()
+		}
+	}
+	if _, err := os.Stat(ConfirmFile); err == nil {
+		w.Bestaetigt = true
+	}
+	if st, err := LoadState(); err == nil && st != nil {
+		w.Zurueckgenommen = st.Steps["netz"] == "zurueckgenommen"
+	}
+	return w
+}
+
 // ConfirmSSH bestätigt eine Netzänderung. Zulässig nur aus einer SSH-Sitzung,
 // die nach der Änderung aufgebaut wurde: Das beweist, dass neue Anmeldungen
 // durch Firewall und SSH-Konfiguration hindurch funktionieren.

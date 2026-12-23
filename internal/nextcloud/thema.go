@@ -2,11 +2,12 @@ package nextcloud
 
 // Erscheinungsbild (SPEC.md 10.1, 10.2): Nextcloud erscheint im Stil der
 // übrigen Seiten – Name, Akzentfarbe, bei der Neon-Werkstatt der
-// Neon-Hintergrund für Anmeldung und Dashboard, bei den schlichten Fassungen
-// eine einfarbige Fläche und das erzwungene helle oder dunkle Thema,
+// Neon-Hintergrund für Anmeldung und Dashboard, bei Matrix ein stehender
+// Zeichenregen mit dem dunklen Thema, bei den schlichten Fassungen eine
+// einfarbige Fläche und das erzwungene helle oder dunkle Thema,
 // Wölkchen als Logo und Favicon. Gesetzt wird alles mit dem mitgelieferten
-// Theming über occ; keine zusätzliche App. Die Bilder erzeugt
-// tools/nextcloud-thema.py.
+// Theming über occ; keine zusätzliche App. Die Bilder erzeugen
+// tools/nextcloud-thema.py und tools/matrix-regen.py.
 
 import (
 	"context"
@@ -21,7 +22,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 )
 
-//go:embed thema/hintergrund.svg thema/logo.svg thema/favicon.png thema/logo-hell.svg thema/favicon-hell.png thema/logo-dunkel.svg thema/favicon-dunkel.png
+//go:embed thema/hintergrund.svg thema/logo.svg thema/favicon.png thema/logo-hell.svg thema/favicon-hell.png thema/logo-dunkel.svg thema/favicon-dunkel.png thema/hintergrund-matrix.svg thema/logo-matrix.svg thema/favicon-matrix.png
 var themaDateien embed.FS
 
 // Werte des Erscheinungsbilds.
@@ -39,8 +40,8 @@ const (
 // themaFassung ist das Erscheinungsbild von Nextcloud zu einem Erscheinungsbild
 // der übrigen Seiten (SPEC.md 10.1, 10.2).
 type themaFassung struct {
-	// Farbe ist die Akzentfarbe, Grund die Hintergrundfarbe (bei der
-	// Neon-Werkstatt nur, falls das Bild nicht lädt).
+	// Farbe ist die Akzentfarbe, Grund die Hintergrundfarbe (mit
+	// Hintergrundbild nur, falls es nicht lädt).
 	Farbe, Grund string
 	// Bilder ordnet die Bildschlüssel von theming:config den Dateien zu;
 	// logoheader ist das kleine Logo in der Kopfleiste. Ohne Eintrag für
@@ -59,6 +60,11 @@ func fassung(bild string) themaFassung {
 	case erscheinungsbild.Dunkel:
 		return themaFassung{Farbe: "#e3b766", Grund: "#1c1a17", Modus: "dark",
 			Bilder: [][2]string{{"logo", "logo-dunkel.svg"}, {"logoheader", "logo-dunkel.svg"}, {"favicon", "favicon-dunkel.png"}}}
+	case erscheinungsbild.Matrix:
+		// Der Regen steht hier still: Als bewegtes Hintergrundbild zeichnet der
+		// Browser ihn in jedem Einzelbild neu und lastet Geräte dauerhaft aus.
+		return themaFassung{Farbe: "#2bff6e", Grund: "#000000", Modus: "dark",
+			Bilder: [][2]string{{"background", "hintergrund-matrix.svg"}, {"logo", "logo-matrix.svg"}, {"logoheader", "logo-matrix.svg"}, {"favicon", "favicon-matrix.png"}}}
 	}
 	// Neon-Werkstatt: Akzent wie der Rand der übrigen Seiten.
 	return themaFassung{Farbe: "#7a52ff", Grund: "#0f0820",

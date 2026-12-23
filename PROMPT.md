@@ -1,6 +1,6 @@
 # Arbeitsauftrag für einen KI-Entwicklungsagenten: FamilienWölkchen
 
-Aktuelle Softwareversion: **v2.4**. Stand: 23. Dezember 2026.
+Aktuelle Softwareversion: **v2.5**. Stand: 23. Dezember 2026.
 Zielrepository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 
 ## Auftrag

@@ -1,6 +1,6 @@
 # FamilienWölkchen – Arbeitsprozess
 
-Aktuelle Softwareversion: **v2.4**. Stand: 23. Dezember 2026.
+Aktuelle Softwareversion: **v2.5**. Stand: 23. Dezember 2026.
 Produktspezifikation: [SPEC.md](SPEC.md). Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 
 Dieses Dokument beschreibt, wie FamilienWölkchen entwickelt, geprüft und
@@ -397,7 +397,7 @@ eingerichtetem GitHub-Schreibzugang. Sie erzeugt keine neuen Signierschlüssel.
 ```bash
 set -euo pipefail
 
-FW_VERSION='v2.4'
+FW_VERSION='v2.5'
 FW_SIGNING_KEY='/ABSOLUTER/PFAD/ZUM/SSH-SIGNIERSCHLUESSEL'
 FW_SIGNING_PUBLIC_KEY="${FW_SIGNING_KEY}.pub"
 FW_RELEASE_DIR="dist/${FW_VERSION}"

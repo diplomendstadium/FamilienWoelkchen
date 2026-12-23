@@ -169,7 +169,7 @@ func Run(ctx context.Context, opt Options) int {
 		opt.In = os.Stdin
 	}
 	if opt.ConfirmTimeout == 0 {
-		opt.ConfirmTimeout = 9 * time.Minute
+		opt.ConfirmTimeout = BestaetigungsFrist
 	}
 	if opt.CertTimeout == 0 {
 		opt.CertTimeout = 6 * time.Minute
