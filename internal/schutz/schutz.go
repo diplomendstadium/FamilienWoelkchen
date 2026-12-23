@@ -251,6 +251,24 @@ func (l *Limiter) Allow(ip netip.Addr, account string) Entscheidung {
 	return d
 }
 
+// Erstatten gibt das Kontingent eines Versuchs zurück, der kein Fehlversuch
+// war. Dienste, bei denen nur Fehlversuche zählen (IMAP, Mailversand), buchen
+// vorab mit Allow und erstatten nach Erfolg; so überschreiten auch viele
+// gleichzeitige Versuche die Grenze nicht.
+func (l *Limiter) Erstatten(ip netip.Addr) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if !ip.IsValid() {
+		ip = netip.IPv4Unspecified()
+	}
+	k, key := l.Classify(ip)
+	if el, ok := l.src[k].m[key]; ok {
+		b := &el.Value.(*entry).b
+		b.tokens = min(l.g.SrcBurst, b.tokens+1)
+	}
+	l.service[k].tokens = min(l.g.ServiceBurst, l.service[k].tokens+1)
+}
+
 // Result meldet das Ergebnis eines zugelassenen Versuchs für den Kontobackoff.
 func (l *Limiter) Result(k Klasse, account string, success bool) {
 	l.mu.Lock()

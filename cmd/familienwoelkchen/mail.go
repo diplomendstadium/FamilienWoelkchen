@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +13,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -171,6 +171,30 @@ func mailDienstCmd(stderr io.Writer) int {
 			stop()
 		}
 	}()
+	// Anmeldeschutz für IMAP und Versand (SPEC.md 7.5): Dovecot fragt vor jeder
+	// Passwortprüfung. Seine Schnittstelle kennt nur HTTP; das Geheimnis hält
+	// andere lokale Konten fern.
+	geheim, err := readLimited(filepath.Join(os.Getenv("CREDENTIALS_DIRECTORY"), mail.AnmeldeCredential), 256)
+	if err != nil {
+		fmt.Fprintln(stderr, "Schlüssel des Anmeldeschutzes fehlt (LoadCredential)")
+		return 1
+	}
+	schutz, err := mail.NeuerAnmeldeschutz(k.TunnelNetze, strings.TrimSpace(string(geheim)), d.Sicht)
+	if err != nil {
+		fmt.Fprintln(stderr, "Anmeldeschutz:", err)
+		return 1
+	}
+	al, err := net.Listen("tcp", mail.AnmeldeAdresse)
+	if err != nil {
+		fmt.Fprintln(stderr, "Anmeldeschutz:", err)
+		return 1
+	}
+	go func() {
+		if err := schutz.Bedienen(ctx, al); err != nil && ctx.Err() == nil {
+			log.Printf("Anmeldeschutz: %v", err)
+			stop()
+		}
+	}()
 	ui, err := lokalrpc.Lauschen(mail.Socket, mail.SocketGrp, d.Ops())
 	if err != nil {
 		fmt.Fprintln(stderr, "Socket:", err)
@@ -210,7 +234,8 @@ func mailZertifikatCmd(stdout, stderr io.Writer) int {
 //
 //	belegung ID…         (fw-vmail) Größe und Mailzahl als JSON
 //	loeschen ID          (fw-vmail) Postfachverzeichnis löschen
-//	ablegen ID BASE64    (fw-vmail) Warnmail am Kontingent vorbei ablegen
+//	ablegen ID LOGIN KONTINGENT
+//	                     (fw-vmail) Warnmail am Kontingent vorbei ablegen
 //	submission-beenden   (postfix)  laufende Submission-Prozesse beenden
 func mailPostfachCmd(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
@@ -252,14 +277,22 @@ func mailPostfachCmd(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, err)
 			return 1
 		}
-	case args[0] == "ablegen" && len(args) == 3:
+	case args[0] == "ablegen" && len(args) == 4:
 		id, ok := mail.GueltigeID(args[1])
-		n, err := base64.StdEncoding.DecodeString(args[2])
-		if !ok || err != nil || !mail.GueltigeWarnmail(n) {
+		kontingent, err := strconv.ParseInt(args[3], 10, 64)
+		if !ok || err != nil {
 			fmt.Fprintln(stderr, "Warnmail ungültig")
 			return 2
 		}
-		if err := mail.MaildirAblegen(filepath.Join(mail.PostfachDir, strconv.FormatInt(id, 10), "Maildir"), n); err != nil {
+		var k mail.Konfig
+		b, err := os.ReadFile(mail.KonfigPfad)
+		if err == nil {
+			err = json.Unmarshal(b, &k)
+		}
+		if err == nil {
+			err = mail.WarnmailAblegen(mail.PostfachDir, k.Domain, id, args[2], kontingent, time.Now())
+		}
+		if err != nil {
 			fmt.Fprintln(stderr, err)
 			return 1
 		}

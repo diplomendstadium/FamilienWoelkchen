@@ -613,10 +613,7 @@ func (d *Dienst) TestblockZugaengeNeu(ctx context.Context, id int64) (TestZugaen
 	}
 	// Befund F-05: Das Erneuern eines Blocks zählt als ein neuer Zugang und
 	// wird vorher gemeldet; vermerkt wird es vor dem Setzen.
-	if err := d.zugangFreigeben(ctx); err != nil {
-		return TestZugaenge{}, err
-	}
-	if err := d.S.ZugangVermerken(ctx); err != nil {
+	if err := d.zugangErneuern(ctx, func() error { return d.S.ZugangVermerken(ctx) }); err != nil {
 		return TestZugaenge{}, err
 	}
 	pruef := map[int64]string{}

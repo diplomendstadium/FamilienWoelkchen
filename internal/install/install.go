@@ -11,7 +11,6 @@ package install
 import (
 	"archive/tar"
 	"bufio"
-	"compress/gzip"
 	"context"
 	"crypto/x509"
 	"errors"
@@ -28,6 +27,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/artifactscan"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/componentframe"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/integritaet"
@@ -216,6 +217,12 @@ einen Dateideskriptor: --zugangsdaten-fd 3 3>/root/zugangsdaten.txt
 Es wurde nichts verändert.`)
 		return ExitUsage
 	}
+	if !opt.CheckOnly && opt.ZugangsdatenFD > 0 {
+		if err := zugangsdatenFDPruefen(opt.ZugangsdatenFD); err != nil {
+			fmt.Fprintln(in.out, err.Error()+". Es wurde nichts verändert.")
+			return ExitUsage
+		}
+	}
 	if !opt.CheckOnly && in.st == nil {
 		if code := in.confirmFingerprint(); code != 0 {
 			return code
@@ -243,6 +250,18 @@ Es wurde nichts verändert.`)
 		}
 		pin.Known = &releaseverify.State{InstalledVersion: v, InstalledManifestSHA256: in.st.ManifestSHA256,
 			HighestVersion: v, HighestManifestSHA256: in.st.ManifestSHA256}
+		if opt.Update {
+			// Auch beim Aufruf von Hand nie unter die höchste je geprüfte
+			// Freigabe (Audit v2.3, M-8).
+			h, sha, err := hoechsteFreigabe(ctx, betriebdb.Path)
+			if err != nil {
+				fmt.Fprintln(in.out, "Gespeicherter Freigabestand nicht lesbar:", err)
+				return ExitStep
+			}
+			if version.Less(v, h) {
+				pin.Known.HighestVersion, pin.Known.HighestManifestSHA256 = h, sha
+			}
+		}
 	}
 	pdisp := progress.New("Vorprüfung", preflight.Steps, progress.Options{Out: in.out, ForceNonInteractive: opt.ForceStructured})
 	pdisp.Start()
@@ -256,6 +275,16 @@ Es wurde nichts verändert.`)
 	if opt.CheckOnly {
 		return ExitOK
 	}
+	frei, ok, err := sysx.Sperren(sperrPfad)
+	if err != nil {
+		fmt.Fprintln(in.out, "Installersperre:", err)
+		return ExitStep
+	}
+	if !ok {
+		fmt.Fprintln(in.out, "Gerade läuft schon eine Installation oder ein Update. Bitte warten, bis sie fertig ist, und dann erneut aufrufen. Es wurde nichts verändert.")
+		return ExitStep
+	}
+	defer frei()
 	in.facts = facts
 	in.rel = facts.Release
 	if code := in.waehleNextcloud(); code != 0 {
@@ -684,6 +713,10 @@ func (in *installer) stepRelease(ctx context.Context) error {
 		return failStep(ExitStep, "die gesicherte Freigabe ist ungültig ("+releaseverify.CodeOf(err)+")",
 			"Die Freigabedateien erneut beziehen und das Startskript nach README prüfen.")
 	}
+	if res.ManifestSHA256 != in.rel.ManifestSHA256 {
+		return failStep(ExitStep, "die gesicherte Freigabe ist nicht die geprüfte",
+			"Während der Installation keine Freigabedateien austauschen und den Aufruf wiederholen.")
+	}
 	in.frame = res.Manifest.ComponentFrame
 	in.disp.Activity("Programm installieren")
 	var prog manifest.File
@@ -756,7 +789,7 @@ func extractProgram(archive, dir, ver string) error {
 		return err
 	}
 	defer f.Close()
-	gz, err := gzip.NewReader(f)
+	gz, err := artifactscan.OeffneGzip(f)
 	if err != nil {
 		return err
 	}
@@ -771,7 +804,7 @@ func extractProgram(archive, dir, ver string) error {
 			return err
 		}
 	}
-	got := 0
+	gelesen := map[string]bool{}
 	for {
 		h, err := tr.Next()
 		if err == io.EOF {
@@ -785,7 +818,7 @@ func extractProgram(archive, dir, ver string) error {
 			continue
 		}
 		mode, known := allowed[rel]
-		if !ok || !known || h.Typeflag != tar.TypeReg || h.Size > 256<<20 {
+		if !ok || !known || gelesen[rel] || h.Typeflag != tar.TypeReg || h.Size > 256<<20 {
 			return fmt.Errorf("unerwarteter Eintrag %q", h.Name)
 		}
 		p := filepath.Join(dir, rel)
@@ -799,10 +832,13 @@ func extractProgram(archive, dir, ver string) error {
 		if n != h.Size {
 			return fmt.Errorf("Eintrag %q unvollständig", h.Name)
 		}
-		got++
+		gelesen[rel] = true
 	}
-	if got != len(allowed) {
+	if len(gelesen) != len(allowed) {
 		return errors.New("Programmarchiv unvollständig")
+	}
+	if err := gz.Abschluss(); err != nil {
+		return fmt.Errorf("Programmarchiv: %w", err)
 	}
 	return nil
 }

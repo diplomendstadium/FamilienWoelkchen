@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -71,6 +72,13 @@ func TestKonfig(t *testing.T) {
 		}
 		if aus := strings.Contains(k, `modules_disabled = { "s2s" }`); aus == foed {
 			t.Errorf("Föderation %v: s2s-Schalter falsch", foed)
+		}
+	}
+	// Ohne IPv6 nur IPv4 (Audit v2.3, N-8).
+	for _, v6 := range []bool{true, false} {
+		k, _ := Konfig(KonfigDaten{Domain: "familie.test", IPv6: v6, UploadGesamt: UploadGesamt(1e9)})
+		if strings.Contains(k, "\ninterfaces = { \"0.0.0.0\" }\n") == v6 {
+			t.Errorf("IPv6 %v: Lauschadressen falsch", v6)
 		}
 	}
 	// Die Module stehen im Binärprogramm, jedes mit seinem Shell-Befehl bzw.
@@ -620,5 +628,65 @@ func TestOnlineAntwort(t *testing.T) {
 	}
 	if _, err := onlineAntwort("Error: kaputt"); err == nil {
 		t.Error("unerwartete Antwort angenommen")
+	}
+}
+
+// Audit v2.3, M-3: Gleichzeitige Versuche überschreiten die Stundengrenze
+// nicht, richtige PINs zählen nicht, und eine neue PIN beginnt bei null.
+func TestPINNebenlaeufig(t *testing.T) {
+	ctx := context.Background()
+	d, _, _ := testDienst(t)
+	if err := d.PINSetzen(ctx, "sommerfest", 14, 50); err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	var falsch atomic.Int32
+	for range 3 * PINFehlStunde {
+		wg.Go(func() {
+			var fe *Fehler
+			if _, err := d.PINKonto(ctx, "falsch!!", "berta", "ein langes passwort"); errors.As(err, &fe) && fe.Code == CodePINFalsch {
+				falsch.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if falsch.Load() != PINFehlStunde {
+		t.Errorf("%d Versuche geprüft, erlaubt sind %d", falsch.Load(), PINFehlStunde)
+	}
+	if err := d.PINSetzen(ctx, "herbstfest", 14, 50); err != nil {
+		t.Fatal(err)
+	}
+	namen := strings.Fields("anton berta caesar dora emil fritz gustav heinrich ida julius konrad ludwig martha nordpol")
+	for i := range PINFehlStunde + 2 {
+		if _, err := d.PINKonto(ctx, "herbstfest", namen[i], "ein langes passwort"); err != nil {
+			t.Fatalf("richtige PIN %d: %v", i, err)
+		}
+	}
+	if p, _, _, _ := d.Reg.PINLesen(ctx); p.Fehlversuche != 0 {
+		t.Errorf("richtige PINs zählen als Fehlversuche: %d", p.Fehlversuche)
+	}
+}
+
+// Audit v2.3, N-6: Ein Registerkonto ohne Prosody-Konto bleibt nicht ewig,
+// sondern durchläuft Vorwarnung und Frist.
+func TestInaktivOhneProsodykonto(t *testing.T) {
+	ctx := context.Background()
+	d, f, jetzt := testDienst(t)
+	if _, err := d.KontoAnlegen(ctx, "anna"); err != nil {
+		t.Fatal(err)
+	}
+	delete(f.konten, "anna")
+	d.Online = func(context.Context, string, string) (bool, error) { return false, errors.New("kein Konto") }
+	start := jetzt.In(d.Loc)
+	*jetzt = start.AddDate(0, InaktivMonate, -VorwarnTage)
+	if te, err := d.Taeglich(ctx, 0); err != nil || te.Gewarnt != 1 || te.Geloescht != 0 {
+		t.Fatalf("Vorwarnung: %+v %v", te, err)
+	}
+	*jetzt = start.AddDate(0, InaktivMonate, 0)
+	if te, err := d.Taeglich(ctx, 0); err != nil || te.Geloescht != 1 {
+		t.Fatalf("Löschung: %+v %v", te, err)
+	}
+	if _, err := d.Reg.KontoNach(ctx, "anna"); err == nil {
+		t.Error("Registereintrag übrig")
 	}
 }

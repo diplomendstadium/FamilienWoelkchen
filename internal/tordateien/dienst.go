@@ -198,21 +198,24 @@ func (a *Ablage) Onion() http.Handler {
 			http.Error(w, "Methode nicht erlaubt", http.StatusMethodNotAllowed)
 			return
 		}
-		switch r.URL.Path {
-		case "/stil.css":
-			statisch(w, "web/onion.css", "text/css; charset=utf-8")
-			return
-		case "/age.js":
-			statisch(w, "web/age.js", "text/javascript; charset=utf-8")
-			return
-		case "/seite.js":
-			statisch(w, "web/seite.js", "text/javascript; charset=utf-8")
-			return
-		case "/age-lizenzen.txt":
-			statisch(w, "web/age-lizenzen.txt", "text/plain; charset=utf-8")
-			return
-		}
 		f, ok := a.onionFreigabe(r)
+		// Statische Dateien nur zu einer aktiven Freigabe (Audit v2.3, N-13).
+		if ok {
+			switch r.URL.Path {
+			case "/stil.css":
+				statisch(w, "web/onion.css", "text/css; charset=utf-8")
+				return
+			case "/age.js":
+				statisch(w, "web/age.js", "text/javascript; charset=utf-8")
+				return
+			case "/seite.js":
+				statisch(w, "web/seite.js", "text/javascript; charset=utf-8")
+				return
+			case "/age-lizenzen.txt":
+				statisch(w, "web/age-lizenzen.txt", "text/plain; charset=utf-8")
+				return
+			}
+		}
 		switch r.URL.Path {
 		case "/":
 			a.seite(w, f, ok)

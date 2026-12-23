@@ -153,7 +153,12 @@ func TestBetriebAblauf(t *testing.T) {
 		t.Fatal(r)
 	}
 	// ENOSPC-Meldung eines Dienstes führt sofort in D4.
-	if r := call(t, "fw-admin", "platte.enospc", nil); !r.OK || r.Daten.(map[string]any)["stufe"] != "D4" {
+	for _, k := range []string{"fw-admin", "fw-mail", "fw-vpn", "fw-tordateien", "fw-monitor"} {
+		if r := call(t, k, "platte.enospc", nil); r.OK {
+			t.Fatalf("%s darf den Notbetrieb auslösen", k)
+		}
+	}
+	if r := call(t, "root", "platte.enospc", nil); !r.OK || r.Daten.(map[string]any)["stufe"] != "D4" {
 		t.Fatal(r)
 	}
 	// Neustart des Brokers: gespeicherter Zustand gilt weiter.
@@ -270,7 +275,19 @@ func TestVollbackupStarten(t *testing.T) {
 		t.Fatalf("ohne Empfänger: %+v", r)
 	}
 	_, e, _ := sicherung.NeuerSchluessel()
-	call(t, "fw-admin", "sicherung.empfaenger", map[string]string{"empfaenger": e})
+	// Den Empfänger setzt nur der Root-Befehl, nie der Broker (Audit v2.3, H-1).
+	for _, k := range []string{"fw-admin", "root"} {
+		if r := call(t, k, "sicherung.empfaenger", map[string]string{"empfaenger": e}); r.OK {
+			t.Fatalf("Broker nimmt den Empfänger von %s an", k)
+		}
+	}
+	est, err := events()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := betriebdb.SetzeEinstellung(context.Background(), est.DB(), "sicherung.empfaenger", e, Now()); err != nil {
+		t.Fatal(err)
+	}
 	r = call(t, "fw-admin", "sicherung.voll.starten", map[string]bool{"nextcloud": true, "mail": false})
 	var d struct {
 		Token string `json:"token"`

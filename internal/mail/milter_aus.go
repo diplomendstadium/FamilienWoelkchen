@@ -166,7 +166,8 @@ func (v *Sicht) zulaessig(p PostfachSicht, adresse string) (ok, neu bool) {
 	if !vorhanden {
 		return true, true
 	}
-	return !a.Gesperrt && !a.Postfach, false
+	// Abgelaufene Testadressen gelten wie gesperrte Aliase (SPEC.md 15.7).
+	return !a.Gesperrt && !a.Postfach && !v.abgelaufen(a.Sperre), false
 }
 
 // ablehnung wählt die Antwort für einen unzulässigen Absender: Beim

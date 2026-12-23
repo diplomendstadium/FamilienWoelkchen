@@ -17,6 +17,7 @@ ExecStart=/usr/local/sbin/familienwoelkchen mail-dienst
 User=fw-maild
 Group=fw-maild
 SupplementaryGroups=fw-broker
+LoadCredential=anmeldeschutz:/etc/familienwoelkchen/geheim/mail-anmeldeschutz.key
 UMask=0077
 RuntimeDirectory=familienwoelkchen-maild
 RuntimeDirectoryMode=0755

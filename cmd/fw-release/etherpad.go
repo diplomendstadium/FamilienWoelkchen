@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -198,15 +199,31 @@ func etherpadHolen(work string, pin etherpadPin, stdout io.Writer) (string, int6
 	if err := decodeLoose(filepath.Join(src, "package.json"), &pkg); err != nil {
 		return "", 0, err
 	}
-	if pkg.PackageManager != "pnpm@"+pin.PNPM {
+	if !pnpmPasst(pkg.PackageManager, pin.PNPM) {
 		return "", 0, fmt.Errorf("Etherpad verlangt %s, festgelegt ist pnpm@%s", pkg.PackageManager, pin.PNPM)
 	}
 	return src, sec, nil
 }
 
+// pnpmPasst lässt neben der von Etherpad genannten pnpm-Version auch eine
+// höhere derselben Hauptversion zu: Sicherheitskorrekturen des Bauwerkzeugs
+// sollen nicht auf das nächste Etherpad warten.
+func pnpmPasst(verlangt, gepinnt string) bool {
+	verlangt, _, _ = strings.Cut(strings.TrimPrefix(verlangt, "pnpm@"), "+")
+	if !semverRe.MatchString(verlangt) || !semverRe.MatchString(gepinnt) {
+		return false
+	}
+	var a, b [3]int
+	fmt.Sscanf(verlangt, "%d.%d.%d", &a[0], &a[1], &a[2])
+	fmt.Sscanf(gepinnt, "%d.%d.%d", &b[0], &b[1], &b[2])
+	return a[0] == b[0] && slices.Compare(b[:], a[:]) >= 0
+}
+
 func pnpmEnv(work string) []string {
 	return []string{"CI=true", "npm_config_store_dir=" + filepath.Join(work, "store"), "npm_config_cache=" + filepath.Join(work, "npm-cache"),
-		"npm_config_update_notifier=false", "COREPACK_ENABLE_STRICT=0"}
+		"npm_config_update_notifier=false", "COREPACK_ENABLE_STRICT=0",
+		// Die gepinnte Version selbst verwenden, nicht die aus package.json.
+		"npm_config_manage_package_manager_versions=false", "pnpm_config_manage_package_manager_versions=false", "pnpm_config_pm_on_fail=ignore"}
 }
 
 // Eigene npm-Overrides (docs/s8/etherpad-npm-luecken.md): overrides.yaml hebt

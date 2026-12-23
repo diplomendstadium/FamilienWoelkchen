@@ -108,6 +108,31 @@ func (a Adapter) Wiederherstellen(ctx context.Context, dateien map[string][]byte
 	return systemctl(ctx, "start", Unit)
 }
 
+// RueckwegAnlegen hält den Filter an und sichert seine Datenbank.
+func (a Adapter) RueckwegAnlegen(ctx context.Context, dir string) error {
+	if err := a.dienst(ctx, "stop"); err != nil {
+		return err
+	}
+	return sicherung.DateienSichern(dir, sicherung.MitJournal(a.db())...)
+}
+
+func (a Adapter) Zuruecknehmen(ctx context.Context, dir string) error {
+	if err := a.dienst(ctx, "stop"); err != nil {
+		return err
+	}
+	return sicherung.DateienZurueck(dir)
+}
+
+func (a Adapter) Freigeben(ctx context.Context) error { return a.dienst(ctx, "start") }
+func (Adapter) RueckwegEntfernen() error              { return nil }
+
+func (a Adapter) dienst(ctx context.Context, verb string) error {
+	if a.OhneDienst {
+		return nil
+	}
+	return systemctl(ctx, verb, Unit)
+}
+
 func systemctl(ctx context.Context, verb, unit string) error {
 	r, err := sysx.Run(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{verb, unit}, Timeout: 90 * time.Second})
 	if err != nil {

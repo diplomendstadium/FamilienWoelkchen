@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"os"
 	"os/signal"
@@ -61,7 +62,9 @@ func vollbackupCmd(args []string, stderr io.Writer) int {
 		return 2
 	}
 	if len(args) == 1 && args[0] == "--aufraeumen" {
-		vollSperrenAufheben(context.Background())
+		if _, err := sperrenAufheben(context.Background(), sicherung.VollSperre); err != nil {
+			fmt.Fprintln(os.Stderr, "Sperren des Vollbackups nicht aufgehoben:", err)
+		}
 		return 0
 	}
 	if len(args) != 0 {
@@ -328,35 +331,56 @@ func (f *fortschrittSchreiber) Write(b []byte) (int, error) {
 	return n, err
 }
 
-// vollSperrenAufheben hebt die Sperren eines abgebrochenen Vollbackups auf
-// (ExecStopPost des Dienstes, Jobausführer nach einem Neustart).
-func vollSperrenAufheben(ctx context.Context) bool {
-	sp, ok := sicherung.LeseSperre()
+// sperrenAufheben hebt die Sperren einer Sicherung auf (Vollbackup:
+// ExecStopPost des Dienstes; Jobausführer nach Abbruch oder Neustart; kleine
+// Sicherung nach jedem Lauf). Scheitert ein Teil, bleibt der Vermerk für den
+// nächsten Versuch liegen. war meldet, ob es eine Sperre gab.
+func sperrenAufheben(ctx context.Context, pfad string) (war bool, err error) {
+	sp, ok := sicherung.LeseSperre(pfad)
 	if !ok {
-		if _, err := os.Stat(sicherung.VollSperre); err != nil {
-			return false
+		if _, err := os.Stat(pfad); err != nil {
+			return false, nil
 		}
 		// Unlesbar: vorsichtshalber alles aufheben.
 		sp = sicherung.VollSperreDaten{Nextcloud: true, Mail: true}
 	}
+	var fehler []error
+	starten := func(unit string) {
+		r, err := sysx.Run(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"start", unit}, Timeout: 2 * time.Minute})
+		if err == nil && r.ExitCode != 0 {
+			err = fmt.Errorf("%s startet nicht", unit)
+		}
+		fehler = append(fehler, err)
+	}
 	if sp.Nextcloud && nextcloud.Installiert() {
-		nextcloud.Adapter{}.Occ.Ausfuehren(ctx, "maintenance:mode", "--off")
+		_, err := nextcloud.Adapter{}.Occ.Ausfuehren(ctx, "maintenance:mode", "--off")
+		fehler = append(fehler, err)
 	}
 	if sp.Mail && mail.Installiert() {
-		sysx.Run(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"start", "dovecot.service"}, Timeout: 2 * time.Minute})
+		starten("dovecot.service")
 	}
 	if etherpad.Installiert() {
-		sysx.Run(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"start", etherpad.Unit}, Timeout: 2 * time.Minute})
+		starten(etherpad.Unit)
 	}
-	os.Remove(sicherung.VollSperre)
-	return true
+	if err := errors.Join(fehler...); err != nil {
+		return true, err
+	}
+	return true, os.Remove(pfad)
 }
 
 // vollVerwaist beendet Vollbackup-Jobs, deren Dienst nicht mehr läuft, und
 // hebt liegengebliebene Sperren auf (Jobausführer, auch nach dem Booten).
 func vollVerwaist(ctx context.Context, l *laufzeit) {
 	aktiv := unitAktiv(ctx, sicherung.VollUnit)
-	if !aktiv && vollSperrenAufheben(ctx) {
+	war := false
+	if !aktiv {
+		var err error
+		if war, err = sperrenAufheben(ctx, sicherung.VollSperre); err != nil {
+			log.Printf("Sperren des Vollbackups nicht aufgehoben, nächster Versuch folgt: %v", err)
+			return
+		}
+	}
+	if war {
 		l.ev.RecordParam(ctx, "JOB_UNTERBROCHEN", "system", sicherung.VollJob)
 		// Nach Absturz oder Abbruch ist alles aufgeräumt; der Fehlerzustand
 		// der Unit hat keine weitere Bedeutung.

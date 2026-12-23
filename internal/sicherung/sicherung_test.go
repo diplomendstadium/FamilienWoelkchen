@@ -17,6 +17,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/abkuerzung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/impressum"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/version"
 )
 
@@ -60,10 +61,23 @@ func TestSichernUndWiederherstellen(t *testing.T) {
 	defer ziel.Close()
 	ad := map[string]Adapter{"betrieb": Betrieb{DB: ziel}}
 	// Versionsuntergrenze: eine Installation unter der Sicherung lehnt ab.
-	if err := PruefeWiederherstellung(in, ad, "v0.1", cmp); !errors.Is(err, ErrVersion) {
+	if err := PruefeManifest(in.Manifest, ad, "v0.1", "v0.1", cmp); !errors.Is(err, ErrVersion) {
 		t.Fatal(err)
 	}
-	if err := PruefeWiederherstellung(in, ad, "v0.2", cmp); err != nil {
+	if err := PruefeManifest(in.Manifest, ad, "v0.2", "v0.1", cmp); err != nil {
+		t.Fatal(err)
+	}
+	// Mindestversion der installierten Freigabe, und eine fehlende höchste
+	// Freigabe umgeht die Grenze nicht (Audit v2.3, M-5).
+	if err := PruefeManifest(in.Manifest, ad, "v0.9", "v0.3", cmp); !errors.Is(err, ErrVersion) {
+		t.Fatal(err)
+	}
+	ohne := in.Manifest
+	ohne.HoechsteFreigabe = ""
+	if err := PruefeManifest(ohne, ad, "v0.1", "v0.1", cmp); !errors.Is(err, ErrVersion) {
+		t.Fatal(err)
+	}
+	if err := ad["betrieb"].Pruefen(in.Manifest.Komponenten[0], in.Dateien["betrieb"]); err != nil {
 		t.Fatal(err)
 	}
 	if err := ad["betrieb"].Wiederherstellen(ctx, in.Dateien["betrieb"]); err != nil {
@@ -163,19 +177,29 @@ func TestAblageFristUndGrenzen(t *testing.T) {
 	_, empf, _ := NeuerSchluessel()
 	r, _ := ParseEmpfaenger(empf)
 	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
-	uid, gid := osGetuid(), osGetgid()
-	a, err := Erstellen(ctx, db, dir, uid, gid, r, Manifest{Programmversion: "v0.1"}, []Adapter{Betrieb{DB: db}}, now)
+	gid := osGetgid()
+	a, err := Erstellen(ctx, db, dir, gid, r, Manifest{Programmversion: "v0.1"}, []Adapter{Betrieb{DB: db}}, now)
 	if err != nil || a.LaeuftAb != now.Add(48*time.Hour).Unix() || !GueltigerDateiname(a.Datei) {
 		t.Fatal(a, err)
 	}
-	if _, err := Holen(ctx, db, a.ID, now.Add(47*time.Hour)); err != nil {
+	if _, err := Holen(ctx, db, dir, a.ID, now.Add(47*time.Hour)); err != nil {
 		t.Fatal("vor Ablauf nicht abrufbar")
 	}
+	// Datei verschwunden oder verkürzt: nicht als bereit melden (N-11).
+	p := filepath.Join(dir, a.Datei)
+	os.Rename(p, p+".weg")
+	if _, err := Holen(ctx, db, dir, a.ID, now); !errors.Is(err, ErrNichtVerfuegbar) {
+		t.Fatal("fehlende Datei gemeldet")
+	}
+	if l, _ := Liste(ctx, db, dir, now); l[0].Zustand != "fehlt" || l[0].Datei != "" {
+		t.Fatal(l)
+	}
+	os.Rename(p+".weg", p)
 	// Genau nach 48 Stunden: Zugriff endet, auch wenn die Bereinigung noch nicht lief.
-	if _, err := Holen(ctx, db, a.ID, now.Add(48*time.Hour)); !errors.Is(err, ErrNichtVerfuegbar) {
+	if _, err := Holen(ctx, db, dir, a.ID, now.Add(48*time.Hour)); !errors.Is(err, ErrNichtVerfuegbar) {
 		t.Fatal("nach Ablauf abrufbar")
 	}
-	l, _ := Liste(ctx, db, now.Add(48*time.Hour))
+	l, _ := Liste(ctx, db, dir, now.Add(48*time.Hour))
 	if l[0].Zustand != "gesperrt" || l[0].Datei != "" {
 		t.Fatal(l)
 	}
@@ -189,13 +213,85 @@ func TestAblageFristUndGrenzen(t *testing.T) {
 	// Ablage voll: 512 MiB insgesamt.
 	db.Exec(`INSERT INTO backup (kind, state, file, components, bytes, created_at, expires_at) VALUES ('klein','bereit','x',' ',?,?,?)`,
 		MaxKleinGesamt-100, now.Unix(), now.Add(time.Hour).Unix())
-	if _, err := Erstellen(ctx, db, dir, uid, gid, r, Manifest{Programmversion: "v0.1"}, []Adapter{Betrieb{DB: db}}, now); !errors.Is(err, ErrZuGross) {
+	if _, err := Erstellen(ctx, db, dir, gid, r, Manifest{Programmversion: "v0.1"}, []Adapter{Betrieb{DB: db}}, now); !errors.Is(err, ErrZuGross) {
 		t.Fatal("Ablagegrenze nicht durchgesetzt", err)
 	}
 }
 
-func osGetuid() int { return os.Getuid() }
 func osGetgid() int { return os.Getgid() }
+
+// Audit v2.3, K-1: Ein Symlink statt der Ablage ändert kein fremdes Ziel.
+func TestAblageFolgtKeinemSymlink(t *testing.T) {
+	ctx := context.Background()
+	db, _ := betriebdb.Open(filepath.Join(t.TempDir(), "a.db"))
+	defer db.Close()
+	_, empf, _ := NeuerSchluessel()
+	r, _ := ParseEmpfaenger(empf)
+	dienst := t.TempDir()
+	os.Chmod(dienst, 0o770) // nicht nur root schreibt hier
+	opfer := t.TempDir()
+	os.Chmod(opfer, 0o755)
+	dir := filepath.Join(dienst, "sicherungen")
+	os.Symlink(opfer, dir)
+	if _, err := Erstellen(ctx, db, dir, osGetgid(), r, Manifest{Programmversion: "v0.1"}, []Adapter{Betrieb{DB: db}}, time.Now()); !errors.Is(err, sysx.ErrUnsichererPfad) {
+		t.Fatalf("Symlink angenommen: %v", err)
+	}
+	st, _ := os.Stat(opfer)
+	if ents, _ := os.ReadDir(opfer); st.Mode().Perm() != 0o755 || len(ents) != 0 {
+		t.Fatal("Ziel des Symlinks verändert")
+	}
+}
+
+func TestAblageVerwaistUndUmzug(t *testing.T) {
+	ctx := context.Background()
+	db, _ := betriebdb.Open(filepath.Join(t.TempDir(), "a.db"))
+	defer db.Close()
+	alt, neu := t.TempDir(), filepath.Join(t.TempDir(), "neu")
+	now := time.Now()
+	name := func(c string) string { return strings.Repeat(c, 32) + ".age" }
+	eintrag := func(n string, bytes int, ab time.Time) {
+		if _, err := db.Exec(`INSERT INTO backup (kind, state, file, components, bytes, created_at, expires_at) VALUES ('klein','bereit',?,'',?,?,?)`,
+			n, bytes, now.Unix(), ab.Unix()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	os.WriteFile(filepath.Join(alt, name("a")), []byte("gut"), 0o600)
+	eintrag(name("a"), 3, now.Add(time.Hour))
+	os.WriteFile(filepath.Join(alt, name("b")), []byte("falsche Größe"), 0o600)
+	eintrag(name("b"), 3, now.Add(time.Hour))
+	fremd := filepath.Join(t.TempDir(), "fremd")
+	os.WriteFile(fremd, []byte("xyz"), 0o600)
+	os.Symlink(fremd, filepath.Join(alt, name("c")))
+	eintrag(name("c"), 3, now.Add(time.Hour))
+	if err := AltbestandUebernehmen(ctx, db, alt, neu, osGetgid(), now); err != nil {
+		t.Fatal(err)
+	}
+	ents, _ := os.ReadDir(neu)
+	if len(ents) != 1 || ents[0].Name() != name("a") {
+		t.Fatalf("übernommen: %v", ents)
+	}
+	if b, _ := os.ReadFile(fremd); string(b) != "xyz" {
+		t.Fatal("Ziel des Symlinks verändert")
+	}
+	// Einmalig: Was der Dienst später dort ablegt, bleibt unbeachtet.
+	os.WriteFile(filepath.Join(alt, name("b")), []byte("neu"), 0o600)
+	AltbestandUebernehmen(ctx, db, alt, neu, osGetgid(), now)
+	if ents, _ := os.ReadDir(neu); len(ents) != 1 {
+		t.Fatal("zweite Übernahme")
+	}
+	// Verwaiste Datei: erst nach einer Stunde.
+	os.WriteFile(filepath.Join(neu, name("d")), []byte("rest"), 0o600)
+	Bereinigen(ctx, db, neu, now)
+	if ents, _ := os.ReadDir(neu); len(ents) != 2 {
+		t.Fatal("zu früh entfernt")
+	}
+	if _, f, err := Bereinigen(ctx, db, neu, now.Add(59*time.Minute+2*time.Minute-time.Second)); err != nil || f != 0 {
+		t.Fatal(f, err)
+	}
+	if ents, _ := os.ReadDir(neu); len(ents) != 0 {
+		t.Fatalf("Rest nicht entfernt: %v", ents)
+	}
+}
 
 // Das Impressum der Startseite gehört zur Betriebssicherung (SPEC.md 10.1):
 // gesichert als impressum.txt, wiederhergestellt samt neu geschriebener Seite.

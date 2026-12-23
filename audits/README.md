@@ -49,3 +49,70 @@ O-03 (Etherpad im Leerlauf stoppen) und O-04 (Volumes erst bei Bedarf) entfallen
 das Review führt sie nur als freiwillige Punkte niedrigster Priorität, und mit
 500-MB-Volumes ist der Gewinn von O-04 gering. O-05 (Komponentenwahl für 2 GB) wird
 mit dem 2-GB-Messlauf dokumentiert.
+
+## 23.12.2026 – v2.3 – DeepSeek V4.1 Flash 1214
+
+Bericht: [2026-12-23_v2.3_DeepSeek-V4.1-Flash-1214.pdf](2026-12-23_v2.3_DeepSeek-V4.1-Flash-1214.pdf)
+(21 Seiten; den Prüfer nennt nicht der Bericht, sondern der Herausgeber). Geprüft: Commit `3c3d2a0` (Tag v2.3).
+Art: Quelltext, veröffentlichte Dateien und lokale Labor-VMs mit Testbuild; Nextcloud,
+Fehlerinjektion bei Update und Wiederherstellung sowie echte Gegenstellen im Netz
+waren nicht Teil der dynamischen Tests.
+
+Ergebnis: ein kritischer, vier hohe, 18 mittlere und 14 niedrige Befunde. Wir haben
+jeden am Code nachvollzogen; K-1, E-1 und E-2 haben wir zusätzlich auf einem echten
+v2.3-Server im Labor nachgestellt (Teil `n` in
+[docs/v2.4/labor](../docs/v2.4/labor/README.md)), alle drei gelangen. Den Kern
+teilen wir fast überall. Wo wir abweichen, steht es in der Tabelle. Umsetzung in v2.4,
+Einzelheiten in [docs/v2.4/planung.md](../docs/v2.4/planung.md), Nachweise in
+[release-notes/v2.4.md](../release-notes/v2.4.md) und
+[docs/v2.4/labor](../docs/v2.4/labor/README.md).
+
+| Befund | Schwere | Thema | Unsere Bewertung | Stand |
+|---|---|---|---|---|
+| K-1 | kritisch | Root folgt Symlink im Sicherungsverzeichnis | geteilt; dieselbe Klasse fanden wir an zwei weiteren Stellen (E-1, E-2) | behoben in v2.4; Labor c und Gegenprobe auf v2.3 |
+| H-1 | hoch | fw-admin kann Sicherungen an eigenen Schlüssel ausleiten | im Kern geteilt; ein eigenes Konto für den Vollbackup-Socket halten wir für unnötig, weil der Strom schon verschlüsselt ist, sobald der Empfänger nicht mehr austauschbar ist. Diesen setzt jetzt nur noch ein Root-Befehl | behoben in v2.4; Labor c |
+| H-2 | hoch | abgebrochenes Update wird nach Neustart nicht zurückgenommen | geteilt | behoben in v2.4; Labor g (Stromausfall und SIGKILL im Update) |
+| H-3 | hoch | Wiederherstellung nicht atomar | geteilt; übersprungene Administratoren meldet die Rollenprüfung danach als Fehler, sie bleiben also nicht unbemerkt | behoben in v2.4; Labor d (Abbruch bei drei Komponenten) |
+| H-4 | hoch | Etherpad ohne Datenbank-Checkpoint | geteilt; verletzt SPEC 17.4 | behoben in v2.4; Tests |
+| M-1 | mittel | DMARC mit mehreren From-Angaben umgehbar | geteilt; ein einzelnes unlesbares From wird mitbehandelt | behoben in v2.4; Tests |
+| M-2 | mittel | MTA-STS bei Fehlern ohne Cache | nur für DNS-Fehler geteilt; scheitert der HTTPS-Abruf und fehlt ein Cache, verlangt RFC 8461 Abschnitt 3.3 die normale Zustellung | DNS-Teil behoben in v2.4; Tests |
+| M-3 | mittel | XMPP-PIN-Grenzen durch Nebenläufigkeit umgehbar | geteilt | behoben in v2.4; Tests |
+| M-4 | mittel | IMAP-/Submission-Anmeldegrenzen fehlen | geteilt; verletzt SPEC 7.5 | behoben in v2.4; Labor e (amd64 und ARM) |
+| M-5 | mittel | Manifestfelder ohne Wirkung | geteilt | behoben in v2.4; Tests |
+| M-6 | mittel | Checkpoints werden nur nach erfolgreicher Wartung entfernt | geteilt | behoben in v2.4; Tests |
+| M-7 | mittel | Grenzen beim Lesen von Vollbackups | geteilt | behoben in v2.4; Tests |
+| M-8 | mittel | Rückschrittschutz beim Installer von Hand | geteilt; der automatische Updater ist nicht betroffen | behoben in v2.4; Tests |
+| M-9 | mittel | Integritätsprüfung der Konten unvollständig | geteilt; verletzt SPEC 16.5 | behoben in v2.4; Labor f |
+| M-10 | mittel | `platte.enospc` für zu viele Konten | geteilt; kein Aufrufer gefunden, deshalb eher entfernen | behoben in v2.4; Tests |
+| M-11 | mittel | Warnmail als freier Text an den Broker | geteilt | behoben in v2.4; Tests |
+| M-12 | mittel | Tor-DNS teilt den Handler mit Port 53 | geteilt | behoben in v2.4; Tests |
+| M-13 | mittel | 10 statt 20 VPN-Anbieterwege | geteilt; Funktionsfehler | behoben in v2.4; Tests |
+| M-14 | mittel | Fehler beim Setzen der Sets verhindert Entzug von Geräten | geteilt | behoben in v2.4; Tests |
+| M-15 | mittel | fehlender Anbieterzustand gilt als leer | geteilt | behoben in v2.4; Tests |
+| M-16 | mittel | angehaltene Dienste nach Absturz einer Sicherung | geteilt | behoben in v2.4; Labor d |
+| M-17 | mittel | npm-Pakete mit bekannten Lücken | geteilt; Bibliotheken angehoben, soweit es eine behobene Version gibt, die übrigen mit den gesperrten Funktionen (DOCX-Export, HTML-Import) aus dem Bündel entfernt; dazu das Bauwerkzeug pnpm (GHSA-jg5c-8mvg-5wph) | behoben in v2.4; Bündel ohne bekannte Lücke, Editor in Labor f |
+| M-18 | mittel | Testabdeckung `internal/progress` | teilweise; die CI scheitert daran nicht, der Lauf des Tags v2.3 ist auf amd64 und ARM grün | behoben in v2.4; Tests |
+| N-1 bis N-7 | niedrig | Archivprüfung, Anmeldenamen, Bestätigungen, Wettläufe, Fristen | geteilt | behoben in v2.4; Tests |
+| N-8 | niedrig | IPv6-Reste bei abgeschaltetem IPv6 | teilweise; Prosody wird gebunden, eine pauschale IPv6-Sperre im VPN muss erst gegen den DNS-Weg über die ULA geprüft werden | behoben in v2.4; Tests |
+| N-9 bis N-13 | niedrig | Endpunkte, Dateirechte, Reste nach Abwahl, Produktname auf Tor-Seiten | geteilt | behoben in v2.4; Labor b (NAT64) und f (Abwahl), sonst Tests |
+| N-14 | Hinweis | Sammelpunkt | teilweise; das Beheben-Kennzeichen für fw-admin bleibt, weil SPEC 16.5 es verlangt | behoben in v2.4; Tests |
+
+Eigene Funde bei der Nachprüfung:
+
+| Fund | Schwere | Thema | Beleg | Stand |
+|---|---|---|---|---|
+| E-1 | kritisch | Der Installer setzt als root Besitzer und Rechte von `postfaecher` und `zugaenge` in einem Verzeichnis, das `fw-maild` gehört, und folgt dabei Symlinks. Jeder Installerlauf, auch das automatische Update, löst es aus. | Code; im Labor auf v2.3 nachgestellt: eine fremde Datei von root gehörte danach `fw-maild` | behoben in v2.4; Labor c und Gegenprobe auf v2.3 |
+| E-2 | hoch | Die Wiederherstellung von Etherpad schreibt als root über einen vorhersehbaren Namen im Verzeichnis von `fw-etherpad` und folgt Symlinks. | Code; im Labor auf v2.3 nachgestellt: eine fremde Datei von root wurde überschrieben und gehörte danach `fw-etherpad` | behoben in v2.4; Labor c und Gegenprobe auf v2.3 |
+| E-4 | hoch | Beim Bereitstellen einer Wiederherstellung legt root Ordner und Dateien in Verzeichnissen von Dienstkonten (Mail, Nextcloud) über Pfade an und folgt dabei Symlinks. | Code | behoben in v2.4; Tests, Wiederherstellungen in Labor c und d |
+| E-3 | niedrig | Die feste Hostliste der Mail-Autokonfiguration kennt `lernen`, `tor` und `xmpp` nicht. | Code | behoben in v2.4; Tests |
+
+Anmerkungen zu einzelnen Befunden:
+
+- **M-6, Verschlüsselung der Checkpoints:** nicht umgesetzt. SPEC 17.4 erlaubt sie, verlangt
+  sie aber nicht. Der Schlüssel läge auf derselben Platte wie die Checkpoints und schützte
+  deshalb vor keinem der beschriebenen Angriffe; beide liest nur root. Kürzer aufbewahrt
+  werden sie jetzt immer, auch ohne Wartungslauf.
+- **N-14, `mail.autoconfig`:** nimmt nur Namen an, für die der Server selbst ein geprüftes
+  Zertifikat geholt hat; hier war nichts zu ändern.
+- **N-14, `basishost-pruefen.sh`:** gehört zum abgeschlossenen S1-Labor und bleibt als
+  historischer Nachweis unverändert.

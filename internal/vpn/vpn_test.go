@@ -19,6 +19,7 @@ import (
 
 // fakeSys bildet Schnittstelle, Sets und Verbindungsverfolgung nach.
 type fakeSys struct {
+	setsFehler  error
 	peers       map[string]PeerZaehler
 	v4, v6      []netip.Addr
 	frei4       []netip.Addr
@@ -94,6 +95,9 @@ func (f *fakeSys) PeerEntfernen(_ context.Context, pub string) error {
 	return nil
 }
 func (f *fakeSys) SetsSetzen(_ context.Context, s Sets) error {
+	if f.setsFehler != nil {
+		return f.setsFehler
+	}
 	f.v4, f.v6, f.frei4 = s.V4, s.V6, s.Frei4
 	f.tor4, f.tor6 = s.Tor4, s.Tor6
 	f.anb4, f.anb6, f.anbQuellen = s.Anb4, s.Anb6, s.AnbQuellen
@@ -749,5 +753,47 @@ func TestAnlegenImTorModus(t *testing.T) {
 	// Ohne Angabe bleibt der Modus normal.
 	if a, _ := rufe(t, d, "anlegen", map[string]any{"name": "Normal", "public_key": neuerPub(t), "ablauf": 0}); !a.OK || len(fs.v4) != 1 {
 		t.Fatal(a, fs.v4)
+	}
+}
+
+// Audit v2.3, M-14: Scheitert das Schreiben der Firewall-Sets, verliert ein
+// widerrufenes Gerät trotzdem sofort den Tunnel; unveränderte bleiben.
+func TestWiderrufBeiSetsFehler(t *testing.T) {
+	ctx := context.Background()
+	d, fs, _ := testDienst(t)
+	var ids, pubs []string
+	for _, n := range []string{"eins", "zwei"} {
+		g, err := d.S.Anlegen(ctx, n, neuerPub(t), 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids, pubs = append(ids, g.ID), append(pubs, g.PublicKey)
+	}
+	if err := d.Abgleichen(ctx); err != nil || len(fs.peers) != 2 {
+		t.Fatal(err, fs.peers)
+	}
+	if _, err := d.S.Widerrufen(ctx, ids[0]); err != nil {
+		t.Fatal(err)
+	}
+	fs.setsFehler, fs.getrennt = errors.New("nft belegt"), nil
+	if err := d.Abgleichen(ctx); err == nil {
+		t.Fatal("Fehler verschwiegen")
+	}
+	if _, da := fs.peers[pubs[0]]; da || len(fs.getrennt) == 0 {
+		t.Fatalf("widerrufenes Gerät noch verbunden: %v", fs.peers)
+	}
+	if _, da := fs.peers[pubs[1]]; !da {
+		t.Fatal("unverändertes Gerät getrennt")
+	}
+	// Nach einem Neustart ist der alte Stand unbekannt: alle sperren, beim
+	// nächsten gelungenen Abgleich wieder eintragen.
+	d.klassen, d.setsText = nil, ""
+	d.Abgleichen(ctx)
+	if len(fs.peers) != 0 {
+		t.Fatalf("ungeprüfter Stand: %v", fs.peers)
+	}
+	fs.setsFehler = nil
+	if err := d.Abgleichen(ctx); err != nil || len(fs.peers) != 1 {
+		t.Fatal(err, fs.peers)
 	}
 }

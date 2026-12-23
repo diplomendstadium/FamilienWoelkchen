@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
 )
 
 func TestSicherungsseite(t *testing.T) {
@@ -20,7 +22,7 @@ func TestSicherungsseite(t *testing.T) {
 	seed, _ := c.einrichten(neuPW)
 	u.uhr.add(6 * time.Minute)
 	archivDir = t.TempDir()
-	defer func() { archivDir = "/var/lib/familienwoelkchen-admin/sicherungen" }()
+	defer func() { archivDir = sicherung.ArchivDir }()
 	datei := strings.Repeat("ab", 16) + ".age"
 	os.WriteFile(filepath.Join(archivDir, datei), []byte("age-encryption.org/v1 TEST"), 0o600)
 	jetzt := u.uhr.now().Unix()
@@ -35,29 +37,19 @@ func TestSicherungsseite(t *testing.T) {
 			t.Errorf("fehlt %q", want)
 		}
 	}
-	// Schlüssel erzeugen und Herunterladen nur mit frischer Bestätigung.
-	wantRedirect(t, c.do("POST", "/sicherung/schluessel", url.Values{"csrf": {c.csrf("/sicherung")}}), "/bestaetigen")
+	if !strings.Contains(b, "sicherungsschluessel neu") {
+		t.Error("Hinweis auf den Terminalbefehl fehlt")
+	}
+	// Die Oberfläche kann den Schlüssel weder erzeugen noch ändern (Audit v2.3, H-1).
+	for _, p := range []string{"/sicherung/schluessel", "/sicherung/empfaenger"} {
+		if w := c.do("POST", p, url.Values{"csrf": {c.csrf("/sicherung")}, "empfaenger": {"age1x"}}); w.Code < 400 {
+			t.Errorf("%s: Status %d", p, w.Code)
+		}
+	}
+	// Herunterladen nur mit frischer Bestätigung.
 	wantRedirect(t, c.do("POST", "/sicherung/herunterladen", url.Values{"csrf": {c.csrf("/sicherung")}, "id": {"4"}}), "/bestaetigen")
 	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/sicherung")
-	w := c.do("POST", "/sicherung/schluessel", url.Values{"csrf": {c.csrf("/sicherung")}})
-	if w.Code != 200 || !strings.Contains(w.Body.String(), "AGE-SECRET-KEY-1") || w.Header().Get("Cache-Control") != "no-store" {
-		t.Fatalf("%d %s", w.Code, w.Header())
-	}
-	// Der Broker erhält nur den öffentlichen Empfänger, nie den privaten Schlüssel.
-	for i, op := range u.br.ops {
-		a := fmt.Sprint(u.br.args[i])
-		if strings.Contains(a, "AGE-SECRET-KEY") {
-			t.Fatal("privater Schlüssel an den Broker übergeben:", op)
-		}
-		if op == "sicherung.empfaenger" && !strings.Contains(a, "age1") {
-			t.Fatal("Empfänger fehlt", a)
-		}
-	}
-	// Ein danach geladene Seite zeigt den Schlüssel nicht erneut.
-	if strings.Contains(c.do("GET", "/sicherung", nil).Body.String(), "AGE-SECRET-KEY") {
-		t.Fatal("privater Schlüssel erneut angezeigt")
-	}
-	w = c.do("POST", "/sicherung/herunterladen", url.Values{"csrf": {c.csrf("/sicherung")}, "id": {"4"}})
+	w := c.do("POST", "/sicherung/herunterladen", url.Values{"csrf": {c.csrf("/sicherung")}, "id": {"4"}})
 	if w.Code != 200 || !strings.HasPrefix(w.Header().Get("Content-Disposition"), "attachment;") || w.Body.String() != "age-encryption.org/v1 TEST" {
 		t.Fatalf("%d %v %q", w.Code, w.Header(), w.Body.String())
 	}

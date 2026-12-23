@@ -77,3 +77,34 @@ func TestSicherungLehntAb(t *testing.T) {
 		t.Error("Schema 2 angenommen")
 	}
 }
+
+// Ein Rückweg stellt Datenbank und Journaldateien genau wieder her; eine
+// vorher fehlende Datei verschwindet wieder (Audit v2.3, H-3).
+func TestRueckweg(t *testing.T) {
+	ctx := context.Background()
+	db, dir := filepath.Join(t.TempDir(), "x.db"), t.TempDir()
+	if err := os.WriteFile(db, []byte("alt"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a := Adapter{Datenbank: db}
+	if err := a.RueckwegAnlegen(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(db, []byte("neu"), 0o600)
+	os.WriteFile(db+"-wal", []byte("neu"), 0o600)
+	if err := a.Zuruecknehmen(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(db); string(b) != "alt" {
+		t.Errorf("Datenbank: %q", b)
+	}
+	if _, err := os.Stat(db + "-wal"); err == nil {
+		t.Error("neues WAL blieb liegen")
+	}
+	if err := a.Freigeben(ctx); err != nil {
+		t.Error(err)
+	}
+	if err := a.RueckwegEntfernen(); err != nil {
+		t.Error(err)
+	}
+}

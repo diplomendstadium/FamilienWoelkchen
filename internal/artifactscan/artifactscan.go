@@ -8,6 +8,7 @@ package artifactscan
 
 import (
 	"archive/tar"
+	"bufio"
 	"bytes"
 	"compress/gzip"
 	"encoding/base64"
@@ -97,15 +98,51 @@ func appendUniq(ks []releasekey.Key, k releasekey.Key) []releasekey.Key {
 	return append(ks, k)
 }
 
+// Gzip liest genau einen gzip-Strom. Prüfung und Entpacken müssen dasselbe
+// sehen: Andere Programme lesen angehängte Ströme mit (Audit v2.3, N-1).
+type Gzip struct {
+	*gzip.Reader
+	quelle *bufio.Reader
+}
+
+// OeffneGzip öffnet den ersten gzip-Strom von r.
+func OeffneGzip(r io.Reader) (*Gzip, error) {
+	br := bufio.NewReader(r)
+	gz, err := gzip.NewReader(br)
+	if err != nil {
+		return nil, err
+	}
+	gz.Multistream(false)
+	return &Gzip{gz, br}, nil
+}
+
+// maxFuellung begrenzt die Nullbytes hinter dem tar-Ende.
+const maxFuellung = 1 << 20
+
+// Abschluss prüft nach dem letzten tar-Eintrag, dass nur noch Füllbytes folgen
+// und hinter dem gzip-Strom nichts mehr steht.
+func (g *Gzip) Abschluss() error {
+	rest, err := io.ReadAll(io.LimitReader(g.Reader, maxFuellung+1))
+	if err != nil {
+		return err
+	}
+	if len(rest) > maxFuellung || len(bytes.Trim(rest, "\x00")) > 0 {
+		return errors.New("Daten hinter dem Archivende")
+	}
+	if _, err := g.quelle.ReadByte(); err != io.EOF {
+		return errors.New("Daten hinter dem gzip-Strom")
+	}
+	return nil
+}
+
 // ScanArchive liest ein tar.gz-Programmarchiv vollständig als Daten.
 // Erlaubt sind nur Verzeichnisse und reguläre Dateien mit sicheren relativen
 // Namen unterhalb eines Wurzelverzeichnisses.
 func ScanArchive(r io.Reader) (*Report, error) {
-	gz, err := gzip.NewReader(r)
+	gz, err := OeffneGzip(r)
 	if err != nil {
 		return nil, fmt.Errorf("artifactscan: kein gzip: %w", err)
 	}
-	gz.Multistream(false)
 	tr := tar.NewReader(gz)
 	rep := &Report{}
 	var total int64
@@ -176,7 +213,7 @@ func ScanArchive(r io.Reader) (*Report, error) {
 			rep.BuildInfo = &bi
 		}
 	}
-	if _, err := io.Copy(io.Discard, io.LimitReader(gz, 1<<20)); err != nil {
+	if err := gz.Abschluss(); err != nil {
 		return nil, fmt.Errorf("artifactscan: gzip: %w", err)
 	}
 	if rep.BuildInfo == nil {

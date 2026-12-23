@@ -36,6 +36,8 @@ const (
 	// VollSperre überdauert Absturz und Neustart, damit Sperren sicher
 	// aufgehoben werden (SPEC.md 17.2).
 	VollSperre = betriebdb.Dir + "/vollbackup-sperre.json"
+	// KleinSperre ist dasselbe für kleine Sicherungen.
+	KleinSperre = betriebdb.Dir + "/sicherung-sperre.json"
 	// VollAuftragFrist: so lange darf der Dienst auf die Verwaltung warten.
 	VollAuftragFrist = 120
 )
@@ -73,10 +75,10 @@ type VollSperreDaten struct {
 	Seit      int64 `json:"seit"`
 }
 
-// LeseSperre liefert die offene Sperre eines Vollbackups (ok=false: keine).
-func LeseSperre() (VollSperreDaten, bool) {
+// LeseSperre liefert die offene Sperre einer Sicherung (ok=false: keine).
+func LeseSperre(pfad string) (VollSperreDaten, bool) {
 	var s VollSperreDaten
-	b, err := os.ReadFile(VollSperre)
+	b, err := os.ReadFile(pfad)
 	if err != nil || json.Unmarshal(b, &s) != nil {
 		return s, false
 	}

@@ -39,7 +39,7 @@ const AnbieterTimeout = 5 * time.Second
 // maxAnbieterWege ist die höchste Zahl der Verbindungen.
 const (
 	maxAnbieterGeraete = 2 * 254
-	maxAnbieterWege    = 10
+	maxAnbieterWege    = 20
 	maxAnbieterMeldung = 128 << 10
 )
 
@@ -169,7 +169,10 @@ func (d *Dienst) pruefeAnbieter(st AnbieterStand) (*anbieterZustand, error) {
 func (d *Dienst) anbieterLaden() {
 	b, err := os.ReadFile(d.anbieterDatei())
 	if errors.Is(err, os.ErrNotExist) {
-		d.anb.Store(leererAnbieterZustand())
+		// Neu oder verloren gegangen: Ohne Meldung steht nicht fest, welche
+		// Geräte über einen Anbieter gehen. Der WireGuard-Adapter meldet beim
+		// nächsten Abgleich, auch ohne Verbindungen (Audit v2.3, M-15).
+		d.anb.Store(&anbieterZustand{unbekannt: true})
 		return
 	}
 	var st AnbieterStand

@@ -46,4 +46,20 @@ func TestMailPostfaecher(t *testing.T) {
 			t.Errorf("%q abgelehnt", l)
 		}
 	}
+	// Audit v2.3, M-11: keine freie Nachricht, höchstens eine Warnung am Tag.
+	aufrufe = nil
+	nein(call(t, "fw-maild", "mail.warnung.ablegen", map[string]any{"id": 7, "nachricht": "RnJvbTog"}))
+	nein(call(t, "fw-maild", "mail.warnung.ablegen", map[string]any{"id": 7, "login": "*@*", "kontingent": 5}))
+	w := map[string]any{"id": 7, "login": "anna@example.org", "kontingent": 50000000}
+	ok(call(t, "fw-maild", "mail.warnung.ablegen", w))
+	nein(call(t, "fw-maild", "mail.warnung.ablegen", w))
+	if len(aufrufe) != 1 || aufrufe[0] != "fw-vmail /var/lib/familienwoelkchen-postfach ablegen 7 anna@example.org 50000000" {
+		t.Errorf("Warnmail: %q", aufrufe)
+	}
+	// Audit v2.3, N-2: Muster beendeten Sitzungen fremder Postfächer.
+	for _, l := range []string{"*@*", "ann?@example.org", "anna@*"} {
+		if loginGueltig(l) {
+			t.Errorf("%q angenommen", l)
+		}
+	}
 }

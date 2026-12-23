@@ -311,6 +311,17 @@ func (d *Dienst) speicherFreigeben() {
 
 // Handler entscheidet über jede Anfrage (SPEC.md 13.1, 13.3).
 func (d *Dienst) Handler(ctx context.Context, p *proxy.Proxy, dctx *proxy.DNSContext) error {
+	return d.beantworten(ctx, p, dctx, d.anb.Load())
+}
+
+// HandlerTor beantwortet Anfragen am Tor-Lauscher. Sein einziger Upstream ist
+// Tors DNSPort; die Zuordnung zu VPN-Anbietern gilt hier nie, auch wenn sie nach
+// einem Moduswechsel noch veraltet ist (Audit v2.3, M-12).
+func (d *Dienst) HandlerTor(ctx context.Context, p *proxy.Proxy, dctx *proxy.DNSContext) error {
+	return d.beantworten(ctx, p, dctx, leererAnbieterZustand())
+}
+
+func (d *Dienst) beantworten(ctx context.Context, p *proxy.Proxy, dctx *proxy.DNSContext, anb *anbieterZustand) error {
 	src := dctx.Addr.Addr().Unmap()
 	if !(d.n4.Contains(src) || d.n6.Contains(src)) || src == d.a4 || src == d.a6 {
 		// Kein offener Resolver: nur Geräte im Tunnel erhalten Antworten.
@@ -327,7 +338,6 @@ func (d *Dienst) Handler(ctx context.Context, p *proxy.Proxy, dctx *proxy.DNSCon
 		return nil
 	}
 	d.z.Zaehle(src, Eingegangen)
-	anb := d.anb.Load()
 	if anb.unbekannt {
 		// Unklar, welche Geräte über den Anbieter gehen: nichts beantworten,
 		// bis der WireGuard-Adapter die Liste neu meldet.
@@ -439,7 +449,7 @@ func (d *Dienst) lauscher(port int) ([]*net.UDPAddr, []*net.TCPAddr) {
 // für normale Geräte (verschlüsselte Resolver) und den Tor-Lauscher.
 func (d *Dienst) Starten(ctx context.Context) error {
 	udp, tcp := d.lauscher(53)
-	px, err := d.neuerProxy(udp, tcp, wechsel{d})
+	px, err := d.neuerProxy(udp, tcp, wechsel{d}, d.Handler)
 	if err != nil {
 		return err
 	}
@@ -448,7 +458,7 @@ func (d *Dienst) Starten(ctx context.Context) error {
 	}
 	d.px = px
 	udp, tcp = d.lauscher(tor.FilterPort)
-	pt, err := d.neuerProxy(udp, tcp, d.tor)
+	pt, err := d.neuerProxy(udp, tcp, d.tor, d.HandlerTor)
 	if err != nil {
 		return err
 	}
@@ -461,14 +471,14 @@ func (d *Dienst) Starten(ctx context.Context) error {
 
 // neuerProxy erzeugt einen Lauscher mit genau einem Upstream und eigenem
 // Cache (16 MiB je Ausgangskontext, SPEC.md 13.3).
-func (d *Dienst) neuerProxy(udp []*net.UDPAddr, tcp []*net.TCPAddr, up upstream.Upstream) (*proxy.Proxy, error) {
+func (d *Dienst) neuerProxy(udp []*net.UDPAddr, tcp []*net.TCPAddr, up upstream.Upstream, h proxy.HandlerFunc) (*proxy.Proxy, error) {
 	return proxy.New(&proxy.Config{
 		UDPListenAddr: udp, TCPListenAddr: tcp,
 		UpstreamConfig: &proxy.UpstreamConfig{Upstreams: []upstream.Upstream{up}},
 		UpstreamMode:   proxy.UpstreamModeLoadBalance,
 		CacheEnabled:   true, CacheSizeBytes: CacheBytes,
 		RefuseAny:      true,
-		RequestHandler: proxy.HandlerFunc(d.Handler),
+		RequestHandler: h,
 		MaxGoroutines:  256,
 		Logger:         slog.New(slog.DiscardHandler),
 	})

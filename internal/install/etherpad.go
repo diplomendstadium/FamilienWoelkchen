@@ -31,6 +31,7 @@ const PadStartDir = "/var/lib/familienwoelkchen-padstart"
 // nur Caddy und der Broker Mitglied sind). Läuft im Schritt Dienstkonten,
 // damit der Broker die Gruppe bei seinem Start vorfindet.
 func (in *installer) epKonto(ctx context.Context) error {
+	defer eigeneKonten()()
 	if _, err := user.LookupGroup(etherpad.WebGruppe); err != nil {
 		if err := in.run(ctx, "groupadd", "--system", etherpad.WebGruppe); err != nil {
 			return err
@@ -153,13 +154,7 @@ func (in *installer) stepEtherpad(ctx context.Context) error {
 		return err
 	}
 	for _, d := range []string{etherpad.DataDir, etherpad.KonfigDir, etherpad.VarDir, etherpad.PluginDir} {
-		if err := os.MkdirAll(d, 0o700); err != nil {
-			return err
-		}
-		if err := os.Chown(d, uid, gid); err != nil {
-			return err
-		}
-		if err := os.Chmod(d, 0o700); err != nil {
+		if err := ensureDir(d, 0o700, uid, gid); err != nil {
 			return err
 		}
 	}
@@ -372,6 +367,10 @@ func writePadStart(domain string) (bool, error) {
 	return geaendert, nil
 }
 
+// etherpadReste löscht die Abwahl.
+var etherpadReste = []string{etherpad.VolumeImage, etherpad.Markierung, etherpad.KonfigDir, etherpad.SchluesselDatei,
+	etherpad.PluginDir, etherpad.PluginQuelle, etherpad.SperreDatei}
+
 // EtherpadAbwaehlen entfernt Etherpad aus der laufenden Installation
 // (SPEC.md 3.3.1), ausgeführt vom Root-Jobdienst nach frischer Bestätigung im
 // Adminbereich. Die Pads hat der Aufrufer vorher über das Plugin gelöscht.
@@ -411,8 +410,11 @@ func EtherpadAbwaehlen(ctx context.Context, schritt func(int)) error {
 	if etherpad.Daten.Eingehaengt() {
 		return errors.New("Etherpad-Volume ist noch eingehängt")
 	}
-	for _, p := range []string{etherpad.VolumeImage, etherpad.Markierung, etherpad.Settings} {
-		if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
+	// Alles, was die Wiederwahl neu anlegt: auch interner Schlüssel,
+	// Sitzungsschlüssel und Pluginablage (Audit v2.3, N-12). RemoveAll folgt
+	// keinen Symlinks; das Konfigurationsverzeichnis gehört dem Dienst.
+	for _, p := range etherpadReste {
+		if err := os.RemoveAll(p); err != nil {
 			return err
 		}
 	}

@@ -8,15 +8,16 @@ package mail
 // ausgenommen; für den Betreiber gibt es das Ereignis MAIL_KONTINGENT.
 //
 // Zustellung lokal per LMTP. Ist das Postfach schon voll, lehnt Dovecot ab;
-// dann legt der Broker genau diese eine Systemmail am Kontingent vorbei im
-// Maildir ab, damit die Warnung gerade dann ankommt.
+// dann erzeugt ein Helfer des Brokers genau diese Systemmail und legt sie am
+// Kontingent vorbei im Maildir ab, damit die Warnung gerade dann ankommt.
 //
 // Gespeichert wird je Postfach nur der Kalendertag der letzten Warnung.
 
 import (
 	"context"
-	"encoding/base64"
+	"errors"
 	"fmt"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -31,8 +32,6 @@ const (
 	warnungAbStunde = 8
 	// einstellungWarnung + ID speichert den Tag der letzten Warnung.
 	einstellungWarnung = "postfachwarnung:"
-	// maxWarnmail begrenzt die Ablage am Kontingent vorbei.
-	maxWarnmail = 32 << 10
 )
 
 // warnungFaellig entscheidet, ob ein Postfach heute eine Warnung bekommt.
@@ -129,7 +128,7 @@ func (d *Dienst) warnmailZustellen(ctx context.Context, p Postfach, a PostfachAn
 	if d.Broker == nil {
 		return err
 	}
-	return d.Broker(ctx, "mail.warnung.ablegen", map[string]any{"id": p.ID, "nachricht": base64.StdEncoding.EncodeToString(n)}, nil)
+	return d.Broker(ctx, "mail.warnung.ablegen", map[string]any{"id": p.ID, "login": p.Login, "kontingent": a.Kontingent}, nil)
 }
 
 // kontingentAbgelehnt erkennt Dovecots Ablehnung wegen vollem Kontingent.
@@ -196,13 +195,26 @@ func Zahl(n int64) string {
 	return b.String()
 }
 
-// GueltigeWarnmail prüft eine am Kontingent vorbei abzulegende Mail: nur
-// die eigenen Warnmails (fester Absender, automatisch erzeugt, begrenzt).
-func GueltigeWarnmail(n []byte) bool {
-	if len(n) == 0 || len(n) > maxWarnmail {
-		return false
+// WarnmailAblegen legt die Warnung am Kontingent vorbei im Postfach id ab (als
+// fw-vmail, über den Broker). Belegung und Mailzahl misst sie selbst; unter
+// WarnungMonatProzent gibt es keine Mail.
+func WarnmailAblegen(dir, haupt string, id int64, login string, kontingent int64, jetzt time.Time) error {
+	l, dom, err := TeileAdresse(login)
+	if err != nil {
+		return err
 	}
-	kopf, _, ok := strings.Cut(string(n), "\r\n\r\n")
-	return ok && strings.Contains(kopf, "\r\nAuto-Submitted: auto-generated\r\n") &&
-		strings.Contains(kopf, "<"+BenachrichtigungLokalteil+"@") && strings.HasPrefix(kopf, "From: ")
+	pf := filepath.Join(dir, strconv.FormatInt(id, 10))
+	b, err := MessePostfach(pf)
+	if err != nil {
+		return err
+	}
+	if kontingent <= 0 || b.Bytes*100/kontingent < WarnungMonatProzent {
+		return errors.New("Postfach ist nicht voll genug für eine Warnung")
+	}
+	betreff, text := Warnmail(l+"@"+DomainAnzeige(dom), b.Bytes, b.Mails, kontingent)
+	n, err := NachrichtAn(haupt, login, betreff, text, jetzt)
+	if err != nil {
+		return err
+	}
+	return MaildirAblegen(filepath.Join(pf, "Maildir"), n)
 }

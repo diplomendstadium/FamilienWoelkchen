@@ -36,7 +36,7 @@ var vollAuftragPfad = sicherung.VollAuftrag
 // vollbackupGesperrt: Dovecot ist während eines Vollbackups absichtlich
 // gestoppt.
 func vollbackupGesperrt(u string) bool {
-	sp, ok := sicherung.LeseSperre()
+	sp, ok := sicherung.LeseSperre(sicherung.VollSperre)
 	return ok && sp.Mail && u == "dovecot.service"
 }
 

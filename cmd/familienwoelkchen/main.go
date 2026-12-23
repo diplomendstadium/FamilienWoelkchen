@@ -73,6 +73,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return verwaltungKontoCmd(args[1:], stdout)
 	case "account-reset":
 		return accountReset(args[1:], stdout, stderr)
+	case "sicherungsschluessel":
+		return sicherungsschluesselCmd(args[1:], stdout, stderr)
 	case "nextcloud":
 		return nextcloudCmd(args[1:], stdout, stderr)
 	case "monitor":
@@ -134,6 +136,7 @@ func usage(w io.Writer) {
   sudo familienwoelkchen restore --archiv DATEI.age
   sudo familienwoelkchen diagnose `+strings.Join(diagnoseNamen(), "|")+`
   sudo familienwoelkchen account-reset `+strings.Join(resetZugaenge, "|")+`
+  sudo familienwoelkchen sicherungsschluessel zeigen|neu|eintragen age1…
   sudo familienwoelkchen nextcloud faktor-zuruecksetzen KONTO
   sudo familienwoelkchen nextcloud volume-vergroessern`)
 }

@@ -287,8 +287,8 @@ func (s *Server) xmppBroker(ctx context.Context, op string, args any, aus any) (
 
 const xmppBrokerFehler = "Der Auftrag ist fehlgeschlagen. Bitte erneut versuchen; bleibt der Fehler, die Fehlerübersicht und den Selbsttest ansehen."
 
-// xmppFrischNoetig leitet zur Bestätigung um, wenn sie nicht frisch ist.
-func (s *Server) xmppFrischNoetig(w http.ResponseWriter, r *http.Request, ss *Sitzung, was string) bool {
+// frischNoetig leitet zur Bestätigung um, wenn sie nicht frisch ist.
+func (s *Server) frischNoetig(w http.ResponseWriter, r *http.Request, ss *Sitzung, was string) bool {
 	if s.frisch(ss) {
 		return false
 	}
@@ -317,7 +317,7 @@ func (s *Server) xmppAuftrag(w http.ResponseWriter, r *http.Request) {
 			redirect(w, r, "/xmpp")
 			return
 		}
-		if s.xmppFrischNoetig(w, r, ss, "die Abwahl") {
+		if s.frischNoetig(w, r, ss, "die Abwahl") {
 			return
 		}
 	}
@@ -343,7 +343,7 @@ func (s *Server) xmppFoederation(w http.ResponseWriter, r *http.Request) {
 		s.fehler(w, r, http.StatusBadRequest, "Ungültige Anfrage.")
 		return
 	}
-	if s.xmppFrischNoetig(w, r, ss, "das Umschalten der Föderation") {
+	if s.frischNoetig(w, r, ss, "das Umschalten der Föderation") {
 		return
 	}
 	if fehler, ok := s.xmppBroker(r.Context(), "xmpp.foederation", map[string]bool{"an": f["an"] == "ja"}, nil); !ok {
@@ -371,7 +371,7 @@ func (s *Server) xmppVergroessern(w http.ResponseWriter, r *http.Request) {
 	case !lesbar || um < bedarf.VolumeSchritt || um%bedarf.VolumeSchritt != 0:
 		ss.Hinweis = "Bitte eine Größe in Schritten von 0,5 GB angeben, etwa 0,5 oder 1,5."
 	default:
-		if s.xmppFrischNoetig(w, r, ss, "die Vergrößerung") {
+		if s.frischNoetig(w, r, ss, "die Vergrößerung") {
 			return
 		}
 		if fehler, ok := s.xmppBroker(r.Context(), "xmpp.vergroessern", map[string]uint64{"um": um}, nil); !ok {
@@ -448,7 +448,7 @@ func (s *Server) xmppKonto(w http.ResponseWriter, r *http.Request) {
 			ss.Hinweis = "Bitte bestätigen, dass das bisherige Passwort sofort ungültig wird."
 			break
 		}
-		if s.xmppFrischNoetig(w, r, ss, "das neue Passwort") {
+		if s.frischNoetig(w, r, ss, "das neue Passwort") {
 			return
 		}
 		var aus struct {
@@ -478,7 +478,7 @@ func (s *Server) xmppKonto(w http.ResponseWriter, r *http.Request) {
 			ss.Hinweis = "Bitte bestätigen, dass Konto, Kontaktliste, offene Nachrichten und Uploads gelöscht werden."
 			break
 		}
-		if s.xmppFrischNoetig(w, r, ss, "das Löschen") {
+		if s.frischNoetig(w, r, ss, "das Löschen") {
 			return
 		}
 		fehler, ok := s.xmppBroker(r.Context(), "xmpp.konto.loeschen", map[string]string{"name": name}, nil)
@@ -524,6 +524,9 @@ func (s *Server) xmppBlock(w http.ResponseWriter, r *http.Request) {
 		}
 		ss.Hinweis = map[bool]string{true: fehler, false: xmppBrokerFehler}[ok]
 	case "verlaengern":
+		if s.frischNoetig(w, r, ss, "das Verlängern") {
+			return
+		}
 		fehler, ok := s.xmppBroker(r.Context(), "xmpp.block.verlaengern", map[string]any{"id": id, "ablauf": f["ablauf"]}, nil)
 		switch {
 		case !ok:
@@ -538,7 +541,7 @@ func (s *Server) xmppBlock(w http.ResponseWriter, r *http.Request) {
 			ss.Hinweis = "Bitte die Auswirkung mit dem Häkchen bestätigen."
 			break
 		}
-		if s.xmppFrischNoetig(w, r, ss, "den Auftrag") {
+		if s.frischNoetig(w, r, ss, "den Auftrag") {
 			return
 		}
 		if f["aktion"] == "zugaenge" {
@@ -581,7 +584,7 @@ func (s *Server) xmppPIN(w http.ResponseWriter, r *http.Request) {
 			ss.Hinweis = "Bitte Gültigkeit und Kontenzahl als ganze Zahlen angeben."
 			break
 		}
-		if s.xmppFrischNoetig(w, r, ss, "das Setzen der PIN") {
+		if s.frischNoetig(w, r, ss, "das Setzen der PIN") {
 			return
 		}
 		fehler, ok := s.xmppBroker(r.Context(), "xmpp.pin.setzen", map[string]any{"pin": f["pin"], "tage": tage, "konten": konten}, nil)

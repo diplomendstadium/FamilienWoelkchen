@@ -4,6 +4,34 @@ Alle Versionen von FamilienWölkchen. Format: neueste Version oben. Jede Version
 einen Abschnitt **Hinweise für Betreiber**. Ausführlich mit allen Prüfnachweisen stehen
 die Versionen in [release-notes/](release-notes/).
 
+## v2.4 – 23. Dezember 2026
+
+Sicherheitsversion nach der zweiten externen Prüfung.
+
+**Sicherheit:**
+
+- **Kritisch:** Root folgte Symlinks in Ordnern von Diensten; ein übernommener Dienst
+  konnte root werden. Behoben an allen gefundenen Stellen, mit Test gegen neue.
+- **Sicherungsschlüssel** nur noch per `sudo familienwoelkchen sicherungsschluessel`
+  im Terminal; der Adminbereich zeigt ihn nur an.
+- **Anmeldeschutz** für IMAP und Mailversand; strengere Prüfung von DMARC und MTA-STS.
+- Engere Grenzen in VPN, DNS-Filter, Tor, XMPP, Systembroker, Archiven und
+  Integritätsprüfung.
+
+**Behoben:**
+
+- Abgebrochene Updates und Wiederherstellungen nimmt der Server vollständig zurück.
+- DNS-Filter für bis zu 20 Verbindungen zu VPN-Anbietern (bisher 10).
+- Etherpad ohne ungenutzte npm-Pakete (377 statt 470), keine bekannte Lücke.
+
+**Hinweise für Betreiber:**
+
+- Das Update ändert die Firewall und läuft deshalb nicht automatisch:
+  `sudo familienwoelkchen update --netz-bestaetigen`, dann aus einer zweiten
+  SSH-Verbindung bestätigen.
+- Den hinterlegten Sicherungsschlüssel einmal vergleichen:
+  `sudo familienwoelkchen sicherungsschluessel zeigen`.
+
 ## v2.3 – 23. Dezember 2026
 
 XMPP räumt auf: inaktive Konten und alte OMEMO-Geräte.

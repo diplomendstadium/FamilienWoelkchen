@@ -1,23 +1,12 @@
 {{define "inhalt"}}<h1>Sicherung</h1>
 {{with .Daten}}{{if .BrokerFehler}}<p class="meldung warnung">Der Systembroker ist nicht erreichbar; die Sicherung ist gerade nicht abrufbar.</p>
 {{else}}
-{{if .NeuerSchluessel}}<div class="karte" role="alert">
-<h2>Dein privater Sicherungsschlüssel</h2>
-<p><strong>Nur jetzt sichtbar.</strong> Speichere ihn sofort getrennt vom Server, etwa in deinem Passwortmanager und zusätzlich auf Papier. Der Server bewahrt ihn nicht auf; ohne ihn lassen sich deine Sicherungen nicht wiederherstellen.</p>
-<p class="geheim">{{.NeuerSchluessel}}</p>
-<p class="leise">Öffentlicher Empfänger (darf jeder kennen): <code>{{.NeuerEmpfaenger}}</code></p>
-</div>{{end}}
-
 <div class="karte">
 <h2>Empfängerschlüssel</h2>
 {{if .EmpfaengerGesetzt}}<p><span class="zustand gut">Hinterlegt: <code>{{.Empfaenger}}</code></span></p>
 {{else}}<p><span class="zustand warn">Noch kein Empfängerschlüssel hinterlegt.</span> Ohne ihn kann der Server keine Sicherung verschlüsseln.</p>{{end}}
-<p class="leise">Sicherungen werden mit age an diesen öffentlichen Schlüssel verschlüsselt. Der Server kennt nur ihn; entschlüsseln kann nur, wer den privaten Schlüssel hat. Ändern verlangt eine frische Bestätigung mit Passwort und Code.</p>
-<form method="post" action="/sicherung/schluessel"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit">{{if .EmpfaengerGesetzt}}Neuen Schlüssel erzeugen{{else}}Schlüssel erzeugen{{end}}</button></form>
-<form method="post" action="/sicherung/empfaenger"><input type="hidden" name="csrf" value="{{$.CSRF}}">
-<label for="empfaenger">Oder eigenen age-Empfänger eintragen (age1…, klassischer X25519-Schlüssel; mit age ab Version 1.4 erzeugen mit <code>age-keygen -pq=false</code>)</label>
-<input type="text" id="empfaenger" name="empfaenger" autocomplete="off" spellcheck="false" maxlength="100">
-<button class="zweit" type="submit">Empfänger speichern</button></form>
+<p class="leise">Sicherungen werden mit age an diesen öffentlichen Schlüssel verschlüsselt. Der Server kennt nur ihn; entschlüsseln kann nur, wer den privaten Schlüssel hat.</p>
+<p>{{if .EmpfaengerGesetzt}}Ändern geht{{else}}Erzeugen geht{{end}} nur im Terminal auf dem Server: <code>sudo familienwoelkchen sicherungsschluessel neu</code>. Einen eigenen age-Schlüssel hinterlegst du dort mit <code>sudo familienwoelkchen sicherungsschluessel eintragen age1…</code>. So kann niemand, der nur diese Seite bedient, Sicherungen für sich selbst verschlüsseln lassen.</p>
 </div>
 
 <div class="karte">

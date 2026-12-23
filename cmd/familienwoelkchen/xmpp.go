@@ -448,7 +448,7 @@ func xmppVergroessernAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (st
 	}
 	// Prosodys Gesamtgrenze für Uploads folgt der neuen Größe.
 	if st, err := xmppInstallation(); err == nil && st != nil {
-		if neu, err := install.XMPPKonfigSchreiben(st.Inputs.Domain); err == nil && neu {
+		if neu, err := install.XMPPKonfigSchreiben(st.Inputs.Domain, st.Inputs.UseIPv6); err == nil && neu {
 			install.XMPPNeuLaden(ctx)
 		}
 	}

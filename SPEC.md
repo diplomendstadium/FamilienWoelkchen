@@ -1,6 +1,6 @@
 # FamilienWölkchen – Produktspezifikation
 
-Aktuelle Softwareversion: **v2.3**. Stand: 23. Dezember 2026.
+Aktuelle Softwareversion: **v2.4**. Stand: 23. Dezember 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 
@@ -426,6 +426,7 @@ bestehen bleiben. Ausnahmen sind ausschließlich:
 |---|---|---|
 | Notfall-Zurücksetzen eines Verwaltungszugangs, des Nextcloud-Kontos hausmeister oder des zweiten Faktors eines Nextcloud-Kontos | Ein Webweg wäre ein Umweg um Passwort und TOTP (Abschnitt 7.3) | `account-reset`, `nextcloud faktor-zuruecksetzen` |
 | Bestätigung einer Firewall- oder SSH-Änderung | Nur eine zweite, neue SSH-Verbindung zeigt, dass der Zugang weiter funktioniert (Abschnitt 9.4) | `install --ssh-bestaetigen`, `update --netz-bestaetigen` |
+| Sicherungsschlüssel erzeugen oder ändern | Wer nur die Adminoberfläche übernimmt, darf Sicherungen nicht für sich selbst verschlüsseln lassen (Abschnitt 17.1) | `sicherungsschluessel neu`, `sicherungsschluessel eintragen` |
 | Wiederherstellung auf einem neuen Server | Dort gibt es noch keine Verwaltung (Abschnitt 17.5) | `restore --archiv` |
 | IPv6 nachträglich ein- oder ausschalten | Ändert Firewall und SSH und verlangt deshalb die Bestätigung aus einer zweiten SSH-Verbindung | `install --ipv6 ja` bzw. `nein` |
 | Live-Diagnose von Rohausgaben | Rohausgaben dürfen keinen Webweg haben (Abschnitte 8.2, A39) | `diagnose` |
@@ -1268,7 +1269,7 @@ prüfung, unbekannte Felder ablehnen, vorbereitete Datenbankabfragen, HTML-Escap
 keine privilegierten Entscheidungen im Browser. Dateien, URLs und Domainnamen
 gegen Traversal, Headerinjection, SSRF, DNS-Rebinding und übergroße Eingaben schützen.
 
-Neuer Backup-Empfänger, Export, Restore, Faktoränderung, endgültige Löschungen,
+Export, Restore, Faktoränderung, endgültige Löschungen,
 Sperren oder Löschen eines Pads, Abwählen einer Komponente und vergleichbar
 sensible Vorgänge erfordern eine höchstens fünf Minuten alte
 erneute Passwort- und Faktorbestätigung. Fehlt sie, leitet die Aktion zur Seite
@@ -1291,7 +1292,7 @@ Grenzen. Limits gelten vor teuren Parsern, Passwortprüfungen oder Padneuanlagen
 | Editor-Nachrichten | Größen-/Ratenlimit je Verbindung, Ausgangswert 30 Änderungen je Sekunde; begrenzte globale Verbindungen nach Abschnitt 11 |
 | Eigene JSON-APIs | Normalerweise höchstens 64 KiB je Body, 32 KiB Header, begrenzte Seitengröße und Verarbeitungszeit; explizite Streamingrouten sind gesonderte Ausnahmen |
 | SMTP | Begrenzte gleichzeitige Verbindungen, maximal 20 Empfänger je Nachricht, Header-/MIME-Tiefenlimits und wirksames Nachrichten-/Queuebudget |
-| IMAP-/Submission-Anmeldung | Je öffentliche Quelladresse (IPv6 je /64) begrenzte Fehlversuche mit wachsender Verzögerung und dienstweite Obergrenze, ausschließlich im RAM; begrenzte gleichzeitige Verbindungen je Postfach; keine dauerhafte Postfachsperre durch Fremde |
+| IMAP-/Submission-Anmeldung | Nur Fehlversuche zählen: je öffentliche Quelladresse (IPv6 je /64) fünf je Minute mit Burst 20, dienstweit 30 je Minute mit Burst 60 (nach einem Neustart 20), dazu der Backoff je Postfach wie oben; alles nur im RAM. Eine Quelle, die sich in den letzten 30 Minuten erfolgreich an einem Postfach angemeldet hat, behält dafür ein eigenes Kontingent, Tunnelanmeldungen haben ebenfalls ein eigenes; so sperren Fremde niemanden dauerhaft aus. Höchstens 20 gleichzeitige IMAP-Verbindungen je Postfach und Quelladresse. Ist der Anmeldeschutz nicht erreichbar, wird keine Anmeldung angenommen |
 
 Als Passwort-/Faktorversuch zählen die Anmeldung (Passwort und Faktor), die frische
 Bestätigung (Abschnitt 7.4) und die Passwortänderung mit Nachweis des aktuellen
@@ -1716,7 +1717,7 @@ Schlichte Übersicht unter Hauptdomain und www mit Links zu den aktivierten
 Komponenten (auch zur Verwaltung der Tor-Freigaben unter tor., sobald diese aktiv
 sind; Wahl und Abwahl schreiben die Startseite neu) und danach „Sonstiges“. Oben neben dem Namen steht die Anzeige „Eigenes VPN“,
 unten eine Fußleiste mit drei gleich gestalteten Knöpfen: „Impressum“, die
-installierte Versionsnummer (etwa „v2.3“) und „Quelltext/GitHub“ auf das Repository
+installierte Versionsnummer (etwa „v2.4“) und „Quelltext/GitHub“ auf das Repository
 (neuer Tab). Die Versionsnummer ist bewusst öffentlich, damit Familienmitglieder
 sehen, ob ihr Wölkchen aktuell ist. Keine öffentliche Anzeige von Auslastung,
 Nutzern, Padlisten oder internen Fehlern. Hinweistext in einfacher Sprache:
@@ -3541,8 +3542,9 @@ gespeicherten Mails und Obergrenze, erklärt, was bei vollem Postfach geschieht
 Ablage von Gesendetem und Entwürfen, nichts wird gelöscht) und wie man Platz schafft
 (große Mails löschen, Papierkorb leeren, um mehr Speicher bitten). Zugestellt wird über
 LMTP. Lehnt Dovecot wegen des Kontingents ab, legt der Broker (Operation
-`mail.warnung.ablegen`, nur vom Maildienst) genau diese geprüfte Warnmail (höchstens
-32 KiB, eigener Absender und Betreff) als `fw-vmail` direkt im Maildir ab; nur sie darf
+`mail.warnung.ablegen`, nur vom Maildienst) genau diese Warnmail als `fw-vmail` direkt
+im Maildir ab. Der Maildienst nennt dabei nur Postfach und Obergrenze; Belegung und
+Text bestimmt der Broker selbst, höchstens einmal je Tag und Postfach. Nur sie darf
 das Kontingent überschreiten. Der Tag der letzten Warnung steht je Postfach in den
 Einstellungen des Maildienstes; Einträge entfernter Postfächer werden gelöscht.
 
@@ -3984,7 +3986,7 @@ sobald sie bei einer Prüfung nicht mehr auftritt:
 Änderungserkennung gegen eine Ausgangslage (`/var/lib/familienwoelkchen/integritaet.json`,
 nur root): Prüfsummen der SSH- und sudo-Dateien, der Autostart-Orte (systemd-Units,
 cron, `rc.local`, Profile, Kernelmodul-Ladelisten), die Kontozeilen von `passwd`,
-`shadow` und `group` sowie die offenen TCP-Ports außerhalb von Loopback. Paketdateien,
+`shadow`, `group` und `gshadow` (nur als Prüfsumme je Konto) sowie die offenen TCP-Ports außerhalb von Loopback. Paketdateien,
 die dpkg als unverändert bestätigt, zählen nicht; so lösen Debian-Updates keine
 Meldung aus. Jede Abweichung wird einmal als `INTEGRITAET_AENDERUNG` mit dem Bereich
 (`ssh`, `konten`, `autostart`, `ports`) gemeldet und dann als neuer Stand übernommen;
@@ -3994,7 +3996,8 @@ jedes U1-Update schreiben die Ausgangslage am Ende neu (Abschnitt 18.2), damit e
 den Installer aufzurufen (Etherpad abwählen, Lernspiele ab- und wählen), übernehmen
 nur die Autostart-Einträge ihrer eigenen Units in die Ausgangslage; XMPP-Wahl,
 -Abwahl und der Föderationsschalter übernehmen zusätzlich den gewollten Stand der
-festen Ports 5222, 5223 und 5269. Jede andere Änderung wird weiter gemeldet.
+festen Ports 5222, 5223 und 5269. Legt eine Komponentenwahl Dienstkonten an oder
+entfernt sie, übernimmt sie genau diese Kontozeilen. Jede andere Änderung wird weiter gemeldet.
 Aktivierungs-Links eigener Units (`/etc/systemd/system/*.wants/familienwoelkchen-…`
 mit dieser Unit oder ihrer Vorlage in `/etc/systemd/system` als Ziel) zählen nicht:
 Der Broker schaltet so die Tor-Instanz der Tor-Freigaben und den Tor-Modus ein und
@@ -4043,7 +4046,15 @@ geschützten Einrichtungsablauf über etablierte age-Funktionen erzeugt werden;
 Private-Key einmalig zum sicheren Speichern ausgeben und danach nicht persistent
 aufbewahren. Keine eigene Browserkryptografie und kein auf demselben Server
 abgelegter Entschlüsselungsschlüssel für Benutzerarchive. Der Betreiber muss den
-Private-Key getrennt sichern. Neue Empfänger nur nach erneuter Passwort-/TOTP-Prüfung.
+Private-Key getrennt sichern.
+
+Den Empfänger setzt ausschließlich der Root-Befehl `familienwoelkchen
+sicherungsschluessel` interaktiv im Terminal: `neu` erzeugt ein Schlüsselpaar,
+`eintragen` übernimmt einen eigenen öffentlichen Schlüssel (X25519), `zeigen` nennt den
+hinterlegten vollständig. Adminoberfläche und Broker zeigen ihn nur an. Jede Änderung
+verlangt eine eingetippte Bestätigung und wird als Sicherheitsereignis
+`SICHERUNG_SCHLUESSEL_GEAENDERT` gemeldet. Ein erzeugter Schlüssel gilt erst, wenn der
+Betreiber das Notieren bestätigt hat.
 
 Archivcontainer und Manifest versioniert, etwa tar innerhalb age. Manifest enthält
 Formatversion, Erstellungszeit, Komponenten, genaue Software-/Schema-Versionen,
@@ -4131,7 +4142,17 @@ mit einem nur scheinbar ausreichenden Backup.
 Ändert eine Freigabe die Hauptversion von Etherpad, sichert das Update die
 Etherpad-Datenbank vorher in einen eigenen Checkpoint bis 1 GiB. Er gilt zusätzlich
 zum Deckel oben, ist im Plattenplan reserviert, gilt ebenfalls höchstens 48 Stunden
-und wird bei einer Rücknahme mit dem Code zurückgespielt.
+und wird bei einer Rücknahme mit dem Code zurückgespielt. Lässt sich die Hauptversion
+nicht sicher bestimmen, gilt sie als geändert; ist die Datenbank größer, wird das
+Update zurückgestellt.
+
+Ein Checkpoint trägt einen Vermerk mit der Phase des Laufs. Endet ein Update ohne
+Abschluss (Stromausfall, Speichermangel, Absturz), bringt der Jobausführer beim
+nächsten Start den vorherigen Stand vollständig zurück, bevor er den Betriebsspeicher
+öffnet oder Aufträge annimmt; war die Installation schon vollständig, schließt er sie
+ab. Höchstens drei Versuche; danach bleibt der Checkpoint liegen, und es gibt eine
+Meldung. Checkpoints abgeschlossener Läufe entfernt der Jobausführer nach 48 Stunden,
+unabhängig davon, ob eine Wartung lief oder gelang.
 
 ### 17.5 Wiederherstellung
 
@@ -4183,6 +4204,13 @@ Sicherung, bricht er ohne Änderung ab; während er läuft, startet kein Update 
 keine Sicherung, und das planmäßige Anhalten der Dienste gilt nicht als Ausfall
 (Abschnitt 16.4). Endet der Befehl ohne Abschluss, beendet der Jobausführer den
 Auftrag, sobald sein Herzschlag älter als zehn Minuten ist.
+
+Der Austausch mehrerer Komponenten gilt als Ganzes: Erst wird alles bereitgestellt und
+geprüft und der bisherige Stand jeder Komponente gesichert, dann ersetzt. Scheitert
+ein Schritt oder endet der Befehl ohne Abschluss, kommt der bisherige Stand aller
+Komponenten zurück; bis dahin beginnen weder Sicherung noch Update. Archive, deren
+Programmstand höher ist als der installierte oder deren Mindestversion nicht erfüllt
+ist, werden vor jeder Änderung abgelehnt.
 
 Wiederhergestellte Fachkonfiguration zunächst in einem gesperrten Prüfzustand
 anzeigen. Freigabe von VPN-Peers, Mailrouting und öffentlichen Daten erst nach
@@ -4837,6 +4865,7 @@ Steht in [PROZESS.md](PROZESS.md), Abschnitt 22 mit den Unterabschnitten 22.1 bi
 | T70 | Tor-Freigaben: Chiffrat aus dem Browser mit Go-age entschlüsselbar (Name, Typ, Inhalt im Chiffrat); Passwortprüfung nur über Kopf und Nonce; Teilupload mit Wiederaufnahme, Größen- und Kopfprüfung; Download zählt nur vollständig, Grenze 1/10/unbegrenzt sperrt sofort und beendet nach zwei Minuten Nachlauf; Ablauf, vorzeitiges Ende und letzter Download löschen Datei und Onion, Einträge 30 Tage sichtbar; höchstens 20 aktive; Onion-Seite ohne Date-, Server- und Domainangaben; Onion-Schlüssel im Tor-Format mit passender Adresse; Broker nur für root und fw-torablage; Abwahl löscht alles; Update schaltet nur bei passenden Voraussetzungen ein; im Labor Upload, Download über Tor, Ablauf und Abwahl |
 | T71 | XMPP: Konfiguration ohne MAM und ohne Selbstregistrierung, Föderation an/aus mit `s2s_secure_auth` und Port 5269 nur mit Föderation; Portdatei nur mit festen Ports; Namen (Form, reserviert, gesperrt, Grundform); Konto, Passwort und Löschen über den Admin-Socket mit sicherer Lua-Zeichenkette; Block mit 1–200 Konten, gegenseitigen Kontakten, Rückbau bei Fehler, Ablauf löscht; höchstens 500 Konten; PIN: Länge, falsche PIN zählt, 3 je Quelle, 10 je Stunde, nach 100 geschlossen mit Meldung, Höchstzahl schließt, Tagesmeldung genau einmal; Seite prüft Host und Origin, strenge Header; Uploads eines Kontos werden mit ihm gelöscht; Adminseite mit frischer Bestätigung; inaktive Konten: Löschtag aus letzter Aktivität oder Anlage, Vorwarnung genau einmal je Zeitraum, Löschung frühestens 14 Tage danach, neue Aktivität setzt zurück, nie bei verbundenem Konto, unbekanntem Zustand, unlesbaren Daten oder Schalter; gesperrte Namen (Grundform, Blöcke, Ablauf nach 12 Monaten); Meldungen nur mit Zahlen; OMEMO-Geräte: Aktivität aus Nachricht, Bündel, Liste und Ressource, Entfernen nach 28 Tagen samt Bündel (beide Fassungen), verbundene Geräte bleiben, Wiedereintrag möglich; im Labor: Anmeldung mit Conversations und Gajim, Gruppenchat, Upload, AppArmor ohne Verstöße |
 | T72 | Empfohlene Befehle: jeder empfohlene Root-Befehl von `familienwoelkchen` in Programm, Seiten, Vorlagen und Hauptdokumenten nennt einen echten Unterbefehl mit gültigen Optionen, Diagnose-Namen und Zugängen; jede Anmeldeseite empfiehlt `account-reset` mit ihrem eigenen Zugang; die Startseite verlinkt tor. genau bei aktiven Tor-Freigaben und wird bei Wahl und Abwahl neu geschrieben; die VPN-Eingangsregeln lassen die Komponentenports zu (XMPP aus dem eigenen VPN), ohne eine Netzänderung mit SSH-Bestätigung auszulösen |
+| T73 | Root und Dienstordner: Symlinks in Ordnern von fw-admin, fw-maild und fw-etherpad ändern weder Rechte noch Inhalt fremder Dateien; neue Pfadaufrufe für Rechte fallen im Wächtertest auf; Sicherungsschlüssel nur als root im Terminal, Broker ohne Operation dafür; Anmeldeschutz: gleichzeitige Fehlversuche überschreiten die Grenze nicht, bekannte Mailprogramme bleiben angemeldet, ohne Anmeldeschutz keine Anmeldung; Update, kleine Sicherung und Wiederherstellung nach SIGKILL und Stromausfall: alter Stand vollständig zurück, Dienste laufen, danach gelingt der Vorgang; im Labor mit Nextcloud |
 
 Datenschutztests können nur die untersuchten Pfade und Versionen nachweisen;
 zusätzlich sind Konfiguration und Datenmodell zu prüfen. Ein einfaches Suchen nach

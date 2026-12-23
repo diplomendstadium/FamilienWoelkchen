@@ -22,6 +22,7 @@ import (
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sqlitex"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/vpn"
 )
 
 func TestNormalisieren(t *testing.T) {
@@ -590,7 +591,7 @@ func TestTorPfad(t *testing.T) {
 	os.WriteFile(d.listenDatei("L1"), []byte("||werbung.example^\n"), 0o640)
 	d.Neuaufbau(ctx)
 	neu := func(up upstream.Upstream) *proxy.Proxy {
-		px, err := d.neuerProxy(nil, nil, up)
+		px, err := d.neuerProxy(nil, nil, up, d.Handler)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -749,7 +750,7 @@ func TestAnbieterPfad(t *testing.T) {
 		r.Answer = []dns.RR{&dns.A{Hdr: dns.RR_Header{Name: m.Question[0].Name, Rrtype: dns.TypeA, Class: dns.ClassINET, Ttl: 60}, A: net.IPv4(192, 0, 2, 9)}}
 		return r, nil
 	}
-	px, err := d.neuerProxy(nil, nil, wechsel{d})
+	px, err := d.neuerProxy(nil, nil, wechsel{d}, d.Handler)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -801,7 +802,20 @@ func TestAnbieterPfad(t *testing.T) {
 	if gefragt != 4 {
 		t.Fatal("Liste nach Neustart verloren")
 	}
-	// Unlesbare Liste: keine Antwort aus dem Tunnel, bis neu gemeldet.
+	// Am Tor-Lauscher gilt die Zuordnung nie, auch wenn sie veraltet ist
+	// (Audit v2.3, M-12).
+	vorher := gefragt
+	torAnfrage := &proxy.DNSContext{Proto: proxy.ProtoUDP, Req: frage("tor.example"), Addr: netip.MustParseAddrPort("10.218.0.5:4000")}
+	if err := d.HandlerTor(ctx, px, torAnfrage); err != nil || torAnfrage.Res == nil || torAnfrage.Res.Rcode != dns.RcodeSuccess || gefragt != vorher {
+		t.Fatalf("Tor-Lauscher: %v %v, Anbieter %d", err, torAnfrage.Res, gefragt-vorher)
+	}
+	// Unlesbare oder fehlende Liste: keine Antwort aus dem Tunnel, bis neu
+	// gemeldet (Audit v2.3, M-15).
+	os.Remove(d.AnbieterDatei)
+	d.anbieterLaden()
+	if r := anfrage("10.218.0.2:4000", "example.org"); r.Rcode != dns.RcodeServerFailure {
+		t.Fatalf("fehlende Liste: %v", r)
+	}
 	os.WriteFile(d.AnbieterDatei, []byte("{kaputt"), 0o600)
 	d.anbieterLaden()
 	if r := anfrage("10.218.0.2:4000", "example.org"); r.Rcode != dns.RcodeServerFailure {
@@ -818,7 +832,7 @@ func TestAnbieterPfad(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.anbFragen = nil
-	vorher := doh.zahl()
+	vorher = doh.zahl()
 	if r := anfrage("10.218.0.5:4000", "neu.example.org"); r.Rcode != dns.RcodeServerFailure || doh.zahl() != vorher {
 		t.Fatalf("ohne Weg: %v", r)
 	}
@@ -838,7 +852,7 @@ func TestAnbieterPfad(t *testing.T) {
 		{DNS4: "10.64.0.1", Quelle4: "fc00::1"},
 		{DNS6: "127.0.0.1", Quelle6: "::1"},
 		{Adressen: a5, Wege: []AnbieterWeg{{Nr: 0, DNS4: "10.64.0.1", Quelle4: "10.218.1.1"}}},
-		{Adressen: a5, Wege: []AnbieterWeg{{Nr: 11, DNS4: "10.64.0.1", Quelle4: "10.218.1.1"}}},
+		{Adressen: a5, Wege: []AnbieterWeg{{Nr: maxAnbieterWege + 1, DNS4: "10.64.0.1", Quelle4: "10.218.1.1"}}},
 		{Adressen: a5, Wege: []AnbieterWeg{{Nr: 1, DNS4: "10.64.0.1", Quelle4: "10.218.1.1"}, {Nr: 1, DNS4: "10.64.0.1", Quelle4: "10.218.1.2"}}},
 		{Adressen: a5, Wege: []AnbieterWeg{{Nr: 1, Adressen: []string{"10.218.0.6"}, DNS4: "10.64.0.1", Quelle4: "10.218.1.1"}}},
 		{Adressen: a5, Wege: []AnbieterWeg{{Nr: 1, Adressen: a5, DNS4: "10.64.0.1", Quelle4: "10.218.1.1"}, {Nr: 2, Adressen: a5, DNS4: "10.64.0.1", Quelle4: "10.218.1.2"}}},
@@ -977,5 +991,70 @@ func TestStandardlisteNachtragen(t *testing.T) {
 	sp.DB.QueryRow(`SELECT count(*) FROM filter_source WHERE id = 'L8'`).Scan(&n)
 	if n != 0 {
 		t.Fatal("entfernte L8 wurde erneut nachgetragen")
+	}
+}
+
+// Audit v2.3, M-13: Der Filter nimmt so viele Wege an, wie der
+// WireGuard-Adapter Verbindungen erlaubt.
+func TestAnbieterWegeHoechstzahl(t *testing.T) {
+	if maxAnbieterWege != vpn.MaxAnbieter {
+		t.Fatalf("Filter %d, Adapter %d", maxAnbieterWege, vpn.MaxAnbieter)
+	}
+}
+
+// Ein Rückweg stellt Datenbank und Journaldateien genau wieder her; eine
+// vorher fehlende Datei verschwindet wieder (Audit v2.3, H-3).
+func TestRueckweg(t *testing.T) {
+	ctx := context.Background()
+	db, dir := filepath.Join(t.TempDir(), "x.db"), t.TempDir()
+	if err := os.WriteFile(db, []byte("alt"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a := Adapter{Datenbank: db, OhneDienst: true}
+	if err := a.RueckwegAnlegen(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(db, []byte("neu"), 0o600)
+	os.WriteFile(db+"-wal", []byte("neu"), 0o600)
+	if err := a.Zuruecknehmen(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(db); string(b) != "alt" {
+		t.Errorf("Datenbank: %q", b)
+	}
+	if _, err := os.Stat(db + "-wal"); err == nil {
+		t.Error("neues WAL blieb liegen")
+	}
+	if err := a.Freigeben(ctx); err != nil {
+		t.Error(err)
+	}
+	if err := a.RueckwegEntfernen(); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestFehlerKlasse(t *testing.T) {
+	for err, soll := range map[error]string{ErrZuGross: FehlerZuGross, ErrKeinText: FehlerKeinText,
+		ErrNichtErlaubt: FehlerNichtErlbt, errors.New("Zeitüberschreitung"): FehlerAbruf} {
+		if got := fehlerKlasse(fmt.Errorf("Liste: %w", err)); got != soll {
+			t.Errorf("%v: %s statt %s", err, got, soll)
+		}
+	}
+}
+
+func TestResolverlisteNachRang(t *testing.T) {
+	sp, err := OeffneSpeicher(filepath.Join(t.TempDir(), "dns.db"), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sp.DB.Close()
+	l, err := sp.Resolverliste(context.Background())
+	if err != nil || len(l) == 0 {
+		t.Fatalf("%d Resolver, %v", len(l), err)
+	}
+	for i := 1; i < len(l); i++ {
+		if l[i-1].Rang >= l[i].Rang {
+			t.Errorf("Reihenfolge: %d vor %d", l[i-1].Rang, l[i].Rang)
+		}
 	}
 }

@@ -14,7 +14,7 @@ BASE=$L/img/debian-13-genericcloud-$ARCH.qcow2
 KEY=$L/ssh/labor
 [ -f "$KEY" ] || { mkdir -p "$L/ssh"; ssh-keygen -q -t ed25519 -N '' -C fw-labor -f "$KEY"; }
 cmd=$1; name=$2; D=$L/vm/$name
-sshopt="-i $KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=5"
+sshopt="-i $KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=5 -o ServerAliveInterval=15 -o ServerAliveCountMax=20"
 MCAST=${FW_LABOR_MCAST:-230.0.0.1:12346}
 case $cmd in
 start)

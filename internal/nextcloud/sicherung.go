@@ -349,39 +349,36 @@ func (a Adapter) Bereitstellen(ctx context.Context, d string, r io.Reader, nurPr
 		return err
 	}
 	ziel := bereitPfad()
-	if err := os.RemoveAll(ziel); err != nil {
-		return err
-	}
-	if err := os.Mkdir(ziel, 0o750); err != nil {
-		return err
-	}
-	if err := os.Chown(ziel, uid, gid); err != nil {
-		return err
-	}
-	err = sicherung.BaumLesen(r, func(e sicherung.BaumEintrag) error {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		p := filepath.Join(ziel, filepath.FromSlash(e.Name))
-		if e.Dir {
-			return sicherung.VerzeichnisAnlegen(ziel, p, 0o750, uid, gid)
-		}
-		if err := sicherung.VerzeichnisAnlegen(ziel, filepath.Dir(p), 0o750, uid, gid); err != nil {
-			return err
-		}
-		return sicherung.DateiAnlegen(p, e, 0o640, uid, gid)
-	})
-	if err == nil {
-		oc := filepath.Join(ziel, ".ocdata")
-		if err = os.WriteFile(oc, nil, 0o640); err == nil {
-			err = os.Lchown(oc, uid, gid)
-		}
-	}
+	z, err := sicherung.NeuerZielbaum(ziel, 0o750, 0o640, uid, gid)
 	if err != nil {
+		return err
+	}
+	defer z.Close()
+	if err := dateienAnlegen(ctx, z, r); err != nil {
 		os.RemoveAll(ziel)
 		return fmt.Errorf("Nextcloud-Dateiarchiv: %w", err)
 	}
 	return nil
+}
+
+// dateienAnlegen entpackt das Dateiarchiv nach z und ergänzt die
+// Markierungsdatei .ocdata. Nach einer früheren Wiederherstellung enthält das
+// Archiv sie bereits.
+func dateienAnlegen(ctx context.Context, z *sicherung.Zielbaum, r io.Reader) error {
+	markiert := false
+	err := sicherung.BaumLesen(r, func(e sicherung.BaumEintrag) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if e.Name == ".ocdata" {
+			markiert = true
+		}
+		return z.Anlegen(e)
+	})
+	if err != nil || markiert {
+		return err
+	}
+	return z.Anlegen(sicherung.BaumEintrag{Name: ".ocdata"})
 }
 
 // Verwerfen entfernt bereitgestellte Dateien.
@@ -428,28 +425,14 @@ func (a Adapter) WiederherstellenBereit(ctx context.Context, klein map[string][]
 	if err := st.systemctl(ctx, "stop", PHPUnit); err != nil {
 		return err
 	}
-	// Datenbank ersetzen.
-	sql := "DROP DATABASE IF EXISTS `" + Datenbank + "`; CREATE DATABASE `" + Datenbank + "` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;"
-	if _, err := sysx.Output(ctx, sysx.Cmd{Prog: "mariadb", Args: []string{"--protocol=socket", "-e", sql}, Timeout: 5 * time.Minute}); err != nil {
-		return fmt.Errorf("Datenbank nicht zurücksetzbar: %w", err)
-	}
-	if _, err := sysx.Output(ctx, sysx.Cmd{Prog: "mariadb", Args: []string{"--protocol=socket", Datenbank},
-		Stdin: bytes.NewReader(klein[sDatenbank]), Timeout: 30 * time.Minute}); err != nil {
-		return fmt.Errorf("Datenbankdump nicht einspielbar: %w", err)
-	}
-	// Dateien austauschen.
-	alt := DataDir + ".alt"
-	if err := os.RemoveAll(alt); err != nil {
+	if err := datenbankErsetzen(ctx, bytes.NewReader(klein[sDatenbank])); err != nil {
 		return err
 	}
-	if err := os.Rename(DataDir, alt); err != nil {
+	// Dateien austauschen; der bisherige Bestand bleibt bis RueckwegEntfernen
+	// als Rückweg liegen.
+	if err := sicherung.OrdnerTauschen(DataDir, bereitPfad()); err != nil {
 		return err
 	}
-	if err := os.Rename(bereitPfad(), DataDir); err != nil {
-		os.Rename(alt, DataDir)
-		return err
-	}
-	os.RemoveAll(alt)
 	for _, k := range geheimnisSchluessel {
 		if _, err := a.Occ.Ausfuehren(ctx, "config:system:set", k, "--value="+in.geheim[k]); err != nil {
 			return err
@@ -482,6 +465,63 @@ func (a Adapter) WiederherstellenBereit(ctx context.Context, klein map[string][]
 	return err
 }
 
+// datenbankErsetzen leert die Datenbank und spielt einen Dump ein.
+func datenbankErsetzen(ctx context.Context, dump io.Reader) error {
+	sql := "DROP DATABASE IF EXISTS `" + Datenbank + "`; CREATE DATABASE `" + Datenbank + "` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;"
+	if _, err := sysx.Output(ctx, sysx.Cmd{Prog: "mariadb", Args: []string{"--protocol=socket", "-e", sql}, Timeout: 5 * time.Minute}); err != nil {
+		return fmt.Errorf("Datenbank nicht zurücksetzbar: %w", err)
+	}
+	if _, err := sysx.Output(ctx, sysx.Cmd{Prog: "mariadb", Args: []string{"--protocol=socket", Datenbank},
+		Stdin: dump, Timeout: 30 * time.Minute}); err != nil {
+		return fmt.Errorf("Datenbankdump nicht einspielbar: %w", err)
+	}
+	return nil
+}
+
+func anhalten(ctx context.Context) error {
+	st := Steuerung{}
+	st.systemctl(ctx, "stop", CronUnit, "familienwoelkchen-nextcloud-cron.service")
+	return st.systemctl(ctx, "stop", PHPUnit)
+}
+
+// RueckwegAnlegen hält Nextcloud an und sichert Datenbank und config.php; die
+// Dateien behält der Austausch selbst.
+func (a Adapter) RueckwegAnlegen(ctx context.Context, dir string) error {
+	if err := anhalten(ctx); err != nil {
+		return err
+	}
+	if err := sicherung.OrdnerVorbereiten(DataDir); err != nil {
+		return err
+	}
+	if err := sicherung.DateienSichern(dir, filepath.Join(ConfigDir, "config.php")); err != nil {
+		return err
+	}
+	return DumpInDatei(ctx, filepath.Join(dir, "datenbank.sql"))
+}
+
+func (a Adapter) Zuruecknehmen(ctx context.Context, dir string) error {
+	if err := anhalten(ctx); err != nil {
+		return err
+	}
+	f, err := os.Open(filepath.Join(dir, "datenbank.sql"))
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return errors.Join(datenbankErsetzen(ctx, f), sicherung.OrdnerZurueck(DataDir), sicherung.DateienZurueck(dir))
+}
+
+func (a Adapter) Freigeben(ctx context.Context) error {
+	if !Installiert() {
+		return nil
+	}
+	_, err := a.Occ.Ausfuehren(ctx, "maintenance:mode", "--off")
+	st := Steuerung{}
+	return errors.Join(err, st.systemctl(ctx, "start", PHPUnit), st.systemctl(ctx, "start", CronUnit))
+}
+
+func (Adapter) RueckwegEntfernen() error { return os.RemoveAll(DataDir + ".alt") }
+
 func (a Adapter) domain(ctx context.Context) (string, error) {
 	out, err := a.Occ.Ausfuehren(ctx, "config:system:get", "overwritehost")
 	h := strings.TrimSpace(string(out))
@@ -498,9 +538,11 @@ func (a Adapter) rollenHerstellen(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// Jeden Namen, auch ungewöhnliche: Ein präpariertes Archiv behielte sonst
+	// einen Administrator (Audit v2.3, H-3). „--“ trennt Namen von Optionen.
 	for _, u := range r.Admins {
-		if KontoRe.MatchString(u) {
-			a.Occ.Ausfuehren(ctx, "group:removeuser", "admin", u)
+		if _, err := a.Occ.Ausfuehren(ctx, "group:removeuser", "--", "admin", u); err != nil {
+			return errors.New("Administrator aus der Sicherung nicht entfernbar")
 		}
 	}
 	if ok, _ := a.Occ.KontoVorhanden(ctx, Hausmeister); ok {

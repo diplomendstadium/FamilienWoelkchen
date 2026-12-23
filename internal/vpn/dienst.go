@@ -299,7 +299,7 @@ func (d *Dienst) abgleichen(ctx context.Context) error {
 	if text := SetsText(sets); text != d.setsText {
 		if err := d.Sys.SetsSetzen(ctx, sets); err != nil {
 			d.setsText = ""
-			return fmt.Errorf("Firewall-Sets: %w", err)
+			return errors.Join(fmt.Errorf("Firewall-Sets: %w", err), d.peersSperren(ctx, soll, ist, neueKlassen, anbTrennen))
 		}
 		d.setsText, d.setsSoll = text, sets
 	}
@@ -356,6 +356,41 @@ func (d *Dienst) abgleichen(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// peersSperren entzieht nach einem Fehler beim Schreiben der Sets allen Peers
+// den Tunnel, deren Zugang sich ändern sollte: Die Firewall kennt noch den alten
+// Stand, ein widerrufenes oder umgestelltes Gerät behielte sonst seinen alten
+// Pfad (Audit v2.3, M-14). Unveränderte Geräte bleiben verbunden; nach einem
+// Neustart ist der alte Stand unbekannt, dann trifft es alle. d.klassen
+// bleibt, damit der nächste gelungene Abgleich die Verbindungen erneut trennt;
+// er trägt auch die Peers wieder ein.
+func (d *Dienst) peersSperren(ctx context.Context, soll map[string]Geraet, ist map[string]PeerZaehler, neu map[netip.Addr]string, wechsel []netip.Addr) error {
+	var fehler []error
+	trennen := slices.Clone(wechsel)
+	for pub, z := range ist {
+		if g, ok := soll[pub]; ok {
+			a := Adresse4(g.Index)
+			if d.klassen != nil && d.klassen[a] == neu[a] && !slices.Contains(wechsel, a) {
+				continue
+			}
+		}
+		if err := d.Sys.PeerEntfernen(ctx, pub); err != nil {
+			fehler = append(fehler, err)
+		}
+		for _, ip := range z.AllowedIPs {
+			if p, err := netip.ParsePrefix(ip); err == nil && p.IsSingleIP() {
+				trennen = append(trennen, p.Addr())
+			}
+		}
+	}
+	if len(trennen) > 0 {
+		sort.Slice(trennen, func(i, j int) bool { return trennen[i].Less(trennen[j]) })
+		if err := d.Sys.VerbindungenTrennen(ctx, trennen); err != nil {
+			fehler = append(fehler, err)
+		}
+	}
+	return errors.Join(fehler...)
 }
 
 // TorPruefFrist begrenzt die Prüfung des Tor-Pfads beim Moduswechsel.

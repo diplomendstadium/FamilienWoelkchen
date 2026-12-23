@@ -64,6 +64,23 @@ Etherpad 3.3.30 (Sicherheitsrelease gegen unbegrenztes Füllen von Datenbank und
 Platte über `/tokenTransfer`), 470 Paketversionen; Overrides und entfernte Pakete
 unverändert. OSV-Abgleich aller 470 Paketversionen am 19. Dezember 2026: kein Treffer.
 
+## Stand v2.4 (23. Dezember 2026)
+
+Etherpad bleibt 3.3.30. Der externe Audit zu v2.3 (M-17) nannte neue Lücken in
+`domutils`, `parse5` und `koa`:
+
+| Paket | Kennungen | Lösung |
+|---|---|---|
+| domutils 4.0.2 | GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr u. a. | Override auf 4.1.2; `htmlparser2` 12 nutzt es beim HTML- und PDF-Export |
+| domutils 1.7.0 | GHSA-42h4-gpjh-8xhf u. a. | in Version 1 nicht behoben; kam nur über `html-to-docx` (DOCX-Export, gesperrt), mit diesem entfernt |
+| parse5 7.3.0 | GHSA-wp8c-jm64-5g84 | in Version 7 nicht behoben; kam nur über `rehype` (HTML-Import, gesperrt), mit diesem und `rehype-minify-whitespace` entfernt |
+| koa 3.3.0 | GHSA-hmmp-q352-cg4j | Override auf 3.3.1 |
+| pnpm 12.4.2 (nur Bauwerkzeug) | GHSA-jg5c-8mvg-5wph | Pin 12.30.1; `tools/release` lässt eine höhere Version derselben Hauptversion zu als die von Etherpad genannte |
+
+377 statt 470 Paketversionen, OSV-Abgleich am 23. Dezember 2026 ohne Treffer. Geprüft mit
+dem gebauten Bündel ohne Netz: Pad öffnen, Editorverbindung, Änderung, Export als Text,
+HTML, Etherpad-Datei und PDF; DOCX-Export und Import antworten 404.
+
 ## Wie die npm-Pakete in die SBOM kommen
 
 1. `release/etherpad.json` legt die Etherpad-Version fest (Tag, Commit, pnpm-Version, Hauptversion von Node.js).

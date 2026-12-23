@@ -148,3 +148,15 @@ func TestNativFremd(t *testing.T) {
 		}
 	}
 }
+
+func TestPNPMPasst(t *testing.T) {
+	for _, f := range []struct {
+		verlangt, pin string
+		ok            bool
+	}{{"pnpm@12.4.2", "12.4.2", true}, {"pnpm@12.4.2+sha512.ab", "12.30.1", true}, {"pnpm@12.4.2", "12.4.1", false},
+		{"pnpm@12.4.2", "13.0.0", false}, {"yarn@1.2.3", "1.2.3", false}, {"", "12.4.2", false}} {
+		if pnpmPasst(f.verlangt, f.pin) != f.ok {
+			t.Errorf("%q mit %q", f.verlangt, f.pin)
+		}
+	}
+}

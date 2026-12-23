@@ -160,3 +160,40 @@ func TestSettingsJSON(t *testing.T) {
 		t.Fatalf("%v", s)
 	}
 }
+
+// Die Version kommt aus dem gepackten Bündel; ein abgeschnittenes Archiv oder
+// eines ohne Version wird abgelehnt (Audit v2.3, N-14 und M-5).
+func TestBuendelVersion(t *testing.T) {
+	d := baum(t)
+	packe := func() string {
+		var b bytes.Buffer
+		if err := Schreibe(&b, d, time.Unix(1795373251, 0)); err != nil {
+			t.Fatal(err)
+		}
+		p := filepath.Join(t.TempDir(), "b.tar.gz")
+		if err := os.WriteFile(p, b.Bytes(), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	if v, err := BuendelVersion(packe()); err == nil {
+		t.Errorf("Bündel ohne BUNDLE.json: %q", v)
+	}
+	os.MkdirAll(filepath.Join(d, MetaDir), 0o700)
+	os.WriteFile(filepath.Join(d, MetaDir, "BUNDLE.json"), []byte(`{"etherpad":"3.3.30"}`), 0o600)
+	p := packe()
+	v, err := BuendelVersion(p)
+	if err != nil || v != "3.3.30" || hauptversion(v) != 3 {
+		t.Fatalf("%q %v", v, err)
+	}
+	b, _ := os.ReadFile(p)
+	for name, inhalt := range map[string][]byte{"abgeschnitten": b[:len(b)-6], "mit Anhang": append(append([]byte{}, b...), "xx"...)} {
+		os.WriteFile(p, inhalt, 0o600)
+		if _, err := BuendelVersion(p); err == nil {
+			t.Errorf("Bündel %s angenommen", name)
+		}
+	}
+	if _, err := BuendelVersion(p + ".fehlt"); err == nil {
+		t.Error("fehlendes Bündel angenommen")
+	}
+}

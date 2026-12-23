@@ -76,12 +76,23 @@ func TestTLSRichtlinie(t *testing.T) {
 		"_mta-sts.test.example. TXT": {rr: []string{`_mta-sts.test.example. 300 IN TXT "v=STSv1; id=1"`}},
 		"zwei.example. MX":           {rr: []string{"zwei.example. 300 IN MX 10 mx.zwei.example."}},
 		"_mta-sts.zwei.example. TXT": {rr: []string{`_mta-sts.zwei.example. 300 IN TXT "v=STSv1; id=1"`, `_mta-sts.zwei.example. 300 IN TXT "v=STSv1; id=2"`}},
-		"plain.example. MX":          {rr: []string{"plain.example. 300 IN MX 10 mx.plain.example."}},
+		// TXT-Abfrage scheitert ohne gespeicherte Richtlinie: vorübergehend.
+		"stsdns.example. MX":           {rr: []string{"stsdns.example. 300 IN MX 10 mx.stsdns.example."}},
+		"_mta-sts.stsdns.example. TXT": {rcode: dns.RcodeServerFailure},
+		// Richtlinie angekündigt, aber nicht abrufbar oder unlesbar: Zustellung
+		// wie ohne MTA-STS (RFC 8461 Abschnitt 3.3).
+		"ohneabruf.example. MX":           {rr: []string{"ohneabruf.example. 300 IN MX 10 mx.ohneabruf.example."}},
+		"_mta-sts.ohneabruf.example. TXT": {rr: []string{`_mta-sts.ohneabruf.example. 300 IN TXT "v=STSv1; id=1"`}},
+		"unlesbar.example. MX":            {rr: []string{"unlesbar.example. 300 IN MX 10 mx.unlesbar.example."}},
+		"_mta-sts.unlesbar.example. TXT":  {rr: []string{`_mta-sts.unlesbar.example. 300 IN TXT "v=STSv1; id=1"`}},
+		"plain.example. MX":               {rr: []string{"plain.example. 300 IN MX 10 mx.plain.example."}},
 	}
 	richtlinien := map[string]string{
 		"sts.example":  stsEnforce,
 		"test.example": "version: STSv1\nmode: testing\nmx: mx.test.example\nmax_age: 600\n",
 		"zwei.example": stsEnforce,
+
+		"unlesbar.example": "<html>",
 	}
 	holen := 0
 	tr := &TLSRichtlinie{DNS: z.abfrage, STS: func(_ context.Context, d string) ([]byte, error) {
@@ -105,6 +116,9 @@ func TestTLSRichtlinie(t *testing.T) {
 		{"test.example", "NOTFOUND", ""},
 		{"zwei.example", "NOTFOUND", ""},
 		{"plain.example", "NOTFOUND", ""},
+		{"stsdns.example", "TEMP", ""},
+		{"ohneabruf.example", "NOTFOUND", ""},
+		{"unlesbar.example", "NOTFOUND", ""},
 		{".example", "NOTFOUND", ""},
 		{"[192.0.2.1]:25", "NOTFOUND", ""},
 		{"localhost", "NOTFOUND", ""},

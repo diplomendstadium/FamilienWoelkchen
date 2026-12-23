@@ -2,10 +2,14 @@ package install
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/user"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -109,7 +113,8 @@ func mailDatenMit(st *State, uid, gid int) map[string]any {
 		"MilterEin": mail.MilterEinChroot, "MilterAus": mail.MilterAusChroot,
 		"LMTPMaild": mail.LMTPSocket, "MaildKonto": mail.Konto,
 		"Kontingent": mail.KontingentPostfix, "QuotaStatus": mail.QuotaStatusName,
-		"AntwortVoll": mail.AntwortPostfachVoll, "AntwortZuGross": mail.AntwortZuGross,
+		"Anmeldeschutz": mail.AnmeldeDovecot,
+		"AntwortVoll":   mail.AntwortPostfachVoll, "AntwortZuGross": mail.AntwortZuGross,
 		"Sammel": mail.SammelLokalteil + "@" + host, "Vermerk": mail.VermerkTransport,
 	}
 }
@@ -153,17 +158,12 @@ func (in *installer) stepMail(ctx context.Context) error {
 	// Zugangs- und Postfachdatei schreibt der Maildienst (Umbenennen im
 	// setgid-Verzeichnis); hier nur anlegen und Besitz durchsetzen.
 	for _, f := range []string{mail.PostfachDatei, mail.ZugangDatei} {
-		if _, err := os.Stat(f); os.IsNotExist(err) {
-			if _, err := sysx.WriteFileAtomic(f, nil, 0o640, muid, dovecotGID); err != nil {
-				return err
-			}
-		} else if err := os.Chown(f, muid, dovecotGID); err != nil {
-			return err
-		} else if err := os.Chmod(f, 0o640); err != nil {
+		if err := dateiBesitz(f, 0o640, muid, dovecotGID); err != nil {
 			return err
 		}
 	}
-	kb, _ := json.MarshalIndent(mail.Konfig{Domain: in.st.Inputs.Domain, IPv4: in.st.Inputs.IPv4, IPv6: ipv6Wenn(in.st.Inputs)}, "", "  ")
+	kb, _ := json.MarshalIndent(mail.Konfig{Domain: in.st.Inputs.Domain, IPv4: in.st.Inputs.IPv4, IPv6: ipv6Wenn(in.st.Inputs),
+		TunnelNetze: TunnelNetze(in.st)}, "", "  ")
 	chK, err := put(mail.KonfigPfad, append(kb, '\n'), 0o644)
 	if err != nil {
 		return err
@@ -181,7 +181,10 @@ func (in *installer) stepMail(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	var geaendert bool
+	geaendert, err := anmeldeschutzSchluessel()
+	if err != nil {
+		return err
+	}
 	for _, f := range []struct {
 		pfad, vorlage string
 		tmpl          bool
@@ -259,6 +262,29 @@ func (in *installer) stepMail(ctx context.Context) error {
 	return nil
 }
 
+// anmeldeschutzSchluessel legt das Geheimnis zwischen Dovecot und dem
+// Anmeldeschutz des Maildienstes einmal an (root, 0600): Der Maildienst erhält
+// es über systemd, Dovecot liest es als root aus einer eigenen Datei.
+func anmeldeschutzSchluessel() (bool, error) {
+	if err := os.MkdirAll(filepath.Dir(mail.AnmeldeSchluessel), 0o700); err != nil {
+		return false, err
+	}
+	b, err := os.ReadFile(mail.AnmeldeSchluessel)
+	if errors.Is(err, os.ErrNotExist) {
+		k := make([]byte, 32)
+		if _, err := rand.Read(k); err != nil {
+			return false, err
+		}
+		b = []byte(hex.EncodeToString(k) + "\n")
+		if _, err := sysx.WriteFileAtomic(mail.AnmeldeSchluessel, b, 0o600, 0, 0); err != nil {
+			return false, err
+		}
+	} else if err != nil {
+		return false, err
+	}
+	return sysx.WriteFileAtomic(mail.AnmeldeDovecot, mail.AnmeldeDovecotText(strings.TrimSpace(string(b))), 0o600, 0, 0)
+}
+
 // ipv6Wenn liefert die IPv6-Adresse, wenn IPv6 aktiv ist.
 func ipv6Wenn(in StoredInputs) string {
 	if in.UseIPv6 {
@@ -267,13 +293,37 @@ func ipv6Wenn(in StoredInputs) string {
 	return ""
 }
 
-// ensureDir legt ein Verzeichnis an und setzt Rechte und Besitzer.
+// ensureDir legt ein Verzeichnis an und setzt Rechte und Besitzer, ohne
+// Symlinks eines Dienstkontos zu folgen.
 func ensureDir(pfad string, mode os.FileMode, uid, gid int) error {
-	if err := os.MkdirAll(pfad, mode.Perm()); err != nil {
+	return sysx.OrdnerSicher(pfad, mode, uid, gid)
+}
+
+// dateiBesitz setzt Besitzer und Rechte einer Datei in einem Verzeichnis, das
+// einem Dienst gehört; fehlt sie, entsteht sie leer. Was dort keine einfache
+// Datei ist (Symlink, Hardlink, Sonderdatei), hat der Dienst nicht angelegt: Es
+// wird durch eine leere Datei ersetzt, die der Dienst neu füllt.
+func dateiBesitz(pfad string, mode os.FileMode, uid, gid int) error {
+	err := sysx.DateiRechte(pfad, mode, uid, gid)
+	if err == nil || (!errors.Is(err, os.ErrNotExist) && !errors.Is(err, sysx.ErrUnsichererPfad)) {
 		return err
 	}
-	if err := os.Chown(pfad, uid, gid); err != nil {
+	d, err := sysx.OrdnerOeffnen(filepath.Dir(pfad))
+	if err != nil {
 		return err
 	}
-	return os.Chmod(pfad, mode)
+	defer d.Close()
+	name := filepath.Base(pfad)
+	if err := sysx.EntfernenIn(d, name); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	f, err := sysx.DateiNeuIn(d, name, 0o600)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	if err := f.Chown(uid, gid); err != nil {
+		return err
+	}
+	return f.Chmod(mode)
 }

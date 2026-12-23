@@ -419,6 +419,18 @@ func (s *Store) Abschluss(ctx context.Context, id int64, nach, fehlercode, ergeb
 	if !IsFinal(nach) || len(fehlercode) > 64 || len(ergebnis) > 65536 {
 		return ErrUebergang
 	}
+	if nach == RolledBack {
+		// Der Weg führt über „wird zurückgenommen“. Nach einem Absturz steht der
+		// Auftrag noch auf „läuft“; ohne diesen Schritt bliebe er dort für immer
+		// und blockierte jedes weitere Update (Laborbefund v2.4).
+		if j, err := s.Holen(ctx, id); err != nil {
+			return err
+		} else if j.Zustand != RollingBack {
+			if err := s.Setze(ctx, id, RollingBack); err != nil {
+				return err
+			}
+		}
+	}
 	if err := s.Setze(ctx, id, nach); err != nil {
 		return err
 	}

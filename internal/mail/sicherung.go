@@ -455,29 +455,16 @@ func (a SicherungAdapter) Bereitstellen(ctx context.Context, d string, r io.Read
 		return err
 	}
 	ziel := a.bereitPfad()
-	if err := os.RemoveAll(ziel); err != nil {
+	z, err := sicherung.NeuerZielbaum(ziel, 0o700, 0o600, uid, gid)
+	if err != nil {
 		return err
 	}
-	if err := os.Mkdir(ziel, 0o700); err != nil {
-		return err
-	}
-	if uid >= 0 {
-		if err := os.Lchown(ziel, uid, gid); err != nil {
-			return err
-		}
-	}
+	defer z.Close()
 	err = postfachLesen(r, func(_ int64, e sicherung.BaumEintrag) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		p := filepath.Join(ziel, filepath.FromSlash(e.Name))
-		if e.Dir {
-			return sicherung.VerzeichnisAnlegen(ziel, p, 0o700, uid, gid)
-		}
-		if err := sicherung.VerzeichnisAnlegen(ziel, filepath.Dir(p), 0o700, uid, gid); err != nil {
-			return err
-		}
-		return sicherung.DateiAnlegen(p, e, 0o600, uid, gid)
+		return z.Anlegen(e)
 	})
 	if err != nil {
 		os.RemoveAll(ziel)
@@ -557,18 +544,49 @@ func (a SicherungAdapter) WiederherstellenBereit(ctx context.Context, klein map[
 	if err := sicherung.SQLiteErsetzen(dbp, b, muid, mgid); err != nil {
 		return err
 	}
-	alt := pf + ".alt"
-	os.RemoveAll(alt)
-	if err := os.Rename(pf, alt); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	// Der bisherige Bestand bleibt bis RueckwegEntfernen als Rückweg liegen.
+	if err := sicherung.OrdnerTauschen(pf, neu); err != nil {
 		return err
 	}
-	if err := os.Rename(neu, pf); err != nil {
-		os.Rename(alt, pf)
+	return a.Freigeben(ctx)
+}
+
+// RueckwegAnlegen hält Maildienst und Dovecot an und sichert die Datenbank; die
+// Postfächer behält der Austausch selbst.
+func (a SicherungAdapter) RueckwegAnlegen(ctx context.Context, dir string) error {
+	if err := a.anhalten(ctx); err != nil {
 		return err
 	}
-	os.RemoveAll(alt)
+	dbp, pf := a.pfade()
+	if err := sicherung.OrdnerVorbereiten(pf); err != nil {
+		return err
+	}
+	return sicherung.DateienSichern(dir, sicherung.MitJournal(dbp)...)
+}
+
+func (a SicherungAdapter) Zuruecknehmen(ctx context.Context, dir string) error {
+	if err := a.anhalten(ctx); err != nil {
+		return err
+	}
+	_, pf := a.pfade()
+	return errors.Join(sicherung.DateienZurueck(dir), sicherung.OrdnerZurueck(pf))
+}
+
+func (a SicherungAdapter) Freigeben(ctx context.Context) error {
 	if a.OhneDienst {
 		return nil
 	}
 	return dienst(ctx, "start", "dovecot.service", "familienwoelkchen-maild.service")
+}
+
+func (a SicherungAdapter) RueckwegEntfernen() error {
+	_, pf := a.pfade()
+	return os.RemoveAll(pf + ".alt")
+}
+
+func (a SicherungAdapter) anhalten(ctx context.Context) error {
+	if a.OhneDienst {
+		return nil
+	}
+	return dienst(ctx, "stop", "familienwoelkchen-maild.service", "dovecot.service")
 }

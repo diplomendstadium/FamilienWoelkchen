@@ -129,6 +129,7 @@ func KomponentenPortsAnwenden(ctx context.Context, laden bool) error {
 // xmppKonten legt fw-xmpppin an (Mitglied von fw-broker). Das Konto prosody
 // bringt das Paket mit.
 func (in *installer) xmppKonten(ctx context.Context) error {
+	defer eigeneKonten()()
 	if _, err := user.Lookup(xmpp.PinKonto); err != nil {
 		if err := in.run(ctx, "useradd", "--system", "--no-create-home", "--home-dir", "/nonexistent",
 			"--shell", "/usr/sbin/nologin", "--user-group", "--comment", "FamilienWoelkchen Öffentliche Seite des XMPP-Servers (ab v2.0)", xmpp.PinKonto); err != nil {
@@ -273,7 +274,7 @@ func (in *installer) stepXMPP(ctx context.Context) error {
 	}
 	if gewaehlt {
 		in.volumeVerkleinern(ctx, "xmpp", []string{xmppProsodyUnit}, xmpp.MountUnit)
-		if err := XMPPStarten(ctx, in.st.Inputs.Domain, ch, in.disp.Heartbeat, false); err != nil {
+		if err := XMPPStarten(ctx, in.st.Inputs.Domain, in.st.Inputs.UseIPv6, ch, in.disp.Heartbeat, false); err != nil {
 			return failStep(ExitStep, err.Error(), "Freien Platz prüfen und den Aufruf wiederholen. „sudo familienwoelkchen selbsttest“ zeigt den Zustand.")
 		}
 	} else if err := xmppStoppen(ctx); err != nil {
@@ -316,13 +317,7 @@ func xmppGrundlage(domain string) error {
 	}
 	// root:prosody 2750: Nur root schreibt, Prosody liest.
 	for _, d := range []string{xmpp.ProsodyDir, xmpp.ModulDir, xmpp.TLSDir} {
-		if err := os.MkdirAll(d, 0o750); err != nil {
-			return err
-		}
-		if err := os.Chown(d, 0, gid); err != nil {
-			return err
-		}
-		if err := os.Chmod(d, 0o750|os.ModeSetgid); err != nil {
+		if err := ensureDir(d, 0o750|os.ModeSetgid, 0, gid); err != nil {
 			return err
 		}
 	}
@@ -348,7 +343,7 @@ func xmppGrundlage(domain string) error {
 
 // XMPPKonfigSchreiben schreibt prosody.cfg.lua aus Wahl, Einstellungen und
 // Volumegröße. Es meldet, ob sich etwas geändert hat.
-func XMPPKonfigSchreiben(domain string) (bool, error) {
+func XMPPKonfigSchreiben(domain string, ipv6 bool) (bool, error) {
 	gid, err := prosodyGID()
 	if err != nil {
 		return false, err
@@ -357,7 +352,7 @@ func XMPPKonfigSchreiben(domain string) (bool, error) {
 	if b, err := volume.LeseBelegung(xmpp.VolumeImage); err == nil && b.Groesse > 0 {
 		groesse = b.Groesse
 	}
-	k, err := xmpp.Konfig(xmpp.KonfigDaten{Domain: domain, Foederation: xmpp.LiesEinstellungen(XMPPEinstellungenPfad).Foederation,
+	k, err := xmpp.Konfig(xmpp.KonfigDaten{Domain: domain, IPv6: ipv6, Foederation: xmpp.LiesEinstellungen(XMPPEinstellungenPfad).Foederation,
 		UploadGesamt: xmpp.UploadGesamt(groesse)})
 	if err != nil {
 		return false, err
@@ -402,7 +397,7 @@ func xmppUnitsSchreiben(ctx context.Context) (bool, error) {
 
 // XMPPStarten legt Volume und Datenverzeichnis an, schreibt Konfiguration
 // und Zertifikate und startet Prosody, PIN-Dienst und Zertifikatsabgleich.
-func XMPPStarten(ctx context.Context, domain string, neu bool, beat sysx.Beat, trotz bool) error {
+func XMPPStarten(ctx context.Context, domain string, ipv6, neu bool, beat sysx.Beat, trotz bool) error {
 	if !xmppVolumeVorhanden() {
 		if g := kleinesVolumePlatz("XMPP", xmpp.VolumeStandard, trotz); g != "" {
 			return errors.New(g)
@@ -433,16 +428,10 @@ func XMPPStarten(ctx context.Context, domain string, neu bool, beat sysx.Beat, t
 	}
 	uid, _ := strconv.Atoi(u.Uid)
 	gid, _ := strconv.Atoi(u.Gid)
-	if err := os.MkdirAll(xmpp.DatenDir, 0o750); err != nil {
+	if err := ensureDir(xmpp.DatenDir, 0o750, uid, gid); err != nil {
 		return err
 	}
-	if err := os.Chown(xmpp.DatenDir, uid, gid); err != nil {
-		return err
-	}
-	if err := os.Chmod(xmpp.DatenDir, 0o750); err != nil {
-		return err
-	}
-	konfigNeu, err := XMPPKonfigSchreiben(domain)
+	konfigNeu, err := XMPPKonfigSchreiben(domain, ipv6)
 	if err != nil {
 		return err
 	}
@@ -682,7 +671,7 @@ func XMPPAnwaehlen(ctx context.Context, st *State, wahl map[string]bool, trotz b
 		return xmpp.Pruefung{}, err
 	}
 	schritt(1)
-	if err := XMPPStarten(ctx, st.Inputs.Domain, false, nil, trotz); err != nil {
+	if err := XMPPStarten(ctx, st.Inputs.Domain, st.Inputs.UseIPv6, false, nil, trotz); err != nil {
 		return xmpp.Pruefung{}, err
 	}
 	xmppAutostartAngleichen()
@@ -710,7 +699,7 @@ func XMPPEinstellungenAnwenden(ctx context.Context, st *State, foederation bool,
 	if err := xmpp.SchreibeEinstellungen(XMPPEinstellungenPfad, e); err != nil {
 		return err
 	}
-	neu, err := XMPPKonfigSchreiben(st.Inputs.Domain)
+	neu, err := XMPPKonfigSchreiben(st.Inputs.Domain, st.Inputs.UseIPv6)
 	if err != nil {
 		return err
 	}

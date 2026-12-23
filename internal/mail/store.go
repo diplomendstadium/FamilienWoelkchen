@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sqlitex"
@@ -148,6 +149,10 @@ type Store struct {
 	Now func() time.Time
 	// Haupt ist die Hauptdomain der Instanz (ASCII).
 	Haupt string
+
+	// aliasMu hält Prüfung der Tagesgrenze und Anlage automatischer Aliase
+	// zusammen (gleichzeitige Mails).
+	aliasMu sync.Mutex
 }
 
 // OeffneStore öffnet und migriert die Datenbank.

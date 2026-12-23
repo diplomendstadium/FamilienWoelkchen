@@ -270,3 +270,69 @@ func TestEigeneAktivierung(t *testing.T) {
 		}
 	}
 }
+
+// Audit v2.3, M-9: Gruppen, Passwortprüfwerte und Entfernungen.
+func TestKontozeilen(t *testing.T) {
+	w := testWurzel(t)
+	ctx := context.Background()
+	pw := "root:x:0:0:root:/root:/bin/bash\nfw-admin:x:990:990::/nonexistent:/usr/sbin/nologin\n"
+	schreibe(t, w, "/etc/group", "root:x:0:\nsudo:x:27:\nfw-admin:x:990:\n", 0o644)
+	schreibe(t, w, "/etc/gshadow", "root:*::\nsudo:*::\nfw-admin:!::\n", 0o640)
+	schreibe(t, w, "/etc/shadow", "root:$y$geheim:20000::::::\nfw-admin:!:20000::::::\n", 0o640)
+	jetzt := time.Unix(1_800_000_000, 0)
+	pruefe := func() string {
+		t.Helper()
+		e, err := pruefer(w, "").Pruefen(ctx, jetzt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var s []string
+		for _, b := range e.Befunde {
+			s = append(s, b.Pfad+"="+b.Text)
+		}
+		return strings.Join(s, "; ")
+	}
+	if s := pruefe(); s != "" {
+		t.Fatal(s)
+	}
+	if b, _ := os.ReadFile(filepath.Join(w, BasisDatei)); strings.Contains(string(b), "geheim") {
+		t.Fatal("Passwortprüfwert in der Ausgangslage")
+	}
+	schreibe(t, w, "/etc/group", "root:x:0:\nsudo:x:27:fw-admin\nfw-admin:x:990:\nneu:x:991:\n", 0o644)
+	schreibe(t, w, "/etc/shadow", "root:$y$anders:20001::::::\nfw-admin:!:20000::::::\n", 0o640)
+	if s := pruefe(); s != "neu=Gruppe neu; root=Passwort oder Kontosperre geändert; sudo=Gruppe geändert" {
+		t.Error(s)
+	}
+	if s := pruefe(); s != "" {
+		t.Error("zweimal gemeldet:", s)
+	}
+	schreibe(t, w, "/etc/passwd", "root:x:0:0:root:/root:/bin/bash\n", 0o644)
+	schreibe(t, w, "/etc/group", "root:x:0:\nsudo:x:27:\n", 0o644)
+	if s := pruefe(); s != "fw-admin=Konto entfernt; neu=Gruppe entfernt; sudo=Gruppe geändert" {
+		t.Error(s)
+	}
+	// Eigene Änderungen gelten sofort, eine fremde davor bleibt sichtbar.
+	schreibe(t, w, "/etc/group", "root:x:0:labor\nsudo:x:27:\n", 0o644)
+	p := pruefer(w, "")
+	vorher := p.Kontozeilen()
+	schreibe(t, w, "/etc/passwd", pw, 0o644)
+	schreibe(t, w, "/etc/group", "root:x:0:labor\nsudo:x:27:\nfw-admin:x:990:\n", 0o644)
+	if err := p.KontenAngleichen(vorher); err != nil {
+		t.Fatal(err)
+	}
+	if s := pruefe(); s != "root=Gruppe geändert" {
+		t.Error(s)
+	}
+	// Eine zweite Zeile mit gleichem Namen fällt auf.
+	schreibe(t, w, "/etc/passwd", pw+"fw-admin:x:0:0::/root:/bin/bash\n", 0o644)
+	if s := pruefe(); !strings.Contains(s, "fw-admin=Konto geändert") {
+		t.Error(s)
+	}
+	// Ausgangslage vor v2.4: keine Meldungsflut.
+	b, _ := LeseBasis(filepath.Join(w, BasisDatei))
+	b.Kontozeilen = nil
+	p.schreibeBasis(b)
+	if s := pruefe(); strings.Contains(s, "geändert") {
+		t.Error(s)
+	}
+}

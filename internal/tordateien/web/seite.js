@@ -1,4 +1,4 @@
-// FamilienWölkchen – Seite einer Tor-Freigabe (SPEC.md 10.6). Prüft das
+// Seite einer Freigabe. Prüft das
 // Passwort am Kopf des age-Chiffrats (ungezählt), lädt danach das Chiffrat
 // (gezählt), entschlüsselt es im Browser und packt die eine Datei aus dem
 // tar-Archiv. Das Passwort verlässt den Browser nie.
@@ -143,7 +143,8 @@
         if (art === "x") {
           var p = pax(await lese.genau(block(groesse)).then(function (b) { return b.subarray(0, groesse); }));
           if (p.path) name = p.path;
-          if (p["FAMILIENWOELKCHEN.typ"] && /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(p["FAMILIENWOELKCHEN.typ"])) typ = p["FAMILIENWOELKCHEN.typ"];
+          const t = p[Object.keys(p).find((k) => k.endsWith(".typ"))];
+          if (t && /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(t)) typ = t;
           continue;
         }
         if (art !== "0" && art !== "\0") throw Meldung("Die entschlüsselte Datei hat einen unerwarteten Inhalt.");

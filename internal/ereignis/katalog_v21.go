@@ -33,6 +33,13 @@ var katalogV21 = map[string]Def{
 		Erklaerung: "In 24 Stunden wurden fünf Zugänge bestehender Postfächer neu erzeugt, und ein weiterer wurde verlangt. Der Mailserver hat ihn abgelehnt. So viele neue Zugänge sind ungewöhnlich und können bedeuten, dass jemand anderes die Mailverwaltung bedient.",
 		Abhilfe:    "Wenn du das nicht selbst warst: sofort das Passwort des Kontos mail ändern (Notfall: sudo familienwoelkchen account-reset mail) und die Zugangsdaten der betroffenen Postfächer erneut erzeugen, sobald die Grenze es zulässt.",
 	},
+	// Audit v2.3, H-1: Nur der Root-Befehl ändert den Schlüssel und meldet es.
+	"SICHERUNG_SCHLUESSEL_GEAENDERT": {
+		Schwere: Warnung, NurRoot: true, Sicherheit: true, Komponenten: []string{"system"}, Art: "sicherheit",
+		Titel:      "Sicherungsschlüssel geändert",
+		Erklaerung: "Im Terminal wurde ein neuer Schlüssel für Sicherungen hinterlegt. Neue Sicherungen sind nur mit dem zugehörigen privaten Schlüssel lesbar; ältere brauchen weiter den bisherigen.",
+		Abhilfe:    "Nichts zu tun, wenn du das selbst warst. Wenn nicht: Jemand hat root-Zugriff auf den Server. SSH-Zugänge prüfen und den Schlüssel neu setzen: sudo familienwoelkchen sicherungsschluessel neu",
+	},
 	"PLATTENPLAN_UNTERSCHRITTEN": {
 		Schwere: Warnung, NurRoot: true, Komponenten: []string{"system"}, Art: "platte",
 		Params: map[string]string{"etherpad": "Etherpad", "torfreigaben": "Tor-Freigaben", "xmpp": "XMPP", "nextcloud": "Nextcloud"},

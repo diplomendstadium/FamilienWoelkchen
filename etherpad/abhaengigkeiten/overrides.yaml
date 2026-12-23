@@ -25,6 +25,14 @@
 # Proxy-Variable mit „pac+“-Adresse gesetzt ist; der Etherpad-Dienst hat kein
 # Netz und setzt keine. Mit ihm entfallen get-uri, basic-ftp, degenerator und
 # die JavaScript-Sandbox quickjs (Entscheidung des Herausgebers, v1.10).
+#
+# html-to-docx, rehype, rehype-minify-whitespace: Etherpad lädt sie erst beim
+# DOCX-Export und beim Import von HTML; beides sperrt FamilienWölkchen
+# (Plugin und Caddy). Mit ihnen entfallen htmlparser2 3 mit domutils 1 und
+# hast-util-from-html mit parse5 7, für die es in ihrer Hauptversion keine
+# behobene Fassung gibt (v2.4).
+  domutils@>=4.0.0 <4.1.0: '^4.1.0'
+  koa@>=3.0.0 <3.3.1: '^3.3.1'
   body-parser@>=2.0.0 <2.4.0: '^2.4.0'
   cross-spawn@>=7.0.0 <7.1.2: '^7.1.2'
   engine.io@>=6.0.0 <6.6.13: '^6.6.13'
@@ -47,3 +55,6 @@
   rethinkdb: '-'
   surrealdb: '-'
   pac-proxy-agent: '-'
+  html-to-docx: '-'
+  rehype: '-'
+  rehype-minify-whitespace: '-'

@@ -270,8 +270,11 @@ func (d *Dienst) loeschPlan(k Konto, aktiv int64, jetzt time.Time) LoeschPlan {
 }
 
 // inaktiveKonten warnt vor und löscht Konten ohne Aktivität. Verbundene
-// Konten und solche, deren Zustand nicht feststeht, bleiben. offen ist die
-// Zahl angekündigter, noch nicht gelöschter Konten.
+// Konten und solche, deren Zustand nicht feststeht, bleiben. Fehlt ein
+// Registerkonto in der lesbaren Übersicht aus Prosody (Rest eines Teilfehlers),
+// gilt es als nie benutzt und durchläuft dieselbe Frist samt Vorwarnung, statt
+// für immer zu bleiben. offen ist die Zahl angekündigter, noch nicht gelöschter
+// Konten.
 func (d *Dienst) inaktiveKonten(ctx context.Context, u Uebersicht, jetzt time.Time) (gewarnt, geloescht, offen int, fehler []string) {
 	reg, err := d.Reg.Konten(ctx)
 	if err != nil {
@@ -283,9 +286,6 @@ func (d *Dienst) inaktiveKonten(ctx context.Context, u Uebersicht, jetzt time.Ti
 	}
 	for _, k := range reg {
 		a, bekannt := aktiv[k.Name]
-		if !bekannt {
-			continue
-		}
 		p := d.loeschPlan(k, a, jetzt)
 		if p.Angekuendigt {
 			offen++
@@ -298,12 +298,14 @@ func (d *Dienst) inaktiveKonten(ctx context.Context, u Uebersicht, jetzt time.Ti
 			}
 			gewarnt++
 		case p.Loeschen:
-			if d.Online == nil {
-				continue
-			}
-			online, err := d.Online(ctx, k.Name, Host(d.Domain))
-			if err != nil || online {
-				continue
+			if bekannt {
+				if d.Online == nil {
+					continue
+				}
+				online, err := d.Online(ctx, k.Name, Host(d.Domain))
+				if err != nil || online {
+					continue
+				}
 			}
 			if err := d.entfernen(ctx, k.Name); err != nil {
 				fehler = append(fehler, k.Name+": "+err.Error())
@@ -563,25 +565,28 @@ func (d *Dienst) PINKonto(ctx context.Context, pin, name, passwort string) (Zuga
 	if !ok || !p.Offen(jetzt) {
 		return Zugang{}, geschlossen
 	}
-	n, err := d.Reg.FehlversucheStunde(ctx, jetzt)
+	gesamt, frei, err := d.Reg.VersuchBuchen(ctx, jetzt, PINFehlStunde)
 	if err != nil {
 		return Zugang{}, err
 	}
-	if n >= PINFehlStunde {
+	if !frei {
 		return Zugang{}, &Fehler{CodeAusgelastet, "Zu viele Versuche. Bitte in einer Stunde erneut versuchen."}
 	}
 	if len(pin) > PINMax {
 		pin = pin[:PINMax]
 	}
 	var richtig bool
-	if err := d.argon2(ctx, func() { richtig, _ = konto.Verify(pin, pruefwert) }); err != nil {
+	err = d.argon2(ctx, func() { richtig, _ = konto.Verify(pin, pruefwert) })
+	if err != nil || richtig {
+		// Auch nach Abbruch der Anfrage: Sonst zählte sie als Fehlversuch.
+		if zerr := d.Reg.VersuchZurueck(context.WithoutCancel(ctx), jetzt, pruefwert); err == nil {
+			err = zerr
+		}
+	}
+	if err != nil {
 		return Zugang{}, err
 	}
 	if !richtig {
-		gesamt, err := d.Reg.Fehlversuch(ctx, jetzt)
-		if err != nil {
-			return Zugang{}, err
-		}
 		if gesamt >= PINFehlGesamt {
 			d.Reg.PINSchliessen(ctx, "nach 100 Fehlversuchen automatisch deaktiviert")
 			if d.Ereignis != nil {
@@ -596,8 +601,9 @@ func (d *Dienst) PINKonto(ctx context.Context, pin, name, passwort string) (Zuga
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	// Nach der Prüfung erneut lesen: Zwei gleichzeitige Anfragen dürfen die
-	// Höchstzahl nicht überschreiten.
-	if p, _, ok, err := d.Reg.PINLesen(ctx); err != nil || !ok || !p.Offen(d.Jetzt().Unix()) {
+	// Höchstzahl nicht überschreiten, und eine inzwischen ersetzte PIN gilt
+	// nicht mehr.
+	if p, neu, ok, err := d.Reg.PINLesen(ctx); err != nil || !ok || neu != pruefwert || !p.Offen(d.Jetzt().Unix()) {
 		return Zugang{}, geschlossen
 	}
 	name = strings.TrimSpace(name)

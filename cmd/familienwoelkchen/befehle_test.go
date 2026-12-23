@@ -67,6 +67,10 @@ func TestBefehlsempfehlungen(t *testing.T) {
 			if _, ok := ereignis.DiagnoseDienste[arg]; !ok && arg != "" && arg != "DIENST" && arg != alleDiagnose {
 				return "kein Diagnosedienst " + arg + " (möglich: " + alleDiagnose + ")"
 			}
+		case "sicherungsschluessel":
+			if arg != "" && arg != "neu" && arg != "zeigen" && arg != "eintragen" && arg != "zeigen|neu|eintragen" {
+				return "sicherungsschluessel kennt " + arg + " nicht"
+			}
 		case "account-reset":
 			if !slices.Contains(resetZugaenge, arg) && arg != "" && arg != alleZugaenge && arg != "{{.Zugang}}" {
 				return "kein Zugang " + arg + " (möglich: " + alleZugaenge + ")"

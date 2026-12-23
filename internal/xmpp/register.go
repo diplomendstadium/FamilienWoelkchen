@@ -351,13 +351,23 @@ func (r *Register) PINLesen(ctx context.Context) (PIN, string, bool, error) {
 	return p, pw, err == nil, err
 }
 
-// PINSetzen ersetzt die PIN (Zähler beginnen neu).
+// PINSetzen ersetzt die PIN (alle Zähler beginnen neu, auch der je Stunde).
 func (r *Register) PINSetzen(ctx context.Context, pruefwert string, jetzt, gueltigBis int64, maxKonten int) error {
-	_, err := r.db.ExecContext(ctx, `INSERT INTO pin (id, pruefwert, gesetzt, gueltig_bis, max_konten, konten, fehlversuche, aktiv, grund)
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `INSERT INTO pin (id, pruefwert, gesetzt, gueltig_bis, max_konten, konten, fehlversuche, aktiv, grund)
 		VALUES (1, ?, ?, ?, ?, 0, 0, 1, '') ON CONFLICT(id) DO UPDATE SET pruefwert = excluded.pruefwert, gesetzt = excluded.gesetzt,
 		gueltig_bis = excluded.gueltig_bis, max_konten = excluded.max_konten, konten = 0, fehlversuche = 0, aktiv = 1, grund = ''`,
-		pruefwert, jetzt, gueltigBis, maxKonten)
-	return err
+		pruefwert, jetzt, gueltigBis, maxKonten); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM pin_stunde`); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // PINSchliessen deaktiviert die PIN mit Grund.
@@ -366,35 +376,55 @@ func (r *Register) PINSchliessen(ctx context.Context, grund string) error {
 	return err
 }
 
-// FehlversucheStunde liefert die Fehlversuche der laufenden Stunde.
-func (r *Register) FehlversucheStunde(ctx context.Context, jetzt int64) (int, error) {
-	var n int
-	err := r.db.QueryRowContext(ctx, `SELECT COALESCE((SELECT fehl FROM pin_stunde WHERE stunde = ?), 0)`, jetzt/3600).Scan(&n)
-	return n, err
-}
-
-// Fehlversuch zählt einen Fehlversuch und liefert die Gesamtzahl seit dem
-// Setzen der PIN.
-func (r *Register) Fehlversuch(ctx context.Context, jetzt int64) (int, error) {
+// VersuchBuchen zählt einen Versuch als Fehlversuch, bevor die PIN geprüft
+// wird, und liefert die Gesamtzahl seit dem Setzen der PIN. ok ist false, wenn
+// in dieser Stunde schon jeStunde Fehlversuche gebucht sind; dann ist nichts
+// gezählt. Prüfung und Zählung sind eine Anweisung, gleichzeitige Anfragen
+// überschreiten die Grenze also nicht.
+func (r *Register) VersuchBuchen(ctx context.Context, jetzt int64, jeStunde int) (gesamt int, ok bool, err error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `INSERT INTO pin_stunde (stunde, fehl) VALUES (?, 1) ON CONFLICT(stunde) DO UPDATE SET fehl = fehl + 1`, jetzt/3600); err != nil {
-		return 0, err
+	res, err := tx.ExecContext(ctx, `INSERT INTO pin_stunde (stunde, fehl) VALUES (?, 1) ON CONFLICT(stunde) DO UPDATE SET fehl = fehl + 1 WHERE fehl < ?`, jetzt/3600, jeStunde)
+	if err != nil {
+		return 0, false, err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return 0, false, err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM pin_stunde WHERE stunde < ?`, jetzt/3600-48); err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE pin SET fehlversuche = fehlversuche + 1 WHERE id = 1`); err != nil {
-		return 0, err
+		return 0, false, err
 	}
-	var n int
-	if err := tx.QueryRowContext(ctx, `SELECT fehlversuche FROM pin WHERE id = 1`).Scan(&n); err != nil {
-		return 0, err
+	if err := tx.QueryRowContext(ctx, `SELECT fehlversuche FROM pin WHERE id = 1`).Scan(&gesamt); err != nil {
+		return 0, false, err
 	}
-	return n, tx.Commit()
+	return gesamt, true, tx.Commit()
+}
+
+// VersuchZurueck nimmt eine Buchung zurück (PIN richtig oder nicht geprüft).
+// Wurde die PIN inzwischen ersetzt, gibt es nichts zurückzunehmen.
+func (r *Register) VersuchZurueck(ctx context.Context, gebucht int64, pruefwert string) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `UPDATE pin SET fehlversuche = max(fehlversuche - 1, 0) WHERE id = 1 AND pruefwert = ?`, pruefwert)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE pin_stunde SET fehl = max(fehl - 1, 0) WHERE stunde = ?`, gebucht/3600); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // PINKontoGezaehlt zählt ein über die PIN angelegtes Konto.

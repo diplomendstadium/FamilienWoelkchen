@@ -128,6 +128,38 @@ func TestEndpunktAufloesen(t *testing.T) {
 	}
 }
 
+// Audit v2.3, N-9: nie an lokale oder private Adressen, auch nicht über DNS.
+func TestEndpunktNurOeffentlich(t *testing.T) {
+	ctx := context.Background()
+	for _, e := range []string{"127.0.0.1:53", "[::1]:9053", "10.0.0.1:51820", "169.254.169.254:80", "[fe80::1]:1", "[::ffff:127.0.0.1]:53", "[64:ff9b::7f00:1]:53", "0.0.0.0:53", "224.0.0.1:53"} {
+		if err := pruefeEndpunkt(e); err == nil {
+			t.Errorf("%s angenommen", e)
+		}
+		if _, err := EndpunktAufloesen(ctx, e, true, nil); !errors.Is(err, errEndpunktIntern) {
+			t.Errorf("%s aufgelöst: %v", e, err)
+		}
+	}
+	ns := func(a ...string) func(context.Context, string) ([]netip.Addr, error) {
+		return func(context.Context, string) (out []netip.Addr, _ error) {
+			for _, x := range a {
+				out = append(out, netip.MustParseAddr(x))
+			}
+			return out, nil
+		}
+	}
+	if _, err := EndpunktAufloesen(ctx, "vpn.example.net:53", true, ns("127.0.0.1", "fd00::1")); !errors.Is(err, errEndpunktIntern) {
+		t.Error(err)
+	}
+	if ep, err := EndpunktAufloesen(ctx, "vpn.example.net:53", true, ns("10.0.0.1", "192.0.2.4")); err != nil || ep.String() != "192.0.2.4:53" {
+		t.Error(ep, err)
+	}
+	LaborNetze = []string{"10.99.0.0/16"}
+	defer func() { LaborNetze = nil }()
+	if err := pruefeEndpunkt("10.99.0.3:51820"); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestAnbieterNachweis(t *testing.T) {
 	v := &Anbieter{Nr: 1, Adresse4: netip.MustParseAddr("10.66.1.2"), PeerPub: "P"}
 	n6 := netip.MustParsePrefix("fd12:3456:789a:1::/64")

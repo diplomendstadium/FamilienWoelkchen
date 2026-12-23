@@ -52,6 +52,8 @@ func modulPruefwert() string {
 
 // KonfigDaten sind die Eingaben der Prosody-Konfiguration.
 type KonfigDaten struct {
+	// IPv6: Der Server hat öffentliches IPv6; sonst lauscht Prosody nur auf IPv4.
+	IPv6        bool
 	Domain      string
 	Foederation bool
 	// UploadGesamt begrenzt alle Uploads zusammen (Bytes).
@@ -121,6 +123,10 @@ func Konfig(d KonfigDaten) (string, error) {
 	w(`storage = "sql"`)
 	w(`sql = { driver = "SQLite3", database = "prosody.sqlite" }`)
 	w("")
+	if !d.IPv6 {
+		w("-- Server ohne IPv6: nur auf IPv4 lauschen.")
+		w(`interfaces = { "0.0.0.0" }`)
+	}
 	w("c2s_ports = { %d }", PortC2S)
 	w("c2s_direct_tls_ports = { %d }", PortC2STLS)
 	w("s2s_ports = { %d }", PortS2S)

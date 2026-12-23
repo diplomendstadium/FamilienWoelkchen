@@ -184,6 +184,8 @@ func (s *Store) NeueAliaseHeute(ctx context.Context, domainID int64) int {
 // AliasAutomatisch legt einen Alias aus Catchall oder Versand an, wenn die
 // Grenzen es erlauben; ein bereits vorhandener Alias ist kein Fehler.
 func (s *Store) AliasAutomatisch(ctx context.Context, domain, lokal, herkunft string) error {
+	s.aliasMu.Lock()
+	defer s.aliasMu.Unlock()
 	d, err := s.DomainName(ctx, domain)
 	if err != nil {
 		return err

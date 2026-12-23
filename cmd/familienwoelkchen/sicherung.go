@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"os/signal"
 	"os/user"
@@ -33,6 +34,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/platte"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/version"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/vpn"
 )
@@ -92,7 +94,7 @@ func adapterAlle(l *laufzeit) []sicherung.Adapter {
 		}
 		return nil
 	}}, nextcloud.Adapter{}, etherpad.Adapter{},
-		vpn.Adapter{ULAUebernehmen: ulaUebernehmen}, dnsfilter.Adapter{}, mailAdapter(), lernensicherung.Adapter{}}
+		vpn.Adapter{ULAUebernehmen: ulaUebernehmen, Mitsichern: []string{install.StateFile}}, dnsfilter.Adapter{}, mailAdapter(), lernensicherung.Adapter{}}
 }
 
 // lernenGewaehltWiederherstellung meldet, ob die Lernspiele gewählt sind
@@ -143,7 +145,6 @@ func sicherungAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (string, s
 	if err != nil {
 		return job.Failed, "SICHERUNG_KONTO", ""
 	}
-	uid, _ := strconv.Atoi(adm.Uid)
 	gid, _ := strconv.Atoi(adm.Gid)
 	res := &platte.Reservierungen{DB: l.db, Messen: func() (platte.Messung, error) { return platte.Messen(platte.Pfad) }}
 	id, err := res.Reservieren(ctx, "sicherung-klein", sicherung.MaxKleinesArchiv*2, time.Hour)
@@ -156,7 +157,18 @@ func sicherungAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (string, s
 	m.Fristen = map[string]string{"archiv": "Lokales Archiv: Zugriff und Löschung 48 Stunden nach Erstellung"}
 	adapter, aus := adapterListe(l)
 	m.Ausschluesse = aus
-	a, err := sicherung.Erstellen(ctx, l.db, sicherung.ArchivDir, uid, gid, empf, m, adapter, time.Now())
+	// Die Adapter halten Dienste an und starten sie selbst wieder. Der Vermerk
+	// sorgt dafür, dass das auch nach einem Absturz geschieht (Audit v2.3, M-16).
+	sp, _ := json.Marshal(sicherung.VollSperreDaten{Nextcloud: nextcloud.Installiert(), Mail: mail.Installiert(), Seit: time.Now().Unix()})
+	if err := os.WriteFile(sicherung.KleinSperre, sp, 0o600); err != nil {
+		return job.Failed, "SICHERUNG_FEHLER", ""
+	}
+	defer func() {
+		if _, err := sperrenAufheben(context.Background(), sicherung.KleinSperre); err != nil {
+			log.Printf("Dienste nach der Sicherung nicht vollständig gestartet, nächster Versuch folgt: %v", err)
+		}
+	}()
+	a, err := sicherung.Erstellen(ctx, l.db, sicherung.ArchivDir, gid, empf, m, adapter, time.Now())
 	if err != nil {
 		code := sicherung.Code(err)
 		if !strings.HasPrefix(code, "SICHERUNG_") {
@@ -172,6 +184,12 @@ func sicherungAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (string, s
 // sicherungZeitplan bereinigt abgelaufene Archive (bei jedem Start des
 // Ausführers, also mindestens minütlich) und erinnert an das Vollbackup.
 func sicherungZeitplan(ctx context.Context, l *laufzeit, now time.Time) {
+	if adm, err := user.Lookup("fw-admin"); err == nil {
+		gid, _ := strconv.Atoi(adm.Gid)
+		if err := sicherung.AltbestandUebernehmen(ctx, l.db, sicherung.ArchivDirAlt, sicherung.ArchivDir, gid, now); err != nil {
+			log.Printf("Frühere Sicherungsablage nicht übernommen: %v", err)
+		}
+	}
 	if _, fehler, err := sicherung.Bereinigen(ctx, l.db, sicherung.ArchivDir, now); err == nil {
 		if fehler > 0 {
 			l.ev.RecordParam(ctx, "SICHERUNG_LOESCHFEHLER", "system", "")
@@ -335,6 +353,11 @@ func restoreCmd(args []string, stdout, stderr io.Writer) int {
 			return 2
 		}
 	}
+	_, frm, _, err := installierteFreigabe(context.Background())
+	if err != nil {
+		fmt.Fprintln(stderr, "Die installierte Freigabe ist nicht lesbar. Zuerst „sudo familienwoelkchen install“ ausführen, dann wiederherstellen.")
+		return 1
+	}
 	db, err := betriebdb.Open(betriebdb.Path)
 	if err != nil {
 		fmt.Fprintln(stderr, "Betriebsspeicher nicht nutzbar.")
@@ -362,7 +385,7 @@ func restoreCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, "Prüfe das Archiv und stelle es neben dem Bestand bereit; noch wird nichts ersetzt …")
 	}
 	leser := sicherung.Leser{Adapter: ad, NurPruefen: o.pruefen, Manifest: func(m sicherung.Manifest) error {
-		return sicherung.PruefeManifest(m, ad, st.Version, vergl)
+		return sicherung.PruefeManifest(m, ad, st.Version, frm.Paths.RestoreFromMinimumVersion, vergl)
 	}}
 	in, err := leser.Lesen(ctx, quelle, id)
 	if err != nil {
@@ -425,26 +448,46 @@ func restoreCmd(args []string, stdout, stderr io.Writer) int {
 		}
 		return 1
 	}
+	frei, ok, err := sysx.Sperren(sicherung.RueckwegSperre)
+	if err != nil || !ok {
+		verwerfen()
+		l.js.Abschluss(context.Background(), jid, job.Failed, "", "")
+		fmt.Fprintln(stderr, "Eine frühere Wiederherstellung wird gerade zurückgenommen. Bitte in einigen Minuten erneut versuchen. Es wurde nichts verändert.")
+		return 1
+	}
+	defer frei()
 	herzStop := restoreHerzschlag(l, jid)
 	ergebnis := job.Failed
 	defer func() {
 		herzStop()
 		l.js.Abschluss(context.Background(), jid, ergebnis, "", "")
 	}()
+	komponenten := map[string]sicherung.Komponente{}
+	var namen []string
 	for _, k := range m.Komponenten {
-		var err error
-		if sa, ok := ad[k.Name].(sicherung.StromAdapter); ok && hatGrosse(k, sa) {
-			err = sa.WiederherstellenBereit(ctx, in.Dateien[k.Name])
-		} else {
-			err = ad[k.Name].Wiederherstellen(ctx, in.Dateien[k.Name])
+		komponenten[k.Name] = k
+		namen = append(namen, k.Name)
+	}
+	fmt.Fprintln(stdout, "Sichere den jetzigen Stand als Rückweg und ersetze dann die Komponenten …")
+	err = sicherung.Wiederherstellung{Dir: sicherung.RueckwegDir, Adapter: ad}.Ausfuehren(ctx, namen, func(n string) error {
+		fmt.Fprintf(stdout, "  %s\n", ad[n].Titel())
+		if sa, ok := ad[n].(sicherung.StromAdapter); ok && hatGrosse(komponenten[n], sa) {
+			return sa.WiederherstellenBereit(ctx, in.Dateien[n])
 		}
-		if err != nil {
-			verwerfen()
-			fmt.Fprintf(stderr, "Komponente %s: Wiederherstellung fehlgeschlagen.\n", k.Name)
+		return ad[n].Wiederherstellen(ctx, in.Dateien[n])
+	})
+	verwerfen()
+	if err != nil {
+		fmt.Fprintf(stderr, "Wiederherstellung fehlgeschlagen: %v\n", err)
+		if errors.Is(err, sicherung.ErrRuecknahmeOffen) {
+			l.ev.RecordParam(ctx, "WIEDERHERSTELLUNG_ABGEBROCHEN", "system", "offen")
+			fmt.Fprintln(stderr, "Auch die Rücknahme gelang nicht vollständig; der Server versucht sie in den nächsten Minuten erneut. Der Stand davor liegt unter "+sicherung.RueckwegDir+".")
 			return 1
 		}
+		l.ev.RecordParam(ctx, "WIEDERHERSTELLUNG_ABGEBROCHEN", "system", "zurueckgenommen")
+		fmt.Fprintln(stderr, "Alle Komponenten sind wieder auf dem Stand vor der Wiederherstellung.")
+		return 1
 	}
-	verwerfen()
 	ergebnis = job.Succeeded
 	l.ev.RecordParam(ctx, "SICHERUNG_WIEDERHERGESTELLT", "system", "")
 	fmt.Fprintln(stdout, "Wiederhergestellt. Bitte die Einstellungen im Adminbereich prüfen.")
@@ -509,8 +552,36 @@ func restoreHerzschlag(l *laufzeit, id int64) func() {
 // Abschluss endete (abgeschossen, Absturz, Neustart): Sein Herzschlag ist
 // älter als job.HerzschlagFrist. Sonst blockierte er Updates und Sicherungen.
 func restoreVerwaist(ctx context.Context, l *laufzeit, jetzt time.Time) {
+	// Hält niemand die Sperre, lebt kein Befehl mehr: sofort zurücknehmen.
+	abgebrochen := false
+	if _, err := os.Stat(sicherung.RueckwegDir); err == nil {
+		frei, ok, err := sysx.Sperren(sicherung.RueckwegSperre)
+		if err != nil || !ok {
+			return
+		}
+		defer frei()
+		ad := map[string]sicherung.Adapter{}
+		for _, a := range adapterAlle(l) {
+			ad[a.Name()] = a
+		}
+		war, err := sicherung.Wiederherstellung{Dir: sicherung.RueckwegDir, Adapter: ad}.Fortsetzen(ctx)
+		switch {
+		case err != nil:
+			log.Printf("Abgebrochene Wiederherstellung noch nicht zurückgenommen: %v", err)
+			l.ev.RecordParam(ctx, "WIEDERHERSTELLUNG_ABGEBROCHEN", "system", "offen")
+			return // der Auftrag bleibt offen und hält andere zurück, bis es gelingt
+		case war:
+			l.ev.ResolveParam(ctx, "WIEDERHERSTELLUNG_ABGEBROCHEN", "system", "offen")
+			l.ev.RecordParam(ctx, "WIEDERHERSTELLUNG_ABGEBROCHEN", "system", "zurueckgenommen")
+			abgebrochen = true
+		}
+	}
 	j, err := l.js.Letzter(ctx, "restore")
 	if err != nil || job.IsFinal(j.Zustand) {
+		return
+	}
+	if abgebrochen {
+		l.js.Abschluss(ctx, j.ID, job.Failed, "JOB_UNTERBROCHEN", "")
 		return
 	}
 	letztes := j.Herzschlag

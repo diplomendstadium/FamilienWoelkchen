@@ -16,7 +16,8 @@ var UpdateGrund = map[string]string{
 	"offen": "Rücknahme nicht vollständig möglich", "quelle": "Paket aus nicht erlaubter Quelle", "entfernung": "Paketentfernung nötig",
 	"hauptversion": "Hauptversion außerhalb des Komponentenrahmens", "apt": "Paketverwaltung meldet einen Fehler",
 	"dienst": "Dienst nach dem Update nicht funktionsfähig", "signatur": "Paketquelle nicht authentisch",
-	"zeit": "Systemuhr noch nicht über NTS synchronisiert (etwa kurz nach einem Neustart)",
+	"etherpad": "Etherpad-Datenbank zu groß für den Checkpoint vor einem Hauptversionswechsel (höchstens 1 GB)",
+	"zeit":     "Systemuhr noch nicht über NTS synchronisiert (etwa kurz nach einem Neustart)",
 }
 
 // NCGrund nennt Grund oder gescheiterten Schritt eines Nextcloud-Updates.
@@ -123,13 +124,20 @@ var katalogUpdates = map[string]Def{
 		Schwere: Problem, Komponenten: []string{"system"}, Art: "sicherung",
 		Titel:      "Abgelaufenes Sicherungsarchiv nicht gelöscht",
 		Erklaerung: "Ein lokales Sicherungsarchiv ist nach 48 Stunden abgelaufen, ließ sich aber nicht löschen. Der Zugriff darauf ist gesperrt; die Bereinigung versucht es jede Minute erneut.",
-		Abhilfe:    "Festplatte und Rechte unter /var/lib/familienwoelkchen-admin/sicherungen prüfen.",
+		Abhilfe:    "Festplatte und Rechte unter /var/lib/familienwoelkchen-sicherungen prüfen.",
 	},
 	"SICHERUNG_WIEDERHERGESTELLT": {
 		Schwere: Warnung, Sicherheit: true, NurRoot: true, Komponenten: []string{"system"}, Art: "sicherheit",
 		Titel:      "Sicherung wiederhergestellt",
 		Erklaerung: "Jemand mit Root-Rechten hat Daten aus einer Sicherung wiederhergestellt. Eine Sicherung kann ältere Einstellungen zurückbringen.",
 		Abhilfe:    "Warst du das selbst, die wiederhergestellten Einstellungen im Adminbereich prüfen. Sonst hat eine fremde Person Root-Zugriff.",
+	},
+	"WIEDERHERSTELLUNG_ABGEBROCHEN": {
+		Schwere: Problem, Komponenten: []string{"system"}, Params: map[string]string{
+			"zurueckgenommen": "alle Komponenten sind auf dem Stand davor", "offen": "Rücknahme noch nicht vollständig"},
+		Titel:      "Wiederherstellung abgebrochen",
+		Erklaerung: "Eine Wiederherstellung ist gescheitert oder wurde unterbrochen. Der Server nimmt dann alle Komponenten gemeinsam auf den Stand davor zurück.",
+		Abhilfe:    "Ist die Rücknahme vollständig, die Wiederherstellung erneut starten. Sonst zeigt „sudo journalctl -u familienwoelkchen-jobs“ den Grund; der Stand davor liegt unter /var/lib/familienwoelkchen/wiederherstellung.",
 	},
 	"LUECKE_PRUEFUNG_FEHLER": {
 		Schwere: Hinweis, Komponenten: []string{"system"},

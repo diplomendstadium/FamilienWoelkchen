@@ -41,6 +41,11 @@ import (
 // FormatVoll ist die Formatversion von Archiven mit großen Einträgen.
 const FormatVoll = "familienwoelkchen-sicherung/2"
 
+// MaxGross begrenzt einen großen Eintrag (Dateien, Postfächer) eines
+// Vollbackups. Der Wert liegt weit über jeder unterstützten Platte und hält
+// Summen sicher unter dem Zahlenbereich (Audit v2.3, M-7).
+const MaxGross = 1 << 44 // 16 TiB
+
 // PlatzReserve bleibt beim Bereitstellen auf dem Zieldateisystem frei.
 const PlatzReserve = 256 << 20
 
@@ -367,7 +372,39 @@ func (l Leser) Lesen(ctx context.Context, r io.Reader, schluessel *age.X25519Ide
 			return nil, err
 		}
 	}
-	var klein int64
+	// Größen aus dem Manifest prüfen, bevor etwas gelesen wird. Kleine Einträge
+	// liegen im Arbeitsspeicher.
+	maxKlein := int64(MaxEntpackt)
+	if m.Format != FormatVoll {
+		maxKlein = MaxKleinesArchiv
+	}
+	var summeKlein int64
+	gross := map[string]int64{} // je Ablageordner
+	for _, k := range m.Komponenten {
+		sa, strom := l.Adapter[k.Name].(StromAdapter)
+		for _, f := range k.Dateien {
+			if strom && sa.Gross(f.Name) {
+				if f.Groesse > MaxGross {
+					return nil, ErrGroesse
+				}
+				gross[sa.BereitDir(f.Name)] += f.Groesse
+				continue
+			}
+			if f.Groesse > MaxDatei {
+				return nil, ErrGroesse
+			}
+			if summeKlein += f.Groesse; summeKlein > maxKlein {
+				return nil, ErrGroesse
+			}
+		}
+	}
+	if !l.NurPruefen {
+		for dir, n := range gross {
+			if f, err := frei(dir); err != nil || f-PlatzReserve < n {
+				return nil, ErrPlatz
+			}
+		}
+	}
 	gesehen := map[string]bool{}
 	for {
 		if err := ctx.Err(); err != nil {
@@ -395,7 +432,7 @@ func (l Leser) Lesen(ctx context.Context, r io.Reader, schluessel *age.X25519Ide
 		sa, strom := l.Adapter[k].(StromAdapter)
 		if strom && sa.Gross(datei) {
 			if !l.NurPruefen {
-				if f, err := frei(sa.BereitDir(datei)); err != nil || f < h.Size+PlatzReserve {
+				if f, err := frei(sa.BereitDir(datei)); err != nil || f-PlatzReserve < h.Size {
 					return nil, ErrPlatz
 				}
 				bereit = append(bereit, sa)
@@ -416,10 +453,6 @@ func (l Leser) Lesen(ctx context.Context, r io.Reader, schluessel *age.X25519Ide
 			continue
 		}
 		if e.SHA256 == "" || h.Size > MaxDatei {
-			return nil, ErrGroesse
-		}
-		klein += h.Size
-		if klein > MaxEntpackt {
 			return nil, ErrGroesse
 		}
 		b, err := io.ReadAll(io.LimitReader(tr, h.Size+1))
@@ -460,11 +493,18 @@ func (l Leser) Lesen(ctx context.Context, r io.Reader, schluessel *age.X25519Ide
 	return in, nil
 }
 
-// PruefeManifest prüft Versionsuntergrenze und unterstützte Komponenten
+// PruefeManifest prüft Versionsgrenzen und unterstützte Komponenten
 // (SPEC.md 17.5), bevor etwas gelesen oder bereitgestellt wird.
-func PruefeManifest(m Manifest, adapter map[string]Adapter, installiert string, vergleiche func(a, b string) int) error {
-	if m.HoechsteFreigabe != "" && vergleiche(installiert, m.HoechsteFreigabe) < 0 {
-		return fmt.Errorf("%w: Die Sicherung stammt von %s; zuerst auf mindestens diese Version aktualisieren", ErrVersion, m.HoechsteFreigabe)
+func PruefeManifest(m Manifest, adapter map[string]Adapter, installiert, minimum string, vergleiche func(a, b string) int) error {
+	// Älteren Sicherungen fehlt die höchste Freigabe; dann zählt die
+	// Programmversion allein.
+	for _, v := range []string{m.HoechsteFreigabe, m.Programmversion} {
+		if v != "" && vergleiche(installiert, v) < 0 {
+			return fmt.Errorf("%w: Die Sicherung stammt von %s; zuerst auf mindestens diese Version aktualisieren", ErrVersion, v)
+		}
+	}
+	if m.Programmversion == "" || minimum == "" || vergleiche(m.Programmversion, minimum) < 0 {
+		return fmt.Errorf("%w: Diese Version stellt Sicherungen erst ab %s wieder her", ErrVersion, minimum)
 	}
 	if len(m.Komponenten) == 0 {
 		return ErrInhalt

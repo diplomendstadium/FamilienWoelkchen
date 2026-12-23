@@ -154,6 +154,12 @@ type Maintenance struct {
 	Migrations         []Migration `json:"migrations"`
 }
 
+// FreeBytes liefert den geprüften Platzbedarf.
+func (m Maintenance) FreeBytes() int64 {
+	n, _ := strconv.ParseInt(m.RequiredFreeBytes.String(), 10, 64)
+	return n
+}
+
 // Migration ist eine versionierte Schemamigration einer eigenen Komponente.
 type Migration struct {
 	Component  string      `json:"component"`
@@ -264,7 +270,7 @@ func (m *Manifest) Validate() error {
 	if err := m.ComponentFrame.Validate(); err != nil {
 		return err
 	}
-	if !uintRe.MatchString(m.Maintenance.RequiredFreeBytes.String()) {
+	if _, err := strconv.ParseInt(m.Maintenance.RequiredFreeBytes.String(), 10, 64); err != nil || !uintRe.MatchString(m.Maintenance.RequiredFreeBytes.String()) {
 		return errors.New("manifest: required_free_bytes ungültig")
 	}
 	for _, mg := range m.Maintenance.Migrations {

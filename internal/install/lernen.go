@@ -61,6 +61,7 @@ var (
 // an (Primärgruppe fw-lernen-rpc: Der Verwaltungssocket gehört damit dieser
 // Gruppe, in der sonst nur fw-admin ist).
 func (in *installer) lernenKonten(ctx context.Context) error {
+	defer eigeneKonten()()
 	if _, err := user.LookupGroup(lernen.RPCGruppe); err != nil {
 		if err := in.run(ctx, "groupadd", "--system", lernen.RPCGruppe); err != nil {
 			return err

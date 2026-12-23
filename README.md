@@ -1,6 +1,6 @@
 # FamilienWölkchen ☁️
 
-Stand: 23. Dezember 2026, Version v2.3. Lizenz: eigener Code [MIT](LICENSE); das
+Stand: 23. Dezember 2026, Version v2.4. Lizenz: eigener Code [MIT](LICENSE); das
 ausgelieferte Programm steht als Ganzes unter GPL-3.0, weil es den Listenparser AdGuard
 urlfilter (GPL-3.0) enthält (Einzelheiten in [DEPENDENCIES.md](DEPENDENCIES.md)).
 Was sich von Version zu Version geändert hat, steht in [CHANGELOG.md](CHANGELOG.md).
@@ -135,7 +135,7 @@ Werbung, Tauschbörsen oder Spam ist ebenfalls nicht möglich.
 > FamilienWölkchen in einer emulierten ARM-Maschine getestet, die Messwerte zum
 > Speicherbedarf stammen von x86-Servern.
 
-Diese Anleitung gilt für v2.3. Du brauchst:
+Diese Anleitung gilt für v2.4. Du brauchst:
 
 - einen frisch installierten Server mit Debian 13 (für amd64 oder arm64), der nur für
   FamilienWölkchen genutzt wird, als vollwertige virtuelle Maschine mit etwa
@@ -178,11 +178,11 @@ mkdir -p /root/familienwoelkchen && cd /root/familienwoelkchen
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.3/familienwoelkchen-install.sh
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.4/familienwoelkchen-install.sh
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.3/familienwoelkchen-install.sh.sig
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.4/familienwoelkchen-install.sh.sig
 ```
 
 Der öffentliche Schlüssel des Herausgebers lautet:
@@ -605,8 +605,9 @@ im Terminal an und wartet, bis du `notiert` eintippst; danach löscht sie den
 Bildschirm. Trage sie sofort in deinen Passwortmanager ein. Eine wiederholte
 Installation zeigt sie nicht erneut an. Installierst du ohne Terminal (etwa per
 Skript), musst du ausdrücklich angeben, wohin die Passwörter geschrieben werden, zum
-Beispiel `--zugangsdaten-fd 3 3>/root/zugangsdaten.txt`; lösche die Datei danach
-sicher. Ohne diese Angabe bricht die Installation ab, bevor sie etwas ändert.
+Beispiel `--zugangsdaten-fd 3 3>/root/zugangsdaten.txt`. Der Installer nimmt dafür nur
+eine Pipe oder eine eigene Datei von root an und setzt deren Rechte vor dem Schreiben
+auf 0600. Lösche die Datei danach sicher. Ohne diese Angabe bricht die Installation ab, bevor sie etwas ändert.
 
 **Erste Anmeldung in jedem Bereich:**
 
@@ -790,8 +791,9 @@ immer nicht, bekommst du wie gewohnt eine Mail.
 **Was nur im Terminal geht.** Alles andere erledigst du in den Verwaltungsbereichen.
 Bewusst nur als root im Terminal gehen: das Notfall-Zurücksetzen von Zugängen und
 zweiten Faktoren (`account-reset`, `nextcloud faktor-zuruecksetzen`), die Bestätigung
-einer Firewall- oder SSH-Umstellung aus einer zweiten SSH-Verbindung, die
-Wiederherstellung auf einem neuen Server, IPv6 nachträglich ein- oder ausschalten und
+einer Firewall- oder SSH-Umstellung aus einer zweiten SSH-Verbindung, das
+Erzeugen oder Ändern des Sicherungsschlüssels, die Wiederherstellung auf einem neuen
+Server, IPv6 nachträglich ein- oder ausschalten und
 die Live-Diagnose. Diese Wege brauchen entweder einen Beweis, dass du noch per SSH
 hineinkommst, oder sie dürfen aus Sicherheitsgründen keinen Webzugang haben.
 
@@ -908,10 +910,19 @@ diese eine Mail darf die Obergrenze überschreiten. Das Sammelpostfach ist
 ausgenommen; ist ein Postfach zu mehr als 90 Prozent belegt, meldet das außerdem der
 Adminbereich.
 
-**Sicherung.** Unter „Sicherung“ erzeugst du einmal einen Sicherungsschlüssel. Den
-privaten Teil zeigt der Server nur ein einziges Mal; bewahre ihn getrennt vom Server
-auf, etwa im Passwortmanager und auf Papier. Der Server kennt danach nur den
-öffentlichen Teil und kann deine Sicherungen selbst nicht mehr lesen. Eine kleine
+**Sicherung.** Einmal am Anfang erzeugst du im Terminal einen Sicherungsschlüssel:
+
+```bash
+sudo familienwoelkchen sicherungsschluessel neu
+```
+
+Den privaten Teil zeigt der Server nur ein einziges Mal; bewahre ihn getrennt vom
+Server auf, etwa im Passwortmanager und auf Papier. Der Server kennt danach nur den
+öffentlichen Teil und kann deine Sicherungen selbst nicht mehr lesen. Im Adminbereich
+siehst du den hinterlegten Schlüssel, ändern lässt er sich dort bewusst nicht: Wer nur
+in den Adminbereich einbricht, soll sich keine lesbaren Sicherungen erstellen können.
+Einen eigenen age-Schlüssel hinterlegst du mit `sicherungsschluessel eintragen age1…`.
+Eine kleine
 Sicherung liegt 48 Stunden zum Herunterladen bereit und wird dann gelöscht. Die
 Zugänge admin, mail und vpn sind nie Teil einer Sicherung.
 
@@ -1175,6 +1186,7 @@ vollständig und unverändert im Ordner [audits](audits/), nach Datum sortiert;
 | Datum | Geprüfte Version | Prüfer und Art | Ergebnis | Unsere Schlüsse |
 |---|---|---|---|---|
 | 19.12.2026 | v2.0 | DeepSeek V4.1 Flash (KI-gestütztes Review); nur lesend am Quelltext, mit Testsuite und Abdeckungsmessung, ohne Labor-VM und ohne Lastmessung | Keine kritische Lücke. Zwölf Befunde: zwei hoch (Speicherplan vergaß die Speicherbereiche von Tor-Freigaben und XMPP, sodass die Installation mit größtem Nextcloud-Speicher abbrechen konnte; die 2-GB-Unterstützung war für v2.0 nicht nachgemessen), sechs mittel (u. a. zu große Tor-Freigaben für den Standardspeicher, zu kurze Upload-Frist, Mailverwaltung kann über neue Postfachzugänge Mails lesen, kein automatischer Testlauf, veraltete Angaben in SPEC und README), drei niedrig, ein Härtungshinweis | Alle zwölf Befunde sind in v2.1 behoben oder ehrlich dokumentiert. Damit Ähnliches nicht wiederkommt: automatischer Testlauf bei jeder Änderung, Platz- und Speicherbedarf nur noch an einer Stelle mit Test aller Kombinationen, ein Test gleicht die Dokumentation mit dem Code ab, und die Laborabnahme prüft immer die Grenzfälle. Diese Grenzfälle fanden schon vor der Veröffentlichung von v2.1 einen Fehler, den kein Test bemerkt hatte. Jede Hauptversion bekommt künftig eine externe Prüfung. |
+| 23.12.2026 | v2.3 | DeepSeek V4.1 Flash 1214 (KI-gestützte Prüfung); Quelltext, veröffentlichte Dateien und lokale Labor-VMs, ohne Nextcloud und ohne Fehlerinjektion | Eine kritische Lücke: Ein übernommener Verwaltungsdienst konnte über einen Symlink im Sicherungsordner root werden. Dazu vier hohe Befunde (Sicherungen ließen sich an einen fremden Schlüssel ausleiten; abgebrochene Updates und Wiederherstellungen wurden nicht zurückgenommen), 18 mittlere und 14 niedrige | Fast alle Befunde teilen wir, Abweichungen stehen mit Begründung in audits/. Bei der Nachprüfung fanden wir dieselbe Schwachstelle an drei weiteren Stellen selbst. Alles ist in v2.4 behoben. Damit es nicht wiederkommt: root greift in Ordner von Diensten nur noch über eine gemeinsame Funktion zu, die keinem Symlink folgt, ein Test meldet neue unsichere Stellen, und die Laborabnahme bricht Updates und Wiederherstellungen absichtlich ab. |
 
 ## Auf den Schultern von Riesen
 

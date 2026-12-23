@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/netzadresse"
 	"net"
 	"net/netip"
 	"strconv"
@@ -396,7 +397,10 @@ func pruefeEndpunkt(v string) error {
 	if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
 		return ff("Endpoint %q hat keinen gültigen Port.", v)
 	}
-	if _, err := netip.ParseAddr(host); err == nil {
+	if ip, err := netip.ParseAddr(host); err == nil {
+		if ip.Zone() != "" || !zulaessigesZiel(ip) {
+			return ff("Endpoint %q ist keine öffentliche Adresse.", v)
+		}
 		return nil
 	}
 	if !gueltigerName(host) {
@@ -435,6 +439,9 @@ func EndpunktAufloesen(ctx context.Context, endpunkt string, ipv6 bool, nachschl
 		return netip.AddrPort{}, err
 	}
 	if ip, err := netip.ParseAddr(host); err == nil {
+		if !zulaessigesZiel(ip) {
+			return netip.AddrPort{}, errEndpunktIntern
+		}
 		return netip.AddrPortFrom(ip.Unmap(), uint16(n)), nil
 	}
 	if nachschlagen == nil {
@@ -447,8 +454,13 @@ func EndpunktAufloesen(ctx context.Context, endpunkt string, ipv6 bool, nachschl
 		return netip.AddrPort{}, fmt.Errorf("Endpunkt nicht auflösbar: %w", err)
 	}
 	var v6 netip.Addr
+	intern := false
 	for _, ip := range ips {
 		ip = ip.Unmap()
+		if !zulaessigesZiel(ip) {
+			intern = true
+			continue
+		}
 		if ip.Is4() {
 			return netip.AddrPortFrom(ip, uint16(n)), nil
 		}
@@ -459,7 +471,30 @@ func EndpunktAufloesen(ctx context.Context, endpunkt string, ipv6 bool, nachschl
 	if ipv6 && v6.IsValid() {
 		return netip.AddrPortFrom(v6, uint16(n)), nil
 	}
+	if intern {
+		return netip.AddrPort{}, errEndpunktIntern
+	}
 	return netip.AddrPort{}, errors.New("Endpunkt ohne nutzbare Adresse")
+}
+
+var errEndpunktIntern = errors.New("Endpunkt zeigt auf keine öffentliche Adresse")
+
+// LaborNetze gelten in Testbuilds als öffentlich (nur der Dienst setzt sie).
+var LaborNetze []string
+
+// zulaessigesZiel lässt nur öffentliche Adressen als Endpunkt zu: Sonst
+// schickte der Adapter Handshakes an lokale Dienste oder ins Netz des Hosters
+// (Audit v2.3, N-9). Testbuilds kennen dazu die Labornetze.
+func zulaessigesZiel(ip netip.Addr) bool {
+	if netzadresse.Oeffentlich(ip) {
+		return true
+	}
+	for _, n := range LaborNetze {
+		if p, err := netip.ParsePrefix(n); err == nil && p.Contains(ip.Unmap()) {
+			return true
+		}
+	}
+	return false
 }
 
 // AnbieterLesen liefert die hinterlegten Verbindungen, nach Nummer

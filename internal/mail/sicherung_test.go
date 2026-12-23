@@ -205,3 +205,30 @@ func TestMailSicherungZuGross(t *testing.T) {
 		t.Errorf("zu groß: %v", err)
 	}
 }
+
+// Audit v2.3, H-3: Datenbank und Postfächer kommen gemeinsam zurück.
+func TestMailRueckweg(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	ad := SicherungAdapter{Datenbank: filepath.Join(dir, "mail.db"), Postfaecher: filepath.Join(dir, "postfach"), OhneDienst: true}
+	os.MkdirAll(filepath.Join(ad.Postfaecher, "2"), 0o700)
+	os.WriteFile(ad.Datenbank, []byte("alt"), 0o600)
+	r := t.TempDir()
+	if err := ad.RueckwegAnlegen(ctx, r); err != nil {
+		t.Fatal(err)
+	}
+	os.MkdirAll(filepath.Join(dir, "neu", "9"), 0o700)
+	os.WriteFile(ad.Datenbank, []byte("neu"), 0o600)
+	if err := sicherung.OrdnerTauschen(ad.Postfaecher, filepath.Join(dir, "neu")); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 { // wiederholbar
+		if err := ad.Zuruecknehmen(ctx, r); err != nil {
+			t.Fatal(err)
+		}
+		b, _ := os.ReadFile(ad.Datenbank)
+		if _, err := os.Stat(filepath.Join(ad.Postfaecher, "2")); err != nil || string(b) != "alt" {
+			t.Fatal(string(b), err)
+		}
+	}
+}

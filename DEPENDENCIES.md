@@ -1,6 +1,6 @@
 # Abhängigkeiten von FamilienWölkchen
 
-Stand: 23. Dezember 2026, Version v2.3.
+Stand: 23. Dezember 2026, Version v2.4.
 Diese Liste erfasst jede direkte und transitive Abhängigkeit mit genauer Version,
 Zweck, Herkunft und SPDX-Lizenz (SPEC.md Abschnitt 5.4). Die maschinenlesbare
 Fassung ist die `sbom.json` jeder Freigabe; `release/go-licenses.json` ordnet jedem
@@ -37,7 +37,7 @@ Programmarchivs):
 | `github.com/pquerna/otp` | v1.5.0 | TOTP nach RFC 6238 (Codeerzeugung, otpauth-URI, QR-Bild); Pflegezustand in S2 geprüft: letzte Sicherheitskorrektur Dezember 2024, nicht archiviert, keine OSV-Meldung | https://proxy.golang.org/ | Apache-2.0 (mit NOTICE) |
 | `github.com/boombuler/barcode` | v1.2.0 | QR-Code-Erzeugung für `pquerna/otp` (lokal, kein Fremddienst) | https://proxy.golang.org/ | MIT |
 | `modernc.org/sqlite` | v1.64.0 | SQLite ohne cgo für Verwaltungs- und Ereignisdatenbanken | https://proxy.golang.org/ | BSD-3-Clause AND blessing (SQLite gemeinfrei) |
-| `modernc.org/libc` | v1.83.3 | C-Laufzeit für `modernc.org/sqlite` (enthält Teile von musl, go-netdb, nixpkgs) | https://proxy.golang.org/ | BSD-3-Clause AND MIT |
+| `modernc.org/libc` | v1.83.4 | C-Laufzeit für `modernc.org/sqlite` (enthält Teile von musl, go-netdb, nixpkgs) | https://proxy.golang.org/ | BSD-3-Clause AND MIT |
 | `modernc.org/mathutil` | v1.7.1 | von `modernc.org/libc` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
 | `modernc.org/memory` | v1.13.2 | Speicherverwaltung von `modernc.org/libc` | https://proxy.golang.org/ | BSD-3-Clause |
 | `github.com/dustin/go-humanize` | v1.1.0 | von `modernc.org/libc` genutzt | https://proxy.golang.org/ | MIT |
@@ -100,13 +100,13 @@ und `tor@default.service` maskiert der Installer vorher), seit v2.0 `lua5.4` und
 | Postfix (`postfix`, `postfix-pcre`) | 3.10.13-0+deb13u1 | SMTP, Submission, TLS | 3, ab 3.10.13 | EPL-2.0 OR IPL-1.0 |
 | Dovecot (`dovecot-core`, `dovecot-imapd`, `dovecot-lmtpd`; Abhängigkeit `dovecot-sieve`) | 1:2.4.1+dfsg1-6+deb13u7 | IMAP, LMTP-Zustellung, Kontingente, Anmeldeprüfung für Postfix | 2, ab 2.4.1 | LGPL-2.1 AND MIT, einzelne Dateien BSD-2-Clause, BSD-3-Clause, Apache-2.0, Unicode-DFS-2015, Beerware, Public Domain |
 | Tor (`tor`) | 0.4.9.15-0+deb13u1 | Tor-Client für den Tor-Modus | 0, ab 0.4.9.15 | BSD-3-Clause (Tor) und weitere laut Debian-`copyright` |
-| unbound (`unbound`) | 1.26.2-0+deb13u1 | lokaler validierender Resolver | 1, ab 1.26.2 | BSD-3-Clause und weitere BSD-artige Lizenzen, ISC |
+| unbound (`unbound`) | 1.26.3-0+deb13u1 | lokaler validierender Resolver | 1, ab 1.26.3 | BSD-3-Clause und weitere BSD-artige Lizenzen, ISC |
 | chrony (`chrony`) | 4.6.1-3+deb13u2 | Zeit mit NTS | 4, ab 4.6.1 | GPL-2.0-only |
 | nftables (`nftables`) | 1.1.3-1 | Firewall | – | GPL-2.0-only |
 | WireGuard-Werkzeuge (`wireguard-tools`) | 1.0.20210914-3 | Schnittstelle und Peers (`wg`); das Kernelmodul `wireguard` gehört zum Debian-Kernel | – | GPL-2.0-only |
 | conntrack (`conntrack`) | 1:1.4.8-2 | Trennen bestehender Verbindungen bei Widerruf und Ablauf | – | GPL-2.0-or-later |
 | MariaDB (`mariadb-server`) | 1:11.8.9+ds-0+deb13u1 | Nextcloud-Datenbank | 11, ab 11.8.9 | GPL-2.0-only und weitere |
-| PHP (`php8.4-fpm` und Module) | 8.4.28-1~deb13u1 | Nextcloud-Laufzeit | 8, ab 8.4.28 | PHP-3.01 und weitere |
+| PHP (`php8.4-fpm` und Module) | 8.4.29-1~deb13u1 | Nextcloud-Laufzeit | 8, ab 8.4.29 | PHP-3.01 und weitere |
 | APCu (`php-apcu`) | 5.1.24-1 | lokaler Nextcloud-Cache | – | PHP-3.01 |
 | AppArmor (`apparmor`) | 4.1.0-1 | Zugriffskontrolle | – | GPL-2.0-only |
 | Valkey (`valkey-server`) | 8.1.1+dfsg1-3+deb13u3 | Brute-Force- und Ratenbegrenzungsdaten von Nextcloud, nur im RAM | 8, ab 8.1.1 | BSD-3-Clause |
@@ -138,7 +138,7 @@ OSI-anerkannt), rspamd 3.12.1 (Inhaltsfilter), Caddy 2.6.2 und Node.js 20.19
 
 | Komponente | Version | Herkunft | SPDX-Lizenz | Anmerkung |
 |---|---|---|---|---|
-| Etherpad | 3.3.30 | https://github.com/ether/etherpad-lite/tree/v3.3.30 , Abhängigkeiten aus https://registry.npmjs.org/ laut `pnpm-lock.yaml` mit eigenen Overrides (`etherpad/abhaengigkeiten/`) | Apache-2.0; Komponente als Ganzes GPL-3.0-or-later | 470 installierte Paketversionen (linux-x64; die S0-Liste [docs/s0/etherpad-3.3.22-npm-lizenzen.json](docs/s0/etherpad-3.3.22-npm-lizenzen.json) enthält alle Plattformvarianten des Lockfiles). Die Overrides entfernen die ungenutzten Datenbanktreiber (Etherpad läuft mit SQLite über `rusty-store-kv`) und `pac-proxy-agent` samt ihren Abhängigkeiten. Gegenüber 3.3.27 neu sind `character-entities` 2.0.2, `cross-spawn` 8.0.0 und `path-key` 4.0.0 (alle MIT, zusätzlich zu den bisherigen Hauptversionen); geänderte Versionen ohne Lizenzwechsel u. a. `jsdom` 31.3.0, `nodemailer` 10.6.7 (MIT-0), `rate-limiter-flexible` 11.8.0 (ISC), `tar` 8.1.10 (BlueOak-1.0.0), `ws` 8.23.4 (MIT). OSV-Abgleich aller 470 Paketversionen am 19. Dezember 2026: kein Treffer. Die Overrides heben außerdem Pakete auf Versionen ohne bekannte Lücken an, siehe [docs/s8/etherpad-npm-luecken.md](docs/s8/etherpad-npm-luecken.md). Liste je Freigabe in `familienwoelkchen/npm-pakete.json` im Bündel und in der SBOM; Bau und Pin über `tools/release etherpad` und `release/etherpad.json`; Sicherheitsupdates nur über neue Freigaben |
+| Etherpad | 3.3.30 | https://github.com/ether/etherpad-lite/tree/v3.3.30 , Abhängigkeiten aus https://registry.npmjs.org/ laut `pnpm-lock.yaml` mit eigenen Overrides (`etherpad/abhaengigkeiten/`) | Apache-2.0; Komponente als Ganzes GPL-3.0-or-later | 377 installierte Paketversionen (linux-x64; die S0-Liste [docs/s0/etherpad-3.3.22-npm-lizenzen.json](docs/s0/etherpad-3.3.22-npm-lizenzen.json) enthält alle Plattformvarianten des Lockfiles). Die Overrides entfernen die ungenutzten Datenbanktreiber (Etherpad läuft mit SQLite über `rusty-store-kv`), `pac-proxy-agent` und die Pakete für DOCX-Export und HTML-Import (`html-to-docx`, `rehype`, `rehype-minify-whitespace`; beide Funktionen sind gesperrt) samt ihren Abhängigkeiten. Neue Versionen gegenüber v2.3: `cookies` 0.9.2, `dom-serializer` 3.2.0, `domutils` 4.1.2, `ip-address` 10.7.8, `koa` 3.3.1, `on-finished` 2.4.2, `seroval` 1.9.5, `tar` 8.1.12. OSV-Abgleich aller 377 Paketversionen am 23. Dezember 2026: kein Treffer. Die Overrides heben außerdem Pakete auf Versionen ohne bekannte Lücken an, siehe [docs/s8/etherpad-npm-luecken.md](docs/s8/etherpad-npm-luecken.md). Liste je Freigabe in `familienwoelkchen/npm-pakete.json` im Bündel und in der SBOM; Bau und Pin über `tools/release etherpad` und `release/etherpad.json`; Sicherheitsupdates nur über neue Freigaben |
 
 ### Eingebettete Browser-Werkzeuge (Startseite, „Sonstiges“)
 

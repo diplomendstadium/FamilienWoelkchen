@@ -6,8 +6,11 @@ import (
 	"errors"
 	"io"
 	"net"
+	"net/mail"
 	"net/textproto"
 	"os"
+	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -315,7 +318,6 @@ func (m *MilterEin) BodyChunk(chunk []byte, _ *milter.Modifier) (milter.Response
 // pruefung ist das flüchtige Ergebnis einer Mail.
 type pruefung struct {
 	spf, dkim, dmarc authres.ResultValue
-	from             string
 	ablehnen         bool
 	ergebnisse       []authres.Result
 }
@@ -366,26 +368,81 @@ func (m *MilterEin) pruefen(ctx context.Context) pruefung {
 		p.ergebnisse = append(p.ergebnisse, &authres.DKIMResult{Value: authres.ResultNone})
 	}
 
-	// DMARC nach RFC 7489 für die einzige From-Adresse.
+	// DMARC nach RFC 7489 für jede Domain, die in From vorkommt. Üblich ist
+	// genau eine; mehrere oder unlesbare Angaben dürfen eine Domain mit
+	// p=reject nicht der Prüfung entziehen (Audit v2.3, M-1).
 	p.dmarc = authres.ResultNone
-	f, n, ok := fromAdresse(m.koepfe)
-	if !ok || n != 1 {
-		p.ergebnisse = append(p.ergebnisse, &authres.DMARCResult{Value: authres.ResultNone})
+	ds := fromDomains(m.koepfe)
+	if len(ds) > maxFromDomains {
+		p.dmarc, p.ablehnen = authres.ResultFail, true
+		p.ergebnisse = append(p.ergebnisse, &authres.DMARCResult{Value: p.dmarc})
 		return p
 	}
-	_, fd, _ := strings.Cut(f.Address, "@")
-	fd = strings.ToLower(fd)
-	p.from = fd
+	schlechteste := ""
+	for i, fd := range ds {
+		w, ablehnen := m.dmarcDomain(ctx, fd, p.spf, spfDomain, vs)
+		if i == 0 || ablehnen && !p.ablehnen || ablehnen == p.ablehnen && dmarcRang[w] > dmarcRang[p.dmarc] {
+			p.dmarc, schlechteste = w, fd
+		}
+		p.ablehnen = p.ablehnen || ablehnen
+	}
+	p.ergebnisse = append(p.ergebnisse, &authres.DMARCResult{Value: p.dmarc, From: schlechteste})
+	return p
+}
+
+// maxFromDomains begrenzt die DNS-Abfragen je Mail; mehr Domains in From hat
+// keine echte Mail, sie gelten als DMARC-Fehlschlag.
+const maxFromDomains = 10
+
+// dmarcRang ordnet Ergebnisse: Bei mehreren Domains zählt das schlechteste.
+var dmarcRang = map[authres.ResultValue]int{authres.ResultPass: 0, authres.ResultNone: 1, authres.ResultTempError: 2,
+	authres.ResultPermError: 3, authres.ResultFail: 4}
+
+var fromDomainRe = regexp.MustCompile(`@\s*([\pL\pN][\pL\pN.-]*)`)
+
+// fromDomains liefert alle Domains aus allen From-Kopfzeilen, klein
+// geschrieben und ohne Doppelte. Eine unlesbare Kopfzeile wird nach allem
+// durchsucht, was wie eine Domain hinter „@“ aussieht.
+func fromDomains(koepfe []kopf) []string {
+	var out []string
+	dazu := func(d string) {
+		d = strings.ToLower(strings.TrimRight(d, ".-"))
+		if d != "" && !slices.Contains(out, d) {
+			out = append(out, d)
+		}
+	}
+	for _, k := range koepfe {
+		if !strings.EqualFold(k.name, "From") {
+			continue
+		}
+		wert := strings.ReplaceAll(k.wert, "\n", "")
+		l, err := mail.ParseAddressList(wert)
+		if err != nil {
+			for _, t := range fromDomainRe.FindAllStringSubmatch(wert, maxFromDomains+1) {
+				dazu(t[1])
+			}
+			continue
+		}
+		for _, a := range l {
+			dazu(a.Address[strings.LastIndexByte(a.Address, '@')+1:])
+		}
+	}
+	return out
+}
+
+// dmarcDomain prüft eine From-Domain; ablehnen gilt bei Fehlschlag und p=reject.
+func (m *MilterEin) dmarcDomain(ctx context.Context, fd string, spf authres.ResultValue, spfDomain string, vs []*dkim.Verification) (w authres.ResultValue, ablehnen bool) {
 	r, sub, err := m.u.dmarcRichtlinie(ctx, fd)
 	switch {
 	case err == dmarc.ErrNoPolicy:
+		return authres.ResultNone, false
 	case err != nil && dmarc.IsTempFail(err):
-		p.dmarc = authres.ResultTempError
+		return authres.ResultTempError, false
 	case err != nil:
-		p.dmarc = authres.ResultPermError
+		return authres.ResultPermError, false
 	default:
 		bestanden := false
-		if p.spf == authres.ResultPass && spfDomain != "" && ausgerichtet(spfDomain, fd, r.SPFAlignment) {
+		if spf == authres.ResultPass && spfDomain != "" && ausgerichtet(spfDomain, fd, r.SPFAlignment) {
 			bestanden = true
 		}
 		for _, v := range vs {
@@ -398,14 +455,10 @@ func (m *MilterEin) pruefen(ctx context.Context) pruefung {
 			pol = r.SubdomainPolicy
 		}
 		if bestanden {
-			p.dmarc = authres.ResultPass
-		} else {
-			p.dmarc = authres.ResultFail
-			p.ablehnen = pol == dmarc.PolicyReject
+			return authres.ResultPass, false
 		}
+		return authres.ResultFail, pol == dmarc.PolicyReject
 	}
-	p.ergebnisse = append(p.ergebnisse, &authres.DMARCResult{Value: p.dmarc, From: fd})
-	return p
 }
 
 // authservID liest die authserv-id einer Authentication-Results-Zeile.

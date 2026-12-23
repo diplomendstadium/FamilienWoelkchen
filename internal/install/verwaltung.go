@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/buildinfo"
@@ -348,6 +349,39 @@ func (in *installer) zugangsdatenKanal() bool {
 	return !in.opt.NonInteractive && in.stdinTTY() && in.stdoutTTY()
 }
 
+// zugangsdatenSchuetzen lässt als Ziel der Initialpasswörter nur eine Pipe oder
+// eine einfache Datei zu, die root gehört, und nimmt der Datei alle Rechte
+// anderer: Eine Shell-Umleitung legt sie sonst mit 0644 an (Audit v2.3, N-10).
+func zugangsdatenSchuetzen(f *os.File) error {
+	st, err := f.Stat()
+	if err != nil {
+		return errors.New("Dateideskriptor für Zugangsdaten ungültig")
+	}
+	if st.Mode()&os.ModeNamedPipe != 0 {
+		return nil
+	}
+	sys, ok := st.Sys().(*syscall.Stat_t)
+	if !ok || !st.Mode().IsRegular() || int(sys.Uid) != os.Geteuid() || sys.Nlink > 1 {
+		return errors.New("--zugangsdaten-fd braucht eine einfache Datei, die root gehört, oder eine Pipe")
+	}
+	if err := f.Chmod(0o600); err != nil {
+		return errors.New("Rechte der Datei für Zugangsdaten nicht setzbar")
+	}
+	return nil
+}
+
+// zugangsdatenFDPruefen prüft den Dateideskriptor schon vor der ersten Änderung
+// am System.
+func zugangsdatenFDPruefen(fd int) error {
+	k, err := syscall.Dup(fd)
+	if err != nil {
+		return errors.New("Dateideskriptor für Zugangsdaten ungültig")
+	}
+	f := os.NewFile(uintptr(k), "zugangsdaten")
+	defer f.Close()
+	return zugangsdatenSchuetzen(f)
+}
+
 func (in *installer) stdinTTY() bool {
 	f, ok := in.opt.In.(*os.File)
 	return ok && zugang.IsTTY(f)
@@ -435,6 +469,9 @@ func (in *installer) stepZugaenge(ctx context.Context) error {
 		f := os.NewFile(uintptr(in.opt.ZugangsdatenFD), "zugangsdaten")
 		if f == nil {
 			return failStep(ExitUsage, "Dateideskriptor für Zugangsdaten ungültig")
+		}
+		if err := zugangsdatenSchuetzen(f); err != nil {
+			return failStep(ExitUsage, err.Error())
 		}
 		var b bytes.Buffer
 		for _, e := range eintraege {

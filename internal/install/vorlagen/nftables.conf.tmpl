@@ -39,7 +39,7 @@ table inet familienwoelkchen {
 	}
 	set privat6 {
 		type ipv6_addr; flags interval;
-		elements = { ::/127, ::ffff:0:0/96, 64:ff9b:1::/48, 100::/64, fc00::/7, fe80::/10, ff00::/8 }
+		elements = { ::/127, ::ffff:0:0/96, 64:ff9b::/96, 64:ff9b:1::/48, 100::/64, fc00::/7, fe80::/10, ff00::/8 }
 	}
 
 	chain input {

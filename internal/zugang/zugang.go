@@ -27,6 +27,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/konto"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/verwaltung"
 )
 
@@ -123,18 +124,7 @@ func PrepareDataDir(dienst string) error {
 	}
 	uid, _ := strconv.Atoi(u.Uid)
 	gid, _ := strconv.Atoi(u.Gid)
-	d := DataDir(dienst)
-	if err := os.Mkdir(d, 0o700); err != nil && !errors.Is(err, os.ErrExist) {
-		return err
-	}
-	st, err := os.Lstat(d)
-	if err != nil || !st.IsDir() {
-		return fmt.Errorf("%s ist kein Verzeichnis", d)
-	}
-	if err := os.Chown(d, uid, gid); err != nil {
-		return err
-	}
-	return os.Chmod(d, 0o700)
+	return sysx.OrdnerSicher(DataDir(dienst), 0o700, uid, gid)
 }
 
 // Vorhanden meldet, ob der Zugang angelegt ist.

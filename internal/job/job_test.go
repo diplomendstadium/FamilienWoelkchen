@@ -225,3 +225,36 @@ func TestJobArtenImKatalog(t *testing.T) {
 		}
 	}
 }
+
+// Nach Absturz oder Stromausfall steht ein Auftrag in irgendeinem laufenden
+// Zustand. Er muss sich beenden lassen, sonst blockiert er alle weiteren.
+func TestVerwaisteBeenden(t *testing.T) {
+	ctx := context.Background()
+	for _, nach := range []string{Failed, RolledBack} {
+		for _, wege := range [][]string{{Preflight}, {Preflight, Running}, {Preflight, Running, Verifying},
+			{Preflight, Running, CancelRequested}, {Preflight, Running, RollingBack}} {
+			if nach == RolledBack && len(wege) == 1 {
+				continue // vor dem Lauf gibt es nichts zurückzunehmen
+			}
+			s := store(t)
+			id, err := s.Anlegen(ctx, "update-sofort", "root")
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, z := range wege {
+				if err := s.Setze(ctx, id, z); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if v, err := s.Verwaist(ctx); err != nil || len(v) != 1 {
+				t.Fatalf("%v: nicht als verwaist erkannt (%v)", wege, err)
+			}
+			if err := s.Abschluss(ctx, id, nach, "X", ""); err != nil {
+				t.Errorf("%v → %s: %v", wege, nach, err)
+			}
+			if _, err := s.Anlegen(ctx, "update-sofort", "root"); err != nil {
+				t.Errorf("%v → %s: nächster Auftrag blockiert: %v", wege, nach, err)
+			}
+		}
+	}
+}

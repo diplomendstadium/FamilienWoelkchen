@@ -145,6 +145,31 @@ type Ablage struct {
 	mu sync.Mutex
 	// laufend zählt laufende Downloads je Freigabe (Reservierungen).
 	laufend map[string]int
+	// schreiber nennt je Upload den Teil, der zuletzt begonnen hat; nur er
+	// darf schreiben. Fertig entzieht das Recht, bevor es prüft (Audit v2.3, N-7).
+	schreibMu sync.Mutex
+	schreiber map[string]*int
+}
+
+// schreiberSetzen gibt das Schreibrecht an einen neuen Teil (nil: niemand).
+func (a *Ablage) schreiberSetzen(id string, s *int) {
+	a.schreibMu.Lock()
+	defer a.schreibMu.Unlock()
+	if s == nil {
+		delete(a.schreiber, id)
+	} else {
+		a.schreiber[id] = s
+	}
+}
+
+// alsSchreiber führt f aus, solange s das Schreibrecht hat.
+func (a *Ablage) alsSchreiber(id string, s *int, f func() error) error {
+	a.schreibMu.Lock()
+	defer a.schreibMu.Unlock()
+	if a.schreiber[id] != s {
+		return fachfehler("Der Upload wurde an anderer Stelle fortgesetzt oder abgeschlossen.")
+	}
+	return f()
 }
 
 // Optionen der Ablage.
@@ -173,7 +198,7 @@ func Oeffnen(o Optionen) (*Ablage, error) {
 	if o.Logf == nil {
 		o.Logf = func(string, ...any) {}
 	}
-	return &Ablage{db: db, dir: o.Dir, onions: o.Onions, platz: o.Platz, now: o.Now, logf: o.Logf, laufend: map[string]int{}}, nil
+	return &Ablage{db: db, dir: o.Dir, onions: o.Onions, platz: o.Platz, now: o.Now, logf: o.Logf, laufend: map[string]int{}, schreiber: map[string]*int{}}, nil
 }
 
 // Schliessen schließt die Datenbank.
@@ -311,18 +336,28 @@ func (a *Ablage) Teil(ctx context.Context, id string, ab int64, r io.Reader) (in
 	if !GueltigeID(id) {
 		return 0, ErrUnbekannt
 	}
+	// Zustand prüfen, öffnen und Schreibrecht übernehmen in einem Schritt mit
+	// Fertig und Beenden. Ein neuer Teil löst einen hängenden älteren ab.
+	ich := new(int)
+	a.mu.Lock()
 	f, err := a.lies(ctx, id)
-	if err != nil {
-		return 0, err
+	if err == nil && f.Status != StatusHochladen {
+		err = ErrUnbekannt
 	}
-	if f.Status != StatusHochladen {
-		return 0, ErrUnbekannt
+	if err != nil {
+		a.mu.Unlock()
+		return 0, err
 	}
 	d, err := os.OpenFile(a.pfad(id, ".teil"), os.O_WRONLY, 0)
 	if err != nil {
+		a.mu.Unlock()
 		return 0, ErrUnbekannt
 	}
+	a.schreiberSetzen(id, ich)
+	a.mu.Unlock()
 	defer d.Close()
+	defer a.alsSchreiber(id, ich, func() error { delete(a.schreiber, id); return nil })
+	kuerzen := func() { a.alsSchreiber(id, ich, func() error { return d.Truncate(ab) }) }
 	st, err := d.Stat()
 	if err != nil {
 		return 0, err
@@ -330,19 +365,18 @@ func (a *Ablage) Teil(ctx context.Context, id string, ab int64, r io.Reader) (in
 	if ab < 0 || ab > st.Size() || ab > f.Groesse {
 		return st.Size(), fachfehler("Der Teil passt nicht an die bisherige Länge %d.", st.Size())
 	}
-	if err := d.Truncate(ab); err != nil {
+	if err := a.alsSchreiber(id, ich, func() error { return d.Truncate(ab) }); err != nil {
 		return 0, err
 	}
-	if _, err := d.Seek(ab, io.SeekStart); err != nil {
-		return 0, err
-	}
-	n, err := io.Copy(d, io.LimitReader(r, min(MaxTeil, f.Groesse-ab)+1))
+	n, err := io.Copy(&teilSchreiber{schreibe: func(b []byte, off int64) error {
+		return a.alsSchreiber(id, ich, func() error { _, err := d.WriteAt(b, ab+off); return err })
+	}}, io.LimitReader(r, min(MaxTeil, f.Groesse-ab)+1))
 	if err != nil {
-		d.Truncate(ab)
+		kuerzen()
 		return ab, err
 	}
 	if ab+n > f.Groesse {
-		d.Truncate(ab)
+		kuerzen()
 		return ab, fachfehler("Der Upload ist länger als angekündigt.")
 	}
 	if err := d.Sync(); err != nil {
@@ -353,6 +387,20 @@ func (a *Ablage) Teil(ctx context.Context, id string, ab int64, r io.Reader) (in
 	// Während des Uploads zählt zuletzt den letzten Teil; Fertig setzt es zurück.
 	a.db.ExecContext(ctx, `UPDATE freigabe SET zuletzt = ? WHERE id = ? AND status = 'hochladen'`, a.now().Unix(), id)
 	return ab + n, nil
+}
+
+// teilSchreiber schreibt fortlaufend über eine Funktion mit Versatz.
+type teilSchreiber struct {
+	schreibe func(b []byte, off int64) error
+	off      int64
+}
+
+func (w *teilSchreiber) Write(b []byte) (int, error) {
+	if err := w.schreibe(b, w.off); err != nil {
+		return 0, err
+	}
+	w.off += int64(len(b))
+	return len(b), nil
 }
 
 // Fertig schließt den Upload ab: Länge und age-Kopf prüfen, Onion-Dienst
@@ -370,6 +418,7 @@ func (a *Ablage) Fertig(ctx context.Context, id string) (Freigabe, error) {
 	if f.Status != StatusHochladen {
 		return f, ErrUnbekannt
 	}
+	a.schreiberSetzen(id, nil)
 	teil := a.pfad(id, ".teil")
 	st, err := os.Stat(teil)
 	if err != nil {

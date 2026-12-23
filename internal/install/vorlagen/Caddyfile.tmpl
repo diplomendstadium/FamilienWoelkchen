@@ -282,6 +282,7 @@ https://{{.Pad}} {
 		import {{.PadSperre}}
 		reverse_proxy unix/{{.PadSocket}} {
 			header_up X-Forwarded-For {remote_host}
+			header_down -X-Powered-By
 		}
 	}
 	handle {

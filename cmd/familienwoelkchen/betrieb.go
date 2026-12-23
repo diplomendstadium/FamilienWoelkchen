@@ -9,9 +9,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/aktualisierung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lokalrpc"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
 	"io"
+	"log"
 	"net"
 	"os"
 	"os/signal"
@@ -121,6 +125,11 @@ func jobsCmd(stderr io.Writer) int {
 			}
 		}
 	}
+	// Ein unterbrochenes Update zuerst zu Ende bringen, bevor der
+	// Betriebsspeicher geöffnet (und dabei migriert) wird.
+	if code, weiter := updateFortsetzen(ctx, stderr); !weiter {
+		return code
+	}
 	db, err := betriebdb.Open(betriebdb.Path)
 	if err != nil {
 		fmt.Fprintln(stderr, "Betriebsspeicher:", err)
@@ -136,18 +145,64 @@ func jobsCmd(stderr io.Writer) int {
 		return 1
 	}
 	for _, j := range verwaist {
+		if j.Checkpoint != "u1-installation" {
+			continue
+		}
+		if ok, err := aktualisierung.AltbestandMarkieren(j.ID); ok || err != nil {
+			// Checkpoint einer Version vor v2.4: Der nächste Start (Timer,
+			// spätestens in einer Minute) nimmt das Update zurück.
+			fmt.Fprintln(stderr, "Unterbrochenes Update gefunden; Rücknahme beim nächsten Start.", errText(err))
+			return 1
+		}
+	}
+	for _, j := range verwaist {
 		if job.Arten[j.Art].EigenerDienst {
 			continue // vollVerwaist prüft den eigenen Dienst
 		}
-		if j.Zustand == job.RollingBack || j.Checkpoint == "u1-installation" || j.Checkpoint == "u2-installation" {
-			// Mitten in einer Installation unterbrochen: kein Erfolg behaupten.
-			l.ev.RecordParam(ctx, "U1_UPDATE_FEHLGESCHLAGEN", "system", "offen")
+		if j.Zustand == job.RollingBack || j.Checkpoint == "u1-installation" {
+			phase, ziel := aktualisierung.LaufErgebnis(j.ID)
+			switch phase {
+			case aktualisierung.PhaseFertig:
+				// Installer war fertig, nur der Rest des Laufs fehlt.
+				l.ev.Resolve(ctx, "U1_UPDATE_FEHLGESCHLAGEN", "system")
+			case aktualisierung.PhaseZurueckgenommen:
+				l.ev.RecordParam(ctx, "U1_UPDATE_FEHLGESCHLAGEN", "system", "zurueckgenommen")
+				betriebdb.SetzeEinstellung(ctx, l.db, keyFehlgeschl, ziel, time.Now())
+				if err := l.js.Abschluss(ctx, j.ID, job.RolledBack, "U1_UPDATE_ZURUECKGENOMMEN", ""); err == nil {
+					continue
+				}
+				// Unten als fehlgeschlagen beenden: Ein offener Auftrag blockierte
+				// jedes weitere Update.
+			case aktualisierung.PhaseOffen:
+				l.ev.RecordParam(ctx, "U1_UPDATE_FEHLGESCHLAGEN", "system", "offen")
+			}
 		}
-		l.js.Abschluss(ctx, j.ID, job.Failed, "JOB_UNTERBROCHEN", "")
+		if j.Checkpoint == "u2-installation" {
+			// Mitten in einer Paketinstallation unterbrochen: kein Erfolg behaupten.
+			l.ev.RecordParam(ctx, "U2_UPDATE_FEHLGESCHLAGEN", "system", "apt")
+		}
+		if err := l.js.Abschluss(ctx, j.ID, job.Failed, "JOB_UNTERBROCHEN", ""); err != nil {
+			log.Printf("Verwaister Auftrag %d nicht beendet: %v", j.ID, err)
+		}
 		l.ev.RecordParam(ctx, "JOB_UNTERBROCHEN", "system", j.Art)
 	}
 	vollVerwaist(ctx, l)
 	restoreVerwaist(ctx, l, time.Now())
+	if _, err := sperrenAufheben(ctx, sicherung.KleinSperre); err != nil {
+		log.Printf("Dienste nach einer Sicherung nicht vollständig gestartet, nächster Versuch folgt: %v", err)
+	}
+	if nextcloud.Installiert() {
+		if war, err := (nextcloud.Updater{}).Fortsetzen(ctx); err != nil {
+			log.Printf("Unterbrochenes Nextcloud-Update noch nicht zurückgenommen: %v", err)
+			l.ev.RecordParam(ctx, "NC_UPDATE_FEHLGESCHLAGEN", "nextcloud", "offen")
+		} else if war {
+			l.ev.Resolve(ctx, "NC_UPDATE_FEHLGESCHLAGEN", "nextcloud")
+		}
+	}
+	// Checkpoints enthalten Kopien geheimer Daten: bei jedem Start prüfen, nicht
+	// erst nach einem erfolgreichen Wartungslauf (Audit v2.3, M-6).
+	aktualisierung.CheckpointsAufraeumen(time.Now())
+	nextcloud.Aufraeumen(time.Now())
 	// Eine Wartungsseite ohne laufenden Job stammt von einem Abbruch.
 	job.WartungsseiteEntfernen()
 	zeitplan(ctx, l, time.Now())
@@ -173,6 +228,39 @@ func jobsCmd(stderr io.Writer) int {
 			"--description=FamilienWölkchen: Neustart nach Updates", "systemctl", "reboot"}, Timeout: 30 * time.Second})
 	}
 	return 0
+}
+
+// updateFortsetzen bringt ein unterbrochenes Update zu Ende. weiter meldet, ob
+// der Jobausführer danach normal arbeiten darf.
+func updateFortsetzen(ctx context.Context, stderr io.Writer) (code int, weiter bool) {
+	cp, ok := aktualisierung.Unterbrochen()
+	if !ok {
+		return 0, true
+	}
+	if install.Laeuft() {
+		fmt.Fprintln(stderr, "Unterbrochenes Update: warte, bis der laufende Installer fertig ist.")
+		return 0, false
+	}
+	fmt.Fprintln(stderr, "Unterbrochenes Update: Lauf wird beendet.")
+	zurueck, err := aktualisierung.Fortsetzen(ctx, cp, preflight.InstalledClock)
+	if err != nil {
+		fmt.Fprintln(stderr, "Unterbrochenes Update nicht beendet:", err)
+		return 1, false
+	}
+	if zurueck {
+		// Mit dem Programm der alten Version weitermachen.
+		err := syscall.Exec(install.BinLink, []string{install.BinLink, "jobs-ausfuehren"}, os.Environ())
+		fmt.Fprintln(stderr, "Neustart mit der alten Version:", err)
+		return 1, false
+	}
+	return 0, true
+}
+
+func errText(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
 }
 
 type jobFortschritt struct {
@@ -239,13 +327,12 @@ func ausfuehren(ctx context.Context, l *laufzeit, j job.Job) bool {
 	beat := func() { l.js.Herzschlag(context.Background(), j.ID) }
 	abschluss := func(zustand, code, ergebnis string) {
 		bg := context.Background()
-		if zustand == job.RolledBack {
-			l.js.Setze(bg, j.ID, job.RollingBack)
-		}
 		if cur, err := l.js.Holen(bg, j.ID); err == nil && cur.Zustand == job.CancelRequested && zustand == job.Succeeded {
 			zustand = job.Succeeded // abgeschlossen, bevor der Abbruchwunsch wirken konnte
 		}
-		l.js.Abschluss(bg, j.ID, zustand, code, ergebnis)
+		if err := l.js.Abschluss(bg, j.ID, zustand, code, ergebnis); err != nil {
+			log.Printf("Auftrag %d nicht abgeschlossen: %v", j.ID, err)
+		}
 		if zustand == job.Failed {
 			l.ev.RecordParam(bg, "JOB_FEHLGESCHLAGEN", "system", j.Art)
 		}

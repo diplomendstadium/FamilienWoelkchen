@@ -83,8 +83,6 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /abkuerzungen", s.abkuerzungAktion)
 	m.HandleFunc("POST /impressum", s.impressumSetzen)
 	m.HandleFunc("POST /erscheinungsbild", s.erscheinungsbildSetzen)
-	m.HandleFunc("POST /sicherung/schluessel", s.sicherungSchluessel)
-	m.HandleFunc("POST /sicherung/empfaenger", s.sicherungEmpfaenger)
 	m.HandleFunc("POST /sicherung/erstellen", s.sicherungErstellen)
 	m.HandleFunc("POST /sicherung/erinnerung", s.sicherungErinnerung)
 	m.HandleFunc("POST /sicherung/auswahl", s.sicherungAuswahl)

@@ -125,10 +125,12 @@ const padEntfernen = async (id, {pruefeFrist}) => {
 
 // autorenBereinigen entfernt pseudonyme Autoren ohne Pad und die
 // Cookie-Zuordnungen auf sie (SPEC.md 11.2: nicht mehr nötige Autorenbezüge).
-const autorenBereinigen = async () => {
+// geloeschtePads: Ihre eben getrennten Sitzungen halten keinen Autor fest.
+const autorenBereinigen = async (geloeschtePads = new Set()) => {
   const geloescht = new Set();
   // Autoren offener Verbindungen bleiben, auch wenn sie noch nichts schreiben.
-  const verbunden = new Set(Object.values(padMessageHandler.sessioninfos).map((x) => x && x.author).filter(Boolean));
+  const verbunden = new Set(Object.values(padMessageHandler.sessioninfos)
+      .filter((x) => x && x.author && !geloeschtePads.has(x.padId)).map((x) => x.author));
   for (const k of (await db().findKeys('globalAuthor:*', null)) || []) {
     if (verbunden.has(k.slice('globalAuthor:'.length))) continue;
     const a = await db().get(k);
@@ -368,7 +370,11 @@ const intern = async (req, res) => {
       await metaSchreiben(id, m);
       return res.json({name: id, gesperrt: null});
     }
-    if (pfad === 'loeschen') return res.json({name: id, geloescht: await padEntfernen(id, {pruefeFrist: false})});
+    if (pfad === 'loeschen') {
+      const geloescht = await padEntfernen(id, {pruefeFrist: false});
+      if (geloescht) await autorenBereinigen(new Set([id]));
+      return res.json({name: id, geloescht});
+    }
     return res.status(404).end();
   } catch (err) {
     log.error(`interne Schnittstelle: ${err && err.message}`);

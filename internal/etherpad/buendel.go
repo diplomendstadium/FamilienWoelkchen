@@ -22,6 +22,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/artifactscan"
 )
 
 // Grenzen eines Bündels.
@@ -195,11 +197,10 @@ type Eintrag struct {
 // Lies liest ein Bündel vollständig als Daten und ruft f je Eintrag auf.
 // Mit inhalt=false werden Dateiinhalte übersprungen (aber gezählt).
 func Lies(r io.Reader, inhalt bool, f func(Eintrag) error) error {
-	gz, err := gzip.NewReader(r)
+	gz, err := artifactscan.OeffneGzip(r)
 	if err != nil {
 		return fmt.Errorf("etherpad: kein gzip: %w", err)
 	}
-	gz.Multistream(false)
 	tr := tar.NewReader(gz)
 	gesehen := map[string]bool{}
 	var gesamt int64
@@ -207,6 +208,9 @@ func Lies(r io.Reader, inhalt bool, f func(Eintrag) error) error {
 	for {
 		h, err := tr.Next()
 		if err == io.EOF {
+			if err := gz.Abschluss(); err != nil {
+				return fmt.Errorf("etherpad: %w", err)
+			}
 			break
 		}
 		if err != nil {

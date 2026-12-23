@@ -39,6 +39,8 @@ type Konfig struct {
 	Domain string `json:"domain"`
 	IPv4   string `json:"ipv4"`
 	IPv6   string `json:"ipv6,omitempty"`
+	// TunnelNetze sind die Netze der eigenen VPN-Geräte (Anmeldeschutz).
+	TunnelNetze []string `json:"tunnel_netze,omitempty"`
 }
 
 // Broker ruft eine Operation des Brokers auf (aus: Zielwert oder nil).
@@ -73,6 +75,9 @@ type Dienst struct {
 	// hintergrund zählt nebenläufige Läufe.
 	loeschen    sync.Mutex
 	hintergrund sync.WaitGroup
+	// zugaenge hält Prüfung und Vermerk eines neuen Zugangs zusammen, damit
+	// gleichzeitige Anfragen MaxNeueZugaenge nicht überschreiten.
+	zugaenge sync.Mutex
 	// ac ist der zuletzt beim Broker eingetragene Stand der
 	// Autoconfig-Namen (acBekannt: seit dem Start gelungen).
 	acMu      sync.Mutex
@@ -482,6 +487,17 @@ func (d *Dienst) zugangFreigeben(ctx context.Context) error {
 	return nil
 }
 
+// zugangErneuern prüft und meldet einen neuen Zugang und vermerkt ihn mit
+// setzen, ohne dass eine zweite Anfrage dazwischenkommt.
+func (d *Dienst) zugangErneuern(ctx context.Context, setzen func() error) error {
+	d.zugaenge.Lock()
+	defer d.zugaenge.Unlock()
+	if err := d.zugangFreigeben(ctx); err != nil {
+		return err
+	}
+	return setzen()
+}
+
 func eingabe(msg string) error { return lokalrpc.NeuerFehler("MAIL_EINGABE", msg) }
 
 func fach(err error) error {
@@ -811,11 +827,8 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			if p.Art == "test" {
 				return nil, errNurBlock
 			}
-			if err := d.zugangFreigeben(ctx); err != nil {
-				return nil, err
-			}
 			pw := NeuesPasswort()
-			if err := d.S.ZugangNeuSetzen(ctx, id, Pruefwert(pw)); err != nil {
+			if err := d.zugangErneuern(ctx, func() error { return d.S.ZugangNeuSetzen(ctx, id, Pruefwert(pw)) }); err != nil {
 				return nil, err
 			}
 			// Dateien vor dem Beenden der Sitzungen schreiben, damit die

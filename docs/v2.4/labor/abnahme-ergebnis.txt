@@ -1,0 +1,193 @@
+Laborabnahme v2.4 (2026-12-23), Testbuilds aus dem Programmstand der Freigabe, docs/v2.4/labor/abnahme.sh
+
+Ergebnis: amd64 40 von 40, arm64 (emuliert) 16 von 16, Gegenprobe auf v2.3 3 von 3 Prüfungen bestanden.
+Alle Teile für v2.4 liefen mit denselben Dateien. Reihenfolge auf amd64: a, n (danach VM-Stand
+zurückgesetzt), b, g, zurück auf den Stand nach b, c bis f. Teil a und n betreffen nur v2.3 und
+liefen mit den Dateien der Freigabe v2.3 vor den letzten Korrekturen an v2.4.
+
+######## amd64, Teil a (v2.3)
+== a: Installation v2.3 (amd64) mit allen Komponenten
+VM v24-ziel läuft (amd64, SSH-Port 2284, Labor-IP 198.51.100.10)
+Installation 1 in v24-ziel beendet mit Exitcode 0
+OK      Installation v2.3 mit allen Komponenten: Exitcode 0
+  Fehler: 0
+  Nextcloud-Upload 201, kleine Sicherung: succeeded -, Bestand (Postfächer/Pads/Nextcloud/Impressum): 3/3/nc/1
+OK      Bestand angelegt, kleine Sicherung in v2.3
+(Die frühere Gegenprobe zu E-1 in diesem Teil steht jetzt als Teil n.)
+
+######## amd64, Teil n (v2.3)
+== n: Gegenprobe: die Angriffe gelingen in v2.3 (danach VM-Stand zurücksetzen)
+  Sicherung: succeeded -, K-1, Ziel: /etc/fw-ziel root:root 600 /etc/fw-ordner fw-admin:fw-admin 700 /etc/fw-ordner/d root:root 600 geheim 2
+OK      K-1 in v2.3 bestätigt
+  Installation 21 in v24-ziel beendet mit Exitcode 0
+  E-1, Ziel: /etc/fw-ziel fw-maild:dovecot 640 /etc/fw-ordner root:root 700 /etc/fw-ordner/d root:root 600 geheim 1
+OK      E-1 in v2.3 bestätigt
+  Mail: Der Bestand ist im Prüfzustand und nimmt nichts an, bis du ihn unter mail. freigibst. Der Port-25-Nachweis gehört zur Server-IP; erbringe ihn dort neu.
+  RC=0
+  E-2, Ziel: /etc/fw-ziel fw-etherpad:fw-etherpad-web 600 /etc/fw-ordner root:root 700 /etc/fw-ordner/d root:root 600 SQLite format 31
+OK      E-2 in v2.3 bestätigt
+
+Abnahme v2.4 (Teile n): 3 Prüfungen, 0 Fehler
+
+######## amd64, Teil b
+== b: Update v2.3 → v2.4
+  Update aus dem Adminbereich: succeeded -
+OK      ohne Bestätigung zurückgestellt und gemeldet (Firewalländerung), v2.3 läuft weiter
+  Erfolgreich abgeschlossen nach 1:13: erfolgreich
+  FamilienWölkchen: installiert v2.4
+  Bestätigung aus zweiter SSH-Verbindung: ja
+OK      Update v2.3 → v2.4 mit Bestätigung aus zweiter SSH-Verbindung
+OK      NAT64-Bereich in der Firewall gesperrt
+  Sicherungsordner und Archiv: root:fw-admin 750 root:fw-admin 640
+OK      vorhandene Sicherung umgezogen, Symlink nicht verfolgt
+  Bestand: 3/3/nc/1 (vorher 3/3/nc/1)
+  nicht aktiv: keine
+OK      Bestand vollständig, alle Dienste laufen
+OK      nach dem Update: 14 Dienstprofile erzwingend geladen (gefunden: 14)
+  [Hinweis] Freigabe – Vertrauensanker
+  [Hinweis] Domain und DNS – Reverse-DNS 198.51.100.10
+  [Hinweis] Sicherung – Backupstatus
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+  [Hinweis] Mail – Port 25 ausgehend und eingehend
+OK      nach dem Update: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      nach dem Update: Integritätsprüfung ohne Befund
+OK      nach dem Update: AppArmor hat nichts verweigert
+
+Abnahme v2.4 (Teile b): 9 Prüfungen, 0 Fehler
+
+######## amd64, Teil g
+== g: Update v2.4 → v2.5 mit Abbrüchen (H-2)
+  Bestand vorher: 3/5/nc/1
+  Abbruch in Phase installation (strom): Version v2.4, Bestand 3/5/nc/1, nicht aktiv: keine
+OK      Abbruch in Phase installation (strom): v2.4 vollständig zurück, Dienste und Bestand unverändert
+  Abbruch in Phase installation (kill): Version v2.4, Bestand 3/5/nc/1, nicht aktiv: keine
+OK      Abbruch in Phase installation (kill): v2.4 vollständig zurück, Dienste und Bestand unverändert
+  Abbruch in Phase sichern (kill): Version v2.4, Bestand 3/5/nc/1, nicht aktiv: keine
+OK      Abbruch in Phase sichern (kill): v2.4 vollständig zurück, Dienste und Bestand unverändert
+  Erfolgreich abgeschlossen nach 1:03: erfolgreich
+  FamilienWölkchen: installiert v2.5
+  Bestand: 3/5/nc/1, nicht aktiv: keine
+OK      danach Update v2.4 → v2.5 ohne SSH-Bestätigung
+OK      nach allen Abbrüchen: 14 Dienstprofile erzwingend geladen (gefunden: 14)
+  [Hinweis] Freigabe – Vertrauensanker
+  [Hinweis] Domain und DNS – Reverse-DNS 198.51.100.10
+  [Hinweis] Sicherung – Backupstatus
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+  [Hinweis] Mail – Port 25 ausgehend und eingehend
+OK      nach allen Abbrüchen: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      nach allen Abbrüchen: Integritätsprüfung ohne Befund
+OK      nach allen Abbrüchen: AppArmor hat nichts verweigert
+
+Abnahme v2.4 (Teile g): 8 Prüfungen, 0 Fehler
+
+######## amd64, Teile c bis f
+== c: Symlink-Angriffe
+  Sicherung: succeeded -; Ziel: /etc/fw-ziel root:root 600 /etc/fw-ordner root:root 700 /etc/fw-ordner/d root:root 600 geheim 1
+OK      K-1: Symlink im Ordner von fw-admin ohne Wirkung, neuer Ordner für fw-admin nicht beschreibbar
+  Installation 31 in v24-ziel beendet mit Exitcode 0
+  Ziel: /etc/fw-ziel root:root 600 /etc/fw-ordner root:root 700 /etc/fw-ordner/d root:root 600 geheim 1
+OK      E-1: Installer folgt den Symlinks von fw-maild nicht
+  Mail: Der Bestand ist im Prüfzustand und nimmt nichts an, bis du ihn unter mail. freigibst. Der Port-25-Nachweis gehört zur Server-IP; erbringe ihn dort neu.
+  RC=0
+  Ziel: /etc/fw-ziel root:root 600 /etc/fw-ordner root:root 700 /etc/fw-ordner/d root:root 600 geheim 1  Bestand: 3/3/nc/1
+OK      E-2: Wiederherstellung folgt den Symlinks von fw-etherpad nicht und gelingt
+== c: Sicherungsschlüssel (H-1)
+  fw-admin an den Broker: {"ok":false,"code":"BROKER_OPERATION_UNBEKANNT","meldung":"unbekannte Operation"}
+OK      Broker kennt die Operation nicht mehr, hinterlegter Schlüssel blieb erhalten
+  ohne Terminal 2, abgebrochen 1, alter Schlüssel gilt noch: 0, neu: 0; Archiv mit neuem Schlüssel: 17 Einträge
+OK      Schlüssel nur im Terminal mit Bestätigung, Ereignis gemeldet, Sicherung damit lesbar
+OK      eigener Schlüssel eingetragen
+== d: Wiederherstellung mitten im Austausch abgeschossen (H-3)
+  gesichert: 3/3/nc/1, live: 3/4/nc/1
+  Abbruch bei etherpad (kill): Bestand 3/4/nc/1, nicht aktiv: keine
+OK      Abbruch bei etherpad (kill): bisheriger Stand aller Komponenten zurück, Dienste laufen, gemeldet
+  Abbruch bei mail (kill): Bestand 3/4/nc/1, nicht aktiv: keine
+OK      Abbruch bei mail (kill): bisheriger Stand aller Komponenten zurück, Dienste laufen, gemeldet
+  Abbruch bei nextcloud (strom): Bestand 3/4/nc/1, nicht aktiv: keine
+OK      Abbruch bei nextcloud (strom): bisheriger Stand aller Komponenten zurück, Dienste laufen, gemeldet
+  Mail: Der Bestand ist im Prüfzustand und nimmt nichts an, bis du ihn unter mail. freigibst. Der Port-25-Nachweis gehört zur Server-IP; erbringe ihn dort neu.
+  RC=0
+  Bestand: 3/3/nc/1, nicht aktiv: keine
+OK      danach vollständige Wiederherstellung
+== d: Sicherung abgeschossen (M-16)
+  beim Abschuss: "maintenance":true
+  nicht aktiv: keine; {"installed":true,"maintenance":false,"needsDbUpgrade":false,"version":"35.0.4.3","version
+OK      nach dem Abschuss laufen alle Dienste binnen vier Minuten wieder, Nextcloud ohne Wartungsmodus
+  nächste Sicherung: succeeded -
+OK      nächste Sicherung gelingt
+== e: Anmeldeschutz (M-4)
+  30 richtige IMAP-Anmeldungen: {"ok": 30}
+OK      richtige Anmeldungen werden nicht gebremst
+  40 falsche gleichzeitig: {"falsch": 20, "gebremst": 20}
+OK      höchstens der Vorrat von 20 Fehlversuchen (plus Nachfüllung) von 40 gleichzeitigen geprüft
+  dieselbe Quelle am Mailversand: {"gebremst": 5}; bekanntes Mailprogramm von anderer Adresse: IMAP {"ok": 5}, Versand {"ok": 2}
+OK      Mailversand teilt die Grenze; ein bekanntes Mailprogramm kommt während des Angriffs hinein
+OK      das angegriffene Postfach ist nach kurzer Wartezeit auch von dort wieder erreichbar
+  Maildienst aus: {"falsch": 1}, wieder an: {"ok": 1}
+OK      ohne Anmeldeschutz keine Anmeldung, danach wieder
+== f: Etherpad (N-12) und Systemkonten (M-9)
+  Editorprüfungen bestanden: 9
+OK      Editor mit dem verkleinerten Bündel: Anlegen, zwei Editoren, Nur-Lesen, Grenzen
+  Autoren vorher 10, Reste nach dem Löschen aller Pads 0
+OK      mit den Pads verschwinden die Autorenbezüge
+  Abwahl: succeeded -; Reste:
+OK      Abwahl hinterlässt keine Schlüssel, Konfiguration oder Daten
+OK      Integritätsprüfung nach der Abwahl ohne Befund
+  Wiederwahl: succeeded -
+  Keine Auffälligkeiten gefunden.
+OK      Wiederwahl: Etherpad läuft, kein Fehlalarm
+  [AENDERUNG (konten)] fremdkonto – Konto neu
+
+  Änderungen (AENDERUNG) werden einmal gemeldet und dann als neuer Stand übernommen.
+OK      fremdes Systemkonto wird gemeldet
+
+Abnahme v2.4 (Teile cdef): 23 Prüfungen, 0 Fehler
+
+######## arm64, Teile x, c, e
+== x: Installation v2.4 (arm64, emuliert) ohne Nextcloud
+VM v24-arm läuft (arm64, SSH-Port 2291, Labor-IP 198.51.100.10)
+Installation 1 in v24-arm beendet mit Exitcode 0
+OK      Installation v2.4 auf arm64: Exitcode 0
+  Fehler: 0
+OK      arm64: 14 Dienstprofile erzwingend geladen (gefunden: 14)
+  [Hinweis] Freigabe – Vertrauensanker
+  [Hinweis] Domain und DNS – Reverse-DNS 198.51.100.10
+  [Hinweis] VPN – Tor-Modus
+  [Hinweis] Updates – Updates und Versionen
+  [Hinweis] Sicherung – Backupstatus
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+  [Hinweis] Mail – Port 25 ausgehend und eingehend
+OK      arm64: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      arm64: Integritätsprüfung ohne Befund
+OK      arm64: AppArmor hat nichts verweigert
+== c: Symlink-Angriffe
+  Sicherung: succeeded -; Ziel: /etc/fw-ziel root:root 600 /etc/fw-ordner root:root 700 /etc/fw-ordner/d root:root 600 geheim 1
+OK      K-1: Symlink im Ordner von fw-admin ohne Wirkung, neuer Ordner für fw-admin nicht beschreibbar
+  Installation 31 in v24-arm beendet mit Exitcode 0
+  Ziel: /etc/fw-ziel root:root 600 /etc/fw-ordner root:root 700 /etc/fw-ordner/d root:root 600 geheim 1
+OK      E-1: Installer folgt den Symlinks von fw-maild nicht
+  Mail: Der Bestand ist im Prüfzustand und nimmt nichts an, bis du ihn unter mail. freigibst. Der Port-25-Nachweis gehört zur Server-IP; erbringe ihn dort neu.
+  RC=0
+  Ziel: /etc/fw-ziel root:root 600 /etc/fw-ordner root:root 700 /etc/fw-ordner/d root:root 600 geheim 1  Bestand: 3/2//0
+OK      E-2: Wiederherstellung folgt den Symlinks von fw-etherpad nicht und gelingt
+== c: Sicherungsschlüssel (H-1)
+  fw-admin an den Broker: {"ok":false,"code":"BROKER_OPERATION_UNBEKANNT","meldung":"unbekannte Operation"}
+OK      Broker kennt die Operation nicht mehr, hinterlegter Schlüssel blieb erhalten
+  ohne Terminal 2, abgebrochen 1, alter Schlüssel gilt noch: 0, neu: 0; Archiv mit neuem Schlüssel: 12 Einträge
+OK      Schlüssel nur im Terminal mit Bestätigung, Ereignis gemeldet, Sicherung damit lesbar
+OK      eigener Schlüssel eingetragen
+== e: Anmeldeschutz (M-4)
+  30 richtige IMAP-Anmeldungen: {"ok": 30}
+OK      richtige Anmeldungen werden nicht gebremst
+  40 falsche gleichzeitig: {"falsch": 15, "gebremst": 25}
+OK      höchstens der Vorrat von 20 Fehlversuchen (plus Nachfüllung) von 40 gleichzeitigen geprüft
+  dieselbe Quelle am Mailversand: {"gebremst": 5}; bekanntes Mailprogramm von anderer Adresse: IMAP {"ok": 5}, Versand {"ok": 2}
+OK      Mailversand teilt die Grenze; ein bekanntes Mailprogramm kommt während des Angriffs hinein
+OK      das angegriffene Postfach ist nach kurzer Wartezeit auch von dort wieder erreichbar
+  Maildienst aus: {"falsch": 1}, wieder an: {"ok": 1}
+OK      ohne Anmeldeschutz keine Anmeldung, danach wieder
+
+Abnahme v2.4 (Teile xce): 16 Prüfungen, 0 Fehler

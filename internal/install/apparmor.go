@@ -178,6 +178,8 @@ var appArmorProfile = []appArmorProfil{
 	{Name: "maild", Unit: "familienwoelkchen-maild.service", Netz: true, Nameserv: true,
 		Kommentar: "Maildienst (SPEC.md 15)",
 		Regeln: []string{
+			"/run/credentials/familienwoelkchen-maild.service/ r,",
+			"/run/credentials/familienwoelkchen-maild.service/* r,",
 			"/etc/familienwoelkchen/mail.json r,",
 			"/etc/familienwoelkchen/mail/ rw,",
 			"/etc/familienwoelkchen/mail/** rwk,",
@@ -248,7 +250,8 @@ func verwaltungProfil(dienst string) appArmorProfil {
 		}}
 	switch dienst {
 	case "admin":
-		p.Regeln = append(p.Regeln, "/run/familienwoelkchen-lernen/rpc.sock rw,")
+		p.Regeln = append(p.Regeln, "/run/familienwoelkchen-lernen/rpc.sock rw,",
+			"/var/lib/familienwoelkchen-sicherungen/ r,", "/var/lib/familienwoelkchen-sicherungen/*.age r,")
 	case "mail":
 		p.Regeln = append(p.Regeln, "/run/familienwoelkchen-maild/mail.sock rw,")
 	case "vpn":

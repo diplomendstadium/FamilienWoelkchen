@@ -327,9 +327,10 @@ func init() {
 			},
 		},
 		"platte.enospc": {
-			// Ein Dienst meldet einen Schreibfehler „kein Platz“; die nächste
-			// Prüfung geht sofort in D4 (SPEC.md 19.2).
-			allowed: []string{"root", "fw-admin", "fw-mail", "fw-vpn", "fw-tordateien", "fw-monitor"},
+			// Meldet einen Schreibfehler „kein Platz“; die nächste Prüfung geht
+			// sofort in D4 (SPEC.md 19.2). Nur root: D4 hält Mail und Web an,
+			// kein Dienstkonto braucht die Operation (Audit v2.3, M-10).
+			allowed: []string{"root"},
 			run: func(ctx context.Context, raw json.RawMessage) (any, error) {
 				if err := noArgs(raw); err != nil {
 					return nil, err

@@ -218,11 +218,12 @@ func (u Updater) Aktualisieren(ctx context.Context) UpdateErgebnis {
 		}
 	}
 	// Checkpoint: Wartungsmodus, Dump, Konfiguration, App.
-	if err := u.checkpoint(ctx); err != nil {
+	if err := u.checkpoint(ctx, e.Von); err != nil {
 		// Nichts umgeschaltet: Wartungsmodus aus und den angehaltenen Cron
 		// wieder starten (sonst liefe Nextcloud ohne Hintergrundaufgaben).
 		u.Occ.Ausfuehren(context.Background(), "maintenance:mode", "--off")
 		Steuerung{}.systemctl(context.Background(), "start", CronUnit)
+		vermerk{Von: e.Von, Phase: phaseFertig}.schreiben(CheckpointDir)
 		e.Schritt = "checkpoint"
 		e.Zustand, e.Grund = "zurueckgestellt", "checkpoint"
 		return e
@@ -234,25 +235,46 @@ func (u Updater) Aktualisieren(ctx context.Context) UpdateErgebnis {
 			e.Schritt = sf.schritt
 		}
 		if rerr := u.zuruecknehmen(context.Background(), e.Von); rerr != nil {
+			vermerk{Von: e.Von, Phase: phaseOffen}.schreiben(CheckpointDir)
 			e.Zustand, e.Grund = "offen", "offen"
 			return e
 		}
+		vermerk{Von: e.Von, Phase: phaseFertig}.schreiben(CheckpointDir)
 		e.Zustand, e.Grund = "zurueckgenommen", "zurueckgenommen"
 		return e
 	}
 	// Alter Code bleibt bis zur Aufräumfrist des Checkpoints (48 Stunden).
+	vermerk{Von: e.Von, Phase: phaseFertig}.schreiben(CheckpointDir)
 	e.Zustand = "installiert"
 	return e
 }
 
-func (u Updater) checkpoint(ctx context.Context) error {
+// checkpoint sichert alles, was die Rücknahme braucht. Scheitert er, ist noch
+// nichts verändert.
+func (u Updater) checkpoint(ctx context.Context, von string) error {
 	os.RemoveAll(CheckpointDir)
 	if err := os.MkdirAll(CheckpointDir, 0o700); err != nil {
 		return err
 	}
+	v := vermerk{Von: von, Phase: phaseSichern}
+	if err := v.schreiben(CheckpointDir); err != nil {
+		return err
+	}
 	u.Occ.Ausfuehren(ctx, "maintenance:mode", "--on")
 	Steuerung{}.systemctl(ctx, "stop", CronUnit)
-	return DumpInDatei(ctx, filepath.Join(CheckpointDir, "datenbank.sql"))
+	if err := DumpInDatei(ctx, filepath.Join(CheckpointDir, "datenbank.sql")); err != nil {
+		return err
+	}
+	if err := kopieren(filepath.Join(ConfigDir, "config.php"), filepath.Join(CheckpointDir, "config.php")); err != nil {
+		return err
+	}
+	if _, err := os.Stat(filepath.Join(AppsDir, "notes")); err == nil {
+		if _, err := sysx.Output(ctx, sysx.Cmd{Prog: "cp", Args: []string{"-a", filepath.Join(AppsDir, "notes"), filepath.Join(CheckpointDir, "notes")}, Timeout: 5 * time.Minute}); err != nil {
+			return err
+		}
+	}
+	v.Phase = phaseUmschalten
+	return v.schreiben(CheckpointDir)
 }
 
 // DumpInDatei schreibt einen konsistenten Datenbankdump direkt in eine Datei
@@ -283,14 +305,6 @@ func DumpInDatei(ctx context.Context, pfad string) error {
 }
 
 func (u Updater) umschalten(ctx context.Context, ziel string, notes []byte, notesVersion string) error {
-	if err := kopieren(filepath.Join(ConfigDir, "config.php"), filepath.Join(CheckpointDir, "config.php")); err != nil {
-		return beiSchritt("sicherung", err)
-	}
-	if _, err := os.Stat(filepath.Join(AppsDir, "notes")); err == nil {
-		if _, err := sysx.Output(ctx, sysx.Cmd{Prog: "cp", Args: []string{"-a", filepath.Join(AppsDir, "notes"), filepath.Join(CheckpointDir, "notes")}, Timeout: 5 * time.Minute}); err != nil {
-			return beiSchritt("sicherung", err)
-		}
-	}
 	if err := (Steuerung{}).systemctl(ctx, "stop", PHPUnit); err != nil {
 		return beiSchritt("dienst", err)
 	}
@@ -391,9 +405,13 @@ func kopieren(von, nach string) error {
 }
 
 // Aufraeumen entfernt Checkpoint und ältere Programmversionen 48 Stunden
-// nach einem erfolgreichen Update (SPEC.md 17.4).
+// nach einem abgeschlossenen Update (SPEC.md 17.4). Bei einem unterbrochenen
+// oder nicht vollständig zurückgenommenen Update ist er der einzige Rückweg.
 func Aufraeumen(now time.Time) {
-	if st, err := os.Stat(CheckpointDir); err == nil && now.Sub(st.ModTime()) > 48*time.Hour {
+	if v, ok := leseVermerk(CheckpointDir); ok && v.Phase != phaseFertig {
+		return
+	}
+	if st, err := os.Stat(CheckpointDir); err == nil && now.Sub(st.ModTime()) >= 48*time.Hour {
 		os.RemoveAll(CheckpointDir)
 	}
 	if _, err := os.Stat(CheckpointDir); err == nil {

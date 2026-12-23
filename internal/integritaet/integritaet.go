@@ -77,8 +77,10 @@ type Befund struct {
 type Basis struct {
 	Erstellt int64                        `json:"erstellt"`
 	Dateien  map[string]map[string]string `json:"dateien"` // Bereich → Pfad → SHA-256
-	Konten   []string                     `json:"konten"`
-	Ports    []string                     `json:"ports"`
+	// Kontozeilen sind Prüfwerte der Zeilen von passwd, shadow, group und
+	// gshadow („datei:name“ → SHA-256). nil: Ausgangslage vor v2.4.
+	Kontozeilen map[string]string `json:"kontozeilen"`
+	Ports       []string          `json:"ports"`
 }
 
 // Pruefer führt die Prüfung aus. Wurzel verschiebt alle Pfade (Tests).
@@ -553,15 +555,7 @@ func (p *Pruefer) basisErfassen() Basis {
 		}
 		b.Dateien[bereich] = m
 	}
-	if pw, err := os.ReadFile(p.pfad("/etc/passwd")); err == nil {
-		for _, z := range strings.Split(string(pw), "\n") {
-			f := strings.Split(z, ":")
-			if len(f) >= 7 {
-				b.Konten = append(b.Konten, f[0]+":"+f[2]+":"+f[6])
-			}
-		}
-		sort.Strings(b.Konten)
-	}
+	b.Kontozeilen = p.Kontozeilen()
 	b.Ports = p.offenePorts()
 	return b
 }
@@ -623,7 +617,8 @@ func loopback(hexAdr string) bool {
 	return false
 }
 
-// vergleichen meldet neue und veränderte Dateien, neue Konten und neue Ports.
+// vergleichen meldet neue und veränderte Dateien, neue, geänderte und entfernte
+// Konten und Gruppen und neue Ports.
 // Paketdateien, die dpkg als unverändert kennt, gelten als Update und nicht
 // als Änderung.
 func vergleichen(alt, neu Basis, paket, geaendert map[string]bool) []Befund {
@@ -645,16 +640,7 @@ func vergleichen(alt, neu Basis, paket, geaendert map[string]bool) []Befund {
 			out = append(out, Befund{Art: Aenderung, Bereich: bereich, Pfad: pf, Text: text})
 		}
 	}
-	altK := map[string]bool{}
-	for _, k := range alt.Konten {
-		altK[k] = true
-	}
-	for _, k := range neu.Konten {
-		if !altK[k] {
-			name, _, _ := strings.Cut(k, ":")
-			out = append(out, Befund{Art: Aenderung, Bereich: BereichKonten, Pfad: name, Text: "Konto neu oder geändert (UID oder Shell)"})
-		}
-	}
+	out = append(out, kontenVergleichen(alt.Kontozeilen, neu.Kontozeilen)...)
 	altP := map[string]bool{}
 	for _, x := range alt.Ports {
 		altP[x] = true

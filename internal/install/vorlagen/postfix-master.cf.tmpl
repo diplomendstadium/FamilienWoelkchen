@@ -15,6 +15,8 @@ submissions inet n      -       y       -       -       smtpd
   -o smtpd_sasl_security_options=noanonymous
   -o smtpd_sasl_tls_security_options=noanonymous
   -o smtpd_client_restrictions=permit_sasl_authenticated,reject
+  -o smtpd_client_auth_rate_limit=30
+  -o smtpd_client_connection_rate_limit=60
   -o smtpd_helo_restrictions=
   -o smtpd_relay_restrictions=permit_sasl_authenticated,reject
   -o smtpd_recipient_restrictions=reject_non_fqdn_recipient,$fw_kontingent

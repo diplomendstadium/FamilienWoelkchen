@@ -95,12 +95,32 @@ func (a Adapter) Sichern(ctx context.Context) ([]sicherung.Datei, error) {
 	if err := pruefeDB(ctx, ziel); err != nil {
 		return nil, err
 	}
-	vj, _ := json.Marshal(map[string]string{"etherpad": installierteVersion()})
+	vj, _ := json.Marshal(map[string]string{"etherpad": InstallierteVersion()})
 	return []sicherung.Datei{{Name: sDB, Daten: b}, {Name: sVersion, Daten: vj}}, nil
 }
 
-// installierteVersion liest die Etherpad-Version aus BUNDLE.json.
-func installierteVersion() string {
+// BuendelVersion liest die Etherpad-Version eines gepackten Bündels.
+func BuendelVersion(archiv string) (string, error) {
+	f, err := os.Open(archiv)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	var i Info
+	err = Lies(f, true, func(e Eintrag) error {
+		if e.Rel != MetaDir+"/BUNDLE.json" {
+			return nil
+		}
+		return json.Unmarshal(e.Data, &i)
+	})
+	if err == nil && i.Etherpad == "" {
+		err = errors.New("Etherpad-Bündel ohne Version")
+	}
+	return i.Etherpad, err
+}
+
+// InstallierteVersion liest die Etherpad-Version aus BUNDLE.json.
+func InstallierteVersion() string {
 	b, err := os.ReadFile(filepath.Join(CodeLink, MetaDir, "BUNDLE.json"))
 	if err != nil {
 		return ""
@@ -168,7 +188,7 @@ func (a Adapter) Pruefen(k sicherung.Komponente, dateien map[string][]byte) erro
 	if err != nil {
 		return err
 	}
-	if inst := installierteVersion(); inst != "" && ver != "" && hauptversion(ver) > hauptversion(inst) {
+	if inst := InstallierteVersion(); inst != "" && ver != "" && hauptversion(ver) > hauptversion(inst) {
 		return sicherung.ErrVersion
 	}
 	tmp, err := os.MkdirTemp("", "fw-etherpad-pruefen-")
@@ -210,23 +230,39 @@ func (a Adapter) Wiederherstellen(ctx context.Context, dateien map[string][]byte
 			return err
 		}
 	}
-	ziel := a.db()
-	tmp := ziel + ".wiederherstellung"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	if err := os.Chown(tmp, uid, gid); err != nil {
-		os.Remove(tmp)
-		return err
-	}
-	for _, rest := range []string{ziel + "-wal", ziel + "-shm", ziel + "-journal"} {
-		os.Remove(rest)
-	}
-	if err := os.Rename(tmp, ziel); err != nil {
+	if err := sicherung.SQLiteErsetzen(a.db(), b, uid, gid); err != nil {
 		return err
 	}
 	if a.Datenbank == "" {
 		return a.Steuerung.systemctl(ctx, "start", Unit)
 	}
 	return nil
+}
+
+// RueckwegAnlegen hält Etherpad an und sichert seine Datenbank.
+func (a Adapter) RueckwegAnlegen(ctx context.Context, dir string) error {
+	if !Installiert() && a.Datenbank == "" {
+		return errors.New("Etherpad ist auf diesem Server nicht gewählt")
+	}
+	if err := a.dienst(ctx, "stop"); err != nil {
+		return err
+	}
+	return sicherung.DateienSichern(dir, sicherung.MitJournal(a.db())...)
+}
+
+func (a Adapter) Zuruecknehmen(ctx context.Context, dir string) error {
+	if err := a.dienst(ctx, "stop"); err != nil {
+		return err
+	}
+	return sicherung.DateienZurueck(dir)
+}
+
+func (a Adapter) Freigeben(ctx context.Context) error { return a.dienst(ctx, "start") }
+func (Adapter) RueckwegEntfernen() error              { return nil }
+
+func (a Adapter) dienst(ctx context.Context, verb string) error {
+	if a.Datenbank != "" || !Installiert() {
+		return nil
+	}
+	return a.Steuerung.systemctl(ctx, verb, Unit)
 }

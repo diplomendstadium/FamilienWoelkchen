@@ -6,12 +6,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
 	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/abkuerzung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/impressum"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 )
 
 // Adapter sichert und stellt eine Komponente wieder her. Jede Komponente
@@ -195,35 +198,94 @@ func (b Betrieb) Wiederherstellen(ctx context.Context, dateien map[string][]byte
 	return nil
 }
 
-// Pruefen prüft ein gelesenes Archiv gegen die verfügbaren Adapter und die
-// Versionsuntergrenze (SPEC.md 17.5): Die Installation muss mindestens die
-// höchste in der Sicherung authentifizierte Freigabe haben.
-func PruefeWiederherstellung(in *Inhalt, adapter map[string]Adapter, installiert string, vergleiche func(a, b string) int) error {
-	if in.Manifest.HoechsteFreigabe != "" && vergleiche(installiert, in.Manifest.HoechsteFreigabe) < 0 {
-		return fmt.Errorf("%w: Die Sicherung stammt von %s; zuerst auf mindestens diese Version aktualisieren", ErrVersion, in.Manifest.HoechsteFreigabe)
+// RueckwegAnlegen merkt sich die Einstellungen, die eine Sicherung ändern kann.
+func (b Betrieb) RueckwegAnlegen(ctx context.Context, dir string) error {
+	rows, err := b.DB.QueryContext(ctx, `SELECT key, value FROM setting`)
+	if err != nil {
+		return err
 	}
-	if len(in.Manifest.Komponenten) == 0 {
-		return ErrInhalt
-	}
-	for _, k := range in.Manifest.Komponenten {
-		a, ok := adapter[k.Name]
-		if !ok {
-			return fmt.Errorf("%w: Komponente %q wird von dieser Version nicht unterstützt", ErrVersion, k.Name)
-		}
-		if err := a.Pruefen(k, in.Dateien[k.Name]); err != nil {
+	defer rows.Close()
+	m := map[string]string{}
+	for rows.Next() {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
 			return err
 		}
+		if b.sicherbar(k) {
+			m[k] = v
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	j, err := json.Marshal(m)
+	if err != nil {
+		return err
+	}
+	_, err = sysx.WriteFileAtomic(filepath.Join(dir, "einstellungen.json"), j, 0o600, os.Geteuid(), os.Getegid())
+	return err
+}
+
+func (Betrieb) sicherbar(k string) bool {
+	return einstellungRe.MatchString(k) || k == impressum.Schluessel || k == abkuerzung.Schluessel
+}
+
+// Zuruecknehmen setzt sie zurück; inzwischen neue werden entfernt.
+func (b Betrieb) Zuruecknehmen(ctx context.Context, dir string) error {
+	j, err := os.ReadFile(filepath.Join(dir, "einstellungen.json"))
+	if err != nil {
+		return err
+	}
+	var m map[string]string
+	if err := json.Unmarshal(j, &m); err != nil {
+		return err
+	}
+	rows, err := b.DB.QueryContext(ctx, `SELECT key FROM setting`)
+	if err != nil {
+		return err
+	}
+	var weg []string
+	for rows.Next() {
+		var k string
+		if err := rows.Scan(&k); err != nil {
+			rows.Close()
+			return err
+		}
+		if _, da := m[k]; !da && b.sicherbar(k) {
+			weg = append(weg, k)
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, k := range weg {
+		if _, err := b.DB.ExecContext(ctx, `DELETE FROM setting WHERE key = ?`, k); err != nil {
+			return err
+		}
+	}
+	now := time.Now()
+	if b.Now != nil {
+		now = b.Now()
+	}
+	for k, v := range m {
+		if err := betriebdb.SetzeEinstellung(ctx, b.DB, k, v, now); err != nil {
+			return err
+		}
+	}
+	if b.NachImpressum != nil {
+		if err := b.NachImpressum(m[impressum.Schluessel]); err != nil {
+			return err
+		}
+	}
+	if b.NachAbkuerzungen != nil {
+		return b.NachAbkuerzungen()
 	}
 	return nil
 }
 
+func (Betrieb) Freigeben(context.Context) error { return nil }
+func (Betrieb) RueckwegEntfernen() error        { return nil }
+
 // ErrKeinEmpfaenger meldet, dass noch kein Empfängerschlüssel hinterlegt ist.
 var ErrKeinEmpfaenger = errors.New("SICHERUNG_KEIN_EMPFAENGER: kein Empfängerschlüssel hinterlegt")
-
-// Kurz zeigt einen Empfänger gekürzt (zur Wiedererkennung).
-func Kurz(e string) string {
-	if len(e) < 20 {
-		return e
-	}
-	return e[:12] + "…" + e[len(e)-8:]
-}

@@ -14,7 +14,10 @@ import (
 	"time"
 )
 
-const oNoFollow = syscall.O_NOFOLLOW
+const (
+	oNoFollow = syscall.O_NOFOLLOW
+	oNonBlock = syscall.O_NONBLOCK
+)
 
 // MaxBaumEintraege begrenzt Dateien und Verzeichnisse eines Dateibaums.
 const MaxBaumEintraege = 2_000_000
@@ -34,10 +37,16 @@ func (nullen) Read(b []byte) (int, error) {
 // Zeitstempel sind auf Sekunden gerundet, damit Probelauf und Stream
 // gleich lang sind.
 func BaumTar(w io.Writer, dir string, auslassen func(rel string) bool, trocken bool, grenze int64) error {
+	// Der Baum gehört einem Dienst; os.Root folgt keinem Symlink hinaus.
+	wurzel, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer wurzel.Close()
 	tw := tar.NewWriter(w)
 	var summe int64
 	n := 0
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+	err = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -76,11 +85,14 @@ func BaumTar(w io.Writer, dir string, auslassen func(rel string) bool, trocken b
 				_, err := io.CopyN(tw, nullen{}, size)
 				return err
 			}
-			f, err := os.Open(p)
+			f, err := wurzel.OpenFile(filepath.FromSlash(rel), os.O_RDONLY|oNoFollow|oNonBlock, 0)
 			if err != nil {
 				return err
 			}
 			defer f.Close()
+			if st, err := f.Stat(); err != nil || !st.Mode().IsRegular() {
+				return errVeraendert
+			}
 			k, err := io.Copy(tw, io.LimitReader(f, size))
 			if err == nil && k != size {
 				err = errVeraendert
@@ -156,16 +168,64 @@ func BaumLesen(r io.Reader, jeder func(BaumEintrag) error) error {
 	}
 }
 
-// DateiAnlegen schreibt eine Datei aus einem Archiv neu an (O_EXCL, keine
-// Links folgen) und setzt Eigentümer und Zeit.
-func DateiAnlegen(ziel string, e BaumEintrag, modus os.FileMode, uid, gid int) error {
-	f, err := os.OpenFile(ziel, os.O_CREATE|os.O_EXCL|os.O_WRONLY|oNoFollow, modus)
+// Zielbaum nimmt die Einträge eines inneren Archivs auf. Alle Zugriffe laufen
+// über os.Root: Tauscht das Dienstkonto, dem der Baum gehört, währenddessen
+// Ordner gegen Symlinks, verlässt root den Baum trotzdem nicht (SPEC.md 3.2).
+type Zielbaum struct {
+	r                 *os.Root
+	uid, gid          int // -1: unverändert
+	mOrdner, mDateien os.FileMode
+}
+
+// NeuerZielbaum legt dir neu an; ein Rest eines früheren Laufs verschwindet.
+// Das Elternverzeichnis darf nur root ändern können.
+func NeuerZielbaum(dir string, mOrdner, mDateien os.FileMode, uid, gid int) (*Zielbaum, error) {
+	if err := os.RemoveAll(dir); err != nil {
+		return nil, err
+	}
+	if err := os.Mkdir(dir, mOrdner); err != nil {
+		return nil, err
+	}
+	r, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	z := &Zielbaum{r: r, uid: uid, gid: gid, mOrdner: mOrdner, mDateien: mDateien}
+	if uid >= 0 {
+		if err := r.Lchown(".", uid, gid); err != nil {
+			r.Close()
+			return nil, err
+		}
+	}
+	return z, nil
+}
+
+// Close gibt den Baum frei.
+func (z *Zielbaum) Close() error { return z.r.Close() }
+
+// Anlegen schreibt einen geprüften Eintrag samt fehlender Elternordner. Eine
+// vorhandene Datei ist ein Fehler.
+func (z *Zielbaum) Anlegen(e BaumEintrag) error {
+	name := filepath.FromSlash(e.Name)
+	if e.Dir {
+		return z.ordner(name)
+	}
+	if err := z.ordner(filepath.Dir(name)); err != nil {
+		return err
+	}
+	f, err := z.r.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY|oNoFollow, z.mDateien)
 	if err != nil {
 		return err
 	}
-	k, err := io.Copy(f, io.LimitReader(e.Daten, e.Size))
+	var k int64
+	if e.Size > 0 {
+		k, err = io.Copy(f, io.LimitReader(e.Daten, e.Size))
+	}
 	if err == nil && k != e.Size {
 		err = ErrFormat
+	}
+	if err == nil && z.uid >= 0 {
+		err = f.Chown(z.uid, z.gid)
 	}
 	if cerr := f.Close(); err == nil {
 		err = cerr
@@ -173,38 +233,33 @@ func DateiAnlegen(ziel string, e BaumEintrag, modus os.FileMode, uid, gid int) e
 	if err != nil {
 		return err
 	}
-	if uid >= 0 {
-		if err := os.Lchown(ziel, uid, gid); err != nil {
-			return err
-		}
+	if !e.Zeit.IsZero() {
+		z.r.Chtimes(name, e.Zeit, e.Zeit)
 	}
-	os.Chtimes(ziel, e.Zeit, e.Zeit)
 	return nil
 }
 
-// VerzeichnisAnlegen legt d mit allen fehlenden Eltern unterhalb von wurzel
-// an; ein vorhandener Nicht-Ordner ist ein Fehler.
-func VerzeichnisAnlegen(wurzel, d string, modus os.FileMode, uid, gid int) error {
-	if d == wurzel {
+func (z *Zielbaum) ordner(name string) error {
+	if name == "." {
 		return nil
 	}
-	if !strings.HasPrefix(d, wurzel+string(os.PathSeparator)) {
-		return ErrPfad
-	}
-	if st, err := os.Lstat(d); err == nil {
+	if st, err := z.r.Lstat(name); err == nil {
 		if !st.IsDir() {
 			return ErrInhalt
 		}
 		return nil
 	}
-	if err := VerzeichnisAnlegen(wurzel, filepath.Dir(d), modus, uid, gid); err != nil {
+	if err := z.ordner(filepath.Dir(name)); err != nil {
 		return err
 	}
-	if err := os.Mkdir(d, modus); err != nil && !errors.Is(err, fs.ErrExist) {
+	if err := z.r.Mkdir(name, z.mOrdner); err != nil {
+		if errors.Is(err, fs.ErrExist) {
+			return nil
+		}
 		return err
 	}
-	if uid >= 0 {
-		return os.Lchown(d, uid, gid)
+	if z.uid >= 0 {
+		return z.r.Lchown(name, z.uid, z.gid)
 	}
 	return nil
 }

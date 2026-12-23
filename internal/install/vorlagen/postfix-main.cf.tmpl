@@ -28,6 +28,9 @@ message_size_limit = {{.MaxNachricht}}
 mailbox_size_limit = 0
 virtual_mailbox_limit = 0
 smtpd_recipient_limit = {{.MaxEmpfaenger}}
+# Gleichzeitige Verbindungen je Quelle (SPEC.md 7.5); IPv6 zählt je /64.
+smtpd_client_connection_count_limit = 20
+smtpd_client_ipv6_prefix_length = 64
 maximal_queue_lifetime = 2d
 bounce_queue_lifetime = 2d
 minimal_backoff_time = 5m

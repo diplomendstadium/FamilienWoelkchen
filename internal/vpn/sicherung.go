@@ -49,7 +49,9 @@ type Adapter struct {
 	// ULAUebernehmen übernimmt ein abweichendes ULA-Präfix der Sicherung in
 	// den Installationszustand (cmd; vermeidet einen Importzyklus).
 	ULAUebernehmen func(ula string) error
-	Now            func() time.Time
+	// Mitsichern sind weitere Dateien, die ULAUebernehmen ändert.
+	Mitsichern []string
+	Now        func() time.Time
 }
 
 func (Adapter) Name() string { return "vpn" }
@@ -221,6 +223,33 @@ func (a Adapter) Wiederherstellen(ctx context.Context, dateien map[string][]byte
 		return nil
 	}
 	return systemctl(ctx, "start", Unit)
+}
+
+// RueckwegAnlegen hält den Adapter an und sichert Datenbank, Serverschlüssel und
+// die Dateien, die ULAUebernehmen ändert.
+func (a Adapter) RueckwegAnlegen(ctx context.Context, dir string) error {
+	if err := a.dienst(ctx, "stop"); err != nil {
+		return err
+	}
+	dbp, keyp, _ := a.pfade()
+	return sicherung.DateienSichern(dir, append(append(sicherung.MitJournal(dbp), keyp), a.Mitsichern...)...)
+}
+
+func (a Adapter) Zuruecknehmen(ctx context.Context, dir string) error {
+	if err := a.dienst(ctx, "stop"); err != nil {
+		return err
+	}
+	return sicherung.DateienZurueck(dir)
+}
+
+func (a Adapter) Freigeben(ctx context.Context) error { return a.dienst(ctx, "start") }
+func (Adapter) RueckwegEntfernen() error              { return nil }
+
+func (a Adapter) dienst(ctx context.Context, verb string) error {
+	if a.OhneDienst {
+		return nil
+	}
+	return systemctl(ctx, verb, Unit)
 }
 
 func systemctl(ctx context.Context, verb, unit string) error {

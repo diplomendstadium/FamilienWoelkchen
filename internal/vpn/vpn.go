@@ -78,6 +78,8 @@ type Konfig struct {
 	ULA string `json:"ula"`
 	// IPv6 meldet einen funktionierenden IPv6-Ausgang des Servers.
 	IPv6 bool `json:"ipv6"`
+	// LaborNetze schreibt und liest nur ein Testbuild (Abschnitt 22.3).
+	LaborNetze []string `json:"labor_netze,omitempty"`
 }
 
 // Netz6 liefert das IPv6-Gerätenetz.

@@ -39,7 +39,7 @@ var (
 // festeHosts sind die Namen, die das Caddyfile schon bedient.
 func festeHosts(haupt string) []string {
 	out := []string{haupt}
-	for _, p := range []string{"www", "admin", "mail", "vpn", "cloud", "pad"} {
+	for _, p := range []string{"www", "admin", "mail", "vpn", "cloud", "pad", "lernen", "tor", "xmpp"} {
 		out = append(out, p+"."+haupt)
 	}
 	return out

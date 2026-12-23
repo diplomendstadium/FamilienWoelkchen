@@ -4,8 +4,10 @@ import (
 	"archive/tar"
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -38,24 +40,21 @@ func (a baumAdapter) StromSichern(context.Context) ([]Datei, []Quelle, func(), e
 		func() {}, nil
 }
 func (a baumAdapter) Bereitstellen(_ context.Context, d string, r io.Reader, nur bool) error {
-	b := filepath.Join(a.ziel, "bereit")
+	var z *Zielbaum
 	if !nur {
-		os.RemoveAll(b)
-		os.Mkdir(b, 0o700)
+		b := filepath.Join(a.ziel, "bereit")
+		var err error
+		if z, err = NeuerZielbaum(b, 0o700, 0o600, -1, -1); err != nil {
+			return err
+		}
+		defer z.Close()
 		*a.bereit = b
 	}
 	return BaumLesen(r, func(e BaumEintrag) error {
 		if nur {
 			return nil
 		}
-		z := filepath.Join(b, filepath.FromSlash(e.Name))
-		if e.Dir {
-			return VerzeichnisAnlegen(b, z, 0o700, -1, -1)
-		}
-		if err := VerzeichnisAnlegen(b, filepath.Dir(z), 0o700, -1, -1); err != nil {
-			return err
-		}
-		return DateiAnlegen(z, e, 0o600, -1, -1)
+		return z.Anlegen(e)
 	})
 }
 func (baumAdapter) PruefenKlein(k Komponente, klein map[string][]byte) error {
@@ -236,10 +235,60 @@ func TestBaumLesenAngriffe(t *testing.T) {
 			t.Fatalf("%q angenommen", h.Name)
 		}
 	}
-	// Ein Ordner im Ziel, der schon als Datei existiert, wird nicht verfolgt.
-	w := t.TempDir()
-	os.Symlink("/tmp", filepath.Join(w, "x"))
-	if err := VerzeichnisAnlegen(w, filepath.Join(w, "x", "y"), 0o700, -1, -1); err == nil {
-		t.Fatal("Link als Ordner verfolgt")
+	// Tauscht der Dienst im Zielbaum Ordner gegen Links, bleibt root im Baum.
+	aussen := t.TempDir()
+	w := filepath.Join(t.TempDir(), "ziel")
+	z, err := NeuerZielbaum(w, 0o700, 0o600, os.Getuid(), os.Getgid())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer z.Close()
+	os.Symlink(aussen, filepath.Join(w, "x"))
+	for _, n := range []string{"x", "x/y", "x/y/z"} {
+		if err := z.Anlegen(BaumEintrag{Name: n}); err == nil {
+			t.Errorf("%s durch einen Link angelegt", n)
+		}
+	}
+	if l, _ := os.ReadDir(aussen); len(l) != 0 {
+		t.Fatal("außerhalb des Baums geschrieben")
+	}
+}
+
+// Audit v2.3, M-7: Größen aus dem Manifest gelten vor dem Lesen, ohne
+// Überlauf und in der Summe.
+func TestStromGroessen(t *testing.T) {
+	priv, e, _ := NeuerSchluessel()
+	empf, _ := ParseEmpfaenger(e)
+	id, _ := ParseSchluessel(priv)
+	archiv := func(format string, ds ...DateiEintrag) io.Reader {
+		m, _ := json.Marshal(Manifest{Format: format, Art: "voll", Programmversion: "v0.2", Komponenten: []Komponente{{Name: "baum", Schema: 1, Dateien: ds}}})
+		var buf bytes.Buffer
+		w, _ := age.Encrypt(&buf, empf)
+		tw := tar.NewWriter(w)
+		tw.WriteHeader(&tar.Header{Name: ManifestName, Typeflag: tar.TypeReg, Size: int64(len(m)), Mode: 0o600})
+		tw.Write(m)
+		w.Close()
+		return &buf
+	}
+	bereit, verworfen := "", 0
+	ad := map[string]Adapter{"baum": baumAdapter{ziel: t.TempDir(), bereit: &bereit, verworfen: &verworfen}}
+	frei := func(string) (int64, error) { return 10 << 30, nil }
+	viele := []DateiEintrag{}
+	for i := range 5 {
+		viele = append(viele, DateiEintrag{Name: "k" + string(rune('a'+i)), Groesse: MaxDatei, SHA256: strings.Repeat("0", 64)})
+	}
+	for name, f := range map[string]struct {
+		r    io.Reader
+		soll error
+	}{
+		"nahe MaxInt64":          {archiv(FormatVoll, DateiEintrag{Name: "baum.tar", Groesse: math.MaxInt64}), ErrGroesse},
+		"größer als frei":        {archiv(FormatVoll, DateiEintrag{Name: "baum.tar", Groesse: 10<<30 - 1}), ErrPlatz},
+		"kleine Datei zu groß":   {archiv(FormatVoll, DateiEintrag{Name: "stand.json", Groesse: MaxDatei + 1}), ErrGroesse},
+		"Summe kleiner Dateien":  {archiv(FormatVoll, viele...), ErrGroesse},
+		"Summe kleine Sicherung": {archiv(Format, viele[:2]...), ErrGroesse},
+	} {
+		if _, err := (Leser{Adapter: ad, Frei: frei}).Lesen(context.Background(), f.r, id); !errors.Is(err, f.soll) || bereit != "" {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }

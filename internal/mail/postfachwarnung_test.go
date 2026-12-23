@@ -3,7 +3,6 @@ package mail
 import (
 	"bufio"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"net"
 	"os"
@@ -12,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson"
 )
 
 func berlinZeit(s string) time.Time {
@@ -203,16 +204,12 @@ func TestPostfachWarnungen(t *testing.T) {
 		t.Fatalf("Ablage %d-mal", len(abgelegt))
 	}
 	var arg struct {
-		ID        int64  `json:"id"`
-		Nachricht string `json:"nachricht"`
+		ID         int64  `json:"id"`
+		Login      string `json:"login"`
+		Kontingent int64  `json:"kontingent"`
 	}
-	json.Unmarshal([]byte(abgelegt[0]), &arg)
-	n, _ := base64.StdEncoding.DecodeString(arg.Nachricht)
-	if arg.ID != p.ID || !GueltigeWarnmail(n) || !strings.Contains(string(n), "To: "+p.Login+"\r\n") {
-		t.Fatalf("Ablage %v", arg)
-	}
-	if GueltigeWarnmail([]byte("From: x\r\n\r\nText")) || GueltigeWarnmail(append(n, make([]byte, maxWarnmail)...)) {
-		t.Error("fremde oder zu große Mail als Warnmail angenommen")
+	if err := strictjson.Decode([]byte(abgelegt[0]), 1024, &arg); err != nil || arg.ID != p.ID || arg.Login != p.Login || arg.Kontingent != 1_000_000_000 {
+		t.Fatalf("Ablage %s %v", abgelegt[0], err)
 	}
 	// Entferntes Postfach: Eintrag verschwindet.
 	if err := d.S.WarnungenBereinigen(ctx, map[string]bool{}); err != nil {
@@ -220,5 +217,33 @@ func TestPostfachWarnungen(t *testing.T) {
 	}
 	if v := d.S.Einstellung(ctx, einstellungWarnung+strconv.FormatInt(p.ID, 10), ""); v != "" {
 		t.Errorf("Eintrag bleibt: %q", v)
+	}
+}
+
+// Audit v2.3, M-11: Der Helfer erzeugt die Mail selbst und misst die Belegung.
+func TestWarnmailAblegen(t *testing.T) {
+	dir := t.TempDir()
+	md := filepath.Join(dir, "7", "Maildir")
+	for _, d := range []string{"cur", "new", "tmp"} {
+		os.MkdirAll(filepath.Join(md, d), 0o700)
+	}
+	os.WriteFile(filepath.Join(md, "cur", "1.M1P1.host,S=950:2,S"), make([]byte, 950), 0o600)
+	jetzt := time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC)
+	if err := WarnmailAblegen(dir, "example.org", 7, "anna@example.org", 10_000, jetzt); err == nil {
+		t.Error("Warnung trotz leerem Postfach")
+	}
+	if err := WarnmailAblegen(dir, "example.org", 7, "anna@example.org\r\nX: y", 1000, jetzt); err == nil {
+		t.Error("Kopfzeile eingeschleust")
+	}
+	if err := WarnmailAblegen(dir, "example.org", 7, "anna@example.org", 1000, jetzt); err != nil {
+		t.Fatal(err)
+	}
+	ents, _ := os.ReadDir(filepath.Join(md, "new"))
+	if len(ents) != 1 {
+		t.Fatalf("abgelegt: %v", ents)
+	}
+	b, _ := os.ReadFile(filepath.Join(md, "new", ents[0].Name()))
+	if !strings.Contains(string(b), "To: anna@example.org\r\n") || !strings.Contains(string(b), "<"+BenachrichtigungLokalteil+"@") {
+		t.Errorf("Mail:\n%s", b)
 	}
 }

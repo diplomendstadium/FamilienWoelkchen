@@ -91,6 +91,9 @@ func vpnDienstCmd(stderr io.Writer) int {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
+	if labor.Available {
+		vpn.LaborNetze = k.LaborNetze
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	st, err := vpn.OeffneStore(vpn.DBPfad)

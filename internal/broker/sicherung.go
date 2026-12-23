@@ -38,6 +38,9 @@ func weitereKomponenten() []string {
 	return out
 }
 
+// archivDir ist im Test ersetzbar.
+var archivDir = sicherung.ArchivDir
+
 func init() {
 	adminJobs["sicherung-klein"] = true
 	ops := map[string]operation{
@@ -55,12 +58,12 @@ func init() {
 				empf := betriebdb.Einstellung(ctx, db, "sicherung.empfaenger", "")
 				tage, _ := strconv.Atoi(betriebdb.Einstellung(ctx, db, "sicherung.erinnerung_tage", "30"))
 				letzte, _ := strconv.ParseInt(betriebdb.Einstellung(ctx, db, "sicherung.letztes_voll", "0"), 10, 64)
-				l, err := sicherung.Liste(ctx, db, Now())
+				l, err := sicherung.Liste(ctx, db, archivDir, Now())
 				if err != nil {
 					return nil, err
 				}
 				offen, _ := st.Offen(ctx, "BACKUP_ERINNERUNG")
-				out := map[string]any{"empfaenger": sicherung.Kurz(empf), "empfaenger_gesetzt": empf != "",
+				out := map[string]any{"empfaenger": empf, "empfaenger_gesetzt": empf != "",
 					"erinnerung_tage": tage, "letztes_voll": letzte, "erinnerung_faellig": len(offen) > 0, "archive": l,
 					"nextcloud":             betriebdb.Einstellung(ctx, db, sicherung.SchluesselNextcloud, "an") == "an",
 					"nextcloud_installiert": nextcloud.Installiert(), "weitere": weitereKomponenten(),
@@ -106,27 +109,6 @@ func init() {
 				return nil, nil
 			},
 		},
-		"sicherung.empfaenger": {
-			allowed: []string{"root", "fw-admin"},
-			run: func(ctx context.Context, raw json.RawMessage) (any, error) {
-				var a struct {
-					Empfaenger string `json:"empfaenger"`
-				}
-				if err := strictjson.Decode(raw, 256, &a); err != nil {
-					return nil, err
-				}
-				r, err := sicherung.ParseEmpfaenger(a.Empfaenger)
-				if err != nil {
-					return nil, errors.New("strictjson: kein age-Empfänger")
-				}
-				st, err := events()
-				if err != nil {
-					return nil, err
-				}
-				return map[string]string{"empfaenger": sicherung.Kurz(r.String())},
-					betriebdb.SetzeEinstellung(ctx, st.DB(), "sicherung.empfaenger", r.String(), Now())
-			},
-		},
 		"sicherung.erinnerung": {
 			allowed: []string{"root", "fw-admin"},
 			run: func(ctx context.Context, raw json.RawMessage) (any, error) {
@@ -160,7 +142,7 @@ func init() {
 				if err != nil {
 					return nil, err
 				}
-				a, err := sicherung.Holen(ctx, st.DB(), id, Now())
+				a, err := sicherung.Holen(ctx, st.DB(), archivDir, id, Now())
 				if err != nil {
 					return nil, errors.New("strictjson: Archiv nicht verfügbar")
 				}

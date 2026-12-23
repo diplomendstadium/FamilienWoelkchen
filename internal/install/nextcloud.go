@@ -227,6 +227,7 @@ func (in *installer) ncRuhen(ctx context.Context) error {
 // PHP-Socket) und ordnet die Konten zu. fw-nextcloud selbst entsteht im
 // Schritt Dienstkonten.
 func (in *installer) ncKonten(ctx context.Context) error {
+	defer eigeneKonten()()
 	if _, err := user.LookupGroup(ncWebGruppe); err != nil {
 		if err := in.run(ctx, "groupadd", "--system", ncWebGruppe); err != nil {
 			return err
@@ -363,13 +364,7 @@ func (in *installer) ncVolume(ctx context.Context) error {
 		pfad string
 		mode os.FileMode
 	}{{nextcloud.DataDir, 0o750}, {nextcloud.TmpDir, 0o700}} {
-		if err := os.MkdirAll(d.pfad, d.mode); err != nil {
-			return err
-		}
-		if err := os.Chown(d.pfad, uid, gid); err != nil {
-			return err
-		}
-		if err := os.Chmod(d.pfad, d.mode); err != nil {
+		if err := ensureDir(d.pfad, d.mode, uid, gid); err != nil {
 			return err
 		}
 	}
@@ -382,10 +377,7 @@ func (in *installer) ncDateien() error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(nextcloud.ConfigDir, 0o750); err != nil {
-		return err
-	}
-	if err := os.Chown(nextcloud.ConfigDir, uid, gid); err != nil {
+	if err := ensureDir(nextcloud.ConfigDir, 0o750, uid, gid); err != nil {
 		return err
 	}
 	if err := os.MkdirAll(nextcloud.AppsDir, 0o755); err != nil {

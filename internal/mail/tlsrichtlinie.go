@@ -77,7 +77,11 @@ func (t *TLSRichtlinie) Nachschlagen(ctx context.Context, schluessel string) Ant
 	if dane {
 		return Gefunden(StufeDANE)
 	}
-	if r, ok := t.mtaSTS(ctx, d); ok && r.Modus == "enforce" {
+	r, ok, err := t.mtaSTS(ctx, d)
+	if err != nil {
+		return Voruebergehend("DNS-Prüfung auf MTA-STS fehlgeschlagen")
+	}
+	if ok && r.Modus == "enforce" {
 		return Gefunden(r.Postfix())
 	}
 	return NichtGefunden()
@@ -270,8 +274,11 @@ func (t *TLSRichtlinie) jetzt() time.Time {
 // mtaSTS liefert die gültige Richtlinie einer Domain. Eine zwischengespeicherte
 // Richtlinie gilt bis max_age weiter, auch wenn DNS oder Abruf scheitern
 // (Schutz gegen Herabstufung, RFC 8461 Abschnitt 5); der Speicher liegt nur
-// im RAM.
-func (t *TLSRichtlinie) mtaSTS(ctx context.Context, d string) (STSRichtlinie, bool) {
+// im RAM. Ohne gespeicherte Richtlinie ist ein DNS-Fehler ein vorübergehender
+// Fehler, denn ob es eine Richtlinie gibt, steht dann nicht fest. Ist sie nur
+// nicht abrufbar oder unlesbar, muss zugestellt werden, als gäbe es keine (RFC
+// 8461 Abschnitt 3.3).
+func (t *TLSRichtlinie) mtaSTS(ctx context.Context, d string) (STSRichtlinie, bool, error) {
 	now := t.jetzt()
 	t.mu.Lock()
 	alt, hatAlt := t.sts[d]
@@ -283,25 +290,28 @@ func (t *TLSRichtlinie) mtaSTS(ctx context.Context, d string) (STSRichtlinie, bo
 
 	m, _, err := t.gesichert(ctx, "_mta-sts."+d, dns.TypeTXT)
 	if err != nil {
-		return alt.r, hatAlt
+		if hatAlt {
+			return alt.r, true, nil
+		}
+		return alt.r, false, err
 	}
 	id, ok := stsID(m)
 	if !ok {
-		return alt.r, hatAlt
+		return alt.r, hatAlt, nil
 	}
 	if hatAlt && alt.id == id && now.Sub(alt.zuletzt) < 24*time.Hour {
-		return alt.r, true
+		return alt.r, true, nil
 	}
 	if t.STS == nil {
-		return alt.r, hatAlt
+		return alt.r, hatAlt, nil
 	}
 	b, err := t.STS(ctx, d)
 	if err != nil {
-		return alt.r, hatAlt
+		return alt.r, hatAlt, nil
 	}
 	r, err := ParseSTS(b)
 	if err != nil {
-		return alt.r, hatAlt
+		return alt.r, hatAlt, nil
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -310,7 +320,7 @@ func (t *TLSRichtlinie) mtaSTS(ctx context.Context, d string) (STSRichtlinie, bo
 	}
 	if r.Modus == "none" {
 		delete(t.sts, d)
-		return r, true
+		return r, true, nil
 	}
 	if len(t.sts) >= maxSTSCache {
 		for k, e := range t.sts { // ältesten Eintrag entfernen
@@ -319,11 +329,11 @@ func (t *TLSRichtlinie) mtaSTS(ctx context.Context, d string) (STSRichtlinie, bo
 			}
 		}
 		if len(t.sts) >= maxSTSCache {
-			return r, true
+			return r, true, nil
 		}
 	}
 	t.sts[d] = stsEintrag{id: id, r: r, bis: now.Add(r.MaxAge), zuletzt: now}
-	return r, true
+	return r, true, nil
 }
 
 // LokalerDNS fragt den lokalen unbound (SPEC.md 6.1) mit DO-Bit.

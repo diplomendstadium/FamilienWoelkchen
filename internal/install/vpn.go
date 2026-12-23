@@ -169,6 +169,9 @@ func (in *installer) stepVPN(ctx context.Context) error {
 
 	in.disp.Activity("Konfiguration schreiben")
 	vk := vpn.Konfig{Domain: in.st.Inputs.Domain, ULA: in.st.VPNULA, IPv6: in.st.Inputs.UseIPv6}
+	if c := labor.Active(); c != nil {
+		vk.LaborNetze = c.OeffentlicheNetze
+	}
 	if err := vk.Pruefen(); err != nil {
 		return err
 	}

@@ -12,13 +12,14 @@
 //  4. Bei Fehler: Programm-Symlink, Datenbanken, Zustand und Konfiguration
 //     aus dem Checkpoint zurückspielen und den Installer der alten Version
 //     wiederholen. Gelingt das nicht, bleibt die Lage als „offen“ gemeldet.
+//  5. Endet der Lauf ohne Abschluss (Absturz, Stromausfall), nimmt ihn der
+//     nächste Start des Jobausführers zurück (checkpoint.go).
 package aktualisierung
 
 import (
 	"bufio"
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -38,7 +39,6 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/u1"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/version"
-	"github.com/diplomendstadium/FamilienWoelkchen/internal/zugang"
 )
 
 // CheckpointDir hält Wartungscheckpoints (root, 0700); nach erfolgreicher
@@ -58,6 +58,18 @@ type Ausgang struct {
 	// Grund ist ein Allowlistwert (ereignis.UpdateGrund) oder ein Prüfcode.
 	Grund   string
 	Version version.Version
+}
+
+// imCheckpoint meldet, ob der Wartungscheckpoint die Daten einer Komponente
+// enthält.
+func imCheckpoint(komponente string, mitEtherpad bool) bool {
+	switch komponente {
+	case "admin", "mail", "vpn", "betrieb":
+		return true
+	case "etherpad":
+		return mitEtherpad
+	}
+	return false
 }
 
 // Schritte meldet den Fortschritt an den Job.
@@ -135,6 +147,28 @@ func (u *Updater) Installieren(ctx context.Context, jobID int64, ziel version.Ve
 		payload += f.SizeBytes()
 	}
 	bedarf := uint64(prog.SizeBytes())*3 + uint64(payload) + MaxCheckpoint
+	// Der Installer der neuen Freigabe migriert nur, was der Checkpoint
+	// enthält; sonst gäbe es keinen Rückweg (SPEC.md 17.4).
+	mitEtherpad := etherpadHauptwechsel(dir, ziel)
+	for _, mg := range res.Manifest.Maintenance.Migrations {
+		if !mg.Reversible && !imCheckpoint(mg.Component, mitEtherpad) {
+			a.Zustand, a.Grund = "zurueckgestellt", "checkpoint"
+			return a, nil
+		}
+	}
+	if mitEtherpad {
+		n, err := groesseEtherpad()
+		if err != nil {
+			return a, err
+		}
+		if n > MaxEtherpadCheckpoint {
+			a.Zustand, a.Grund = "zurueckgestellt", "etherpad"
+			return a, nil
+		}
+		bedarf += uint64(n)
+	}
+	// Die Freigabe kann mehr verlangen.
+	bedarf = max(bedarf, uint64(res.Manifest.Maintenance.FreeBytes()))
 	if u.Res != nil {
 		id, err := u.Res.Reservieren(ctx, "u1-update", bedarf, 2*time.Hour)
 		if errors.Is(err, platte.ErrKeinPlatz) {
@@ -161,11 +195,9 @@ func (u *Updater) Installieren(ctx context.Context, jobID int64, ziel version.Ve
 	fp.Schritt(u.SchrittBasis)
 	cp := filepath.Join(CheckpointDir, strconv.FormatInt(jobID, 10))
 	alteVersion := st.Installiert
-	if err := u.checkpoint(ctx, cp, alteVersion); err != nil {
+	if err := u.checkpoint(ctx, cp, alteVersion, ziel, mitEtherpad); err != nil {
+		diensteStarten(context.Background(), mitEtherpad)
 		os.RemoveAll(cp)
-		for _, d := range verwaltungsdienste {
-			systemctl(context.Background(), "start", "familienwoelkchen-verwaltung@"+d+".service")
-		}
 		a.Zustand, a.Grund = "zurueckgestellt", "checkpoint"
 		return a, nil
 	}
@@ -174,7 +206,7 @@ func (u *Updater) Installieren(ctx context.Context, jobID int64, ziel version.Ve
 	fp.Schritt(u.SchrittBasis + 1)
 	neuDir := filepath.Join(install.OptDir, ziel.String())
 	if err := install.ExtractProgram(filepath.Join(dir, prog.Name), neuDir, ziel.String()); err != nil {
-		return u.zuruecknehmen(ctx, cp, alteVersion, a, fp)
+		return u.zurueck(ctx, cp, a, fp)
 	}
 	args := []string{"install", "--aktualisieren", "--nicht-interaktiv", "--release-dir", dir}
 	if u.NetzBestaetigen {
@@ -186,21 +218,28 @@ func (u *Updater) Installieren(ctx context.Context, jobID int64, ziel version.Ve
 	case err == nil && code == install.ExitUpdateNetz:
 		// Nichts verändert: Programmverzeichnis entfernen, Dienste wieder starten.
 		os.RemoveAll(neuDir)
-		for _, d := range verwaltungsdienste {
-			systemctl(context.Background(), "start", "familienwoelkchen-verwaltung@"+d+".service")
-		}
+		diensteStarten(context.Background(), mitEtherpad)
 		os.RemoveAll(cp)
 		a.Zustand, a.Grund = "zurueckgestellt", "netz"
 		return a, nil
 	default:
-		return u.zuruecknehmen(ctx, cp, alteVersion, a, fp)
+		return u.zurueck(ctx, cp, a, fp)
 	}
 
 	// --- Prüfen ---------------------------------------------------------
 	fp.Schritt(u.SchrittBasis + 2)
 	inst, err := install.LoadState()
 	if err != nil || inst == nil || inst.Version != ziel.String() || inst.Phase != install.PhaseComplete {
-		return u.zuruecknehmen(ctx, cp, alteVersion, a, fp)
+		return u.zurueck(ctx, cp, a, fp)
+	}
+	// Ab hier gilt das Update; der Checkpoint läuft nach 48 Stunden ab.
+	v, err := leseVermerk(cp)
+	if err == nil {
+		v.Phase = PhaseFertig
+		err = v.schreiben(cp)
+	}
+	if err != nil {
+		return a, err
 	}
 	if _, err := u1.Abgleichen(ctx, u.DB, ziel, res.ManifestSHA256, res.Published); err != nil {
 		return a, err
@@ -239,132 +278,26 @@ func (u *Updater) uhrAbwarten(ctx context.Context, fp Schritte) bool {
 	}
 }
 
-// checkpoint sichert Zustand, Konfiguration und Datenbanken.
-func (u *Updater) checkpoint(ctx context.Context, cp string, alt version.Version) error {
-	if err := os.MkdirAll(cp, 0o700); err != nil {
-		return err
+// zurueck nimmt das Update im selben Lauf zurück.
+func (u *Updater) zurueck(ctx context.Context, cp string, a Ausgang, fp Schritte) (Ausgang, error) {
+	betrieb := u.BetriebErsetzen
+	if betrieb == nil {
+		betrieb = func(string) error { return nil }
 	}
-	for _, d := range verwaltungsdienste {
-		if err := systemctl(ctx, "stop", "familienwoelkchen-verwaltung@"+d+".service"); err != nil {
-			return err
+	if err := zuruecknehmen(ctx, cp, betrieb, fp.Herzschlag); err != nil {
+		// Kein weiterer Versuch von selbst: Der Auftrag meldet „offen“.
+		if v, verr := leseVermerk(cp); verr == nil {
+			v.Phase = PhaseOffen
+			v.schreiben(cp)
 		}
-	}
-	var groesse int64
-	kopie := func(src, name string) error {
-		st, err := os.Lstat(src)
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
-		}
-		if err != nil || !st.Mode().IsRegular() {
-			return fmt.Errorf("%s: keine reguläre Datei", src)
-		}
-		groesse += st.Size()
-		if groesse > MaxCheckpoint {
-			return errors.New("Checkpoint überschreitet den Platzdeckel")
-		}
-		b, err := os.ReadFile(src)
-		if err != nil {
-			return err
-		}
-		return os.WriteFile(filepath.Join(cp, name), b, 0o600)
-	}
-	if err := kopie(install.StateFile, "installation.json"); err != nil {
-		return err
-	}
-	if err := kopie(zugang.ConfigPath, "verwaltung.json"); err != nil {
-		return err
-	}
-	for _, d := range verwaltungsdienste {
-		for _, suf := range []string{"", "-wal", "-shm"} {
-			if err := kopie(zugang.DBPath(d)+suf, "verwaltung-"+d+".db"+suf); err != nil {
-				return err
-			}
-		}
-	}
-	if _, err := u.DB.ExecContext(ctx, `VACUUM INTO ?`, filepath.Join(cp, "betrieb.db")); err != nil {
-		return err
-	}
-	ziel, err := os.Readlink(install.BinLink)
-	if err != nil {
-		return err
-	}
-	meta, _ := json.Marshal(map[string]string{"version": alt.String(), "programm": ziel, "vollstaendig": "ja"})
-	return os.WriteFile(filepath.Join(cp, "checkpoint.json"), meta, 0o600)
-}
-
-// zuruecknehmen spielt den Checkpoint zurück und wiederholt den Installer
-// der alten Version.
-func (u *Updater) zuruecknehmen(ctx context.Context, cp string, alt version.Version, a Ausgang, fp Schritte) (Ausgang, error) {
-	ctx = context.WithoutCancel(ctx)
-	fp.Herzschlag()
-	var meta map[string]string
-	b, err := os.ReadFile(filepath.Join(cp, "checkpoint.json"))
-	if err != nil || json.Unmarshal(b, &meta) != nil || meta["vollstaendig"] != "ja" {
-		a.Zustand, a.Grund = "offen", "offen"
-		return a, nil
-	}
-	fehler := 0
-	pruef := func(err error) {
-		if err != nil {
-			fehler++
-		}
-	}
-	// Programm zurück.
-	tmp := install.BinLink + ".fw-zurueck"
-	os.Remove(tmp)
-	pruef(os.Symlink(meta["programm"], tmp))
-	pruef(os.Rename(tmp, install.BinLink))
-	// Dienste mit Datenbanken anhalten, Dateien zurückspielen.
-	for _, d := range verwaltungsdienste {
-		systemctl(ctx, "stop", "familienwoelkchen-verwaltung@"+d+".service")
-	}
-	systemctl(ctx, "stop", "familienwoelkchen-broker.service")
-	zurueck := func(name, ziel string, uid, gid int) {
-		data, err := os.ReadFile(filepath.Join(cp, name))
-		if errors.Is(err, os.ErrNotExist) {
-			os.Remove(ziel)
-			return
-		}
-		if err != nil {
-			fehler++
-			return
-		}
-		_, err = sysx.WriteFileAtomic(ziel, data, 0o600, uid, gid)
-		pruef(err)
-	}
-	zurueck("installation.json", install.StateFile, 0, 0)
-	if data, err := os.ReadFile(filepath.Join(cp, "verwaltung.json")); err == nil {
-		_, err = sysx.WriteFileAtomic(zugang.ConfigPath, data, 0o644, 0, 0)
-		pruef(err)
-	}
-	for _, d := range verwaltungsdienste {
-		st, err := os.Stat(zugang.DataDir(d))
-		if err != nil {
-			fehler++
-			continue
-		}
-		sys := st.Sys().(*syscall.Stat_t)
-		for _, suf := range []string{"", "-wal", "-shm"} {
-			zurueck("verwaltung-"+d+".db"+suf, zugang.DBPath(d)+suf, int(sys.Uid), int(sys.Gid))
-		}
-	}
-	if u.BetriebErsetzen != nil {
-		pruef(u.BetriebErsetzen(filepath.Join(cp, "betrieb.db")))
-	}
-	// Installer der alten Version stellt deren Vorlagen und Dienste wieder her.
-	code, err := kind(ctx, install.BinLink, fp.Herzschlag, "install", "--nicht-interaktiv")
-	if err != nil || code != install.ExitOK {
-		fehler++
-	}
-	systemctl(ctx, "start", "familienwoelkchen-broker.service")
-	if fehler > 0 {
 		a.Zustand, a.Grund = "offen", "offen"
 		return a, nil
 	}
 	a.Zustand, a.Grund = "zurueckgenommen", "zurueckgenommen"
-	os.RemoveAll(filepath.Join(install.OptDir, a.Version.String()))
 	return a, nil
 }
+
+func etherpadArchiv(v version.Version) string { return manifest.EtherpadName(v, manifest.EigeneArch) }
 
 // kind führt ein Programm aus und meldet jede Ausgabezeile als Lebenszeichen
 // (der Installer schreibt im nichtinteraktiven Modus strukturierte Ereignisse).
@@ -397,22 +330,4 @@ func kind(ctx context.Context, prog string, beat func(), args ...string) (int, e
 		return -1, err
 	}
 	return 0, nil
-}
-
-// CheckpointsAufraeumen entfernt Checkpoints, die älter als 48 Stunden sind.
-func CheckpointsAufraeumen(now time.Time) error {
-	ents, err := os.ReadDir(CheckpointDir)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	for _, e := range ents {
-		info, err := e.Info()
-		if err == nil && now.Sub(info.ModTime()) > CheckpointAufbewahrung {
-			os.RemoveAll(filepath.Join(CheckpointDir, e.Name()))
-		}
-	}
-	return nil
 }

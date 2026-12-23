@@ -209,3 +209,28 @@ func TestAccountBackoffDecays(t *testing.T) {
 		t.Fatalf("Zähler nach 30 Minuten nicht verfallen: %+v", d)
 	}
 }
+
+// Erstattete Versuche zählen nicht; das Kontingent wächst dabei nie über die
+// Obergrenze, und eine unbekannte Quelle ist kein Fehler (Audit v2.3, M-4).
+func TestErstatten(t *testing.T) {
+	l, _ := newL()
+	q := ip("203.0.113.5")
+	l.Erstatten(q)
+	for i := 0; i < 20; i++ {
+		if !l.Allow(q, "").OK {
+			t.Fatalf("Versuch %d trotz Erstattung abgelehnt", i+1)
+		}
+		l.Erstatten(q)
+	}
+	for i := 0; i < 5; i++ {
+		l.Erstatten(q)
+	}
+	n := 0
+	for l.Allow(q, "").OK {
+		n++
+	}
+	if n != SrcBurst {
+		t.Errorf("%d Versuche nach Erstattungen, erlaubt sind %d", n, SrcBurst)
+	}
+	l.Erstatten(netip.Addr{})
+}

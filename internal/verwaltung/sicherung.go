@@ -36,8 +36,6 @@ type sicherungDaten struct {
 	BrokerFehler      bool
 	EmpfaengerGesetzt bool
 	Empfaenger        string
-	NeuerSchluessel   string // nur unmittelbar nach dem Erzeugen, nie gespeichert
-	NeuerEmpfaenger   string
 	Archive           []archivZeile
 	Laeuft            bool
 	JobText           string
@@ -128,6 +126,8 @@ func (s *Server) sicherungDaten(ctx context.Context) (sicherungDaten, int) {
 		switch {
 		case a.Zustand == "bereit" && now.Unix() < a.LaeuftAb:
 			z.Abrufbar, z.Text = true, "abrufbar bis "+z.LaeuftAb
+		case a.Zustand == "fehlt":
+			z.Text = "Datei fehlt auf dem Server, neu erstellen"
 		case a.Zustand == "geloescht":
 			z.Text = "nach 48 Stunden gelöscht"
 		default:
@@ -171,44 +171,6 @@ func (s *Server) sicherungSeite(w http.ResponseWriter, r *http.Request) {
 		refresh = 10
 	}
 	s.renderRefresh(w, http.StatusOK, "sicherung", "Sicherung", ss, "", d, refresh)
-}
-
-// sicherungSchluessel erzeugt ein Schlüsselpaar, hinterlegt nur den
-// öffentlichen Empfänger und zeigt den privaten Schlüssel genau einmal.
-func (s *Server) sicherungSchluessel(w http.ResponseWriter, r *http.Request) {
-	ss, _, ok := s.adminSensibel(w, r)
-	if !ok {
-		return
-	}
-	priv, empf, err := sicherung.NeuerSchluessel()
-	if err != nil {
-		s.fehler(w, r, http.StatusInternalServerError, "Schlüssel konnte nicht erzeugt werden.")
-		return
-	}
-	if _, ok := s.brokerOK(r.Context(), "sicherung.empfaenger", map[string]string{"empfaenger": empf}); !ok {
-		s.fehler(w, r, http.StatusServiceUnavailable, "Der Systembroker ist nicht erreichbar; es wurde kein Schlüssel hinterlegt.")
-		return
-	}
-	d, _ := s.sicherungDaten(r.Context())
-	d.NeuerSchluessel, d.NeuerEmpfaenger = priv, empf
-	s.render(w, http.StatusOK, "sicherung", "Sicherung", ss, "", d)
-}
-
-func (s *Server) sicherungEmpfaenger(w http.ResponseWriter, r *http.Request) {
-	ss, f, ok := s.adminSensibel(w, r, "empfaenger")
-	if !ok {
-		return
-	}
-	if _, err := sicherung.ParseEmpfaenger(f["empfaenger"]); err != nil {
-		s.fehler(w, r, http.StatusBadRequest, "Das ist kein klassischer age-Empfänger (age1…, höchstens 100 Zeichen). Post-Quanten-Schlüssel (age1pq1…) werden nicht unterstützt; mit age ab Version 1.4 einen Schlüssel mit „age-keygen -pq=false“ erzeugen.")
-		return
-	}
-	if _, ok := s.brokerOK(r.Context(), "sicherung.empfaenger", map[string]string{"empfaenger": f["empfaenger"]}); ok {
-		ss.Hinweis = "Empfänger gespeichert. Neue Sicherungen sind nur mit dem zugehörigen privaten Schlüssel lesbar."
-	} else {
-		ss.Hinweis = "Nicht gespeichert (Systembroker nicht erreichbar)."
-	}
-	redirect(w, r, "/sicherung")
 }
 
 func (s *Server) sicherungErstellen(w http.ResponseWriter, r *http.Request) {
@@ -346,7 +308,7 @@ func (s *Server) sicherungVoll(w http.ResponseWriter, r *http.Request) {
 	json.Unmarshal(b, &start)
 	switch {
 	case start.Fehler == "SICHERUNG_KEIN_EMPFAENGER":
-		s.fehler(w, r, http.StatusConflict, "Zuerst einen Empfängerschlüssel hinterlegen; ohne ihn kann der Server nichts verschlüsseln.")
+		s.fehler(w, r, http.StatusConflict, "Zuerst im Terminal einen Sicherungsschlüssel hinterlegen (sudo familienwoelkchen sicherungsschluessel neu); ohne ihn kann der Server nichts verschlüsseln.")
 		return
 	case start.Fehler == "SICHERUNG_VOLL_BELEGT":
 		s.fehler(w, r, http.StatusConflict, "Gerade läuft schon ein Vollbackup, ein Update oder eine kleine Sicherung. Bitte danach erneut starten.")

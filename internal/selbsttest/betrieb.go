@@ -123,7 +123,7 @@ func bewerteSicherung(now time.Time, letztesVoll int64, tage int) Pruefung {
 	case letztesVoll == 0:
 		p.Status = Hinweis
 		p.Text = "Es wurde noch kein Vollbackup heruntergeladen."
-		p.Schritt = "Im Adminbereich unter „Sicherung“ einen Empfängerschlüssel hinterlegen und ein Vollbackup herunterladen."
+		p.Schritt = "Falls noch kein Sicherungsschlüssel hinterlegt ist: sudo familienwoelkchen sicherungsschluessel neu. Dann im Adminbereich unter „Sicherung“ ein Vollbackup herunterladen."
 	case tage > 0 && now.Sub(time.Unix(letztesVoll, 0)) > time.Duration(tage)*24*time.Hour:
 		p.Status = Hinweis
 		p.Text = fmt.Sprintf("Das letzte Vollbackup ist vom %s, älter als die eingestellten %d Tage.", datum(letztesVoll), tage)

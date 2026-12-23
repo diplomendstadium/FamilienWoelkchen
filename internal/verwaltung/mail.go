@@ -392,12 +392,19 @@ func (s *Server) mailDomainAktion(w http.ResponseWriter, r *http.Request) {
 		err = s.lokal(r.Context(), mail.Socket, "alias.anlegen", map[string]any{"domain_id": id, "lokalteil": f["lokalteil"]}, nil)
 		ss.Hinweis = "Der Alias ist angelegt. Mails an ihn landen im Sammelpostfach, bis du ihm ein eigenes Postfach gibst."
 	case "sperren", "entsperren":
+		// Sperren verwirft künftige Mails still (SPEC.md 7.4).
+		if f["aktion"] == "sperren" && s.frischNoetig(w, r, ss, "das Sperren") {
+			return
+		}
 		err = s.lokal(r.Context(), mail.Socket, "alias.sperren", map[string]any{"id": aliasID, "gesperrt": f["aktion"] == "sperren"}, nil)
 		ss.Hinweis = "Der Alias ist gesperrt. Neue Mails an ihn werden ohne Fehlermeldung an den Absender verworfen."
 		if f["aktion"] == "entsperren" {
 			ss.Hinweis = "Der Alias ist wieder offen."
 		}
 	case "alias_loeschen":
+		if s.frischNoetig(w, r, ss, "das Löschen") {
+			return
+		}
 		err = s.lokal(r.Context(), mail.Socket, "alias.loeschen", map[string]int64{"id": aliasID}, nil)
 		ss.Hinweis = "Der Alias ist gelöscht."
 	case "entfernen":

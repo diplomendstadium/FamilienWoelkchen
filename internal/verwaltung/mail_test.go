@@ -195,6 +195,15 @@ func TestMailOberflaeche(t *testing.T) {
 		t.Errorf("ausgehende Prüfung:\n%s", b)
 	}
 
+	// Alias sperren und löschen nur mit frischer Bestätigung (Audit v2.3, N-3).
+	u.uhr.add(6 * time.Minute)
+	for _, a := range []string{"sperren", "alias_loeschen"} {
+		wantRedirect(t, c.post("/domains/1", "aktion", a, "alias", annaID), "/bestaetigen")
+	}
+	if got := d.Tabellen()[mail.MapAliase](context.Background(), "anna@familie.test"); got == mail.Gefunden(mail.VerworfenAdresse) {
+		t.Error("ohne Bestätigung gesperrt")
+	}
+	wantRedirect(t, c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed)), "/domains/1")
 	// Alias sperren und Sammelpostfach-Standardabsender.
 	wantRedirect(t, c.post("/domains/1", "aktion", "sperren", "alias", annaID), "/domains/1")
 	if b := c.do("GET", "/domains/1", nil).Body.String(); !strings.Contains(b, "gesperrt") || !strings.Contains(b, "Entsperren") {

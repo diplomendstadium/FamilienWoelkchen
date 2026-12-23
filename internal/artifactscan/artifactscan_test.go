@@ -6,6 +6,7 @@ import (
 	"compress/gzip"
 	"encoding/json"
 	"fmt"
+	"io"
 	"strings"
 	"testing"
 
@@ -134,4 +135,39 @@ func TestScanBytesFindsKeys(t *testing.T) {
 	if keys, tb := ScanBytes([]byte("nichts")); len(keys) != 0 || tb {
 		t.Fatal("falscher Treffer")
 	}
+}
+
+// Audit v2.3, N-1: Nichts hinter dem geprüften Strom, sonst entpackt ein
+// anderes Programm mehr, als geprüft wurde.
+func TestAngehaengteDaten(t *testing.T) {
+	rel := releasekey.Release()
+	gut := archive(t, "release", rel, "bin "+rel.String())
+	scan(t, gut)
+	fremd := testutil.TarGz(t, map[string][]byte{"familienwoelkchen-v0.1/bin/familienwoelkchen": []byte("anderes Programm")})
+	for name, rest := range map[string][]byte{"zweiter gzip-Strom": fremd, "Bytes hinter dem Strom": []byte("x"), "Nullbyte": {0}} {
+		if _, err := ScanArchive(bytes.NewReader(append(bytes.Clone(gut), rest...))); err == nil {
+			t.Errorf("%s angenommen", name)
+		}
+	}
+	// Daten hinter dem tar-Ende im selben Strom.
+	z, err := gzip.NewReader(bytes.NewReader(gut))
+	if err != nil {
+		t.Fatal(err)
+	}
+	roh, err := io.ReadAll(z)
+	if err != nil {
+		t.Fatal(err)
+	}
+	packe := func(b []byte) []byte {
+		var buf bytes.Buffer
+		w := gzip.NewWriter(&buf)
+		w.Write(b)
+		w.Close()
+		return buf.Bytes()
+	}
+	if _, err := ScanArchive(bytes.NewReader(packe(append(bytes.Clone(roh), "versteckt"...)))); err == nil {
+		t.Error("Daten hinter dem tar-Ende angenommen")
+	}
+	// Übliche Füllung mit Nullbytes bleibt erlaubt.
+	scan(t, packe(append(bytes.Clone(roh), make([]byte, 8192)...)))
 }

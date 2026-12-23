@@ -151,13 +151,13 @@ func DateiErsetzen(ziel string, b []byte, uid, gid int, entfernen ...string) err
 		return err
 	}
 	_, werr := f.Write(b)
+	if werr == nil {
+		werr = f.Chown(uid, gid) // am Deskriptor: tmp liegt im Verzeichnis des Dienstes
+	}
 	if serr := f.Sync(); werr == nil {
 		werr = serr
 	}
 	f.Close()
-	if werr == nil {
-		werr = os.Chown(tmp, uid, gid)
-	}
 	if werr != nil {
 		os.Remove(tmp)
 		return werr

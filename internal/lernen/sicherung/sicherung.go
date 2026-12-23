@@ -127,6 +127,37 @@ func (a Adapter) Wiederherstellen(ctx context.Context, dateien map[string][]byte
 	return systemctl(ctx, "start", lernen.Unit)
 }
 
+// RueckwegAnlegen hält die Lernspiele an (erst den Socket) und sichert ihre
+// Datenbank.
+func (a Adapter) RueckwegAnlegen(ctx context.Context, dir string) error {
+	if err := a.dienst(ctx, "stop"); err != nil {
+		return err
+	}
+	return sicherung.DateienSichern(dir, sicherung.MitJournal(a.db())...)
+}
+
+func (a Adapter) Zuruecknehmen(ctx context.Context, dir string) error {
+	if err := a.dienst(ctx, "stop"); err != nil {
+		return err
+	}
+	return sicherung.DateienZurueck(dir)
+}
+
+func (a Adapter) Freigeben(ctx context.Context) error { return a.dienst(ctx, "start") }
+func (Adapter) RueckwegEntfernen() error              { return nil }
+
+func (a Adapter) dienst(ctx context.Context, verb string) error {
+	if a.Datenbank != "" || !lernen.Gewaehlt() {
+		return nil
+	}
+	for _, unit := range []string{lernen.SocketUnit, lernen.Unit} {
+		if err := systemctl(ctx, verb, unit); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func systemctl(ctx context.Context, verb, unit string) error {
 	r, err := sysx.Run(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{verb, unit}, Timeout: 90 * time.Second})
 	if err != nil {

@@ -9,11 +9,11 @@ package broker
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
@@ -43,16 +43,42 @@ var AlsKonto = func(ctx context.Context, konto string, schreiben []string, args 
 	return r.Stdout, nil
 }
 
-// loginGueltig: nur Zeichen, die ein Anmeldename haben kann (Adresse).
+// loginGueltig: nur Zeichen, die ein Anmeldename haben kann (Adresse), ohne
+// „*“ und „?“: doveadm kick liest sie als Muster und beendete fremde Sitzungen.
 func loginGueltig(s string) bool {
 	if s == "" || len(s) > 320 || !strings.Contains(s, "@") || strings.HasPrefix(s, "-") {
 		return false
 	}
 	for _, c := range s {
-		if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || strings.ContainsRune(".@_+-!#$%&'*/=?^`{|}~", c)) {
+		if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || strings.ContainsRune(".@_+-!#$%&'/=^`{|}~", c)) {
 			return false
 		}
 	}
+	return true
+}
+
+// warnPause: Am Kontingent vorbei gibt es je Postfach höchstens eine Mail am
+// Tag (der Maildienst warnt täglich ab 8 Uhr, deshalb etwas weniger als 24 h).
+const warnPause = 20 * time.Hour
+
+var (
+	warnMu     sync.Mutex
+	warnLetzte = map[int64]time.Time{}
+)
+
+// warnungFrei meldet, ob jetzt abgelegt werden darf, und merkt den Zeitpunkt.
+func warnungFrei(id int64, jetzt time.Time) bool {
+	warnMu.Lock()
+	defer warnMu.Unlock()
+	for k, t := range warnLetzte {
+		if jetzt.Sub(t) >= warnPause {
+			delete(warnLetzte, k)
+		}
+	}
+	if _, ok := warnLetzte[id]; ok {
+		return false
+	}
+	warnLetzte[id] = jetzt
 	return true
 }
 
@@ -120,21 +146,25 @@ func init() {
 			return nil, err
 		}}
 	// Warnmail an ein volles Postfach am Kontingent vorbei ablegen
-	// (SPEC.md 15.2): nur die eigene, geprüfte Systemmail, als fw-vmail.
+	// (SPEC.md 15.2). Der Maildienst nennt nur Postfach und Kontingent; Text,
+	// Absender und Belegung bestimmt der Helfer selbst (Audit v2.3, M-11).
 	operations["mail.warnung.ablegen"] = operation{allowed: nurMaild,
 		run: func(ctx context.Context, raw json.RawMessage) (any, error) {
 			var a struct {
-				ID        int64  `json:"id"`
-				Nachricht string `json:"nachricht"`
+				ID         int64  `json:"id"`
+				Login      string `json:"login"`
+				Kontingent int64  `json:"kontingent"`
 			}
-			if err := strictjson.Decode(raw, 64<<10, &a); err != nil {
+			if err := strictjson.Decode(raw, 1024, &a); err != nil {
 				return nil, err
 			}
-			n, err := base64.StdEncoding.DecodeString(a.Nachricht)
-			if a.ID <= 0 || err != nil || !mail.GueltigeWarnmail(n) {
+			if a.ID <= 0 || a.Kontingent <= 0 || !loginGueltig(a.Login) {
 				return nil, errors.New("Warnmail ungültig")
 			}
-			_, err = AlsKonto(ctx, mail.PostfachKonto, []string{mail.PostfachDir}, "ablegen", strconv.FormatInt(a.ID, 10), a.Nachricht)
+			if !warnungFrei(a.ID, Now()) {
+				return nil, errors.New("Dieses Postfach hat heute schon eine Warnmail bekommen")
+			}
+			_, err := AlsKonto(ctx, mail.PostfachKonto, []string{mail.PostfachDir}, "ablegen", strconv.FormatInt(a.ID, 10), a.Login, strconv.FormatInt(a.Kontingent, 10))
 			return nil, err
 		}}
 	operations["mail.sitzungen.beenden"] = operation{allowed: nurMaild,

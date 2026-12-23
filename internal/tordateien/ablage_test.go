@@ -438,3 +438,77 @@ func TestMaxKlartext(t *testing.T) {
 		t.Fatal(k)
 	}
 }
+
+// leser liefert die ersten Bytes sofort und den Rest erst nach weiter.
+type leser struct {
+	teile  [][]byte
+	begann chan struct{}
+	weiter chan struct{}
+	n      int
+}
+
+func (l *leser) Read(b []byte) (int, error) {
+	if l.n == 1 {
+		close(l.begann)
+		<-l.weiter
+	}
+	if l.n >= len(l.teile) {
+		return 0, io.EOF
+	}
+	l.n++
+	return copy(b, l.teile[l.n-1]), nil
+}
+
+// Audit v2.3, N-7: Ein noch laufender Teil schreibt nach Fertig nicht mehr in
+// die aktive Datei; ein neuer Teil löst einen hängenden ab.
+func TestTeilGegenFertig(t *testing.T) {
+	ta := neueAblage(t)
+	ctx := context.Background()
+	b, _ := os.ReadFile("testdata/probe.age")
+	id, err := ta.Anlegen(ctx, Neu{Tage: 7, Groesse: int64(len(b))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	alt := &leser{teile: [][]byte{[]byte("xx"), []byte("yy")}, begann: make(chan struct{}), weiter: make(chan struct{})}
+	ende := make(chan error, 1)
+	go func() { _, err := ta.Teil(ctx, id, 0, alt); ende <- err }()
+	<-alt.begann
+	if n, err := ta.Teil(ctx, id, 0, bytes.NewReader(b)); err != nil || n != int64(len(b)) {
+		t.Fatal(n, err)
+	}
+	if _, err := ta.Fertig(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	close(alt.weiter)
+	if err := <-ende; err == nil {
+		t.Error("abgelöster Teil meldet Erfolg")
+	}
+	if got, _ := os.ReadFile(ta.pfad(id, ".age")); !bytes.Equal(got, b) {
+		t.Error("aktive Datei verändert")
+	}
+	if len(ta.schreiber) != 0 {
+		t.Error("Schreibrecht übrig")
+	}
+}
+
+// Audit v2.3, N-13: keine statischen Dateien ohne aktive Freigabe, kein
+// Produktname auf der Onion-Seite.
+func TestOnionNeutral(t *testing.T) {
+	ta := neueAblage(t)
+	f := ta.hochladen(t, 0)
+	fremd := Freigabe{Onion: strings.Repeat("a", 56)}
+	for _, p := range []string{"/", "/stil.css", "/age.js", "/seite.js", "/age-lizenzen.txt"} {
+		w := ta.holen(t, f, p)
+		if w.Code != 200 {
+			t.Errorf("%s: %d", p, w.Code)
+		}
+		if s := strings.ToLower(w.Body.String()); strings.Contains(s, "wölkchen") || strings.Contains(s, "woelkchen") || strings.Contains(s, "spec.md") {
+			t.Errorf("%s nennt das Produkt", p)
+		}
+		if p != "/" {
+			if w := ta.holen(t, fremd, p); w.Code != 404 {
+				t.Errorf("%s ohne Freigabe: %d", p, w.Code)
+			}
+		}
+	}
+}

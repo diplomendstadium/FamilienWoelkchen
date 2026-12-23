@@ -17,6 +17,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -188,30 +189,33 @@ func quelle(r *http.Request) netip.Prefix {
 func (p *PinDienst) gesperrt(q netip.Prefix) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	grenze := p.Jetzt().Add(-time.Hour)
-	l := p.quellen[q][:0]
-	for _, t := range p.quellen[q] {
-		if t.After(grenze) {
-			l = append(l, t)
-		}
-	}
-	if len(l) == 0 {
-		delete(p.quellen, q)
-		return false
-	}
-	p.quellen[q] = l
-	return len(l) >= QuelleFehlStunde
+	return p.zaehlen(q) >= QuelleFehlStunde
 }
 
-func (p *PinDienst) fehlversuch(q netip.Prefix) {
+// zaehlen entfernt Fehlversuche, die älter als eine Stunde sind (unter p.mu).
+func (p *PinDienst) zaehlen(q netip.Prefix) int {
+	grenze := p.Jetzt().Add(-time.Hour)
+	l := slices.DeleteFunc(p.quellen[q], func(t time.Time) bool { return !t.After(grenze) })
+	if len(l) == 0 {
+		delete(p.quellen, q)
+		return 0
+	}
+	p.quellen[q] = l
+	return len(l)
+}
+
+// versuchBuchen zählt einen Versuch vor der Prüfung als Fehlversuch; ok ist
+// false, wenn die Quelle ihre Versuche aufgebraucht hat. Prüfung und Zählung
+// geschehen unter einer Sperre, sonst kämen gleichzeitige Anfragen durch.
+func (p *PinDienst) versuchBuchen(q netip.Prefix) (gebucht time.Time, ok bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if p.zaehlen(q) >= QuelleFehlStunde {
+		return time.Time{}, false
+	}
 	if len(p.quellen) >= maxQuellen {
-		grenze := p.Jetzt().Add(-time.Hour)
-		for k, l := range p.quellen {
-			if len(l) == 0 || !l[len(l)-1].After(grenze) {
-				delete(p.quellen, k)
-			}
+		for k := range p.quellen {
+			p.zaehlen(k)
 		}
 		if len(p.quellen) >= maxQuellen {
 			// Voll: lieber alle vergessen als ohne Grenze wachsen; die
@@ -219,7 +223,21 @@ func (p *PinDienst) fehlversuch(q netip.Prefix) {
 			p.quellen = map[netip.Prefix][]time.Time{}
 		}
 	}
-	p.quellen[q] = append(p.quellen[q], p.Jetzt())
+	gebucht = p.Jetzt()
+	p.quellen[q] = append(p.quellen[q], gebucht)
+	return gebucht, true
+}
+
+// versuchZurueck nimmt eine Buchung zurück, wenn die PIN nicht falsch war.
+func (p *PinDienst) versuchZurueck(q netip.Prefix, gebucht time.Time) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if i := slices.Index(p.quellen[q], gebucht); i >= 0 {
+		p.quellen[q] = slices.Delete(p.quellen[q], i, i+1)
+	}
+	if len(p.quellen[q]) == 0 {
+		delete(p.quellen, q)
+	}
 }
 
 func (p *PinDienst) konto(w http.ResponseWriter, r *http.Request) {
@@ -243,9 +261,12 @@ func (p *PinDienst) konto(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Anfrage ohne Absender", http.StatusBadRequest)
 		return
 	}
-	if p.gesperrt(q) {
+	zuViele := func() {
 		d.Fehler = "Zu viele Fehlversuche von deinem Anschluss. Bitte in einer Stunde erneut versuchen."
 		p.zeige(w, r, http.StatusTooManyRequests, d)
+	}
+	if p.gesperrt(q) {
+		zuViele()
 		return
 	}
 	if pw != pw2 {
@@ -260,8 +281,17 @@ func (p *PinDienst) konto(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 40*time.Second)
 	defer cancel()
+	gebucht, ok := p.versuchBuchen(q)
+	if !ok {
+		zuViele()
+		return
+	}
 	var a PINAntwort
-	if err := p.Broker(ctx, "xmpp.pin.konto", map[string]string{"pin": pin, "name": name, "passwort": pw}, &a); err != nil {
+	err := p.Broker(ctx, "xmpp.pin.konto", map[string]string{"pin": pin, "name": name, "passwort": pw}, &a)
+	if err != nil || a.Code != CodePINFalsch {
+		p.versuchZurueck(q, gebucht)
+	}
+	if err != nil {
 		d.Fehler = "Der Server ist gerade nicht erreichbar. Bitte später erneut versuchen."
 		p.zeige(w, r, http.StatusServiceUnavailable, d)
 		return
@@ -272,9 +302,6 @@ func (p *PinDienst) konto(w http.ResponseWriter, r *http.Request) {
 		p.mu.Unlock()
 		p.zeige(w, r, http.StatusOK, seitenDaten{Zugang: a.Zugang})
 		return
-	}
-	if a.Code == CodePINFalsch {
-		p.fehlversuch(q)
 	}
 	d.Fehler = a.Fehler
 	if d.Fehler == "" {

@@ -21,6 +21,33 @@ auth_mechanisms = plain login
 auth_username_format = %{user | lower}
 auth_failure_delay = 2 secs
 
+# Anmeldegrenzen für IMAP und Versand (SPEC.md 7.5): Der Maildienst entscheidet
+# vor jeder Passwortprüfung und erfährt danach das Ergebnis. Antwortet er nicht,
+# wird die Anmeldung abgelehnt. Der Prüfwert des Passworts geht nicht mit.
+!include {{.Anmeldeschutz}}
+auth_policy_reject_on_fail = yes
+auth_policy_check_after_auth = no
+auth_policy_request_attributes {
+  login = %{requested_username}
+  remote = %{remote_ip}
+  fail_type = %{fail_type}
+  pwhash =
+  device_id =
+  protocol =
+  session_id =
+}
+# Dovecots Vorgabe sind 2 Sekunden. Prüfen viele Mailprogramme zugleich ihr
+# Passwort, antwortet der Maildienst auf kleinen Servern später; dann hieße es
+# „Passwort falsch“, obwohl es stimmt (Laborbefund v2.4).
+auth_policy {
+  http_client_request_absolute_timeout = 20s
+}
+# Gleichzeitige IMAP-Verbindungen je Postfach und Quelle sowie insgesamt.
+mail_max_userip_connections = 20
+service imap {
+  process_limit = 200
+}
+
 # Postfächer gehören dem Konto {{.VmailKonto}}; nur dieses darf zugreifen.
 mail_uid = {{.VmailKonto}}
 mail_gid = {{.VmailKonto}}

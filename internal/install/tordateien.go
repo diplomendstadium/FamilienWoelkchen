@@ -71,6 +71,7 @@ func TorDateienUnits() []string {
 // und fw-toronion (Tor) an. Die Verwaltung ist Mitglied der Gruppe der
 // Ablage (API-Socket), Verwaltung und Ablage sprechen mit dem Broker.
 func (in *installer) torDateienKonten(ctx context.Context) error {
+	defer eigeneKonten()()
 	for _, k := range []struct {
 		name, zweck string
 		broker      bool
@@ -294,13 +295,7 @@ func torDateienGrundlage() error {
 	// also nur als Eigentümer), Tor liest über die Gruppe; setgid vererbt
 	// die Gruppe an torrc und Seeds.
 	for _, d := range []string{tordateien.OnionKonfigDir, tordateien.OnionSchluesselDir} {
-		if err := os.MkdirAll(d, 0o750); err != nil {
-			return err
-		}
-		if err := os.Chown(d, 0, gid); err != nil {
-			return err
-		}
-		if err := os.Chmod(d, 0o750|os.ModeSetgid); err != nil {
+		if err := ensureDir(d, 0o750|os.ModeSetgid, 0, gid); err != nil {
 			return err
 		}
 	}
@@ -373,13 +368,7 @@ func TorDateienStarten(ctx context.Context, neu bool, beat sysx.Beat, trotz bool
 	uid, _ := strconv.Atoi(u.Uid)
 	gid, _ := strconv.Atoi(u.Gid)
 	daten := filepath.Join(tordateien.Mount, "daten")
-	if err := os.MkdirAll(daten, 0o700); err != nil {
-		return err
-	}
-	if err := os.Chown(daten, uid, gid); err != nil {
-		return err
-	}
-	if err := os.Chmod(daten, 0o700); err != nil {
+	if err := ensureDir(daten, 0o700, uid, gid); err != nil {
 		return err
 	}
 	if err := lauf("enable", tordateien.OnionSocketUnit, tordateien.AblageUnit, torVerwaltungSocket, torVerwaltungService); err != nil {
