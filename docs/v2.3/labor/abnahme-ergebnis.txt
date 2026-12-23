@@ -1,0 +1,72 @@
+Laborabnahme v2.3 (2026-12-23), Testbuilds aus Commit 65e5717 (Programmstand), docs/v2.3/labor/abnahme.sh
+
+== Installation v2.2 (amd64) mit XMPP
+VM v23-ziel läuft (amd64, SSH-Port 2283, Labor-IP 198.51.100.10)
+Installation 1 in v23-ziel beendet mit Exitcode 0
+OK      Installation v2.2 mit XMPP: Exitcode 0
+  xmpp-pruefen: succeeded -
+== v2.2: Konten und OMEMO-Geräte
+OK      vier Konten im Adminbereich angelegt, Anmeldung gelingt
+  Gerätelisten von anna (Liste/Bündel): alt 1111,2222/1111,2222, OMEMO 2 3333,4444/3333,4444
+OK      v2.2: Geräte und Bündel beider Fassungen veröffentlicht, für Kontakte lesbar
+== Update v2.2 → v2.3
+Running as unit: fw-freigaben.service; invocation ID: 43d0eb0aab224878b40cbac4a7beb4fb
+  Erfolgreich abgeschlossen nach 0:42: erfolgreich
+  FamilienWölkchen: installiert v2.3 
+  Der Server startet in einer Minute einmal neu, damit die Updates wirksam werden.
+OK      Update v2.2 → v2.3
+  -- Eigene Module: 68453803198837ee
+  	"fw_geraete";
+  fw_geraete_tage = 28
+OK      Gerätemodul installiert und in der Konfiguration geladen
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+OK      nach dem Update: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      nach dem Update: Integritätsprüfung ohne Befund
+OK      nach dem Update: AppArmor hat nichts verweigert
+== Alte OMEMO-Geräte
+  xmpp-pruefen: succeeded -
+OK      erstes Aufräumen: alle 4 gelisteten Geräte zählen ab heute (gefunden: 4), nichts entfernt
+OK      Gerätelisten unverändert (alt 1111,2222/1111,2222, OMEMO 2 3333,4444/3333,4444)
+
+  xmpp-pruefen: succeeded -
+  nach 30 Tagen (Handy verbunden): alt 1111/1111, OMEMO 2 3333/3333
+OK      Geräte ohne Aktivität seit 28 Tagen samt Bündel entfernt (beide Fassungen), Geräte des verbundenen Handys bleiben
+OK      entferntes Gerät trägt sich wieder ein (alt 1111,2222/1111,2222)
+
+  xmpp-pruefen: succeeded -
+  nach verschlüsselter Nachricht von 1111: alt 1111/1111, OMEMO 2 /
+OK      verschlüsselt sendendes Gerät bleibt, alte nicht verbundene Geräte fallen weg
+OK      Prosody ohne Warnungen oder Fehler des Gerätemoduls (diagnose xmpp)
+== Inaktive Konten
+
+  xmpp-pruefen: succeeded -
+  XMPP_KONTEN_INAKTIV: 2; Löschtag bert in 14 Tagen, cleo: 0, anna in 181 Tagen
+OK      Vorwarnung für 2 Konten (Mail-Ereignis mit Zahl), Löschtag in 14 Tagen, behaltenes Konto ohne Termin
+OK      Vorwarnung nur einmal je Zeitraum
+
+  xmpp-pruefen: succeeded -
+  XMPP_KONTEN_GELOESCHT: 1; Konten: anna cleo dina
+OK      nach der Frist gelöscht: bert; verbundenes und behaltenes Konto bleiben
+  bert: Dieser Name gehörte einem gelöschten Konto und ist bis 23.12.2027 gesperrt, damit niemand Nachrichten an die frühere Person bekommt.
+OK      Name des gelöschten Kontos gesperrt, auch in anderer Schreibweise
+OK      gelöschtes Konto kann sich nicht mehr anmelden
+OK      Abmeldung setzt die Frist neu (dina wird in 181 Tagen gelöscht)
+OK      Vorwarnung behoben, weil kein angekündigtes Konto mehr aussteht
+OK      Schalter wieder aus: cleo hat einen Löschtag
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+OK      nach den XMPP-Prüfungen: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      nach den XMPP-Prüfungen: Integritätsprüfung ohne Befund
+OK      nach den XMPP-Prüfungen: AppArmor hat nichts verweigert
+== Update v2.3 → v2.4
+Running as unit: fw-freigaben.service; invocation ID: 7c53fccae35c4044a45123daf5d2b000
+OK      vor dem Update hält ein smtpd-Kindprozess Port 25 (2)
+  Erfolgreich abgeschlossen nach 0:23: erfolgreich
+  FamilienWölkchen: installiert v2.4 
+OK      keine Meldung „Dienst nach dem Update nicht funktionsfähig“ (gefunden: 0)
+OK      Update v2.3 → v2.4
+  xmpp-pruefen: succeeded -
+OK      nach v2.4: Aufräumen läuft, anna meldet sich an
+
+Abnahme v2.3: 29 von 29 Prüfungen bestanden
