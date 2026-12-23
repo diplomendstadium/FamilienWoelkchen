@@ -1,16 +1,19 @@
 package xmpp
 
 import (
+	"crypto/sha256"
 	_ "embed"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"strings"
 )
 
-// ZaehlerModul ist das einzige eigene Prosody-Modul: Es zählt je Tag die
-// gesendeten Nachrichten der eigenen Konten (Einzel- und Gruppenchat) und
-// die Zahl der Konten mit Anmeldung, ohne Absender, Empfänger oder Inhalte
-// (SPEC.md 10.7). Prosody selbst führt keine solchen Zähler.
+// ZaehlerModul ist das eigene Prosody-Modul für die Statistik: Es zählt je
+// Tag die gesendeten Nachrichten der eigenen Konten (Einzel- und
+// Gruppenchat) und die Zahl der Konten mit Anmeldung, ohne Absender,
+// Empfänger oder Inhalte (SPEC.md 10.7). Prosody selbst führt keine solchen
+// Zähler.
 //
 //go:embed mod_fw_zaehler.lua
 var ZaehlerModul []byte
@@ -21,6 +24,31 @@ const ZaehlerDatei = "mod_fw_zaehler.lua"
 // ZaehlerStore ist der Name des Speichers, in dem das Modul die Tageswerte
 // ablegt (Prosody-SQL-Tabelle „prosody“, user = Tag JJJJ-MM-TT).
 const ZaehlerStore = "fw_zaehler"
+
+// GeraeteModul ist das eigene Prosody-Modul für alte OMEMO-Geräte: Es hält
+// je Gerät den Tag der letzten Aktivität fest und entfernt Geräte ohne
+// Aktivität seit GeraeteTage Tagen samt Schlüsselbündel (SPEC.md 10.7).
+//
+//go:embed mod_fw_geraete.lua
+var GeraeteModul []byte
+
+// GeraeteDatei ist der Dateiname des Moduls in ModulDir.
+const GeraeteDatei = "mod_fw_geraete.lua"
+
+// Module sind die eigenen Prosody-Module (Dateiname → Inhalt).
+func Module() map[string][]byte {
+	return map[string][]byte{ZaehlerDatei: ZaehlerModul, GeraeteDatei: GeraeteModul}
+}
+
+func modulPruefwert() string {
+	h := sha256.New()
+	for _, n := range []string{ZaehlerDatei, GeraeteDatei} {
+		h.Write([]byte(n + "\x00"))
+		h.Write(Module()[n])
+		h.Write([]byte{0})
+	}
+	return hex.EncodeToString(h.Sum(nil))[:16]
+}
 
 // KonfigDaten sind die Eingaben der Prosody-Konfiguration.
 type KonfigDaten struct {
@@ -65,15 +93,19 @@ func Konfig(d KonfigDaten) (string, error) {
 	w(`log = { { levels = { min = "warn" }, to = "stdout" } }`)
 	w("admins = { }")
 	w("")
-	w("-- Nur Kernmodule (dazu das Zählmodul). Aus bleiben: Registrierung über die")
+	// Prüfwert der eigenen Module: Ändert ein Update ein Modul, ändert sich
+	// die Konfiguration, und Prosody startet neu (lädt das Modul neu).
+	w("-- Eigene Module: %s", modulPruefwert())
+	w("-- Nur Kernmodule (dazu Zähl- und Gerätemodul). Aus bleiben: Registrierung über die")
 	w("-- App, Nachrichtenarchiv (MAM), Anrufhilfen (TURN/STUN), Proxys, Weboberflächen.")
 	w("modules_enabled = {")
 	for _, m := range []string{"roster", "saslauth", "tls", "disco", "carbons", "pep", "blocklist", "vcard4", "vcard_legacy",
 		"private", "bookmarks", "smacks", "csi_simple", "cloud_notify", "ping", "time", "limits", "account_activity",
-		"admin_shell", "fw_zaehler"} {
+		"admin_shell", "fw_zaehler", "fw_geraete"} {
 		w("\t%q;", m)
 	}
 	w("}")
+	w("fw_geraete_tage = %d", GeraeteTage)
 	if d.Foederation {
 		w("modules_disabled = { }")
 	} else {

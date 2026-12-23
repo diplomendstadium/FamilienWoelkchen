@@ -1,6 +1,6 @@
 # FamilienWölkchen ☁️
 
-Stand: 22. Dezember 2026, Version v2.2. Lizenz: eigener Code [MIT](LICENSE); das
+Stand: 23. Dezember 2026, Version v2.3. Lizenz: eigener Code [MIT](LICENSE); das
 ausgelieferte Programm steht als Ganzes unter GPL-3.0, weil es den Listenparser AdGuard
 urlfilter (GPL-3.0) enthält (Einzelheiten in [DEPENDENCIES.md](DEPENDENCIES.md)).
 Was sich von Version zu Version geändert hat, steht in [CHANGELOG.md](CHANGELOG.md).
@@ -135,7 +135,7 @@ Werbung, Tauschbörsen oder Spam ist ebenfalls nicht möglich.
 > FamilienWölkchen in einer emulierten ARM-Maschine getestet, die Messwerte zum
 > Speicherbedarf stammen von x86-Servern.
 
-Diese Anleitung gilt für v2.2. Du brauchst:
+Diese Anleitung gilt für v2.3. Du brauchst:
 
 - einen frisch installierten Server mit Debian 13 (für amd64 oder arm64), der nur für
   FamilienWölkchen genutzt wird, als vollwertige virtuelle Maschine mit etwa
@@ -178,11 +178,11 @@ mkdir -p /root/familienwoelkchen && cd /root/familienwoelkchen
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.2/familienwoelkchen-install.sh
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.3/familienwoelkchen-install.sh
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.2/familienwoelkchen-install.sh.sig
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.3/familienwoelkchen-install.sh.sig
 ```
 
 Der öffentliche Schlüssel des Herausgebers lautet:
@@ -559,6 +559,14 @@ Im Adminbereich unter **XMPP** verwaltest du alles:
   ihren Kontaktlisten, und du bekommst eine Liste zum Ausdrucken. Ein Block gilt bis zu
   einem Datum (höchstens ein Jahr); danach löscht der Server alles. Du kannst ihn
   verlängern, alle Passwörter neu würfeln oder ihn sofort löschen.
+- **Aufräumen.** Ein Konto, das sich 6 Monate nicht an- oder abgemeldet hat, löscht der
+  Server automatisch; 14 Tage vorher bekommst du eine Mail. In der Kontenliste steht bei
+  jedem Konto, ab wann es gelöscht wird. Mit „Nicht automatisch löschen“ behältst du
+  ein Konto trotzdem. Der Name eines gelöschten Kontos bleibt ein Jahr gesperrt, damit
+  niemand Nachrichten an die frühere Person bekommt. Außerdem streicht der Server
+  Handys und Rechner, die 4 Wochen nicht online waren, aus der OMEMO-Geräteliste ihres
+  Kontos; dann verschlüsseln Kontakte nicht mehr für das alte Gerät. Eine App, die
+  doch noch benutzt wird, trägt sich beim nächsten Verbinden selbst wieder ein.
 - **PIN.** Setzt du eine PIN (mindestens 8 Zeichen, gültig bis zu 90 Tage, Standard
   14), kann sich jeder, der sie kennt, auf der öffentlichen Seite selbst ein Konto mit
   eigenem Namen anlegen, bis zur eingestellten Höchstzahl. Falsche PINs sind streng

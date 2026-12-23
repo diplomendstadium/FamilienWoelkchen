@@ -235,7 +235,7 @@ func Run(ctx context.Context, in Inputs, disp *progress.Display) (*Report, *Fact
 
 func ownsPort443() bool {
 	for _, l := range readListeners() {
-		if l.proto == "tcp" && l.addr.Port() == 443 && processForInode(l.inode) == "caddy" {
+		if l.proto == "tcp" && l.addr.Port() == 443 && haeltSocket(prozesseFuerInode(l.inode), map[string]bool{"caddy": true}) {
 			return true
 		}
 	}

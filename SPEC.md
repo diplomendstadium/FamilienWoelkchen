@@ -1,6 +1,6 @@
 # FamilienWölkchen – Produktspezifikation
 
-Aktuelle Softwareversion: **v2.2**. Stand: 22. Dezember 2026.
+Aktuelle Softwareversion: **v2.3**. Stand: 23. Dezember 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 
@@ -567,7 +567,7 @@ Nur getrennte Benutzernamen reichen als Isolation nicht aus.
 | DNS und Zeit des Hosts | unbound aus Debian als lokaler rekursiver DNSSEC-validierender Resolver; chrony mit NTS | Nur Konfiguration und Statusprüfung (Abschnitt 6.1); kein eigener Resolver |
 | Tor | Gepflegtes Tor-Paket, isolierter TransPort-/SOCKS-Pfad, Tors DNSPort für DNS der Tor-Peers; eine zweite, getrennte Tor-Instanz nur für die Onion-Dienste der Tor-Freigaben | Firewall und Einbindung; Schlüssel der Onion-Dienste im Format von Tor; keine Änderung des Tor-Protokolls |
 | Verschlüsselung der Tor-Freigaben | age-Format über typage (npm `age-encryption`) im Browser, scrypt-Passphrase; tar mit PAX-Kopf | Bündel mit festen Versionen (`tools/typage`), Ablauf, Zähler und Onion-Seite; keine eigene Kryptografie |
-| XMPP | Prosody 13 aus der signierten Paketquelle des Projekts mit Modulen aus dem Paket, SQLite über LuaDBI aus Debian | Konfiguration, Unit, Konten über Prosodys Admin-Socket, PIN-Seite, Blöcke, Register und ein kleines Zählmodul (`mod_fw_zaehler`, nur Tagessummen); kein eigener XMPP-Server |
+| XMPP | Prosody 13 aus der signierten Paketquelle des Projekts mit Modulen aus dem Paket, SQLite über LuaDBI aus Debian | Konfiguration, Unit, Konten über Prosodys Admin-Socket, PIN-Seite, Blöcke, Register, ein kleines Zählmodul (`mod_fw_zaehler`, nur Tagessummen) und ein Modul für alte OMEMO-Geräte (`mod_fw_geraete`); kein eigener XMPP-Server |
 | Sicherung | age und Standardarchivformat, etablierte Bibliotheken | Auswahl, konsistente Erzeugung und Wiederherstellung |
 | Persistenz eigener Dienste | Separate SQLite-Datenbanken mit geeignetem gepflegtem Treiber | Versionierte Schemata und Transaktionen; keine gemeinsame Alles-Datenbank. Mehrere Dienste öffnen dieselbe Datenbank gleichzeitig: Öffnen wiederholt bei `SQLITE_BUSY` (der Wechsel in den WAL-Modus wartet nicht auf busy_timeout), und Anlegen samt aller Migrationen läuft in einer einzigen `BEGIN IMMEDIATE`-Transaktion, die die Schemaversion erst darin liest |
 | Privilegierte Aktionen | Kleiner lokaler Systembroker plus eingeschränkte Fachadapter | Feste Operationsliste; keine allgemeine Kommandoausführung |
@@ -1348,7 +1348,9 @@ Clients. Das Profil enthält deshalb keine.
 | Einladungscodes | Stapel mit Bezeichnung, Erstellung, Ablauf, Anzahl, Widerruf; je Code nur ein HMAC-Prüfwert, verbrauchte Codes werden entfernt | Bis zum Ablauf nach acht Wochen oder zum Widerruf (entfernt im nächsten stündlichen Pflegelauf) |
 | Statistik der Lernspiele | Nur aus den Tageszahlen berechnete Summen (Konten, aktive Konten, gelöste Aufgaben, Aufgaben je Konto und Spieltag für 7 Tage, 4 Wochen, 12 Monate); Werte unter 5 verborgen | Nicht gespeichert; bei jedem Aufruf berechnet |
 | Tor-Freigaben | Chiffrat der Datei (Name, Typ und Inhalt nur darin), Onion-Adresse und ihr Schlüssel, Notiz des Betreibers, Anlage, Laufzeit, Ablauf, Downloadgrenze, Größe, Kopflänge, Zahl vollständiger und abgebrochener Downloads, letzter Download (Zeitpunkt), Zustand und Grund des Endes; keine Adressen oder Kennungen der Empfänger, kein Passwort | Chiffrat, Onion-Dienst und Schlüssel bis zum Ablauf (höchstens 31 Tage), zum Beenden oder bis zwei Minuten nach dem letzten erlaubten Download, dann sofort gelöscht; der Eintrag 30 Tage danach; nie in Sicherungen oder Wartungscheckpoints |
-| XMPP-Konten | In Prosody: Name, SCRAM-Prüfwerte, Anlage, letzte An- oder Abmeldung, Kontaktliste, Blockliste, Profil (vCard, PEP), Mitgliedschaften und Einstellungen der Gruppenchats, Push-Registrierungen der App; im Register: Name und Grundform, Herkunft (Adminbereich, PIN, Block), Anlage | Bis zur Löschung durch den Betreiber oder zum Ablauf des Blocks; keine Sicherung |
+| XMPP-Konten | In Prosody: Name, SCRAM-Prüfwerte, Anlage, letzte An- oder Abmeldung, Kontaktliste, Blockliste, Profil (vCard, PEP), Mitgliedschaften und Einstellungen der Gruppenchats, Push-Registrierungen der App; im Register: Name und Grundform, Herkunft (Adminbereich, PIN, Block), Anlage, Schalter „nicht automatisch löschen“, Zeitpunkt der letzten Vorwarnung | Bis zur Löschung durch den Betreiber, zum Ablauf des Blocks oder nach 6 Monaten ohne An- oder Abmeldung (Vorwarnung 14 Tage vorher); keine Sicherung |
+| XMPP-Namenssperren | Grundform gelöschter Namen und Ende der Sperre | 12 Monate nach der Löschung |
+| XMPP-Geräte | Je Konto und OMEMO-Gerät: Geräte-ID, Tag der letzten Aktivität (ohne Uhrzeit), 16 Hexzeichen eines SHA-256-Prüfwerts der Ressource, unter der das Gerät zuletzt gesehen wurde (Modul `mod_fw_geraete` in Prosodys Datenbank) | Solange das Gerät in der Geräteliste steht; höchstens 28 Tage ohne Aktivität; sofort mit dem Konto |
 | XMPP-Nachrichten | Nachrichten an abgemeldete Konten (Offline-Speicher); Verlauf der Gruppenchats nur im Arbeitsspeicher; kein Verlauf auf dem Server | Bis zur Abholung, höchstens 30 Tage; Gruppenverlauf bis zum Neustart von Prosody |
 | XMPP-Uploads | Datei, Name, Typ, Größe, hochladendes Konto, Zeitpunkt | 7 Tage; sofort mit dem Konto |
 | XMPP-Statistik | Je Kalendertag Nachrichten 1:1 und in Gruppen, aktive Konten, Konten, Uploads, belegter Speicher; keine Absender oder Empfänger | Zähler in Prosody 41 Tage, im Register 31 Tage |
@@ -1590,7 +1592,9 @@ genügt nicht. Beispiele für Hilfekategorien:
   verlangen. Hinweis, dass Mailempfang und -versand bis zum Nachweis inaktiv bleiben
   und wo die Prüfung später wiederholt wird.
 - Portkonflikt: betroffenen Port und sicher ermittelten Dienst nennen;
-  bestehende fremde Software nicht selbst löschen.
+  bestehende fremde Software nicht selbst löschen. Ein Port gilt als eigen belegt,
+  wenn einer der Prozesse, die den lauschenden Socket halten, ein eigener Dienst
+  ist; Kindprozesse erben ihn (Postfix `smtpd` je Verbindung, Dovecot `imap-login`).
 - Ressourcen/Werkzeug: gemessene sichere Zahlen, benötigte Mindestwerte und
   unterstützten Installations-/Paketweg nennen.
 - Signatur: zwischen fehlender Signatur, nicht passendem Schlüssel, geändertem
@@ -1712,7 +1716,7 @@ Schlichte Übersicht unter Hauptdomain und www mit Links zu den aktivierten
 Komponenten (auch zur Verwaltung der Tor-Freigaben unter tor., sobald diese aktiv
 sind; Wahl und Abwahl schreiben die Startseite neu) und danach „Sonstiges“. Oben neben dem Namen steht die Anzeige „Eigenes VPN“,
 unten eine Fußleiste mit drei gleich gestalteten Knöpfen: „Impressum“, die
-installierte Versionsnummer (etwa „v2.2“) und „Quelltext/GitHub“ auf das Repository
+installierte Versionsnummer (etwa „v2.3“) und „Quelltext/GitHub“ auf das Repository
 (neuer Tab). Die Versionsnummer ist bewusst öffentlich, damit Familienmitglieder
 sehen, ob ihr Wölkchen aktuell ist. Keine öffentliche Anzeige von Auslastung,
 Nutzern, Padlisten oder internen Fehlern. Hinweistext in einfacher Sprache:
@@ -2481,6 +2485,8 @@ Caddy (Ausgangsregel nach UID).
 |---|---|
 | Konten | höchstens 500 je Server; Anmeldung nur mit Passwort über TLS (SCRAM, Prüfwerte in Prosody) |
 | Selbstregistrierung über XMPP | aus; Konten entstehen nur im Adminbereich, als Block oder über die PIN-Seite |
+| Inaktive Konten | nach 6 Monaten ohne An- oder Abmeldung gelöscht (nie benutzte: 6 Monate nach der Anlage), Vorwarnung 14 Tage vorher, nie solange verbunden, abschaltbar je Konto; der Name bleibt 12 Monate gesperrt |
+| OMEMO-Geräte | nach 28 Tagen ohne Aktivität samt Schlüsselbündel aus der Geräteliste des Kontos entfernt |
 | Nachrichten | kein Verlauf auf dem Server (kein MAM); Nachrichten an abgemeldete Konten höchstens 30 Tage, danach löscht der tägliche Auftrag sie |
 | Gruppenchats | unter `gruppen.xmpp.`; nur Konten dieses Servers legen sie an; nur für Mitglieder, nicht öffentlich gelistet; Verlauf nur im Arbeitsspeicher (20 Nachrichten, höchstens 50) |
 | Uploads | 20 MB je Datei, 100 MB je Konto und Tag, nach 7 Tagen gelöscht; zusammen höchstens das Volume abzüglich einer Reserve (ein Viertel, höchstens 256 MB) |
@@ -2495,8 +2501,10 @@ nennt den Preis beider Wege: Spam von fremden Servern ist möglich (Absender las
 sich in jeder App blockieren); ohne Föderation gibt es keinen Push für iPhones.
 
 **Konten im Adminbereich.** Der Reiter „XMPP“ zeigt alle Konten mit Herkunft
-(Adminbereich, PIN-Seite, Block mit Namen), Anlage, letzter An- oder Abmeldung und
-Belegung durch Uploads. Der Betreiber legt Konten mit gewähltem Namen an (Passwort
+(Adminbereich, PIN-Seite, Block mit Namen), Anlage, letzter An- oder Abmeldung,
+Belegung durch Uploads und dem Tag, ab dem die automatische Löschung greift
+(hervorgehoben innerhalb der Vorwarnzeit, „nie (behalten)“ mit dem Schalter); dazu
+die Zahl gesperrter Namen. Der Betreiber legt Konten mit gewähltem Namen an (Passwort
 aus fünf Wörtern, einmal angezeigt), setzt neue Passwörter und löscht jedes Konto,
 auch eines aus einem Block; neue Passwörter und Löschen verlangen Häkchen und frische
 Bestätigung. Löschen entfernt Konto, Kontaktliste, wartende Nachrichten (Prosody)
@@ -2505,7 +2513,11 @@ und Unterstrich, mindestens ein Buchstabe, Sonderzeichen nicht am Rand und nicht
 doppelt; reservierte Namen (admin, root, postmaster, hausmeister und weitere) und
 anstößige Namen der Lernspiele sind gesperrt; zwei Namen, die sich nur durch Punkte,
 Ziffern-Buchstaben-Ähnlichkeiten oder Groß-/Kleinschreibung unterscheiden, gelten als
-gleich. Konten in Prosody ohne Eintrag im Register zeigt der Reiter als Warnung.
+gleich. Der Name eines gelöschten Kontos ist 12 Monate gesperrt, gleich ob der
+Betreiber, ein Blockablauf oder die automatische Löschung es entfernt hat, damit
+niemand unter der alten Adresse Nachrichten an die frühere Person bekommt; die
+Fehlermeldung nennt das Ende der Sperre, Blöcke würfeln keine gesperrten Namen.
+Konten in Prosody ohne Eintrag im Register zeigt der Reiter als Warnung.
 
 **Blöcke.** Wie die Testadressen-Blöcke (Abschnitt 15.7): 1 bis 200 Konten mit
 gewürfelten Namen und Passwörtern aus fünf Wörtern, gültig bis zu einem Datum von
@@ -2516,6 +2528,38 @@ erscheint einmal als druckbarer Text. Der Betreiber ändert das Ablaufdatum, set
 Häkchen und frischer Bestätigung. Am Ablauf löscht der tägliche Auftrag alle Konten
 des Blocks samt Kontakten und Uploads. Scheitert das Anlegen mittendrin, werden die
 schon angelegten Konten des Blocks wieder entfernt.
+
+**Inaktive Konten.** Der tägliche Auftrag `xmpp-pruefen` löscht Konten, die sich
+6 Monate weder an- noch abgemeldet haben (Prosodys `mod_account_activity`; nie
+benutzte Konten zählen ab der Anlage), mit Kontaktliste, wartenden Nachrichten und
+Uploads. 14 Tage vorher meldet `XMPP_KONTEN_INAKTIV` (Warnung, Mail) die Zahl der
+betroffenen Konten; gelöscht wird frühestens 14 Tage nach dieser Vorwarnung, auch
+wenn der Server zur Frist aus war. Meldet sich ein Konto danach wieder an oder ab,
+beginnt die Frist neu, und die alte Vorwarnung zählt nicht mehr. Nicht gelöscht
+werden Konten, die gerade verbunden sind oder deren Zustand Prosody nicht meldet,
+und Konten mit dem Schalter „nicht automatisch löschen“ (Adminbereich, je Konto,
+ohne frische Bestätigung, wieder abschaltbar). Sind Prosodys Daten nicht lesbar,
+löscht der Auftrag nichts. `XMPP_KONTEN_GELOESCHT` (Hinweis) nennt die Zahl gelöschter
+Konten; Namen stehen nie in Meldungen. Die Vorwarnung gilt als behoben, sobald kein
+angekündigtes Konto mehr aussteht (gelöscht, behalten oder wieder aktiv). Blockkonten fallen zusätzlich unter den
+Blockablauf; es gilt der frühere Tag.
+
+**Alte OMEMO-Geräte.** Jede App, die OMEMO nutzt, trägt eine Geräte-ID in die
+Geräteliste des Kontos ein (PEP, alte Fassung `eu.siacs.conversations.axolotl` und
+OMEMO 2) und legt dazu ein Schlüsselbündel ab; Kontakte verschlüsseln für jedes
+gelistete Gerät. Alte Handys bleiben sonst für immer in der Liste. Das eigene Modul
+`mod_fw_geraete` (im Programm eingebettet, MIT) hält je Gerät den Tag der letzten
+Aktivität fest: verschlüsselte Nachricht mit seiner ID, Veröffentlichung seines
+Bündels oder Eintrag in die Liste, An- oder Abmeldung der Ressource, unter der es
+zuletzt gesehen wurde, oder bestehende Verbindung beim Aufräumen. Die Ressource
+speichert es nur als gekürzten Prüfwert. Der tägliche Auftrag ruft über den
+Admin-Socket `fw:geraete_aufraeumen` auf: Geräte ohne Aktivität seit 28 Tagen
+entfernt Prosody aus der Liste und löscht ihr Bündel; Kontakte bekommen die neue
+Liste über die übliche PEP-Benachrichtigung. Geräte, die beim Update schon gelistet
+sind, zählen ab dem ersten Aufräumen. Wird eine App doch noch benutzt, trägt sie
+sich beim nächsten Verbinden selbst wieder ein (XEP-0384); bis dahin verschlüsseln
+Kontakte nicht für sie. Die Konfiguration enthält einen Prüfwert beider eigener
+Module, damit ein Update mit geändertem Modul Prosody neu startet.
 
 **Öffentliche Seite und PIN.** Unter `https://xmpp.HAUPTDOMAIN/` liegt eine
 öffentliche Seite mit Anleitung (Conversations aus F-Droid, Monal, Gajim, Dino),
@@ -2546,7 +2590,7 @@ aktiv ist. Mit einer PIN legt jemand dort selbst ein Konto an:
 Nachrichten 1:1 und in Gruppen (Nachrichten mit Text oder OMEMO, die Apps dieses Servers
 senden), aktive Konten (Anmeldungen), Konten insgesamt, Uploads und belegter Speicher.
 Prosody hat dafür keine Zähler; ein eigenes kleines Modul (`mod_fw_zaehler`, im
-Programm eingebettet) zählt im Arbeitsspeicher und schreibt alle fünf Minuten
+Programm eingebettet, MIT) zählt im Arbeitsspeicher und schreibt alle fünf Minuten
 Tagessummen. Der tägliche Auftrag übernimmt die Werte ins Register; der Reiter zeigt
 31 Tage als Schaubild und Tabelle. Zähler älter als 41 Tage werden gelöscht.
 
@@ -4322,6 +4366,12 @@ Reihenfolge:
    kein Leerlaufneustart.
 7. Nach Boot Sicherheitsgrenzen, Dienste und Datenzustände erneut prüfen.
 
+Die Funktionsprüfung nach Updates wartet je fester Unit bis zu 30 Sekunden, solange
+sie startet; als ausgefallen (`U2_UPDATE_FEHLGESCHLAGEN` mit „dienst“) zählt, was
+danach nicht läuft. Dienste, die planmäßig nicht laufen (nicht gewählte
+Komponenten, Dovecot während einer Vollsicherung), prüft sie wie die
+Ausfallüberwachung nicht.
+
 Ein U1-Update, das die Firewall- oder SSH-Konfiguration ändern würde, wird nicht
 unbeaufsichtigt installiert: Der Installer der neuen Freigabe erkennt das vor jeder
 Änderung, das Update wird zurückgestellt und gemeldet, und der Betreiber installiert
@@ -4785,7 +4835,7 @@ Steht in [PROZESS.md](PROZESS.md), Abschnitt 22 mit den Unterabschnitten 22.1 bi
 | T68 | Listenmasken: Tabelle und Masken wie die einfache Mengenfassung, Anfrage liefert genau die Listen, die sie sperren würden (Zufallsvergleich); eindeutige Einträge mit Elterndomain anderer Listen, Ausnahmen und Freigaben; Zählung beteiligt/allein über den Handler, Ausnahmen und Freigaben für keine Liste, Stunden nach 14 Tagen gelöscht, Entfernen mit der Liste; Speicher des Neuaufbaus mit den echten Standardlisten gemessen |
 | T69 | Komponentenwahl: Rückfrage je Komponente ohne Vorgabe (leere und ungültige Antworten wiederholt, Ende der Eingabe als nein), Zusammenfassung, Abbruch ohne Änderung; `--komponenten` mit Liste und `keine`, unbekannte und doppelte IDs abgelehnt, Pflicht ohne Terminal, beim Fortsetzen einer abgebrochenen Erstinstallation übernommen, auf eingerichteter Installation abgelehnt; RAM-Prüfung (alle Komponenten passen auf 2 GB, nicht auf 1,5 GiB); entfallene `--ohne-*`-Schalter mit Hinweis; im Labor frische Installation mit allen und mit keiner Komponente |
 | T70 | Tor-Freigaben: Chiffrat aus dem Browser mit Go-age entschlüsselbar (Name, Typ, Inhalt im Chiffrat); Passwortprüfung nur über Kopf und Nonce; Teilupload mit Wiederaufnahme, Größen- und Kopfprüfung; Download zählt nur vollständig, Grenze 1/10/unbegrenzt sperrt sofort und beendet nach zwei Minuten Nachlauf; Ablauf, vorzeitiges Ende und letzter Download löschen Datei und Onion, Einträge 30 Tage sichtbar; höchstens 20 aktive; Onion-Seite ohne Date-, Server- und Domainangaben; Onion-Schlüssel im Tor-Format mit passender Adresse; Broker nur für root und fw-torablage; Abwahl löscht alles; Update schaltet nur bei passenden Voraussetzungen ein; im Labor Upload, Download über Tor, Ablauf und Abwahl |
-| T71 | XMPP: Konfiguration ohne MAM und ohne Selbstregistrierung, Föderation an/aus mit `s2s_secure_auth` und Port 5269 nur mit Föderation; Portdatei nur mit festen Ports; Namen (Form, reserviert, gesperrt, Grundform); Konto, Passwort und Löschen über den Admin-Socket mit sicherer Lua-Zeichenkette; Block mit 1–200 Konten, gegenseitigen Kontakten, Rückbau bei Fehler, Ablauf löscht; höchstens 500 Konten; PIN: Länge, falsche PIN zählt, 3 je Quelle, 10 je Stunde, nach 100 geschlossen mit Meldung, Höchstzahl schließt, Tagesmeldung genau einmal; Seite prüft Host und Origin, strenge Header; Uploads eines Kontos werden mit ihm gelöscht; Adminseite mit frischer Bestätigung; im Labor: Anmeldung mit Conversations und Gajim, Gruppenchat, Upload, AppArmor ohne Verstöße |
+| T71 | XMPP: Konfiguration ohne MAM und ohne Selbstregistrierung, Föderation an/aus mit `s2s_secure_auth` und Port 5269 nur mit Föderation; Portdatei nur mit festen Ports; Namen (Form, reserviert, gesperrt, Grundform); Konto, Passwort und Löschen über den Admin-Socket mit sicherer Lua-Zeichenkette; Block mit 1–200 Konten, gegenseitigen Kontakten, Rückbau bei Fehler, Ablauf löscht; höchstens 500 Konten; PIN: Länge, falsche PIN zählt, 3 je Quelle, 10 je Stunde, nach 100 geschlossen mit Meldung, Höchstzahl schließt, Tagesmeldung genau einmal; Seite prüft Host und Origin, strenge Header; Uploads eines Kontos werden mit ihm gelöscht; Adminseite mit frischer Bestätigung; inaktive Konten: Löschtag aus letzter Aktivität oder Anlage, Vorwarnung genau einmal je Zeitraum, Löschung frühestens 14 Tage danach, neue Aktivität setzt zurück, nie bei verbundenem Konto, unbekanntem Zustand, unlesbaren Daten oder Schalter; gesperrte Namen (Grundform, Blöcke, Ablauf nach 12 Monaten); Meldungen nur mit Zahlen; OMEMO-Geräte: Aktivität aus Nachricht, Bündel, Liste und Ressource, Entfernen nach 28 Tagen samt Bündel (beide Fassungen), verbundene Geräte bleiben, Wiedereintrag möglich; im Labor: Anmeldung mit Conversations und Gajim, Gruppenchat, Upload, AppArmor ohne Verstöße |
 | T72 | Empfohlene Befehle: jeder empfohlene Root-Befehl von `familienwoelkchen` in Programm, Seiten, Vorlagen und Hauptdokumenten nennt einen echten Unterbefehl mit gültigen Optionen, Diagnose-Namen und Zugängen; jede Anmeldeseite empfiehlt `account-reset` mit ihrem eigenen Zugang; die Startseite verlinkt tor. genau bei aktiven Tor-Freigaben und wird bei Wahl und Abwahl neu geschrieben; die VPN-Eingangsregeln lassen die Komponentenports zu (XMPP aus dem eigenen VPN), ohne eine Netzänderung mit SSH-Bestätigung auszulösen |
 
 Datenschutztests können nur die untersuchten Pfade und Versionen nachweisen;

@@ -304,7 +304,7 @@ func prosodyGID() (int, error) {
 	return strconv.Atoi(g.Gid)
 }
 
-// xmppGrundlage legt Verzeichnisse, Zählmodul, Dienstkonfiguration und die
+// xmppGrundlage legt Verzeichnisse, eigene Module, Dienstkonfiguration und die
 // leere Caddy-Datei an (immer).
 func xmppGrundlage(domain string) error {
 	gid, err := prosodyGID()
@@ -326,8 +326,10 @@ func xmppGrundlage(domain string) error {
 			return err
 		}
 	}
-	if _, err := sysx.WriteFileAtomic(filepath.Join(xmpp.ModulDir, xmpp.ZaehlerDatei), xmpp.ZaehlerModul, 0o640, 0, gid); err != nil {
-		return err
+	for n, b := range xmpp.Module() {
+		if _, err := sysx.WriteFileAtomic(filepath.Join(xmpp.ModulDir, n), b, 0o640, 0, gid); err != nil {
+			return err
+		}
 	}
 	if !xmpp.GueltigeDomain(domain) {
 		return errors.New("Hauptdomain ungültig")

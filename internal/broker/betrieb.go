@@ -367,7 +367,7 @@ func init() {
 				zustaende := UnitZustaende(ctx, FixedUnits)
 				for _, u := range FixedUnits {
 					p := unitParam[u]
-					if ncAbsichtlichGestoppt(u) || epAbsichtlichGestoppt(u) || torAbsichtlichGestoppt(u) || lernenAbsichtlichGestoppt(u) || torDateienAbsichtlichGestoppt(u) || xmppAbsichtlichGestoppt(u) || mailAbsichtlichGestoppt(u) || vollbackupGesperrt(u) {
+					if AbsichtlichGestoppt(u) {
 						st.ResolveParam(ctx, "DIENST_AUSGEFALLEN", "system", p)
 						continue
 					}
@@ -615,4 +615,12 @@ func init() {
 	em.allowed = append(em.allowed, "fw-protokoll")
 	operations["ereignis.melden"] = em
 	FixedUnits = append(FixedUnits, "familienwoelkchen-monitor.service", "familienwoelkchen-protokoll.service")
+}
+
+// AbsichtlichGestoppt meldet Units aus FixedUnits, die planmäßig nicht laufen:
+// Dienste nicht gewählter Komponenten, Notbetrieb bei voller Platte (nur im
+// Broker bekannt) und Dovecot während einer Vollsicherung.
+func AbsichtlichGestoppt(u string) bool {
+	return ncAbsichtlichGestoppt(u) || epAbsichtlichGestoppt(u) || torAbsichtlichGestoppt(u) || lernenAbsichtlichGestoppt(u) ||
+		torDateienAbsichtlichGestoppt(u) || xmppAbsichtlichGestoppt(u) || mailAbsichtlichGestoppt(u) || vollbackupGesperrt(u)
 }

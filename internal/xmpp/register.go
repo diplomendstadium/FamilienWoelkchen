@@ -1,7 +1,9 @@
 package xmpp
 
 // Kontenregister (nur root: Broker und Jobausführer). Es hält je Konto die
-// Herkunft (Adminbereich, PIN-Seite oder Block), die Blöcke mit Ablauf, die
+// Herkunft (Adminbereich, PIN-Seite oder Block) mit dem Schalter „nicht
+// automatisch löschen“ und dem Tag der Vorwarnung, die Sperren gelöschter
+// Namen, die Blöcke mit Ablauf, die
 // PIN als Argon2id-Prüfwert mit Gültigkeit und Zählern und die
 // Tagesstatistik der letzten 31 Tage. Passwörter der Konten kennt nur
 // Prosody.
@@ -55,6 +57,11 @@ var registerMigrationen = []string{
 		uploads INTEGER NOT NULL,
 		belegung INTEGER NOT NULL
 	);`,
+	// v2.3: Löschung inaktiver Konten (Schalter, Vorwarnung) und Sperre
+	// gelöschter Namen.
+	`ALTER TABLE konto ADD COLUMN behalten INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE konto ADD COLUMN gewarnt INTEGER NOT NULL DEFAULT 0;
+	CREATE TABLE namensperre (grundform TEXT PRIMARY KEY, bis INTEGER NOT NULL);`,
 }
 
 // RegisterPfad ist im Test ersetzbar.
@@ -96,6 +103,10 @@ type Konto struct {
 	BlockID   int64  `json:"block_id,omitempty"`
 	BlockName string `json:"block_name,omitempty"`
 	Erstellt  int64  `json:"erstellt"`
+	// Behalten: nicht automatisch löschen. Gewarnt: Zeitpunkt der letzten
+	// Vorwarnung an den Betreiber (0: nie).
+	Behalten bool  `json:"behalten,omitempty"`
+	Gewarnt  int64 `json:"gewarnt,omitempty"`
 }
 
 // ErrZuVieleKonten meldet das Erreichen von MaxKonten.
@@ -103,7 +114,7 @@ var ErrZuVieleKonten = errors.New("Der Server hat schon die Höchstzahl von 500 
 
 // Konten liefert alle Konten nach Namen.
 func (r *Register) Konten(ctx context.Context) ([]Konto, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT k.name, k.herkunft, COALESCE(k.block_id, 0), COALESCE(b.name, ''), k.erstellt
+	rows, err := r.db.QueryContext(ctx, `SELECT k.name, k.herkunft, COALESCE(k.block_id, 0), COALESCE(b.name, ''), k.erstellt, k.behalten, k.gewarnt
 		FROM konto k LEFT JOIN block b ON b.id = k.block_id ORDER BY k.name`)
 	if err != nil {
 		return nil, err
@@ -112,7 +123,7 @@ func (r *Register) Konten(ctx context.Context) ([]Konto, error) {
 	out := []Konto{}
 	for rows.Next() {
 		var k Konto
-		if err := rows.Scan(&k.Name, &k.Herkunft, &k.BlockID, &k.BlockName, &k.Erstellt); err != nil {
+		if err := rows.Scan(&k.Name, &k.Herkunft, &k.BlockID, &k.BlockName, &k.Erstellt, &k.Behalten, &k.Gewarnt); err != nil {
 			return nil, err
 		}
 		out = append(out, k)
@@ -154,9 +165,58 @@ func (r *Register) KontoAustragen(ctx context.Context, name string) error {
 // KontoNach liefert ein Konto.
 func (r *Register) KontoNach(ctx context.Context, name string) (Konto, error) {
 	var k Konto
-	err := r.db.QueryRowContext(ctx, `SELECT k.name, k.herkunft, COALESCE(k.block_id, 0), COALESCE(b.name, ''), k.erstellt
-		FROM konto k LEFT JOIN block b ON b.id = k.block_id WHERE k.name = ?`, name).Scan(&k.Name, &k.Herkunft, &k.BlockID, &k.BlockName, &k.Erstellt)
+	err := r.db.QueryRowContext(ctx, `SELECT k.name, k.herkunft, COALESCE(k.block_id, 0), COALESCE(b.name, ''), k.erstellt, k.behalten, k.gewarnt
+		FROM konto k LEFT JOIN block b ON b.id = k.block_id WHERE k.name = ?`, name).Scan(&k.Name, &k.Herkunft, &k.BlockID, &k.BlockName, &k.Erstellt, &k.Behalten, &k.Gewarnt)
 	return k, err
+}
+
+// KontoBehalten setzt den Schalter „nicht automatisch löschen“.
+func (r *Register) KontoBehalten(ctx context.Context, name string, behalten bool) error {
+	res, err := r.db.ExecContext(ctx, `UPDATE konto SET behalten = ? WHERE name = ?`, behalten, name)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+// KontoGewarnt hält die Vorwarnung fest.
+func (r *Register) KontoGewarnt(ctx context.Context, name string, jetzt int64) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE konto SET gewarnt = ? WHERE name = ?`, jetzt, name)
+	return err
+}
+
+// NameSperren sperrt die Grundform eines gelöschten Namens bis bis (eine
+// längere Sperre bleibt).
+func (r *Register) NameSperren(ctx context.Context, grundform string, bis int64) error {
+	_, err := r.db.ExecContext(ctx, `INSERT INTO namensperre (grundform, bis) VALUES (?, ?)
+		ON CONFLICT (grundform) DO UPDATE SET bis = max(bis, excluded.bis)`, grundform, bis)
+	return err
+}
+
+// NameGesperrtBis liefert das Ende der Sperre einer Grundform (0: frei).
+func (r *Register) NameGesperrtBis(ctx context.Context, grundform string, jetzt int64) (int64, error) {
+	var bis int64
+	err := r.db.QueryRowContext(ctx, `SELECT bis FROM namensperre WHERE grundform = ? AND bis > ?`, grundform, jetzt).Scan(&bis)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return bis, err
+}
+
+// SperrenAufraeumen löscht abgelaufene Namenssperren.
+func (r *Register) SperrenAufraeumen(ctx context.Context, jetzt int64) error {
+	_, err := r.db.ExecContext(ctx, `DELETE FROM namensperre WHERE bis <= ?`, jetzt)
+	return err
+}
+
+// Sperren ist die Zahl der gesperrten Namen.
+func (r *Register) Sperren(ctx context.Context, jetzt int64) (int, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx, `SELECT count(*) FROM namensperre WHERE bis > ?`, jetzt).Scan(&n)
+	return n, err
 }
 
 // Block ist ein Konten-Block.
@@ -427,7 +487,7 @@ func (r *Register) StatistikLesen(ctx context.Context, aeltester string) (map[st
 
 // Leeren löscht das ganze Register (Abwahl).
 func (r *Register) Leeren(ctx context.Context) error {
-	for _, q := range []string{`DELETE FROM konto`, `DELETE FROM block`, `DELETE FROM pin`, `DELETE FROM pin_stunde`, `DELETE FROM pin_tag`, `DELETE FROM statistik`} {
+	for _, q := range []string{`DELETE FROM konto`, `DELETE FROM block`, `DELETE FROM pin`, `DELETE FROM pin_stunde`, `DELETE FROM pin_tag`, `DELETE FROM statistik`, `DELETE FROM namensperre`} {
 		if _, err := r.db.ExecContext(ctx, q); err != nil {
 			return err
 		}

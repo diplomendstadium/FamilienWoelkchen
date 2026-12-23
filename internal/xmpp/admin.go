@@ -141,6 +141,51 @@ func KontoLoeschen(ctx context.Context, name, host string) error {
 	return err
 }
 
+// KontoOnline fragt Prosodys mod_account_activity, ob das Konto gerade
+// verbunden ist („JJJJ-MM-TT hh:mm:ss (online)“).
+func KontoOnline(ctx context.Context, name, host string) (bool, error) {
+	if err := NameFormPruefen(name); err != nil {
+		return false, err
+	}
+	s, err := shell(ctx, "user:activity("+LuaString(name+"@"+host)+")")
+	if err != nil {
+		return false, err
+	}
+	return onlineAntwort(s)
+}
+
+func onlineAntwort(s string) (bool, error) {
+	switch {
+	case strings.HasSuffix(s, "(online)"):
+		return true, nil
+	case strings.HasSuffix(s, "(offline)"), s == "No activity", strings.HasSuffix(s, "No activity"):
+		return false, nil
+	}
+	return false, errors.New("Prosody: unerwartete Antwort auf user:activity")
+}
+
+// GeraeteAufraeumen entfernt OMEMO-Geräte ohne Aktivität seit GeraeteTage
+// Tagen aus den Gerätelisten aller Konten (eigenes Modul fw_geraete) und
+// liefert ihre Zahl.
+func GeraeteAufraeumen(ctx context.Context, host string) (int, error) {
+	s, err := shell(ctx, "fw:geraete_aufraeumen("+LuaString(host)+")")
+	if err != nil {
+		return 0, err
+	}
+	return geraeteAntwort(s)
+}
+
+func geraeteAntwort(s string) (int, error) {
+	var n, fehler int
+	if _, err := fmt.Sscanf(strings.TrimPrefix(s, "OK: "), "entfernt %d fehler %d", &n, &fehler); err != nil {
+		return 0, errors.New("Prosody: unerwartete Antwort beim Aufräumen der OMEMO-Geräte")
+	}
+	if fehler > 0 {
+		return n, fmt.Errorf("OMEMO-Geräte: Aufräumen bei %d Konten gescheitert", fehler)
+	}
+	return n, nil
+}
+
 // Erreichbar prüft den Admin-Socket mit einem harmlosen Befehl.
 func Erreichbar(ctx context.Context) error {
 	_, err := shell(ctx, "server:version()")

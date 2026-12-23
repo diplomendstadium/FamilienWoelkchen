@@ -23,10 +23,12 @@ func TestXMPPSeite(t *testing.T) {
 	heute := u.uhr.now().In(berlin).Format(time.DateOnly)
 	ansicht := xmpp.Ansicht{
 		Konten: []xmpp.KontoAnsicht{
-			{Konto: xmpp.Konto{Name: "anna", Herkunft: xmpp.HerkunftAdmin, Erstellt: 1765000000}, Aktiv: 1765800000, Uploads: 2_500_000},
-			{Konto: xmpp.Konto{Name: "berta", Herkunft: xmpp.HerkunftPIN, Erstellt: 1765000000}},
-			{Konto: xmpp.Konto{Name: "kiwi.7", Herkunft: xmpp.HerkunftBlock, BlockID: 1, BlockName: "Klasse 5b", Erstellt: 1765000000}},
+			{Konto: xmpp.Konto{Name: "anna", Herkunft: xmpp.HerkunftAdmin, Erstellt: 1765000000}, Aktiv: 1765800000, Uploads: 2_500_000,
+				LoeschtAm: u.uhr.now().AddDate(0, 3, 0).Unix()},
+			{Konto: xmpp.Konto{Name: "berta", Herkunft: xmpp.HerkunftPIN, Erstellt: 1765000000}, LoeschtAm: u.uhr.now().AddDate(0, 0, 5).Unix()},
+			{Konto: xmpp.Konto{Name: "kiwi.7", Herkunft: xmpp.HerkunftBlock, BlockID: 1, BlockName: "Klasse 5b", Erstellt: 1765000000, Behalten: true}},
 		},
+		Sperren:   2,
 		Bloecke:   []xmpp.Block{{ID: 1, Name: "Klasse 5b", Ablauf: "2027-01-31", Konten: 1, Erstellt: 1765000000}},
 		PIN:       &xmpp.PIN{Aktiv: true, GueltigBis: u.uhr.now().Add(48 * time.Hour).Unix(), MaxKonten: 10, Konten: 1},
 		PINOffen:  true,
@@ -38,7 +40,10 @@ func TestXMPPSeite(t *testing.T) {
 		"groesse": 1_000_000_000, "genutzt": 12_000_000, "vergroesserbar": 3_000_000_000, "ansicht": ansicht}}
 	b := c.do("GET", "/xmpp", nil).Body.String()
 	for _, want := range []string{"anna@xmpp.familie.test", "PIN-Seite", "Block „Klasse 5b“", "2,5 MB", "31.01.2027", "Föderation ausschalten",
-		"gruppen.xmpp", "Conversations", "Monal", "Gajim", "Dino", "1:1", "Nachrichten je Tag", "XMPP abwählen", "<svg"} {
+		"gruppen.xmpp", "Conversations", "Monal", "Gajim", "Dino", "1:1", "Nachrichten je Tag", "XMPP abwählen", "<svg",
+		"ab " + u.uhr.now().AddDate(0, 3, 0).In(berlin).Format("02.01.2006"),
+		`<span class="zustand warn">ab ` + u.uhr.now().AddDate(0, 0, 5).In(berlin).Format("02.01.2006"),
+		"nie (behalten)", "Wieder automatisch löschen", "Nicht automatisch löschen", "2 gesperrte Namen"} {
 		if !strings.Contains(b, want) {
 			t.Errorf("Seite ohne %q", want)
 		}
@@ -53,6 +58,17 @@ func TestXMPPSeite(t *testing.T) {
 	}
 	if a := u.br.args[len(u.br.args)-1].(map[string]string); a["name"] != "carla" {
 		t.Errorf("Name nicht normalisiert: %v", a)
+	}
+
+	// Schalter „nicht automatisch löschen“: ohne frische Bestätigung.
+	u.br.daten["xmpp.konto.behalten"] = map[string]any{"behalten": true}
+	v = url.Values{"csrf": {c.csrf("/xmpp")}, "aktion": {"behalten"}, "name": {"berta"}, "behalten": {"ja"}}
+	wantRedirect(t, c.do("POST", "/xmpp/konto", v), "/xmpp#konten")
+	if a := u.br.args[len(u.br.args)-1].(map[string]any); a["name"] != "berta" || a["behalten"] != true {
+		t.Errorf("Schalter: %v", a)
+	}
+	if !strings.Contains(c.do("GET", "/xmpp", nil).Body.String(), "wird nicht mehr automatisch gelöscht") {
+		t.Error("Schalter ohne Hinweis")
 	}
 
 	// Fehler der Fachlogik als Hinweis.

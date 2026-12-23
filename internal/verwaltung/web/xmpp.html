@@ -48,9 +48,12 @@
 <p class="leise">3 bis 20 Zeichen: Kleinbuchstaben, Ziffern, Punkt, Bindestrich, Unterstrich. Das Passwort aus fünf Wörtern steht danach einmal auf dem Bildschirm.</p>
 </form>
 {{if .Konten}}<table>
-<thead><tr><th scope="col">Adresse</th><th scope="col">Herkunft</th><th scope="col">Angelegt</th><th scope="col">Zuletzt aktiv</th><th scope="col">Uploads</th><th scope="col">Aktionen</th></tr></thead>
+<thead><tr><th scope="col">Adresse</th><th scope="col">Herkunft</th><th scope="col">Angelegt</th><th scope="col">Zuletzt aktiv</th><th scope="col">Uploads</th><th scope="col">Automatisch gelöscht</th><th scope="col">Aktionen</th></tr></thead>
 <tbody>{{range .Konten}}<tr><td><code>{{.Adresse}}</code>{{if .Unbekannt}} <span class="zustand warn">fehlt in Prosody</span>{{end}}</td><td>{{.Herkunft}}</td><td>{{.Erstellt}}</td><td>{{.Aktiv}}</td><td>{{.Uploads}}</td>
+<td>{{if .Behalten}}nie (behalten){{else if .LoeschtBald}}<span class="zustand warn">ab {{.Loescht}}</span>{{else if .Loescht}}ab {{.Loescht}}{{else}}–{{end}}</td>
 <td><details><summary>Ändern</summary>
+<form method="post" action="/xmpp/konto"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="behalten"><input type="hidden" name="name" value="{{.Name}}">
+{{if .Behalten}}<input type="hidden" name="behalten" value="nein"><button class="zweit" type="submit">Wieder automatisch löschen</button>{{else}}<input type="hidden" name="behalten" value="ja"><button class="zweit" type="submit">Nicht automatisch löschen</button>{{end}}</form>
 <form method="post" action="/xmpp/konto"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="passwort"><input type="hidden" name="name" value="{{.Name}}">
 <label><input type="checkbox" name="verstanden" value="ja" required> Das bisherige Passwort wird sofort ungültig.</label>
 <button class="zweit" type="submit">Neues Passwort</button></form>
@@ -58,6 +61,7 @@
 <label><input type="checkbox" name="verstanden" value="ja" required> Konto, Kontaktliste, wartende Nachrichten und Uploads werden gelöscht.</label>
 <button class="gefahr" type="submit">Konto löschen</button></form>
 </details></td></tr>{{end}}</tbody></table>{{else}}<p>Noch keine Konten.</p>{{end}}
+<p class="leise">Konten ohne An- oder Abmeldung seit {{.InaktivMonate}} Monaten löscht der Server automatisch, nie benutzte Konten {{.InaktivMonate}} Monate nach der Anlage. {{.VorwarnTage}} Tage vorher bekommst du eine Mail. Verbundene Konten bleiben. Der Name eines gelöschten Kontos ist danach {{.SperreMonate}} Monate gesperrt, damit niemand Nachrichten an die frühere Person bekommt{{if .Sperren}} (gerade {{.Sperren}} gesperrte Namen){{end}}.</p>
 {{if .Fremd}}<p class="meldung warnung">Prosody kennt Konten, die FamilienWölkchen nicht angelegt hat: {{range $i, $n := .Fremd}}{{if $i}}, {{end}}<code>{{$n}}</code>{{end}}. Bitte den Selbsttest ansehen.</p>{{end}}
 </div>
 

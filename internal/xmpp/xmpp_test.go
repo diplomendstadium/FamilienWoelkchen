@@ -2,6 +2,7 @@ package xmpp
 
 import (
 	"context"
+	"encoding/json"
 	"encoding/xml"
 	"errors"
 	"io"
@@ -58,7 +59,7 @@ func TestKonfig(t *testing.T) {
 		}
 		for _, muss := range []string{`VirtualHost "xmpp.familie.test"`, `Component "gruppen.xmpp.familie.test" "muc"`,
 			`Component "upload.xmpp.familie.test" "http_file_share"`, "allow_registration = false", "s2s_secure_auth = true",
-			"c2s_require_encryption = true", `"fw_zaehler"`, "restrict_room_creation", `storage = "sql"`, "http_file_share_size_limit = 20000000"} {
+			"c2s_require_encryption = true", `"fw_zaehler"`, `"fw_geraete"`, "fw_geraete_tage = 28", "-- Eigene Module: " + modulPruefwert(), "restrict_room_creation", `storage = "sql"`, "http_file_share_size_limit = 20000000"} {
 			if !strings.Contains(k, muss) {
 				t.Errorf("Föderation %v: %q fehlt", foed, muss)
 			}
@@ -71,6 +72,11 @@ func TestKonfig(t *testing.T) {
 		if aus := strings.Contains(k, `modules_disabled = { "s2s" }`); aus == foed {
 			t.Errorf("Föderation %v: s2s-Schalter falsch", foed)
 		}
+	}
+	// Die Module stehen im Binärprogramm, jedes mit seinem Shell-Befehl bzw.
+	// Speicher.
+	if !strings.Contains(string(GeraeteModul), `name = "geraete_aufraeumen"`) || !strings.Contains(string(ZaehlerModul), ZaehlerStore) {
+		t.Error("eigene Module unvollständig eingebettet")
 	}
 	if _, err := Konfig(KonfigDaten{Domain: `x"; os.execute("id`}); err == nil {
 		t.Error("ungültige Domain angenommen")
@@ -196,6 +202,11 @@ type fakeKonten struct {
 	konten  map[string]string
 	daten   [][]string
 	fehlBei string
+	// aktiv: letzte An- oder Abmeldung je Konto; online: verbunden;
+	// datenFehler: Prosodys Daten nicht lesbar.
+	aktiv       map[string]int64
+	online      map[string]bool
+	datenFehler bool
 }
 
 func testDienst(t *testing.T) (*Dienst, *fakeKonten, *time.Time) {
@@ -205,14 +216,21 @@ func testDienst(t *testing.T) (*Dienst, *fakeKonten, *time.Time) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { reg.Close() })
-	f := &fakeKonten{konten: map[string]string{}}
+	f := &fakeKonten{konten: map[string]string{}, aktiv: map[string]int64{}, online: map[string]bool{}}
 	jetzt := time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC)
 	d := NeuerDienst("familie.test", reg, func(_ context.Context, args ...string) ([]byte, error) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		f.daten = append(f.daten, args)
 		if args[0] == "uebersicht" {
-			return []byte(`{"konten":[],"tage":{}}`), nil
+			if f.datenFehler {
+				return nil, errors.New("Prosody angehalten")
+			}
+			u := Uebersicht{Konten: []KontoDaten{}, Tage: map[string]*TagDaten{}}
+			for n := range f.konten {
+				u.Konten = append(u.Konten, KontoDaten{Name: n, Aktiv: f.aktiv[n]})
+			}
+			return json.Marshal(u)
 		}
 		return []byte("{}"), nil
 	})
@@ -245,6 +263,12 @@ func testDienst(t *testing.T) (*Dienst, *fakeKonten, *time.Time) {
 		delete(f.konten, name)
 		return nil
 	}
+	d.Online = func(_ context.Context, name, host string) (bool, error) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		return f.online[name], nil
+	}
+	d.Geraete = func(context.Context, string) (int, error) { return 0, nil }
 	return d, f, &jetzt
 }
 
@@ -378,12 +402,12 @@ func TestPIN(t *testing.T) {
 	}
 	// Sammelmeldung: am Folgetag zwei neue Konten für gestern, danach nichts.
 	*jetzt = jetzt.Add(24 * time.Hour)
-	tage, err := d.Taeglich(ctx, 0)
-	if err != nil || len(tage) != 1 || tage["2026-12-16"] != 2 {
-		t.Errorf("Sammelmeldung: %v %v", tage, err)
+	te, err := d.Taeglich(ctx, 0)
+	if err != nil || len(te.PINTage) != 1 || te.PINTage["2026-12-16"] != 2 {
+		t.Errorf("Sammelmeldung: %v %v", te, err)
 	}
-	if tage, _ := d.Taeglich(ctx, 0); len(tage) != 0 {
-		t.Errorf("doppelt gemeldet: %v", tage)
+	if te, _ := d.Taeglich(ctx, 0); len(te.PINTage) != 0 {
+		t.Errorf("doppelt gemeldet: %v", te)
 	}
 	// Globale Grenze je Stunde, danach Sperre nach 100 Fehlversuchen.
 	if err := d.PINSetzen(ctx, "herbstfest", 14, 10); err != nil {
@@ -427,5 +451,174 @@ func TestMaxKonten(t *testing.T) {
 	}
 	if _, err := d.KontoAnlegen(ctx, "einer"); err == nil {
 		t.Error("Konto über die Höchstzahl angelegt")
+	}
+}
+
+func TestInaktiveKonten(t *testing.T) {
+	ctx := context.Background()
+	d, f, jetzt := testDienst(t)
+	var ereignisse []string
+	d.Ereignis = func(_ context.Context, code string, _ map[string]string) { ereignisse = append(ereignisse, code) }
+	for _, n := range []string{"anna", "bert", "cleo", "dina"} {
+		if _, err := d.KontoAnlegen(ctx, n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	start := jetzt.In(d.Loc)
+	// anna: nie benutzt (Frist ab Anlage); bert: vor einem Monat aktiv;
+	// cleo: behalten; dina: verbunden.
+	f.aktiv["bert"] = start.AddDate(0, 1, 0).Unix()
+	if err := d.KontoBehalten(ctx, "cleo", true); err != nil {
+		t.Fatal(err)
+	}
+	var e *Eingabefehler
+	if err := d.KontoBehalten(ctx, "gibtsnicht", true); !errors.As(err, &e) {
+		t.Errorf("Schalter für fehlendes Konto: %v", err)
+	}
+	f.online["dina"] = true
+
+	// Kurz vor der Vorwarnung: nichts.
+	*jetzt = start.AddDate(0, InaktivMonate, -VorwarnTage-1)
+	if te, err := d.Taeglich(ctx, 0); err != nil || te.Gewarnt != 0 || te.Geloescht != 0 {
+		t.Fatalf("zu früh: %+v %v", te, err)
+	}
+	a, err := d.Ansehen(ctx, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	am := map[string]int64{}
+	for _, k := range a.Konten {
+		am[k.Name] = k.LoeschtAm
+	}
+	if am["anna"] != start.AddDate(0, InaktivMonate, 0).Unix() || am["cleo"] != 0 ||
+		am["bert"] != start.AddDate(0, 1+InaktivMonate, 0).Unix() {
+		t.Errorf("Löschtermine: %v", am)
+	}
+	// Vorwarnung für anna und dina, einmal.
+	*jetzt = start.AddDate(0, InaktivMonate, -VorwarnTage)
+	if te, err := d.Taeglich(ctx, 0); err != nil || te.Gewarnt != 2 || te.Geloescht != 0 || te.Angekuendigt != 2 {
+		t.Fatalf("Vorwarnung: %+v %v", te, err)
+	}
+	*jetzt = jetzt.AddDate(0, 0, 1)
+	if te, _ := d.Taeglich(ctx, 0); te.Gewarnt != 0 {
+		t.Errorf("doppelt gewarnt: %+v", te)
+	}
+	// Nach der Frist: anna gelöscht, dina verbunden, cleo behalten, bert
+	// noch nicht fällig.
+	*jetzt = start.AddDate(0, InaktivMonate, 0)
+	if te, err := d.Taeglich(ctx, 0); err != nil || te.Geloescht != 1 || te.Angekuendigt != 1 {
+		t.Fatalf("Löschung: %+v %v", te, err)
+	}
+	if _, ok := f.konten["anna"]; ok || len(f.konten) != 3 {
+		t.Errorf("Konten nach Löschung: %v", f.konten)
+	}
+	// Ohne lesbare Daten aus Prosody wird nichts gelöscht.
+	f.online["dina"] = false
+	f.datenFehler = true
+	*jetzt = jetzt.AddDate(0, 0, 1)
+	if te, _ := d.Taeglich(ctx, 0); te.Geloescht != 0 || len(f.konten) != 3 || te.Angekuendigt != -1 {
+		t.Errorf("trotz Datenfehler gelöscht: %+v", te)
+	}
+	f.datenFehler = false
+	// Fehler bei der Online-Abfrage: nicht löschen.
+	d.Online = func(context.Context, string, string) (bool, error) { return false, errors.New("Socket weg") }
+	if te, _ := d.Taeglich(ctx, 0); te.Geloescht != 0 {
+		t.Errorf("trotz unbekanntem Zustand gelöscht: %+v", te)
+	}
+	d.Online = func(_ context.Context, n, _ string) (bool, error) { return f.online[n], nil }
+	if te, _ := d.Taeglich(ctx, 0); te.Geloescht != 1 {
+		t.Errorf("dina nach Abmeldung: %+v", te)
+	}
+	// Neue Aktivität nach einer Vorwarnung: Die alte zählt nicht mehr.
+	*jetzt = start.AddDate(0, 1+InaktivMonate, -VorwarnTage)
+	if te, _ := d.Taeglich(ctx, 0); te.Gewarnt != 1 {
+		t.Fatalf("bert nicht gewarnt: %+v", te)
+	}
+	f.aktiv["bert"] = jetzt.Unix()
+	*jetzt = start.AddDate(0, 1+InaktivMonate, 1)
+	if te, _ := d.Taeglich(ctx, 0); te.Geloescht != 0 || te.Gewarnt != 0 {
+		t.Errorf("bert trotz Aktivität: %+v", te)
+	}
+	// Gelöschte Namen sind gesperrt, auch in Grundform und für Blöcke.
+	if _, err := d.KontoAnlegen(ctx, "a.nna"); !errors.As(err, &e) || !strings.Contains(err.Error(), "gesperrt") {
+		t.Errorf("gesperrter Name: %v", err)
+	}
+	if a, _ := d.Ansehen(ctx, 0); a.Sperren != 2 {
+		t.Errorf("Sperren: %d", a.Sperren)
+	}
+	*jetzt = start.AddDate(0, InaktivMonate+SperreMonate, 2)
+	if _, err := d.Taeglich(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := d.Reg.Sperren(ctx, 0); n != 0 {
+		t.Errorf("abgelaufene Sperren übrig: %d", n)
+	}
+	if _, err := d.KontoAnlegen(ctx, "anna"); err != nil {
+		t.Errorf("nach Ablauf der Sperre: %v", err)
+	}
+}
+
+func TestLoeschPlanNachWarnung(t *testing.T) {
+	d, _, _ := testDienst(t)
+	anlage := time.Date(2026, 1, 10, 12, 0, 0, 0, time.UTC)
+	k := Konto{Name: "x", Erstellt: anlage.Unix()}
+	frist := anlage.AddDate(0, InaktivMonate, 0)
+	// Erst nach der Frist zum ersten Mal geprüft (Server war aus): volle
+	// VorwarnTage ab der Warnung.
+	spaet := frist.AddDate(0, 0, 3)
+	p := d.loeschPlan(k, 0, spaet)
+	if !p.Warnen || p.Loeschen || p.Am != spaet.AddDate(0, 0, VorwarnTage).Unix() {
+		t.Errorf("späte Warnung: %+v", p)
+	}
+	k.Gewarnt = spaet.Unix()
+	if p := d.loeschPlan(k, 0, spaet.AddDate(0, 0, VorwarnTage-1)); p.Loeschen || p.Warnen {
+		t.Errorf("vor Ablauf der Warnfrist: %+v", p)
+	}
+	if p := d.loeschPlan(k, 0, spaet.AddDate(0, 0, VorwarnTage)); !p.Loeschen {
+		t.Errorf("nach Ablauf der Warnfrist: %+v", p)
+	}
+	k.Behalten = true
+	if p := d.loeschPlan(k, 0, spaet.AddDate(1, 0, 0)); p != (LoeschPlan{}) {
+		t.Errorf("behalten: %+v", p)
+	}
+}
+
+func TestGeraete(t *testing.T) {
+	ctx := context.Background()
+	d, _, _ := testDienst(t)
+	var host string
+	d.Geraete = func(_ context.Context, h string) (int, error) { host = h; return 3, nil }
+	if te, err := d.Taeglich(ctx, 0); err != nil || te.Geraete != 3 || host != "xmpp.familie.test" {
+		t.Errorf("Aufräumen: %+v %v %q", te, err, host)
+	}
+	d.Geraete = func(context.Context, string) (int, error) { return 0, errors.New("Socket weg") }
+	if _, err := d.Taeglich(ctx, 0); err == nil || !strings.Contains(err.Error(), "Socket weg") {
+		t.Errorf("Fehler nicht gemeldet: %v", err)
+	}
+	for s, want := range map[string]int{"OK: entfernt 0 fehler 0": 0, "entfernt 12 fehler 0": 12} {
+		if n, err := geraeteAntwort(s); err != nil || n != want {
+			t.Errorf("%q: %d %v", s, n, err)
+		}
+	}
+	if n, err := geraeteAntwort("entfernt 2 fehler 1"); err == nil || n != 2 {
+		t.Errorf("Teilfehler: %d %v", n, err)
+	}
+	if _, err := geraeteAntwort("Unknown command"); err == nil {
+		t.Error("unerwartete Antwort angenommen")
+	}
+}
+
+func TestOnlineAntwort(t *testing.T) {
+	for s, want := range map[string]bool{
+		"2026-12-16 10:00:00 (online)":  true,
+		"2026-12-16 10:00:00 (offline)": false,
+		"No activity":                   false,
+	} {
+		if got, err := onlineAntwort(s); err != nil || got != want {
+			t.Errorf("%q: %v %v", s, got, err)
+		}
+	}
+	if _, err := onlineAntwort("Error: kaputt"); err == nil {
+		t.Error("unerwartete Antwort angenommen")
 	}
 }

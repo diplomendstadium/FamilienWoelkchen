@@ -275,6 +275,21 @@ func init() {
 			}
 			return xmppAntwort(map[string]any{"geloescht": a.Name}, d.KontoEntfernen(ctx, a.Name))
 		}}
+	operations["xmpp.konto.behalten"] = operation{allowed: admin,
+		run: func(ctx context.Context, raw json.RawMessage) (any, error) {
+			var a struct {
+				Name     string `json:"name"`
+				Behalten bool   `json:"behalten"`
+			}
+			if err := strictjson.Decode(raw, 256, &a); err != nil {
+				return nil, err
+			}
+			d, err := xmppNurGewaehlt()
+			if err != nil {
+				return xmppAntwort(nil, err)
+			}
+			return xmppAntwort(map[string]any{"behalten": a.Behalten}, d.KontoBehalten(ctx, a.Name, a.Behalten))
+		}}
 	operations["xmpp.block.anlegen"] = operation{allowed: admin,
 		run: func(ctx context.Context, raw json.RawMessage) (any, error) {
 			var a struct {

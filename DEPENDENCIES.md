@@ -1,6 +1,6 @@
 # Abhängigkeiten von FamilienWölkchen
 
-Stand: 22. Dezember 2026, Version v2.2.
+Stand: 23. Dezember 2026, Version v2.3.
 Diese Liste erfasst jede direkte und transitive Abhängigkeit mit genauer Version,
 Zweck, Herkunft und SPDX-Lizenz (SPEC.md Abschnitt 5.4). Die maschinenlesbare
 Fassung ist die `sbom.json` jeder Freigabe; `release/go-licenses.json` ordnet jedem
@@ -14,7 +14,7 @@ Die Auswahl beruht auf der Recherche in
 
 | Programm | Bestandteile | Gesamtlizenz | Status |
 |---|---|---|---|
-| `familienwoelkchen` (Programmarchiv) | eigener Code, Go-Standardbibliothek und die einkompilierten Module unten; eingebettet die Browser-Werkzeuge der Startseite mit lamejs (LGPL-3.0, siehe unten), das Verschlüsselungsbündel der Tor-Freigaben (typage mit noble und scure, BSD-3-Clause und MIT, siehe unten), die öffentlichen Signaturschlüssel der Caddy- und der Prosody-APT-Quelle (Daten), das Zählmodul `mod_fw_zaehler` für Prosody (eigener Lua-Code, MIT), die deutsche Wortliste des Herausgebers und eigene Namenslisten für Testadressen (Daten, siehe unten) | **GPL-3.0-only für das Programm als Ganzes**, weil es AdGuard urlfilter (GPL-3.0) einkompiliert (Entscheidung des Herausgebers in S6, SPEC.md 5.4); der eigene Code bleibt MIT. Einkompiliert außerdem BSD-3-Clause, MIT, Apache-2.0, Unlicense und SQLite (gemeinfrei, SPDX `blessing`), alle mit GPL-3.0 verträglich; Lizenztexte und NOTICE-Dateien liegen als `THIRD_PARTY_NOTICES.txt` im Programmarchiv, die SBOM nennt für das Programm `GPL-3.0-only` | umgesetzt (GPL-3.0 seit S6) |
+| `familienwoelkchen` (Programmarchiv) | eigener Code, Go-Standardbibliothek und die einkompilierten Module unten; eingebettet die Browser-Werkzeuge der Startseite mit lamejs (LGPL-3.0, siehe unten), das Verschlüsselungsbündel der Tor-Freigaben (typage mit noble und scure, BSD-3-Clause und MIT, siehe unten), die öffentlichen Signaturschlüssel der Caddy- und der Prosody-APT-Quelle (Daten), die Prosody-Module `mod_fw_zaehler` (Tageszähler) und `mod_fw_geraete` (alte OMEMO-Geräte) (eigener Lua-Code, MIT), die deutsche Wortliste des Herausgebers und eigene Namenslisten für Testadressen (Daten, siehe unten) | **GPL-3.0-only für das Programm als Ganzes**, weil es AdGuard urlfilter (GPL-3.0) einkompiliert (Entscheidung des Herausgebers in S6, SPEC.md 5.4); der eigene Code bleibt MIT. Einkompiliert außerdem BSD-3-Clause, MIT, Apache-2.0, Unlicense und SQLite (gemeinfrei, SPDX `blessing`), alle mit GPL-3.0 verträglich; Lizenztexte und NOTICE-Dateien liegen als `THIRD_PARTY_NOTICES.txt` im Programmarchiv, die SBOM nennt für das Programm `GPL-3.0-only` | umgesetzt (GPL-3.0 seit S6) |
 | `familienwoelkchen-install.sh` (Startskript) | eigener Code | MIT | umgesetzt |
 | DNS-Filterdienst (Unterbefehl `dns-filter` von `familienwoelkchen`) | eigener Code, dnsproxy (Apache-2.0), urlfilter (GPL-3.0) | Teil des Programmarchivs, also GPL-3.0-only wie dieses | umgesetzt (S6) |
 | Mail-Milter und Empfangsvermerk (Absenderkorrektur, DKIM, SPF, DMARC, LMTP zum Sammelpostfach, Unterbefehl von `familienwoelkchen`) | eigener Code, go-milter (BSD-2-Clause), go-msgauth (MIT), spf (MIT), go-smtp (MIT) | Teil des Programmarchivs, also GPL-3.0-only wie dieses | umgesetzt (S8) |

@@ -4,6 +4,40 @@ Alle Versionen von FamilienWölkchen. Format: neueste Version oben. Jede Version
 einen Abschnitt **Hinweise für Betreiber**. Ausführlich mit allen Prüfnachweisen stehen
 die Versionen in [release-notes/](release-notes/).
 
+## v2.3 – 23. Dezember 2026
+
+XMPP räumt auf: inaktive Konten und alte OMEMO-Geräte.
+
+**Neu:**
+
+- **Inaktive XMPP-Konten:** Nach 6 Monaten ohne An- oder Abmeldung löscht der
+  tägliche Auftrag ein Konto (nie benutzte: 6 Monate nach der Anlage), nie solange es
+  verbunden ist. 14 Tage vorher kommt eine Mail (`XMPP_KONTEN_INAKTIV`); die
+  Kontenliste zeigt den Löschtag, und je Konto gibt es den Schalter „Nicht
+  automatisch löschen“. Namen gelöschter Konten sind 12 Monate gesperrt.
+- **Alte OMEMO-Geräte:** Das neue Prosody-Modul `mod_fw_geraete` entfernt Geräte,
+  die 28 Tage nicht aktiv waren, samt Schlüsselbündel aus der Geräteliste (alte
+  Fassung und OMEMO 2). Noch benutzte Apps tragen sich selbst wieder ein.
+
+**Behoben:**
+
+- **XMPP-Zertifikatsabgleich:** Solange Caddy die Zertifikate für `xmpp.` und
+  `gruppen.xmpp.` noch ausstellt, endet der stündliche Abgleich ohne Fehlerzustand;
+  andere Fehler wiederholt er bis zu viermal.
+- **Update kurz nach eingehender Mail:** Die Vorprüfung hielt Postfix-Kindprozesse
+  (`smtpd`) an Port 25 für fremde Software; das Update und die Rücknahme scheiterten.
+  Jetzt zählen alle Prozesse am Port.
+- **Falsche Ausfallmeldung nach Updates:** Die Prüfung nach Updates überspringt
+  Dienste nicht gewählter Komponenten; bisher kam die Mail „Dienst nach dem Update
+  nicht funktionsfähig“ dann nach jedem Update.
+
+**Hinweise für Betreiber:**
+
+- Die erste Vorwarnmail kann gleich nach dem Update kommen, wenn Konten schon 5½
+  Monate oder länger unbenutzt sind; gelöscht wird frühestens 14 Tage danach. Konten,
+  die bleiben sollen, im Adminbereich auf „Nicht automatisch löschen“ stellen.
+- Alte OMEMO-Geräte verschwinden frühestens 28 Tage nach dem Update.
+
 ## v2.2 – 22. Dezember 2026
 
 ARM-Server und drei Fehler aus dem Betrieb.

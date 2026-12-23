@@ -7,6 +7,7 @@ package xmpp
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -80,6 +81,11 @@ type Dienst struct {
 	Anlegen  func(ctx context.Context, name, host, pw string) error
 	Passwort func(ctx context.Context, name, host, pw string) error
 	Loeschen func(ctx context.Context, name, host string) error
+	// Online meldet, ob ein Konto gerade verbunden ist (Prosodys
+	// mod_account_activity).
+	Online func(ctx context.Context, name, host string) (bool, error)
+	// Geraete entfernt alte OMEMO-Geräte (Prosody-Modul fw_geraete).
+	Geraete func(ctx context.Context, host string) (int, error)
 	// Argon2Sperre ist die gemeinsame Sperrdatei aller Passwortberechnungen.
 	Argon2Sperre string
 	// Ereignis meldet Betriebsereignisse (Mail an den Betreiber).
@@ -96,7 +102,8 @@ func NeuerDienst(domain string, reg *Register, daten func(ctx context.Context, a
 		loc = time.Local
 	}
 	return &Dienst{Domain: domain, Reg: reg, Loc: loc, Jetzt: time.Now, Daten: daten,
-		Anlegen: KontoAnlegen, Passwort: PasswortSetzen, Loeschen: KontoLoeschen, Argon2Sperre: "/run/familienwoelkchen-argon2.lock"}
+		Anlegen: KontoAnlegen, Passwort: PasswortSetzen, Loeschen: KontoLoeschen, Online: KontoOnline, Geraete: GeraeteAufraeumen,
+		Argon2Sperre: "/run/familienwoelkchen-argon2.lock"}
 }
 
 func (d *Dienst) adresse(name string) string { return name + "@" + Host(d.Domain) }
@@ -130,6 +137,14 @@ func (d *Dienst) nameFrei(ctx context.Context, name string) error {
 	}
 	if belegt {
 		return ErrNameVergeben
+	}
+	bis, err := d.Reg.NameGesperrtBis(ctx, Grundform(name), d.Jetzt().Unix())
+	if err != nil {
+		return err
+	}
+	if bis > 0 {
+		return fmt.Errorf("Dieser Name gehörte einem gelöschten Konto und ist bis %s gesperrt, damit niemand Nachrichten an die frühere Person bekommt.",
+			time.Unix(bis, 0).In(d.Loc).Format("02.01.2006"))
 	}
 	n, err := d.Reg.Anzahl(ctx)
 	if err != nil {
@@ -183,6 +198,9 @@ func (d *Dienst) KontoEntfernen(ctx context.Context, name string) error {
 	return d.entfernen(ctx, name)
 }
 
+// entfernen löscht ein Konto und sperrt seinen Namen für SperreMonate,
+// damit niemand unter dem alten Namen Nachrichten an die frühere Person
+// bekommt.
 func (d *Dienst) entfernen(ctx context.Context, name string) error {
 	if err := d.Loeschen(ctx, name, Host(d.Domain)); err != nil && !errors.Is(err, ErrKeinKonto) {
 		return err
@@ -192,7 +210,110 @@ func (d *Dienst) entfernen(ctx context.Context, name string) error {
 			return err
 		}
 	}
+	bis := d.Jetzt().In(d.Loc).AddDate(0, SperreMonate, 0).Unix()
+	if err := d.Reg.NameSperren(ctx, Grundform(name), bis); err != nil {
+		return err
+	}
 	return d.Reg.KontoAustragen(ctx, name)
+}
+
+// KontoBehalten setzt den Schalter „nicht automatisch löschen“.
+func (d *Dienst) KontoBehalten(ctx context.Context, name string, behalten bool) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if err := d.Reg.KontoBehalten(ctx, name, behalten); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return eingabe("Dieses Konto gibt es nicht.")
+		}
+		return err
+	}
+	return nil
+}
+
+// LoeschPlan ist die automatische Löschung eines Kontos ohne Aktivität.
+type LoeschPlan struct {
+	// Am: frühester Tag der Löschung (0: nie, Schalter „behalten“).
+	Am int64
+	// Warnen: jetzt die Vorwarnung an den Betreiber senden.
+	Warnen bool
+	// Loeschen: jetzt löschen (sofern das Konto nicht verbunden ist).
+	Loeschen bool
+	// Angekuendigt: In diesem Zeitraum ist (oder wird jetzt) vorgewarnt.
+	Angekuendigt bool
+}
+
+// loeschPlan berechnet die Löschung nach InaktivMonate ohne An- oder
+// Abmeldung (aktiv; nie benutzt: ab der Anlage). Gelöscht wird frühestens
+// VorwarnTage nach der Vorwarnung dieses Zeitraums; eine Vorwarnung vor
+// erneuter Aktivität zählt nicht mehr.
+func (d *Dienst) loeschPlan(k Konto, aktiv int64, jetzt time.Time) LoeschPlan {
+	if k.Behalten {
+		return LoeschPlan{}
+	}
+	letzte := max(aktiv, k.Erstellt)
+	frist := time.Unix(letzte, 0).In(d.Loc).AddDate(0, InaktivMonate, 0)
+	vorwarnung := frist.AddDate(0, 0, -VorwarnTage)
+	gewarnt := k.Gewarnt > 0 && !time.Unix(k.Gewarnt, 0).Before(vorwarnung)
+	var p LoeschPlan
+	switch {
+	case gewarnt:
+		p.Angekuendigt = true
+		p.Am = max(frist.Unix(), time.Unix(k.Gewarnt, 0).In(d.Loc).AddDate(0, 0, VorwarnTage).Unix())
+		p.Loeschen = !jetzt.Before(time.Unix(p.Am, 0))
+	case !jetzt.Before(vorwarnung):
+		p.Warnen, p.Angekuendigt = true, true
+		p.Am = max(frist.Unix(), jetzt.In(d.Loc).AddDate(0, 0, VorwarnTage).Unix())
+	default:
+		p.Am = frist.Unix()
+	}
+	return p
+}
+
+// inaktiveKonten warnt vor und löscht Konten ohne Aktivität. Verbundene
+// Konten und solche, deren Zustand nicht feststeht, bleiben. offen ist die
+// Zahl angekündigter, noch nicht gelöschter Konten.
+func (d *Dienst) inaktiveKonten(ctx context.Context, u Uebersicht, jetzt time.Time) (gewarnt, geloescht, offen int, fehler []string) {
+	reg, err := d.Reg.Konten(ctx)
+	if err != nil {
+		return 0, 0, -1, []string{err.Error()}
+	}
+	aktiv := map[string]int64{}
+	for _, k := range u.Konten {
+		aktiv[k.Name] = k.Aktiv
+	}
+	for _, k := range reg {
+		a, bekannt := aktiv[k.Name]
+		if !bekannt {
+			continue
+		}
+		p := d.loeschPlan(k, a, jetzt)
+		if p.Angekuendigt {
+			offen++
+		}
+		switch {
+		case p.Warnen:
+			if err := d.Reg.KontoGewarnt(ctx, k.Name, jetzt.Unix()); err != nil {
+				fehler = append(fehler, err.Error())
+				continue
+			}
+			gewarnt++
+		case p.Loeschen:
+			if d.Online == nil {
+				continue
+			}
+			online, err := d.Online(ctx, k.Name, Host(d.Domain))
+			if err != nil || online {
+				continue
+			}
+			if err := d.entfernen(ctx, k.Name); err != nil {
+				fehler = append(fehler, k.Name+": "+err.Error())
+				continue
+			}
+			geloescht++
+			offen--
+		}
+	}
+	return gewarnt, geloescht, offen, fehler
 }
 
 // BlockNamePruefen prüft den Namen eines Blocks (auch Gruppe in den
@@ -265,7 +386,11 @@ func (d *Dienst) BlockAnlegen(ctx context.Context, name string, anzahl int, abla
 				return true
 			}
 			b, err := d.Reg.GrundformBelegt(ctx, g)
-			return err != nil || b
+			if err != nil || b {
+				return true
+			}
+			bis, err := d.Reg.NameGesperrtBis(ctx, g, d.Jetzt().Unix())
+			return err != nil || bis > 0
 		})
 		if err != nil {
 			aufraeumen()
@@ -519,6 +644,9 @@ type KontoAnsicht struct {
 	Konto
 	Aktiv   int64 `json:"aktiv"`
 	Uploads int64 `json:"uploads"`
+	// LoeschtAm: frühester Tag der automatischen Löschung (0: nie oder
+	// unbekannt).
+	LoeschtAm int64 `json:"loescht_am,omitempty"`
 	// Unbekannt: im Register, aber nicht (mehr) in Prosody.
 	Unbekannt bool `json:"unbekannt,omitempty"`
 }
@@ -533,6 +661,8 @@ type Ansicht struct {
 	UploadBelegung int64          `json:"upload_belegung"`
 	// Fremd: Konten in Prosody ohne Registereintrag (sollte es nicht geben).
 	Fremd []string `json:"fremd"`
+	// Sperren: Zahl der gesperrten Namen gelöschter Konten.
+	Sperren int `json:"sperren"`
 	// DatenFehler: Prosodys Daten waren nicht lesbar (Prosody angehalten).
 	DatenFehler string `json:"daten_fehler,omitempty"`
 }
@@ -565,6 +695,7 @@ func (d *Dienst) Ansehen(ctx context.Context, belegung int64) (Ansicht, error) {
 		v := KontoAnsicht{Konto: k}
 		if p, ok := pk[k.Name]; ok {
 			v.Aktiv, v.Uploads = p.Aktiv, p.Uploads
+			v.LoeschtAm = d.loeschPlan(k, p.Aktiv, d.Jetzt()).Am
 			delete(pk, k.Name)
 		} else if uerr == nil {
 			v.Unbekannt = true
@@ -575,6 +706,9 @@ func (d *Dienst) Ansehen(ctx context.Context, belegung int64) (Ansicht, error) {
 		a.Fremd = append(a.Fremd, n)
 	}
 	sort.Strings(a.Fremd)
+	if a.Sperren, err = d.Reg.Sperren(ctx, d.Jetzt().Unix()); err != nil {
+		return a, err
+	}
 	a.UploadBelegung = u.UploadBelegung
 	heute := d.Jetzt().In(d.Loc)
 	aeltester := heute.AddDate(0, 0, -(StatistikTage - 1)).Format("2006-01-02")
@@ -600,12 +734,25 @@ func (d *Dienst) Ansehen(ctx context.Context, belegung int64) (Ansicht, error) {
 	return a, nil
 }
 
+// TagesErgebnis ist das Ergebnis des täglichen Auftrags.
+type TagesErgebnis struct {
+	// PINTage: neue PIN-Konten je noch nicht gemeldetem Tag (Sammelmail).
+	PINTage map[string]int
+	// Gewarnt: Konten mit neuer Vorwarnung; Geloescht: wegen Inaktivität
+	// gelöschte Konten; Geraete: entfernte OMEMO-Geräte.
+	Gewarnt, Geloescht, Geraete int
+	// Angekuendigt: vorgewarnte, noch nicht gelöschte Konten (-1:
+	// unbekannt, etwa weil Prosodys Daten nicht lesbar waren).
+	Angekuendigt int
+}
+
 // Taeglich räumt auf und hält die Statistik fest: nicht abgeholte
-// Nachrichten nach 30 Tagen, abgelaufene Blöcke, abgelaufene PIN, die
-// Tageswerte von gestern und heute. Es liefert die Zahl neuer PIN-Konten je
-// noch nicht gemeldetem Tag (für die Sammelmail).
-func (d *Dienst) Taeglich(ctx context.Context, belegung int64) (map[string]int, error) {
+// Nachrichten nach 30 Tagen, abgelaufene Blöcke, Konten ohne Aktivität
+// (Vorwarnung, Löschung), alte OMEMO-Geräte, abgelaufene Namenssperren,
+// abgelaufene PIN, die Tageswerte von gestern und heute.
+func (d *Dienst) Taeglich(ctx context.Context, belegung int64) (TagesErgebnis, error) {
 	jetzt := d.Jetzt()
+	e := TagesErgebnis{Angekuendigt: -1}
 	var fehler []string
 	if d.Daten != nil {
 		if _, err := d.Daten(ctx, "aufraeumen", d.Domain); err != nil {
@@ -623,10 +770,26 @@ func (d *Dienst) Taeglich(ctx context.Context, belegung int64) (map[string]int, 
 		}
 		d.mu.Unlock()
 	}
+	if err := d.Reg.SperrenAufraeumen(ctx, jetzt.Unix()); err != nil {
+		fehler = append(fehler, err.Error())
+	}
+	if d.Geraete != nil {
+		n, err := d.Geraete(ctx, Host(d.Domain))
+		e.Geraete = n
+		if err != nil {
+			fehler = append(fehler, err.Error())
+		}
+	}
 	if p, _, ok, err := d.Reg.PINLesen(ctx); err == nil && ok && p.Aktiv && jetzt.Unix() >= p.GueltigBis {
 		d.Reg.PINSchliessen(ctx, "abgelaufen")
 	}
 	if u, err := d.uebersicht(ctx); err == nil {
+		// Ohne lesbare Aktivität aus Prosody wird nichts gelöscht.
+		d.mu.Lock()
+		var f []string
+		e.Gewarnt, e.Geloescht, e.Angekuendigt, f = d.inaktiveKonten(ctx, u, jetzt)
+		d.mu.Unlock()
+		fehler = append(fehler, f...)
 		n, _ := d.Reg.Anzahl(ctx)
 		heute := jetzt.In(d.Loc)
 		aeltester := heute.AddDate(0, 0, -(StatistikTage + 5)).Format("2006-01-02")
@@ -655,10 +818,11 @@ func (d *Dienst) Taeglich(ctx context.Context, belegung int64) (map[string]int, 
 	if err != nil {
 		fehler = append(fehler, err.Error())
 	}
+	e.PINTage = offen
 	if len(fehler) > 0 {
-		return offen, errors.New(strings.Join(fehler, "; "))
+		return e, errors.New(strings.Join(fehler, "; "))
 	}
-	return offen, nil
+	return e, nil
 }
 
 // Leeren löscht alle Konten in Prosody und das Register (Abwahl, Prosody

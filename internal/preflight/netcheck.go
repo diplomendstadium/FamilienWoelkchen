@@ -251,18 +251,48 @@ func parseProcAddr(s string) (netip.AddrPort, bool) {
 	return netip.AddrPortFrom(a.Unmap(), uint16(port)), ok
 }
 
-// processForInode findet den Programmnamen zu einem Socket-Inode.
-func processForInode(inode string) string {
+// procRoot ist das Prozessdateisystem (für Tests änderbar).
+var procRoot = "/proc"
+
+// prozesseFuerInode liefert die Programmnamen aller Prozesse, die einen
+// Socket-Inode offen halten, sortiert und ohne Doppelte; leer, wenn ihn kein
+// Prozess hält (Kernel-Sockets wie WireGuard). Lauschende Sockets erben
+// Kindprozesse: Postfix startet je Verbindung ein „smtpd“, Dovecot hält
+// „imap-login“ bereit. Nur den ersten Fund zu werten hielt einen solchen
+// Kindprozess für fremde Software und ließ Updates kurz nach einer
+// eingehenden Mail an der Vorprüfung scheitern (Laborbefund v2.3).
+func prozesseFuerInode(inode string) []string {
 	want := "socket:[" + inode + "]"
-	procs, _ := filepath.Glob("/proc/[0-9]*/fd/*")
-	for _, fd := range procs {
-		if l, err := os.Readlink(fd); err == nil && l == want {
-			pid := strings.Split(fd, "/")[2]
-			comm, _ := os.ReadFile("/proc/" + pid + "/comm")
-			return strings.TrimSpace(string(comm))
+	fds, _ := filepath.Glob(filepath.Join(procRoot, "[0-9]*", "fd", "*"))
+	seen := map[string]bool{}
+	var out []string
+	for _, fd := range fds {
+		if l, err := os.Readlink(fd); err != nil || l != want {
+			continue
+		}
+		pidDir := filepath.Dir(filepath.Dir(fd))
+		comm, err := os.ReadFile(filepath.Join(pidDir, "comm"))
+		if err != nil {
+			continue
+		}
+		name := strings.TrimSpace(string(comm))
+		if !seen[name] {
+			seen[name] = true
+			out = append(out, name)
 		}
 	}
-	return "unbekannt"
+	sort.Strings(out)
+	return out
+}
+
+// haeltSocket meldet, ob einer der Prozesse einen der Namen trägt.
+func haeltSocket(procs []string, namen map[string]bool) bool {
+	for _, p := range procs {
+		if namen[p] {
+			return true
+		}
+	}
+	return false
 }
 
 // wireGuardKonto ist das Dienstkonto des WireGuard-Adapters (vpn.Konto).
@@ -315,15 +345,20 @@ func (p *runner) checkPorts() {
 			if w.port != 53 && a.IsLoopback() {
 				continue
 			}
-			proc := processForInode(l.inode)
-			if proc == "unbekannt" && eigeneWireGuard(w.proto, w.port, l.uid) {
+			procs := prozesseFuerInode(l.inode)
+			if len(procs) == 0 && eigeneWireGuard(w.proto, w.port, l.uid) {
 				continue
 			}
-			if w.sshOK && proc == "sshd" {
+			if w.sshOK && haeltSocket(procs, map[string]bool{"sshd": true}) {
 				continue
 			}
-			if ownProcess[proc] || p.in.EigeneMail && eigenerMailProzess[proc] {
+			// Hält der eigene Dienst den Socket, gehören auch seine Kindprozesse dazu.
+			if haeltSocket(procs, ownProcess) || p.in.EigeneMail && haeltSocket(procs, eigenerMailProzess) {
 				continue
+			}
+			proc := "unbekannt"
+			if len(procs) > 0 {
+				proc = strings.Join(procs, ", ")
 			}
 			conflicts = append(conflicts, fmt.Sprintf("%s/%d (%s) belegt durch %s", w.proto, w.port, w.zweck, proc))
 		}

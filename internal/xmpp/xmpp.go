@@ -5,8 +5,8 @@
 // Teile mit je eigenem Konto, eigener Sandbox und eigenem AppArmor-Profil:
 //
 //   - Prosody (Konto prosody aus dem Paket) mit eigener Konfiguration, Daten
-//     in SQLite auf einem eigenen Volume; nur Kernmodule und ein kleines
-//     eigenes Zählmodul für die Tagesstatistik,
+//     in SQLite auf einem eigenen Volume; nur Kernmodule und zwei kleine
+//     eigene Module (Tagesstatistik, alte OMEMO-Geräte),
 //   - der PIN-Dienst (Konto fw-xmpppin) für die öffentliche Seite unter
 //     xmpp.HAUPTDOMAIN: Anleitung und Kontoerstellung mit PIN,
 //   - der Broker legt Konten über Prosodys Admin-Socket an und löscht sie;
@@ -100,6 +100,15 @@ const (
 	BlockMax  = 200
 	// StatistikTage ist die Länge der Tagesstatistik.
 	StatistikTage = 31
+	// InaktivMonate: Konten ohne An- oder Abmeldung so lange löscht der
+	// tägliche Auftrag, frühestens VorwarnTage nach der Meldung an den
+	// Betreiber. Gelöschte Namen bleiben SperreMonate gesperrt.
+	InaktivMonate = 6
+	VorwarnTage   = 14
+	SperreMonate  = 12
+	// GeraeteTage: OMEMO-Geräte ohne Aktivität so lange entfernt das
+	// Prosody-Modul mod_fw_geraete aus der Geräteliste.
+	GeraeteTage = 28
 	// Raumverlauf im Arbeitsspeicher.
 	RaumVerlauf    = 20
 	RaumVerlaufMax = 50

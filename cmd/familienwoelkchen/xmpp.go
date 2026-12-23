@@ -250,11 +250,12 @@ var (
 		return nil
 	}
 	xmppVergroessern = func(ctx context.Context, um uint64) error { return install.XMPPDaten.Vergroessern(ctx, um) }
-	// xmppTaeglich räumt auf und liefert neue PIN-Konten je Tag.
-	xmppTaeglich = func(ctx context.Context, domain string) (map[string]int, error) {
+	// xmppTaeglich räumt auf, warnt vor und löscht inaktive Konten und
+	// liefert neue PIN-Konten je Tag.
+	xmppTaeglich = func(ctx context.Context, domain string) (xmpp.TagesErgebnis, error) {
 		reg, err := xmpp.OeffneRegister(xmpp.RegisterPfad)
 		if err != nil {
-			return nil, err
+			return xmpp.TagesErgebnis{}, err
 		}
 		defer reg.Close()
 		d := xmpp.NeuerDienst(domain, reg, broker.XMPPDaten)
@@ -311,6 +312,30 @@ func xmppPINKontenMelden(ctx context.Context, l *laufzeit, tage map[string]int) 
 	}
 }
 
+// xmppInaktivMelden meldet Vorwarnungen und Löschungen inaktiver Konten
+// (Zahl als Parameter; die Namen stehen im Adminbereich). Steht kein
+// angekündigtes Konto mehr aus, ist die Vorwarnung erledigt.
+func xmppInaktivMelden(ctx context.Context, l *laufzeit, e xmpp.TagesErgebnis) {
+	if e.Gewarnt == 0 && e.Angekuendigt == 0 {
+		l.ev.Resolve(ctx, "XMPP_KONTEN_INAKTIV", "xmpp")
+	}
+	for _, m := range []struct {
+		code string
+		n    int
+	}{{"XMPP_KONTEN_INAKTIV", e.Gewarnt}, {"XMPP_KONTEN_GELOESCHT", e.Geloescht}} {
+		if m.n <= 0 {
+			continue
+		}
+		p := "mehr"
+		if m.n <= 100 {
+			p = strconv.Itoa(m.n)
+		}
+		// Jede Meldung ist ein neues Ereignis, auch bei gleicher Zahl.
+		l.ev.Resolve(ctx, m.code, "xmpp")
+		l.ev.RecordParam(ctx, m.code, "xmpp", p)
+	}
+}
+
 func xmppPruefenAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (string, string, string) {
 	st, err := xmppInstallation()
 	if err != nil || st == nil || st.Inputs.Domain == "" {
@@ -329,8 +354,9 @@ func xmppPruefenAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (string,
 	}
 	l.js.Fortschritt(ctx, j.ID, 2, 0)
 	if xmppGewaehlt() {
-		tage, err := xmppTaeglich(ctx, st.Inputs.Domain)
-		xmppPINKontenMelden(ctx, l, tage)
+		e, err := xmppTaeglich(ctx, st.Inputs.Domain)
+		xmppPINKontenMelden(ctx, l, e.PINTage)
+		xmppInaktivMelden(ctx, l, e)
 		if err != nil {
 			l.ev.Record(ctx, "XMPP_FEHLER", "xmpp")
 			return job.Failed, "XMPP_FEHLER", xmppErgebnis(p)
@@ -372,7 +398,8 @@ func xmppAbwahlAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (string, 
 		l.ev.Record(ctx, "XMPP_FEHLER", "xmpp")
 		return job.Failed, "XMPP_FEHLER", ""
 	}
-	for _, c := range []string{"XMPP_FEHLER", "XMPP_GEWAEHLT", "XMPP_DNS", "XMPP_UPDATE_AUS", "XMPP_PIN_GESPERRT", "XMPP_PIN_KONTEN"} {
+	for _, c := range []string{"XMPP_FEHLER", "XMPP_GEWAEHLT", "XMPP_DNS", "XMPP_UPDATE_AUS", "XMPP_PIN_GESPERRT", "XMPP_PIN_KONTEN",
+		"XMPP_KONTEN_INAKTIV", "XMPP_KONTEN_GELOESCHT"} {
 		l.ev.Resolve(ctx, c, "xmpp")
 	}
 	l.ev.ResolveParam(ctx, "DIENST_AUSGEFALLEN", "system", "xmpp")

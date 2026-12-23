@@ -416,6 +416,11 @@ func ausgefalleneDienste(ctx context.Context) []string {
 		return strings.TrimSpace(string(b))
 	}
 	for _, u := range broker.FixedUnits {
+		// Dienste nicht gewählter Komponenten laufen nie; sie zählten bis v2.2
+		// nach jedem Update als ausgefallen (Laborbefund v2.3).
+		if broker.AbsichtlichGestoppt(u) {
+			continue
+		}
 		if !install.LaeuftNach(ctx, u, zustand, 30*time.Second, time.Second) {
 			aus = append(aus, u)
 		}

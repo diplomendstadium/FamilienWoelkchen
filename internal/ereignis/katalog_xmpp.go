@@ -50,6 +50,18 @@ var katalogXMPP = map[string]Def{
 		Abhilfe:    "Im Adminbereich unter „XMPP“ die Kontenliste ansehen. Unbekannte Konten dort löschen und die PIN schließen oder neu setzen.",
 		Art:        "sicherheit",
 	},
+	"XMPP_KONTEN_INAKTIV": {
+		Schwere: Warnung, Komponenten: []string{"xmpp"},
+		Titel:      "XMPP-Konten werden wegen Inaktivität gelöscht",
+		Erklaerung: "Konten, die sich seit sechs Monaten weder an- noch abgemeldet haben, löscht FamilienWölkchen frühestens 14 Tage nach dieser Meldung mit Kontaktliste, wartenden Nachrichten und Uploads (Zahl siehe oben). Konten, die bis dahin wieder online sind, bleiben. XMPP ist in keiner Sicherung enthalten; gelöscht ist endgültig.",
+		Abhilfe:    "Im Adminbereich unter „XMPP“ steht bei jedem Konto, wann es gelöscht wird. Ein Konto, das bleiben soll, dort auf „nicht automatisch löschen“ stellen.",
+	},
+	"XMPP_KONTEN_GELOESCHT": {
+		Schwere: Hinweis, Komponenten: []string{"xmpp"},
+		Titel:      "Inaktive XMPP-Konten gelöscht",
+		Erklaerung: "Konten, die sich seit sechs Monaten weder an- noch abgemeldet hatten und vorher angekündigt waren, wurden mit Kontaktliste, wartenden Nachrichten und Uploads gelöscht (Zahl siehe oben). Ihre Namen bleiben ein Jahr gesperrt.",
+		Abhilfe:    "Nichts zu tun. Wer ein gelöschtes Konto wieder braucht, bekommt im Adminbereich ein neues mit anderem Namen.",
+	},
 }
 
 func init() {
@@ -65,6 +77,18 @@ func init() {
 	}
 	pinKonten.Params["mehr"] = "mehr als 100 neue Konten"
 	katalogXMPP["XMPP_PIN_KONTEN"] = pinKonten
+	for _, c := range []string{"XMPP_KONTEN_INAKTIV", "XMPP_KONTEN_GELOESCHT"} {
+		def := katalogXMPP[c]
+		def.Params = map[string]string{"mehr": "mehr als 100 Konten"}
+		for n := 1; n <= 100; n++ {
+			t := strconv.Itoa(n) + " Konten"
+			if n == 1 {
+				t = "1 Konto"
+			}
+			def.Params[strconv.Itoa(n)] = t
+		}
+		katalogXMPP[c] = def
+	}
 	for k, v := range katalogXMPP {
 		Katalog[k] = v
 	}

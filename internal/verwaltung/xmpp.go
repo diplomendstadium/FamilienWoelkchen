@@ -45,6 +45,11 @@ type xmppRoh struct {
 type xmppKontoZeile struct {
 	Name, Adresse, Herkunft, Erstellt, Aktiv, Uploads string
 	Unbekannt                                         bool
+	// Loescht: Tag der automatischen Löschung (leer: unbekannt);
+	// LoeschtBald: innerhalb der Vorwarnzeit; Behalten: Schalter „nicht
+	// automatisch löschen“.
+	Loescht               string
+	LoeschtBald, Behalten bool
 }
 
 type xmppBlockZeile struct {
@@ -75,6 +80,9 @@ type xmppDaten struct {
 	VMaxAttr, VMaxText                   string
 	Konten                               []xmppKontoZeile
 	Fremd                                []string
+	Sperren                              int
+	InaktivMonate, SperreMonate          int
+	VorwarnTage                          int
 	Bloecke                              []xmppBlockZeile
 	DatenFehler                          string
 	PINGesetzt, PINOffen                 bool
@@ -111,6 +119,7 @@ func (s *Server) xmppDaten(ctx context.Context, ss *Sitzung) xmppDaten {
 	d := xmppDaten{Domain: s.cfg.Domain, Host: host, Gruppen: xmpp.GruppenHost(s.cfg.Domain), Adresse: "https://" + host + "/",
 		Frisch: s.frisch(ss), DNSNamen: []string{"xmpp", "gruppen.xmpp"}, PINTage: xmpp.PINTageStd, PINTageMax: xmpp.PINTageMax, PINMin: xmpp.PINMin,
 		PINKonten: xmpp.PINKontenStd, PINKontenMax: xmpp.PINKontenMax, MaxKonten: xmpp.MaxKonten, BlockMax: xmpp.BlockMax,
+		InaktivMonate: xmpp.InaktivMonate, SperreMonate: xmpp.SperreMonate, VorwarnTage: xmpp.VorwarnTage,
 		DateiMB: xmpp.DateiMax / 1e6, TagMB: xmpp.TagMax / 1e6, UploadTage: xmpp.UploadTage, OfflineTage: xmpp.OfflineTage,
 		Morgen: jetzt.AddDate(0, 0, 1).Format(time.DateOnly), InEinemJahr: jetzt.AddDate(1, 0, 0).Format(time.DateOnly),
 		Vorschlag: jetzt.AddDate(0, 1, 0).Format(time.DateOnly)}
@@ -167,10 +176,15 @@ func (s *Server) xmppDaten(ctx context.Context, ss *Sitzung) xmppDaten {
 	if a.DatenFehler != "" {
 		d.DatenFehler = "Prosodys Daten sind gerade nicht lesbar (läuft Prosody?)."
 	}
-	d.Anzahl, d.Fremd = len(a.Konten), a.Fremd
+	d.Anzahl, d.Fremd, d.Sperren = len(a.Konten), a.Fremd, a.Sperren
+	bald := jetzt.AddDate(0, 0, xmpp.VorwarnTage).Unix()
 	for _, k := range a.Konten {
 		z := xmppKontoZeile{Name: k.Name, Adresse: k.Name + "@" + host, Herkunft: xmppHerkunft[k.Herkunft],
-			Erstellt: datum(k.Erstellt), Aktiv: "nie", Uploads: xmppMB(k.Uploads), Unbekannt: k.Unbekannt}
+			Erstellt: datum(k.Erstellt), Aktiv: "nie", Uploads: xmppMB(k.Uploads), Unbekannt: k.Unbekannt, Behalten: k.Behalten}
+		if k.LoeschtAm > 0 {
+			z.Loescht = time.Unix(k.LoeschtAm, 0).In(berlin).Format("02.01.2006")
+			z.LoeschtBald = k.LoeschtAm <= bald
+		}
 		if k.Herkunft == xmpp.HerkunftBlock && k.BlockName != "" {
 			z.Herkunft = "Block „" + k.BlockName + "“"
 		}
@@ -410,9 +424,10 @@ func (s *Server) zeigeXMPPZugaenge(w http.ResponseWriter, ss *Sitzung, titel, ab
 		Titel: titel, Text: xmppZugangsText(titel, xmpp.Host(s.cfg.Domain), ablauf, z, block), Block: block, Anzahl: len(z)})
 }
 
-// xmppKonto legt ein Konto an, setzt ein neues Passwort oder löscht es.
+// xmppKonto legt ein Konto an, setzt ein neues Passwort, schaltet die
+// automatische Löschung oder löscht es.
 func (s *Server) xmppKonto(w http.ResponseWriter, r *http.Request) {
-	ss, f, ok := s.adminPost(w, r, "aktion", "name", "verstanden")
+	ss, f, ok := s.adminPost(w, r, "aktion", "name", "verstanden", "behalten")
 	if !ok {
 		return
 	}
@@ -445,6 +460,19 @@ func (s *Server) xmppKonto(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		ss.Hinweis = map[bool]string{true: fehler, false: xmppBrokerFehler}[ok]
+	case "behalten":
+		behalten := f["behalten"] == "ja"
+		fehler, ok := s.xmppBroker(r.Context(), "xmpp.konto.behalten", map[string]any{"name": name, "behalten": behalten}, nil)
+		switch {
+		case !ok:
+			ss.Hinweis = xmppBrokerFehler
+		case fehler != "":
+			ss.Hinweis = fehler
+		case behalten:
+			ss.Hinweis = "Das Konto " + name + "@" + xmpp.Host(s.cfg.Domain) + " wird nicht mehr automatisch gelöscht."
+		default:
+			ss.Hinweis = "Das Konto " + name + "@" + xmpp.Host(s.cfg.Domain) + " wird wieder nach " + strconv.Itoa(xmpp.InaktivMonate) + " Monaten ohne Anmeldung gelöscht."
+		}
 	case "loeschen":
 		if f["verstanden"] != "ja" {
 			ss.Hinweis = "Bitte bestätigen, dass Konto, Kontaktliste, offene Nachrichten und Uploads gelöscht werden."
