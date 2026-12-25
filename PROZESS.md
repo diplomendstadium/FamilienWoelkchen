@@ -258,7 +258,8 @@ Jede Version endet mit diesem Abschluss, ohne dass der Herausgeber ihn eigens
 beauftragt:
 
 1. **Vor Beginn:** Unklarheiten klärt der Agent, bevor er anfängt, und schlägt dafür
-   jeweils mehrere Optionen mit seiner Empfehlung vor.
+   jeweils mehrere Optionen mit seiner Empfehlung vor. Er prüft auch, ob die Karte von
+   GPS älter als vier Monate ist und mit dieser Version erneuert wird (Abschnitt 26.2).
 2. **Aufräumen:** Hat der Herausgeber für die Version Dateien in die
    Entwicklungsumgebung kopiert, die inzwischen eingearbeitet und nicht mehr nötig
    sind, löscht der Agent sie. Hat er keine bereitgestellt, entfällt der Schritt.
@@ -524,6 +525,14 @@ aus dieser Datei; im Manifest steht sie nicht, damit nur Server mit GPS sie lade
 neue Karte entsteht mit `tools/karte/karte-bauen.sh JJJJMMTT vX.Y VERZEICHNIS` vor dem
 Freigabecommit. Die Freigabe mit der aktuellen Karte darf nie gelöscht werden: Auch
 spätere Versionen laden sie von dort.
+
+Alter der Karte: Zu Beginn jeder Version vergleicht der Agent `stand` in
+`internal/gps/karte.json` mit dem geplanten Freigabetag. Liegt der Stand mehr als vier
+Monate zurück, gehört eine neue Karte zu dieser Version; sonst bleibt die vorhandene.
+Eine eigene Version nur für die Karte entsteht dadurch nicht. Die Release-Notes nennen
+den neuen Stand und dass jeder Server mit GPS einmal rund 1,4 GB lädt. Die neue Karte
+durchläuft vor dem Signieren die Prüfungen von `internal/gps` und im Labor einen
+Updatelauf mit Kartenwechsel.
 
 Ein neuer Etherpad-Stand wird vorab mit `tools/release etherpad --output DATEI
 --pin-aktualisieren`, für ARM zusätzlich mit `--arch arm64`, gebaut; der geänderte
