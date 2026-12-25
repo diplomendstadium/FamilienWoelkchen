@@ -264,9 +264,9 @@ type vermerkSitzung struct {
 	dovecot  *smtp.Client
 	von      string
 	vonOpts  smtp.MailOptions
-	an       string // Sammelpostfach, sobald angenommen
-	anErr    error  // Antwort von Dovecot auf RCPT
-	annahmen int    // angenommene RCPT-Befehle (je einer braucht einen Status)
+	an       string   // Sammelpostfach, sobald angenommen
+	anErr    error    // Antwort von Dovecot auf RCPT
+	annahmen []string // angenommene Empfänger, wie geliefert (je einer braucht einen Status)
 	adressen []string
 }
 
@@ -276,7 +276,7 @@ func (s *vermerkSitzung) Reset() {
 			s.schliessen()
 		}
 	}
-	s.von, s.vonOpts, s.an, s.anErr, s.annahmen, s.adressen = "", smtp.MailOptions{}, "", nil, 0, nil
+	s.von, s.vonOpts, s.an, s.anErr, s.annahmen, s.adressen = "", smtp.MailOptions{}, "", nil, nil, nil
 }
 
 func (s *vermerkSitzung) Logout() error {
@@ -324,6 +324,7 @@ func (s *vermerkSitzung) Rcpt(an string, opts *smtp.RcptOptions) error {
 	if v == nil {
 		return errVermerkSpaeter
 	}
+	geliefert := an
 	an = strings.ToLower(an)
 	if an != v.Sammel {
 		return errVermerkNurSammel
@@ -348,7 +349,7 @@ func (s *vermerkSitzung) Rcpt(an string, opts *smtp.RcptOptions) error {
 	if s.anErr != nil {
 		return s.anErr
 	}
-	s.annahmen++
+	s.annahmen = append(s.annahmen, geliefert)
 	if opts != nil && opts.OriginalRecipientType == smtp.DSNAddressTypeRFC822 {
 		if a := strings.ToLower(opts.OriginalRecipient); a != v.Sammel && v.Alias(a) == Gefunden(v.Sammel) {
 			for _, x := range s.adressen {
@@ -382,8 +383,10 @@ func (s *vermerkSitzung) Data(r io.Reader) error {
 func (s *vermerkSitzung) LMTPData(r io.Reader, status smtp.StatusCollector) error {
 	err := s.zustellen(r)
 	io.Copy(io.Discard, r)
-	for i := 0; i < s.annahmen; i++ {
-		status.SetStatus(s.an, err)
+	// go-smtp ordnet den Status der Adresse in der gelieferten Schreibweise zu
+	// und bricht bei jeder anderen ab.
+	for _, an := range s.annahmen {
+		status.SetStatus(an, err)
 	}
 	return err
 }

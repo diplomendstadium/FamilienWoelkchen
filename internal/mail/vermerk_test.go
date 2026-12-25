@@ -352,3 +352,24 @@ func TestVermerkFehlerWeiterreichen(t *testing.T) {
 		t.Errorf("ohne Sicht: %v", f)
 	}
 }
+
+// Jeder Empfänger bekommt seine Antwort in der gelieferten Schreibweise;
+// sonst hielte Postfix eine zugestellte Mail für gescheitert und wiederholte sie.
+func TestVermerkSchreibweise(t *testing.T) {
+	klein, gross := "sammel@mail.example.org", "Sammel@mail.example.org"
+	for _, an := range [][]string{{gross}, {klein, gross}, {gross, klein, gross}, {klein, klein}} {
+		_, d, pfad, _ := vermerkUmgebung(t)
+		var e []empfaenger
+		for _, a := range an {
+			e = append(e, empfaenger{a, "anna@familie.test"})
+		}
+		for i, f := range postfix(t, pfad, einfacheMail, e...) {
+			if f != nil {
+				t.Errorf("%v: Antwort %d: %v", an, i, f)
+			}
+		}
+		if len(d.daten) != 1 {
+			t.Errorf("%v: %d Zustellungen", an, len(d.daten))
+		}
+	}
+}

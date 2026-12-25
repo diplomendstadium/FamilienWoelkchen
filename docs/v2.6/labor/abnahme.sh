@@ -5,6 +5,7 @@
 #   Ausgangsstand ist eine Kopie der VM aus der v2.4-Abnahme (v2.4 mit Bestand).
 #   v  Laborprofil und Zertifikate anpassen, Update v2.4 → v2.5
 #   u  Update v2.5 → v2.6 ohne DNS-Eintrag gps.: GPS bleibt aus, Bestand unverändert
+#   m  Mail direkt an das Sammelpostfach mit Großbuchstaben: genau eine Zustellung
 #   w  GPS im Betrieb wählen: Karte, Zugang, Geräte, Meldungen, Links, Browser
 #   n  Neustart des Servers: GPS läuft mit seinen Daten weiter
 #   a  GPS abwählen: alles gelöscht
@@ -95,6 +96,15 @@ bestand > "$W/bestand"; dienste_laufend > "$W/dienste"
 freigaben v2.5 "$rel25"; update; ruhig
 echo "  Version $(version), Bestand $(cat "$W/bestand"), Dienste: $(wc -l < "$W/dienste")"
 pruef $([ $r1 = 0 ] && [ $r2 = 0 ] && [ "$(version)" = v2.5 ] && [ "$(bestand)" = "$(cat "$W/bestand")" ]; echo $?) "v2.5 mit Bestand läuft, Zertifikate gültig" ;;
+m)
+echo "== m: Mail an Sammelpostfach@ in Großschreibung ($(version))"
+marke="schreibweise-$(date +%s)"
+innen "printf 'From: labor@familie.test\nTo: Sammelpostfach@mail.familie.test\nSubject: $marke\n\nTest\n' | sudo sendmail -f labor@familie.test Sammelpostfach@mail.familie.test"
+sleep 8; innen 'sudo postqueue -f'; sleep 8
+k=$(innen "sudo doveadm search -u sammelpostfach@mail.familie.test mailbox '*' header subject $marke | wc -l")
+q=$(innen "sudo postqueue -j | grep -ci '\"address\": \"sammelpostfach@mail'")
+echo "  im Postfach: $k, noch in der Warteschlange: $q"
+pruef $([ "$k" = 1 ] && [ "$q" = 0 ]; echo $?) "genau einmal zugestellt, nichts in der Warteschlange" ;;
 u)
 echo "== u: Update v2.5 → v2.6 ohne DNS-Eintrag gps."
 freigaben v2.6 "$rel26"; t0=$(date +%s); update; rc=$?; echo "  Dauer: $(($(date +%s) - t0)) s"

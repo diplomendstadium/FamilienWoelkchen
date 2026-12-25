@@ -20,6 +20,11 @@ Neue Komponente GPS: Handys der Familie auf einer eigenen Karte.
 - Nachträgliche Wahl von Tor-Freigaben und XMPP rechnet den Arbeitsspeicher von Nextcloud
   mit. README ohne das einzelne Matrix-Bild. Etherpad 3.4.0.
 
+**Behoben:**
+
+- Mails aus der Familie direkt an das Sammelpostfach mit Großbuchstaben in der Adresse
+  wurden mehrfach zugestellt.
+
 **Geprüft:** `tools/test` vollständig, Laborabnahme (Update mit und ohne GPS, Wahl und
 Abwahl, Neustart, Freigabelinks in Chromium, frische Installation). Nicht mit einem echten
 Handy geprüft.
