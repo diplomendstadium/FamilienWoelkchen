@@ -69,5 +69,4 @@ hole neon-startseite startseite; hole neon-ohne-vpn startseite-ohne-vpn; hole ne
 hole neon-nextcloud nextcloud-anmeldung; hole neon-admin admin-uebersicht
 hole neon-vpn-uebersicht vpn-uebersicht; hole neon-vpn-anbieter vpn-anbieter
 for b in matrix hell dunkel; do hole $b-startseite $b-startseite; hole $b-admin $b-admin; done
-hole matrix-nextcloud matrix-nextcloud
 ls -la "$out"

@@ -187,6 +187,31 @@ func StandardQuelle() Quelle {
 	return GitHub{}
 }
 
+// GrossFrist ist die Frist für eine große Datei: 1,3 GB in zwei Stunden
+// reichen bis etwa 1,5 Mbit/s.
+const GrossFrist = 2 * time.Hour
+
+// LadenGross lädt eine große Zusatzdatei einer Freigabe (die Karte von GPS)
+// aus der Standardquelle. Der Aufrufer prüft Größe und SHA-256 gegen das
+// signierte Programm.
+func LadenGross(ctx context.Context, tag, datei string, max int64, w io.Writer) error {
+	return ladenGross(ctx, StandardQuelle(), tag, datei, max, w)
+}
+
+func ladenGross(ctx context.Context, quelle Quelle, tag, datei string, max int64, w io.Writer) error {
+	hc := httpClient()
+	hc.Timeout = GrossFrist
+	switch q := quelle.(type) {
+	case GitHub:
+		q.hc = hc
+		return q.Laden(ctx, tag, datei, max, w)
+	case Labor:
+		q.hc = hc
+		return q.Laden(ctx, tag, datei, max, w)
+	}
+	return ErrUnerreicht
+}
+
 // ladeDatei lädt in eine neue Datei (0600) und entfernt sie bei Fehler.
 func ladeDatei(ctx context.Context, q Quelle, tag, datei, ziel string, max int64) error {
 	f, err := os.OpenFile(ziel, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)

@@ -1,0 +1,16 @@
+# FamilienWölkchen – Socket des Ortungsdienstes (SPEC.md 10.8). systemd legt
+# ihn an; nur Caddy (Gruppe caddy) und root dürfen verbinden. Der Dienst
+# selbst hat keinen Netzwerkzugang.
+[Unit]
+Description=FamilienWölkchen GPS (Socket)
+
+[Socket]
+ListenStream=/run/familienwoelkchen-web/ortung.sock
+SocketUser=root
+SocketGroup=caddy
+SocketMode=0660
+DirectoryMode=0755
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

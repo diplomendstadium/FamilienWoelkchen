@@ -16,6 +16,7 @@ import (
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/gps"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/tordateien"
@@ -33,10 +34,17 @@ type platzKomponente struct {
 	groesse    uint64
 }
 
+// gpsBedarf ist der Platz der Karte von GPS (kein Volume, aber ebenso fest).
+func gpsBedarf() uint64 {
+	k, _ := bedarf.Nach(gps.KomponentenID)
+	return k.Daten
+}
+
 var platzKomponenten = map[string]platzKomponente{
 	"etherpad":     {"etherpad-anwahl", etherpad.VolumeImage, etherpad.VolumeGroesse},
 	"torfreigaben": {"tordateien-anwahl", tordateien.VolumeImage, tordateien.VolumeStandard},
 	"xmpp":         {"xmpp-anwahl", xmpp.VolumeImage, xmpp.VolumeStandard},
+	"gps":          {"gps-anwahl", gps.KartePfad, gpsBedarf()},
 }
 
 // Platzlage liefert die Lage für ein neues Volume der Komponente id (Tests

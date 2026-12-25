@@ -25,7 +25,7 @@ API = "https://api.github.com/repos/diplomendstadium/FamilienWoelkchen/releases?
 # nicht Dokumente, Daten und Bilder. Gezählt werden nicht leere Zeilen.
 CODE = {".go", ".py", ".sh", ".js", ".cjs", ".mjs", ".ts", ".html", ".css", ".lua", ".php", ".tmpl", ".in", ".service", ".socket", ".timer", ".yml", ".yaml"}
 # Fremder oder erzeugter Code zählt nicht.
-AUSGENOMMEN = {"internal/tordateien/web/age.js", "internal/verwaltung/web/matrix-regen.css"}
+AUSGENOMMEN = {"internal/gps/web/karte.js", "internal/gps/web/arbeiter.js", "internal/gps/web/karte.css", "internal/tordateien/web/age.js", "internal/verwaltung/web/matrix-regen.css"}
 MONATE = "Januar Februar März April Mai Juni Juli August September Oktober November Dezember".split()
 
 

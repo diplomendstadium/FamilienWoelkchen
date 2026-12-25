@@ -305,6 +305,10 @@ import {{.TorDateienHost}}
 # DNS-Nachweis von xmpp. und gruppen.xmpp.
 import {{.XMPPHost}}
 
+# GPS (SPEC.md 10.8): Empfang und Freigabelinks über den Socket von fw-ortung,
+# die Verwaltung über den Socket von fw-gps; erst nach dem DNS-Nachweis.
+import {{.GPSHost}}
+
 # Domain-Abkürzungen (SPEC.md 6.2): weitere Domains des Betreibers leiten auf
 # eine Seite dieses Servers weiter. Die Datei schreibt der Jobausführer nur
 # mit Namen, deren DNS-Einträge nachweislich auf diesen Server zeigen.

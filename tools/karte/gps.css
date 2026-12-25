@@ -1,0 +1,18 @@
+/* FamilienWölkchen – GPS (SPEC.md 10.8); ergänzt /stil.css. */
+.landkarte{position:relative;height:min(70vh,38rem);min-height:18rem;margin:0 0 1rem;border:1px solid var(--rand);border-radius:.3rem;overflow:hidden}
+.landkarte[hidden],.ausserhalb[hidden]{display:none}
+/* MapLibre gibt dem Kartenfeld selbst die Klasse maplibregl-map. */
+.landkarte.maplibregl-map{font:inherit;color:#222}
+.landkarte .maplibregl-ctrl-attrib,.landkarte .maplibregl-ctrl-scale{color:#222}
+.landkarte .maplibregl-ctrl-attrib a{color:#1a4e8a}
+.landkarte .maplibregl-canvas:focus-visible{outline:3px solid var(--akzent);outline-offset:-3px}
+.ausserhalb{padding:2rem 1.2rem;margin:0 0 1rem;text-align:center;border:1px dashed var(--rand);border-radius:.3rem;background:var(--flaeche)}
+.ausserhalb p{margin:.4rem 0}
+.ausserhalb .knopf{overflow-wrap:anywhere}
+.geraet-marke{display:flex;flex-direction:column;align-items:center;pointer-events:none}
+.geraet-marke b{padding:.1rem .45rem;border-radius:.8rem;background:#fff;color:#111;font:600 .85rem/1.35 system-ui,sans-serif;box-shadow:0 1px 4px rgb(0 0 0/.5);white-space:nowrap;max-width:12rem;overflow:hidden;text-overflow:ellipsis}
+.geraet-marke i{width:1.05rem;height:1.05rem;margin-top:.2rem;border-radius:50%;border:3px solid #fff;background:#d6006c;box-shadow:0 0 0 1px rgb(0 0 0/.5)}
+.geraet-marke.alt i{background:#777}
+.verlauf-regler{display:block;width:100%;margin:.4rem 0}
+.gps-knoepfe{display:flex;flex-wrap:wrap;gap:.5rem;margin:0 0 .8rem}
+.gps-knoepfe [aria-pressed=true]{outline:2px solid var(--akzent);outline-offset:2px}

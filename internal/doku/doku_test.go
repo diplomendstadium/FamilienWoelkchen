@@ -272,6 +272,7 @@ func TestPlattenplanTabelle(t *testing.T) {
 	for k := range alle {
 		ohneNC[k] = k != "nextcloud"
 	}
+	gpsKarte, _ := bedarf.Nach("gps")
 	soll := map[string]uint64{
 		"| **Summe ohne wählbare Komponenten** | **":                                                    bedarf.Erstinstallation(nil, 0),
 		"| **Summe nur mit Nextcloud (Mindestgröße)** | **":                                             bedarf.Erstinstallation(map[string]bool{"nextcloud": true}, bedarf.NextcloudMin),
@@ -279,6 +280,7 @@ func TestPlattenplanTabelle(t *testing.T) {
 		"| Spielraum während der Einrichtung | ":                                                        bedarf.Spielraum,
 		"| Sicherheitsreserve des Festplattenschutzes | ":                                               bedarf.Sicherheitsreserve,
 		"| Je gewählter Komponente: Etherpad, Tor-Freigaben, XMPP (je 500 MB) | je ":                    bedarf.VolumeKlein,
+		"| Je gewählter Komponente: GPS (Karte, geladen nach der Einrichtung) | ":                       gpsKarte.Daten,
 		"| Je gewählter Komponente: Nextcloud (mindestens 5 GB, Größe bei der Installation gewählt) | ": bedarf.NextcloudMin,
 	}
 	for zeile, b := range soll {

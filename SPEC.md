@@ -1,6 +1,6 @@
 # FamilienWölkchen – Produktspezifikation
 
-Aktuelle Softwareversion: **v2.5**. Stand: 23. Dezember 2026.
+Aktuelle Softwareversion: **v2.6**. Stand: 26. Dezember 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 
@@ -274,7 +274,7 @@ bietet eine neue Wahl an oder bricht ohne Änderung ab. Passt die Wahl nicht in 
 Arbeitsspeicher (Grundbedarf der Pflichtbestandteile, Bedarf der gewählten Komponenten
 und 256 MiB Reserve über MemTotal), fragt er erneut. Ohne Terminal
 (`--nicht-interaktiv`) ist `--komponenten LISTE` Pflicht: `keine` oder die IDs
-`nextcloud`, `etherpad`, `lernspiele`, `dnsfilter`, `tor`, `torfreigaben` und `xmpp` mit Komma getrennt
+`nextcloud`, `etherpad`, `lernspiele`, `dnsfilter`, `tor`, `torfreigaben`, `xmpp` und `gps` mit Komma getrennt
 (`keine` heißt auch: ohne Nextcloud); unbekannte oder
 doppelte IDs und eine Wahl über dem Arbeitsspeicher brechen vor jeder Änderung ab.
 `--komponenten` gilt nur für die Erstinstallation, auch wenn eine abgebrochene
@@ -304,6 +304,7 @@ Voraussetzung nie auf.
 | Tor-Modus (`tor`) | 64 MiB | etwa 50 MB |
 | Tor-Freigaben (`torfreigaben`, tor.) | 160 MiB | 500 MB Volume, vergrößerbar |
 | XMPP (`xmpp`, xmpp. und gruppen.xmpp.) | 128 / 160 MiB | 500 MB Volume, vergrößerbar |
+| GPS (`gps`, gps.) | 96 MiB | 1,5 GB für die Karte von Deutschland |
 
 Pflichtbestandteile und Nextcloud zusammen ergeben 840 / 920 MiB. Die Volumes von Etherpad, Tor-Freigaben und XMPP beginnen mit
 500 MB und wachsen im Adminbereich in Schritten von 0,5 GB. Ein Update verkleinert
@@ -330,6 +331,7 @@ Wirkung beim späteren Abwählen:
 | Tor-Modus | Wählbar | Tor-Dienst gestoppt; Peers im Tor-Modus bleiben gesperrt, bis sie auf normal umgestellt werden oder Tor wieder aktiv ist; nie stilles Umschalten auf direkten Verkehr |
 | Tor-Freigaben (Abschnitt 10.6) | Wählbar | Erst nach ausdrücklicher Bestätigung; alle Freigaben, verschlüsselten Dateien, Onion-Schlüssel und der Zugang unter tor. werden gelöscht, das Volume wird entfernt; Dienste gestoppt und deaktiviert; tor. muss nicht im DNS stehen und wird nicht ausgeliefert |
 | XMPP (Abschnitt 10.7) | Wählbar | Erst nach ausdrücklicher Bestätigung; alle Konten, Kontaktlisten, Gruppenchats, wartenden Nachrichten, Uploads, Blöcke und die PIN werden gelöscht, das Volume wird entfernt; Dienste gestoppt und deaktiviert; die Ports 5222, 5223 und 5269 schließen; xmpp. und gruppen.xmpp. müssen nicht im DNS stehen und werden nicht ausgeliefert |
+| GPS (Abschnitt 10.8) | Wählbar | Erst nach ausdrücklicher Bestätigung; alle Geräte, Standorte, Freigabelinks, die Karte und der Zugang unter gps. werden gelöscht; Dienste gestoppt und deaktiviert; gps. muss nicht im DNS stehen und wird nicht ausgeliefert |
 | Lernspiele (1x1-Trainer, Erdkundig; Abschnitt 10.5) | Wählbar | Erst nach ausdrücklicher Bestätigung; alle Konten, Spielstände und Einladungscodes werden gelöscht; Dienst gestoppt und deaktiviert; lernen. muss nicht im DNS stehen und wird nicht ausgeliefert; die früheren Adressen unter `/werkzeuge/` leiten nicht mehr weiter |
 
 Regeln: Abwählen ist immer eine bewusste, angezeigte Entscheidung des Betreibers,
@@ -386,6 +388,11 @@ gewählt, mit denselben Regeln wie die Tor-Freigaben (Aufträge `xmpp-abwahl` un
 gelöscht werden“, `XMPP_ABGEWAEHLT`); Wahl und Abwahl öffnen und schließen nur die
 festen Ports der Komponente (Abschnitt 10.7). Fehlt bei einem Update eine
 Voraussetzung, steht `XMPP_UPDATE_AUS` mit dem Grund in der Fehlerübersicht.
+GPS wird nach der Erstinstallation nur im Adminpanel (Reiter „GPS“) ab- und wieder
+gewählt, mit denselben Regeln wie die Tor-Freigaben (Aufträge `gps-abwahl` und
+`gps-anwahl`, Häkchen „Ich habe verstanden, dass alle Geräte, Standorte und der Zugang
+gelöscht werden“, `GPS_ABGEWAEHLT`, `GPS_UPDATE_AUS`); das erste Passwort setzt
+`sudo familienwoelkchen account-reset gps` (Abschnitt 10.8).
 Nextcloud wird nach der Erstinstallation nur im Adminpanel (Reiter „Nextcloud“) ab-
 und wieder gewählt. Die Wahl verlangt eine Größe (mindestens 5 GB; der Broker prüft
 sie gegen den freien Platz, neben dem der Rest des Plattenplans und 1 GiB für den
@@ -516,7 +523,7 @@ Server ohne IPv6 läuft.
 | A33 | Installation, Wiederherstellung und Updates zeigen im Terminal Animation, Fortschrittsbalken, verstrichene Zeit und gekennzeichnete ungefähre oder als unbekannt ausgewiesene Restzeit; ein Hängen ist erkennbar | S1/S3/S9, T31 |
 | A34 | Nextcloud mit verpflichtendem TOTP für alle Konten, öffentlichen Linkfreigaben nur mit Passwort und höchstens 14 Tagen Ablauf, abgeschalteter Föderation, ohne Mailversand und ohne zusätzliche ruhende Verschlüsselung | S4, T32 |
 | A35 | Benachrichtigung des Betreibers per Mail bei wichtigen Ereignissen und Erinnerung an das Vollbackup | S3/S8, T33 |
-| A36 | Wählbare Komponenten Etherpad, Lernspiele, DNS-Filterlisten, Tor-Modus, Tor-Freigaben und XMPP mit bewusster, angezeigter Ab- und Wiederanwahl; neue Komponenten nach einem Update an, wenn DNS, Arbeitsspeicher und Platz passen, sonst aus mit sichtbarem Grund; bei der Erstinstallation ausdrückliche Wahl je Komponente ohne Vorgabe (im Terminal mit DNS-Name, Arbeitsspeicher und Platz, Zusammenfassung und RAM-Prüfung; ohne Terminal `--komponenten`) | S1–S9, v2.0, T26, T69 |
+| A36 | Wählbare Komponenten Etherpad, Lernspiele, DNS-Filterlisten, Tor-Modus, Tor-Freigaben, XMPP und GPS mit bewusster, angezeigter Ab- und Wiederanwahl; neue Komponenten nach einem Update an, wenn DNS, Arbeitsspeicher und Platz passen, sonst aus mit sichtbarem Grund; bei der Erstinstallation ausdrückliche Wahl je Komponente ohne Vorgabe (im Terminal mit DNS-Name, Arbeitsspeicher und Platz, Zusammenfassung und RAM-Prüfung; ohne Terminal `--komponenten`) | S1–S9, v2.0, T26, T69 |
 | A37 | Testbuilds mit separatem Testschlüssel, die nie veröffentlicht werden; Releasebuilds enthalten ausschließlich den Release-Schlüssel | S0/S9, T27 |
 | A38 | Lokaler rekursiver DNSSEC-validierender Resolver und NTS-gesicherte Zeit für den Eigenbedarf des Hosts | S1, T34 |
 | A39 | Root-Notfallbefehl für Verwaltungszugänge und Live-Mitlesen von Rohausgaben ohne Speicherung, beides ohne Webweg | S2/S3, T35 |
@@ -545,6 +552,7 @@ Server ohne IPv6 läuft.
 | A62 | Wirkung jeder DNS-Sperrliste: Einträge nur in dieser Liste, gesperrte Anfragen mit Beteiligung und allein verantwortet für 24 Stunden und 14 Tage | v2.0, T68 |
 | A63 | Tor-Freigaben: eine Datei bis 1 GB je Freigabe, im Browser mit Passwort verschlüsselt, über eine eigene Onion-Adresse mit Ablauf und Downloadgrenze weitergegeben; eigener Zugang unter tor., getrennte Dienste ohne gegenseitigen Zugriff | v2.0, T70 |
 | A64 | XMPP: eigener Chatserver mit Adressen unter xmpp., Gruppenchats nur für Mitglieder ohne Verlauf auf dem Server, Uploads mit Fristen und Grenzen, Föderation abschaltbar; Konten im Adminbereich, als Blöcke mit gegenseitigen Kontakten und über eine PIN-Seite mit strengen Grenzen; Statistik ohne Inhalte und Absender | v2.0, T71 |
+| A65 | GPS: Standorte eigener Handys über eine freie App ohne Google-Dienste, Karte von Deutschland auf dem eigenen Server, Verlauf höchstens 24 Stunden, Freigabelinks für ein Gerät mit 4, 8, 12 oder 24 Stunden Laufzeit; außerhalb der Karte ein Link zu OpenStreetMap; eigener Zugang unter gps. | v2.6, T74 |
 
 ## 5. Architektur und Komponentenwahl
 
@@ -569,6 +577,7 @@ Nur getrennte Benutzernamen reichen als Isolation nicht aus.
 | Tor | Gepflegtes Tor-Paket, isolierter TransPort-/SOCKS-Pfad, Tors DNSPort für DNS der Tor-Peers; eine zweite, getrennte Tor-Instanz nur für die Onion-Dienste der Tor-Freigaben | Firewall und Einbindung; Schlüssel der Onion-Dienste im Format von Tor; keine Änderung des Tor-Protokolls |
 | Verschlüsselung der Tor-Freigaben | age-Format über typage (npm `age-encryption`) im Browser, scrypt-Passphrase; tar mit PAX-Kopf | Bündel mit festen Versionen (`tools/typage`), Ablauf, Zähler und Onion-Seite; keine eigene Kryptografie |
 | XMPP | Prosody 13 aus der signierten Paketquelle des Projekts mit Modulen aus dem Paket, SQLite über LuaDBI aus Debian | Konfiguration, Unit, Konten über Prosodys Admin-Socket, PIN-Seite, Blöcke, Register, ein kleines Zählmodul (`mod_fw_zaehler`, nur Tagessummen) und ein Modul für alte OMEMO-Geräte (`mod_fw_geraete`); kein eigener XMPP-Server |
+| GPS | App OwnTracks (nicht Teil der Auslieferung) mit ihrem HTTP-Format; MapLibre GL JS, Kartenstil und Kartendaten von Protomaps (OpenStreetMap) | Empfang, Verlauf, Freigabelinks, Leser für PMTiles und Oberfläche; keine eigene App, kein eigener Kartendienst |
 | Sicherung | age und Standardarchivformat, etablierte Bibliotheken | Auswahl, konsistente Erzeugung und Wiederherstellung |
 | Persistenz eigener Dienste | Separate SQLite-Datenbanken mit geeignetem gepflegtem Treiber | Versionierte Schemata und Transaktionen; keine gemeinsame Alles-Datenbank. Mehrere Dienste öffnen dieselbe Datenbank gleichzeitig: Öffnen wiederholt bei `SQLITE_BUSY` (der Wechsel in den WAL-Modus wartet nicht auf busy_timeout), und Anlegen samt aller Migrationen läuft in einer einzigen `BEGIN IMMEDIATE`-Transaktion, die die Schemaversion erst darin liest |
 | Privilegierte Aktionen | Kleiner lokaler Systembroker plus eingeschränkte Fachadapter | Feste Operationsliste; keine allgemeine Kommandoausführung |
@@ -595,7 +604,8 @@ Mailoberfläche, Mailverarbeitung/MTA, Postfachdienst (IMAP und Postfachdaten), 
 DNS, Tor, Nextcloud/PHP, Nextcloud-Datenbank, Etherpad, Lernspiele, die vier Teile der
 Tor-Freigaben (Verwaltung, Ablage, Tor-Instanz der Onion-Dienste und ihre
 Brokeroperationen, Abschnitt 10.6), die drei Teile von XMPP (Prosody, öffentliche
-Seite und Brokeroperationen, Abschnitt 10.7), Überwachung und Systembroker.
+Seite und Brokeroperationen, Abschnitt 10.7), die zwei Teile von GPS (Verwaltung und
+Ortungsdienst, Abschnitt 10.8), Überwachung und Systembroker.
 Eigene Accounts können als konkrete Implementation anders benannt werden;
 Identität, Dateirechte und tatsächliche Berechtigungen müssen dokumentiert sein.
 
@@ -629,8 +639,8 @@ nachgewiesener Kompatibilität im erzwungenen Modus einzusetzen.
 **AppArmor.** Die unprivilegierten eigenen Dienste laufen zusätzlich zu ihrer
 systemd-Sandbox unter je einem benannten AppArmor-Profil im erzwingenden Modus:
 DNS-Filter, Lernspiele, Maildienst, Monitor, Protokolldienst, VPN-Dienst, Ablage und
-Tor-Instanz der Tor-Freigaben, Prosody und die PIN-Seite von XMPP sowie die vier
-Verwaltungen (admin, mail, vpn, tordateien), zusammen 14 Profile
+Tor-Instanz der Tor-Freigaben, Prosody und die PIN-Seite von XMPP, der Ortungsdienst
+von GPS sowie die fünf Verwaltungen (admin, mail, vpn, tordateien, gps), zusammen 16 Profile
 `familienwoelkchen-<dienst>` in `/etc/apparmor.d`. Jedes Profil erlaubt nur das
 eigene Programm (lesen und ausführen; der VPN-Dienst startet zusätzlich `ip`, `wg`
 und `nft`, die unter seinem Profil weiterlaufen, Prosody läuft als `lua5.4`, die
@@ -992,6 +1002,8 @@ Installer oder Units anlegen, eine Zeile.
 | `fw-toronion` | Tor-Instanz der Onion-Dienste | Onion-Dienste der Freigaben | kein SOCKS- und kein Steuerport | Onion-Adressen abschalten oder vortäuschen |
 | `prosody` | XMPP-Server | Konten, Kontaktlisten, Gruppen, Uploads | eigenes Volume, nur die festen Ports | Kontaktlisten und Metadaten lesen; Inhalte nur ohne OMEMO |
 | `fw-xmpppin` | öffentliche XMPP-Seite | Konten mit PIN anlegen über den Broker | kein Netz, keine Daten, PIN-Sperre nach 100 Fehlversuchen | Konten anlegen, solange die PIN gilt |
+| `fw-gps` | Verwaltung von GPS | Geräte, Verlauf und Freigabelinks über den Ortungsdienst | eigener Zugang mit TOTP, nur Unix-Sockets | Standorte der letzten 24 Stunden lesen, Geräte und Links anlegen oder löschen |
+| `fw-ortung` | Ortungsdienst von GPS | Standorte annehmen, speichern und nach 24 Stunden löschen, Karte und Freigabeseiten ausliefern | kein Netz, kein Broker, Karte nur lesbar | Standorte der letzten 24 Stunden lesen und fälschen; keine anderen Dienste |
 
 Root-Dienste (Broker, Jobausführer, Vollbackup, Mailzertifikat) sind durch ihre
 festen Operationen und Abläufe begrenzt; ihre Übernahme ist eine Übernahme des
@@ -1012,6 +1024,7 @@ Servers.
 | tor.domain.tld | Verwaltung der Tor-Freigaben (nur bei gewählten Tor-Freigaben, sobald der DNS-Eintrag stimmt; Abschnitt 10.6) | Eigenes Passwort und TOTP |
 | xmpp.domain.tld | Domain der XMPP-Konten, öffentliche Anleitung mit PIN-Seite, Uploads (nur bei gewähltem XMPP, sobald die DNS-Einträge stimmen; Abschnitt 10.7) | Seite ohne Anmeldung, Konto nur mit PIN; Apps mit Adresse und Passwort |
 | gruppen.xmpp.domain.tld | Gruppenchats von XMPP (Abschnitt 10.7) | Konten dieses Servers; fremde Konten nur als eingeladene Mitglieder |
+| gps.domain.tld | Verwaltung von GPS, Empfang `/pub` der App und Freigabelinks `/ort/…` (nur bei gewähltem GPS, sobald der DNS-Eintrag stimmt; Abschnitt 10.8) | Verwaltung mit eigenem Passwort und TOTP; App mit Login und Passwort je Gerät; Freigabelink mit 128 Bit Zufall |
 
 Öffentlich zulässig sind TCP 443, Schlüssel-SSH auf einem festgelegten Port
 (Standard 22), UDP 51820 für WireGuard, TCP 25 für Mailempfang sowie TCP 465
@@ -1141,7 +1154,8 @@ Anmeldung. Nötig ist sie nicht: Ohne Eintrag gibt es keine Abkürzung.
 ### 7.1 Konten und Ersteinrichtung
 
 Je eine verwaltende Identität für Admin, Mail und VPN, mit gewählten Tor-Freigaben
-eine vierte für deren Verwaltung unter tor. (Abschnitt 10.6); standardmäßig hausmeister,
+eine weitere für deren Verwaltung unter tor. (Abschnitt 10.6) und mit gewähltem GPS eine
+für gps. (Abschnitt 10.8); standardmäßig hausmeister,
 aber unabhängig gespeicherte Authentifizierungsdaten und Sitzungen. Nextcloud hat
 seine eigene Identität hausmeister und zusätzliche Familienkonten. Kein gemeinsam
 nutzbares Masterpasswort oder stiller Single-Sign-On-Verbund.
@@ -1356,6 +1370,8 @@ Clients. Das Profil enthält deshalb keine.
 | XMPP-Uploads | Datei, Name, Typ, Größe, hochladendes Konto, Zeitpunkt | 7 Tage; sofort mit dem Konto |
 | XMPP-Statistik | Je Kalendertag Nachrichten 1:1 und in Gruppen, aktive Konten, Konten, Uploads, belegter Speicher; keine Absender oder Empfänger | Zähler in Prosody 41 Tage, im Register 31 Tage |
 | XMPP-PIN | Argon2id-Prüfwert, Ablauf, Höchstzahl, Zahl angelegter Konten und Fehlversuche, Zeitpunkte der Fehlversuche der letzten Stunde ohne Adressen; Fehlversuche je Quelle (IP-Adresse oder /64) nur im Arbeitsspeicher der Seite | Bis zur nächsten PIN oder zum Schließen; Fehlversuche eine Stunde |
+| GPS-Standorte | Je Meldung eines Geräts Breite, Länge, Zeitpunkt, Genauigkeit und Akkustand; alle übrigen Angaben der App (etwa WLAN-Name, Höhe, Geschwindigkeit) werden verworfen | 24 Stunden; sofort beim Anhalten oder Löschen des Geräts |
+| GPS-Geräte und -Freigabelinks | Name, Login, Prüfwert des Passworts (HMAC-SHA-256 mit geheimem Schlüssel), Anlage, Zustand; je Link Token, Gerät, Beginn und Ende; keine Aufrufe und Adressen | Gerät bis zur Löschung; Link bis zum Ablauf (höchstens 24 Stunden) oder Beenden |
 | Maildomains/Aliase | Domain, Alias, Herkunft, Postfachzuordnung, Sperrstatus, Erstellung, letzte angenommene Mail und Summenzähler | Solange konfiguriert; keine Einzelmailliste |
 | Mail-Monatssummen | Je Kalendermonat Zahl angenommener und versendeter Mails je Domain und für den ganzen Server; keine Adressen | 12 Monate; die Summen einer Domain gehen mit ihr, die Serversumme bleibt |
 | Postfächer | Gespeicherte Mails samt ihren Headern, Ordner und die für IMAP nötigen Indizes; Kontingent, Versandgrenze und Standardabsender | Mails bis zur Löschung durch den Nutzer bzw. bis zur bestätigten Entfernung des Postfachs; Backupausnahme beachten |
@@ -1473,7 +1489,8 @@ die Testdatei von `speed.cloudflare.com` für die Geschwindigkeitsmessung
 Reputations- und Sperrlistendienste, osv.dev für den Lückenabgleich
 (Abschnitt 18.5), mit gewähltem XMPP und eingeschalteter Föderation andere
 XMPP-Server, mit denen Konten schreiben, und die Push-Dienste der iPhone-Apps
-(Abschnitt 10.7) sowie der Podcast-Abruf der Werkzeuge, der nur für Geräte im eigenen
+(Abschnitt 10.7), mit gewähltem GPS einmalig je Karte die Kartendatei aus der
+Freigabe auf GitHub (Abschnitt 10.8) sowie der Podcast-Abruf der Werkzeuge, der nur für Geräte im eigenen
 VPN fremde Feeds und Audiodateien durchreicht (Abschnitt 10.1). Außenkontakte sind zweckgebunden und begrenzt; keine Übermittlung
 von Zugangsdaten oder Statistikprofilen an Analyseanbieter.
 
@@ -2633,6 +2650,76 @@ und Gruppenmitgliedschaften liegen auf dem Server; mit Föderation sehen fremde
 Server, wer mit wem schreibt; Push für iPhones läuft über den Pushdienst des
 App-Anbieters und Apple (ohne Inhalt und ohne Absender); Anrufe brauchen in manchen
 Netzen einen Vermittlungsserver, den FamilienWölkchen nicht betreibt.
+
+### 10.8 GPS
+
+GPS zeigt dem Betreiber, wo die eigenen Handys sind. Sie senden ihren Standort mit der
+freien App [OwnTracks](https://owntracks.org/) (Android aus F-Droid, ohne
+Google-Dienste) an `gps.HAUPTDOMAIN`. GPS ist eine wählbare Komponente (Abschnitt
+3.3.1, ID `gps`) aus zwei getrennten Teilen, jeder mit eigenem Konto, eigener
+systemd-Sandbox und eigenem AppArmor-Profil (Abschnitt 5.2):
+
+| Teil | Konto, Unit | Netz | Aufgabe |
+|---|---|---|---|
+| Verwaltung | `fw-gps`, `familienwoelkchen-verwaltung@gps` | keins (Socket von Caddy) | Zugang unter `gps.` (Benutzer `hausmeister`, eigenes Passwort und TOTP), Karte, Verlauf, Geräte, Links; speichert keine Standorte |
+| Ortungsdienst | `fw-ortung`, `familienwoelkchen-ortung` | keins: Socket von systemd (nur Caddy), eigener API-Socket (Gruppe `fw-ortung`, darin nur die Verwaltung) | Datenbank, Empfang, Löschung, Kartenkacheln, öffentliche Freigabeseiten; kein Zugang zum Broker |
+
+Caddy gibt `/pub`, `/ort/*` und `/karte/*` an den Ortungsdienst, alles andere an die
+Verwaltung. Der Ortungsdienst prüft den Aufrufer der API per `SO_PEERCRED`.
+
+**Geräte.** Höchstens 20. Je Gerät entstehen ein Login aus dem Namen und ein Passwort aus
+fünf Zufallswörtern, das nur einmal angezeigt wird. Weil der Server es immer selbst
+erzeugt, genügt als Prüfwert ein HMAC-SHA-256 mit einem geheimen Schlüssel des Dienstes
+(`/etc/familienwoelkchen/geheim/gps-geraete.key`, LoadCredential). Anhalten löscht
+Standorte und Links und verwirft neue Meldungen; Löschen entfernt alles.
+
+**Empfang.** `POST /pub` im HTTP-Format von OwnTracks mit HTTP Basic Authentication,
+höchstens 16 KiB. Ausgewertet wird nur `_type: location` mit `lat`, `lon`, `tst`, `acc`
+und `batt`. Punkte, die älter als 24 Stunden sind, mehr als fünf Minuten in der Zukunft
+liegen oder weniger als fünf Sekunden neben einem vorhandenen liegen, werden verworfen;
+eine bis fünf Minuten vorgehende Uhr zählt als jetzt. Jede angemeldete Meldung bekommt die
+Antwort 200 mit `[]`, auch eine verworfene: Sonst hielte die App sie fest und schickte sie
+endlos erneut. Zusätzlich verschlüsselte Meldungen (`_type: encrypted`) kann der Server
+nicht lesen; die Verwaltung weist beim Gerät darauf hin.
+
+**Löschung.** Jede Minute löscht der Dienst Standorte nach 24 Stunden und abgelaufene
+Links; `secure_delete` überschreibt sie, danach wird das Schreibprotokoll (WAL) geleert.
+Der Verlauf in der Anzeige ist ausgedünnt (höchstens 2000 Punkte).
+
+**Freigabelinks.** `/ort/TOKEN` mit 128 Bit Zufall für genau ein Gerät und 4, 8, 12 oder
+24 Stunden, höchstens 20 zugleich, jederzeit beendbar. Die Seite zeigt Name, aktuellen
+Standort, Zeitpunkt und Genauigkeit, nie Verlauf, Akku oder Login. Der Standort steht
+nicht im Seitentext, sondern wird vom Skript geholt; so erscheint er nicht in der
+Linkvorschau eines Messengers. `Referrer-Policy: no-referrer`, `noindex`, `no-store`.
+Unbekannte, beendete und abgelaufene Links antworten gleich (404).
+
+**Karte.** Ausschnitt der Protomaps-Karte (OpenStreetMap, ODbL) nach dem Grenzverlauf
+Deutschlands als eine PMTiles-Datei
+(`/var/lib/familienwoelkchen-karte/deutschland.pmtiles`, root, nur lesbar): Zoomstufe 0
+bis 13 vollständig, aus Stufe 14 nur benannte Straßen für die Beschriftung. Sie liegt als
+Zusatzdatei bei einer Freigabe auf GitHub; Freigabe, Größe und SHA-256 stehen in
+`internal/gps/karte.json` und damit im signierten Programm. Nur Server mit gewähltem GPS
+laden sie, im Auftrag `gps-karte` oder am Ende von `gps-anwahl`, nie im Installer. Passt
+der Prüfwert nicht, bleibt die bisherige Karte. Scheitert das Laden, steht `GPS_KARTE` in
+der Fehlerübersicht, und der Zeitplan versucht es stündlich erneut. Die
+Sicherheitsreserve bleibt frei; reicht der Platz nicht für alte und neue Karte, weicht
+die alte zuerst. Kacheln bekommt nur, wer angemeldet ist oder einen gültigen Link hat.
+
+**Außerhalb der Karte.** Liegt ein Standort nicht auf der Karte, fehlt sie noch oder kann
+der Browser sie nicht zeichnen (kein WebGL 2), erscheint statt der Karte ein Link auf den
+Ort bei openstreetmap.org mit dem Hinweis, dass erst der Klick den Ort dort verrät. Der
+Server und die Seiten selbst rufen openstreetmap.org nie auf.
+
+**Seiten.** Karte und Freigabeseite laden Programm, Worker und Stil nur vom eigenen Host
+(`script-src 'self'; worker-src 'self'; connect-src 'self'; img-src 'self' data: blob:`,
+kein Inline-Skript, kein `eval`). Eine offene Karte fragt alle 30 Sekunden nach; diese
+Abfragen verlängern die Sitzung nicht. Ohne JavaScript bleibt die Tabelle der Geräte mit
+Links zu OpenStreetMap. Lizenzen und Herkunft der Karte stehen unter
+`/karte/lizenzen.txt`.
+
+**Grenzen.** Der Server kennt die Standorte der letzten 24 Stunden im Klartext; wer ihn
+kontrolliert, kann sie lesen. Wer einen Link hat, sieht den Standort bis zum Ablauf. Wie
+genau und wie oft ein Handy sendet, bestimmen App und Handy.
 
 ## 11. Etherpad
 
@@ -4055,8 +4142,8 @@ mit den Prüfwerten der Einladungscodes, konsistent im laufenden Betrieb kopiert
 Schlüssel der Codes gehört nicht dazu und steht als Ausschluss im Manifest; nach einer
 Wiederherstellung auf einem anderen Server gelten offene Codes deshalb nicht mehr,
 Konten schon. Anmeldungen stehen nur im Arbeitsspeicher und gehören nie dazu.
-Die Tor-Freigaben und XMPP gehören nie zu einer Sicherung und stehen als Ausschluss
-im Manifest (Abschnitte 10.6 und 10.7).
+Die Tor-Freigaben, XMPP und GPS gehören nie zu einer Sicherung und stehen als Ausschluss
+im Manifest (Abschnitte 10.6 bis 10.8).
 Eine Sicherung ohne Nextcloud darf nicht als vollständige Sicherung der Nextcloud
 mit Konten und Dateien bezeichnet werden. Ausschlüsse stehen sichtbar im Manifest.
 
@@ -4625,6 +4712,7 @@ Begrenzung; die Summe individueller Maximalwerte ist kein Nachweis eines passend
 | Eigene Verwaltung, Schutzschichten und TLS | ungefähr 192 MiB (S2 gemessen: drei Verwaltungsdienste je etwa 15–17 MiB RSS, Caddy 48 MiB, Broker 13 MiB, zusammen etwa 110 MiB im Leerlauf; während einer Passwortprüfung, systemweit höchstens eine gleichzeitig, kurzzeitig etwa 175 MiB; S3 gemessen (cgroup-Speicher): zusätzlich Überwachung etwa 12 MiB und Protokollauswertung etwa 14 MiB, Broker 16 MiB, zusammen etwa 140 MiB im Leerlauf; der Jobausführer läuft nur bei Bedarf) |
 | Lernspiele (10.5) | ungefähr 32 MiB im Leerlauf, kurzzeitig etwa 64 MiB mehr während einer Passwortprüfung (Argon2id, höchstens eine gleichzeitig im System); Grenzen `GOMEMLIMIT` 112 MiB, `MemoryHigh` 144 MiB, `MemoryMax` 192 MiB; gemessen in [docs/v1.8/labor](docs/v1.8/labor) |
 | XMPP (10.7) | Planung 128 MiB (2 GB) bzw. 160 MiB (4 GB) für Prosody mit wenigen Dutzend Konten; Grenze `MemoryMax` 160 MiB, PIN-Seite `MemoryMax` 64 MiB (Go, im Leerlauf etwa 10 MiB); im Labor von v2.0 zu messen |
+| GPS (10.8) | Planung 96 MiB für Ortungsdienst und Verwaltung; Grenze des Ortungsdienstes `MemoryHigh` 64 MiB, `MemoryMax` 96 MiB (Kartenkacheln im Seitencache zählen mit und sind verdrängbar); gemessen in [docs/v2.6/labor](docs/v2.6/labor/README.md) |
 | Podcast-Abruf der Werkzeuge (10.1) | im Leerlauf 0 MiB (Prozesse nur bei Bedarf, `pm = ondemand`); höchstens drei PHP-Prozesse mit je 32 MiB PHP-Speicher, Grenze `MemoryMax` 128 MiB |
 
 Nicht alle genannten Zielwerte sind beliebig gleichzeitig ausschöpfbar. Gesamt-
@@ -4689,9 +4777,10 @@ festen Posten in [docs/s1/plattenplan.md](docs/s1/plattenplan.md)):
 | Spielraum während der Einrichtung | 0,5 GiB |
 | Je gewählter Komponente: Nextcloud (mindestens 5 GB, Größe bei der Installation gewählt) | 4,7 GiB |
 | Je gewählter Komponente: Etherpad, Tor-Freigaben, XMPP (je 500 MB) | je 0,5 GiB |
+| Je gewählter Komponente: GPS (Karte, geladen nach der Einrichtung) | 1,4 GiB |
 | **Summe ohne wählbare Komponenten** | **12,9 GiB** |
 | **Summe nur mit Nextcloud (Mindestgröße)** | **17,6 GiB** |
-| **Summe mit allen Komponenten (Nextcloud Mindestgröße)** | **19,0 GiB** |
+| **Summe mit allen Komponenten (Nextcloud Mindestgröße)** | **20,4 GiB** |
 
 Zusätzlich mindestens 500 000 freie Inodes.
 
@@ -4847,14 +4936,14 @@ Steht in [PROZESS.md](PROZESS.md), Abschnitt 22 mit den Unterabschnitten 22.1 bi
 | T32 | Nextcloud-Konto ohne TOTP kommt nach der Anmeldung nur zur TOTP-Einrichtung, WebDAV/API mit Kontopasswort allein abgewiesen, Login-Flow mit App-Passwort funktioniert; Backup-Codes, Faktorreset per Root-Befehl (nur interaktiv als Root, mit Bestätigung) mit Sitzungs-/App-Passwort-Widerruf und erzwungener Neueinrichtung, kein Web-, API- oder Brokerweg; Linkfreigabe ohne Passwort, ohne Ablauf oder mit Ablauf nach mehr als 14 Tagen über Web und OCS-API abgelehnt, auch beim nachträglichen Ändern; Upload-Links gleich behandelt; Linkpasswort mit eigener Mindestlänge, Kontopasswort weiter mit 20 Zeichen; abgelaufener Link unbenutzbar; föderiertes Teilen eingehend/ausgehend und Lookup-Server-Kontakt ausgeschlossen; kein Mailversand, sharebymail und „Passwort vergessen“ inaktiv; abgeschaltete Außenkontakte ohne Verbindung nach außen; Root-Notfallbefehl setzt hausmeister zurück; Selbsttest meldet manuell abgeschwächte Einstellung; Restore entfernt regelwidrige Links; Encryption- und E2E-App nicht aktiv |
 | T33 | Jedes benachrichtigungspflichtige Ereignis erzeugt höchstens eine Mail je Tag im Sammelpostfach und gegebenenfalls an die bestätigte externe Adresse mit Code und Abhilfe, ohne Nutzerdaten oder Geheimnisse; Zusammenfassung mehrerer Ereignisse; abschaltbare Hinweisarten abschaltbar, Sicherheitsereignisse nicht; gestörter Mailweg wird im Panel angezeigt |
 | T34 | unbound löst rekursiv mit DNSSEC-Validierung, nur über Loopback, ohne Querylog; manipulierte DNSSEC-Antwort abgelehnt; Ausfall führt zu Fehlern ohne Ausweichen auf fremde Resolver; DNS-Filter der Peers nutzt unbound nicht; chrony synchronisiert nur über NTS, unauthentisiertes NTP und gefälschte Zeitquelle werden nicht übernommen |
-| T35 | account-reset für admin, mail, vpn, tor und nextcloud-hausmeister nur als Root interaktiv mit Bestätigung; altes Passwort, TOTP, Codes und Sitzungen ungültig, Erstwechsel (admin, mail, vpn) und TOTP-Einrichtung (alle Zugänge) erzwungen, Ereignis und Benachrichtigung erzeugt; kein Web-, API- oder Brokerweg; diagnose streamt nur an Root, speichert nichts, endet spätestens nach 60 Minuten und wird im Panel angezeigt |
+| T35 | account-reset für admin, mail, vpn, tor, gps und nextcloud-hausmeister nur als Root interaktiv mit Bestätigung; altes Passwort, TOTP, Codes und Sitzungen ungültig, Erstwechsel (admin, mail, vpn) und TOTP-Einrichtung (alle Zugänge) erzwungen, Ereignis und Benachrichtigung erzeugt; kein Web-, API- oder Brokerweg; diagnose streamt nur an Root, speichert nichts, endet spätestens nach 60 Minuten und wird im Panel angezeigt |
 | T36 | Lückenabgleich mit osv.dev überträgt nur Ökosystem, Name und Version; Treffer, Nichttreffer, Zeitüberschreitung und Fehlerantwort getrennt; Fehler nie als Entwarnung; Fund erzeugt Handlungsbedarf und Benachrichtigung; abgeschalteter Abgleich zeigt „nicht geprüft“ |
 | T37 | Testadressen-Block mit 1 und 50 Adressen: Adressen aus den Namenslisten in allen Schreibweisen, keine Kollision mit bestehenden, gesperrten oder reservierten Adressen (auch bei mehreren hundert erzeugten Adressen), Passphrasen aus fünf Wörtern der eingebauten Wortliste; Kontingentsumme gegen den Plattenplan geprüft; Liste genau einmal angezeigt, druckbar mit Ablaufdatum unter jeder Adresse; Anmeldung und Versand per IMAP/Submission bis zum Ablaufdatum, ab 00:00 Uhr des Folgetags gesperrt, danach Postfächer samt Mails gelöscht und Adressen als gesperrte Aliase (Mails nicht im Catchall, keine Sperr-Bounces); Sommerzeitwechsel am Ablaufdatum; Blockanzeige mit Summen statt Einzeladressen; Neuerzeugung, Sofortlöschung und Entfernen der gesperrten Aliase nur mit frischer Bestätigung; Sicherung und Wiederherstellung mit Ablaufdatum |
 | T38 | Thunderbird (aktuelles ESR) richtet ein Postfach der Hauptdomain und einer weiteren Domain mit eingetragenem autoconfig-Namen allein aus Adresse und Passwort ein (IMAP 993 und SMTP 465 mit SSL/TLS); ohne autoconfig-Eintrag führt die manuelle Anleitung aus README und Mailoberfläche zum Ziel; Autoconfig-Antwort für alle Adressen gleich, `emailaddress` nicht protokolliert; Zertifikat für autoconfig.DOMAIN erst nach bestandener DNS-Prüfung |
 | T39 | Startseite mit „Sonstiges“, Anzeige „Eigenes VPN“ oben neben dem Namen und Fußleiste aus „Impressum“, Versionsnummer und „Quelltext/GitHub“ (T50); die fünf Werkzeuge byte-genau wie im Repository, ohne frühere Domains und Kontakt; eigene CSP nur unter `/werkzeuge/`, Startseite unverändert streng; andere PHP-Dateien 404; Podcast-Abruf von außen 403 mit Hinweis und ohne Quelltext, aus dem VPN (auch von Anbieter-Geräten) erfolgreich, Ziele im eigenen Netz abgewiesen; Pool läuft als `fw-podcast` |
 | T40 | Postfach über 50 Prozent erhält eine Warnmail mit Belegung, Mailzahl, Obergrenze und Erklärung, im selben Monat keine zweite, auch nicht nach Neustart des Maildienstes; ab 90 Prozent täglich; volles Postfach erhält die Warnung am Kontingent vorbei; Sammelpostfach nie; nicht vor 08:00 Uhr |
 | T41 | Installation entfernt einen vorhandenen QEMU-Gastagenten, maskiert ihn und schaltet cloud-init ab; Selbsttest meldet das als in Ordnung; Integritätsprüfung nach frischer Installation und nach Update ohne Befund; simulierter Einbruch (fremde SUID-Datei, zweites UID-0-Konto, fremder SSH-Schlüssel) ergibt die festen Befunde und `INTEGRITAET_AENDERUNG/ssh`; nach Bereinigung lösen sich die festen Befunde von selbst; Neustart ohne Update erzeugt `SYSTEM_NEUSTART_UNERWARTET`, Neustart nach Updates nicht |
-| T42 | Frische Installation und Update laden 14 AppArmor-Profile erzwingend; DNS-Filter, Lernspiele, Maildienst, Monitor, Protokolldienst, VPN-Dienst, Ablage und Tor-Instanz der Tor-Freigaben, Prosody, PIN-Seite und die vier Verwaltungen laufen darunter (soweit gewählt), der Broker nicht; Profile sind mit `apparmor_parser` übersetzbar, erlauben kein fremdes Programm und keine Schreibzugriffe unter `/usr`; über Installation, Anmeldung, VPN-Gerät, Podcast-Abruf, Warnweg, Integritätsprüfung und Neustart verweigert AppArmor nichts; Selbsttest meldet die Profile als in Ordnung |
+| T42 | Frische Installation und Update laden 16 AppArmor-Profile erzwingend; DNS-Filter, Lernspiele, Maildienst, Monitor, Protokolldienst, VPN-Dienst, Ablage und Tor-Instanz der Tor-Freigaben, Prosody, PIN-Seite, Ortungsdienst und die fünf Verwaltungen laufen darunter (soweit gewählt), der Broker nicht; Profile sind mit `apparmor_parser` übersetzbar, erlauben kein fremdes Programm und keine Schreibzugriffe unter `/usr`; über Installation, Anmeldung, VPN-Gerät, Podcast-Abruf, Warnweg, Integritätsprüfung und Neustart verweigert AppArmor nichts; Selbsttest meldet die Profile als in Ordnung |
 | T43 | Anmeldeseiten von Admin, Mail und VPN ohne Namensfeld, mit unsichtbarem hausmeister für Passwortmanager; falsches Passwort ohne Namen 401; Initialpasswort ohne Namensfeld führt zum Erstwechsel |
 | T44 | `prepare` bricht ab, wenn es frühere Freigaben gibt und der Updatepfad fehlt oder die neueste ausschließt; eine v1.0-Instanz lehnt eine Freigabe ohne Pfad ab (`U1_FREIGABE_ABGELEHNT/pfad`) und aktualisiert danach auf v1.2; v1.1 aktualisiert auf v1.2; jedes Update in höchstens 20 Minuten, das Kopieren einer großen Freigabedatei belegt kaum Speicher (`TestCopyNoFollowStreamt`) |
 | T45 | Jedes Werkzeug ohne externe Skripte, Stile, Schriften und Bilder (Test); lokal per `file://` vollständig nutzbar ohne Fehlermeldung; je Werkzeug ein Manifest mit Name „FamilienWölkchen · NAME“, Kurzname, eigenem Geltungsbereich und Symbolen in 192 und 512 Pixeln, ausgeliefert als `application/manifest+json`; in Chromium als App installierbar; Service Worker hält das Werkzeug ohne Netz nutzbar und liefert nach Änderung den neuen Stand, sobald Netz besteht; Link „← FamilienWölkchen“ online sichtbar, lokal ausgeblendet; keine Versionsnummern; Kfz-Kosten und Zählerstände zeigen zuerst nur „JSON-Datei öffnen“ und „Neu beginnen“ bzw. „Fahrzeug anlegen“, laden keine Datendatei automatisch und schreiben nichts in den Browserspeicher; ein früher im Browser gespeicherter Zählerstand lässt sich übernehmen und verschwindet erst nach dem Speichern als Datei; Favicon-Daten-URL vollständig (Test); Impressum: Knopf in der Fußleiste von Startseite und Sonstiges, Standardtext bei leerem Feld, Betreibertext nach Speichern, Reparatur und Update unverändert, eingegebenes HTML erscheint als Text, Text über 4000 Zeichen abgelehnt, Hinweis im Adminbereich nur bei leerem Feld |
@@ -4886,6 +4975,7 @@ Steht in [PROZESS.md](PROZESS.md), Abschnitt 22 mit den Unterabschnitten 22.1 bi
 | T71 | XMPP: Konfiguration ohne MAM und ohne Selbstregistrierung, Föderation an/aus mit `s2s_secure_auth` und Port 5269 nur mit Föderation; Portdatei nur mit festen Ports; Namen (Form, reserviert, gesperrt, Grundform); Konto, Passwort und Löschen über den Admin-Socket mit sicherer Lua-Zeichenkette; Block mit 1–200 Konten, gegenseitigen Kontakten, Rückbau bei Fehler, Ablauf löscht; höchstens 500 Konten; PIN: Länge, falsche PIN zählt, 3 je Quelle, 10 je Stunde, nach 100 geschlossen mit Meldung, Höchstzahl schließt, Tagesmeldung genau einmal; Seite prüft Host und Origin, strenge Header; Uploads eines Kontos werden mit ihm gelöscht; Adminseite mit frischer Bestätigung; inaktive Konten: Löschtag aus letzter Aktivität oder Anlage, Vorwarnung genau einmal je Zeitraum, Löschung frühestens 14 Tage danach, neue Aktivität setzt zurück, nie bei verbundenem Konto, unbekanntem Zustand, unlesbaren Daten oder Schalter; gesperrte Namen (Grundform, Blöcke, Ablauf nach 12 Monaten); Meldungen nur mit Zahlen; OMEMO-Geräte: Aktivität aus Nachricht, Bündel, Liste und Ressource, Entfernen nach 28 Tagen samt Bündel (beide Fassungen), verbundene Geräte bleiben, Wiedereintrag möglich; im Labor: Anmeldung mit Conversations und Gajim, Gruppenchat, Upload, AppArmor ohne Verstöße |
 | T72 | Empfohlene Befehle: jeder empfohlene Root-Befehl von `familienwoelkchen` in Programm, Seiten, Vorlagen und Hauptdokumenten nennt einen echten Unterbefehl mit gültigen Optionen, Diagnose-Namen und Zugängen; jede Anmeldeseite empfiehlt `account-reset` mit ihrem eigenen Zugang; die Startseite verlinkt tor. genau bei aktiven Tor-Freigaben und wird bei Wahl und Abwahl neu geschrieben; die VPN-Eingangsregeln lassen die Komponentenports zu (XMPP aus dem eigenen VPN), ohne eine Netzänderung mit SSH-Bestätigung auszulösen |
 | T73 | Root und Dienstordner: Symlinks in Ordnern von fw-admin, fw-maild und fw-etherpad ändern weder Rechte noch Inhalt fremder Dateien; neue Pfadaufrufe für Rechte fallen im Wächtertest auf; Sicherungsschlüssel nur als root im Terminal, Broker ohne Operation dafür; Anmeldeschutz: gleichzeitige Fehlversuche überschreiten die Grenze nicht, bekannte Mailprogramme bleiben angemeldet, ohne Anmeldeschutz keine Anmeldung; Update, kleine Sicherung und Wiederherstellung nach SIGKILL und Stromausfall: alter Stand vollständig zurück, Dienste laufen, danach gelingt der Vorgang; im Labor mit Nextcloud |
+| T74 | GPS: falsches Login oder Passwort abgelehnt; unbrauchbare, zu alte, zu dichte und künftige Meldungen angenommen, aber nicht gespeichert; Standorte nach 24 Stunden aus Datenbank und Schreibprotokoll gelöscht; Anhalten löscht und verwirft, auch nachgereichte Punkte; Freigabelink nur mit 4, 8, 12 oder 24 Stunden, ohne Verlauf, Akku, Login und ohne Standort im Seitentext, nach Ablauf und Beenden 404; Kartenleser übersteht jede beschädigte Datei; Karte nur mit passendem SHA-256 und nie in die Sicherheitsreserve; fehlende Karte hält kein Update auf; Abfragen der offenen Karte verlängern die Sitzung nicht; im Labor Meldung im Format von OwnTracks über HTTPS, Karte und Link außerhalb der Karte im Browser, Wahl, Abwahl und Update |
 
 Datenschutztests können nur die untersuchten Pfade und Versionen nachweisen;
 zusätzlich sind Konfiguration und Datenmodell zu prüfen. Ein einfaches Suchen nach

@@ -90,7 +90,7 @@ var FixedUnits = []string{"nftables.service", "unbound.service", "chrony.service
 // callerComponent ordnet Aufrufer ihrer Ereigniskomponente zu; die Komponente
 // stammt nie aus der Anfrage.
 var callerComponent = map[string]string{
-	"root": "system", "fw-admin": "admin", "fw-mail": "mail", "fw-vpn": "vpn", "fw-tordateien": "tordateien", "fw-monitor": "system",
+	"root": "system", "fw-admin": "admin", "fw-mail": "mail", "fw-vpn": "vpn", "fw-tordateien": "tordateien", "fw-gps": "gps", "fw-monitor": "system",
 	"fw-wg": "tunnel", "fw-dns": "dns", "fw-maild": "mail",
 }
 
@@ -126,7 +126,7 @@ var errForbidden = errors.New("nicht erlaubt")
 // operations ist die vollständige Operationsliste dieser Stufe.
 var operations = map[string]operation{
 	"ereignis.melden": {
-		allowed: []string{"root", "fw-admin", "fw-mail", "fw-vpn", "fw-tordateien", "fw-monitor", "fw-wg", "fw-dns", "fw-maild"},
+		allowed: []string{"root", "fw-admin", "fw-mail", "fw-vpn", "fw-tordateien", "fw-gps", "fw-monitor", "fw-wg", "fw-dns", "fw-maild"},
 		run: func(ctx context.Context, raw json.RawMessage) (any, error) {
 			var a struct {
 				Code  string `json:"code"`

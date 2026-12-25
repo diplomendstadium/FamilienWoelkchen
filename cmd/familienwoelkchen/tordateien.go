@@ -25,7 +25,6 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/broker"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
-	"github.com/diplomendstadium/FamilienWoelkchen/internal/lernen"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/tordateien"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/verwaltung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/volume"
@@ -196,12 +195,7 @@ var (
 // torDateienWahl ist die Wahl der übrigen Komponenten (für die RAM-Prüfung
 // beim Wählen im Adminbereich).
 func torDateienWahl(st *install.State) map[string]bool {
-	return map[string]bool{
-		"etherpad":   st.Inputs.Etherpad,
-		"lernspiele": lernen.Gewaehlt(),
-		"dnsfilter":  st.Inputs.DNSFilter,
-		"tor":        install.TorWahlAktuell(st.Inputs.Tor),
-	}
+	return aktuelleWahl(st)
 }
 
 // torDateienEreignisse hält TORDATEIEN_DNS offen, solange die gewählte

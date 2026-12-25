@@ -66,12 +66,12 @@ func komponentenInstaller(eingabe string, o Options) (*installer, *bytes.Buffer)
 
 func TestWaehleKomponentenInteraktiv(t *testing.T) {
 	// Leere Antwort und Unsinn werden wiederholt; keine Vorgabe.
-	in, out := komponentenInstaller("\nvielleicht\nja\nja\nnein\nja\nnein\nnein\nnein\nja\n", Options{})
+	in, out := komponentenInstaller("\nvielleicht\nja\nja\nnein\nja\nnein\nnein\nnein\nnein\nja\n", Options{})
 	if code := in.waehleKomponenten(); code != 0 {
 		t.Fatal(code, out.String())
 	}
 	o := in.opt
-	if o.NoEtherpad || !o.NoLernspiele || o.NoDNSFilter || !o.NoTor || !o.NoTorFreigaben || !o.NoXMPP || o.NoNextcloud || o.Komponenten != "nextcloud,etherpad,dnsfilter" {
+	if o.NoEtherpad || !o.NoLernspiele || o.NoDNSFilter || !o.NoTor || !o.NoTorFreigaben || !o.NoXMPP || !o.NoGPS || o.NoNextcloud || o.Komponenten != "nextcloud,etherpad,dnsfilter" {
 		t.Fatalf("%+v", o)
 	}
 	for _, want := range []string{"cloud.familie.test", "pad.familie.test", "lernen.familie.test", "Arbeitsspeicher: etwa", "Bitte „ja“ oder „nein“", "Zusammenfassung", "Immer dabei"} {
@@ -80,7 +80,7 @@ func TestWaehleKomponentenInteraktiv(t *testing.T) {
 		}
 	}
 	// Bestätigung verneint, neu wählen verneint: Abbruch ohne Änderung.
-	in, out = komponentenInstaller("ja\nja\nja\nja\nja\nja\nja\nnein\nnein\n", Options{})
+	in, out = komponentenInstaller("ja\nja\nja\nja\nja\nja\nja\nja\nnein\nnein\n", Options{})
 	if code := in.waehleKomponenten(); code != ExitUsage || !strings.Contains(out.String(), "nichts verändert") {
 		t.Fatal(code, out.String())
 	}

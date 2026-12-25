@@ -172,6 +172,11 @@ func verifyRelease(o verifyOpts, strictListing bool) ([]*manifest.Manifest, erro
 		if len(want) != 0 {
 			return nil, fmt.Errorf("Freigabedateien fehlen: %v", keys(want))
 		}
+		if n, ok := karteDatei(ms[0]); ok {
+			if err := kartePruefen(filepath.Join(o.dir, n)); err != nil {
+				return nil, err
+			}
+		}
 	}
 	return ms, nil
 }
@@ -186,6 +191,9 @@ func assetNames(ms []*manifest.Manifest) []string {
 		set[manifest.SignaturFuer(m.Target.Arch)] = true
 		for _, f := range m.Payload {
 			set[f.Name] = true
+		}
+		if n, ok := karteDatei(m); ok {
+			set[n] = true
 		}
 	}
 	return keys(set)
@@ -331,6 +339,11 @@ func verifyPublished(p publishedOpts) (string, error) {
 		return "", err
 	}
 	for _, n := range assetNames(ms) {
+		// Die Karte prüft verifyRelease unten an ihrem Prüfwert, ohne sie
+		// zweimal in den Speicher zu laden.
+		if k, ok := karteDatei(m); ok && n == k {
+			continue
+		}
 		a, err := readLimited(filepath.Join(localDir, n), manifest.MaxFileBytes)
 		if err != nil {
 			return "", err

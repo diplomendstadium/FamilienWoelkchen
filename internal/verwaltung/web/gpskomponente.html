@@ -1,0 +1,58 @@
+{{define "inhalt"}}<h1>GPS</h1>
+{{with .Daten}}{{if .BrokerFehler}}<p class="meldung fehler" role="alert">Der Systembroker ist nicht erreichbar; der Zustand von GPS ist gerade nicht abrufbar.</p>
+{{else}}
+{{with .Auftrag}}{{if .Text}}<p><span class="zustand {{.Klasse}}">{{.Text}}</span></p>{{end}}{{end}}
+<p>Mit GPS senden die Handys der Familie ihren Standort über die freie App OwnTracks (F-Droid) an diesen Server. Mit einem eigenen Zugang unter <a href="{{.Adresse}}">{{.Adresse}}</a> siehst du alle Geräte auf einer Karte, den Verlauf der letzten 24 Stunden und kannst einzelne Standorte für 4 bis 24 Stunden per Link teilen. Der Adminbereich sieht keine Standorte.</p>
+<p>Die Karte zeigt Deutschland und liegt auf diesem Server; kein Kartenanbieter erfährt, wo ihr seid. Für Orte außerhalb erscheint ein Link zu OpenStreetMap. Standorte sind weder in Sicherungen noch in Wartungscheckpoints enthalten.</p>
+{{if not .Frisch}}{{if .Gewaehlt}}<p class="meldung hinweis">Die Abwahl verlangt eine frische Bestätigung. <a class="knopf zweit" href="/bestaetigen">Mit Passwort und Code bestätigen</a></p>{{end}}{{end}}
+
+{{if not .Gewaehlt}}<div class="karte">
+<h2>GPS wählen</h2>
+{{if .Grund}}<p class="meldung hinweis">Das Update hat GPS nicht eingeschaltet: {{.Grund}}</p>{{end}}
+<p>GPS ist auf diesem Server nicht gewählt. Gewählt braucht es etwa {{.Bedarf.RAMStandard}} MiB Arbeitsspeicher und {{.Bedarf.PlatzText}}.</p>
+<p>Vorher beim Domainanbieter den DNS-Eintrag für <code>{{.Host}}</code> setzen (siehe unten). Nach der Wahl setzt <code>sudo familienwoelkchen account-reset gps</code> im Terminal das erste Passwort des Zugangs.</p>
+<form method="post" action="/gps"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="waehlen">
+{{template "platzwarnung" .Platz}}
+<button type="submit">GPS wählen</button>
+</form>
+</div>{{end}}
+
+<div class="karte">
+<h2>Erreichbarkeit</h2>
+{{if .Gewaehlt}}<p>{{if .DienstText}}<span class="zustand {{.DienstKlasse}}">{{.DienstText}}</span> {{end}}
+{{if .Aktiv}}<span class="zustand gut">{{.Host}} ist eingerichtet</span>{{if .Zertifikat}} <span class="zustand gut">Zertifikat gültig</span>{{else}} <span class="zustand warn">Zertifikat noch nicht bestätigt</span>{{end}}
+{{else}}<span class="zustand warn">wartet auf den DNS-Eintrag</span>{{end}}</p>
+<p>Erstes Passwort oder Zugang verloren: im Terminal <code>sudo familienwoelkchen account-reset gps</code>.</p>{{end}}
+<p>Für <code>{{.Host}}</code> braucht es beim Domainanbieter diese Einträge (wie für <code>{{.Domain}}</code>):</p>
+<table>
+<thead><tr><th scope="col">Name</th><th scope="col">Typ</th><th scope="col">Wert</th></tr></thead>
+<tbody>
+<tr><td><code>gps</code></td><td>A</td><td><code>{{if .IPv4}}{{.IPv4}}{{else}}IPv4-Adresse dieses Servers{{end}}</code></td></tr>
+{{if .IPv6}}<tr><td><code>gps</code></td><td>AAAA</td><td><code>{{.IPv6}}</code></td></tr>{{else}}<tr><td><code>gps</code></td><td>AAAA</td><td>keiner (dieser Server nutzt kein IPv6)</td></tr>{{end}}
+</tbody></table>
+{{if .Geprueft}}<p class="leise">Zuletzt geprüft: {{.Geprueft}}.</p>{{end}}
+{{if .Befund}}<ul>{{range .Befund}}<li>{{.}}</li>{{end}}</ul>{{end}}
+{{if and .Gewaehlt (not .Auftrag.Laeuft)}}<form method="post" action="/gps"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="pruefen">
+<button class="zweit" type="submit">Jetzt prüfen</button>
+</form>
+<p class="leise">Solange der Eintrag fehlt, prüft der Server einmal täglich selbst.</p>{{end}}
+</div>
+
+{{if .Gewaehlt}}<div class="karte">
+<h2>Karte von Deutschland</h2>
+<p>{{if .KarteDa}}<span class="zustand gut">eingerichtet</span> (OpenStreetMap, Stand {{.KarteStand}}, {{.KarteGroesse}}){{else}}<span class="zustand warn">noch nicht geladen</span> ({{.KarteGroesse}}). Der Server versucht es stündlich selbst; bis dahin zeigt GPS Links zu OpenStreetMap.{{end}}</p>
+{{if and (not .KarteDa) (not .Auftrag.Laeuft)}}<form method="post" action="/gps"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="karte">
+<button class="zweit" type="submit">Karte jetzt laden</button>
+</form>{{end}}
+</div>
+
+<div class="karte">
+<h2>GPS abwählen</h2>
+<p>Abwählen schaltet GPS ab. Dabei werden <strong>alle Geräte, Standorte, Freigabelinks, die Karte und der Zugang unter gps.</strong> sofort und endgültig gelöscht. Wieder wählen geht später hier; es beginnt leer.</p>
+<form method="post" action="/gps"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="abwaehlen">
+<label><input type="checkbox" name="verstanden" value="ja" required> Ich habe verstanden, dass alle Geräte, Standorte und der Zugang gelöscht werden.</label>
+<button class="gefahr" type="submit">GPS abwählen</button>
+</form>
+</div>{{end}}
+{{end}}{{end}}
+{{end}}

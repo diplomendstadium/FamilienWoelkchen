@@ -222,7 +222,7 @@ var plattenplanFrei = broker.TorDateienPlatteFrei
 // Komponente abgewählt).
 func plattenplanPruefen(ctx context.Context, l *laufzeit) {
 	if frei, err := plattenplanFrei(); err == nil && frei >= bedarf.Rest() {
-		for _, k := range []string{"etherpad", "torfreigaben", "xmpp", "nextcloud"} {
+		for _, k := range []string{"etherpad", "torfreigaben", "xmpp", "gps", "nextcloud"} {
 			l.ev.ResolveParam(ctx, "PLATTENPLAN_UNTERSCHRITTEN", "system", k)
 		}
 	}

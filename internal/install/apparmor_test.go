@@ -15,7 +15,7 @@ func TestAppArmorProfileUndUnits(t *testing.T) {
 	units := map[string]string{
 		"dns.service": "dns", "maild.service": "maild", "monitor.service": "monitor",
 		"protokoll.service": "protokoll", "vpn.service": "vpn", "verwaltung@.service": "verwaltung-%i",
-		"lernen.service": "lernen", "torablage.service": "torablage", "toronion.service": "toronion",
+		"lernen.service": "lernen", "torablage.service": "torablage", "toronion.service": "toronion", "ortung.service": "ortung",
 		"xmpp.service": "xmpp", "xmpppin.service": "xmpppin",
 	}
 	for f, name := range units {
@@ -23,8 +23,8 @@ func TestAppArmorProfileUndUnits(t *testing.T) {
 			t.Errorf("%s: AppArmorProfile=%s%s fehlt", f, AppArmorPrefix, name)
 		}
 	}
-	if n := len(AppArmorUnits()); n != 14 {
-		t.Fatalf("%d Profile, erwartet 14", n)
+	if n := len(AppArmorUnits()); n != 16 {
+		t.Fatalf("%d Profile, erwartet 16", n)
 	}
 	for _, p := range alleAppArmorProfile() {
 		txt := p.text()

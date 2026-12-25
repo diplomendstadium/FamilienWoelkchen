@@ -24,6 +24,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/gps"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/integritaet"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/konto"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lernen"
@@ -175,6 +176,10 @@ func (in *installer) aktuelleWahl() map[string]bool {
 		w[xmpp.KomponentenID] = xmpp.LiesWahl(XMPPWahlPfad)
 	} else {
 		delete(w, xmpp.KomponentenID)
+	}
+	// GPS ebenso (seit v2.6).
+	if delete(w, gps.KomponentenID); gps.WahlBekannt(GPSWahlPfad) {
+		w[gps.KomponentenID] = gps.LiesWahl(GPSWahlPfad)
 	}
 	return w
 }

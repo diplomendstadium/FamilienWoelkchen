@@ -4,6 +4,32 @@ Alle Versionen von FamilienWölkchen. Format: neueste Version oben. Jede Version
 einen Abschnitt **Hinweise für Betreiber**. Ausführlich mit allen Prüfnachweisen stehen
 die Versionen in [release-notes/](release-notes/).
 
+## v2.6 – 26. Dezember 2026
+
+Neue Komponente GPS: Handys der Familie auf einer eigenen Karte.
+
+**Neu:**
+
+- **GPS** unter `gps.` (wählbar): Standorte über die freie App OwnTracks (F-Droid, ohne
+  Google-Dienste), Karte von Deutschland auf dem eigenen Server, Verlauf bis 24 Stunden,
+  Freigabelinks für 4, 8, 12 oder 24 Stunden. Außerhalb der Karte ein Link zu
+  OpenStreetMap.
+
+**Geändert:**
+
+- Nachträgliche Wahl von Tor-Freigaben und XMPP rechnet den Arbeitsspeicher von Nextcloud
+  mit. README ohne das einzelne Matrix-Bild. Etherpad 3.4.0.
+
+**Geprüft:** `tools/test` vollständig, Laborabnahme (Update mit und ohne GPS, Wahl und
+Abwahl, Neustart, Freigabelinks in Chromium, frische Installation). Nicht mit einem echten
+Handy geprüft.
+
+**Hinweise für Betreiber:**
+
+- Das Update ändert weder Firewall noch SSH und läuft ohne Bestätigung.
+- GPS schaltet sich nur mit DNS-Eintrag `gps`, genug Arbeitsspeicher und 1,5 GB Platz ein.
+  Erstes Passwort: `sudo familienwoelkchen account-reset gps`.
+
 ## v2.5 – 23. Dezember 2026
 
 Neues Erscheinungsbild und klare Führung durch Updates mit Firewalländerung.

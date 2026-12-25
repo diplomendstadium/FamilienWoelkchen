@@ -20,6 +20,7 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -124,6 +125,7 @@ func Ausfuehren(ctx context.Context, fp Fortschritt, db *sql.DB) (Ergebnis, erro
 	r.lernenPruefen(ctx)
 	r.torDateienPruefen(ctx)
 	r.xmppPruefen(ctx)
+	r.gpsPruefen(ctx)
 	r.vpnPruefen(ctx)
 	r.dnsPruefen(ctx)
 	r.torPruefen(ctx)
@@ -336,7 +338,7 @@ func (r *runner) zertifikate(ctx context.Context) {
 	}
 	min := -1
 	var fehler []string
-	for _, n := range preflight.Hostnames(r.st.Inputs.Domain, r.st.Inputs.Nextcloud(), r.st.Inputs.Etherpad, lernen.Aktiv(), append(torDateienNamen(r.st.Inputs.Domain), xmppNamen(r.st.Inputs.Domain)...)...) {
+	for _, n := range preflight.Hostnames(r.st.Inputs.Domain, r.st.Inputs.Nextcloud(), r.st.Inputs.Etherpad, lernen.Aktiv(), slices.Concat(torDateienNamen(r.st.Inputs.Domain), xmppNamen(r.st.Inputs.Domain), gpsNamen(r.st.Inputs.Domain))...) {
 		r.fp.Herzschlag()
 		d := &tls.Dialer{NetDialer: &net.Dialer{Timeout: 10 * time.Second}, Config: &tls.Config{ServerName: n, RootCAs: pool, MinVersion: tls.VersionTLS12}}
 		c, err := d.DialContext(ctx, "tcp", netip.AddrPortFrom(addr, 443).String())

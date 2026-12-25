@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/buildinfo"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/gps"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/konto"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/labor"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lernen"
@@ -229,6 +230,10 @@ func startLinks(domain string, nc, pad bool) []startLink {
 	if tordateien.LiesWahl(TorDateienWahlPfad) && tordateien.LiesPruefung(TorDateienPruefungPfad).Aktiv {
 		l = append(l, startLink{"https://" + tordateien.Host(domain) + "/", "Tor-Freigaben", "Dateien verschlüsselt über einen eigenen Onion-Link teilen", ""})
 	}
+	// GPS nur, wenn gewählt und eingerichtet (SPEC.md 10.8).
+	if gps.LiesWahl(GPSWahlPfad) && gps.LiesPruefung(GPSPruefungPfad).Aktiv {
+		l = append(l, startLink{"https://" + gps.Host(domain) + "/", "GPS", "Eigene Handys auf der Karte sehen und Standorte teilen", ""})
+	}
 	return append(l, []startLink{
 		{"https://admin." + domain + "/", "Adminbereich", "Zustand des Servers, Ereignisse und Wartung", ""},
 		{"https://mail." + domain + "/", "Mailverwaltung", "Maildomains, Aliase und Postfächer", ""},
@@ -400,6 +405,9 @@ func (in *installer) stepZugaenge(ctx context.Context) error {
 	// „sudo familienwoelkchen account-reset tor“ das erste Passwort.
 	if in.st.Steps["zugaenge"] != "erledigt" && tordateien.LiesWahl(TorDateienWahlPfad) {
 		dienste = append(dienste, verwaltung.DienstTorDateien)
+	}
+	if in.st.Steps["zugaenge"] != "erledigt" && gps.LiesWahl(GPSWahlPfad) {
+		dienste = append(dienste, verwaltung.DienstGPS)
 	}
 	for _, d := range dienste {
 		in.disp.Activity("Zugang " + d + " prüfen")

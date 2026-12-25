@@ -133,6 +133,7 @@ func zeitplan(ctx context.Context, l *laufzeit, now time.Time) {
 	lernenPlanen(ctx, l, now, tag)
 	torDateienPlanen(ctx, l, now, tag)
 	xmppPlanen(ctx, l, now, tag)
+	gpsPlanen(ctx, l, now, tag)
 	plattenplanPruefen(ctx, l)
 	// Täglicher Selbsttest nach Wartung und Lückenabgleich; er prüft unter
 	// anderem die Nextcloud-Härtung (SPEC.md 10.4, 16.2).

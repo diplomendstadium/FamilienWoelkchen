@@ -62,13 +62,17 @@ var kontoVon = func(uid uint32) string {
 	return u.Username
 }
 
-func apiErlaubt(r *http.Request) bool {
+func apiErlaubt(r *http.Request) bool { return PeerErlaubt(r, APIErlaubt...) }
+
+// PeerErlaubt meldet, ob der Aufrufer am Unix-Socket (PeerConnContext) eines
+// der Konten ist.
+func PeerErlaubt(r *http.Request, konten ...string) bool {
 	uid, ok := r.Context().Value(peerKey{}).(uint32)
 	if !ok {
 		return false
 	}
 	k := kontoVon(uid)
-	for _, e := range APIErlaubt {
+	for _, e := range konten {
 		if k == e {
 			return true
 		}

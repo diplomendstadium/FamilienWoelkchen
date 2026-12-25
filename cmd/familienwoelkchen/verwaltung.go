@@ -15,6 +15,7 @@ import (
 	"syscall"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/ereignis"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/gps"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/konto"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/tordateien"
@@ -104,7 +105,7 @@ func verwaltungKontoCmd(args []string, stdout io.Writer) int {
 
 // resetZugaenge sind die Zugänge des Notfallbefehls; „tor“ ist der Zugang der
 // Tor-Freigaben unter tor.HAUPTDOMAIN (intern Dienst tordateien).
-var resetZugaenge = []string{"admin", "mail", "vpn", "tor", "nextcloud-hausmeister"}
+var resetZugaenge = []string{"admin", "mail", "vpn", "tor", "gps", "nextcloud-hausmeister"}
 
 // accountReset ist der einzige Notfallweg für verlorene Verwaltungszugänge
 // (SPEC.md 7.3): nur Root, nur interaktiv, mit Bestätigung durch Eingabe des
@@ -138,6 +139,10 @@ func accountReset(args []string, stdout, stderr io.Writer) int {
 	}
 	if z == verwaltung.DienstTorDateien && !tordateien.Gewaehlt() {
 		fmt.Fprintln(stderr, "Die Tor-Freigaben sind auf diesem Server nicht gewählt (Adminbereich, „Tor-Freigaben“).")
+		return 1
+	}
+	if z == verwaltung.DienstGPS && !gps.Gewaehlt() {
+		fmt.Fprintln(stderr, "GPS ist auf diesem Server nicht gewählt (Adminbereich, „GPS“).")
 		return 1
 	}
 	fmt.Fprintf(stdout, `Notfallzurücksetzung des Zugangs „%s“ (%s).

@@ -23,11 +23,9 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/broker"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
-	"github.com/diplomendstadium/FamilienWoelkchen/internal/lernen"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
-	"github.com/diplomendstadium/FamilienWoelkchen/internal/tordateien"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/u2"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/verwaltung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/wartungsplan"
@@ -266,13 +264,7 @@ var (
 
 // xmppWahl ist die Wahl der übrigen Komponenten (RAM-Prüfung beim Wählen).
 func xmppWahl(st *install.State) map[string]bool {
-	return map[string]bool{
-		"etherpad":     st.Inputs.Etherpad,
-		"lernspiele":   lernen.Gewaehlt(),
-		"dnsfilter":    st.Inputs.DNSFilter,
-		"tor":          install.TorWahlAktuell(st.Inputs.Tor),
-		"torfreigaben": tordateien.Gewaehlt(),
-	}
+	return aktuelleWahl(st)
 }
 
 // xmppEreignisse hält XMPP_DNS und XMPP_UPDATE_AUS aktuell.

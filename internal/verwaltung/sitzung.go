@@ -127,8 +127,8 @@ func (s *sitzungen) wechsel(old *Sitzung, version int64, st Stufe) (string, *Sit
 	return tok, ns
 }
 
-// hole liefert die gültige Sitzung zum Token und vermerkt die Aktivität.
-func (s *sitzungen) hole(tok string) *Sitzung {
+// hole liefert die gültige Sitzung zum Token; aktiv vermerkt die Aktivität.
+func (s *sitzungen) hole(tok string, aktiv bool) *Sitzung {
 	if tok == "" || len(tok) > 64 {
 		return nil
 	}
@@ -144,7 +144,9 @@ func (s *sitzungen) hole(tok string) *Sitzung {
 		delete(s.m, k)
 		return nil
 	}
-	ss.Zuletzt = now
+	if aktiv {
+		ss.Zuletzt = now
+	}
 	return ss
 }
 

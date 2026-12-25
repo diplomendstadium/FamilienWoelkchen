@@ -1,0 +1,53 @@
+{{define "inhalt"}}<h1>Karte</h1>
+{{with .Daten}}{{if .Fehler}}<p class="meldung fehler" role="alert">{{.Fehler}}</p>
+{{else if not .Zeilen}}<p>Noch kein Gerät eingerichtet.</p>
+<p><a class="knopf" href="/geraeteliste">Erstes Gerät einrichten</a></p>
+{{else}}
+{{if not .Karte}}<p class="meldung hinweis">Die Karte von Deutschland ist noch nicht geladen; der Server holt sie von selbst. Bis dahin führen Links zu OpenStreetMap.</p>{{end}}
+<noscript><p class="meldung warnung">Karte und Verlauf brauchen JavaScript. Die Tabelle unten funktioniert auch ohne.</p></noscript>
+<div id="gps" data-modus="verwaltung" data-stand="/stand" data-kacheln="/kachel/{z}/{x}/{y}">
+<div class="gps-knoepfe">
+<button class="zweit" type="button" data-geraet="" hidden>Alle Geräte</button>
+{{range .Zeilen}}{{if not .Gesperrt}}<button class="zweit" type="button" data-geraet="{{.ID}}" hidden>{{.Name}}</button>
+{{end}}{{end}}</div>
+<p id="gps-lage" role="status" aria-live="polite"></p>
+<div class="landkarte" id="gps-karte" hidden></div>
+<div class="ausserhalb" id="gps-ausserhalb" hidden></div>
+<div id="gps-verlauf" hidden>
+<label for="gps-regler">Verlauf der letzten 24 Stunden: <span class="leise" id="gps-von"></span></label>
+<input class="verlauf-regler" id="gps-regler" type="range" min="0" max="0" value="0" step="1">
+</div>
+</div>
+
+<div class="tabelle-rollen">
+<table>
+<thead><tr><th scope="col">Gerät</th><th scope="col">Letzter Standort</th><th scope="col">Akku</th></tr></thead>
+<tbody>
+{{range .Zeilen}}<tr>
+<td>{{.Name}}</td>
+<td>{{if .Gesperrt}}<span class="zustand">angehalten</span>{{else if .Ort}}{{.Zuletzt}}{{if not .Ort.InKarte}}<br><a href="{{.OSM}}" target="_blank" rel="noreferrer noopener">außerhalb der Karte: bei OpenStreetMap ansehen</a>{{else}}<noscript><br><a href="{{.OSM}}" target="_blank" rel="noreferrer noopener">bei OpenStreetMap ansehen</a></noscript>{{end}}{{else}}<span class="zustand warn">keiner in den letzten 24 Stunden</span>{{end}}
+{{if .Verschluesselt}}<br><span class="zustand warn">Die App verschlüsselt zusätzlich; bitte dort unter „Erweitert“ → „Verschlüsselung“ den Schlüssel leeren.</span>{{end}}</td>
+<td>{{.Akku}}</td>
+</tr>
+{{end}}</tbody></table></div>
+
+<div class="karte" id="links">
+<h2>Standort teilen</h2>
+<p>Ein Link zeigt allen, die ihn haben, den aktuellen Standort <strong>eines</strong> Geräts, auch wenn er sich ändert. Den bisherigen Weg zeigt er nicht.</p>
+<form method="post" action="/links/neu"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+<label for="geraet">Gerät</label>
+<select id="geraet" name="geraet">{{range .Zeilen}}{{if not .Gesperrt}}<option value="{{.ID}}">{{.Name}}</option>{{end}}{{end}}</select>
+<label for="stunden">Gilt für</label>
+<select id="stunden" name="stunden">{{range .Stunden}}<option value="{{.}}">{{.}} Stunden</option>{{end}}</select>
+<button type="submit">Link erstellen</button>
+</form>
+{{if .Links}}<h3>Laufende Links</h3>
+{{range $i, $l := .Links}}<p><label for="link-{{$i}}"><strong>{{$l.Name}}</strong>, gilt bis {{$l.Bis}}</label>
+<input type="text" id="link-{{$i}}" readonly value="{{$l.Adresse}}"></p>
+<div class="gps-knoepfe"><button class="zweit" type="button" data-kopieren="link-{{$i}}" hidden>Link kopieren</button>
+<form method="post" action="/links/beenden"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="token" value="{{$l.Token}}"><button class="zweit" type="submit">Link beenden</button></form></div>
+{{end}}{{end}}
+</div>
+{{end}}
+<p class="leise">Der Server löscht Standorte nach 24 Stunden. Bis dahin liegen sie dort lesbar: Wer den Server kontrolliert, kann sie einsehen. Bitte nur Geräte von Menschen einrichten, die davon wissen und einverstanden sind. <a href="/karte/lizenzen.txt">Lizenzen der Karte</a></p>
+{{end}}{{end}}

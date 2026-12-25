@@ -623,5 +623,5 @@ func init() {
 // Broker bekannt) und Dovecot während einer Vollsicherung.
 func AbsichtlichGestoppt(u string) bool {
 	return ncAbsichtlichGestoppt(u) || epAbsichtlichGestoppt(u) || torAbsichtlichGestoppt(u) || lernenAbsichtlichGestoppt(u) ||
-		torDateienAbsichtlichGestoppt(u) || xmppAbsichtlichGestoppt(u) || mailAbsichtlichGestoppt(u) || vollbackupGesperrt(u)
+		torDateienAbsichtlichGestoppt(u) || xmppAbsichtlichGestoppt(u) || gpsAbsichtlichGestoppt(u) || mailAbsichtlichGestoppt(u) || vollbackupGesperrt(u)
 }

@@ -105,6 +105,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return lernenDienstCmd(stderr)
 	case "torablage":
 		return torablageCmd(stderr)
+	case "ortung":
+		return ortungCmd(stderr)
 	case "toronion-abgleich":
 		return toronionAbgleichCmd(args[1:], stderr)
 	case "mail-zertifikat":

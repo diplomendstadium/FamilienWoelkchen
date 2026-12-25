@@ -66,32 +66,32 @@ const Unbekannt = "EVENT_UNBEKANNT"
 var Katalog = map[string]Def{
 	"ACCOUNT_EMERGENCY_RESET": {
 		Schwere: Warnung, Sicherheit: true, NurRoot: true,
-		Komponenten: []string{"admin", "mail", "vpn", "tordateien", "nextcloud"},
+		Komponenten: []string{"admin", "mail", "vpn", "tordateien", "gps", "nextcloud"},
 		Titel:       "Zugang mit dem Root-Notfallbefehl zurückgesetzt",
 		Erklaerung:  "Jemand mit Root-Rechten auf dem Server hat Passwort, zweiten Faktor, Wiederherstellungscodes und Sitzungen dieses Zugangs zurückgesetzt.",
 		Abhilfe:     "Warst du das selbst, ist nichts weiter zu tun. Sonst hat eine fremde Person Root-Zugriff: Server vom Netz nehmen, SSH-Schlüssel prüfen und aus einer Sicherung neu aufsetzen.",
 		Art:         "sicherheit",
 	},
 	"LOGIN_LIMIT_SERVICE": {
-		Schwere: Hinweis, Komponenten: []string{"admin", "mail", "vpn", "tordateien"},
+		Schwere: Hinweis, Komponenten: []string{"admin", "mail", "vpn", "tordateien", "gps"},
 		Titel:      "Viele Anmeldeversuche aus dem Internet",
 		Erklaerung: "Die dienstweite Grenze von 30 Anmeldeversuchen je Minute aus dem Internet war erreicht; weitere Versuche wurden kurz zurückgewiesen.",
 		Abhilfe:    "Meist ein automatisierter Angriff, der an den Grenzen scheitert. Über den eigenen VPN-Tunnel bleibt die Anmeldung möglich. Ein langes Passwort und TOTP schützen den Zugang.",
 	},
 	"LOGIN_LIMITER_FULL": {
-		Schwere: Hinweis, Komponenten: []string{"admin", "mail", "vpn", "tordateien"},
+		Schwere: Hinweis, Komponenten: []string{"admin", "mail", "vpn", "tordateien", "gps"},
 		Titel:      "Anmeldeschutz: Adresstabelle voll",
 		Erklaerung: "Anmeldeversuche kamen von mehr als 10.000 verschiedenen Adressen. Die ältesten Einträge wurden verdrängt; die dienstweite Grenze gilt weiter.",
 		Abhilfe:    "Keine Handlung nötig. Über den VPN-Tunnel bleibt die Anmeldung möglich.",
 	},
 	"VERWALTUNG_DATENBANK_FEHLER": {
-		Schwere: Problem, Komponenten: []string{"admin", "mail", "vpn", "tordateien"},
+		Schwere: Problem, Komponenten: []string{"admin", "mail", "vpn", "tordateien", "gps"},
 		Titel:      "Datenbank der Verwaltung nicht nutzbar",
 		Erklaerung: "Die Oberfläche konnte ihre Anmeldedatenbank nicht lesen oder schreiben.",
 		Abhilfe:    "Festplattenbelegung im Adminpanel prüfen. Bleibt der Fehler, „sudo familienwoelkchen install“ erneut ausführen.",
 	},
 	Unbekannt: {
-		Schwere: Problem, Komponenten: []string{"admin", "mail", "vpn", "tordateien", "nextcloud", "system"},
+		Schwere: Problem, Komponenten: []string{"admin", "mail", "vpn", "tordateien", "gps", "nextcloud", "system"},
 		Titel:      "Nicht zugeordneter Fehler",
 		Erklaerung: "Ein Dienst meldete einen Fehler ohne freigegebenen Code. Aus Datenschutzgründen wird sein Text nicht gespeichert.",
 		Abhilfe:    "Tritt der Fehler wiederholt auf, mit „sudo familienwoelkchen diagnose DIENST“ die Rohausgabe live ansehen.",

@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/broker"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/gps"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/konto"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lokalrpc"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/schutz"
@@ -40,8 +41,12 @@ var Dienste = []string{"admin", "mail", "vpn"}
 // Tor-Freigaben (SPEC.md 10.6); er antwortet unter tor.HAUPTDOMAIN.
 const DienstTorDateien = "tordateien"
 
+// DienstGPS ist der fünfte Zugang, nur mit der Komponente GPS (SPEC.md 10.8);
+// er antwortet unter gps.HAUPTDOMAIN.
+const DienstGPS = gps.Dienst
+
 // DienstTitel benennt die Oberflächen.
-var DienstTitel = map[string]string{"admin": "Adminbereich", "mail": "Mailverwaltung", "vpn": "VPN-Verwaltung", DienstTorDateien: "Tor-Freigaben"}
+var DienstTitel = map[string]string{"admin": "Adminbereich", "mail": "Mailverwaltung", "vpn": "VPN-Verwaltung", DienstTorDateien: "Tor-Freigaben", DienstGPS: "GPS"}
 
 // Unterdomain ist der Name, unter dem ein Zugang antwortet.
 func Unterdomain(dienst string) string {
@@ -79,6 +84,8 @@ type Config struct {
 	Lokal LokalClient
 	// TorAblage erreicht die Ablage der Tor-Freigaben (nur tordateien).
 	TorAblage tordateien.Zugang
+	// Ortung erreicht den Ortungsdienst (nur gps).
+	Ortung Ortung
 	// Limiter ersetzt die Standardgrenzen (nur Tests).
 	Limiter *schutz.Limiter
 	Now     func() time.Time
@@ -124,6 +131,9 @@ func New(cfg Config) (*Server, error) {
 	}
 	if cfg.TorAblage == nil && cfg.Dienst == DienstTorDateien {
 		cfg.TorAblage = tordateien.NeuerClient(tordateien.APISocket)
+	}
+	if cfg.Ortung == nil && cfg.Dienst == DienstGPS {
+		cfg.Ortung = gps.NeuerClient(gps.APISocket)
 	}
 	s := &Server{
 		cfg: cfg, host: Unterdomain(cfg.Dienst) + "." + cfg.Domain,
@@ -324,7 +334,7 @@ func (s *Server) sitzung(r *http.Request) (*Sitzung, *konto.Credential) {
 	if err != nil {
 		return nil, nil
 	}
-	ss := s.sz.hole(c.Value)
+	ss := s.sz.hole(c.Value, !s.passiv(r))
 	if ss == nil {
 		return nil, nil
 	}

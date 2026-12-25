@@ -405,6 +405,14 @@ func ausfuehren(ctx context.Context, l *laufzeit, j job.Job) bool {
 		abschluss(xmppEinstellungenAusfuehren(jctx, l, j))
 	case "xmpp-vergroessern":
 		abschluss(xmppVergroessernAusfuehren(jctx, l, j))
+	case "gps-pruefen":
+		abschluss(gpsPruefenAusfuehren(jctx, l, j))
+	case "gps-anwahl":
+		abschluss(gpsAnwahlAusfuehren(jctx, l, j))
+	case "gps-abwahl":
+		abschluss(gpsAbwahlAusfuehren(jctx, l, j))
+	case "gps-karte":
+		abschluss(gpsKarteAusfuehren(jctx, l, j))
 	default:
 		abschluss(job.Failed, "JOB_ART_UNBEKANNT", "")
 	}

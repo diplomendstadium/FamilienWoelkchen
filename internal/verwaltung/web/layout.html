@@ -12,6 +12,9 @@
 {{if .UpdateSkript}}<script src="/updates.js" defer></script>{{end}}
 {{if .TorSkript}}<script src="/age.js" defer></script>
 <script src="/tordateien.js" defer></script>{{end}}
+{{if .GPSSkript}}<link rel="stylesheet" href="/karte/karte.css">
+<script src="/karte/karte.js" defer></script>
+<script src="/karte/gps.js" defer></script>{{end}}
 </head>
 <body>
 <header class="kopf">
@@ -23,6 +26,7 @@
 <a href="/lernen">Lernspiele</a>
 <a href="/torfreigaben">Tor-Freigaben</a>
 <a href="/xmpp">XMPP</a>
+<a href="/gps">GPS</a>
 <a href="/abkuerzungen">Domain-Abkürzung</a>
 <a href="/updates">Updates</a>
 <a href="/sicherung">Sicherung</a>
@@ -32,6 +36,7 @@
 <a href="/mixer">VPN-Ausgangs-Mixer</a>
 <a href="/anleitungen">Anleitungen</a>
 {{end}}{{if eq .Dienst "tordateien"}}<a href="/neu">Neue Freigabe</a>
+{{end}}{{if eq .Dienst "gps"}}<a href="/geraeteliste">Geräte</a>
 {{end}}<a href="/konto">Konto und Sicherheit</a>
 <form method="post" action="/abmelden"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="link" type="submit">Abmelden</button></form>
 </nav>{{else if .Sitzung}}<nav aria-label="Abmelden"><form method="post" action="/abmelden"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="link" type="submit">Abbrechen und abmelden</button></form></nav>{{end}}

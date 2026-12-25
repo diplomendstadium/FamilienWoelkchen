@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/gps"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lernen"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/tordateien"
@@ -96,11 +97,12 @@ func (o *Options) setzeWahl(wahl map[string]bool) {
 	o.NoTor = !wahl["tor"]
 	o.NoTorFreigaben = !wahl["torfreigaben"]
 	o.NoXMPP = !wahl["xmpp"]
+	o.NoGPS = !wahl["gps"]
 }
 
 // wahlAusOptionen ist die Wahl der Optionen.
 func (o *Options) wahlAusOptionen() map[string]bool {
-	return map[string]bool{"nextcloud": !o.NoNextcloud, "etherpad": !o.NoEtherpad, "lernspiele": !o.NoLernspiele, "dnsfilter": !o.NoDNSFilter, "tor": !o.NoTor, "torfreigaben": !o.NoTorFreigaben, "xmpp": !o.NoXMPP}
+	return map[string]bool{"nextcloud": !o.NoNextcloud, "etherpad": !o.NoEtherpad, "lernspiele": !o.NoLernspiele, "dnsfilter": !o.NoDNSFilter, "tor": !o.NoTor, "torfreigaben": !o.NoTorFreigaben, "xmpp": !o.NoXMPP, "gps": !o.NoGPS}
 }
 
 // waehleKomponenten legt bei der Erstinstallation die Komponenten fest:
@@ -198,8 +200,10 @@ func (in *installer) jaNein(frage string) bool {
 	return false
 }
 
-// WeitereWahl liest die im Betrieb gespeicherte Wahl von Lernspielen,
-// Tor-Freigaben und XMPP (für die RAM-Rechnung einer nachträglichen Wahl).
-func WeitereWahl() (lernspiele, torfreigaben, xmppGewaehlt bool) {
-	return lernen.LiesWahl(LernenWahlPfad), tordateien.LiesWahl(TorDateienWahlPfad), xmpp.LiesWahl(XMPPWahlPfad)
+// WeitereWahl liest die im Betrieb gespeicherte Wahl der Komponenten, die
+// nicht in den Eingaben stehen (für die RAM-Rechnung einer nachträglichen
+// Wahl).
+func WeitereWahl() map[string]bool {
+	return map[string]bool{"lernspiele": lernen.LiesWahl(LernenWahlPfad), tordateien.KomponentenID: tordateien.LiesWahl(TorDateienWahlPfad),
+		xmpp.KomponentenID: xmpp.LiesWahl(XMPPWahlPfad), gps.KomponentenID: gps.LiesWahl(GPSWahlPfad)}
 }

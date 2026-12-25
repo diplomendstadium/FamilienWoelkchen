@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"strconv"
 	"time"
 
@@ -40,7 +41,7 @@ var (
 func aktuelleWahl(st *install.State) map[string]bool {
 	w := map[string]bool{"nextcloud": st.Inputs.Nextcloud(), "etherpad": st.Inputs.Etherpad, "dnsfilter": st.Inputs.DNSFilter,
 		"tor": install.TorWahlAktuell(st.Inputs.Tor)}
-	w["lernspiele"], w["torfreigaben"], w["xmpp"] = ncWeitere()
+	maps.Copy(w, ncWeitere())
 	return w
 }
 

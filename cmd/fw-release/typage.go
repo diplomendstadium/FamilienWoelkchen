@@ -1,9 +1,10 @@
 package main
 
-// Pakete des Browserbündels der Tor-Freigaben (SPEC.md 10.6) für SBOM und
-// Lückenabgleich: aus tools/typage/package-lock.json, ohne das nur beim Bau
-// genutzte esbuild. Jedes Paket braucht eine geprüfte Lizenz in
-// typageLizenzen; ein neues Paket hält die Freigabe an, bis es geprüft ist.
+// Pakete der Browserbündel (typage für die Tor-Freigaben, SPEC.md 10.6, und
+// das Kartenprogramm von GPS, SPEC.md 10.8) für SBOM und Lückenabgleich: aus
+// den Lockfiles unter tools/, ohne das nur beim Bau genutzte esbuild und
+// reine Typangaben. Jedes Paket braucht eine geprüfte Lizenz; ein neues Paket
+// hält die Freigabe an, bis es geprüft ist.
 
 import (
 	"encoding/json"
@@ -25,8 +26,44 @@ var typageLizenzen = map[string]string{
 	"@scure/base":         "MIT",
 }
 
+var karteLizenzen = map[string]string{
+	"@mapbox/jsonlint-lines-primitives": "MIT",
+	"@mapbox/point-geometry":            "ISC",
+	"@mapbox/tiny-sdf":                  "BSD-2-Clause",
+	"@mapbox/unitbezier":                "BSD-2-Clause",
+	"@mapbox/vector-tile":               "BSD-3-Clause",
+	"@maplibre/geojson-vt":              "ISC",
+	"@maplibre/maplibre-gl-style-spec":  "ISC",
+	"@maplibre/mlt":                     "(MIT OR Apache-2.0)",
+	"@maplibre/vt-pbf":                  "MIT",
+	"@protomaps/basemaps":               "BSD-3-Clause",
+	"bidi-js":                           "MIT",
+	"earcut":                            "ISC",
+	"gl-matrix":                         "MIT",
+	"json-stringify-pretty-compact":     "MIT",
+	"kdbush":                            "ISC",
+	"maplibre-gl":                       "BSD-3-Clause",
+	"minimist":                          "MIT",
+	"murmurhash-js":                     "MIT",
+	"pbf":                               "BSD-3-Clause",
+	"potpack":                           "ISC",
+	"protocol-buffers-schema":           "MIT",
+	"quickselect":                       "ISC",
+	"require-from-string":               "MIT",
+	"tinyqueue":                         "ISC",
+	"zustand":                           "MIT",
+}
+
 func typagePakete(srcDir string) ([]etherpad.Paket, error) {
-	b, err := os.ReadFile(filepath.Join(srcDir, "tools", "typage", "package-lock.json"))
+	return buendelPakete(srcDir, "typage", typageLizenzen)
+}
+
+func kartePakete(srcDir string) ([]etherpad.Paket, error) {
+	return buendelPakete(srcDir, "karte", karteLizenzen)
+}
+
+func buendelPakete(srcDir, buendel string, lizenzen map[string]string) ([]etherpad.Paket, error) {
+	b, err := os.ReadFile(filepath.Join(srcDir, "tools", buendel, "package-lock.json"))
 	if err != nil {
 		return nil, err
 	}
@@ -36,7 +73,7 @@ func typagePakete(srcDir string) ([]etherpad.Paket, error) {
 		} `json:"packages"`
 	}
 	if err := json.Unmarshal(b, &lock); err != nil {
-		return nil, fmt.Errorf("tools/typage/package-lock.json: %w", err)
+		return nil, fmt.Errorf("tools/%s/package-lock.json: %w", buendel, err)
 	}
 	gesehen := map[string]bool{}
 	var out []etherpad.Paket
@@ -46,12 +83,12 @@ func typagePakete(srcDir string) ([]etherpad.Paket, error) {
 			continue
 		}
 		name := pfad[i+len("node_modules/"):]
-		if name == "esbuild" || strings.HasPrefix(name, "@esbuild/") {
+		if name == "esbuild" || strings.HasPrefix(name, "@esbuild/") || strings.HasPrefix(name, "@types/") {
 			continue
 		}
-		lizenz, ok := typageLizenzen[name]
+		lizenz, ok := lizenzen[name]
 		if !ok {
-			return nil, fmt.Errorf("typage-Bündel: Paket %s ohne geprüfte Lizenz (cmd/fw-release/typage.go)", name)
+			return nil, fmt.Errorf("Bündel %s: Paket %s ohne geprüfte Lizenz (cmd/fw-release/typage.go)", buendel, name)
 		}
 		if gesehen[name+"@"+p.Version] {
 			continue
@@ -60,7 +97,7 @@ func typagePakete(srcDir string) ([]etherpad.Paket, error) {
 		out = append(out, etherpad.Paket{Name: name, Version: p.Version, Lizenz: lizenz})
 	}
 	if len(out) == 0 {
-		return nil, fmt.Errorf("typage-Bündel ohne Pakete")
+		return nil, fmt.Errorf("Bündel %s ohne Pakete", buendel)
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Name != out[j].Name {

@@ -1,0 +1,11 @@
+{
+  "name": "familienwoelkchen-karte-buendel",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Baut internal/gps/web/karte.js, arbeiter.js, karte.css und lizenzen.txt aus MapLibre GL JS und dem Kartenstil von Protomaps",
+  "dependencies": {
+    "@protomaps/basemaps": "5.7.2",
+    "esbuild": "0.28.2",
+    "maplibre-gl": "6.23.1"
+  }
+}

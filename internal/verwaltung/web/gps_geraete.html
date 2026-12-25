@@ -1,0 +1,33 @@
+{{define "inhalt"}}<h1>Geräte</h1>
+{{with .Daten}}{{if .Fehler}}<p class="meldung fehler" role="alert">{{.Fehler}}</p>
+{{else}}
+<div class="karte">
+<h2>Neues Gerät</h2>
+{{if .Voll}}<p>Mehr Geräte sind nicht möglich. Bitte zuerst eines löschen.</p>{{else}}
+<form method="post" action="/geraeteliste/neu"><input type="hidden" name="csrf" value="{{$.CSRF}}">
+<label for="name">Name, etwa „Annas Handy“ (steht auch auf Freigabelinks)</label>
+<input type="text" id="name" name="name" maxlength="30" required autocomplete="off">
+<button type="submit">Gerät anlegen</button>
+</form>
+<p class="leise">Danach zeigt diese Seite einmal die Zugangsdaten und die Schritte in der App.</p>{{end}}
+</div>
+{{range .Zeilen}}<div class="karte">
+<h2>{{.Name}}</h2>
+<p>Login in der App: <code>{{.Login}}</code> · {{if .Gesperrt}}<span class="zustand warn">angehalten</span>{{else if .Zuletzt}}letzter Standort {{.Zuletzt}}{{else}}kein Standort in den letzten 24 Stunden{{end}}</p>
+<form method="post" action="/geraeteliste/{{.ID}}"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="umbenennen">
+<label for="name-{{.ID}}">Name</label>
+<input type="text" id="name-{{.ID}}" name="name" maxlength="30" value="{{.Name}}" required autocomplete="off">
+<button class="zweit" type="submit">Umbenennen</button>
+</form>
+<form method="post" action="/geraeteliste/{{.ID}}"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="{{if .Gesperrt}}entsperren{{else}}sperren{{end}}">
+<button class="zweit" type="submit">{{if .Gesperrt}}Wieder einschalten{{else}}Anhalten (löscht Verlauf und Links){{end}}</button>
+</form>
+<form method="post" action="/geraeteliste/{{.ID}}"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="passwort">
+<button class="zweit" type="submit">Neues Passwort (das alte gilt sofort nicht mehr)</button>
+</form>
+<form method="post" action="/geraeteliste/{{.ID}}"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="aktion" value="loeschen">
+<label><input type="checkbox" name="verstanden" value="ja" required> Gerät mit Verlauf und Links löschen</label>
+<button class="gefahr" type="submit">Löschen</button>
+</form>
+</div>
+{{end}}{{end}}{{end}}{{end}}

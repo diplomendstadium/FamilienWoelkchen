@@ -258,6 +258,9 @@ https://%s {
 `, Host(domain), WebSocket), nil
 }
 
+// GueltigeDomain prüft eine Hauptdomain (auch für die Komponente GPS).
+func GueltigeDomain(d string) bool { return gueltigeDomain(d) }
+
 // gueltigeDomain: nur Kleinbuchstaben, Ziffern, Punkt und Bindestrich.
 func gueltigeDomain(d string) bool {
 	if len(d) < 3 || len(d) > 200 || !strings.Contains(d, ".") || strings.HasPrefix(d, ".") || strings.HasSuffix(d, ".") {

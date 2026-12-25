@@ -127,6 +127,16 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /age.js", s.torAgeJS)
 	m.HandleFunc("GET /age-lizenzen.txt", s.torAgeJS)
 	m.HandleFunc("GET /woerter.txt", s.torWoerter)
+	m.HandleFunc("GET /gps", s.gpsKomponenteSeite)
+	m.HandleFunc("POST /gps", s.gpsKomponenteAuftrag)
+	m.HandleFunc("GET /geraeteliste", s.gpsGeraete)
+	m.HandleFunc("POST /geraeteliste/neu", s.gpsNeu)
+	m.HandleFunc("POST /geraeteliste/{id}", s.gpsAktion)
+	m.HandleFunc("POST /links/neu", s.gpsFreigeben)
+	m.HandleFunc("POST /links/beenden", s.gpsBeenden)
+	m.HandleFunc("GET /stand", s.gpsStand)
+	m.HandleFunc("GET /verlauf/{id}", s.gpsVerlauf)
+	m.HandleFunc("GET /kachel/{z}/{x}/{y}", s.gpsKachel)
 	m.HandleFunc("GET /api/v1/metriken", s.apiMetriken)
 	m.HandleFunc("GET /api/v1/jobs", s.apiJobs)
 	m.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -217,6 +227,10 @@ func (s *Server) start(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.cfg.Dienst == DienstTorDateien {
 		s.torStart(w, r, ss)
+		return
+	}
+	if s.cfg.Dienst == DienstGPS {
+		s.gpsStart(w, r, ss)
 		return
 	}
 	s.render(w, http.StatusOK, "uebersicht", "Übersicht", ss, "", s.uebersicht(r.Context()))

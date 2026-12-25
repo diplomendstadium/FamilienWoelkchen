@@ -24,7 +24,8 @@ func zeit(t time.Time) string { return t.In(berlin).Format("02.01.2006, 15:04") 
 var seiten = []string{"anmelden", "faktor", "passwort", "totp", "codes", "konto", "bestaetigen", "uebersicht", "fehler", "selbsttest", "benachrichtigungen", "updates", "sicherung", "nextcloud", "etherpad", "lernen", "torfreigaben", "xmpp", "xmpp_zugang", "abkuerzung",
 	"vpn", "vpn_neu", "vpn_fertig", "vpn_geraet", "vpn_dns", "vpn_anleitungen", "vpn_anbieter",
 	"mail", "mail_domain", "mail_postfach", "mail_zugang", "mail_testliste", "mail_testblock",
-	"tordateien", "tordateien_neu"}
+	"tordateien", "tordateien_neu",
+	"gps", "gps_geraete", "gps_zugang", "gpskomponente"}
 
 func (s *Server) loadTemplates() error {
 	base, err := template.ParseFS(webFS, "web/layout.html")
@@ -70,6 +71,8 @@ type seite struct {
 	// TorSkript bindet Verschlüsselung und Upload der Tor-Freigaben ein
 	// (eigene CSP).
 	TorSkript bool
+	// GPSSkript bindet die Karte ein (eigene CSP).
+	GPSSkript bool
 }
 
 func (s *Server) render(w http.ResponseWriter, status int, name, titel string, ss *Sitzung, fehler string, daten any) {

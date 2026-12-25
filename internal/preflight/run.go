@@ -38,7 +38,9 @@ type Inputs struct {
 	TorFreigaben bool
 	// XMPP: Erstinstallation mit XMPP (xmpp.DOMAIN und gruppen.xmpp.DOMAIN
 	// werden geprüft).
-	XMPP       bool
+	XMPP bool
+	// GPS: Erstinstallation mit GPS (gps.DOMAIN wird geprüft).
+	GPS        bool
 	SSHPort    int
 	ReleaseDir string // geprüfte Freigabe (Startskript) oder installierte Freigabe
 	// Installed: Prüfung einer bestehenden Installation (familienwoelkchen
@@ -401,6 +403,9 @@ func (in Inputs) zusatz() []string {
 	}
 	if in.XMPP {
 		z = append(z, "xmpp."+in.Domain, "gruppen.xmpp."+in.Domain)
+	}
+	if in.GPS {
+		z = append(z, "gps."+in.Domain)
 	}
 	return z
 }

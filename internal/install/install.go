@@ -31,6 +31,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/componentframe"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/gps"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/integritaet"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/labor"
@@ -93,7 +94,10 @@ type Options struct {
 	NoTorFreigaben bool
 	// NoXMPP wählt XMPP bei der Erstinstallation ab (danach im Adminbereich,
 	// SPEC.md 3.3.1, 10.7).
-	NoXMPP          bool
+	NoXMPP bool
+	// NoGPS wählt GPS bei der Erstinstallation ab (danach im Adminbereich,
+	// SPEC.md 3.3.1, 10.8).
+	NoGPS           bool
 	SSHPort         int
 	Contact         string
 	ReleaseDir      string
@@ -230,7 +234,7 @@ Es wurde nichts verändert.`)
 	}
 	pin := preflight.Inputs{
 		Domain: in.opt.Domain, IPv4: in.opt.IPv4, IPv6: in.opt.IPv6, Etherpad: !in.opt.NoEtherpad, Nextcloud: !in.opt.NoNextcloud,
-		Lernen: lernenPflicht(in.st, in.opt), TorFreigaben: torDateienPflicht(in.st, in.opt), XMPP: xmppPflicht(in.st, in.opt), SSHPort: in.opt.SSHPort, ReleaseDir: in.opt.ReleaseDir,
+		Lernen: lernenPflicht(in.st, in.opt), TorFreigaben: torDateienPflicht(in.st, in.opt), XMPP: xmppPflicht(in.st, in.opt), GPS: gpsPflicht(in.st, in.opt), SSHPort: in.opt.SSHPort, ReleaseDir: in.opt.ReleaseDir,
 		Installed: in.st != nil && in.st.Steps["zeit"] == "erledigt", Update: opt.Update,
 		EigeneMail: in.st != nil && in.st.Steps["mail"] == "erledigt",
 		Wahl:       in.volumeWahl(), VolumesVorhanden: VolumesVorhanden(),
@@ -547,6 +551,7 @@ var installSteps = []progress.Step{
 	{Name: "Lernspiele", Max: 2 * time.Minute},
 	{Name: "Tor-Freigaben", Max: 3 * time.Minute, WaitHint: "Dienste und Onion-Adressen der Tor-Freigaben werden eingerichtet; ein alter Speicherbereich wird beim Update gegebenenfalls verkleinert."},
 	{Name: "XMPP", Max: 3 * time.Minute, WaitHint: "Prosody und die PIN-Seite werden eingerichtet; ein alter Speicherbereich wird beim Update gegebenenfalls verkleinert."},
+	{Name: "GPS", Max: 2 * time.Minute},
 	{Name: "Firewall und SSH", Max: 10 * time.Minute, WaitHint: "Hier wartet der Installer auf deine Bestätigung aus einer zweiten SSH-Verbindung."},
 	{Name: "VPN und DNS-Filter", Max: 2 * time.Minute},
 	{Name: "HTTPS-Zertifikate", Max: 7 * time.Minute, WaitHint: "Let's Encrypt stellt die Zertifikate nacheinander aus; Abwarten ist sinnvoll."},
@@ -584,7 +589,7 @@ func (in *installer) install(ctx context.Context) int {
 		{"freigabe", in.stepRelease}, {"paketquellen", in.stepSources}, {"pakete", in.stepPackages},
 		{"rohlogs", in.stepLogs}, {"resolver", in.stepResolver}, {"zeit", in.stepTime},
 		{"dienstkonten", in.stepAccounts}, {"broker", in.stepBroker}, {"verwaltung", in.stepVerwaltung},
-		{"betrieb", in.stepBetrieb}, {"nextcloud", in.stepNextcloud}, {"etherpad", in.stepEtherpad}, {"lernen", in.stepLernen}, {"tordateien", in.stepTorDateien}, {"xmpp", in.stepXMPP}, {"netz", in.stepNetwork}, {"vpn", in.stepVPN}, {"https", in.stepHTTPS}, {"mail", in.stepMail}, {"zugaenge", in.stepZugaenge}, {"abschluss", in.stepFinish},
+		{"betrieb", in.stepBetrieb}, {"nextcloud", in.stepNextcloud}, {"etherpad", in.stepEtherpad}, {"lernen", in.stepLernen}, {"tordateien", in.stepTorDateien}, {"xmpp", in.stepXMPP}, {"gps", in.stepGPS}, {"netz", in.stepNetwork}, {"vpn", in.stepVPN}, {"https", in.stepHTTPS}, {"mail", in.stepMail}, {"zugaenge", in.stepZugaenge}, {"abschluss", in.stepFinish},
 	}
 	for i, s := range steps {
 		in.disp.Begin(i, installSteps[i].Name)
@@ -1430,7 +1435,7 @@ func (in *installer) caddyfile(hsts bool) ([]byte, error) {
 		"AutoconfigDir": mail.AutoconfigDir, "AutoconfigDatei": mail.AutoconfigDatei, "AutoconfigHosts": mail.AutoconfigHosts,
 		"Abkuerzungen": AbkuerzungenDatei,
 		"LernenHost":   LernenCaddyHost, "LernenUmleitung": LernenCaddyUmleitung,
-		"TorDateienHost": TorDateienCaddyHost, "XMPPHost": XMPPCaddyHost,
+		"TorDateienHost": TorDateienCaddyHost, "XMPPHost": XMPPCaddyHost, "GPSHost": GPSCaddyHost,
 	}
 	if in.st.Inputs.Nextcloud() {
 		data["Cloud"] = "cloud." + d
@@ -1494,6 +1499,9 @@ func (in *installer) stepHTTPS(ctx context.Context) error {
 	if err := xmppDateienAnlegen(); err != nil {
 		return err
 	}
+	if err := gpsDateienAnlegen(); err != nil {
+		return err
+	}
 	cf, err := in.caddyfile(in.st.HSTS)
 	if err != nil {
 		return err
@@ -1524,6 +1532,10 @@ func (in *installer) stepHTTPS(ctx context.Context) error {
 	xmppNoetig := xmppPflicht(in.st, in.opt)
 	if xmppNoetig {
 		weitere = append(weitere, xmpp.Namen(in.st.Inputs.Domain)...)
+	}
+	gpsNoetig := gpsPflicht(in.st, in.opt)
+	if gpsNoetig {
+		weitere = append(weitere, gps.Host(in.st.Inputs.Domain))
 	}
 	names := preflight.Hostnames(in.st.Inputs.Domain, in.st.Inputs.Nextcloud(), in.st.Inputs.Etherpad, lernenNoetig, weitere...)
 	addr, _ := netip.ParseAddr(in.st.Inputs.IPv4)
@@ -1597,6 +1609,14 @@ func (in *installer) stepHTTPS(ctx context.Context) error {
 		}
 		in.disp.Activity("Zertifikate von XMPP prüfen")
 		XMPPZertifikatPruefen(ctx, in.st, frist)
+	}
+	if gps.LiesPruefung(GPSPruefungPfad).Aktiv {
+		frist := time.Minute
+		if gpsNoetig {
+			frist = 0
+		}
+		in.disp.Activity("Zertifikat von GPS prüfen")
+		GPSZertifikatPruefen(ctx, in.st, frist)
 	}
 	return in.verifyHTTPS(ctx, addr, names)
 }
@@ -1701,10 +1721,17 @@ func (in *installer) summary() {
 	if tordateien.LiesWahl(TorDateienWahlPfad) {
 		fmt.Fprintf(w, "  %-15s https://%s/\n", verwaltung.DienstTitel[verwaltung.DienstTorDateien], tordateien.Host(s.Inputs.Domain))
 	}
+	if gps.LiesWahl(GPSWahlPfad) {
+		karte := ""
+		if !gps.KarteAktuell(gpsSollKarte(), gpsKartePfad, gpsKarteStand) {
+			karte = " (die Karte von Deutschland lädt der Server jetzt im Hintergrund)"
+		}
+		fmt.Fprintf(w, "  %-15s https://%s/%s\n", verwaltung.DienstTitel[verwaltung.DienstGPS], gps.Host(s.Inputs.Domain), karte)
+	}
 	if xmpp.LiesWahl(XMPPWahlPfad) {
 		fmt.Fprintf(w, "XMPP: Adressen name@%s; Konten im Adminbereich unter „XMPP“. Öffentliche Seite: https://%s/\n", xmpp.Host(s.Inputs.Domain), xmpp.Host(s.Inputs.Domain))
 	}
-	fmt.Fprintln(w, "Zugang verloren? Nur als root auf dem Server: sudo familienwoelkchen account-reset admin|mail|vpn|tor|nextcloud-hausmeister")
+	fmt.Fprintln(w, "Zugang verloren? Nur als root auf dem Server: sudo familienwoelkchen account-reset admin|mail|vpn|tor|gps|nextcloud-hausmeister")
 	fmt.Fprintf(w, "SSH: nur mit Schlüssel auf Port %d. Firewall: eingehend nur SSH, HTTPS, WireGuard (UDP 51820) und Mail (25, 465, 993) offen.\n", s.Inputs.SSHPort)
 	// Zwingend ist ausgehend nur IPv4; der Versand bevorzugt IPv4 (V-S8-1).
 	if !port25Nachgewiesen() {
@@ -1730,7 +1757,7 @@ var port25Nachgewiesen = func() bool {
 func checkHSTS(ctx context.Context, pool *x509.CertPool, addr netip.Addr, name string) error {
 	cl := hstsClient(pool, addr)
 	path := "/"
-	for _, x := range append([]string{verwaltung.Unterdomain(verwaltung.DienstTorDateien)}, verwaltung.Dienste...) {
+	for _, x := range append([]string{verwaltung.Unterdomain(verwaltung.DienstTorDateien), verwaltung.DienstGPS}, verwaltung.Dienste...) {
 		if strings.HasPrefix(name, x+".") {
 			path = "/anmelden"
 		}

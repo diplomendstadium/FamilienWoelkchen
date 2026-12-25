@@ -1,0 +1,188 @@
+Laborabnahme v2.6 (2026-12-25), Testbuilds aus dem Programmstand der Freigabe, docs/v2.6/labor/abnahme.sh
+
+Ergebnis: alle Prüfungen bestanden, drei Läufe mit denselben Dateien (Teile vdwna, i, vu).
+Frühere Läufe fanden einen Produktfehler, der seither behoben und mit einem Test
+(TestKarteSpaeter) abgesichert ist: Nach dem Laden sah der Ortungsdienst die Karte erst bis
+zu eine Minute später. Die übrigen Befunde lagen in den Laborskripten (Zweitadressen des
+Testbrowsers, Rundung, Bildprüfung vor dem Zeichnen, Wartezeit auf den Zeitplan).
+In Teil i blieb der von chrony ersetzte systemd-timesyncd als „failed“ stehen und hielt nur
+das Laborskript auf; er wurde von Hand zurückgesetzt (kein Teil von v2.6).
+
+== v: Vorbereitung und Update v2.4 → v2.5
+  Editorprüfungen vor dem Update bestanden: 9
+  Erfolgreich abgeschlossen nach 1:06: erfolgreich
+  FamilienWölkchen: installiert v2.5 
+  Version v2.5, Bestand 3/1/nc/1, Dienste: 24
+OK      v2.5 mit Bestand läuft, Zertifikate gültig
+== d: Update v2.5 → v2.6 mit DNS-Eintrag gps.
+  Erfolgreich abgeschlossen nach 1:09: erfolgreich
+  FamilienWölkchen: installiert v2.6 
+OK      Update abgeschlossen
+  Ereignisse: 
+OK      GPS von selbst eingeschaltet, Karte im Hintergrund geladen
+  Bestand 3/1/nc/1, nicht aktiv: keine
+OK      Bestand vollständig, alle Dienste laufen
+OK      Etherpad 3.4.0: 9 Editorprüfungen (Anlegen, gemeinsames Schreiben, Nur-Lesen, Grenzen)
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+  | [in Ordnung] GPS – Ortungsdienst, Verwaltung und Karte
+  |     Ortungsdienst und Verwaltung laufen, die Karte ist geladen; 0 von höchstens 20 Geräten eingerichtet.
+  | [in Ordnung] GPS – Erreichbarkeit unter gps.familie.test
+  |     Eingerichtet, mit gültigem Zertifikat.
+OK      mit GPS aus dem Update: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      mit GPS aus dem Update: Integritätsprüfung ohne Befund
+OK      mit GPS aus dem Update: AppArmor hat nichts verweigert
+== w: GPS im Betrieb wählen
+  gps-anwahl: succeeded  in 4 s; Ereignisse: GPS_GEWAEHLT 
+OK      GPS gewählt: gps. eingerichtet, Karte geladen
+OK      Kartendatei hat den Prüfwert aus dem Programm
+  root 644 /var/lib/familienwoelkchen-karte/deutschland.pmtiles
+  fw-ortung:fw-ortung 700 /var/lib/familienwoelkchen-ortung
+  fw-ortung:fw-ortung 600 /var/lib/familienwoelkchen-ortung/ortung.db
+  fw-ortung:fw-ortung 660 /run/familienwoelkchen-ortung/api.sock
+  root:root 600 /etc/familienwoelkchen/geheim/gps-geraete.key
+OK      Rechte von Karte, Datenbank, Socket und Schlüssel
+OK      Startseite verlinkt GPS
+OK      erstes Passwort mit account-reset gps
+  OK      Anmeldeseite unter gps., Zugang gps, ohne Skript
+  OK      /stand ohne Anmeldung → 401
+  OK      /verlauf/0011223344556677 ohne Anmeldung → 401
+  OK      /kachel/0/0/0 ohne Anmeldung → 401
+  OK      gps.familie.test: Initialpasswort führt zum Erstwechsel
+  OK      gps.familie.test: vor dem Erstwechsel keine Übersicht
+  OK      gps.familie.test: Erstwechsel führt zur TOTP-Einrichtung
+  OK      gps.familie.test: QR-Code lokal, no-store
+  OK      gps.familie.test: TOTP mit oathtool bestätigt
+  OK      gps.familie.test: zehn Wiederherstellungscodes einmal angezeigt
+  OK      gps.familie.test: Codes nicht erneut abrufbar
+  OK      Gerät „Annas Handy“ angelegt, Zugangsdaten einmal gezeigt
+  OK      Gerät „Oma im Urlaub“ angelegt, Zugangsdaten einmal gezeigt
+  OK      falsches Gerätepasswort → 401
+  OK      Standorte im Format von OwnTracks angenommen, Antwort []
+  OK      andere Meldungen angenommen und verworfen
+  OK      Köln liegt auf der Karte, Mallorca nicht
+  OK      WLAN-Name der App nicht gespeichert
+  OK      Verlauf mit 12 Punkten
+  OK      Kartenkachel von Köln vom eigenen Server
+  OK      Seite mit OSM-Link für das Gerät außerhalb, strenge Richtlinie
+  OK      zwei Freigabelinks erstellt
+  OK      Freigabeseite ohne Anmeldung, ohne Standort im Text
+  OK      Freigabe zeigt nur den aktuellen Standort
+  OK      fremdes Token → 404
+  OK      API des Ortungsdienstes von außen nicht erreichbar [307, 404, 307, 307, 404]
+OK      API nur für root und fw-gps, nicht für andere Konten
+  familienwoelkchen-ortung aktuell 11 MiB, Spitze 12 MiB
+  familienwoelkchen-verwaltung@gps aktuell 13 MiB, Spitze 76 MiB
+    Farben im Kartenfeld: 394; Stand: 25.12., 22:01 (vor 5 Minuten), auf etwa 14 m genau
+  OK      Köln: Karte gezeichnet, Quelle genannt, kein OSM-Link
+  OK      Mallorca: Link zu OpenStreetMap statt der Karte
+  OK      alle 21 Anfragen beider Seiten gehen an den eigenen Server
+  OK      keine Fehler und Verstöße gegen die Richtlinie 
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+  | [in Ordnung] GPS – Ortungsdienst, Verwaltung und Karte
+  |     Ortungsdienst und Verwaltung laufen, die Karte ist geladen; 2 von höchstens 20 Geräten eingerichtet.
+  | [in Ordnung] GPS – Erreichbarkeit unter gps.familie.test
+  |     Eingerichtet, mit gültigem Zertifikat.
+OK      mit GPS: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      mit GPS: Integritätsprüfung ohne Befund
+OK      mit GPS: AppArmor hat nichts verweigert
+== n: Neustart des Servers
+OK      gps. nach dem Neustart erreichbar
+  OK      Freigabelink und Standort bestehen weiter
+  OK      Gerät sendet weiter
+== a: GPS abwählen
+  gps-abwahl: succeeded ; Ereignisse: GPS_ABGEWAEHLT GPS_GEWAEHLT 
+  0 inactive inactive inactive 
+OK      Daten, Karte und Zugang gelöscht, Dienste aus
+  OK      Freigabelink nach der Abwahl tot (kein TLS)
+OK      Startseite ohne GPS
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+  | [in Ordnung] GPS – Auswahl
+  |     GPS ist abgewählt; gps. wird nicht ausgeliefert.
+OK      nach der Abwahl: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      nach der Abwahl: Integritätsprüfung ohne Befund
+OK      nach der Abwahl: AppArmor hat nichts verweigert
+
+Abnahme v2.6 (Teile vdwna): 56 Prüfungen, 0 Fehler
+
+== i: frische Installation mit GPS
+  Installation 1 in v26-neu beendet mit Exitcode 0
+  Dauer: 196 s
+  | {"ereignis":"schritt","name":"GPS","nr":16,"taetigkeit":"GPS","verstrichen_s":144,"von":22}
+  | {"ereignis":"taetigkeit","taetigkeit":"Dienste von GPS einrichten","verstrichen_s":145}
+  | {"ereignis":"taetigkeit","taetigkeit":"Konten von GPS","verstrichen_s":144}
+  | {"ereignis":"taetigkeit","taetigkeit":"Zertifikat von GPS prüfen","verstrichen_s":165}
+  |   GPS             https://gps.familie.test/ (die Karte von Deutschland lädt der Server jetzt im Hintergrund)
+OK      Installation abgeschlossen
+OK      Startpasswort für gps bei den übrigen
+OK      Karte nach der Installation im Hintergrund geladen
+  OK      Anmeldeseite unter gps., Zugang gps, ohne Skript
+  OK      /stand ohne Anmeldung → 401
+  OK      /verlauf/0011223344556677 ohne Anmeldung → 401
+  OK      /kachel/0/0/0 ohne Anmeldung → 401
+  OK      gps.familie.test: Initialpasswort führt zum Erstwechsel
+  OK      gps.familie.test: vor dem Erstwechsel keine Übersicht
+  OK      gps.familie.test: Erstwechsel führt zur TOTP-Einrichtung
+  OK      gps.familie.test: QR-Code lokal, no-store
+  OK      gps.familie.test: TOTP mit oathtool bestätigt
+  OK      gps.familie.test: zehn Wiederherstellungscodes einmal angezeigt
+  OK      gps.familie.test: Codes nicht erneut abrufbar
+  OK      Gerät „Annas Handy“ angelegt, Zugangsdaten einmal gezeigt
+  OK      Gerät „Oma im Urlaub“ angelegt, Zugangsdaten einmal gezeigt
+  OK      falsches Gerätepasswort → 401
+  OK      Standorte im Format von OwnTracks angenommen, Antwort []
+  OK      andere Meldungen angenommen und verworfen
+  OK      Köln liegt auf der Karte, Mallorca nicht
+  OK      WLAN-Name der App nicht gespeichert
+  OK      Verlauf mit 12 Punkten
+  OK      Kartenkachel von Köln vom eigenen Server
+  OK      Seite mit OSM-Link für das Gerät außerhalb, strenge Richtlinie
+  OK      zwei Freigabelinks erstellt
+  OK      Freigabeseite ohne Anmeldung, ohne Standort im Text
+  OK      Freigabe zeigt nur den aktuellen Standort
+  OK      fremdes Token → 404
+  OK      API des Ortungsdienstes von außen nicht erreichbar [307, 404, 307, 307, 404]
+    Farben im Kartenfeld: 394; Stand: 25.12., 22:09 (vor 5 Minuten), auf etwa 14 m genau
+  OK      Köln: Karte gezeichnet, Quelle genannt, kein OSM-Link
+  OK      Mallorca: Link zu OpenStreetMap statt der Karte
+  OK      alle 21 Anfragen beider Seiten gehen an den eigenen Server
+  OK      keine Fehler und Verstöße gegen die Richtlinie 
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+  | [in Ordnung] GPS – Ortungsdienst, Verwaltung und Karte
+  |     Ortungsdienst und Verwaltung laufen, die Karte ist geladen; 2 von höchstens 20 Geräten eingerichtet.
+  | [in Ordnung] GPS – Erreichbarkeit unter gps.familie.test
+  |     Eingerichtet, mit gültigem Zertifikat.
+OK      frische Installation: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      frische Installation: Integritätsprüfung ohne Befund
+OK      frische Installation: AppArmor hat nichts verweigert
+
+Abnahme v2.6 (Teile i): 36 Prüfungen, 0 Fehler
+
+== v: Vorbereitung und Update v2.4 → v2.5
+  Editorprüfungen vor dem Update bestanden: 9
+  Erfolgreich abgeschlossen nach 1:02: erfolgreich
+  FamilienWölkchen: installiert v2.5 
+  Version v2.5, Bestand 3/1/nc/1, Dienste: 24
+OK      v2.5 mit Bestand läuft, Zertifikate gültig
+== u: Update v2.5 → v2.6 ohne DNS-Eintrag gps.
+  Erfolgreich abgeschlossen nach 1:02: erfolgreich
+  FamilienWölkchen: installiert v2.6 
+  Dauer: 62 s
+OK      Update ohne SSH-Bestätigung
+  Bestand 3/1/nc/1, nicht aktiv: keine
+OK      Bestand vollständig, alle Dienste laufen
+  Grund: Der DNS-Eintrag für gps.familie.test fehlt oder zeigt nicht auf diesen Server.; Ereignisse: GPS_UPDATE_AUS 
+OK      GPS aus mit Grund und Hinweis, keine Karte geladen
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+  | [in Ordnung] GPS – Auswahl
+  |     GPS ist nicht eingeschaltet: Der DNS-Eintrag für gps.familie.test fehlt oder zeigt nicht auf diesen Server.
+OK      nach dem Update: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      nach dem Update: Integritätsprüfung ohne Befund
+OK      nach dem Update: AppArmor hat nichts verweigert
+
+Abnahme v2.6 (Teile vu): 7 Prüfungen, 0 Fehler
+

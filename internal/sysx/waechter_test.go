@@ -16,6 +16,7 @@ import (
 // Eine neue Stelle gehört nur hierher, wenn allein root (oder der Dienst selbst
 // ohne Rechte darüber hinaus) den ganzen Pfad ändern kann.
 var pfadRechte = map[string]int{
+	"cmd/familienwoelkchen/gps.go":        1,
 	"cmd/familienwoelkchen/mail.go":       2,
 	"cmd/familienwoelkchen/tordateien.go": 1,
 	"cmd/familienwoelkchen/vollbackup.go": 2,

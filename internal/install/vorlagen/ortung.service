@@ -1,0 +1,58 @@
+# FamilienWölkchen – GPS: Ortungsdienst (SPEC.md 10.8). Eigenes Konto fw-ortung,
+# kein Netz: nur der von systemd übergebene Socket hinter Caddy (Empfang und
+# Freigabelinks) und der eigene API-Socket für die Verwaltung. Kein Zugang zum
+# Broker. Die Karte liest er nur.
+[Unit]
+Description=FamilienWölkchen GPS (Ortungsdienst)
+Requires=familienwoelkchen-ortung.socket
+After=familienwoelkchen-ortung.socket
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/familienwoelkchen ortung
+User=fw-ortung
+Group=fw-ortung
+UMask=0077
+StateDirectory=familienwoelkchen-ortung
+StateDirectoryMode=0700
+RuntimeDirectory=familienwoelkchen-ortung
+RuntimeDirectoryMode=0750
+LoadCredential=geraete:/etc/familienwoelkchen/geheim/gps-geraete.key
+Environment=GOMEMLIMIT=48MiB
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+AppArmorProfile=familienwoelkchen-ortung
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+IPAddressDeny=any
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+DevicePolicy=closed
+MemoryHigh=64M
+MemoryMax=96M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

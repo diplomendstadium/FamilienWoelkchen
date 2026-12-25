@@ -51,12 +51,46 @@ var TypagePakete = map[string]bool{
 	"@noble/hashes@2.5.1": true, "@noble/post-quantum@0.8.1": true, "@scure/base@2.5.1": true,
 }
 
+// KartePakete sind die npm-Pakete (Name@Version) im Kartenprogramm von GPS
+// (SPEC.md 10.8), wie in tools/karte/package-lock.json (ein Test hält beides
+// gleich).
+var KartePakete = map[string]bool{
+	"@mapbox/jsonlint-lines-primitives@2.0.3": true,
+	"@mapbox/point-geometry@1.1.0":            true,
+	"@mapbox/tiny-sdf@2.3.0":                  true,
+	"@mapbox/unitbezier@1.0.0":                true,
+	"@mapbox/vector-tile@3.0.0":               true,
+	"@maplibre/geojson-vt@7.1.1":              true,
+	"@maplibre/maplibre-gl-style-spec@27.7.0": true,
+	"@maplibre/mlt@1.6.1":                     true,
+	"@maplibre/vt-pbf@4.3.5":                  true,
+	"@protomaps/basemaps@5.7.2":               true,
+	"bidi-js@1.1.0":                           true,
+	"earcut@3.3.0":                            true,
+	"gl-matrix@3.4.4":                         true,
+	"json-stringify-pretty-compact@4.0.0":     true,
+	"kdbush@4.1.0":                            true,
+	"maplibre-gl@6.23.1":                      true,
+	"minimist@1.2.8":                          true,
+	"murmurhash-js@1.0.0":                     true,
+	"pbf@5.2.1":                               true,
+	"potpack@2.1.0":                           true,
+	"protocol-buffers-schema@3.6.1":           true,
+	"quickselect@3.0.0":                       true,
+	"require-from-string@2.0.2":               true,
+	"tinyqueue@3.0.0":                         true,
+	"zustand@5.1.1":                           true,
+}
+
 // Komponente nennt den Teil von FamilienWölkchen, zu dem ein Bestandteil
 // gehört (SPEC.md 18.5).
 func Komponente(oekosystem, name, version string) string {
 	if oekosystem == "npm" {
 		if TypagePakete[name+"@"+version] {
 			return "Tor-Freigaben (Verschlüsselung im Browser), gegebenenfalls auch Etherpad (Pads)"
+		}
+		if KartePakete[name+"@"+version] {
+			return "GPS (Karte im Browser)"
 		}
 		return "Etherpad (Pads)"
 	}

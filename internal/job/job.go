@@ -148,6 +148,15 @@ var Arten = map[string]Art{
 		Schritte: []string{"Prosody-Konfiguration schreiben", "Firewall anpassen und Prosody neu laden"}},
 	"xmpp-vergroessern": {Name: "Speicher von XMPP vergrößern", Komponente: "xmpp", Exklusiv: true,
 		Schritte: []string{"Platz prüfen", "Speicher vergrößern"}},
+	"gps-pruefen": {Name: "GPS prüfen", Komponente: "gps",
+		Schritte: []string{"DNS von gps. prüfen und HTTPS-Frontend schreiben", "Zertifikat prüfen"}},
+	"gps-anwahl": {Name: "GPS wählen", Komponente: "gps", Exklusiv: true, DiensteUnterbrochen: true,
+		Schritte: []string{"Arbeitsspeicher und Platz prüfen", "Dienste starten", "DNS prüfen und HTTPS-Frontend schreiben", "Karte von Deutschland laden"}},
+	"gps-abwahl": {Name: "GPS abwählen", Komponente: "gps", Exklusiv: true, DiensteUnterbrochen: true,
+		Schritte: []string{"Seite unter gps. beenden", "Dienste stoppen", "Geräte, Standorte, Links, Karte und Zugang löschen"}},
+	// Exklusiv wegen der längeren Frist; ein laufendes Update geht vor.
+	"gps-karte": {Name: "Karte für GPS laden", Komponente: "gps", Exklusiv: true,
+		Schritte: []string{"Karte von Deutschland laden und prüfen"}},
 	"etherpad-vergroessern": {Name: "Speicher von Etherpad vergrößern", Komponente: "etherpad", Exklusiv: true,
 		Schritte: []string{"Platz prüfen", "Speicher vergrößern"}},
 }

@@ -1,6 +1,6 @@
 # Abhängigkeiten von FamilienWölkchen
 
-Stand: 23. Dezember 2026, Version v2.5.
+Stand: 26. Dezember 2026, Version v2.6.
 Diese Liste erfasst jede direkte und transitive Abhängigkeit mit genauer Version,
 Zweck, Herkunft und SPDX-Lizenz (SPEC.md Abschnitt 5.4). Die maschinenlesbare
 Fassung ist die `sbom.json` jeder Freigabe; `release/go-licenses.json` ordnet jedem
@@ -14,11 +14,11 @@ Die Auswahl beruht auf der Recherche in
 
 | Programm | Bestandteile | Gesamtlizenz | Status |
 |---|---|---|---|
-| `familienwoelkchen` (Programmarchiv) | eigener Code, Go-Standardbibliothek und die einkompilierten Module unten; eingebettet die Browser-Werkzeuge der Startseite mit lamejs (LGPL-3.0, siehe unten), das Verschlüsselungsbündel der Tor-Freigaben (typage mit noble und scure, BSD-3-Clause und MIT, siehe unten), die öffentlichen Signaturschlüssel der Caddy- und der Prosody-APT-Quelle (Daten), die Prosody-Module `mod_fw_zaehler` (Tageszähler) und `mod_fw_geraete` (alte OMEMO-Geräte) (eigener Lua-Code, MIT), die deutsche Wortliste des Herausgebers und eigene Namenslisten für Testadressen (Daten, siehe unten) | **GPL-3.0-only für das Programm als Ganzes**, weil es AdGuard urlfilter (GPL-3.0) einkompiliert (Entscheidung des Herausgebers in S6, SPEC.md 5.4); der eigene Code bleibt MIT. Einkompiliert außerdem BSD-3-Clause, MIT, Apache-2.0, Unlicense und SQLite (gemeinfrei, SPDX `blessing`), alle mit GPL-3.0 verträglich; Lizenztexte und NOTICE-Dateien liegen als `THIRD_PARTY_NOTICES.txt` im Programmarchiv, die SBOM nennt für das Programm `GPL-3.0-only` | umgesetzt (GPL-3.0 seit S6) |
+| `familienwoelkchen` (Programmarchiv) | eigener Code, Go-Standardbibliothek und die einkompilierten Module unten; eingebettet die Browser-Werkzeuge der Startseite mit lamejs (LGPL-3.0, siehe unten), das Verschlüsselungsbündel der Tor-Freigaben (typage mit noble und scure, BSD-3-Clause und MIT, siehe unten), das Kartenprogramm von GPS (MapLibre GL JS und Protomaps-Stil, BSD-3-Clause und weitere, siehe unten), die öffentlichen Signaturschlüssel der Caddy- und der Prosody-APT-Quelle (Daten), die Prosody-Module `mod_fw_zaehler` (Tageszähler) und `mod_fw_geraete` (alte OMEMO-Geräte) (eigener Lua-Code, MIT), die deutsche Wortliste des Herausgebers und eigene Namenslisten für Testadressen (Daten, siehe unten) | **GPL-3.0-only für das Programm als Ganzes**, weil es AdGuard urlfilter (GPL-3.0) einkompiliert (Entscheidung des Herausgebers in S6, SPEC.md 5.4); der eigene Code bleibt MIT. Einkompiliert außerdem BSD-3-Clause, MIT, Apache-2.0, Unlicense und SQLite (gemeinfrei, SPDX `blessing`), alle mit GPL-3.0 verträglich; Lizenztexte und NOTICE-Dateien liegen als `THIRD_PARTY_NOTICES.txt` im Programmarchiv, die SBOM nennt für das Programm `GPL-3.0-only` | umgesetzt (GPL-3.0 seit S6) |
 | `familienwoelkchen-install.sh` (Startskript) | eigener Code | MIT | umgesetzt |
 | DNS-Filterdienst (Unterbefehl `dns-filter` von `familienwoelkchen`) | eigener Code, dnsproxy (Apache-2.0), urlfilter (GPL-3.0) | Teil des Programmarchivs, also GPL-3.0-only wie dieses | umgesetzt (S6) |
 | Mail-Milter und Empfangsvermerk (Absenderkorrektur, DKIM, SPF, DMARC, LMTP zum Sammelpostfach, Unterbefehl von `familienwoelkchen`) | eigener Code, go-milter (BSD-2-Clause), go-msgauth (MIT), spf (MIT), go-smtp (MIT) | Teil des Programmarchivs, also GPL-3.0-only wie dieses | umgesetzt (S8) |
-| Etherpad-Komponente (gebündelt je Architektur, `familienwoelkchen-vX.Y-etherpad-linux-amd64.tar.gz` und `…-etherpad-linux-arm64.tar.gz`) | Etherpad 3.3.30 (Apache-2.0) mit 470 npm-Paketen, je Architektur mit den nativen Paketen in deren Fassung (`rusty-store-kv-linux-x64-gnu` bzw. `rusty-store-kv-linux-arm64-gnu` für die Datenbank, `@esbuild/linux-x64` bzw. `@esbuild/linux-arm64`), darunter `languages4translatewiki` (GPL-2.0-or-later), und das eigene Plugin `ep_familienwoelkchen` (MIT) | GPL-3.0-or-later für die Komponente als Ganzes | umgesetzt (S5) |
+| Etherpad-Komponente (gebündelt je Architektur, `familienwoelkchen-vX.Y-etherpad-linux-amd64.tar.gz` und `…-etherpad-linux-arm64.tar.gz`) | Etherpad 3.4.0 (Apache-2.0) mit 377 npm-Paketen, je Architektur mit den nativen Paketen in deren Fassung (`rusty-store-kv-linux-x64-gnu` bzw. `rusty-store-kv-linux-arm64-gnu` für die Datenbank, `@esbuild/linux-x64` bzw. `@esbuild/linux-arm64`), darunter `languages4translatewiki` (GPL-2.0-or-later), und das eigene Plugin `ep_familienwoelkchen` (MIT) | GPL-3.0-or-later für die Komponente als Ganzes | umgesetzt (S5) |
 
 ## Einkompilierte Go-Module
 
@@ -37,7 +37,7 @@ Programmarchivs):
 | `github.com/pquerna/otp` | v1.5.0 | TOTP nach RFC 6238 (Codeerzeugung, otpauth-URI, QR-Bild); Pflegezustand in S2 geprüft: letzte Sicherheitskorrektur Dezember 2024, nicht archiviert, keine OSV-Meldung | https://proxy.golang.org/ | Apache-2.0 (mit NOTICE) |
 | `github.com/boombuler/barcode` | v1.2.0 | QR-Code-Erzeugung für `pquerna/otp` (lokal, kein Fremddienst) | https://proxy.golang.org/ | MIT |
 | `modernc.org/sqlite` | v1.64.0 | SQLite ohne cgo für Verwaltungs- und Ereignisdatenbanken | https://proxy.golang.org/ | BSD-3-Clause AND blessing (SQLite gemeinfrei) |
-| `modernc.org/libc` | v1.83.4 | C-Laufzeit für `modernc.org/sqlite` (enthält Teile von musl, go-netdb, nixpkgs) | https://proxy.golang.org/ | BSD-3-Clause AND MIT |
+| `modernc.org/libc` | v1.83.5 | C-Laufzeit für `modernc.org/sqlite` (enthält Teile von musl, go-netdb, nixpkgs) | https://proxy.golang.org/ | BSD-3-Clause AND MIT |
 | `modernc.org/mathutil` | v1.7.1 | von `modernc.org/libc` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
 | `modernc.org/memory` | v1.13.2 | Speicherverwaltung von `modernc.org/libc` | https://proxy.golang.org/ | BSD-3-Clause |
 | `github.com/dustin/go-humanize` | v1.1.0 | von `modernc.org/libc` genutzt | https://proxy.golang.org/ | MIT |
@@ -138,7 +138,7 @@ OSI-anerkannt), rspamd 3.12.1 (Inhaltsfilter), Caddy 2.6.2 und Node.js 20.19
 
 | Komponente | Version | Herkunft | SPDX-Lizenz | Anmerkung |
 |---|---|---|---|---|
-| Etherpad | 3.3.30 | https://github.com/ether/etherpad-lite/tree/v3.3.30 , Abhängigkeiten aus https://registry.npmjs.org/ laut `pnpm-lock.yaml` mit eigenen Overrides (`etherpad/abhaengigkeiten/`) | Apache-2.0; Komponente als Ganzes GPL-3.0-or-later | 377 installierte Paketversionen (linux-x64; die S0-Liste [docs/s0/etherpad-3.3.22-npm-lizenzen.json](docs/s0/etherpad-3.3.22-npm-lizenzen.json) enthält alle Plattformvarianten des Lockfiles). Die Overrides entfernen die ungenutzten Datenbanktreiber (Etherpad läuft mit SQLite über `rusty-store-kv`), `pac-proxy-agent` und die Pakete für DOCX-Export und HTML-Import (`html-to-docx`, `rehype`, `rehype-minify-whitespace`; beide Funktionen sind gesperrt) samt ihren Abhängigkeiten. Neue Versionen gegenüber v2.3: `cookies` 0.9.2, `dom-serializer` 3.2.0, `domutils` 4.1.2, `ip-address` 10.7.8, `koa` 3.3.1, `on-finished` 2.4.2, `seroval` 1.9.5, `tar` 8.1.12. OSV-Abgleich aller 377 Paketversionen am 23. Dezember 2026: kein Treffer. Die Overrides heben außerdem Pakete auf Versionen ohne bekannte Lücken an, siehe [docs/s8/etherpad-npm-luecken.md](docs/s8/etherpad-npm-luecken.md). Liste je Freigabe in `familienwoelkchen/npm-pakete.json` im Bündel und in der SBOM; Bau und Pin über `tools/release etherpad` und `release/etherpad.json`; Sicherheitsupdates nur über neue Freigaben |
+| Etherpad | 3.4.0 | https://github.com/ether/etherpad-lite/tree/v3.4.0 , Abhängigkeiten aus https://registry.npmjs.org/ laut `pnpm-lock.yaml` mit eigenen Overrides (`etherpad/abhaengigkeiten/`) | Apache-2.0; Komponente als Ganzes GPL-3.0-or-later | 377 installierte Paketversionen (linux-x64; die S0-Liste [docs/s0/etherpad-3.3.22-npm-lizenzen.json](docs/s0/etherpad-3.3.22-npm-lizenzen.json) enthält alle Plattformvarianten des Lockfiles). Die Overrides entfernen die ungenutzten Datenbanktreiber (Etherpad läuft mit SQLite über `rusty-store-kv`), `pac-proxy-agent` und die Pakete für DOCX-Export und HTML-Import (`html-to-docx`, `rehype`, `rehype-minify-whitespace`; beide Funktionen sind gesperrt) samt ihren Abhängigkeiten. Neue Versionen gegenüber v2.3: `cookies` 0.9.2, `dom-serializer` 3.2.0, `domutils` 4.1.2, `ip-address` 10.7.8, `koa` 3.3.1, `on-finished` 2.4.2, `seroval` 1.9.5, `tar` 8.1.12. OSV-Abgleich aller 377 Paketversionen am 23. Dezember 2026: kein Treffer. Die Overrides heben außerdem Pakete auf Versionen ohne bekannte Lücken an, siehe [docs/s8/etherpad-npm-luecken.md](docs/s8/etherpad-npm-luecken.md). Liste je Freigabe in `familienwoelkchen/npm-pakete.json` im Bündel und in der SBOM; Bau und Pin über `tools/release etherpad` und `release/etherpad.json`; Sicherheitsupdates nur über neue Freigaben |
 
 ### Eingebettete Browser-Werkzeuge (Startseite, „Sonstiges“)
 
@@ -186,6 +186,61 @@ geprüft eingetragen ist.
 | `@scure/base` | 2.5.1 | Base64 und Bech32 für typage | npm | MIT |
 | Bündelungswerkzeug esbuild | 0.28.2 | baut `age.js` (nur Entwicklung, nicht ausgeliefert) | npm | MIT |
 | Seiten, Stil und Skripte der Onion-Seite und der Verwaltung unter `tor.` | – | eigene Werke | Herausgeber | MIT |
+
+## Kartenprogramm von GPS
+
+`internal/gps/web/karte.js`, `arbeiter.js` und `karte.css` zeichnen die Karte von GPS im
+Browser (SPEC.md 10.8). Sie sind in das Programm eingebettet und werden nur unter `gps.`
+ausgeliefert. Gebaut werden sie mit `tools/karte/bauen.sh` aus den festen Versionen in
+`tools/karte/package-lock.json` (npm, ohne Installationsskripte); der Bau ist
+reproduzierbar. Die Lizenztexte liegen in `internal/gps/web/lizenzen.txt`, werden unter
+`/karte/lizenzen.txt` ausgeliefert und stehen in `THIRD_PARTY_NOTICES.txt`. SBOM,
+Lückenabgleich und Lizenzprüfung wie beim Verschlüsselungsbündel. Die Tabelle nennt das
+ganze Lockfile; nicht jedes Paket steckt am Ende im Bündel.
+
+| Bestandteil | Version | Zweck | Herkunft | SPDX-Lizenz |
+|---|---|---|---|---|
+| `@protomaps/basemaps` | 5.7.2 | heller Kartenstil mit deutschen Namen | npm | BSD-3-Clause |
+| `maplibre-gl` | 6.23.1 | zeichnet die Karte im Browser (WebGL 2) | npm | BSD-3-Clause |
+| `@mapbox/jsonlint-lines-primitives` | 2.0.3 | von MapLibre GL JS genutzt | npm | MIT |
+| `@mapbox/point-geometry` | 1.1.0 | von MapLibre GL JS genutzt | npm | ISC |
+| `@mapbox/tiny-sdf` | 2.3.0 | von MapLibre GL JS genutzt | npm | BSD-2-Clause |
+| `@mapbox/unitbezier` | 1.0.0 | von MapLibre GL JS genutzt | npm | BSD-2-Clause |
+| `@mapbox/vector-tile` | 3.0.0 | von MapLibre GL JS genutzt | npm | BSD-3-Clause |
+| `@maplibre/geojson-vt` | 7.1.1 | von MapLibre GL JS genutzt | npm | ISC |
+| `@maplibre/maplibre-gl-style-spec` | 27.7.0 | von MapLibre GL JS genutzt | npm | ISC |
+| `@maplibre/mlt` | 1.6.1 | von MapLibre GL JS genutzt | npm | (MIT OR Apache-2.0) |
+| `@maplibre/vt-pbf` | 4.3.5 | von MapLibre GL JS genutzt | npm | MIT |
+| `bidi-js` | 1.1.0 | von MapLibre GL JS genutzt | npm | MIT |
+| `earcut` | 3.3.0 | von MapLibre GL JS genutzt | npm | ISC |
+| `gl-matrix` | 3.4.4 | von MapLibre GL JS genutzt | npm | MIT |
+| `json-stringify-pretty-compact` | 4.0.0 | von MapLibre GL JS genutzt | npm | MIT |
+| `kdbush` | 4.1.0 | von MapLibre GL JS genutzt | npm | ISC |
+| `minimist` | 1.2.8 | von MapLibre GL JS genutzt | npm | MIT |
+| `murmurhash-js` | 1.0.0 | von MapLibre GL JS genutzt | npm | MIT |
+| `pbf` | 5.2.1 | von MapLibre GL JS genutzt | npm | BSD-3-Clause |
+| `potpack` | 2.1.0 | von MapLibre GL JS genutzt | npm | ISC |
+| `protocol-buffers-schema` | 3.6.1 | von MapLibre GL JS genutzt | npm | MIT |
+| `quickselect` | 3.0.0 | von MapLibre GL JS genutzt | npm | ISC |
+| `require-from-string` | 2.0.2 | von MapLibre GL JS genutzt | npm | MIT |
+| `tinyqueue` | 3.0.0 | von MapLibre GL JS genutzt | npm | ISC |
+| `zustand` | 5.1.1 | von MapLibre GL JS genutzt | npm | MIT |
+| Bündelungswerkzeug esbuild | 0.28.2 | baut die Dateien (nur Entwicklung, nicht ausgeliefert) | npm | MIT |
+| `gps.js`, `gps.css`, Freigabeseite, PMTiles-Leser | – | eigene Werke | Herausgeber | MIT |
+
+Die App [OwnTracks](https://github.com/owntracks/android) (EPL-1.0) gehört nicht zur
+Auslieferung; die Familie installiert sie aus F-Droid.
+
+## Kartendatei von GPS
+
+`karte-deutschland.pmtiles` liegt als Zusatzdatei bei der Freigabe, die
+`internal/gps/karte.json` nennt (dort auch Stand, Größe und SHA-256). Nur Server mit
+gewähltem GPS laden sie. Erzeugt mit `tools/karte/karte-bauen.sh`.
+
+| Daten | Herkunft | Lizenz | Zweck |
+|---|---|---|---|
+| Kartenkacheln Deutschland, Stand 25. Dezember 2026 | Tagesstand von <https://maps.protomaps.com/builds/> aus OpenStreetMap, mit `go-pmtiles` 1.31.2 (BSD-3-Clause) ausgeschnitten und mit `tools/karte/verkleinern` verkleinert | Open Database License (ODbL) 1.0, © OpenStreetMap-Mitwirkende | Karte von GPS |
+| Grenzverlauf `tools/karte/deutschland.poly` | <https://download.geofabrik.de/europe/germany.poly>, aus OpenStreetMap | Open Database License (ODbL) 1.0, © OpenStreetMap-Mitwirkende | Zuschnitt der Karte |
 
 ## Eingebettete Daten
 

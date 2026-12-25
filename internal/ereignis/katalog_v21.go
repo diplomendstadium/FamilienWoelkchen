@@ -42,7 +42,7 @@ var katalogV21 = map[string]Def{
 	},
 	"PLATTENPLAN_UNTERSCHRITTEN": {
 		Schwere: Warnung, NurRoot: true, Komponenten: []string{"system"}, Art: "platte",
-		Params: map[string]string{"etherpad": "Etherpad", "torfreigaben": "Tor-Freigaben", "xmpp": "XMPP", "nextcloud": "Nextcloud"},
+		Params: map[string]string{"etherpad": "Etherpad", "torfreigaben": "Tor-Freigaben", "xmpp": "XMPP", "gps": "GPS", "nextcloud": "Nextcloud"},
 		Titel:  "Plattenplan unterschritten",
 		Erklaerung: "Eine Komponente wurde nach ausdrücklicher Warnung gewählt, obwohl ihr Speicherbereich den Plattenplan unterschreitet. " +
 			"Updates und Wartungscheckpoints können scheitern, der Festplattenschutz greift früher, und die Mailverwaltung lehnt neue Postfächer und größere Kontingente ab. " +

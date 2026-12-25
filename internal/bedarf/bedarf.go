@@ -97,6 +97,9 @@ type Komponente struct {
 	// Anlage (0: keines). Nextcloud hat 0: Ihre Größe wählt der Betreiber
 	// (mindestens NextcloudMin), der Plan rechnet sie getrennt.
 	Volume uint64
+	// Daten sind feste Daten außerhalb eines Volumes, die nach der Wahl
+	// geladen werden (GPS: die Karte); der Plan rechnet sie wie ein Volume.
+	Daten uint64
 	// Sonst ist der übrige Plattenbedarf (Programme, Listen) für die Anzeige;
 	// er gehört zum Posten „Programme, Pakete und Komponenten“.
 	Sonst string
@@ -121,6 +124,8 @@ var Komponenten = []Komponente{
 		Volume: VolumeKlein, RAMKlein: 160, RAMStandard: 160},
 	{ID: "xmpp", Name: "XMPP", Zweck: "eigener Chatserver (name@xmpp.domain) mit Gruppenchats und Bildern", Host: "xmpp", Weitere: []string{"gruppen.xmpp"},
 		Volume: VolumeKlein, RAMKlein: 128, RAMStandard: 160},
+	{ID: "gps", Name: "GPS", Zweck: "Standorte der eigenen Handys auf einer Karte, mit Freigabelinks (App OwnTracks)", Host: "gps",
+		Daten: 1_500 * 1_000_000, Sonst: "1,5 GB für die Karte von Deutschland", RAMKlein: 96, RAMStandard: 96},
 }
 
 // RAM-Schwellen auf MemTotal. Ein 4-GB-Server meldet etwa 3,8 GiB, ein
@@ -199,6 +204,9 @@ func (k Komponente) RAM(klein bool) int {
 	return k.RAMStandard
 }
 
+// Platz ist der Plattenbedarf, den die Wahl neben den festen Posten belegt.
+func (k Komponente) Platz() uint64 { return k.Volume + k.Daten }
+
 // PlatzText beschreibt den Plattenbedarf für Rückfragen und Tabellen.
 func (k Komponente) PlatzText() string {
 	if k.Volume > 0 {
@@ -254,14 +262,14 @@ func NeuesVolume(groesse uint64) uint64 { return groesse + BleibtFrei() }
 // das Sammelpostfach, das als Zusage mitzählt.
 func MailReserve() uint64 { return Rest() - Sammelpostfach }
 
-// VolumesKlein ist die Summe der kleinen Volumes einer Wahl, deren Volume
-// noch nicht besteht (vorhanden meldet je ID, ob es schon angelegt ist; nil:
+// VolumesKlein ist die Summe der kleinen Volumes und festen Daten einer Wahl,
+// die noch nicht bestehen (vorhanden meldet je ID, ob es schon angelegt ist; nil:
 // keines).
 func VolumesKlein(wahl, vorhanden map[string]bool) uint64 {
 	var s uint64
 	for _, k := range Komponenten {
 		if wahl[k.ID] && !vorhanden[k.ID] {
-			s += k.Volume
+			s += k.Platz()
 		}
 	}
 	return s
@@ -305,6 +313,9 @@ func PlanZeilen(wahl map[string]bool, nc uint64) []Posten {
 	for _, k := range Komponenten {
 		if wahl[k.ID] && k.Volume > 0 {
 			l = append(l, Posten{Name: "Speicherbereich " + k.Name, Bytes: k.Volume})
+		}
+		if wahl[k.ID] && k.Daten > 0 {
+			l = append(l, Posten{Name: "Daten " + k.Name, Bytes: k.Daten})
 		}
 	}
 	l = append(l, Fest...)

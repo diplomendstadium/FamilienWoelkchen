@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Standort-Freigabe</title>
+<link rel="stylesheet" href="/stil.css">
+{{if .}}<link rel="stylesheet" href="/karte/karte.css">
+<script src="/karte/karte.js" defer></script>
+<script src="/karte/gps.js" defer></script>{{end}}
+</head>
+<body>
+<header class="kopf"><span class="marke">Standort-Freigabe</span></header>
+<main>
+{{if .}}<h1>Standort von {{.Name}}</h1>
+<p id="gps-lage" role="status" aria-live="polite">Der Standort wird geladen …</p>
+<noscript><p class="meldung warnung">Diese Seite braucht JavaScript, um den Standort zu zeigen.</p></noscript>
+<div id="gps" data-modus="freigabe" data-stand="/ort/{{.Token}}/stand" data-kacheln="/ort/{{.Token}}/kachel/{z}/{x}/{y}">
+<div class="landkarte" id="gps-karte" hidden></div>
+<div class="ausserhalb" id="gps-ausserhalb" hidden></div>
+</div>
+<p class="leise" id="gps-ende"></p>
+<p class="leise">Wer diesen Link hat, sieht den aktuellen Standort bis zum Ablauf. Der bisherige Weg ist nicht enthalten. <a href="/karte/lizenzen.txt">Lizenzen der Karte</a></p>
+{{else}}<h1>Diese Freigabe gibt es nicht</h1>
+<p>Der Link ist abgelaufen, wurde beendet oder ist unvollständig kopiert. Bitte die Person, die ihn dir geschickt hat, um einen neuen.</p>{{end}}
+</main>
+</body>
+</html>

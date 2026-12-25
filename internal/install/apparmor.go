@@ -122,6 +122,22 @@ var appArmorProfile = []appArmorProfil{
 			"/srv/torablage/daten/ rw,",
 			"/srv/torablage/daten/** rw,",
 		}},
+	{Name: "ortung", Unit: "familienwoelkchen-ortung.service",
+		Kommentar: "Ortungsdienst von GPS ohne Netz (SPEC.md 10.8)",
+		Regeln: []string{
+			// Der API-Socket ordnet die UID des Aufrufers einem Kontonamen zu.
+			"/etc/passwd r,",
+			"/etc/group r,",
+			"/var/lib/familienwoelkchen-ortung/ rw,",
+			"/var/lib/familienwoelkchen-ortung/** rwk,",
+			"/var/lib/familienwoelkchen-karte/ r,",
+			"/var/lib/familienwoelkchen-karte/deutschland.pmtiles r,",
+			"/run/familienwoelkchen-ortung/ rw,",
+			"/run/familienwoelkchen-ortung/** rw,",
+			"/run/credentials/familienwoelkchen-ortung.service/ r,",
+			"/run/credentials/familienwoelkchen-ortung.service/* r,",
+			"/run/familienwoelkchen-web/ortung.sock rw,",
+		}},
 	// Tor selbst und der Abgleich davor (dasselbe Programm wie die übrigen
 	// Dienste) laufen unter diesem Profil.
 	{Name: "toronion", Unit: "familienwoelkchen-toronion.service", Netz: true, Nameserv: true,
@@ -258,13 +274,15 @@ func verwaltungProfil(dienst string) appArmorProfil {
 		p.Regeln = append(p.Regeln, "/run/familienwoelkchen-wg/*.sock rw,", "/run/familienwoelkchen-dns/*.sock rw,")
 	case "tordateien":
 		p.Regeln = append(p.Regeln, "/run/familienwoelkchen-torablage/ r,", "/run/familienwoelkchen-torablage/api.sock rw,")
+	case "gps":
+		p.Regeln = append(p.Regeln, "/run/familienwoelkchen-ortung/ r,", "/run/familienwoelkchen-ortung/api.sock rw,")
 	}
 	return p
 }
 
 // VerwaltungsDienste sind die Verwaltungsoberflächen mit eigenem Zugang, eigenem
 // Dienstkonto fw-DIENST und eigenem AppArmor-Profil.
-var VerwaltungsDienste = []string{"admin", "mail", "vpn", "tordateien"}
+var VerwaltungsDienste = []string{"admin", "mail", "vpn", "tordateien", "gps"}
 
 // AlleAppArmorProfile liefert alle Dienstprofile.
 func alleAppArmorProfile() []appArmorProfil {

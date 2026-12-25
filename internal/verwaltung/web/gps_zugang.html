@@ -1,0 +1,19 @@
+{{define "inhalt"}}{{with .Daten}}<h1>{{if .Neu}}{{.Name}} einrichten{{else}}Neues Passwort für {{.Name}}{{end}}</h1>
+<p class="meldung warnung">Das Passwort steht nur jetzt hier. Lass die Seite offen, bis das Handy eingerichtet ist.</p>
+<table>
+<tbody>
+<tr><th scope="row">Adresse (URL)</th><td><code class="umbruch">{{.URL}}</code></td></tr>
+<tr><th scope="row">Benutzername</th><td><code>{{.Login}}</code></td></tr>
+<tr><th scope="row">Passwort</th><td><code class="umbruch">{{.Passwort}}</code></td></tr>
+</tbody></table>
+<h2>In der App OwnTracks</h2>
+<ol>
+<li>OwnTracks aus <strong>F-Droid</strong> installieren (Version 2.6.0 oder neuer). Diese Fassung braucht keine Google-Dienste.</li>
+<li>Beim ersten Start den Standortzugriff erlauben, danach in den Android-Einstellungen der App <strong>„Immer zulassen“</strong> und <strong>„Genauer Standort“</strong> wählen und die Akku-Optimierung für OwnTracks abschalten.</li>
+<li>In den Einstellungen der App „Verbindung“ öffnen, als Modus <strong>HTTP</strong> wählen und URL, Benutzername und Passwort von oben eintragen. „Geräte ID“ ist beliebig, etwa <code>handy</code>, „Tracker-ID“ sind zwei beliebige Buchstaben. Unter „Erweitert“ bleibt bei „Verschlüsselung“ der Schlüssel leer; die Übertragung ist durch HTTPS geschützt.</li>
+<li>Auf der Karte der App oben den Monitoring-Modus wählen: <strong>„Bewegung“</strong> ist genau und braucht mehr Akku. Sparsamer wird er, wenn du in den Einstellungen das „Standort Intervall (Bewegungsmodus)“ von 10 auf etwa 60 Sekunden stellst. „Wesentliche Änderungen“ spart am meisten, ist ohne Google-Dienste aber oft ungenau, weil das Handy dann nur Funkzellen und WLAN auswertet; ab Android 16 hilft dabei der Schalter „Use GNSS in significant mode“.</li>
+<li>Einmal „Standort melden“ antippen. Danach erscheint das Gerät hier auf der <a href="/">Karte</a>.</li>
+</ol>
+<p class="leise">Die Karte in der App selbst lädt OwnTracks von OpenStreetMap, nicht von diesem Server.</p>
+<p><a class="knopf" href="/geraeteliste">Fertig</a></p>
+{{end}}{{end}}

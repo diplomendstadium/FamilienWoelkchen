@@ -37,6 +37,8 @@ Konto hinzukam.
 | `fw-toronion` | eigenes Systemkonto | eigene Tor-Instanz nur für die Onion-Dienste der Freigaben (kein SOCKS-, kein Steuerport) | `fw-toronion` (nicht `fw-broker`) | v2.0 |
 | `prosody` | Paket `prosody` | XMPP-Server mit eigener Konfiguration unter `/etc/familienwoelkchen/xmpp/prosody`, Daten auf dem Volume `/srv/xmpp` | `prosody` | v2.0 |
 | `fw-xmpppin` | eigenes Systemkonto | öffentliche Seite unter `xmpp.` mit Kontoerstellung per PIN; kein Netz, keine Daten | `fw-xmpppin`, `fw-broker` | v2.0 |
+| `fw-gps` | eigenes Systemkonto | Verwaltung von GPS unter `gps.` (Zugang `gps`, eigene Datenbank und TOTP); speichert keine Standorte | `fw-gps`, `fw-broker`, `fw-ortung` (API-Socket des Ortungsdienstes) | v2.6 |
+| `fw-ortung` | eigenes Systemkonto | Ortungsdienst von GPS: Standorte der letzten 24 Stunden, Empfang der App, Freigabelinks, Kartenkacheln; kein Netz | `fw-ortung` (nicht `fw-broker`) | v2.6 |
 
 Die Gruppe `fw-nextcloud-web` (seit S4) enthält nur `fw-nextcloud` und `caddy` und
 öffnet ausschließlich den PHP-Socket `/run/familienwoelkchen-nextcloud/php.sock`

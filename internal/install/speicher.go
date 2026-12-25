@@ -15,6 +15,7 @@ import (
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/gps"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/tordateien"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/volume"
@@ -53,6 +54,7 @@ func VolumesVorhanden() map[string]bool {
 	for _, s := range Speicherbereiche() {
 		v[s.ID] = dateiVorhanden(s.Volume.Image)
 	}
+	v[gps.KomponentenID] = dateiVorhanden(gpsKartePfad)
 	return v
 }
 
@@ -68,7 +70,10 @@ func (in *installer) volumeWahl() map[string]bool {
 	if xmpp.WahlBekannt(XMPPWahlPfad) {
 		x = xmpp.LiesWahl(XMPPWahlPfad)
 	}
-	return map[string]bool{"etherpad": !in.opt.NoEtherpad, "torfreigaben": tor, "xmpp": x}
+	// Die Karte von GPS lädt der Jobausführer erst nach der Einrichtung. Sie
+	// zählt nur bei der Erstinstallation mit: Eine noch fehlende Karte hält
+	// kein Update auf.
+	return map[string]bool{"etherpad": !in.opt.NoEtherpad, "torfreigaben": tor, "xmpp": x, "gps": gpsPflicht(in.st, in.opt)}
 }
 
 // speicherPruefung prüft den Platz für alle fehlenden Volumes: kleine Volumes

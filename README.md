@@ -4,7 +4,7 @@
 <img src="https://raw.githubusercontent.com/diplomendstadium/FamilienWoelkchen/statistik/statistik.svg" width="100%" alt="FamilienWölkchen in Zahlen: Zeilen Code, Größe des Repositorys, Datum des ersten Releases, Zahl der Releases, durchschnittlicher Abstand zwischen zwei Releases und Alter des neuesten Releases, täglich neu gezählt">
 </p>
 
-Stand: 23. Dezember 2026, Version v2.5. Lizenz: eigener Code [MIT](LICENSE); das
+Stand: 26. Dezember 2026, Version v2.6. Lizenz: eigener Code [MIT](LICENSE); das
 ausgelieferte Programm steht als Ganzes unter GPL-3.0, weil es den Listenparser AdGuard
 urlfilter (GPL-3.0) enthält (Einzelheiten in [DEPENDENCIES.md](DEPENDENCIES.md)).
 Was sich von Version zu Version geändert hat, steht in [CHANGELOG.md](CHANGELOG.md).
@@ -93,6 +93,11 @@ FamilienWölkchen bietet:
   oder Dino. Konten legst du im Adminbereich an, als ganze Gruppe mit fertigen
   Kontaktlisten (etwa für eine Schulklasse) oder über eine PIN, mit der sich Leute
   selbst ein Konto anlegen. Der Server führt keinen Chatverlauf.
+- **GPS** unter `gps.DEINE-DOMAIN`: Du siehst die Handys der Familie auf einer Karte und
+  bis zu 24 Stunden Verlauf. Einen einzelnen Standort teilst du per Link für 4, 8, 12
+  oder 24 Stunden. Die Handys senden über die freie App OwnTracks, ganz ohne Google. Die
+  Karte von Deutschland liegt auf deinem Server, damit kein Kartenanbieter erfährt, wo
+  ihr seid.
 - **Kleine Spiele und Werkzeuge** unter „Sonstiges“ auf der Startseite: AudioTeppich,
   CookieCollector, EinhornBall, Kfz-Kosten und Zählerstände. Sie laufen ganz im
   Browser, lassen sich als App auf den Startbildschirm legen und funktionieren auch
@@ -139,10 +144,6 @@ Standard. Mit einem Klick im Adminbereich sehen alle Seiten so aus:
 | **Schlicht hell** | <img src="docs/bilder/hell-startseite.png" width="380" alt="Startseite in Schlicht hell: warmweiß mit Petrol"> | <img src="docs/bilder/hell-admin.png" width="380" alt="Adminbereich in Schlicht hell"> |
 | **Schlicht dunkel** | <img src="docs/bilder/dunkel-startseite.png" width="380" alt="Startseite in Schlicht dunkel: dunkelgrau mit Bernstein"> | <img src="docs/bilder/dunkel-admin.png" width="380" alt="Adminbereich in Schlicht dunkel"> |
 
-<p>
-<img src="docs/bilder/matrix-nextcloud.png" width="49%" align="top" alt="Anmeldeseite von Nextcloud in Matrix: grünes Wölkchen vor stehenden grünen Zeichen auf Schwarz">
-</p>
-
 ## Teil 2: Für Betreiber – Installation und Nutzung
 
 > **Server mit x86- oder ARM-Prozessor.** FamilienWölkchen läuft auf Servern mit
@@ -153,7 +154,7 @@ Standard. Mit einem Klick im Adminbereich sehen alle Seiten so aus:
 > FamilienWölkchen in einer emulierten ARM-Maschine getestet, die Messwerte zum
 > Speicherbedarf stammen von x86-Servern.
 
-Diese Anleitung gilt für v2.5. Du brauchst:
+Diese Anleitung gilt für v2.6. Du brauchst:
 
 - einen frisch installierten Server mit Debian 13 (für amd64 oder arm64), der nur für
   FamilienWölkchen genutzt wird, als vollwertige virtuelle Maschine mit etwa
@@ -194,11 +195,11 @@ mkdir -p /root/familienwoelkchen && cd /root/familienwoelkchen
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.5/familienwoelkchen-install.sh
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.6/familienwoelkchen-install.sh
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.5/familienwoelkchen-install.sh.sig
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.6/familienwoelkchen-install.sh.sig
 ```
 
 Der öffentliche Schlüssel des Herausgebers lautet:
@@ -255,14 +256,14 @@ Der Installer fragt nach IPv6, nach den wählbaren Komponenten, bei Nextcloud na
 Größe ihres Speichers (mit Empfehlung) und zeigt den Fingerprint noch einmal zur
 Bestätigung. Immer dabei sind Startseite und Verwaltung, Mail und das WireGuard-VPN.
 Nextcloud, Etherpad, die Lernspiele, die DNS-Filterlisten, den Tor-Modus, die
-Tor-Freigaben und XMPP beantwortest du jeweils mit `ja` oder `nein`; jede Frage nennt den nötigen
+Tor-Freigaben, XMPP und GPS beantwortest du jeweils mit `ja` oder `nein`; jede Frage nennt den nötigen
 DNS-Namen, den Arbeitsspeicher und den Platz, am Ende kommt eine Zusammenfassung.
 Ohne Nextcloud brauchst du keinen DNS-Eintrag für `cloud.`, und der Server kommt mit
 weniger Platz und Arbeitsspeicher aus.
 Ohne Rückfragen gibst du die Wahl mit `--komponenten` an, etwa
-`--komponenten nextcloud,etherpad,lernspiele,dnsfilter,tor,torfreigaben,xmpp` oder `--komponenten keine`;
+`--komponenten nextcloud,etherpad,lernspiele,dnsfilter,tor,torfreigaben,xmpp,gps` oder `--komponenten keine`;
 `--help` nennt alle Optionen. Später wählst du das alles im Adminbereich. Am Ende zeigt er die
-Startpasswörter für admin, mail und vpn (mit den Tor-Freigaben auch für tor) **einmalig**; schreibe sie sofort in deinen
+Startpasswörter für admin, mail und vpn (mit den Tor-Freigaben auch für tor, mit GPS auch für gps) **einmalig**; schreibe sie sofort in deinen
 Passwortmanager.
 
 Die Installation prüft diese Voraussetzungen zuerst und bricht mit einer
@@ -324,7 +325,8 @@ warten.
 | `tor` | A | `IPV4` | nur mit den Tor-Freigaben |
 | `xmpp` | A | `IPV4` | nur mit XMPP |
 | `gruppen.xmpp` | A | `IPV4` | nur mit XMPP |
-| `@`, `www`, `cloud`, `mail`, `vpn`, `admin` (und `pad`, `lernen`, `tor`, `xmpp`, `gruppen.xmpp`) | AAAA | `IPV6` | nur mit IPv6, je Name ein Eintrag |
+| `gps` | A | `IPV4` | nur mit GPS |
+| `@`, `www`, `cloud`, `mail`, `vpn`, `admin` (und `pad`, `lernen`, `tor`, `xmpp`, `gruppen.xmpp`, `gps`) | AAAA | `IPV6` | nur mit IPv6, je Name ein Eintrag |
 | `v6check` | AAAA | `IPV6` | nur mit IPv6; hier **kein** A-Eintrag |
 | `@` | MX | `mail.HAUPTDOMAIN` mit Priorität `10` | für Mail |
 | `@` | TXT | `v=spf1 a:mail.HAUPTDOMAIN -all` | für Mail |
@@ -606,6 +608,39 @@ Im Adminbereich unter **XMPP** verwaltest du alles:
   XMPP ist in keiner Sicherung enthalten; nach einer Wiederherstellung beginnt es leer.
 - **Auf kleinen Servern.** Auf einem Server mit 2 GB Arbeitsspeicher passen nicht alle
   Komponenten zusammen: Wer dort XMPP will, lässt eine andere weg, etwa Etherpad.
+
+### GPS (Handys auf der Karte)
+
+Unter `https://gps.DEINE-DOMAIN/` siehst du mit einem eigenen Zugang (Benutzer
+`hausmeister`, eigenes Passwort, eigener zweiter Faktor), wo die eingerichteten Handys
+sind. Der Adminbereich sieht keine Standorte.
+
+- **Einschalten.** Du brauchst den DNS-Eintrag `gps` (siehe „DNS-Einträge zum
+  Abschreiben“) und etwa 1,5 GB Platz für die Karte. Danach wählst du GPS im Adminbereich
+  unter **GPS**. Das erste Passwort setzt du im Terminal mit
+  `sudo familienwoelkchen account-reset gps`; hast du GPS schon bei der Installation
+  gewählt, steht es bei den anderen Startpasswörtern.
+- **Handy einrichten.** Unter „Geräte“ legst du ein Gerät an. Die Seite zeigt **einmal**
+  Adresse, Benutzername und Passwort und jeden Schritt in der App
+  [OwnTracks](https://f-droid.org/packages/org.owntracks.android/) (kostenlos aus
+  F-Droid, braucht keine Google-Dienste).
+- **Genau oder sparsam.** Im App-Modus „Bewegung“ ist der Standort genau, der Akku leert
+  sich aber schneller; ein Intervall von 60 statt 10 Sekunden hilft. „Wesentliche
+  Änderungen“ schont den Akku am meisten. Ohne Google-Dienste ist das oft ungenau,
+  manchmal um mehrere Kilometer, weil das Handy dann nur Funkzellen und WLAN auswertet.
+- **Verlauf.** Wähle ein Gerät und ziehe den Regler, um zu sehen, wo es wann war. Nach 24
+  Stunden löscht der Server jeden Standort.
+- **Teilen.** „Link erstellen“ zeigt allen, die den Link haben, den aktuellen Standort
+  eines Geräts für 4, 8, 12 oder 24 Stunden, nicht den bisherigen Weg. Du kannst jeden
+  Link vorher beenden.
+- **Nur Deutschland.** Verlässt ein Handy die Karte, erscheint statt der Karte ein Link zu
+  OpenStreetMap. Erst wenn du ihn anklickst, erfährt OpenStreetMap den Ort.
+- **Anhalten.** Ein angehaltenes Gerät wird nicht mehr verfolgt; sein Verlauf und seine
+  Links sind sofort gelöscht.
+- **Ehrliche Grenzen.** Die Standorte der letzten 24 Stunden liegen lesbar auf deinem
+  Server. Richte nur Handys von Menschen ein, die davon wissen und einverstanden sind.
+  Die Karte in der App selbst lädt OwnTracks direkt von OpenStreetMap. GPS ist in keiner
+  Sicherung enthalten; nach einer Wiederherstellung beginnt es leer.
 
 ### Die drei Verwaltungsbereiche
 
@@ -1238,6 +1273,11 @@ abgesichert haben. FamilienWölkchen fügt sie nur sorgfältig zusammen. Danke!
 - [Conversations](https://conversations.im/), [Monal](https://monal-im.org/),
   [Gajim](https://gajim.org/) und [Dino](https://dino.im/) – die freien Chat-Apps, mit
   denen die Familie den XMPP-Server nutzt.
+- [OwnTracks](https://owntracks.org/) – die freie App, mit der Handys ihren Standort an
+  den eigenen Server senden.
+- [OpenStreetMap](https://www.openstreetmap.org/), [Protomaps](https://protomaps.com/),
+  [Geofabrik](https://www.geofabrik.de/) und [MapLibre](https://maplibre.org/) –
+  Kartendaten, Aufbereitung, Grenzverlauf und Anzeige der Karte von GPS.
 - [unbound](https://nlnetlabs.nl/projects/unbound/) – der lokale, prüfende
   DNS-Resolver des Servers.
 - [AdGuard dnsproxy](https://github.com/AdguardTeam/dnsproxy) und

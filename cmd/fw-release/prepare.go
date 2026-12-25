@@ -50,7 +50,7 @@ type policy struct {
 
 type prepareOpts struct {
 	version, commit, pubKeyPath, gitIdentity, output, remote string
-	etherpad, etherpadARM64                                  string
+	etherpad, etherpadARM64, karte                           string
 	testbuild                                                bool
 	testUpdateFrom                                           string
 }
@@ -66,6 +66,7 @@ func cmdPrepare(args []string, stdout, stderr io.Writer) error {
 	fs.StringVar(&o.output, "output", "", "neues, leeres Ausgabeverzeichnis")
 	fs.StringVar(&o.etherpad, "etherpad", "", "Etherpad-Bündel für amd64 aus tools/release etherpad (SHA256 wie in release/etherpad.json)")
 	fs.StringVar(&o.etherpadARM64, "etherpad-arm64", "", "Etherpad-Bündel für arm64 aus tools/release etherpad --arch arm64")
+	fs.StringVar(&o.karte, "karte", "", "Karte für GPS (nur bei der Freigabe, die internal/gps/karte.json nennt)")
 	fs.StringVar(&o.remote, "remote", "origin", "Git-Remote für die Prüfung bereits veröffentlichter Tags")
 	fs.BoolVar(&o.testbuild, "testbuild", false, "Testbuild mit Testschlüssel bauen (nie veröffentlichen)")
 	fs.StringVar(&o.testUpdateFrom, "test-update-from", "", "nur Testbuild: Updatepfad ab dieser Version anbieten")
@@ -76,9 +77,19 @@ func cmdPrepare(args []string, stdout, stderr io.Writer) error {
 		fmt.Fprintln(stderr, "prepare benötigt --version, --commit, --signing-public-key, --output, --etherpad, --etherpad-arm64 und für Releases --git-signer-identity")
 		return errUsage
 	}
+	brauchtKarte := !o.testbuild && o.version == sollKarte().Freigabe
+	if brauchtKarte != (o.karte != "") {
+		fmt.Fprintf(stderr, "--karte gehört genau zur Freigabe %s (internal/gps/karte.json)\n", sollKarte().Freigabe)
+		return errUsage
+	}
 	res, err := prepare(o)
 	if err != nil {
 		return err
+	}
+	if o.karte != "" {
+		if err := karteBeilegen(o.karte, o.output); err != nil {
+			return err
+		}
 	}
 	kind := "Releasebuild"
 	if o.testbuild {
@@ -262,6 +273,11 @@ func prepare(o prepareOpts) (*prepared, error) {
 	if err != nil {
 		return nil, err
 	}
+	kaPakete, err := kartePakete(src)
+	if err != nil {
+		return nil, err
+	}
+	tyPakete = append(tyPakete, kaPakete...)
 	root := "familienwoelkchen-" + v.String()
 	// Quellarchiv des eigenen Codes der exakten Revision.
 	srcTar, err := gitBytes(repo, "archive", "--format=tar", "--prefix="+root+"-source/", o.commit)

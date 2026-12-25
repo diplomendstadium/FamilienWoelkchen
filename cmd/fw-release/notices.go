@@ -130,5 +130,10 @@ func makeNotices(srcDir, bin string, licenses map[string]string) ([]byte, error)
 		[]string{"age-lizenzen.txt"}); err != nil {
 		return nil, fmt.Errorf("Lizenztexte von typage: %w", err)
 	}
+	// GPS (SPEC.md 10.8): Kartenprogramm und Hinweis auf die Kartendaten.
+	if err := section("Eingebettet in GPS: MapLibre GL JS und Kartenstil von Protomaps (BSD-3-Clause u. a.); Kartendaten von OpenStreetMap (ODbL)", filepath.Join(srcDir, "internal", "gps", "web"),
+		[]string{"lizenzen.txt"}); err != nil {
+		return nil, fmt.Errorf("Lizenztexte der Karte: %w", err)
+	}
 	return b.Bytes(), nil
 }

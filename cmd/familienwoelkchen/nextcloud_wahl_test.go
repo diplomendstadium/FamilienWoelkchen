@@ -33,14 +33,16 @@ func TestNextcloudWahlAuftraege(t *testing.T) {
 		ncHausmeisterDa = alt[2].(func(context.Context) (bool, error))
 		ncAbwaehlen = alt[3].(func(context.Context, func(int)) error)
 		ncZustand = alt[4].(func() (*install.State, error))
-		ncWeitere = alt[5].(func() (bool, bool, bool))
+		ncWeitere = alt[5].(func() map[string]bool)
 		installerAufruf = alt[6].(func(context.Context, func(), ...string) (int, string, error))
 		plattenplanFrei = alt[7].(func() (uint64, error))
 	}()
 	st := &install.State{Phase: install.PhaseComplete, Steps: map[string]string{}}
 	st.Inputs.Domain, st.Inputs.OhneNextcloud, st.Inputs.Etherpad, st.Inputs.DNSFilter = "familie.test", true, true, true
 	ncZustand = func() (*install.State, error) { k := *st; return &k, nil }
-	ncWeitere = func() (bool, bool, bool) { return true, true, true }
+	ncWeitere = func() map[string]bool {
+		return map[string]bool{"lernspiele": true, "torfreigaben": true, "xmpp": true, "gps": true}
+	}
 	installiert := false
 	ncInstalliertJetzt = func() bool { return installiert }
 	ncHausmeisterDa = func(context.Context) (bool, error) { return false, nil }
