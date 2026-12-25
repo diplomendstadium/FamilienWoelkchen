@@ -104,7 +104,9 @@ sleep 8; innen 'sudo postqueue -f'; sleep 8
 k=$(innen "sudo doveadm search -u sammelpostfach@mail.familie.test mailbox '*' header subject $marke | wc -l")
 q=$(innen "sudo postqueue -j | grep -ci '\"address\": \"sammelpostfach@mail'")
 echo "  im Postfach: $k, noch in der Warteschlange: $q"
-pruef $([ "$k" = 1 ] && [ "$q" = 0 ]; echo $?) "genau einmal zugestellt, nichts in der Warteschlange" ;;
+# Bis v2.5 bestand der Fehler; dort dient der Teil nur als Nachweis.
+if [ "$(version)" = v2.5 ]; then pruef $([ "$k" -gt 1 ]; echo $?) "Fehler von v2.5 nachgestellt (mehrfach zugestellt)"
+else pruef $([ "$k" = 1 ] && [ "$q" = 0 ]; echo $?) "genau einmal zugestellt, nichts in der Warteschlange"; fi ;;
 u)
 echo "== u: Update v2.5 → v2.6 ohne DNS-Eintrag gps."
 freigaben v2.6 "$rel26"; t0=$(date +%s); update; rc=$?; echo "  Dauer: $(($(date +%s) - t0)) s"

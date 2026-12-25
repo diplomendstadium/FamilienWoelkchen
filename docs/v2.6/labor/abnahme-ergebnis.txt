@@ -1,6 +1,11 @@
 Laborabnahme v2.6 (2026-12-25), Testbuilds aus dem Programmstand der Freigabe, docs/v2.6/labor/abnahme.sh
 
-Ergebnis: alle Prüfungen bestanden, drei Läufe mit denselben Dateien (Teile vdwna, i, vu).
+Ergebnis: alle Prüfungen von v2.6 bestanden, drei Läufe mit denselben Dateien (Teile vdwna,
+i, vu) und am 26.12.2026 ein vierter (Teile vmum) mit dem Endstand. Dieser unterscheidet sich
+im Programm nur durch die Korrektur in internal/mail/vermerk.go (Mail direkt an das
+Sammelpostfach mit Großbuchstaben). Die Teile w, n, a, d und i liefen danach nicht erneut.
+Die einzige als FEHLER gezählte Prüfung des vierten Laufs ist der Nachweis des alten Fehlers
+mit v2.5 (zwei Zustellungen); mit v2.6 kommt die Mail genau einmal an.
 Frühere Läufe fanden einen Produktfehler, der seither behoben und mit einem Test
 (TestKarteSpaeter) abgesichert ist: Nach dem Laden sah der Ortungsdienst die Karte erst bis
 zu eine Minute später. Die übrigen Befunde lagen in den Laborskripten (Zweitadressen des
@@ -186,3 +191,33 @@ OK      nach dem Update: AppArmor hat nichts verweigert
 
 Abnahme v2.6 (Teile vu): 7 Prüfungen, 0 Fehler
 
+== v: Vorbereitung und Update v2.4 → v2.5
+  Editorprüfungen vor dem Update bestanden: 9
+  Erfolgreich abgeschlossen nach 1:08: erfolgreich
+  FamilienWölkchen: installiert v2.5 
+  Version v2.5, Bestand 3/1/nc/1, Dienste: 24
+OK      v2.5 mit Bestand läuft, Zertifikate gültig
+== m: Mail an Sammelpostfach@ in Großschreibung (v2.5)
+  im Postfach: 2, noch in der Warteschlange: 1
+FEHLER  genau einmal zugestellt, nichts in der Warteschlange
+== u: Update v2.5 → v2.6 ohne DNS-Eintrag gps.
+  Erfolgreich abgeschlossen nach 1:05: erfolgreich
+  FamilienWölkchen: installiert v2.6 
+  Dauer: 65 s
+OK      Update ohne SSH-Bestätigung
+  Bestand 3/1/nc/1, nicht aktiv: keine
+OK      Bestand vollständig, alle Dienste laufen
+  Grund: Der DNS-Eintrag für gps.familie.test fehlt oder zeigt nicht auf diesen Server.; Ereignisse: GPS_UPDATE_AUS 
+OK      GPS aus mit Grund und Hinweis, keine Karte geladen
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+  | [in Ordnung] GPS – Auswahl
+  |     GPS ist nicht eingeschaltet: Der DNS-Eintrag für gps.familie.test fehlt oder zeigt nicht auf diesen Server.
+OK      nach dem Update: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      nach dem Update: Integritätsprüfung ohne Befund
+OK      nach dem Update: AppArmor hat nichts verweigert
+== m: Mail an Sammelpostfach@ in Großschreibung (v2.6)
+  im Postfach: 1, noch in der Warteschlange: 0
+OK      genau einmal zugestellt, nichts in der Warteschlange
+
+Abnahme v2.6 (Teile vmum): 9 Prüfungen, 1 Fehler
