@@ -216,7 +216,7 @@ hilfen; q=$(innen 'ls /etc/apt/sources.list.d; apt-cache policy | grep -c mirror
 echo "  Nextcloud-Speicher neu: $(innen 'df -h --output=size /srv/nextcloud | tail -1')"; ula1=$(innen 'sudo cat /etc/familienwoelkchen/vpn.json' | grep -o 'fd[0-9a-f:]*/48')
 t1=$(date +%s); einspielen "$W/umzug.age" --ja > "$tmp/r" 2>&1; rc=$?; sed 's/^/  | /' "$tmp/r" | tail -22; echo "  Dauer: $(($(date +%s) - t1)) s"
 pruef $([ $rc = 0 ]; echo $?) "Vollbackup eingespielt, ein Befehl ohne weitere Fragen"
-pruef $(grep -q 'Speicherbereich von XMPP ist zu klein' "$tmp/r" && [ "$(innen 'sudo sh -c "sha256sum < /srv/xmpp/daten/upload*/labor-gross.bin"')" = "$(cat "$W/gross.sha")" ]; echo $?) "zu kleiner XMPP-Bereich von selbst vergrößert, Dateien vollständig"
+pruef $(grep -q 'Speicherbereich von XMPP ist zu klein' "$tmp/r" && [ "$(innen 'sudo sh -c "cat /srv/xmpp/daten/upload*/labor-gross.bin | sha256sum"')" = "$(cat "$W/gross.sha")" ]; echo $?) "zu kleiner XMPP-Bereich von selbst vergrößert, Dateien vollständig"
 ula2=$(innen 'sudo cat /etc/familienwoelkchen/vpn.json' | grep -o 'fd[0-9a-f:]*/48'); echo "  Gerätenetz: $ula1 → $ula2, Firewall: $(innen "sudo nft list ruleset | grep -c '${ula2%%::*}'") Regeln"
 pruef $([ "$ula1" != "$ula2" ] && [ "$(innen "sudo nft list ruleset | grep -c '${ula1%%::*}'")" = 0 ]; echo $?) "Gerätenetz überall übernommen"
 echo "  -- Geräte der Nutzer, unverändert:"; bis 60 'web familie.test / | grep -q Willkommen'; nutzer nachher

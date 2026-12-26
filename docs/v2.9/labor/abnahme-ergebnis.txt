@@ -1,0 +1,186 @@
+Laborabnahme v2.9, 26. Dezember 2026, amd64 (KVM), Testbuild des Programmstands b613063.
+Aufruf: abnahme.sh (Teile a u r m n k b), danach torfreigabe-gross.sh.
+
+Die eine FEHLER-Zeile (XMPP-Bereich, Teil n) war ein Fehler der Prüfzeile: sh löst "*" in
+einer Umleitung nicht auf. Von Hand in derselben VM nachgeprüft: Bereich von 500 MB auf 1 GB
+gewachsen, Prüfsumme der 600-MB-Datei gleich. Die Prüfzeile ist berichtigt.
+
+== a: Bestand auf v2.8
+  +---------+-------+-----+---------+---------+--------+--------------+
+  | 4       | 321   | 0   | 321     | 0       | 0      | 00:00:00     |
+  +---------+-------+-----+---------+---------+--------+--------------+
+  Fehler: 0
+  Gruppenchat: {"ok": true, "konfig": {"muc#roomconfig_membersonly": true, "muc#roomconfig_publicroom": false}}
+  wartende Nachricht: {"ok": true}
+  Bild hochgeladen: 201
+OK      VPN-Gerät: Startseite durch den Tunnel (200)
+OK      Nextcloud-Programm: angemeldet, 323 Einträge
+OK      Nextcloud-Programm: Datei lesbar
+OK      Mailprogramm: angemeldet (1798297306/1 2 4 5 6 7 8 9 10 11 12)
+OK      Chat-App: angemeldet, Kontakte {'bert@xmpp.familie.test': 'both'}
+OK      Chat-App: verschicktes Bild noch abrufbar (200)
+OK      OwnTracks: Standort angenommen (200)
+OK      GPS: verschickter Link zeigt den Standort (200)
+OK      Lernspiele: Kind meldet sich an (200)
+OK      Impressum
+OK      AudioTeppich: Proxy nimmt die gespeicherte Adresse an (204)
+OK      admin.familie.test: Initialpasswort führt zum Erstwechsel
+OK      admin.familie.test: vor dem Erstwechsel keine Übersicht
+OK      admin.familie.test: Erstwechsel führt zur TOTP-Einrichtung
+OK      admin.familie.test: QR-Code lokal, no-store
+OK      admin.familie.test: TOTP mit oathtool bestätigt
+OK      admin.familie.test: zehn Wiederherstellungscodes einmal angezeigt
+OK      admin.familie.test: Codes nicht erneut abrufbar
+  Pads: 3
+  laufende Dienste: 26
+== u: Update v2.8 → v2.9 und Archiv aus v2.8
+  v2.8-Vollbackup: geliefert 2099021320 von 2099021320
+  frei vor dem Update:  7.0G
+  Dauer: 80 s
+  FamilienWölkchen: installiert (v2.9)
+OK      Update mit 7 GiB frei, ohne SSH-Bestätigung
+  familienwoelkchen-caddy.sources familienwoelkchen-debian.sources familienwoelkchen-nodesource.sources familienwoelkchen-prosody.sources 0 https://deb.debian.org/debian https://dl.cloudsmith.io/public/caddy/stable/deb/debian https://packages.prosody.im/debian https://security.debian.org/debian-security 
+OK      Paketquellen: nur deb.debian.org und security.debian.org, ohne Fehler ladbar
+OK      alle Dienste laufen 
+OK      Geräte der Nutzer nach dem Update unverändert
+== r: Archiv aus v2.8 auf v2.9 einspielen
+  | 
+  | Fertig. Alle wiederhergestellten Dienste laufen wieder, niemand muss an seinen Geräten etwas ändern.
+  | Die Passwörter der Verwaltungsbereiche sind die dieser Installation. Mit „sudo familienwoelkchen selbsttest“ prüfst du alles auf einmal.
+  | Nextcloud: Es gelten wieder die Konten der Sicherung, auch für hausmeister; das bei der Installation gezeigte Nextcloud-Passwort gilt nicht mehr.
+OK      Vollbackup aus v2.8 auf v2.9 eingespielt
+OK      VPN-Gerät: Startseite durch den Tunnel (200)
+OK      Nextcloud-Programm: angemeldet, 323 Einträge
+OK      Nextcloud-Programm: Datei lesbar
+OK      Mailprogramm: angemeldet (1798297306/1 2 4 5 6 7 8 9 10 11 12)
+OK      Chat-App: angemeldet, Kontakte {'bert@xmpp.familie.test': 'both'}
+OK      Chat-App: verschicktes Bild noch abrufbar (200)
+OK      OwnTracks: Standort angenommen (200)
+OK      GPS: verschickter Link zeigt den Standort (200)
+OK      Lernspiele: Kind meldet sich an (200)
+OK      Impressum
+OK      AudioTeppich: Proxy nimmt die gespeicherte Adresse an (204)
+OK      Nextcloud: jede Datei mit gleichem ETag, nichts wird neu übertragen
+OK      Mail: gleiche UIDs, nichts wird neu geladen (1798297306/1 2 4 5 6 7 8 9 10 11 12)
+OK      XMPP: Kontaktliste unverändert
+OK      Erscheinungsbild unverändert
+OK      Lernspiele: vor dem Umzug verteilter Einladungscode gilt (200 b'{"angemeldet":true,"name":"nachher_1"}')
+OK      XMPP: vor dem Umzug wartende Nachricht kommt an ({'ok': True, 'nachrichten': [{'von': 'anna@xmpp.familie.test', 'text': 'wartet auf dich'}]})
+OK      XMPP: Mitglied kommt weiter in den Gruppenchat ({'ok': True, 'nachrichten': [{'raum': 'familie@gruppen.xmpp.familie.test', 'von': 'anna', 'text': 'hallo', 'verlauf': True}]})
+OK      Pads vollständig
+OK      keine Reste 
+== m: Umzug
+-- Abbruch im Download
+  abgebrochen nach 300941312 von 2728464936
+OK      nach dem Abbruch läuft alles wieder
+OK      keine Reste 
+-- Stromausfall im Download
+  VM v29-alt läuft (amd64, SSH-Port 2290, Labor-IP 198.51.100.10)
+OK      nach dem Stromausfall läuft alles wieder ()
+OK      der unterbrochene Auftrag ist beendet
+-- vollständiges Vollbackup
+  2728464936 von 2728464936 Bytes
+  Dauer: 46 s
+  Dienste:  6 inactive  
+OK      alle Dienste mit Nutzerdaten angehalten
+OK      Nextcloud im Wartungsmodus
+OK      fremde Mailserver werden nicht bedient und kommen wieder
+  | Für den Umzug angehalten Seit 26.12.2026, 16:07 Uhr sind Mail, Nextcloud, Etherpad, 
+OK      ein Startversuch (Paketupdate, Auftrag) ändert daran nichts
+OK      kein Update während des Umzugs
+OK      auch nach einem Neustart angehalten ( 6 inactive )
+OK      kein Fehlalarm der Dienstüberwachung
+  | Prüfung bestanden: Das Archiv ist vollständig und mit deinem Schlüssel lesbar. Es wurde nichts verändert.
+OK      Archiv auf dem alten Server geprüft, ohne etwas zu ändern
+-- Umzug abbrechen, dann erneut
+OK      „Umzug abbrechen“ startet alles wieder ()
+OK      zweites Umzugsbackup vollständig
+== n: Neuinstallation und Wiederherstellung
+  VM v29-neu läuft (amd64, SSH-Port 2291, Labor-IP 198.51.100.10)
+  Installation 1 in v29-neu beendet mit Exitcode 0
+OK      frische Installation nach 347 s
+OK      Paketquellen schon bei der Installation umgestellt
+  Nextcloud-Speicher neu:  4.6G
+  | Der Speicherbereich von XMPP ist zu klein und wird um 0,5 GB vergrößert (später nicht verkleinerbar).
+  | Vergrößere den Speicherbereich von XMPP um 0,5 GB …
+  | Lese das Archiv und lege es neben den Bestand; ersetzt wird erst, wenn alles geprüft ist …
+  |   10 % gelesen
+  |   50 % gelesen
+  |   90 % gelesen
+  | Alles geprüft. Sichere den jetzigen Stand als Rückweg und ersetze dann:
+  |   Nextcloud (Konten mit Zwei-Faktor-Daten, Freigaben, Notizen und Dateien)
+  |   Mail (Domains, Aliase, Postfächer mit allen Mails, DKIM-Schlüssel, Absenderzuordnungen, Testadressen-Blöcke)
+  |   Betriebseinstellungen (Erscheinungsbild, Updates, Wartung, Benachrichtigungen, Sicherung, Impressum, Domain-Abkürzungen)
+  |   Etherpad (Pads mit Revisionen, Fristen, Sperren und Zählern)
+  |   VPN (Geräte mit Ablauf und Widerruf, Verkehrssummen, Serverschlüssel)
+  |   DNS-Filter (Listenauswahl, eigene Listen, Resolver, Freigaben, Statistik)
+  |   Lernspiele (Konten, Spielstände, Einladungscodes)
+  |   XMPP (Konten, Kontaktlisten, Gruppenchats, wartende Nachrichten, Blöcke, PIN)
+  |   GPS (Geräte mit ihren Zugängen und laufende Freigabelinks, ohne Standorte)
+  | Übernehme das Gerätenetz der VPN-Geräte …
+  | Neue Sicherungen werden wieder für deinen Sicherungsschlüssel verschlüsselt.
+  | 
+  | Fertig. Alle wiederhergestellten Dienste laufen wieder, niemand muss an seinen Geräten etwas ändern.
+  | Die Passwörter der Verwaltungsbereiche sind die dieser Installation. Mit „sudo familienwoelkchen selbsttest“ prüfst du alles auf einmal.
+  | Nextcloud: Es gelten wieder die Konten der Sicherung, auch für hausmeister; das bei der Installation gezeigte Nextcloud-Passwort gilt nicht mehr.
+  Dauer: 78 s
+OK      Vollbackup eingespielt, ein Befehl ohne weitere Fragen
+FEHLER  zu kleiner XMPP-Bereich von selbst vergrößert, Dateien vollständig
+  Gerätenetz: fd47:2f08:918f::/48 → fdc0:8c35:f339::/48, Firewall: 5 Regeln
+OK      Gerätenetz überall übernommen
+  -- Geräte der Nutzer, unverändert:
+OK      VPN-Gerät: Startseite durch den Tunnel (200)
+OK      Nextcloud-Programm: angemeldet, 323 Einträge
+OK      Nextcloud-Programm: Datei lesbar
+OK      Mailprogramm: angemeldet (1798297306/1 2 4 5 6 7 8 9 10 11 12)
+OK      Chat-App: angemeldet, Kontakte {'bert@xmpp.familie.test': 'both'}
+OK      Chat-App: verschicktes Bild noch abrufbar (200)
+OK      OwnTracks: Standort angenommen (200)
+OK      GPS: verschickter Link zeigt den Standort (200)
+OK      Lernspiele: Kind meldet sich an (200)
+OK      Impressum
+OK      AudioTeppich: Proxy nimmt die gespeicherte Adresse an (204)
+OK      Nextcloud: jede Datei mit gleichem ETag, nichts wird neu übertragen
+OK      Mail: gleiche UIDs, nichts wird neu geladen (1798297306/1 2 4 5 6 7 8 9 10 11 12)
+OK      XMPP: Kontaktliste unverändert
+OK      Erscheinungsbild unverändert
+OK      Lernspiele: vor dem Umzug verteilter Einladungscode gilt (200 b'{"angemeldet":true,"name":"nachher_1"}')
+OK      XMPP: vor dem Umzug wartende Nachricht kommt an ({'ok': True, 'nachrichten': [{'von': 'anna@xmpp.familie.test', 'text': 'wartet auf dich'}]})
+OK      XMPP: Mitglied kommt weiter in den Gruppenchat ({'ok': True, 'nachrichten': [{'raum': 'familie@gruppen.xmpp.familie.test', 'von': 'anna', 'text': 'hallo', 'verlauf': True}]})
+OK      Pads vollständig
+  Port 25: (True, None)
+OK      Mail arbeitet sofort, Port-25-Nachweis gilt weiter
+OK      VPN ohne Freigabeschritt
+OK      keine Reste 
+OK      dieselben Dienste laufen wie vorher 
+== k: Archiv passt nicht
+  | Nicht eingespielt: Im Speicherbereich von Nextcloud liegen schon Daten. Beim Einspielen liegen beide Stände kurz nebeneinander; dafür fehlen 1,3 GB. Vergrößere den Speicher von Nextcloud im Adminbereich entsprechend, oder spiele die Sicherung auf einem frisch installierten Server ein.
+  | An deinen Daten wurde nichts verändert.
+OK      voller Speicher: vor dem Lesen abgelehnt, nichts angehalten
+  | Nicht eingespielt: Auf diesem Server fehlt, was die Sicherung enthält: GPS. Wähle es im Adminbereich unter dem gleichen Namen und wiederhole den Befehl.
+  | An deinen Daten wurde nichts verändert.
+OK      fehlende Komponente: vor dem Lesen genannt
+  | Nicht eingespielt: Nextcloud-Dateiarchiv: failed to decrypt and authenticate payload chunk, file may be corrupted or tampered with.
+  | An deinen Daten wurde nichts verändert.
+OK      abgeschnittenes Archiv: abgelehnt, aufgeräumt, alles läuft
+OK      danach erneut vollständig eingespielt
+== b: Betrieb
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+OK      Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      Integritätsprüfung ohne Befund
+OK      AppArmor hat nichts verweigert
+OK      keine fehlgeschlagene Unit 
+
+Abnahme v2.9 (Teile aurmnkb): 122 Prüfungen, 1 Fehler
+  vorher:  437M  433M
+{"ok":true,"code":"OK","meldung":"erledigt","daten":{"id":15,"um":1500000000}}
+  nachher:  1.8G  1.8G
+  Seite: Datei (höchstens 1,8 GB)
+OK      Upload von 1.26 GB im Browser (21 s) 
+OK      Freigabe steht in der Liste als aktiv
+OK      Hinweis auf age bei großen Dateien
+OK      falsches Passwort abgelehnt: Das Passwort stimmt nicht.
+  entschlüsselt nach 9 s Fertig entschlüsselt.
+OK      im Browser entschlüsselte Datei ist unverändert, mit richtigem Namen
+0 Fehler
