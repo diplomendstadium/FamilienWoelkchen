@@ -187,9 +187,11 @@ echo "-- Stromausfall im Download"
 admin voll umzug 2>/dev/null | head -c 200000000 > /dev/null & sleep 1; bis 300 'innen "sudo test -e /var/lib/familienwoelkchen-betrieb/umzug.json"'; sleep 5; kill -9 "$(cat "$L/vm/$z/pid")"; aussen 'pkill -f "[h]ome/labor/admin.py voll umzug"'; wait; sleep 2
 FW_x=1 "$V" start "$z" 4096 "$(cat "$L/vm/$z/port")" 32 198.51.100.10 | tail -1 | sed 's/^/  /'
 bis 400 '[ -z "$(fehlende)" ] && web cloud.familie.test /status.php | grep -q "\"maintenance\":false"'; pruef $? "nach dem Stromausfall läuft alles wieder ($(fehlende))"
-ruhig
+# Der unterbrochene Auftrag endet erst nach dem Start der Dienste; bis dahin lehnt der
+# Server ein neues Vollbackup ab.
+ruhig; bis 120 'br jobs.liste | grep -q "daten" && ! br jobs.liste | grep -qE "\"zustand\":\"(queued|preflight|running|verifying)\""'; pruef $? "der unterbrochene Auftrag ist beendet"
 echo "-- vollständiges Vollbackup"
-t0=$(date +%s); admin voll umzug 2> "$tmp/vo" > "$W/umzug.age"; tail -1 "$tmp/vo" | sed 's/^/  /'; echo "  Dauer: $(($(date +%s) - t0)) s"
+t0=$(date +%s); admin voll umzug 2> "$tmp/vo" > "$W/umzug.age"; grep -v '^ *$' "$tmp/vo" | tail -2 | cut -c1-300 | sed 's/^/  /'; echo "  Dauer: $(($(date +%s) - t0)) s"
 a=$(angehalten); echo "  Dienste: $a $(innen "systemctl --failed --plain --no-legend" | cut -c1-80 | tr "\n" " ")"; pruef $([ "$a" = " 6 inactive " ]; echo $?) "alle Dienste mit Nutzerdaten angehalten"
 pruef $(web cloud.familie.test /status.php | grep -q '"maintenance":true'; echo $?) "Nextcloud im Wartungsmodus"
 pruef $(! aussen 'timeout 5 bash -c "exec 3<>/dev/tcp/198.51.100.10/25; head -c 3 <&3"' 2>/dev/null | grep -q 220; echo $?) "fremde Mailserver werden nicht bedient und kommen wieder"
