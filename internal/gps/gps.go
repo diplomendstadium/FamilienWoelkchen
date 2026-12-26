@@ -16,8 +16,11 @@
 package gps
 
 import (
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -165,6 +168,29 @@ https://%s {
 // verrät den Ort dort.
 func OSMLink(lat, lon float64) string {
 	return fmt.Sprintf("https://www.openstreetmap.org/?mlat=%.6f&mlon=%.6f#map=16/%.6f/%.6f", lat, lon, lat, lon)
+}
+
+// AppLink ist der Einrichtungslink von OwnTracks (Android ab 2.6.0). Die App
+// zeigt die Werte erst zur Ansicht und übernimmt sie nach Bestätigung. Der
+// Link enthält das Passwort im Klartext: nur dort zeigen, wo es ohnehin steht.
+func AppLink(adresse, login, passwort string) string {
+	kurz := strings.ReplaceAll(login, "-", "")
+	b, err := json.Marshal(struct {
+		Typ        string `json:"_type"`
+		Modus      int    `json:"mode"` // 3 = HTTP
+		URL        string `json:"url"`
+		Benutzer   string `json:"username"`
+		Passwort   string `json:"password"`
+		Geraet     string `json:"deviceId"`
+		Kuerzel    string `json:"tid"`
+		Schluessel string `json:"encryptionKey"` // leer: HTTPS schützt schon
+	}{"configuration", 3, adresse, login, passwort, "handy", kurz[:min(len(kurz), 2)], ""})
+	if err != nil {
+		return ""
+	}
+	// Die App verlangt Standard-Base64 mit Füllzeichen; + / = müssen in der
+	// Adresse maskiert sein.
+	return "owntracks:///config?inline=" + url.QueryEscape(base64.StdEncoding.EncodeToString(b))
 }
 
 // NamePruefen bereinigt und prüft einen Gerätenamen.

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"html"
 	"net/http"
 	"net/url"
 	"path/filepath"
@@ -90,6 +91,12 @@ func TestGPS(t *testing.T) {
 	pw := strings.Split(strings.Split(b, `Passwort</th><td><code class="umbruch">`)[1], "<")[0]
 	if ok := func() bool { _, _, ok := d.sp.Anmelden("annas-handy", pw); return ok }(); !ok {
 		t.Error("angezeigtes Passwort gilt nicht")
+	}
+	// Knopf und QR-Code tragen genau diese Zugangsdaten; nichts davon wird
+	// zwischengespeichert.
+	link := gps.AppLink("https://gps.familie.test/pub", "annas-handy", pw)
+	if h := w.Header().Get("Cache-Control"); !strings.Contains(b, `href="`+html.EscapeString(link)+`"`) || !strings.Contains(b, string(qrSVG(link, "QR-Code zum Einrichten von OwnTracks"))) || !strings.Contains(h, "no-store") {
+		t.Error("Knopf oder QR-Code fehlt:", h, b)
 	}
 	if strings.Contains(c.do("GET", "/geraeteliste", nil).Body.String(), pw) {
 		t.Error("Passwort erneut sichtbar")

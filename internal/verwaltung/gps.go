@@ -8,6 +8,7 @@ package verwaltung
 import (
 	"context"
 	"errors"
+	"html/template"
 	"net/http"
 	"strconv"
 	"strings"
@@ -178,10 +179,15 @@ func (s *Server) gpsKachel(w http.ResponseWriter, r *http.Request) {
 
 // gpsZugangsdaten zeigt Login und Passwort eines Geräts genau einmal.
 func (s *Server) gpsZugangsdaten(w http.ResponseWriter, ss *Sitzung, n gps.Neu, neuesGeraet bool) {
+	adresse := s.origin + "/pub"
+	link := gps.AppLink(adresse, n.Geraet.Login, n.Passwort)
 	s.render(w, http.StatusOK, "gps_zugang", "Gerät einrichten", ss, "", struct {
 		Name, Login, Passwort, URL string
 		Neu                        bool
-	}{n.Geraet.Name, n.Geraet.Login, n.Passwort, s.origin + "/pub", neuesGeraet})
+		AppLink                    template.URL
+		QR                         template.HTML
+	}{n.Geraet.Name, n.Geraet.Login, n.Passwort, adresse, neuesGeraet,
+		template.URL(link), qrSVG(link, "QR-Code zum Einrichten von OwnTracks")})
 }
 
 func (s *Server) gpsNeu(w http.ResponseWriter, r *http.Request) {

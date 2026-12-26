@@ -10,8 +10,10 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -512,5 +514,38 @@ func TestKarteSpaeter(t *testing.T) {
 	o.karteNachladen()
 	if k, _ := stand(); k {
 		t.Error("gelöschte Karte gilt noch")
+	}
+}
+
+// Der Einrichtungslink wird so gelesen, wie OwnTracks 2.6.0 es tut
+// (LoadViewModel.extractPreferencesFromUri).
+func TestAppLink(t *testing.T) {
+	pw := "sowie-winkt-leitidee-beimischen-sowie"
+	for _, login := range []string{"annas-handy", "x", "a-b", "handy-2"} {
+		l := AppLink("https://gps.familie.test/pub", login, pw)
+		u, err := url.Parse(l)
+		if err != nil || u.Scheme != "owntracks" || u.Host != "" || u.Path != "/config" || !strings.HasPrefix(l, "owntracks:///config?") {
+			t.Fatal(l, err)
+		}
+		if roh := strings.TrimPrefix(l, "owntracks:///config?inline="); strings.ContainsAny(roh, "+/=") {
+			t.Error("nicht maskiert:", roh)
+		}
+		b, err := base64.StdEncoding.DecodeString(u.Query().Get("inline"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var m map[string]any
+		if err := json.Unmarshal(b, &m); err != nil {
+			t.Fatal(err)
+		}
+		tid, _ := m["tid"].(string)
+		if len(tid) < 1 || len(tid) > 2 || strings.Contains(tid, "-") {
+			t.Errorf("tid %q", tid)
+		}
+		delete(m, "tid")
+		want := map[string]any{"_type": "configuration", "mode": 3.0, "url": "https://gps.familie.test/pub", "username": login, "password": pw, "deviceId": "handy", "encryptionKey": ""}
+		if !reflect.DeepEqual(m, want) {
+			t.Errorf("%v", m)
+		}
 	}
 }

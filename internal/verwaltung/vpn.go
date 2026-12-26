@@ -453,22 +453,22 @@ func (s *Server) vpnNeu(w http.ResponseWriter, r *http.Request) {
 		fd.Konfig = strings.Replace(a.Konfig, a.Platzhalter, vpn.SchluesselText(priv), 1)
 		fd.MitSchluessel = true
 		priv = [32]byte{}
-		fd.QR = qrSVG(fd.Konfig)
+		fd.QR = qrSVG(fd.Konfig, "QR-Code der Konfiguration")
 	}
 	fd.Download = template.URL("data:application/octet-stream;base64," + base64.StdEncoding.EncodeToString([]byte(fd.Konfig)))
 	s.render(w, http.StatusOK, "vpn_fertig", "Gerät eingerichtet", ss, "", fd)
 }
 
 // qrSVG erzeugt den QR-Code als eingebettetes SVG (keine Bild-URL, die den
-// Schlüssel tragen müsste).
-func qrSVG(text string) template.HTML {
+// Schlüssel tragen müsste). titel ist fester Text für Vorlesehilfen.
+func qrSVG(text, titel string) template.HTML {
 	c, err := qr.Encode(text, qr.M, qr.Unicode)
 	if err != nil {
 		return ""
 	}
 	n := c.Bounds().Dx()
 	var b strings.Builder
-	fmt.Fprintf(&b, `<svg class="qrbild" viewBox="-4 -4 %d %d" role="img" aria-label="QR-Code der Konfiguration" shape-rendering="crispEdges"><rect x="-4" y="-4" width="%d" height="%d" fill="#fff"/><path fill="#000" d="`, n+8, n+8, n+8, n+8)
+	fmt.Fprintf(&b, `<svg class="qrbild" viewBox="-4 -4 %d %d" role="img" aria-label="%s" shape-rendering="crispEdges"><rect x="-4" y="-4" width="%d" height="%d" fill="#fff"/><path fill="#000" d="`, n+8, n+8, template.HTMLEscapeString(titel), n+8, n+8)
 	for y := 0; y < n; y++ {
 		for x := 0; x < n; x++ {
 			if v, _, _, _ := c.At(x, y).RGBA(); v == 0 {

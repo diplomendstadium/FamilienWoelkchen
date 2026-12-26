@@ -620,10 +620,14 @@ sind. Der Adminbereich sieht keine Standorte.
   unter **GPS**. Das erste Passwort setzt du im Terminal mit
   `sudo familienwoelkchen account-reset gps`; hast du GPS schon bei der Installation
   gewählt, steht es bei den anderen Startpasswörtern.
-- **Handy einrichten.** Unter „Geräte“ legst du ein Gerät an. Die Seite zeigt **einmal**
-  Adresse, Benutzername und Passwort und jeden Schritt in der App
-  [OwnTracks](https://f-droid.org/packages/org.owntracks.android/) (kostenlos aus
-  F-Droid, braucht keine Google-Dienste).
+- **Handy einrichten.** Unter „Geräte“ legst du ein Gerät an. Die Seite führt durch die
+  App [OwnTracks](https://f-droid.org/packages/org.owntracks.android/) (kostenlos aus
+  F-Droid, braucht keine Google-Dienste) und zeigt **einmal** einen Knopf und einen
+  QR-Code, die Adresse, Benutzername und Passwort eintragen. Vorher schaltest du in der
+  App unter „Remote Control“ den Punkt „Allow external configuration“ ein, danach wieder
+  aus. Eintragen von Hand geht weiterhin.
+- **„HTTP code 401“ in der App** heißt: Benutzername oder Passwort stimmt nicht. Wähle beim
+  Gerät „Neues Passwort“ und richte es damit neu ein.
 - **Genau oder sparsam.** Im App-Modus „Bewegung“ ist der Standort genau, der Akku leert
   sich aber schneller; ein Intervall von 60 statt 10 Sekunden hilft. „Wesentliche
   Änderungen“ schont den Akku am meisten. Ohne Google-Dienste ist das oft ungenau,
