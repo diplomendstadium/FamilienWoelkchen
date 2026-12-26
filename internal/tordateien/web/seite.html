@@ -19,6 +19,7 @@
 verschlüsselt {{.Groesse}}</p>
 {{if eq .Grenze 1}}<p class="hinweis">Nach dem Download ist die Datei hier gelöscht. Gezählt wird nur ein vollständiger Download.</p>{{end}}
 
+{{if .Gross}}<p class="hinweis">Die Datei ist groß. Dein Browser hält sie beim Entschlüsseln ganz im Arbeitsspeicher; reicht der nicht, bricht er ab. Sicherer ist hier der Weg mit dem Programm age (siehe unten).</p>{{end}}
 <form id="pruefen" hidden>
 <label for="passwort">Passwort</label>
 <input id="passwort" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required>
@@ -34,7 +35,7 @@ verschlüsselt {{.Groesse}}</p>
 
 <noscript><p class="hinweis">JavaScript ist aus. Du kannst die verschlüsselte Datei trotzdem herunterladen und mit dem Programm age entschlüsseln (Anleitung unten).</p></noscript>
 
-<details>
+<details{{if .Gross}} open{{end}}>
 <summary>Ohne JavaScript oder für sehr große Dateien</summary>
 <p>Im Browser hält die Entschlüsselung die ganze Datei im Arbeitsspeicher. Ohne JavaScript oder bei sehr großen Dateien lädst du die verschlüsselte Datei herunter und entschlüsselst sie mit <a href="https://age-encryption.org/">age</a> (für Linux, macOS und Windows):</p>
 <p><a href="/datei.age" download>Verschlüsselte Datei herunterladen (datei.age)</a> – zählt als Download.</p>

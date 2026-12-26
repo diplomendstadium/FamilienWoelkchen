@@ -15,8 +15,11 @@ var FWTar = (function () {
     return utf8(l + " " + k + "=" + v + "\n");
   }
 
+  // Passt ein Wert nicht in das Feld (Dateien ab 8 GiB), steht dort 0; dann
+  // gilt der PAX-Satz „size“.
   function oktal(feld, wert, laenge) {
     var t = wert.toString(8);
+    if (t.length > laenge - 1) t = "0";
     while (t.length < laenge - 1) t = "0" + t;
     return t + "\0";
   }
@@ -54,7 +57,7 @@ var FWTar = (function () {
     var mtime = Math.floor((datei.lastModified || Date.now()) / 1000);
     var typ = /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(datei.type || "") ? datei.type : "application/octet-stream";
     var paxDaten = new Uint8Array(0);
-    var saetze = [paxSatz("path", datei.name), paxSatz("FAMILIENWOELKCHEN.typ", typ)];
+    var saetze = [paxSatz("path", datei.name), paxSatz("size", String(datei.size)), paxSatz("FAMILIENWOELKCHEN.typ", typ)];
     saetze.forEach(function (s) {
       var neu = new Uint8Array(paxDaten.length + s.length);
       neu.set(paxDaten); neu.set(s, paxDaten.length);
@@ -110,6 +113,7 @@ var FWTar = (function () {
   var knopfNeu = document.getElementById("anderer");
   var meldung = document.getElementById("meldung");
   var balken = document.getElementById("fortschritt");
+  var weiterKnopf = document.getElementById("weiter");
   var ergebnis = document.getElementById("ergebnis");
   var maxDatei = parseInt(form.dataset.maxDatei, 10);
   var maxTeil = parseInt(form.dataset.maxTeil, 10);
@@ -132,9 +136,15 @@ var FWTar = (function () {
   wahlEigen.addEventListener("change", function () { feldEigen.disabled = !wahlEigen.checked; feldVorschlag.disabled = wahlEigen.checked; });
 
   async function antwort(r) {
+    // Der Dienst startet gerade neu, etwa bei einem Update: wie ein Netzfehler.
+    if (r.status >= 502 && r.status <= 504) throw new Error("netz");
     var d = null;
     try { d = await r.json(); } catch (e) { /* kein JSON */ }
-    if (r.status === 401 || r.type === "opaqueredirect") throw Meldung("Die Sitzung ist abgelaufen. Bitte neu anmelden.");
+    if (r.status === 401 || r.status === 403 || r.type === "opaqueredirect") {
+      var e = Meldung("Die Sitzung ist abgelaufen. Bitte neu anmelden.");
+      e.abgemeldet = true;
+      throw e;
+    }
     if (!r.ok || !d || !d.ok) throw Meldung((d && d.meldung) || "Der Server hat die Anfrage abgelehnt.");
     return d.daten;
   }
@@ -187,7 +197,17 @@ var FWTar = (function () {
         balken.value = Math.floor(ab * 100 / groesse);
       }
       sage("Onion-Dienst anlegen …");
-      var f = await antwort(await fetch("/freigaben/" + id + "/fertig", formular({})));
+      var f;
+      for (var versuch = 0; ; versuch++) {
+        try {
+          f = await antwort(await fetch("/freigaben/" + id + "/fertig", formular({})));
+          break;
+        } catch (err) {
+          if (err.abgemeldet) { await neuAnmelden(); continue; }
+          if (err.eigen || versuch >= 5) throw err;
+          await new Promise(function (ok) { setTimeout(ok, 5000); });
+        }
+      }
       zeigen(f, passwort);
     } catch (err) {
       if (id) fetch("/freigaben/" + id + "/beenden", formular({})).catch(function () {});
@@ -197,7 +217,30 @@ var FWTar = (function () {
     }
   });
 
-  // Ein Teil; nach einem Netzfehler bis zu drei Wiederholungen ab demselben Versatz.
+  // Die Sitzung endet spätestens nach acht Stunden; ein großer Upload über eine
+  // langsame Leitung dauert länger. Nach einer neuen Anmeldung in einem anderen
+  // Tab geht er an derselben Stelle weiter.
+  function neuAnmelden() {
+    return new Promise(function (weiter) {
+      weiterKnopf.hidden = false;
+      sage("Die Sitzung ist abgelaufen. Melde dich in einem neuen Tab wieder an und wähle dann hier „Upload fortsetzen“ (innerhalb einer Stunde).");
+      weiterKnopf.onclick = async function () {
+        var m = null;
+        try {
+          var r = await fetch("/neu", { credentials: "same-origin", redirect: "manual", cache: "no-store" });
+          if (r.ok) m = /name="csrf" value="([^"]+)"/.exec(await r.text());
+        } catch (e) { /* unten */ }
+        if (!m) return sage("Noch nicht angemeldet. Bitte erst in einem neuen Tab anmelden, dann „Upload fortsetzen“ wählen.");
+        csrf = m[1];
+        weiterKnopf.hidden = true;
+        sage("Verschlüsseln und hochladen …");
+        weiter();
+      };
+    });
+  }
+
+  // Ein Teil; nach einem Netzfehler etwa zehn Minuten lang Wiederholungen ab
+  // demselben Versatz.
   async function senden(id, ab, teil) {
     for (var versuch = 0; ; versuch++) {
       try {
@@ -207,8 +250,9 @@ var FWTar = (function () {
         if (d.hochgeladen !== ab + teil.length) throw Meldung("Der Upload ist durcheinandergeraten; bitte neu beginnen.");
         return d.hochgeladen;
       } catch (err) {
-        if (err.eigen || versuch >= 3) throw err;
-        await new Promise(function (ok) { setTimeout(ok, 2000 * (versuch + 1)); });
+        if (err.abgemeldet) { await neuAnmelden(); versuch = -1; continue; }
+        if (err.eigen || versuch >= 22) throw err;
+        await new Promise(function (ok) { setTimeout(ok, Math.min(2000 * (versuch + 1), 30000)); });
       }
     }
   }

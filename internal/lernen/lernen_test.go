@@ -5,12 +5,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -796,4 +799,41 @@ func TestAdminOps(t *testing.T) {
 
 func TestMain(m *testing.M) {
 	os.Exit(m.Run())
+}
+
+// TestGleichzeitigeFehlversuche: Viele gleichzeitige falsche Anmeldungen kommen
+// nicht an der Grenze je Konto vorbei, und richtige zählen nicht als Versuch.
+func TestGleichzeitigeFehlversuche(t *testing.T) {
+	s, st, _ := testServer(t)
+	h := http.HandlerFunc(s.serve)
+	_, codes, _ := st.StapelAnlegen(context.Background(), "Klasse", 1)
+	c := &client{t: t, h: h, ip: "192.0.2.10"}
+	if code, m, _ := c.do("POST", "/api/konto", map[string]string{"name": "Mia", "passwort": "geheim", "code": codes[0]}); code != 200 {
+		t.Fatal(code, m)
+	}
+	var geprueft atomic.Int32
+	var wg sync.WaitGroup
+	for i := range 30 {
+		wg.Go(func() {
+			k := &client{t: t, h: h, ip: fmt.Sprintf("198.51.100.%d", i)}
+			if code, _, _ := k.do("POST", "/api/anmelden", map[string]string{"name": "Mia", "passwort": "falsch"}); code == http.StatusUnauthorized {
+				geprueft.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if n := geprueft.Load(); n != 10 {
+		t.Fatalf("%d statt 10 Versuche geprüft", n)
+	}
+	b := NeuerBegrenzer(Rate{JeSekunde: 0, Vorrat: 1}, 10, time.Now)
+	for range 5 {
+		if !b.Erlauben("a") {
+			t.Fatal("zurückgegebener Versuch zählt")
+		}
+		b.Zurueck("a")
+	}
+	b.Zurueck("a")
+	if !b.Erlauben("a") || b.Erlauben("a") {
+		t.Fatal("Vorrat falsch")
+	}
 }

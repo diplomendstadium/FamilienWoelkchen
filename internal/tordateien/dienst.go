@@ -183,7 +183,12 @@ type seitenDaten struct {
 	Grenze   int
 	Uebrig   int
 	Groesse  string
+	// Gross: Der Arbeitsspeicher des Browsers reicht vielleicht nicht.
+	Gross bool
 }
+
+// grossAb ist die Größe, ab der die Seite das Programm age empfiehlt.
+const grossAb = 1_000_000_000
 
 // Onion liefert den Handler des Onion-Sockets.
 func (a *Ablage) Onion() http.Handler {
@@ -280,7 +285,7 @@ func (a *Ablage) seite(w http.ResponseWriter, f Freigabe, ok bool) {
 		d.Tage, d.Stunden = int(rest/(24*time.Hour)), int(rest%(24*time.Hour)/time.Hour)
 		d.Grenze = f.Grenze
 		d.Uebrig = f.Grenze - f.Downloads
-		d.Groesse = groesseText(f.Groesse)
+		d.Groesse, d.Gross = groesseText(f.Groesse), f.Groesse >= grossAb
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	seiteTpl.Execute(w, d)

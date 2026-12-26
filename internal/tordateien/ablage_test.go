@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -311,7 +312,7 @@ func TestAblageGrenzen(t *testing.T) {
 	ta := neueAblage(t)
 	ctx := context.Background()
 	for _, n := range []Neu{{Tage: 0, Grenze: 1, Groesse: 10}, {Tage: 32, Grenze: 1, Groesse: 10}, {Tage: 1, Grenze: 2, Groesse: 10},
-		{Tage: 1, Grenze: 1, Groesse: MaxChiffrat + 1}, {Tage: 1, Grenze: 1, Groesse: 10, Notiz: strings.Repeat("x", 81)},
+		{Tage: 1, Grenze: 1, Groesse: 0}, {Tage: 1, Grenze: 1, Groesse: math.MaxInt64}, {Tage: 1, Grenze: 1, Groesse: math.MaxInt64 - platzReserve}, {Tage: 1, Grenze: 1, Groesse: 10, Notiz: strings.Repeat("x", 81)},
 		{Tage: 1, Grenze: 1, Groesse: 10, Notiz: "a\nb"}, {Tage: 1, Grenze: 1, Groesse: 60 << 20}} {
 		if _, err := ta.Anlegen(ctx, n); err == nil {
 			t.Errorf("%+v angenommen", n)
@@ -418,17 +419,18 @@ func TestAblageAPI(t *testing.T) {
 // Befund F-03: Die Höchstgröße folgt dem freien Platz, und eine Datei mit
 // genau dieser Größe passt noch (gleiche Regel wie Anlegen).
 func TestMaxKlartext(t *testing.T) {
-	if MaxKlartext(5_000_000_000, 0) != MaxDatei || MaxKlartext(1<<20, 0) != 0 || MaxKlartext(0, 0) != 0 {
+	if MaxKlartext(1<<20, 0) != 0 || MaxKlartext(0, 0) != 0 {
 		t.Fatal("Grenzen")
 	}
-	for _, frei := range []uint64{490_000_000, 500_000_000, 999_999_999, 1_100_000_000} {
+	// Keine feste Obergrenze (v2.9).
+	for _, frei := range []uint64{490_000_000, 500_000_000, 999_999_999, 1_100_000_000, 40_000_000_000, 3_000_000_000_000} {
 		for _, res := range []int64{0, 100_000_000} {
 			k := MaxKlartext(frei, res)
-			chiffrat := k + k/4096 + 128<<10
-			if k > 0 && uint64(chiffrat+res)+platzReserve > frei {
+			chiffrat := k + k/4096 + rahmen
+			if k > 0 && !passt(chiffrat, frei, res) {
 				t.Errorf("frei %d, reserviert %d: %d passt nicht", frei, res, k)
 			}
-			if k < MaxDatei && uint64(k+4096+(k+4096)/4096+128<<10+res)+platzReserve <= frei-4096 {
+			if passt(k+4096+(k+4096)/4096+rahmen, frei-4096, res) {
 				t.Errorf("frei %d, reserviert %d: %d zu knapp", frei, res, k)
 			}
 		}
@@ -510,5 +512,43 @@ func TestOnionNeutral(t *testing.T) {
 				t.Errorf("%s ohne Freigabe: %d", p, w.Code)
 			}
 		}
+	}
+}
+
+// Ein laufender Upload hält nur frei, was er noch braucht: Was schon da ist,
+// fehlt im freien Platz bereits (v2.9).
+func TestPlatzNebenLaufendemUpload(t *testing.T) {
+	ta := neueAblage(t)
+	ctx := context.Background()
+	const gesamt = 100 << 20
+	belegt := func() (n uint64) {
+		ents, _ := os.ReadDir(ta.dir)
+		for _, e := range ents {
+			if i, err := e.Info(); err == nil && strings.HasSuffix(e.Name(), ".teil") {
+				n += uint64(i.Size())
+			}
+		}
+		return n
+	}
+	ta.platz = func() (uint64, uint64, error) { return gesamt - belegt(), gesamt, nil }
+	id, err := ta.Anlegen(ctx, Neu{Tage: 1, Grenze: 1, Groesse: 40 << 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	vorher, err := ta.Liste(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for ab := int64(0); ab < 32<<20; ab += MaxTeil {
+		if _, err := ta.Teil(ctx, id, ab, bytes.NewReader(make([]byte, MaxTeil))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	nachher, err := ta.Liste(ctx)
+	if err != nil || nachher.MaxJetzt != vorher.MaxJetzt || nachher.MaxJetzt < 50<<20 {
+		t.Fatalf("vorher %d, nachher %d (%v)", vorher.MaxJetzt, nachher.MaxJetzt, err)
+	}
+	if _, err := ta.Anlegen(ctx, Neu{Tage: 1, Grenze: 1, Groesse: nachher.MaxJetzt}); err != nil {
+		t.Fatal(err)
 	}
 }

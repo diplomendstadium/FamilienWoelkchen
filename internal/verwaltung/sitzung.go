@@ -164,29 +164,10 @@ func (s *sitzungen) loesche(ss *Sitzung) {
 	s.mu.Unlock()
 }
 
-// loescheAndere beendet alle anderen Sitzungen des Zugangs.
-func (s *sitzungen) loescheAndere(keep *Sitzung) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for k, v := range s.m {
-		if v != keep && v.CredID == keep.CredID {
-			delete(s.m, k)
-		}
-	}
-}
-
 func (s *sitzungen) gcLocked(now time.Time) {
 	for k, v := range s.m {
 		if abgelaufen(v, now) {
 			delete(s.m, k)
 		}
 	}
-}
-
-// anzahl liefert die Zahl gültiger Sitzungen (Tests).
-func (s *sitzungen) anzahl() int {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.gcLocked(s.now())
-	return len(s.m)
 }

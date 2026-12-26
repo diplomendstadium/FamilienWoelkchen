@@ -15,7 +15,6 @@ import (
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/integritaet"
-	"github.com/diplomendstadium/FamilienWoelkchen/internal/labor"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/manifest"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
@@ -382,14 +381,8 @@ func EtherpadAbwaehlen(ctx context.Context, schritt func(int)) error {
 	if err != nil || st == nil {
 		return errors.New("Installationszustand nicht lesbar")
 	}
-	// Testbuild: Laborprofil wie im Installer, sonst zeigte das Caddyfile auf
-	// die echte Zertifizierungsstelle.
-	if labor.Active() == nil && labor.Available {
-		if _, err := os.Stat(LaborFile); err == nil {
-			if err := labor.Load(LaborFile); err != nil {
-				return err
-			}
-		}
+	if err := laborLaden(); err != nil {
+		return err
 	}
 	schritt(1)
 	lauf := func(args ...string) error {

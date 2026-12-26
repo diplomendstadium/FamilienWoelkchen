@@ -111,6 +111,37 @@ func MesseWarteschlange(spool string) (n, mails int64, err error) {
 	return n, mails, nil
 }
 
+// SpoolDir ist das Verzeichnis der Postfix-Warteschlange.
+const SpoolDir = "/var/spool/postfix"
+
+// WarteschlangeStand zählt Nachrichten, die Postfix gerade annimmt oder
+// zustellt (unterwegs), und solche, deren Ziel nicht erreichbar war (wartend).
+func WarteschlangeStand(spool string) (unterwegs, wartend int, err error) {
+	for _, d := range warteschlangeDirs {
+		err := filepath.WalkDir(filepath.Join(spool, d), func(_ string, e fs.DirEntry, err error) error {
+			if errors.Is(err, fs.ErrNotExist) {
+				return nil // eben zugestellt
+			}
+			if err != nil {
+				return err
+			}
+			if !e.Type().IsRegular() {
+				return nil
+			}
+			if d == "maildrop" || d == "incoming" || d == "active" {
+				unterwegs++
+			} else {
+				wartend++
+			}
+			return nil
+		})
+		if err != nil {
+			return unterwegs, wartend, err
+		}
+	}
+	return unterwegs, wartend, nil
+}
+
 // MaildirAblegen legt eine Nachricht im Maildir ab (tmp/, dann atomar nach
 // new/), wie es ein Zustellprogramm tut; Dovecot übernimmt sie beim nächsten
 // Zugriff und zählt sie zum Kontingent. Nur für die Warnmail an ein volles

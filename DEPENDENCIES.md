@@ -1,6 +1,6 @@
 # Abhängigkeiten von FamilienWölkchen
 
-Stand: 26. Dezember 2026, Version v2.8.
+Stand: 26. Dezember 2026, Version v2.9.
 Diese Liste erfasst jede direkte und transitive Abhängigkeit mit genauer Version,
 Zweck, Herkunft und SPDX-Lizenz (SPEC.md Abschnitt 5.4). Die maschinenlesbare
 Fassung ist die `sbom.json` jeder Freigabe; `release/go-licenses.json` ordnet jedem
@@ -59,7 +59,7 @@ Programmarchivs):
 | `gonum.org/v1/gonum` | v0.18.0 | von `dnsproxy` genutzt (gewichtete Upstreamwahl; hier ohne Wirkung, weil der DNS-Filter genau einen Upstream mit eigener fester Rangfolge übergibt) | https://proxy.golang.org/ | BSD-3-Clause |
 | `github.com/c2h5oh/datasize` | v0.0.0-20231215233829-aa82cc1e6500 | von `dnsproxy` genutzt (Größenangaben) | https://proxy.golang.org/ | MIT |
 | `golang.org/x/sync` | v0.25.0 | von `dnsproxy` genutzt (`singleflight`) | https://proxy.golang.org/ | BSD-3-Clause |
-| `github.com/emersion/go-milter` | v0.5.0 | Milter-Protokoll zwischen Postfix und Maildienst (Absenderregeln, Basisprüfung; S8) | https://proxy.golang.org/ | BSD-2-Clause |
+| `github.com/emersion/go-milter` | v0.5.1 | Milter-Protokoll zwischen Postfix und Maildienst (Absenderregeln, Basisprüfung; S8) | https://proxy.golang.org/ | BSD-2-Clause |
 | `github.com/emersion/go-msgauth` | v0.7.2 | DKIM-Signatur und -Prüfung, DMARC-Einträge, Authentication-Results (S8) | https://proxy.golang.org/ | MIT |
 | `github.com/emersion/go-message` | v0.18.2 | von `go-msgauth` genutzt (Kopfzeilen) | https://proxy.golang.org/ | MIT |
 | `github.com/emersion/go-smtp` | v0.26.0 | LMTP zwischen Postfix, Maildienst und Dovecot für den Empfangsvermerk im Sammelpostfach (Server mit ORCPT, Client mit Antwort je Empfänger; v1.3) | https://proxy.golang.org/ | MIT |
@@ -292,6 +292,9 @@ Debian-Pakete über APT aus trixie bezogen (U2, SPEC.md Abschnitt 18.3). Ihre Li
 Der Komponentenrahmen (`release/component-frame.json`, SPEC.md Abschnitt 18.1)
 enthält die Debian-Quellen, die zusätzlichen APT-Quellen und Downloads aus den
 Tabellen oben sowie die Komponenten mit erlaubter Hauptversion und Mindestversion.
+Debian-Pakete lädt der Server von den Hauptservern `https://deb.debian.org/debian/` und
+`https://security.debian.org/debian-security/`; Installation, Updates und Wartungslauf
+ersetzen damit den Spiegel des Serveranbieters (SPEC.md Abschnitt 18.3).
 
 | Quelle | Kennung im Rahmen | Signaturschlüssel | Herkunft der Fingerprints |
 |---|---|---|---|

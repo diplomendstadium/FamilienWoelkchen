@@ -1,6 +1,15 @@
 {{define "inhalt"}}<h1>Sicherung</h1>
 {{with .Daten}}{{if .BrokerFehler}}<p class="meldung warnung">Der Systembroker ist nicht erreichbar; die Sicherung ist gerade nicht abrufbar.</p>
 {{else}}
+{{with .Umzug}}<div class="karte">
+<h2>Für den Umzug angehalten</h2>
+{{if .Endet}}<p class="meldung hinweis" role="status">Der Umzug wird abgebrochen, die Dienste starten wieder …</p>
+{{else}}<p class="meldung warnung" role="status"><strong>Seit {{.Seit}} sind Mail, Nextcloud, Etherpad, Lernspiele, XMPP und GPS angehalten.</strong> So geht zwischen Vollbackup und Neuinstallation nichts verloren. Fremde Mailserver versuchen es später erneut.</p>
+{{if .Fertig}}<p>Das Vollbackup ist vollständig ausgeliefert. So geht es weiter: Archiv mit <code>--pruefen</code> prüfen, Server neu installieren, Archiv einspielen (README, „Server neu installieren oder umziehen“).</p>{{end}}
+{{if .Warteschlange}}<p class="meldung warnung">{{.Warteschlange}} ausgehende {{if eq .Warteschlange 1}}Mail wartet{{else}}Mails warten{{end}} noch auf einen fremden Server, der gerade nicht annimmt. Sie {{if eq .Warteschlange 1}}steht{{else}}stehen{{end}} in keiner Sicherung. Willst du sie noch zustellen lassen, brich den Umzug ab und versuche es später.</p>{{end}}
+<form method="post" action="/sicherung/umzug-ende"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="zweit" type="submit">Umzug abbrechen und alles wieder starten</button></form>{{end}}
+</div>{{end}}
+{{if .UmzugText}}<p class="meldung warnung">{{.UmzugText}}</p>{{end}}
 <div class="karte">
 <h2>Empfängerschlüssel</h2>
 {{if .EmpfaengerGesetzt}}<p><span class="zustand gut">Hinterlegt: <code>{{.Empfaenger}}</code></span></p>
@@ -36,18 +45,22 @@
 <div class="karte">
 <h2>Vollbackup</h2>
 <p>Letztes vom Server vollständig ausgeliefertes Vollbackup: <strong>{{.LetztesVoll}}</strong>.<br>Zuletzt auf diesem Server geprüftes Archiv: <strong>{{if .Geprueft}}{{.Geprueft}}{{else}}noch keines{{end}}</strong>.</p>
-<p class="meldung warnung"><strong>Auch das Vollbackup enthält nie: {{.NieGesichert}}.</strong> Auf einem neuen Server beginnen diese Dienste leer. Was du davon brauchst, etwa Dateien aus XMPP oder Tor-Freigaben, vor einem Serverwechsel von Hand sichern und den alten Server erst danach aufgeben.</p>
+<p>Mit dem Vollbackup richtest du den Server so wieder ein, dass niemand an seinen Geräten etwas ändern muss.</p>
+<p class="meldung warnung"><strong>Nie enthalten: {{.NieGesichert}}.</strong> Verschickte Onion-Links gelten nach einer Neuinstallation nicht mehr. Auch die Passwörter der Verwaltungsbereiche sind nicht dabei; du bekommst bei der Installation neue.</p>
 {{if .Faellig}}<p class="meldung warnung">Ein Vollbackup ist fällig. Weil Papierkorb und Dateiversionen in Nextcloud abgeschaltet sind, sind gelöschte Dateien ohne Sicherung sofort verloren.</p>{{end}}
-<p>Das Vollbackup wird direkt verschlüsselt an deinen Browser gestreamt, ohne Kopie auf dem Server und ohne Größengrenze. Es enthält die übrigen eingerichteten Dienste{{if .NextcloudVorhanden}}, Nextcloud mit allen Dateien{{end}}{{if .MailVorhanden}}, alle Postfächer mit allen Mails{{end}}. Lesen kann es nur, wer den privaten Sicherungsschlüssel zum hinterlegten Empfänger hat.</p>
-<p><strong>Unterbrechung während des Downloads:</strong>{{if .NextcloudVorhanden}} Nextcloud ist im Wartungsmodus (keine Anmeldung, kein Hoch- oder Herunterladen).{{end}}{{if .MailVorhanden}} Postfächer sind nicht erreichbar; neue Mails werden vorübergehend abgelehnt und von den einliefernden Servern später erneut zugestellt.{{end}} Etherpad pausiert einige Sekunden; offene Pads verbinden sich danach neu. Je nach Datenmenge und Leitung kann der Download lange dauern; danach ist alles wieder frei, auch wenn er abbricht.</p>
+<p>Das Vollbackup wird direkt verschlüsselt an deinen Browser gestreamt, ohne Kopie auf dem Server und ohne Größengrenze. Es enthält alle übrigen eingerichteten Dienste. Lesen kann es nur, wer den privaten Sicherungsschlüssel zum hinterlegten Empfänger hat.</p>
+<p><strong>Unterbrechung während des Downloads:</strong>{{if .NextcloudVorhanden}} Nextcloud ist im Wartungsmodus (keine Anmeldung, kein Hoch- oder Herunterladen).{{end}}{{if .MailVorhanden}} Postfächer sind nicht erreichbar; neue Mails werden vorübergehend abgelehnt und von den einliefernden Servern später erneut zugestellt.{{end}} Etherpad pausiert einige Sekunden; offene Pads verbinden sich danach neu. Je nach Datenmenge und Leitung kann der Download lange dauern; danach ist alles wieder frei, auch wenn er abbricht. Nur für einen Umzug bleibt alles angehalten.</p>
 {{if .VollText}}<p><span class="zustand {{.VollKlasse}}">{{.VollText}}</span></p>{{end}}
 {{if not .VollLaeuft}}<form method="post" action="/sicherung/voll"><input type="hidden" name="csrf" value="{{$.CSRF}}">
 {{if or .NextcloudVorhanden .MailVorhanden}}<fieldset><legend>Enthalten</legend>
 {{if .NextcloudVorhanden}}<label><input type="checkbox" name="nextcloud" value="an" checked> Nextcloud mit allen Dateien</label>{{end}}
 {{if .MailVorhanden}}<label><input type="checkbox" name="mail" value="an" checked> Mail mit allen Postfächern</label>{{end}}
 </fieldset>{{end}}
+<fieldset><legend>Server danach neu installieren?</legend>
+<label><input type="checkbox" name="umzug" value="an"{{if .Umzug}} checked{{end}}> Für einen Umzug: vorher alles anhalten und angehalten lassen</label>
+<p class="leise">Dann enthält das Archiv immer alles, und bis zur Neuinstallation kommt nichts mehr hinzu, das verloren ginge. Bricht der Download ab, startet alles wieder. Abbrechen kannst du den Umzug jederzeit hier.</p></fieldset>
 <button type="submit"{{if not .EmpfaengerGesetzt}} disabled{{end}}>Vollbackup herunterladen</button></form>
-<p class="leise">Verlangt eine frische Bestätigung. Das Vollbackup zählt, sobald der Server es vollständig ausgeliefert hat. Ob die Datei bei dir heil gespeichert ist, weiß er nicht: Prüfe sie einmal mit <code>familienwoelkchen restore --archiv - --pruefen</code> (siehe README, „Wiederherstellung“); das ändert nichts, und das Datum der Prüfung steht danach hier. Heruntergeladene Archive liegen außerhalb der automatischen Löschung.</p>{{end}}
+<p class="leise">Verlangt eine frische Bestätigung. Das Vollbackup zählt, sobald der Server es vollständig ausgeliefert hat. Ob die Datei bei dir heil gespeichert ist, weiß er nicht: Prüfe sie einmal mit <code>familienwoelkchen restore --archiv - --pruefen</code> (README, „Server neu installieren oder umziehen“, Schritt 3); das ändert nichts, und das Datum der Prüfung steht danach hier. Heruntergeladene Archive liegen außerhalb der automatischen Löschung.</p>{{end}}
 <form method="post" action="/sicherung/erinnerung"><input type="hidden" name="csrf" value="{{$.CSRF}}">
 <label for="tage">Erinnern, wenn das letzte Vollbackup älter ist als</label>
 <select id="tage" name="tage">{{range .TageAuswahl}}<option value="{{.}}"{{if eq . $.Daten.Tage}} selected{{end}}>{{.}} Tage</option>{{end}}</select>
@@ -56,6 +69,9 @@
 
 <div class="karte">
 <h2>Wiederherstellen</h2>
-<p>Auf dem Server als root: <code>sudo familienwoelkchen restore --archiv DATEI.age</code>. Der Befehl fragt verdeckt nach dem privaten Schlüssel, prüft das Archiv vollständig und ändert erst nach deiner Bestätigung etwas. Ein großes Vollbackup lässt sich auch ohne Kopie auf dem Server direkt einspielen, siehe README („Wiederherstellung“). Die Zugänge admin, mail und vpn der Installation bleiben dabei unverändert; eine Sicherung ist kein Weg zurück zu verlorenen Zugängen.</p>
+<p>Das geht nur im Terminal. Schritt für Schritt steht es im README unter „Server neu installieren oder umziehen“.</p>
+{{if .Neuinstallation}}<p>Installiere den neuen Server mit denselben Komponenten. Für diesen Server lauten die Optionen:</p>
+<pre class="klartext">{{.Neuinstallation}}</pre>{{end}}
+<p class="leise">Die Verwaltungszugänge der neuen Installation bleiben, wie sie sind; eine Sicherung ist kein Weg zurück zu verlorenen Zugängen.</p>
 </div>
 {{end}}{{end}}{{end}}

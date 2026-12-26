@@ -36,7 +36,6 @@ type torFreigabenDaten struct {
 	VMax               uint64
 	VMaxAttr, VMaxText string
 	MaxAktiv, MaxTage  int
-	MaxDatei           string
 	// Platz ist die Platzlage für die Wahl (nil: passt oder unbekannt),
 	// Bedarf der Eintrag im Komponentenregister.
 	Platz  *platzAnzeige
@@ -61,7 +60,7 @@ type torFreigabenRoh struct {
 func (s *Server) torFreigabenDaten(ctx context.Context, ss *Sitzung) torFreigabenDaten {
 	host := tordateien.Host(s.cfg.Domain)
 	d := torFreigabenDaten{Domain: s.cfg.Domain, Host: host, Adresse: "https://" + host + "/", Frisch: s.frisch(ss),
-		MaxAktiv: tordateien.MaxAktiv, MaxTage: tordateien.MaxTage, MaxDatei: torMB(tordateien.MaxDatei)}
+		MaxAktiv: tordateien.MaxAktiv, MaxTage: tordateien.MaxTage}
 	bctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 	r, err := s.cfg.Broker(bctx, "tordateien.status", nil)

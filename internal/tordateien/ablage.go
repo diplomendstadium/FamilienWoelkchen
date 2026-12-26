@@ -19,6 +19,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -98,20 +99,35 @@ type Uebersicht struct {
 	Aktiv     int        `json:"aktiv"`
 	MaxAktiv  int        `json:"max_aktiv"`
 	// MaxJetzt ist die größte Datei, deren Chiffrat jetzt neben den offenen
-	// Uploads in den Speicher passt (höchstens MaxDatei; Befund F-03).
+	// Uploads in den Speicher passt (Befund F-03).
 	MaxJetzt int64 `json:"max_jetzt"`
 }
 
-// MaxKlartext ist die größte Datei, deren Chiffrat (tar- und age-Rahmen,
-// siehe MaxChiffrat) neben reserviert Bytes offener Uploads und der Reserve
-// in frei Bytes passt; Anlegen rechnet mit derselben Regel.
+// rahmen ist der feste Mehrbedarf eines Chiffrats: tar-Rahmen (höchstens
+// 64 KiB mit langem Namen) und age-Kopf (unter 1 KiB). Dazu kommen 16 Bytes je
+// 64 KiB.
+const rahmen = 128 << 10
+
+// MaxKlartext ist die größte Datei, deren Chiffrat neben reserviert Bytes, die
+// offene Uploads noch brauchen, und der Reserve in frei Bytes passt; Anlegen
+// rechnet mit derselben Regel.
 func MaxKlartext(frei uint64, reserviert int64) int64 {
-	platz := int64(min(frei, 1<<62)) - platzReserve - reserviert - 128<<10
+	platz := int64(min(frei, 1<<62)) - platzReserve - reserviert - rahmen
 	if platz <= 0 {
 		return 0
 	}
-	return min(platz/4097*4096, MaxDatei)
+	return platz / 4097 * 4096
 }
+
+// passt meldet, ob ein Chiffrat dieser Größe neben den offenen Uploads und der
+// Reserve in frei Bytes passt.
+func passt(groesse int64, frei uint64, reserviert int64) bool {
+	return groesse <= int64(min(frei, 1<<62))-platzReserve-reserviert
+}
+
+// offenerRest sind die Bytes, die ein laufender Upload noch schreiben wird. Was schon
+// da ist, fehlt im freien Platz bereits.
+func offenerRest(f Freigabe) int64 { return max(f.Groesse-f.Hochgeladen, 0) }
 
 // Onions ist der Zugang zum Broker (onion.anlegen, onion.entfernen,
 // onion.liste); im Test ersetzbar.
@@ -226,7 +242,7 @@ func (a *Ablage) lies(ctx context.Context, id string) (Freigabe, error) {
 // Liste liefert alle Einträge, neueste zuerst, mit dem Fortschritt laufender
 // Uploads.
 func (a *Ablage) Liste(ctx context.Context) (Uebersicht, error) {
-	u := Uebersicht{Freigaben: []Freigabe{}, MaxAktiv: MaxAktiv, MaxJetzt: MaxDatei}
+	u := Uebersicht{Freigaben: []Freigabe{}, MaxAktiv: MaxAktiv}
 	var reserviert int64
 	rows, err := a.db.QueryContext(ctx, `SELECT `+spalten+` FROM freigabe ORDER BY angelegt DESC, id`)
 	if err != nil {
@@ -243,7 +259,7 @@ func (a *Ablage) Liste(ctx context.Context) (Uebersicht, error) {
 			if st, err := os.Stat(a.pfad(f.ID, ".teil")); err == nil {
 				f.Hochgeladen = st.Size()
 			}
-			reserviert += f.Groesse
+			reserviert += offenerRest(f)
 			u.Aktiv++
 		case StatusAktiv:
 			f.Hochgeladen = f.Groesse
@@ -256,9 +272,10 @@ func (a *Ablage) Liste(ctx context.Context) (Uebersicht, error) {
 	}
 	if a.platz != nil {
 		var err error
-		if u.Frei, u.Gesamt, err = a.platz(); err == nil {
-			u.MaxJetzt = MaxKlartext(u.Frei, reserviert)
+		if u.Frei, u.Gesamt, err = a.platz(); err != nil {
+			return u, err
 		}
+		u.MaxJetzt = MaxKlartext(u.Frei, reserviert)
 	}
 	return u, nil
 }
@@ -273,32 +290,30 @@ func (a *Ablage) Anlegen(ctx context.Context, n Neu) (string, error) {
 		return "", fachfehler("Die Laufzeit muss zwischen 1 und %d Tagen liegen.", MaxTage)
 	case !GueltigesLimit(n.Grenze):
 		return "", fachfehler("Die Downloadgrenze ist ungültig.")
-	case n.Groesse < 1 || n.Groesse > MaxChiffrat:
-		return "", fachfehler("Die Datei ist zu groß; höchstens 1 GB je Freigabe.")
+	case n.Groesse < 1:
+		return "", fachfehler("Die Größe der Datei ist ungültig.")
 	case len([]rune(n.Notiz)) > MaxNotiz || !druckbar(n.Notiz):
 		return "", fachfehler("Die Notiz darf höchstens %d Zeichen ohne Steuerzeichen haben.", MaxNotiz)
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	var offen int
-	var reserviert int64
-	if err := a.db.QueryRowContext(ctx, `SELECT count(*), coalesce(sum(CASE WHEN status = 'hochladen' THEN groesse ELSE 0 END), 0)
-		FROM freigabe WHERE status IN ('hochladen', 'aktiv')`).Scan(&offen, &reserviert); err != nil {
+	u, err := a.Liste(ctx)
+	if err != nil {
 		return "", err
 	}
-	if offen >= MaxAktiv {
+	if u.Aktiv >= MaxAktiv {
 		return "", fachfehler("Es sind schon %d Freigaben aktiv; erst eine beenden.", MaxAktiv)
 	}
 	if a.platz != nil {
-		frei, _, err := a.platz()
-		if err != nil {
-			return "", err
+		var reserviert int64
+		for _, f := range u.Freigaben {
+			if f.Status == StatusHochladen {
+				reserviert += offenerRest(f)
+			}
 		}
-		// Bereits hochgeladene Teile belegen schon Platz; grob genug ist,
-		// die vollen Größen offener Uploads freizuhalten.
-		if uint64(n.Groesse+reserviert)+platzReserve > frei {
-			return "", fachfehler("Die Datei passt nicht in den Speicher der Tor-Freigaben: Gerade passen Dateien bis %d MB. "+
-				"Mehr Platz schaffen laufende Freigaben beenden oder den Speicher im Adminbereich unter „Tor-Freigaben“ vergrößern.", MaxKlartext(frei, reserviert)/1_000_000)
+		if !passt(n.Groesse, u.Frei, reserviert) {
+			return "", fachfehler("Die Datei passt nicht in den Speicher der Tor-Freigaben: Gerade passen Dateien bis %s. "+
+				"Mehr Platz schaffen laufende Freigaben beenden oder den Speicher im Adminbereich unter „Tor-Freigaben“ vergrößern.", HoechstText(u.MaxJetzt))
 		}
 	}
 	b := make([]byte, 8)
@@ -315,6 +330,15 @@ func (a *Ablage) Anlegen(ctx context.Context, n Neu) (string, error) {
 		return "", err
 	}
 	return id, nil
+}
+
+// HoechstText nennt eine Höchstgröße abgerundet, damit sie sicher passt.
+func HoechstText(n int64) string {
+	if n >= 1_000_000_000 {
+		z := n / 100_000_000
+		return strconv.FormatInt(z/10, 10) + "," + strconv.FormatInt(z%10, 10) + " GB"
+	}
+	return strconv.FormatInt(n/1_000_000, 10) + " MB"
 }
 
 // platzReserve bleibt im Volume immer frei.

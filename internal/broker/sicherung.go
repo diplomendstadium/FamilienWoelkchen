@@ -8,16 +8,23 @@ import (
 	"encoding/json"
 	"errors"
 	"strconv"
+	"strings"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/dnsfilter"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/gps"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/lernen"
 	lernensicherung "github.com/diplomendstadium/FamilienWoelkchen/internal/lernen/sicherung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/tor"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/tordateien"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/vpn"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/xmpp"
 )
 
 // weitereKomponenten sind die Titel der eingerichteten Komponenten, die
@@ -33,10 +40,43 @@ func weitereKomponenten() []string {
 	if dnsfilter.Installiert() {
 		out = append(out, dnsfilter.Adapter{}.Titel())
 	}
-	if lernensicherung.Installiert() {
+	if lernen.Gewaehlt() {
 		out = append(out, lernensicherung.Adapter{}.Titel())
 	}
+	if xmpp.LiesWahl(XMPPWahlPfad) {
+		out = append(out, xmpp.SicherungAdapter{}.Titel())
+	}
+	if gps.Installiert() {
+		out = append(out, gps.SicherungAdapter{}.Titel())
+	}
 	return out
+}
+
+// neuinstallation nennt die Optionen, mit denen der Installer auf einem
+// frischen Server dieselbe Auswahl einrichtet (leer: unbekannt).
+func neuinstallation() string {
+	is := leseInstallStand().Eingaben
+	if is.Domain == "" {
+		return ""
+	}
+	v6 := "nein"
+	if is.UseIPv6 {
+		v6 = "ja"
+	}
+	wahl := map[string]bool{"nextcloud": nextcloud.Installiert(), "etherpad": etherpad.Installiert(), "lernspiele": lernen.Gewaehlt(),
+		"dnsfilter": is.DNSFilter, "tor": tor.Gewaehlt(), tordateien.KomponentenID: tordateien.LiesWahl(TorDateienWahlPfad),
+		xmpp.KomponentenID: xmpp.LiesWahl(XMPPWahlPfad), gps.KomponentenID: gps.Installiert()}
+	var ids []string
+	for _, k := range bedarf.Komponenten {
+		if wahl[k.ID] {
+			ids = append(ids, k.ID)
+		}
+	}
+	liste := strings.Join(ids, ",")
+	if liste == "" {
+		liste = "keine"
+	}
+	return "--domain " + is.Domain + " --ipv6 " + v6 + " --komponenten " + liste
 }
 
 // archivDir ist im Test ersetzbar.
@@ -54,6 +94,7 @@ func geprueft(ctx context.Context, db *sql.DB) string {
 
 func init() {
 	adminJobs["sicherung-klein"] = true
+	adminJobs[sicherung.UmzugEndeJob] = true
 	ops := map[string]operation{
 		"status.sicherung": {
 			allowed: []string{"root", "fw-admin"},
@@ -79,7 +120,15 @@ func init() {
 					"nextcloud":             betriebdb.Einstellung(ctx, db, sicherung.SchluesselNextcloud, "an") == "an",
 					"nextcloud_installiert": nextcloud.Installiert(), "weitere": weitereKomponenten(),
 					"mail": betriebdb.Einstellung(ctx, db, sicherung.SchluesselMail, "an") == "an", "mail_installiert": mail.Installiert()}
+				out["neuinstallation"] = neuinstallation()
+				if u, offen := sicherung.LeseUmzug(); offen {
+					out["umzug"] = u
+				}
 				js, _ := jobs()
+				if j, err := js.Letzter(ctx, sicherung.UmzugEndeJob); err == nil {
+					j.Ergebnis = ""
+					out["umzug_ende"] = j
+				}
 				if j, err := js.Letzter(ctx, "sicherung-klein"); err == nil {
 					j.Ergebnis = ""
 					out["job"] = j

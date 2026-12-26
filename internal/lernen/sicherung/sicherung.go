@@ -1,14 +1,16 @@
 // Package sicherung sichert die Lernspiele (SPEC.md 17.1): Konten mit
-// Prüfwerten der Passwörter, Spielstände, Spieltage und Stapel mit den
-// Prüfwerten der Einladungscodes. Der Codeschlüssel gehört nicht dazu
-// (/etc/familienwoelkchen/geheim): Nach einer Wiederherstellung auf einem
-// neuen Server gelten offene Einladungscodes nicht mehr, Konten schon.
+// Prüfwerten der Passwörter, Spielstände, Spieltage, Stapel mit den
+// Prüfwerten der Einladungscodes und den Schlüssel dieser Prüfwerte. Damit
+// gelten verteilte, noch nicht abgelaufene Codes auch auf einem neu
+// installierten Server. Sicherungen vor v2.9 enthalten den Schlüssel nicht;
+// ihre offenen Codes gelten nur auf dem Server, der sie erzeugt hat.
 // Anmeldungen stehen nur im Arbeitsspeicher des Dienstes und enden mit der
 // Wiederherstellung.
 package sicherung
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -27,6 +29,9 @@ type Adapter struct {
 	// Datenbank entfallen Auswahlprüfung, Dienststeuerung und
 	// Eigentümerwechsel.
 	Datenbank string
+	// Schluessel ist die Datei mit dem Schlüssel der Einladungscodes (leer:
+	// Produktivpfad).
+	Schluessel string
 }
 
 func (Adapter) Name() string { return "lernen" }
@@ -36,12 +41,21 @@ func (Adapter) Titel() string {
 func (Adapter) Schema() int { return 1 }
 
 const (
-	sDB      = "lernen.db"
-	maxBytes = 256 << 20
+	sDB = "lernen.db"
+	// sSchluessel ist der Schlüssel der Einladungscodes, hexadezimal.
+	sSchluessel = "codes.key"
+	maxBytes    = 256 << 20
 )
 
-// AusschlussSchluessel steht im Manifest, wenn die Lernspiele dabei sind.
-const AusschlussSchluessel = "Lernspiele: Schlüssel der Einladungscodes und Anmeldungen (offene Codes gelten nach einer Wiederherstellung auf einem anderen Server nicht mehr; Konten schon)"
+// AusschlussAnmeldungen steht im Manifest, wenn die Lernspiele dabei sind.
+const AusschlussAnmeldungen = "Lernspiele: Anmeldungen (alle melden sich einmal neu an; Konten, Spielstände und offene Einladungscodes sind enthalten)"
+
+func (a Adapter) schluessel() string {
+	if a.Schluessel != "" {
+		return a.Schluessel
+	}
+	return lernen.SchluesselPfad
+}
 
 func (a Adapter) db() string {
 	if a.Datenbank != "" {
@@ -50,34 +64,36 @@ func (a Adapter) db() string {
 	return lernen.DBPfad
 }
 
-// Installiert meldet, ob die Lernspiele gewählt sind und ihre Datenbank
-// existiert.
-func Installiert() bool {
-	if !lernen.Gewaehlt() {
-		return false
-	}
-	_, err := os.Stat(lernen.DBPfad)
-	return err == nil
-}
-
 // Sichern kopiert die Datenbank konsistent im laufenden Betrieb.
 func (a Adapter) Sichern(ctx context.Context) ([]sicherung.Datei, error) {
-	if a.Datenbank == "" && !Installiert() {
+	if a.Datenbank == "" && !lernen.Gewaehlt() {
 		return nil, errors.New("Lernspiele sind nicht gewählt")
 	}
 	b, err := sicherung.SQLiteKopie(ctx, a.db(), maxBytes, nil)
 	if err != nil {
 		return nil, err
 	}
-	return []sicherung.Datei{{Name: sDB, Daten: b}}, nil
+	k, err := os.ReadFile(a.schluessel())
+	if err != nil || len(k) < lernen.SchluesselLaenge {
+		return nil, errors.New("Schlüssel der Einladungscodes nicht lesbar")
+	}
+	return []sicherung.Datei{{Name: sDB, Daten: b}, {Name: sSchluessel, Daten: []byte(hex.EncodeToString(k))}}, nil
 }
 
-func (a Adapter) lese(dateien map[string][]byte) ([]byte, error) {
+// lese liefert Datenbank und Schlüssel (nil: Sicherung vor v2.9).
+func (a Adapter) lese(dateien map[string][]byte) (b, k []byte, err error) {
 	b, ok := dateien[sDB]
-	if !ok || len(dateien) != 1 || len(b) > maxBytes {
-		return nil, sicherung.ErrInhalt
+	want := 1
+	if h, da := dateien[sSchluessel]; da {
+		want++
+		if k, err = hex.DecodeString(string(h)); err != nil || len(k) < lernen.SchluesselLaenge || len(k) > 64 {
+			return nil, nil, fmt.Errorf("%w (Lernspiele: Schlüssel der Einladungscodes)", sicherung.ErrInhalt)
+		}
 	}
-	return b, nil
+	if !ok || len(dateien) != want || len(b) > maxBytes {
+		return nil, nil, sicherung.ErrInhalt
+	}
+	return b, k, nil
 }
 
 // Pruefen prüft Integrität und Schema, ohne etwas zu ändern.
@@ -85,7 +101,7 @@ func (a Adapter) Pruefen(k sicherung.Komponente, dateien map[string][]byte) erro
 	if k.Schema != a.Schema() {
 		return sicherung.ErrVersion
 	}
-	b, err := a.lese(dateien)
+	b, _, err := a.lese(dateien)
 	if err != nil {
 		return err
 	}
@@ -96,11 +112,20 @@ func (a Adapter) Pruefen(k sicherung.Komponente, dateien map[string][]byte) erro
 // Lernspiele auf diesem Server nicht gewählt, bricht sie ab: erst wählen,
 // dann wiederherstellen.
 func (a Adapter) Wiederherstellen(ctx context.Context, dateien map[string][]byte) error {
-	b, err := a.lese(dateien)
+	b, k, err := a.lese(dateien)
 	if err != nil {
 		return err
 	}
+	schluessel := func() error {
+		if k == nil {
+			return nil
+		}
+		return sicherung.DateiErsetzen(a.schluessel(), k, os.Geteuid(), os.Getegid())
+	}
 	if a.Datenbank != "" {
+		if err := schluessel(); err != nil {
+			return err
+		}
 		return sicherung.SQLiteErsetzen(a.db(), b, os.Getuid(), os.Getgid())
 	}
 	if !lernen.Gewaehlt() {
@@ -118,6 +143,9 @@ func (a Adapter) Wiederherstellen(ctx context.Context, dateien map[string][]byte
 			return err
 		}
 	}
+	if err := schluessel(); err != nil {
+		return err
+	}
 	if err := sicherung.SQLiteErsetzen(a.db(), b, uid, gid); err != nil {
 		return err
 	}
@@ -133,7 +161,7 @@ func (a Adapter) RueckwegAnlegen(ctx context.Context, dir string) error {
 	if err := a.dienst(ctx, "stop"); err != nil {
 		return err
 	}
-	return sicherung.DateienSichern(dir, sicherung.MitJournal(a.db())...)
+	return sicherung.DateienSichern(dir, append(sicherung.MitJournal(a.db()), a.schluessel())...)
 }
 
 func (a Adapter) Zuruecknehmen(ctx context.Context, dir string) error {

@@ -1,6 +1,6 @@
 # FamilienWölkchen – Produktspezifikation
 
-Aktuelle Softwareversion: **v2.8**. Stand: 26. Dezember 2026.
+Aktuelle Softwareversion: **v2.9**. Stand: 26. Dezember 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 
@@ -40,6 +40,20 @@ Abhängigkeiten (gilt für jede neue Version):
 - Sprünge über eine Hauptversion sind erlaubt, wenn die Tests bestehen; sonst bleibt
   die bisherige Version, und Begründung und Folgen stehen in den Release-Notes und im
   Bericht an den Herausgeber (Abschnitt 5.4).
+
+Der Server ist ersetzbar (zentrales Prinzip, MUSS):
+
+- Ein laufender Server lässt sich jederzeit neu installieren und aus einem aktuellen
+  Vollbackup wiederherstellen, etwa über Nacht, ohne dass die Nutzer am nächsten Morgen
+  etwas davon merken. **An keinem verbundenen Gerät ist etwas zu ändern:** Zugänge,
+  App-Passwörter, Adressen, Schlüssel, Links und Einladungscodes gelten weiter
+  (Abschnitt 17).
+- Jeder dauerhafte Nutzerbestand gehört deshalb ins Vollbackup. Was nicht dazugehört,
+  steht abschließend in Abschnitt 17.1 mit Grund, im Manifest und in der Oberfläche.
+- Jede neue Funktion, die Nutzerdaten oder Zugänge speichert, bringt Sicherung,
+  Wiederherstellung und deren Prüfung im Labor in derselben Version mit. Jede Version
+  weist den ganzen Weg in einer VM nach (T77).
+- Der Weg bleibt einfach: ein Download, eine Installation, ein Befehl.
 
 Bedienung:
 
@@ -510,7 +524,7 @@ Server ohne IPv6 läuft.
 | A20 | Versand nur nach Anmeldung und nur mit zulässigen Absendern, Antworten aus dem Sammelpostfach automatisch als ursprünglicher Alias, Versandgrenze je Postfach und kein offenes Relay | S8, T18 |
 | A21 | TLS für Mailinhalte (IMAP/Submission nur mit TLS, ausgehend immer verschlüsselt, Zertifikatsprüfung für DANE-/MTA-STS-Ziele), begrenzte temporäre Warteschlange und Postfachzugang per IMAP mit servererzeugten Zugangsdaten | S8, T19 |
 | A22 | Verschlüsselter Vollbackup-Stream und ausgewählte kleine Backups mit 48-Stunden-Löschung | S3/S9, T20 |
-| A23 | Geprüfte Wiederherstellung auf frischem Server mit den dort neu eingerichteten Verwaltungszugängen; abgelaufene Pads, Absenderzuordnungen und Geräte bleiben gesperrt | S9, T21 |
+| A23 | Neuinstallation und Wiederherstellung aus einem Vollbackup, ohne dass sich an einem verbundenen Gerät etwas ändert; Umzugsmodus gegen Verluste dazwischen; neue Verwaltungszugänge; abgelaufene Pads, Absenderzuordnungen und Geräte bleiben gesperrt | S9, v2.9, T21, T77 |
 | A24 | Deutsch, Europe/Berlin, wählbares Erscheinungsbild (Neon-Werkstatt als Standard, Matrix, Schlicht hell, Schlicht dunkel) und keine externen Browserressourcen | S2–S9, T22, T53 |
 | A25 | CPU-/RAM-Mittelwerte über sieben Tage, aktueller Plattenfüllstand, Statusblöcke und 90-Tage-Fehlerübersicht | S2/S3, T23 |
 | A26 | Täglicher konfigurierter Reputationscheck mit ehrlichen Ergebnissen einschließlich unbekannt/Fehler | S3/S8, T24 |
@@ -550,7 +564,7 @@ Server ohne IPv6 läuft.
 | A60 | Lückenabgleich nennt je Fund den betroffenen Teil und ob ein Update auf dem Server genügt oder eine neue Version nötig ist (Adminpanel und Warnmail); Go-Funde in nicht einkompilierten Paketen ohne Handlungsbedarf | v1.10, T66 |
 | A61 | Geräteliste nach letzter Verbindung mit durchschnittlicher Verbindungszeit je Tag der letzten 14 Tage; ausgehender Verkehr des Servers je Monat mit Hochrechnung und abschaltbarer Warnmail bei einstellbarer Schwelle | v2.0, T67 |
 | A62 | Wirkung jeder DNS-Sperrliste: Einträge nur in dieser Liste, gesperrte Anfragen mit Beteiligung und allein verantwortet für 24 Stunden und 14 Tage | v2.0, T68 |
-| A63 | Tor-Freigaben: eine Datei bis 1 GB je Freigabe, im Browser mit Passwort verschlüsselt, über eine eigene Onion-Adresse mit Ablauf und Downloadgrenze weitergegeben; eigener Zugang unter tor., getrennte Dienste ohne gegenseitigen Zugriff | v2.0, T70 |
+| A63 | Tor-Freigaben: eine Datei je Freigabe, so groß wie der freie Platz im Speicherbereich, im Browser mit Passwort verschlüsselt, über eine eigene Onion-Adresse mit Ablauf und Downloadgrenze weitergegeben; eigener Zugang unter tor., getrennte Dienste ohne gegenseitigen Zugriff | v2.0, T70 |
 | A64 | XMPP: eigener Chatserver mit Adressen unter xmpp., Gruppenchats nur für Mitglieder ohne Verlauf auf dem Server, Uploads mit Fristen und Grenzen, Föderation abschaltbar; Konten im Adminbereich, als Blöcke mit gegenseitigen Kontakten und über eine PIN-Seite mit strengen Grenzen; Statistik ohne Inhalte und Absender | v2.0, T71 |
 | A65 | GPS: Standorte eigener Handys über eine freie App ohne Google-Dienste, Karte von Deutschland auf dem eigenen Server, Verlauf höchstens 24 Stunden, Freigabelinks für ein Gerät mit 4, 8, 12 oder 24 Stunden Laufzeit; außerhalb der Karte ein Link zu OpenStreetMap; eigener Zugang unter gps. | v2.6, T74 |
 
@@ -723,7 +737,9 @@ Herausgeber weist darauf hin. Neue Module und Pakete erhalten vor der Übernahme
 Lizenzprüfung und ihren Eintrag in DEPENDENCIES.md und `release/go-licenses.json`.
 Reine Aktualisierungsversionen sind nicht nötig, weil jede Version aktualisiert.
 
-Debian-Quellen sind auf trixie, trixie-updates und trixie-security begrenzt.
+Debian-Quellen sind auf trixie, trixie-updates und trixie-security begrenzt und kommen
+von den Hauptservern des Debian-Projekts, nicht vom Spiegel des Serveranbieters
+(Abschnitt 18.3).
 Deren Updates werden nach Abschnitt 18.3 ohne Herausgebersignatur eingespielt.
 Keine unversionierten Installationen eigener Artefakte, mutable latest-Tags für
 gebündelte Komponenten oder Builds auf dem Produktivserver.
@@ -1210,6 +1226,8 @@ unter die zum Releasezeitpunkt empfohlene Mindestkonfiguration absinken; als
 Planungsuntergrenze gelten 19 MiB, zwei Iterationen, Parallelität eins. Ein niedriger
 RAM-Bedarf rechtfertigt weder schnelle Passworthashes noch Klartextspeicherung.
 Hashprüfung wird vor der Berechnung global und pro Zugang begrenzt.
+Braucht ein Vorgang zwei Berechnungen (neues Passwort gegen das alte), gibt der Dienst den
+Speicher dazwischen frei; er belegt nie mehr als einmal 64 MiB.
 Messung S2 (lokale VM, 2 vCPU, 4 GB): Mit 64 MiB, drei Iterationen und Parallelität
 eins dauert eine abgelehnte Anmeldung einschließlich TLS und Caddy etwa 0,12 Sekunden;
 die Standardparameter bleiben.
@@ -1360,18 +1378,18 @@ Clients. Das Profil enthält deshalb keine.
 | Padaufrufe | Nur padbezogene Tageszähler, keine Besucheridentität | Die letzten 28 Kalendertage; bei Padlöschung entfernen |
 | Konten der Lernspiele | Frei gewählter Benutzername und seine Grundform, Passwortprüfwert, Erstellungszeit, Zeitpunkt einer Selbstlöschung; keine Adressen, keine Verbindung zum benutzten Einladungscode | Selbst gelöscht: 24 Stunden deaktiviert, dann gelöscht; ohne gespielten Tag in beiden Apps zwölf Monate nach dem letzten gespielten Tag (ohne gespielten Tag nach der Erstellung); sofort bei Löschung durch den Admin oder Abwahl der Lernspiele |
 | Spielstände der Lernspiele | Stand je Aufgabe oder Frage (beantwortet, richtig, falsch, zuletzt richtig), Abzeichen und Kronen, Zahl der Antworten je Konto, App und Kalendertag; keine Zeitpunkte einzelner Antworten | Mit dem Konto; Kalendertage mit weniger als zehn Antworten 13 Monate |
-| Einladungscodes | Stapel mit Bezeichnung, Erstellung, Ablauf, Anzahl, Widerruf; je Code nur ein HMAC-Prüfwert, verbrauchte Codes werden entfernt | Bis zum Ablauf nach acht Wochen oder zum Widerruf (entfernt im nächsten stündlichen Pflegelauf) |
+| Einladungscodes | Stapel mit Bezeichnung, Erstellung, Ablauf, Anzahl, Widerruf; je Code nur ein HMAC-Prüfwert, verbrauchte Codes werden entfernt | Bis zum Ablauf nach acht Wochen oder zum Widerruf (entfernt im nächsten stündlichen Pflegelauf); gültige Codes gehören samt ihrem Schlüssel zur Sicherung |
 | Statistik der Lernspiele | Nur aus den Tageszahlen berechnete Summen (Konten, aktive Konten, gelöste Aufgaben, Aufgaben je Konto und Spieltag für 7 Tage, 4 Wochen, 12 Monate); Werte unter 5 verborgen | Nicht gespeichert; bei jedem Aufruf berechnet |
 | Tor-Freigaben | Chiffrat der Datei (Name, Typ und Inhalt nur darin), Onion-Adresse und ihr Schlüssel, Notiz des Betreibers, Anlage, Laufzeit, Ablauf, Downloadgrenze, Größe, Kopflänge, Zahl vollständiger und abgebrochener Downloads, letzter Download (Zeitpunkt), Zustand und Grund des Endes; keine Adressen oder Kennungen der Empfänger, kein Passwort | Chiffrat, Onion-Dienst und Schlüssel bis zum Ablauf (höchstens 31 Tage), zum Beenden oder bis zwei Minuten nach dem letzten erlaubten Download, dann sofort gelöscht; der Eintrag 30 Tage danach; nie in Sicherungen oder Wartungscheckpoints |
-| XMPP-Konten | In Prosody: Name, SCRAM-Prüfwerte, Anlage, letzte An- oder Abmeldung, Kontaktliste, Blockliste, Profil (vCard, PEP), Mitgliedschaften und Einstellungen der Gruppenchats, Push-Registrierungen der App; im Register: Name und Grundform, Herkunft (Adminbereich, PIN, Block), Anlage, Schalter „nicht automatisch löschen“, Zeitpunkt der letzten Vorwarnung | Bis zur Löschung durch den Betreiber, zum Ablauf des Blocks oder nach 6 Monaten ohne An- oder Abmeldung (Vorwarnung 14 Tage vorher); keine Sicherung |
+| XMPP-Konten | In Prosody: Name, SCRAM-Prüfwerte, Anlage, letzte An- oder Abmeldung, Kontaktliste, Blockliste, Profil (vCard, PEP), Mitgliedschaften und Einstellungen der Gruppenchats, Push-Registrierungen der App; im Register: Name und Grundform, Herkunft (Adminbereich, PIN, Block), Anlage, Schalter „nicht automatisch löschen“, Zeitpunkt der letzten Vorwarnung | Bis zur Löschung durch den Betreiber, zum Ablauf des Blocks oder nach 6 Monaten ohne An- oder Abmeldung (Vorwarnung 14 Tage vorher); in Sicherungen |
 | XMPP-Namenssperren | Grundform gelöschter Namen und Ende der Sperre | 12 Monate nach der Löschung |
 | XMPP-Geräte | Je Konto und OMEMO-Gerät: Geräte-ID, Tag der letzten Aktivität (ohne Uhrzeit), 16 Hexzeichen eines SHA-256-Prüfwerts der Ressource, unter der das Gerät zuletzt gesehen wurde (Modul `mod_fw_geraete` in Prosodys Datenbank) | Solange das Gerät in der Geräteliste steht; höchstens 28 Tage ohne Aktivität; sofort mit dem Konto |
-| XMPP-Nachrichten | Nachrichten an abgemeldete Konten (Offline-Speicher); Verlauf der Gruppenchats nur im Arbeitsspeicher; kein Verlauf auf dem Server | Bis zur Abholung, höchstens 30 Tage; Gruppenverlauf bis zum Neustart von Prosody |
-| XMPP-Uploads | Datei, Name, Typ, Größe, hochladendes Konto, Zeitpunkt | 7 Tage; sofort mit dem Konto |
+| XMPP-Nachrichten | Nachrichten an abgemeldete Konten (Offline-Speicher); Verlauf der Gruppenchats nur im Arbeitsspeicher; kein Verlauf auf dem Server | Bis zur Abholung, höchstens 30 Tage; Gruppenverlauf bis zum Neustart von Prosody; wartende Nachrichten in Sicherungen |
+| XMPP-Uploads | Datei, Name, Typ, Größe, hochladendes Konto, Zeitpunkt | 7 Tage; sofort mit dem Konto; nur im Vollbackup |
 | XMPP-Statistik | Je Kalendertag Nachrichten 1:1 und in Gruppen, aktive Konten, Konten, Uploads, belegter Speicher; keine Absender oder Empfänger | Zähler in Prosody 41 Tage, im Register 31 Tage |
 | XMPP-PIN | Argon2id-Prüfwert, Ablauf, Höchstzahl, Zahl angelegter Konten und Fehlversuche, Zeitpunkte der Fehlversuche der letzten Stunde ohne Adressen; Fehlversuche je Quelle (IP-Adresse oder /64) nur im Arbeitsspeicher der Seite | Bis zur nächsten PIN oder zum Schließen; Fehlversuche eine Stunde |
-| GPS-Standorte | Je Meldung eines Geräts Breite, Länge, Zeitpunkt, Genauigkeit und Akkustand; alle übrigen Angaben der App (etwa WLAN-Name, Höhe, Geschwindigkeit) werden verworfen | 24 Stunden; sofort beim Anhalten oder Löschen des Geräts |
-| GPS-Geräte und -Freigabelinks | Name, Login, Prüfwert des Passworts (HMAC-SHA-256 mit geheimem Schlüssel), Anlage, Zustand; je Link Token, Gerät, Beginn und Ende; keine Aufrufe und Adressen | Gerät bis zur Löschung; Link bis zum Ablauf (höchstens 24 Stunden) oder Beenden |
+| GPS-Standorte | Je Meldung eines Geräts Breite, Länge, Zeitpunkt, Genauigkeit und Akkustand; alle übrigen Angaben der App (etwa WLAN-Name, Höhe, Geschwindigkeit) werden verworfen | 24 Stunden; sofort beim Anhalten oder Löschen des Geräts; nie in Sicherungen |
+| GPS-Geräte und -Freigabelinks | Name, Login, Prüfwert des Passworts (HMAC-SHA-256 mit geheimem Schlüssel), Anlage, Zustand; je Link Token, Gerät, Beginn und Ende; keine Aufrufe und Adressen | Gerät bis zur Löschung; Link bis zum Ablauf (höchstens 24 Stunden) oder Beenden; beides in Sicherungen |
 | Maildomains/Aliase | Domain, Alias, Herkunft, Postfachzuordnung, Sperrstatus, Erstellung, letzte angenommene Mail und Summenzähler | Solange konfiguriert; keine Einzelmailliste |
 | Mail-Monatssummen | Je Kalendermonat Zahl angenommener und versendeter Mails je Domain und für den ganzen Server; keine Adressen | 12 Monate; die Summen einer Domain gehen mit ihr, die Serversumme bleibt |
 | Postfächer | Gespeicherte Mails samt ihren Headern, Ordner und die für IMAP nötigen Indizes; Kontingent, Versandgrenze und Standardabsender | Mails bis zur Löschung durch den Nutzer bzw. bis zur bestätigten Entfernung des Postfachs; Backupausnahme beachten |
@@ -1396,6 +1414,7 @@ Clients. Das Profil enthält deshalb keine.
 | Lückenabgleich | Ökosystem, Name und Version der U1-Bestandteile, gemeldete Kennungen und Schwere, betroffener Teil, als ungenutzt erkannte Kennungen, Version einer bereitliegenden Freigabe und Ergebnis ihres Vergleichs, Zeitpunkt und sichere Fehlerklasse | Aktueller Zustand plus höchstens 90 Tage Statuswechsel |
 | Benachrichtigungen | Ereigniscode, Empfängerstatus und Zeitpunkt der letzten Mail je Ereignis | Solange das Ereignis besteht, höchstens 90 Tage |
 | Live-Diagnose | Rohausgabe eines Dienstes, ausschließlich an das Root-Terminal gestreamt | Keine Speicherung; endet mit dem Befehl |
+| Umzugsvermerk | Beginn, vollständige Auslieferung, Zahl der Mails, die auf fremde Server warteten | Solange der Server für einen Umzug angehalten ist (Abschnitt 17.6) |
 | Kleine Benutzerbackups | Ausgewählte Komponenten, verschlüsseltes Archiv | Zugriff endet nach 48 Stunden; geplanter Löschzeitpunkt ebenfalls nach 48 Stunden, Fehlergrenze gemäß Abschnitt 17 |
 | Vollbackup-Stream | Ausgewählte vollständige Daten; kein vollständiges lokales Archiv | Nur Stream und begrenzte Hilfsdateien; fremde Downloads außerhalb der Kontrolle |
 | Wartungscheckpoint | Für begründete Rückabwicklung nötiger Code/DB/Konfiguration | Nach erfolgreicher Wartung maximal 48 Stunden; fester Platzdeckel |
@@ -2320,7 +2339,8 @@ anderen Dienst lesbar.
 besteht aus zwölf Zeichen ohne verwechselbare Zeichen, angezeigt in Dreiergruppen,
 gilt acht Wochen und genau einmal. Der Server speichert je Code nur einen HMAC-
 Prüfwert; der Schlüssel liegt in `/etc/familienwoelkchen/geheim/lernen-codes.key`,
-nicht in der Datenbank und nicht in Sicherungen. Ein eingelöster Code wird gelöscht;
+nicht in der Datenbank. Sicherungen enthalten beides, damit ausgeteilte Codes nach einer
+Neuinstallation gelten (Abschnitt 17.1). Ein eingelöster Code wird gelöscht;
 welches Konto mit welchem Code entstand, ist nirgends vermerkt, und es gibt keine
 Statistik je Stapel. Die Codes erscheinen genau einmal, als Textdatei zum Ausdrucken
 und Zerschneiden: je Code ein Zettel mit Adresse, Code, Ablaufdatum, kurzer
@@ -2380,19 +2400,22 @@ Seed werden gelöscht. Jeder Onion-Dienst hat Port 80 auf den Onion-Socket der A
 PoW-Abwehr (`HiddenServicePoWDefensesEnabled`), Schutz am Einführungspunkt und
 höchstens 8 Ströme je Circuit.
 
-**Freigabe anlegen.** In der Verwaltung wählt der Betreiber eine Datei (höchstens
-1 GB, aber nie mehr, als neben offenen Uploads und Reserve in den Speicherbereich
-passt; mit den anfänglichen 500 MB also etwas weniger als 500 MB, Befund F-03); die
-Seite nennt die aktuelle Grenze, der Browser lehnt größere Dateien vor dem
-Verschlüsseln ab und nennt den Weg „Speicher vergrößern“. Dazu kommen die Laufzeit (1 bis 31 Tage, Pflicht), die Downloadgrenze (1, 10 oder
+**Freigabe anlegen.** In der Verwaltung wählt der Betreiber eine Datei. Eine feste
+Höchstgröße gibt es nicht: Sie darf so groß sein, wie neben offenen Uploads und einer
+Reserve von 8 MiB im Speicherbereich Platz ist (Befund F-03). Von einem laufenden Upload
+zählt nur, was noch fehlt. Die Seite nennt die aktuelle Grenze, der Browser lehnt größere
+Dateien vor dem Verschlüsseln ab und nennt den Weg „Speicher vergrößern“. Dazu kommen die Laufzeit (1 bis 31 Tage, Pflicht), die Downloadgrenze (1, 10 oder
 unbegrenzt bis zum Ablauf) und optional eine Notiz für sich (höchstens 80 Zeichen,
 nur in der Verwaltung sichtbar). Als Passwort schlägt der Browser fünf Wörter aus der
 deutschen Wortliste vor (Zufall mit Rückweisung, keine Verzerrung); ein eigenes
 Passwort braucht mindestens 12 Zeichen. Der Browser packt die Datei in ein
-tar-Archiv mit PAX-Kopf (Name und Inhaltstyp stehen damit nur im Chiffrat) und
+tar-Archiv mit PAX-Kopf (Name, Größe und Inhaltstyp stehen damit nur im Chiffrat; die
+Größe dort gilt auch ab 8 GiB, die das tar-Feld nicht fasst) und
 verschlüsselt es mit age (typage, scrypt-Passphrase, eine einzige Stanza). Das
-Chiffrat geht in Teilen zu 8 MiB an den Server; ein abgebrochener Teil wird bis zu
-dreimal wiederholt, der Server schneidet auf den angegebenen Versatz ab. Für einen
+Chiffrat geht in Teilen zu 8 MiB an den Server; ein abgebrochener Teil wird etwa
+zehn Minuten lang wiederholt, der Server schneidet auf den angegebenen Versatz ab. Endet
+die Sitzung während eines langen Uploads, geht er nach einer Anmeldung in einem neuen Tab
+mit „Upload fortsetzen“ an derselben Stelle weiter. Für einen
 Teil gelten 10 Minuten von Browser bis Ablage (bis etwa 0,11 Mbit/s, Befund F-04);
 nur diese Route verlängert dafür Lese- und Schreibfrist der Verwaltung, alle übrigen
 Fristen bleiben kurz. Beim
@@ -2407,8 +2430,8 @@ deutsche Seite ohne Hauptdomain, Impressum, Server- oder Datumskopf und mit stre
 CSP. Die Seite fragt das Passwort und prüft es vor dem Download an Kopf und Nonce des
 Chiffrats (`/kopf`, zählt nicht). Stimmt es, lädt sie `/datei.age`, entschlüsselt im
 Browser und bietet die Datei mit ihrem Namen zum Speichern an. Ohne JavaScript oder
-für sehr große Dateien gibt es `/datei.age` direkt mit einer Anleitung für das
-Programm age. Ein Download zählt erst, wenn die Datei vollständig ausgeliefert ist;
+für große Dateien gibt es `/datei.age` direkt mit einer Anleitung für das Programm age;
+ab 1 GB empfiehlt die Seite diesen Weg ausdrücklich. Ein Download zählt erst, wenn die Datei vollständig ausgeliefert ist;
 gleichzeitige Downloads reservieren ihren Platz unter der Grenze. Erreicht eine
 Freigabe ihre Grenze, nimmt sie sofort keinen Download mehr an, und ihre Seite
 antwortet wie bei einer beendeten Freigabe; sie endet zwei Minuten nach dem letzten
@@ -2423,8 +2446,7 @@ Minuten Datenbank, Dateien und Onion-Dienste ab.
 **Speicher.** Die Chiffrate liegen in einem eigenen, vorab belegten Volume
 (`/var/lib/familienwoelkchen-torablage-volume/daten.img`, eingehängt unter
 `/srv/torablage`, anfangs 500 MB wie in Abschnitt 3.3.1, bei älteren Installationen auch
-größer; wie in Abschnitt 10.3 ohne Discard). Die Obergrenze von 1 GB je Datei gilt
-unabhängig davon; wie viel wirklich passt, folgt dem freien Platz. Der
+größer; wie in Abschnitt 10.3 ohne Discard). Der
 Adminbereich vergrößert es in Schritten von 0,5 GB (Auftrag `tordateien-vergroessern`, frische
 Bestätigung, Häkchen „lässt sich später nicht verkleinern“), solange danach die
 freizuhaltenden Posten des Plattenplans frei bleiben.
@@ -2444,7 +2466,10 @@ den Lernspielen (Abschnitt 10.5) bedient Caddy den Namen erst nach dem DNS-Nachw
 **Nicht in Sicherungen.** Freigaben, Chiffrate, Onion-Schlüssel und der Zugang unter
 tor. sind weder in kleinen Sicherungen noch im Vollbackup noch in Wartungscheckpoints
 enthalten; das Manifest nennt den Ausschluss (Abschnitt 17.1). Nach einer
-Wiederherstellung beginnen die Tor-Freigaben leer.
+Wiederherstellung beginnen die Tor-Freigaben leer. Das ist eine bewusste Ausnahme vom
+Prinzip aus Abschnitt 0: Der Onion-Schlüssel und das Chiffrat sollen mit dem Ablauf
+wirklich verschwinden und nicht in alten Archiven weiterleben. Neben dem Vollbackup steht
+deshalb, dass verschickte Links nach einer Neuinstallation nicht mehr gelten.
 
 **Ehrliche Grenzen.** Die Verwaltung und die Onion-Seite sagen offen:
 
@@ -2639,10 +2664,13 @@ Programm eingebettet, MIT) zählt im Arbeitsspeicher und schreibt alle fünf Min
 Tagessummen. Der tägliche Auftrag übernimmt die Werte ins Register; der Reiter zeigt
 31 Tage als Schaubild und Tabelle. Zähler älter als 41 Tage werden gelöscht.
 
-**Nicht in Sicherungen.** Konten, Kontaktlisten, Gruppenchats, wartende Nachrichten,
-Uploads, Register und PIN sind weder in kleinen Sicherungen noch im Vollbackup noch
-in Wartungscheckpoints enthalten (Abschnitt 17.1). Nach einer Wiederherstellung
-beginnt XMPP leer; die Wahl bleibt.
+**Sicherung.** Konten mit ihren Prüfwerten, Kontaktlisten, Gruppenchats, Geräteschlüssel,
+wartende Nachrichten, das Register mit Blöcken, Namenssperren und PIN sowie der Schalter
+für die Föderation gehören zu jeder Sicherung, hochgeladene Dateien nur zum Vollbackup.
+Prosody läuft dabei weiter: Ein Hilfsprozess als Konto `prosody` legt eine in sich
+stimmige Kopie der Datenbank und Hardlinks auf die Uploads an, root liest nur diese und
+entfernt sie danach. Nach einer Wiederherstellung melden sich die Apps mit denselben
+Zugängen von selbst wieder an.
 
 **Abwahl.** Häkchen und frische Bestätigung, Auftrag `xmpp-abwahl`: Zuerst enden die
 Namen in Caddy, dann die Seite und Prosody, die Ports schließen, dann werden Daten,
@@ -3224,9 +3252,8 @@ Verbindung in der Fehlerübersicht (Abschnitt 16.3) mit Benachrichtigung (Abschn
 16.4, Art Dienste); mit dem nächsten Handshake gilt das Ereignis als behoben. Die
 Startseite der VPN-Verwaltung warnt, wenn Anbieter-Geräte bestehen, aber keine
 Verbindung hinterlegt oder keine gesund ist. Die Verbindungen stehen in der
-VPN-Datenbank und damit in der Sicherung; nach einer Wiederherstellung bleiben die
-wiederhergestellten Geräte wie alle anderen bis zur Freigabe gesperrt (Abschnitt
-17.5), danach gilt wieder der Nachweis.
+VPN-Datenbank und damit in der Sicherung; nach einer Wiederherstellung gilt für die
+Geräte sofort wieder der Nachweis.
 
 **Grenzen.** Die VPN-Oberfläche erklärt in einfacher Sprache: Der Anbieter sieht den
 Verkehr dieser Geräte wie bei jeder VPN-Nutzung; FamilienWölkchen verspricht nichts
@@ -3537,6 +3564,9 @@ Benachrichtigungen (Abschnitt 16.4) funktionieren weiter. Adminpanel und
 Mailoberfläche zeigen den Status, solange eine Richtung offen ist, die letzte
 ausgehende Prüfung scheiterte oder eine Prüfadresse gilt; sind beide Richtungen
 grün, entfällt die Port-25-Karte und die Prüfknöpfe bleiben eingeklappt erreichbar.
+Der Nachweis gehört zur IPv4-Adresse des Servers: Eine Sicherung bringt ihn mit, und er
+gilt nach einer Neuinstallation unter derselben Adresse weiter. Unter einer anderen
+Adresse zählt nur, was der neue Server selbst nachgewiesen hat.
 
 Für jede Maildomain einschließlich der Hauptdomain sind postmaster@ und abuse@
 reserviert. Sie werden immer im Sammelpostfach zugestellt, können nicht gesperrt
@@ -4078,8 +4108,9 @@ angehalten ist: während einer laufenden Installation oder Wiederholung (Phase n
 fertig und Installationszustand in den letzten 30 Minuten geschrieben; eine
 abgebrochene Installation schweigt also nicht auf Dauer), solange ein Auftrag
 läuft, der Dienste anhält (Wartung, Update, Update mit Netzänderung, Komponenten ab- oder
-wieder wählen, Wiederherstellung; Herzschlag innerhalb der letzten zehn Minuten), zehn Minuten nach
-dessen Ende und in den ersten zehn Minuten nach dem Systemstart. Laufende Dienste
+wieder wählen, Wiederherstellung, Umzug abbrechen; Herzschlag innerhalb der letzten zehn Minuten), zehn Minuten nach
+dessen Ende und in den ersten zehn Minuten nach dem Systemstart. Ebenso
+schweigt sie, solange der Server für einen Umzug angehalten ist (Abschnitt 17.6). Laufende Dienste
 gelten auch dann als behoben. Nach der Ruhezeit wird ein weiterhin gestoppter Dienst
 wie jeder Ausfall vermerkt; die Ruhezeit verschweigt also nur planmäßige
 Unterbrechungen. Unerwartete Neustarts meldet unabhängig davon die
@@ -4144,6 +4175,12 @@ täuschen. README und Ereigniserklärungen sagen das.
 
 ## 17. Backups und Wiederherstellung
 
+**Maßstab** ist das zentrale Prinzip aus Abschnitt 0: Der Betreiber lädt abends ein
+Vollbackup für den Umzug herunter (Abschnitt 17.6), installiert den Server nachts neu,
+spielt das Archiv mit einem Befehl ein, und am Morgen arbeiten alle verbundenen Geräte
+weiter, ohne dass jemand sie anfasst. Das gilt bei gleicher Domain und gleicher
+IP-Adresse; wechselt die Adresse, nennt das README die wenigen Zusatzschritte.
+
 ### 17.1 Auswahl, Schlüssel und Formate
 
 Auswahl pro Komponente; eine ausgewählte Komponente enthält die für konsistente
@@ -4153,17 +4190,34 @@ Komponente Mail umfasst Domains, Aliase, Postfächer mit allen gespeicherten Mai
 Prüfwerte der Postfachzugangsdaten, DKIM-Schlüssel, Absenderzuordnungen und
 Testadressen-Blöcke mit ihrem Ablaufdatum; ist ein Block bei der Wiederherstellung
 abgelaufen, werden seine Postfächer sofort gelöscht und seine Adressen gesperrt
-(Abschnitt 15.7). Die Komponente Betrieb umfasst die sicheren Betriebseinstellungen
-und den Impressumtext; nach der Wiederherstellung schreibt der Broker die Seite
-`/impressum/` neu. Die Komponente Lernspiele (nur bei gewählten Lernspielen) umfasst
-deren Datenbank: Konten mit Passwortprüfwerten, Spielstände, Tageszahlen und Stapel
-mit den Prüfwerten der Einladungscodes, konsistent im laufenden Betrieb kopiert. Der
-Schlüssel der Codes gehört nicht dazu und steht als Ausschluss im Manifest; nach einer
-Wiederherstellung auf einem anderen Server gelten offene Codes deshalb nicht mehr,
-Konten schon. Anmeldungen stehen nur im Arbeitsspeicher und gehören nie dazu.
-Die Tor-Freigaben, XMPP und GPS gehören nie zu einer Sicherung und stehen als Ausschluss
-im Manifest (Abschnitte 10.6 bis 10.8); die Oberfläche nennt das direkt neben dem
-Vollbackup.
+(Abschnitt 15.7).
+
+| Komponente | Was die verbundenen Geräte danach weiter nutzen |
+|---|---|
+| Nextcloud | Konten, App-Passwörter, Zwei-Faktor-Daten, Freigaben, Notizen und Dateien mit unveränderten ETags: Programme übertragen nichts neu |
+| Mail | Zugangsdaten, Aliase, DKIM-Schlüssel, Mails mit unveränderten UIDs, Port-25-Nachweis derselben IP-Adresse (Abschnitt 15.1) |
+| VPN | Serverschlüssel, Geräte, Gerätenetz, VPN-Anbieter |
+| DNS-Filter | Listen und Einstellungen |
+| Pads | Inhalte, Revisionen und Fristen |
+| Lernspiele | Konten, Spielstände, Tageszahlen, Stapel und gültige Einladungscodes samt dem Schlüssel ihrer Prüfwerte |
+| XMPP | Konten, Kontakte, Gruppen, Geräteschlüssel, wartende Nachrichten, Register; im Vollbackup auch hochgeladene Dateien (Abschnitt 10.7) |
+| GPS | Geräte, der Schlüssel ihrer Prüfwerte und laufende Freigabelinks |
+| Betrieb | Betriebseinstellungen, Erscheinungsbild, Impressum, Domain-Abkürzungen, Auswahl der kleinen Sicherungen, Schlüssel des Podcast-Abrufs (Abschnitt 10.1) |
+
+**Nie in einer Sicherung**, jeweils mit Grund; die Liste ist abschließend, steht im
+Manifest und in Kurzform neben dem Vollbackup:
+
+- Zugangsdaten der Verwaltungszugänge: Wer ein altes Archiv und seinen Schlüssel hat, soll
+  damit keinen Server steuern können; die Neuinstallation gibt neue aus.
+- Tor-Freigaben: Sie sollen mit ihrem Ablauf wirklich verschwinden (Abschnitt 10.6).
+- GPS-Standorte: Sie werden nach 24 Stunden gelöscht (Abschnitt 10.8).
+- Sitzungen und Anmeldungen im Arbeitsspeicher (Abschnitt 7.4).
+- Statistiken und Meldungen des Adminbereichs, Prüfergebnisse, Caches, Vorschaubilder und
+  geladene Filterlisten: Sie entstehen neu.
+- Mails, die gerade auf einen fremden Server warten: Eine Kopie würde doppelt zugestellt.
+  Der Umzugsmodus stellt vorher zu, was sich zustellen lässt, und nennt die Zahl der
+  übrigen (Abschnitt 17.6).
+
 Eine Sicherung ohne Nextcloud darf nicht als vollständige Sicherung der Nextcloud
 mit Konten und Dateien bezeichnet werden. Ausschlüsse stehen sichtbar im Manifest.
 
@@ -4196,9 +4250,11 @@ Sicherungsablauf angezeigt, und offene Editoren verbinden sich danach neu.
 
 ### 17.2 Vollbackup als Stream
 
-Ein vollständiges Archiv wird direkt verschlüsselt an den angemeldeten Browser
+Eine Größengrenze je Komponente gibt es im Vollbackup nicht; auch Datenbankauszüge und
+Pads laufen als Strom. Ein vollständiges Archiv wird direkt verschlüsselt an den angemeldeten Browser
 gestreamt. Keine zusätzliche vollständige 20-GB-Kopie auf Platte oder im RAM.
-Konstante begrenzte Puffer, sichere Dateinamen und keine Secrets in Download-URLs.
+Nur Datenbankauszüge liegen für die Dauer des Laufs in einem Arbeitsordner (root, 0700),
+der danach und nach einem Abbruch geleert wird. Konstante begrenzte Puffer, sichere Dateinamen und keine Secrets in Download-URLs.
 Ein gleichzeitiger Fullbackupjob pro Installation. Die Oberfläche erklärt den
 Umfang, den nötigen eigenen Schlüssel und die erwartete Betriebsunterbrechung.
 
@@ -4213,7 +4269,8 @@ werden neue Mails und IMAP-Schreibzugriffe bis zum Ende des Streams vorübergehe
 abgelehnt; einliefernde Server versuchen es später erneut.
 
 Browserabbruch, Timeout, voller Datenträger des Empfängers und Stromausfall müssen
-zu sicherem Jobabschluss beziehungsweise sauberem Wiederanlauf führen. Sperren
+zu sicherem Jobabschluss beziehungsweise sauberem Wiederanlauf führen. Jede Sperre
+steht vorher dauerhaft auf der Platte (`fsync`). Sperren
 werden nach kontrolliertem Abbruch aufgehoben, Hilfsdateien entfernt. Ein abgebrochener
 Stream ist keine erfolgreiche Sicherung. Die Software kann nicht garantieren,
 dass ein Browserdownload tatsächlich dauerhaft auf einem externen Datenträger liegt;
@@ -4238,7 +4295,8 @@ Direktstream oder bewusst kleinere Komponentenauswahl anbieten.
 Welche Komponenten kleine Sicherungen enthalten, ist eine dauerhafte Einstellung im
 Adminpanel (Seite „Sicherung“). Nextcloud und Mail sind darin einzeln abwählbar,
 Standard ist jeweils „aufnehmen“; Postfächer wachsen schnell über die Archivgrenze,
-und dann soll nicht jede kleine Sicherung der übrigen Dienste scheitern. Eine abgewählte Komponente steht im Manifest des Archivs ausdrücklich
+und dann soll nicht jede kleine Sicherung der übrigen Dienste scheitern. Aus demselben Grund
+sind hochgeladene Dateien aus XMPP nie dabei. Eine abgewählte Komponente steht im Manifest des Archivs ausdrücklich
 als ausgeschlossen, und die Oberfläche zeigt den Ausschluss beim Erstellen und
 Herunterladen; eine solche Sicherung gilt nie als vollständige Sicherung dieser
 Komponente (Abschnitt 17.1).
@@ -4290,7 +4348,14 @@ Frischer unterstützter Debian-Server, zuerst eingeschränkter Einrichtungsmodus
 Die bei dieser Installation eingerichteten Verwaltungszugänge admin, mail und vpn
 gelten auch nach dem Restore; deren Zugangsdaten sind nicht Teil von Sicherungen
 (Abschnitt 17.1). Nextcloud-Konten einschließlich hausmeister kommen mit der
-Nextcloud-Sicherung zurück.
+Nextcloud-Sicherung zurück; das bei der Neuinstallation gezeigte Nextcloud-Passwort gilt
+dann nicht mehr, und der Befehl sagt das.
+
+**Ein Befehl.** `restore --archiv DATEI` oder `--archiv -` für einen Strom über SSH, bei dem
+der private Schlüssel als erste Zeile vor dem Archiv kommt. Im Terminal fragt der Befehl
+einmal am Anfang nach einer Bestätigung, `--ja` ersetzt sie. Danach läuft er ohne weitere
+Fragen und ohne Folgeschritte durch. `--pruefen` liest das ganze Archiv, ohne etwas zu
+ändern.
 Archive und gegebenenfalls Private-Key über geschützten authentisierten Upload
 oder dokumentierten sicheren lokalen Installationsweg entgegennehmen. Bei
 großen Archiven begrenztes Streaming statt vollständiger zusätzlicher Archivkopie.
@@ -4325,8 +4390,8 @@ Recoveryweg für verlorene Faktoren. Dafür gibt es ausschließlich den Root-Not
 Ein Restore kann frühere noch nicht abgelaufene Inhalte oder zwischenzeitlich
 widerrufene Konfiguration aus der Sicherung zurückbringen. Insbesondere nach
 einem Sicherheitsvorfall müssen Peers, Aliasse, Postfachzugangsdaten und Geheimnisse
-vor Freigabe geprüft beziehungsweise rotiert werden. Ein alter Snapshot darf keine
-still erteilte neue Zugangsberechtigung sein.
+danach geprüft beziehungsweise rotiert werden. Der Befehl nennt deshalb am Anfang das
+Datum der Sicherung.
 
 Der Root-Befehl `restore` meldet die Wiederherstellung nach der Bestätigung als
 eigenen Auftrag an, bevor er etwas ersetzt: Läuft gerade ein Update oder eine
@@ -4338,25 +4403,61 @@ Auftrag, sobald sein Herzschlag älter als zehn Minuten ist.
 Der Austausch mehrerer Komponenten gilt als Ganzes: Erst wird alles bereitgestellt und
 geprüft und der bisherige Stand jeder Komponente gesichert, dann ersetzt. Scheitert
 ein Schritt oder endet der Befehl ohne Abschluss, kommt der bisherige Stand aller
-Komponenten zurück; bis dahin beginnen weder Sicherung noch Update. Archive, deren
+Komponenten zurück; bis dahin beginnen weder Sicherung noch Update. Der bisherige Stand
+wird erst gelöscht, wenn der neue vollständig auf der Platte liegt. Archive, deren
 Programmstand höher ist als der installierte oder deren Mindestversion nicht erfüllt
 ist, werden vor jeder Änderung abgelehnt.
 
-Wiederhergestellte Fachkonfiguration zunächst in einem gesperrten Prüfzustand
-anzeigen. Freigabe von VPN-Peers, Mailrouting und öffentlichen Daten erst nach
-bewusster Bestätigung des wiederherstellenden Betreibers mit der nötigen starken
-Authentifizierung. Datum und Sicherheitsstand der Sicherung dabei sichtbar nennen.
-Wiederhergestellte VPN-Geräte bleiben gesperrt, bis der Betreiber sie in der
-VPN-Oberfläche nach frischer Bestätigung freigibt. Hat die Sicherung ein anderes
-Gerätenetz, übernimmt `sudo familienwoelkchen install` es vor der Freigabe.
-Enthält eine Sicherung die Lernspiele, die auf dem Zielserver nicht gewählt sind,
-bricht die Wiederherstellung vor jeder Änderung ab und bittet, sie zuerst im
-Adminbereich zu wählen. Beim Einspielen stoppen Socket und Dienst der Lernspiele, die
+**Passt der Server?** Das steht fest, bevor ein großes Archiv übertragen wird: Schon das
+Manifest am Anfang nennt Domain, Komponenten und Größen. Fehlt eine Komponente aus dem
+Archiv, gehört es zu einer anderen Hauptdomain oder reicht die Festplatte nicht, bricht der
+Befehl vor jeder Änderung ab und nennt die Abhilfe.
+
+**Speicherbereiche.** Es zählt, was im Archiv steht, nicht wie groß der Bereich auf dem
+gesicherten Server war: Nextcloud lässt sich in einen kleineren Bereich einspielen, solange
+die Daten hineinpassen. Reicht ein Bereich (Nextcloud, Etherpad, XMPP) nicht, vergrößert der
+Befehl ihn, wenn die Festplatte es zulässt, und sagt das vor der Bestätigung. Liegen dort
+schon Daten und passen beide Stände nicht nebeneinander, lehnt er ab, statt den alten Stand
+vorher zu löschen.
+
+**Sofort in Betrieb.** Alle wiederhergestellten Dienste arbeiten nach Abschluss ohne
+weitere Freigabe. Ein anderes Gerätenetz aus der Sicherung übernimmt der Befehl selbst in
+VPN, Firewall, DNS und Tor-Modus. Hat der neue Server noch keinen Sicherungsschlüssel,
+hinterlegt er den öffentlichen Teil des benutzten, damit Sicherungen weiter möglich sind;
+einen vorhandenen ersetzt er nie. Weil ein älteres Archiv inzwischen gelöschte oder
+gesperrte Geräte und Zugänge zurückbringt, sagt das README, dass der Betreiber die Listen
+danach durchsieht.
+
+Beim Einspielen stoppen Socket und Dienst der Lernspiele, die
 Datenbank wird atomar ersetzt, und beide starten neu; alle Anmeldungen enden.
 
 Backups haben Vorrang vor Live-Löschung, aber eine schon abgelaufene Livefrist
 wird durch Restore nicht zurückgesetzt. Heruntergeladene Archive und Anbieter-
 Snapshots liegen außerhalb der automatischen 48-Stunden-Löschung; das wird klar erklärt.
+
+### 17.6 Umzugsmodus
+
+Zwischen einem gewöhnlichen Vollbackup und der Neuinstallation kämen neue Mails,
+Nachrichten und Dateien hinzu, die niemand mehr hätte. Das Häkchen „Für einen Umzug“ beim
+Vollbackup verhindert das:
+
+1. Der Server stellt zu, was in der Mailwarteschlange in Arbeit ist, und stoppt dann alle
+   Dienste mit Nutzerdaten (Mail, Etherpad, Lernspiele, XMPP, GPS). Nextcloud geht in den
+   Wartungsmodus. Fremde Mailserver stellen später zu, dann schon an den neuen Server.
+2. Danach entsteht das Vollbackup mit allen Komponenten.
+3. Ist es vollständig ausgeliefert, bleiben die Dienste angehalten, auch über Neustarts,
+   Paketupdates und Aufträge hinweg: Der Vermerk `umzug.json` ist zugleich Startsperre jeder
+   betroffenen Unit (`ConditionPathExists`). Scheitert oder endet der Download vorher, auch
+   durch Stromausfall, startet alles wieder.
+
+VPN, DNS-Filter, Tor-Modus und Verwaltung laufen weiter. Solange der Umzug offen ist,
+beginnen weder Wartung noch Update noch andere ändernde Aufträge, und die Dienstprüfung
+schweigt (Abschnitt 16.4). „Sicherung“, Übersicht und Selbsttest zeigen den Zustand und die
+Zahl der Mails, die noch auf fremde Server warteten. „Umzug abbrechen“ (Auftrag
+`umzug-ende`) gibt alles wieder frei.
+
+Die Seite „Sicherung“ nennt außerdem die Optionen für `install`, mit denen der neue Server
+dieselbe Domain und dieselben Komponenten bekommt.
 
 ## 18. Updates und täglicher Betrieb
 
@@ -4475,6 +4576,17 @@ ohne Herausgeberfreigabe installiert. Sie werden vor Ausführung über die
 Mechanismen des jeweiligen Upstreams authentifiziert (APT-Signaturkette,
 Upstream-Signatur, Nextcloud-Integritätsprüfung). Eine fehlgeschlagene Prüfung
 verhindert die Installation; es gibt keinen ungeprüften Ausweichweg.
+
+**Paketquellen.** Serveranbieter tragen meist eigene Spiegel ein. FamilienWölkchen ersetzt
+sie bei der Installation, bei jedem U1-Update und vor jedem U2-Lauf durch die Hauptserver
+des Debian-Projekts: `https://deb.debian.org/debian/` (trixie, trixie-updates) und
+`https://security.debian.org/debian-security/` (trixie-security), jeweils main, contrib,
+non-free und non-free-firmware, in `sources.list.d/familienwoelkchen-debian.sources` mit
+`Signed-By` auf Debians Archivschlüssel. Andere Dateien mit Debian-Quellen werden einmalig
+gesichert und entfernt, `sources.list` bleibt als Datei mit einem Hinweis bestehen;
+Backports gehören nicht dazu. Die eigene Datei entsteht zuerst, sodass der Server nie ohne
+Quellen dasteht. Quellen fremder Anbieter fasst FamilienWölkchen nicht an: Bei ihnen bricht
+die Vorprüfung ab (Abschnitt 9.2).
 
 Koordination statt eigener Updater: apt-daily, unattended-upgrades und native
 App-Updater laufen nicht unkoordiniert, sondern werden vom Wartungsplan gesteuert,
@@ -4986,7 +5098,7 @@ Steht in [PROZESS.md](PROZESS.md), Abschnitt 22 mit den Unterabschnitten 22.1 bi
 | T18 | Submission ohne Anmeldung und von fremden Absendern abgelehnt; Envelope und From abweichend abgelehnt; Alias-Postfach sendet nur als sein Alias; Sammelpostfach sendet als seine Aliase, nicht als Aliase mit eigenem Postfach, interne oder fremde Adressen; unbekannte Adresse einer aktiven Domain wird beim Versand als Alias angelegt, Aliasgrenze und gesperrter Alias greifen; Absenderkorrektur: Antwort mit Standardabsender auf eine Mail an einkauf@ geht als einkauf@, bewusst gewählter anderer Alias bleibt, fehlende, abgelaufene (nach 90 Tagen), mehrdeutige oder gesperrte Zuordnung ändert nichts; eigene DKIM-Signatur nach Korrektur gültig, Sender-Header entfernt; keine Client-IP oder Received-Zeile des Mailprogramms in ausgehenden Mails; Versandgrenze 50 je Tag nach außen mit Rücksetzung zum Berliner Kalendertag und geänderter Grenze je Postfach; bei erreichter Grenze nach außen gehen Nachrichten an Adressen dieses Servers weiter bis zur eigenen Grenze (das Dreifache), danach wird alles abgelehnt; gemischte Nachricht zählt einmal nach außen und wird bei erreichter Grenze nach außen abgelehnt (Unit-Test und Labor); kein offenes Relay |
 | T19 | Eingehend DATA vor TLS und ausgehend unverschlüsseltes Ziel blockiert, Absender erhält Nichtzustellnachricht; DANE- und MTA-STS-Ziel mit ungültigem Zertifikat werden nicht beliefert, übrige Ziele verschlüsselt ohne Zertifikatsprüfung mit korrekter Statusanzeige; IMAP nur auf 993 und Submission nur auf 465 mit TLS, keine Anmeldung ohne TLS, Ports 143/110/587 geschlossen; Postfachpasswort nur einmal angezeigt, Neuerzeugung beendet bestehende Sitzungen; Passwortraten begrenzt ohne persistente IP-Daten; volles Kontingent lehnt neue Mails während SMTP vorübergehend ab, nie Annahme mit späterem Verlust; Kontingentänderung je Postfach und Prüfung gegen den Plattenplan; verzögerte/abgebrochene finale SMTP-Bestätigung, Queuegrenze und 48-Stunden-Ablauf geprüft; Erfolgssummen nicht bei jedem Retry erhöht |
 | T20 | Kleine Sicherung läuft exakt ab; Fullstream mit der Datenmenge der Referenz (Abschnitt 20.2) mit konstantem RAM-/Diskbudget; Abbruch/Timeout hebt Schreibsperren sicher auf; Entschlüsselung und Integritätsprüfung mit gesichertem Eigentümerschlüssel; Backup-Erinnerung erscheint nach eingestellter Frist und verschwindet nach vollständig ausgeliefertem Vollbackup, ein abgebrochener Stream zählt nicht |
-| T21 | Frischer Restore aller Komponenten und bewusster Teilrestore; falscher Schlüssel, falsche Version, Archivbombe und Traversal zurückgewiesen; abgelaufene Daten/Peers nie öffentlich; nach Vorfall keine stille alte Berechtigung; die Verwaltungszugänge der frischen Installation gelten nach dem Restore, Sicherungen enthalten keine Zugangsdaten von admin/mail/vpn; Backup einer Instanz mit altem Release-Schlüssel lässt sich auf einer Neuinstallation mit neuem Schlüssel wiederherstellen, ohne dass der alte Schlüssel übernommen wird |
+| T21 | Frischer Restore aller Komponenten und bewusster Teilrestore; falscher Schlüssel, falsche Version, Archivbombe und Traversal zurückgewiesen; abgelaufene Daten/Peers nie öffentlich; alte Berechtigungen im README erklärt; die Verwaltungszugänge der frischen Installation gelten nach dem Restore, Sicherungen enthalten keine Zugangsdaten von admin/mail/vpn; Backup einer Instanz mit altem Release-Schlüssel lässt sich auf einer Neuinstallation mit neuem Schlüssel wiederherstellen, ohne dass der alte Schlüssel übernommen wird |
 | T22 | Browsernetzprüfung lädt ausschließlich eigene Assets; deutsche Texte/Datum/Berlin, responsive Oberfläche in allen vier Erscheinungsbildern, Tastaturbedienung, ausreichender Kontrast und verständliche Farben/Zahlen |
 | T23 | CPU-/RAM-Gewichtung, fehlende Messtage, aktuelle Platte und 90-Tage-Ereignisdeduplizierung einschließlich vieler Wiederholungen; keine erfundene historische Abdeckung |
 | T24 | Listentreffer, echter Nichttreffer, Timeout, Zugangs-/Lizenz-/Resolverfehler getrennt; unerreichbare Quelle ergibt niemals grüne Entwarnung |
@@ -5026,7 +5138,7 @@ Steht in [PROZESS.md](PROZESS.md), Abschnitt 22 mit den Unterabschnitten 22.1 bi
 | T58 | Tor-Modus mit zwei Geräten: Der DNS-Filter fragt für jedes Gerät von einer eigenen Loopback-Absenderadresse `127.53.x.y` bei Tors DNSPort an (Mitschnitt auf `lo`), ein Gerät nie über die Adresse des anderen; Antworten kommen beim richtigen Gerät an; der gemeinsame Cache bleibt; ohne Tor SERVFAIL, nie direkter DNS |
 | T59 | Lernspiele: Erstinstallation mit DNS für lernen. besteht Vorprüfung und Zertifikat; Update v1.7 → v1.8 ohne DNS-Eintrag läuft durch, `LERNEN_DNS` offen, lernen. nicht ausgeliefert, alte Adressen unter `/werkzeuge/` 404; nach dem Eintrag und „Jetzt prüfen“ aktiv mit gültigem Zertifikat, 301 der alten Adressen, Link in „Sonstiges“, Abkürzungsziel `lernen:einmaleins` funktioniert; Abwahl nur mit Häkchen und frischer Bestätigung, löscht Konten und Datenbank, Wiederwahl ohne Konten; keine Integritäts- oder Ausfallmeldung durch An- und Abwahl |
 | T60 | Lernspiele-Konten: Konto nur mit gültigem, unverbrauchtem, nicht widerrufenem Code; jeder Code genau einmal; Namen mit gleicher Grundform (`Ole8`/`0LE8`) und gesperrte Wörter abgelehnt; Passwort unter 6 Zeichen abgelehnt; Bestenliste nur angemeldet und erst nach zehn Antworten an einem Tag; Selbstlöschung entfernt sofort aus der Bestenliste, Anmeldung binnen 24 Stunden stellt wieder her; Admin löscht sofort und setzt Passwort (beendet Sitzungen); Statistik zeigt Werte unter 5 nicht; Abreißliste nur einmal, mit Adresse, Code, Ablauf und Kontakt |
-| T61 | Lernspiele-Schutz: CSP der Spiele ohne `unsafe-inline` mit Trusted Types und ohne Konsolenfehler; fremder Host, fremder `Origin`, falscher Content-Type, Körper über 4 KiB, unbekannte oder doppelte JSON-Felder, unbekannte Aufgaben abgewiesen; Grenzen je Konto und Quelladresse greifen; Dienst ohne Netz und unter seinem AppArmor-Profil; Datenbank und Codeschlüssel für Caddy und Verwaltung unlesbar; Sicherung enthält die Datenbank, nicht den Schlüssel; Wiederherstellung auf Server ohne gewählte Lernspiele bricht vor jeder Änderung ab; keine IP-Adressen in der Datenbank (T06) |
+| T61 | Lernspiele-Schutz: CSP der Spiele ohne `unsafe-inline` mit Trusted Types und ohne Konsolenfehler; fremder Host, fremder `Origin`, falscher Content-Type, Körper über 4 KiB, unbekannte oder doppelte JSON-Felder, unbekannte Aufgaben abgewiesen; Grenzen je Konto und Quelladresse greifen; Dienst ohne Netz und unter seinem AppArmor-Profil; Datenbank und Codeschlüssel für Caddy und Verwaltung unlesbar; Sicherung enthält Datenbank und Codeschlüssel, offene Codes gelten auf einem neuen Server; Wiederherstellung auf Server ohne gewählte Lernspiele bricht vor jeder Änderung ab; keine IP-Adressen in der Datenbank (T06) |
 | T62 | Startseite, Impressum, Lernspiele-Übersicht, Datenschutz und beide Spiele enthalten keine Kontaktadresse mit `@` im Quelltext, zeigen sie aber in allen Erscheinungsbildern lesbar mit `@` und in ausgeschriebener Form; CSP der Spiele weiter ohne Konsolenfehler |
 | T63 | Anbieter-Speedtests: mit fünf oder mehr gesunden Verbindungen misst eine Runde jede über ihren eigenen Tunnel (nur die Ausgangsadresse des Anbieters bei Cloudflare), meidet das langsamste Fünftel bei neuen Zuweisungen und wechselt ruhende Geräte; alle über 100 Mbit/s oder weniger als fünf Verbindungen: keine gemieden; Karten nach dem Mittel der sieben Tage sortiert; Ersetzen löscht die Messungen; Namen anlegen, ändern, ungültige ablehnen; Rückrollen auf v1.8 liest die Datenbank weiter |
 | T64 | Mail-Monatssummen je Domain und Server mit Aufräumen nach 12 Monaten; Domainliste nach Anzeigeform sortiert (Hauptdomain zuerst, ä wie a, ß wie ss) und Entfernen mit der Domain; DNS-Schaubilder aus den Stundensummen; Geräte nach Sperrquote sortiert; alle Schaubilder ohne Skript und Inline-Stil, Farben mit mindestens 3:1 in den schlichten Erscheinungsbildern |
@@ -5035,13 +5147,15 @@ Steht in [PROZESS.md](PROZESS.md), Abschnitt 22 mit den Unterabschnitten 22.1 bi
 | T67 | Geräteliste nach letzter Verbindung (nie verbundene am Ende, Gleichstand nach Name); Verbindungszeit je Tag aus Minuten mit Handshake ≤ 180 s, Grenze 180/181 s, Tage nach 15 Tagen gelöscht, Durchschnitt über 14 Tage, „gemessen seit“, Entfernen mit dem Gerät; ausgehender Verkehr aus den Ethernet-Schnittstellen über Monatswechsel, Neustart (Boot-ID) und unplausible Sprünge, Hochrechnung erst ab dem 5., je Warnstufe eine Meldung im Monat, Schwelle 0,1 bis 1.000 TB mit einer Nachkommastelle, Behebung beim Monatswechsel; Zählerstand nicht in Sicherungen; Rückrollen auf v1.10 liest die Datenbank weiter (Unit-Tests mit eingestellter Uhr) |
 | T68 | Listenmasken: Tabelle und Masken wie die einfache Mengenfassung, Anfrage liefert genau die Listen, die sie sperren würden (Zufallsvergleich); eindeutige Einträge mit Elterndomain anderer Listen, Ausnahmen und Freigaben; Zählung beteiligt/allein über den Handler, Ausnahmen und Freigaben für keine Liste, Stunden nach 14 Tagen gelöscht, Entfernen mit der Liste; Speicher des Neuaufbaus mit den echten Standardlisten gemessen |
 | T69 | Komponentenwahl: Rückfrage je Komponente ohne Vorgabe (leere und ungültige Antworten wiederholt, Ende der Eingabe als nein), Zusammenfassung, Abbruch ohne Änderung; `--komponenten` mit Liste und `keine`, unbekannte und doppelte IDs abgelehnt, Pflicht ohne Terminal, beim Fortsetzen einer abgebrochenen Erstinstallation übernommen, auf eingerichteter Installation abgelehnt; RAM-Prüfung (alle Komponenten passen auf 2 GB, nicht auf 1,5 GiB); entfallene `--ohne-*`-Schalter mit Hinweis; im Labor frische Installation mit allen und mit keiner Komponente |
-| T70 | Tor-Freigaben: Chiffrat aus dem Browser mit Go-age entschlüsselbar (Name, Typ, Inhalt im Chiffrat); Passwortprüfung nur über Kopf und Nonce; Teilupload mit Wiederaufnahme, Größen- und Kopfprüfung; Download zählt nur vollständig, Grenze 1/10/unbegrenzt sperrt sofort und beendet nach zwei Minuten Nachlauf; Ablauf, vorzeitiges Ende und letzter Download löschen Datei und Onion, Einträge 30 Tage sichtbar; höchstens 20 aktive; Onion-Seite ohne Date-, Server- und Domainangaben; Onion-Schlüssel im Tor-Format mit passender Adresse; Broker nur für root und fw-torablage; Abwahl löscht alles; Update schaltet nur bei passenden Voraussetzungen ein; im Labor Upload, Download über Tor, Ablauf und Abwahl |
+| T70 | Tor-Freigaben: Chiffrat aus dem Browser mit Go-age entschlüsselbar (Name, Typ, Inhalt im Chiffrat); Passwortprüfung nur über Kopf und Nonce; Teilupload mit Wiederaufnahme, auch nach neuer Anmeldung, Größen- und Kopfprüfung; keine feste Höchstgröße, Grenze folgt dem freien Platz, Rest eines laufenden Uploads zählt einmal; Dateien ab 8 GiB mit richtiger Größe; Download zählt nur vollständig, Grenze 1/10/unbegrenzt sperrt sofort und beendet nach zwei Minuten Nachlauf; Ablauf, vorzeitiges Ende und letzter Download löschen Datei und Onion, Einträge 30 Tage sichtbar; höchstens 20 aktive; Onion-Seite ohne Date-, Server- und Domainangaben; Onion-Schlüssel im Tor-Format mit passender Adresse; Broker nur für root und fw-torablage; Abwahl löscht alles; Update schaltet nur bei passenden Voraussetzungen ein; im Labor Upload, Download über Tor, Ablauf und Abwahl |
 | T71 | XMPP: Konfiguration ohne MAM und ohne Selbstregistrierung, Föderation an/aus mit `s2s_secure_auth` und Port 5269 nur mit Föderation; Portdatei nur mit festen Ports; Namen (Form, reserviert, gesperrt, Grundform); Konto, Passwort und Löschen über den Admin-Socket mit sicherer Lua-Zeichenkette; Block mit 1–200 Konten, gegenseitigen Kontakten, Rückbau bei Fehler, Ablauf löscht; höchstens 500 Konten; PIN: Länge, falsche PIN zählt, 3 je Quelle, 10 je Stunde, nach 100 geschlossen mit Meldung, Höchstzahl schließt, Tagesmeldung genau einmal; Seite prüft Host und Origin, strenge Header; Uploads eines Kontos werden mit ihm gelöscht; Adminseite mit frischer Bestätigung; inaktive Konten: Löschtag aus letzter Aktivität oder Anlage, Vorwarnung genau einmal je Zeitraum, Löschung frühestens 14 Tage danach, neue Aktivität setzt zurück, nie bei verbundenem Konto, unbekanntem Zustand, unlesbaren Daten oder Schalter; gesperrte Namen (Grundform, Blöcke, Ablauf nach 12 Monaten); Meldungen nur mit Zahlen; OMEMO-Geräte: Aktivität aus Nachricht, Bündel, Liste und Ressource, Entfernen nach 28 Tagen samt Bündel (beide Fassungen), verbundene Geräte bleiben, Wiedereintrag möglich; im Labor: Anmeldung mit Conversations und Gajim, Gruppenchat, Upload, AppArmor ohne Verstöße |
 | T72 | Empfohlene Befehle: jeder empfohlene Root-Befehl von `familienwoelkchen` in Programm, Seiten, Vorlagen und Hauptdokumenten nennt einen echten Unterbefehl mit gültigen Optionen, Diagnose-Namen und Zugängen; jede Anmeldeseite empfiehlt `account-reset` mit ihrem eigenen Zugang; die Startseite verlinkt tor. genau bei aktiven Tor-Freigaben und wird bei Wahl und Abwahl neu geschrieben; die VPN-Eingangsregeln lassen die Komponentenports zu (XMPP aus dem eigenen VPN), ohne eine Netzänderung mit SSH-Bestätigung auszulösen |
 | T73 | Root und Dienstordner: Symlinks in Ordnern von fw-admin, fw-maild und fw-etherpad ändern weder Rechte noch Inhalt fremder Dateien; neue Pfadaufrufe für Rechte fallen im Wächtertest auf; Sicherungsschlüssel nur als root im Terminal, Broker ohne Operation dafür; Anmeldeschutz: gleichzeitige Fehlversuche überschreiten die Grenze nicht, bekannte Mailprogramme bleiben angemeldet, ohne Anmeldeschutz keine Anmeldung; Update, kleine Sicherung und Wiederherstellung nach SIGKILL und Stromausfall: alter Stand vollständig zurück, Dienste laufen, danach gelingt der Vorgang; im Labor mit Nextcloud |
 | T74 | GPS: falsches Login oder Passwort abgelehnt; unbrauchbare, zu alte, zu dichte und künftige Meldungen angenommen, aber nicht gespeichert; Standorte nach 24 Stunden aus Datenbank und Schreibprotokoll gelöscht; Anhalten löscht und verwirft, auch nachgereichte Punkte; Einrichtungslink und QR-Code nur einmal und mit genau den gültigen Zugangsdaten; Freigabelink nur mit 4, 8, 12 oder 24 Stunden, ohne Verlauf, Akku, Login und ohne Standort im Seitentext, nach Ablauf und Beenden 404; Kartenleser übersteht jede beschädigte Datei; Karte nur mit passendem SHA-256 und nie in die Sicherheitsreserve; fehlende Karte hält kein Update auf; Abfragen der offenen Karte verlängern die Sitzung nicht; im Labor Meldung im Format von OwnTracks über HTTPS, Karte und Link außerhalb der Karte im Browser, Wahl, Abwahl und Update |
 | T75 | Installer und Jobausführer: Hält der Installer die Sperre, endet der Jobausführer ohne Aufräumen, Zeitplan und Aufträge; läuft ein Auftrag, wartet der Installer, nennt ihn und liest erst danach den Zustand; Wiederherstellung und Vollbackup verhindern einen Installer und umgekehrt; der vom Jobausführer gestartete Installer blockiert sich nicht; unlesbarer Betriebsspeicher hält eine Reparatur nicht auf; im Labor frische Installation aller Komponenten, während der Jobausführer alle zwei Sekunden startet; Schlussmeldung nennt genau die von nftables geöffneten Ports |
 | T76 | Update bei knapper Platte: Unter dem nötigen Platz und bei abgelehnter Vorprüfung wird zurückgestellt, ohne dass ein Dienst neu startet, mit Grund und Zahlen; zwischen 6 und 9,4 GiB frei gelingt das Update; ein mitten im Lauf getöteter Installer führt auch unter 4,5 GiB freiem Platz zur vollständigen Rücknahme; danach bleibt keine Reservierung übrig; nach unvollständiger Rücknahme laufen die Dienste wieder; im Labor auch der Weg eines Servers, der am Update auf v2.7 gescheitert ist |
+| T77 | Neuinstallation aus dem Vollbackup: Server mit allen Komponenten und echten Clients (Nextcloud-Programm, IMAP, XMPP, OwnTracks, WireGuard, Lernspiele), Umzugsbackup, frische VM mit kleinerem Nextcloud-Speicher, ein Restore-Befehl; danach jeder Client ohne Änderung angemeldet, ETags und UIDs gleich, wartende Nachricht, Einladungscode, Links, Erscheinungsbild und Port-25-Nachweis gültig; dieselben Dienste wie vorher; Umzugsmodus: Abbruch und Stromausfall im Download starten alles wieder, nach vollständiger Auslieferung bleibt alles auch über Neustart angehalten, kein Update, kein Fehlalarm, „Umzug abbrechen“ gibt frei; fehlende Komponente, fremde Domain, zu kleine Festplatte vor dem Lesen abgelehnt; zu kleiner Bereich wird vergrößert; abgeschnittenes Archiv ändert nichts |
+| T78 | Paketquellen: Spiegel des Anbieters in `sources.list`, `*.list` und `*.sources` werden bei Installation, Update und vor dem Wartungslauf durch deb.debian.org und security.debian.org ersetzt, der erste Stand ist gesichert, Quellen von FamilienWölkchen bleiben, fremde Quellen unverändert und Abbruch der Vorprüfung, Wiederholung ohne Änderung; `apt-get update` ohne Fehler |
 
 Datenschutztests können nur die untersuchten Pfade und Versionen nachweisen;
 zusätzlich sind Konfiguration und Datenmodell zu prüfen. Ein einfaches Suchen nach

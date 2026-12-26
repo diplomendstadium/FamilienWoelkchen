@@ -22,6 +22,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/metrik"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/platte"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/u2"
@@ -260,6 +261,8 @@ type installStand struct {
 		IPv6     string `json:"ipv6"`
 		UseIPv6  bool   `json:"ipv6_aktiv"`
 		Etherpad bool   `json:"etherpad"`
+		// DNSFilter ist die Wahl der Erstinstallation (Sperrlisten).
+		DNSFilter bool `json:"dnsfilter"`
 		// OhneNextcloud: seit v2.1 wählbar (fehlt bei früheren Zuständen).
 		OhneNextcloud bool `json:"ohne_nextcloud"`
 	} `json:"eingaben"`
@@ -419,6 +422,7 @@ func init() {
 					"diagnose":         diagnoseDaten(),
 					"benachrichtigung": map[string]any{"weg": Zustellweg.Beschreibung(), "offen": offen, "arten": arten},
 				}
+				_, out["umzug"] = sicherung.LeseUmzug()
 				js, _ := jobs()
 				if j, err := js.Letzter(ctx, "selbsttest"); err == nil {
 					out["selbsttest"] = j

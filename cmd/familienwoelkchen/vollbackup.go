@@ -8,7 +8,8 @@ package main
 // weiterreicht. Keine Kopie auf Platte, konstante Puffer.
 //
 // Sperren: Nextcloud im Wartungsmodus und Dovecot gestoppt bis zum letzten
-// Byte; Etherpad nur kurz für seine Kopie. Eine Markierung auf Platte sorgt
+// Byte; Etherpad nur kurz für seine Kopie. Für einen Umzug (umzug.go) bleiben
+// alle Dienste mit Nutzerdaten danach angehalten. Eine Markierung auf Platte sorgt
 // dafür, dass Sperren nach Absturz, Abbruch oder Neustart aufgehoben werden
 // (ExecStopPost und Jobausführer).
 
@@ -25,23 +26,23 @@ import (
 	"os/signal"
 	"os/user"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
-	"github.com/diplomendstadium/FamilienWoelkchen/internal/dnsfilter"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/broker"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/ereignis"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
-	lernensicherung "github.com/diplomendstadium/FamilienWoelkchen/internal/lernen/sicherung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/u1"
-	"github.com/diplomendstadium/FamilienWoelkchen/internal/vpn"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/xmpp"
 )
 
 // basisManifest füllt Versionen und Domain der Installation.
@@ -49,6 +50,7 @@ func basisManifest(ctx context.Context, l *laufzeit) sicherung.Manifest {
 	m := sicherung.Manifest{}
 	if st, err := install.LoadState(); err == nil && st != nil {
 		m.Programmversion, m.Domain = st.Version, st.Inputs.Domain
+		m.Wahl = install.KomponentenText(aktuelleWahl(st))
 	}
 	if s, ok, _ := u1.LeseStand(ctx, l.db); ok {
 		m.HoechsteFreigabe = s.Hoechste.String()
@@ -65,6 +67,7 @@ func vollbackupCmd(args []string, stderr io.Writer) int {
 		if _, err := sperrenAufheben(context.Background(), sicherung.VollSperre); err != nil {
 			fmt.Fprintln(os.Stderr, "Sperren des Vollbackups nicht aufgehoben:", err)
 		}
+		vollArbeitLeeren(context.Background())
 		return 0
 	}
 	if len(args) != 0 {
@@ -169,8 +172,12 @@ func vollLauf(ctx context.Context, l *laufzeit, a sicherung.VollAuftragDaten) st
 	l.js.Fortschritt(ctx, a.Job, 1, 0)
 	nc := a.Nextcloud && nextcloud.Installiert()
 	ml := a.Mail && mail.Installiert()
-	sp, _ := json.Marshal(sicherung.VollSperreDaten{Nextcloud: nc, Mail: ml, Seit: time.Now().Unix()})
-	if err := os.WriteFile(sicherung.VollSperre, sp, 0o600); err != nil {
+	// Ein schon angehaltener Server bleibt es, auch wenn dieses Vollbackup
+	// scheitert: Es ändert nichts daran, dass das vorige gilt.
+	vorher, warUmzug := sicherung.LeseUmzug()
+	umzug := a.Umzug || warUmzug
+	if err := schreibeSperre(sicherung.VollSperre, sicherung.VollSperreDaten{Nextcloud: nc && !umzug, Mail: ml && !umzug,
+		Umzug: umzug && !warUmzug, Seit: time.Now().Unix()}); err != nil {
 		return melde("SICHERUNG_VOLL_SPERRE")
 	}
 	var freigaben []func()
@@ -183,62 +190,49 @@ func vollLauf(ctx context.Context, l *laufzeit, a sicherung.VollAuftragDaten) st
 		for i := len(freigaben) - 1; i >= 0; i-- {
 			freigaben[i]()
 		}
-		os.Remove(sicherung.VollSperre)
 	}
-	defer freigeben()
+	// Im Umzugsmodus endet die Sperre erst, wenn feststeht, ob das Archiv
+	// vollständig beim Browser ist.
+	ausgeliefert := false
+	defer func() {
+		freigeben()
+		if umzug && !warUmzug && !ausgeliefert {
+			if err := umzugFreigeben(context.Background()); err != nil {
+				log.Printf("Dienste nach abgebrochenem Umzugsbackup nicht vollständig gestartet, nächster Versuch folgt: %v", err)
+				return // VollSperre bleibt; der Jobausführer wiederholt es
+			}
+		}
+		os.Remove(sicherung.VollSperre)
+	}()
+	if umzug && !warUmzug {
+		if err := umzugBeginnen(ctx); err != nil {
+			log.Printf("Umzug nicht begonnen: %v", err)
+			return melde("SICHERUNG_VOLL_UMZUG")
+		}
+		vorher, _ = sicherung.LeseUmzug()
+	}
 	m := basisManifest(ctx, l)
 	jetzt := time.Now().UTC().Format(time.RFC3339)
 	m.Erstellt, m.Konsistenz = jetzt, jetzt
 	m.Fristen = map[string]string{"archiv": "Heruntergeladenes Archiv: liegt außerhalb der automatischen Löschung des Servers"}
-	m.Ausschluesse = append([]string{}, sicherung.Ausschluesse...)
+	adapter, aus := adapterListe(l, nc, ml, umzug, false)
+	m.Ausschluesse = append(append([]string{}, sicherung.Ausschluesse...), aus...)
 	klein := map[string][]sicherung.Datei{}
 	gross := map[string][]sicherung.Quelle{}
-	strom := func(sa sicherung.StromAdapter) error {
-		k, g, f, err := sa.StromSichern(ctx)
-		freigaben = append(freigaben, f)
+	for _, ad := range adapter {
+		var err error
+		if sa, ok := ad.(sicherung.StromAdapter); ok {
+			var frei func()
+			klein[ad.Name()], gross[ad.Name()], frei, err = sa.StromSichern(ctx)
+			freigaben = append(freigaben, frei)
+		} else {
+			klein[ad.Name()], err = ad.Sichern(ctx)
+		}
 		if err != nil {
-			return err
-		}
-		m.Komponenten = append(m.Komponenten, sicherung.Komponente{Name: sa.Name(), Schema: sa.Schema()})
-		klein[sa.Name()], gross[sa.Name()] = k, g
-		return nil
-	}
-	if nc {
-		if err := strom(nextcloud.Adapter{}); err != nil {
-			return melde("SICHERUNG_VOLL_NEXTCLOUD")
-		}
-		m.Ausschluesse = append(m.Ausschluesse, sicherung.AusschlussNextcloudTeile)
-	} else if nextcloud.Installiert() {
-		m.Ausschluesse = append(m.Ausschluesse, sicherung.AusschlussNextcloudAbgewaehlt)
-	}
-	if ml {
-		if err := strom(mailAdapter()); err != nil {
-			return melde("SICHERUNG_VOLL_MAIL")
-		}
-	} else if mail.Installiert() {
-		m.Ausschluesse = append(m.Ausschluesse, sicherung.AusschlussMailAbgewaehlt)
-	}
-	kleine := []sicherung.Adapter{sicherung.Betrieb{DB: l.db}}
-	if etherpad.Installiert() {
-		kleine = append(kleine, etherpad.Adapter{})
-	}
-	if vpn.Installiert() {
-		kleine = append(kleine, vpn.Adapter{})
-	}
-	if dnsfilter.Installiert() {
-		kleine = append(kleine, dnsfilter.Adapter{})
-	}
-	if lernensicherung.Installiert() {
-		kleine = append(kleine, lernensicherung.Adapter{})
-		m.Ausschluesse = append(m.Ausschluesse, lernensicherung.AusschlussSchluessel)
-	}
-	for _, ad := range kleine {
-		ds, err := ad.Sichern(ctx)
-		if err != nil {
-			return melde("SICHERUNG_VOLL_" + map[bool]string{true: "BETRIEB", false: "KOMPONENTE"}[ad.Name() == "betrieb"])
+			log.Printf("Vollbackup: %s nicht gesichert: %v", ad.Name(), err)
+			return melde("SICHERUNG_VOLL_" + strings.ToUpper(ad.Name()))
 		}
 		m.Komponenten = append(m.Komponenten, sicherung.Komponente{Name: ad.Name(), Schema: ad.Schema()})
-		klein[ad.Name()] = ds
 	}
 
 	l.js.Fortschritt(ctx, a.Job, 2, 0)
@@ -288,6 +282,13 @@ func vollLauf(ctx context.Context, l *laufzeit, a sicherung.VollAuftragDaten) st
 	if err != nil || n != s.Laenge {
 		return "SICHERUNG_VOLL_ABGEBROCHEN"
 	}
+	if umzug {
+		vorher.Fertig = true
+		if err := sicherung.SchreibeUmzug(vorher); err != nil {
+			return "SICHERUNG_VOLL_UMZUG"
+		}
+	}
+	ausgeliefert = true
 	now := time.Now()
 	betriebdb.SetzeEinstellung(context.Background(), l.db, keyLetztesVoll, strconv.FormatInt(now.Unix(), 10), now)
 	l.ev.ResolveParam(context.Background(), "BACKUP_ERINNERUNG", "system", "")
@@ -331,6 +332,18 @@ func (f *fortschrittSchreiber) Write(b []byte) (int, error) {
 	return n, err
 }
 
+// schreibeSperre vermerkt die Sperren einer Sicherung. Der Vermerk muss vor der
+// ersten Sperre sicher auf der Platte liegen, sonst hebt sie nach einem
+// Stromausfall niemand auf.
+func schreibeSperre(pfad string, d sicherung.VollSperreDaten) error {
+	b, err := json.Marshal(d)
+	if err != nil {
+		return err
+	}
+	_, err = sysx.WriteFileAtomic(pfad, b, 0o600, os.Geteuid(), os.Getegid())
+	return err
+}
+
 // sperrenAufheben hebt die Sperren einer Sicherung auf (Vollbackup:
 // ExecStopPost des Dienstes; Jobausführer nach Abbruch oder Neustart; kleine
 // Sicherung nach jedem Lauf). Scheitert ein Teil, bleibt der Vermerk für den
@@ -343,6 +356,16 @@ func sperrenAufheben(ctx context.Context, pfad string) (war bool, err error) {
 		}
 		// Unlesbar: vorsichtshalber alles aufheben.
 		sp = sicherung.VollSperreDaten{Nextcloud: true, Mail: true}
+	}
+	if u, offen := sicherung.LeseUmzug(); offen && u.Fertig {
+		// Für einen Umzug angehalten: Nichts wird freigegeben.
+		return true, os.Remove(pfad)
+	}
+	if sp.Umzug {
+		if err := umzugFreigeben(ctx); err != nil {
+			return true, err
+		}
+		return true, os.Remove(pfad)
 	}
 	var fehler []error
 	starten := func(unit string) {
@@ -368,19 +391,49 @@ func sperrenAufheben(ctx context.Context, pfad string) (war bool, err error) {
 	return true, os.Remove(pfad)
 }
 
+// vollArbeitLeeren löscht Datenbankauszüge und Schnappschüsse eines
+// abgebrochenen Vollbackups.
+func vollArbeitLeeren(ctx context.Context) {
+	if _, err := os.Stat(sicherung.VollArbeit); err != nil {
+		return
+	}
+	if xmpp.Gewaehlt() {
+		if st, err := install.LoadState(); err == nil && st != nil {
+			broker.XMPPDaten(ctx, "schnappschuss-weg", st.Inputs.Domain)
+		}
+	}
+	if err := os.RemoveAll(sicherung.VollArbeit); err != nil {
+		log.Printf("Arbeitsordner des Vollbackups nicht gelöscht: %v", err)
+	}
+}
+
+// verwaisteSperren hebt Sperren ohne laufendes Vollbackup auf. umzug: Der Server
+// ist für einen Umzug angehalten, dessen Archiv nie ankam; das zählt auch dann,
+// wenn der Vermerk fehlt.
+func verwaisteSperren(ctx context.Context, pfad string, umzug bool) (war bool, err error) {
+	if war, err = sperrenAufheben(ctx, pfad); err != nil || war || !umzug {
+		return war, err
+	}
+	return true, umzugFreigeben(ctx)
+}
+
 // vollVerwaist beendet Vollbackup-Jobs, deren Dienst nicht mehr läuft, und
 // hebt liegengebliebene Sperren auf (Jobausführer, auch nach dem Booten).
 func vollVerwaist(ctx context.Context, l *laufzeit) {
+	// Erst den Umzug lesen, dann den Dienst fragen: Ein gerade beginnendes
+	// Vollbackup gilt so nie als verwaist.
+	umzug, offen := sicherung.LeseUmzug()
 	aktiv := unitAktiv(ctx, sicherung.VollUnit)
 	war := false
 	if !aktiv {
 		var err error
-		if war, err = sperrenAufheben(ctx, sicherung.VollSperre); err != nil {
+		if war, err = verwaisteSperren(ctx, sicherung.VollSperre, offen && !umzug.Fertig); err != nil {
 			log.Printf("Sperren des Vollbackups nicht aufgehoben, nächster Versuch folgt: %v", err)
 			return
 		}
 	}
 	if war {
+		vollArbeitLeeren(ctx)
 		l.ev.RecordParam(ctx, "JOB_UNTERBROCHEN", "system", sicherung.VollJob)
 		// Nach Absturz oder Abbruch ist alles aufgeräumt; der Fehlerzustand
 		// der Unit hat keine weitere Bedeutung.

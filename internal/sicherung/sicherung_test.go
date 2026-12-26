@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -22,6 +23,11 @@ import (
 )
 
 func cmp(a, b string) int { return version.Compare(version.MustParse(a), version.MustParse(b)) }
+
+// lesen liest ein Archiv mit dem Betriebsadapter.
+func lesen(r io.Reader, id *age.X25519Identity) (*Inhalt, error) {
+	return Leser{Adapter: map[string]Adapter{"betrieb": Betrieb{}}, NurPruefen: true}.Lesen(context.Background(), r, id)
+}
 
 func archiv(t *testing.T, empf *age.X25519Recipient, ver string, dateien map[string][]Datei) []byte {
 	var buf bytes.Buffer
@@ -53,7 +59,7 @@ func TestSichernUndWiederherstellen(t *testing.T) {
 		t.Fatal("Archiv nicht verschlüsselt")
 	}
 	id, _ := ParseSchluessel(priv)
-	in, err := Lesen(bytes.NewReader(a), id)
+	in, err := lesen(bytes.NewReader(a), id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,10 +83,7 @@ func TestSichernUndWiederherstellen(t *testing.T) {
 	if err := PruefeManifest(ohne, ad, "v0.1", "v0.1", cmp); !errors.Is(err, ErrVersion) {
 		t.Fatal(err)
 	}
-	if err := ad["betrieb"].Pruefen(in.Manifest.Komponenten[0], in.Dateien["betrieb"]); err != nil {
-		t.Fatal(err)
-	}
-	if err := ad["betrieb"].Wiederherstellen(ctx, in.Dateien["betrieb"]); err != nil {
+	if err := Einspielen(ctx, ad["betrieb"], in.Dateien["betrieb"]); err != nil {
 		t.Fatal(err)
 	}
 	if betriebdb.Einstellung(ctx, ziel, "u1.verzoegerung_tage", "") != "7" || betriebdb.Einstellung(ctx, ziel, "sicherung.empfaenger", "") != "" {
@@ -94,7 +97,7 @@ func TestFalscherSchluesselUndManipulation(t *testing.T) {
 	a := archiv(t, r, "v0.1", map[string][]Datei{"betrieb": {{Name: "einstellungen.json", Daten: []byte(`{}`)}}})
 	fremd, _, _ := NeuerSchluessel()
 	fid, _ := ParseSchluessel(fremd)
-	if _, err := Lesen(bytes.NewReader(a), fid); !errors.Is(err, ErrSchluessel) {
+	if _, err := lesen(bytes.NewReader(a), fid); !errors.Is(err, ErrSchluessel) {
 		t.Fatal(err)
 	}
 	// Verändertes Chiffrat: age erkennt die Manipulation.
@@ -103,7 +106,7 @@ func TestFalscherSchluesselUndManipulation(t *testing.T) {
 	id2, _ := ParseSchluessel(priv2)
 	a2 := archiv(t, r2, "v0.1", map[string][]Datei{"betrieb": {{Name: "einstellungen.json", Daten: []byte(`{}`)}}})
 	a2[len(a2)-20] ^= 1
-	if _, err := Lesen(bytes.NewReader(a2), id2); err == nil {
+	if _, err := lesen(bytes.NewReader(a2), id2); err == nil {
 		t.Fatal("manipuliertes Archiv angenommen")
 	}
 	if _, err := ParseEmpfaenger("age1plugin1xyz"); err == nil {
@@ -163,7 +166,7 @@ func TestTraversalSymlinkUndBombe(t *testing.T) {
 		},
 	}
 	for name, f := range faelle {
-		if _, err := Lesen(bytes.NewReader(roh(t, r, f)), id); err == nil {
+		if _, err := lesen(bytes.NewReader(roh(t, r, f)), id); err == nil {
 			t.Errorf("%s angenommen", name)
 		}
 	}
@@ -361,5 +364,58 @@ func TestAbkuerzungenInBetriebssicherung(t *testing.T) {
 		if err := b.Wiederherstellen(ctx, map[string][]byte{ds[0].Name: ds[0].Daten, "abkuerzungen.json": []byte(boese)}); err == nil {
 			t.Errorf("%q angenommen", boese)
 		}
+	}
+}
+
+// Erscheinungsbild und Schlüssel des Podcast-Proxys kommen mit (v2.9): Der
+// Schlüssel steht in lokal gespeicherten Dateien der Nutzer.
+func TestErscheinungsbildUndProxySchluessel(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	alt, neu := filepath.Join(dir, "alt.env"), filepath.Join(dir, "neu.env")
+	schluessel := "FW_PROXY_SCHLUESSEL=" + strings.Repeat("ab", 32) + "\n"
+	os.WriteFile(alt, []byte(schluessel), 0o600)
+	fremd := "FW_PROXY_SCHLUESSEL=" + strings.Repeat("cd", 32) + "\n"
+	os.WriteFile(neu, []byte(fremd), 0o600)
+	db, _ := betriebdb.Open(filepath.Join(dir, "a.db"))
+	defer db.Close()
+	betriebdb.SetzeEinstellung(ctx, db, "erscheinungsbild", "matrix", time.Now())
+	betriebdb.SetzeEinstellung(ctx, db, SchluesselMail, "aus", time.Now())
+	ds, err := Betrieb{DB: db, ProxySchluessel: alt}.Sichern(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dateien := map[string][]byte{}
+	for _, d := range ds {
+		dateien[d.Name] = d.Daten
+	}
+	ziel, _ := betriebdb.Open(filepath.Join(dir, "b.db"))
+	defer ziel.Close()
+	bild, proxy := 0, 0
+	b := Betrieb{DB: ziel, ProxySchluessel: neu, NachErscheinungsbild: func() error { bild++; return nil }, NachProxySchluessel: func() error { proxy++; return nil }}
+	rueck := t.TempDir()
+	if err := b.RueckwegAnlegen(ctx, rueck); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Pruefen(Komponente{Schema: 1}, dateien); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Wiederherstellen(ctx, dateien); err != nil {
+		t.Fatal(err)
+	}
+	k, _ := os.ReadFile(neu)
+	if string(k) != schluessel || bild != 1 || proxy != 1 || betriebdb.Einstellung(ctx, ziel, "erscheinungsbild", "") != "matrix" ||
+		betriebdb.Einstellung(ctx, ziel, SchluesselMail, "") != "aus" {
+		t.Fatalf("%q %d %d", k, bild, proxy)
+	}
+	if err := b.Zuruecknehmen(ctx, rueck); err != nil {
+		t.Fatal(err)
+	}
+	if k, _ := os.ReadFile(neu); string(k) != fremd || betriebdb.Einstellung(ctx, ziel, "erscheinungsbild", "") != "" {
+		t.Fatalf("Rückweg: %q", k)
+	}
+	dateien[sProxySchluessel] = []byte("FW_PROXY_SCHLUESSEL=x\nBOESE=1\n")
+	if err := b.Pruefen(Komponente{Schema: 1}, dateien); !errors.Is(err, ErrInhalt) {
+		t.Fatal("fremder Inhalt angenommen:", err)
 	}
 }

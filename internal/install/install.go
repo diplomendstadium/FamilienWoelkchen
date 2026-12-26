@@ -44,6 +44,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/progress"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/releasekey"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/releaseverify"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sonstiges"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sshsig"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
@@ -205,6 +206,10 @@ func Run(ctx context.Context, opt Options) int {
 		return ExitStep
 	}
 	in.st = st
+	if _, offen := sicherung.LeseUmzug(); offen && !opt.CheckOnly && !ruecknahme() {
+		fmt.Fprintln(in.out, umzugText)
+		return ExitUsage
+	}
 	if opt.Update && (st == nil || st.Steps["zugaenge"] != "erledigt" || opt.ReleaseDir == "") {
 		fmt.Fprintln(in.out, "--aktualisieren setzt eine vollständige Installation und --release-dir voraus.")
 		return ExitUsage
@@ -856,25 +861,8 @@ func extractProgram(archive, dir, ver string) error {
 // --- Schritt 2: Paketquellen ---------------------------------------------
 
 func (in *installer) stepSources(ctx context.Context) error {
-	files, _ := filepath.Glob("/etc/apt/sources.list.d/*.sources")
-	files = append(files, "/etc/apt/sources.list")
-	files, _ = appendGlob(files, "/etc/apt/sources.list.d/*.list")
-	for _, f := range files {
-		if strings.HasPrefix(filepath.Base(f), "familienwoelkchen-") {
-			continue
-		}
-		b, err := os.ReadFile(f)
-		if err != nil {
-			continue
-		}
-		nb := dropBackports(filepath.Base(f), b)
-		if string(nb) == string(b) {
-			continue
-		}
-		st, _ := os.Stat(f)
-		if _, err := put(f, nb, st.Mode().Perm()); err != nil {
-			return err
-		}
+	if _, err := DebianQuellen(); err != nil {
+		return err
 	}
 	if _, err := put("/etc/apt/keyrings/familienwoelkchen-caddy.asc", file("caddy-archive-keyring.asc"), 0o644); err != nil {
 		return err
@@ -896,36 +884,6 @@ func (in *installer) stepSources(ctx context.Context) error {
 	}
 	_, err := put("/etc/apt/preferences.d/familienwoelkchen-caddy.pref", file("caddy.pref"), 0o644)
 	return err
-}
-
-func appendGlob(list []string, pattern string) ([]string, error) {
-	m, err := filepath.Glob(pattern)
-	return append(list, m...), err
-}
-
-// dropBackports entfernt trixie-backports (SPEC.md 5.4: nur trixie,
-// trixie-updates und trixie-security).
-func dropBackports(name string, b []byte) []byte {
-	lines := strings.Split(string(b), "\n")
-	for i, l := range lines {
-		if strings.HasSuffix(name, ".sources") {
-			if v, ok := strings.CutPrefix(l, "Suites:"); ok {
-				var keep []string
-				for _, s := range strings.Fields(v) {
-					if s != "trixie-backports" {
-						keep = append(keep, s)
-					}
-				}
-				lines[i] = "Suites: " + strings.Join(keep, " ")
-			}
-			continue
-		}
-		f := strings.Fields(l)
-		if len(f) >= 3 && (f[0] == "deb" || f[0] == "deb-src") && contains(f, "trixie-backports") {
-			lines[i] = "# FamilienWölkchen: entfernt (nur trixie, trixie-updates, trixie-security): " + l
-		}
-	}
-	return []byte(strings.Join(lines, "\n"))
 }
 
 func contains(s []string, v string) bool {
@@ -1017,7 +975,7 @@ func (in *installer) stepPackages(ctx context.Context) error {
 	}()
 	in.disp.Activity("Paketlisten aktualisieren")
 	if err := in.run(ctx, "apt-get", "-q", "update"); err != nil {
-		return failStep(ExitStep, "Paketlisten nicht ladbar", "Verbindung zu den Debian-Spiegeln und zu dl.cloudsmith.io (Caddy) und deb.nodesource.com (Node.js) prüfen und erneut aufrufen.")
+		return failStep(ExitStep, "Paketlisten nicht ladbar", "Verbindung zu deb.debian.org, security.debian.org, dl.cloudsmith.io (Caddy), packages.prosody.im (Prosody) und deb.nodesource.com (Node.js) prüfen und erneut aufrufen.")
 	}
 	// Postfix ohne eigene Grundkonfiguration installieren (main.cf schreibt stepMail).
 	if _, err := sysx.Output(ctx, sysx.Cmd{Prog: "debconf-set-selections", Stdin: strings.NewReader(mailDebconf), Timeout: time.Minute}); err != nil {

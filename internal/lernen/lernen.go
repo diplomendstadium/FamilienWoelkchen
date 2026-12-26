@@ -27,6 +27,8 @@ const (
 	// von der Datenbank und gehört nicht in die Sicherung: Ohne ihn sind
 	// offene Codes nach einer Wiederherstellung auf neuem Server ungültig.
 	SchluesselPfad = "/etc/familienwoelkchen/geheim/lernen-codes.key"
+	// SchluesselLaenge ist die Mindestlänge des Schlüssels in Bytes.
+	SchluesselLaenge = 32
 	// SchluesselCredential ist der Name unter $CREDENTIALS_DIRECTORY.
 	SchluesselCredential = "codeschluessel"
 	RunDir               = "/run/familienwoelkchen-lernen"

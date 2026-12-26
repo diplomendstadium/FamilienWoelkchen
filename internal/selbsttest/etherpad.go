@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
 )
@@ -25,7 +26,14 @@ func (r *runner) etherpadPruefen(ctx context.Context) {
 	c, err := etherpad.NeuerClient()
 	var u etherpad.Uebersicht
 	if err == nil {
-		u, err = c.Uebersicht(ctx)
+		// Direkt nach einem Start, etwa nach dem Einspielen einer Sicherung,
+		// braucht Etherpad einige Sekunden.
+		for ende := time.Now().Add(30 * time.Second); ; {
+			if u, err = c.Uebersicht(ctx); err == nil || ctx.Err() != nil || time.Now().After(ende) || show(ctx, etherpad.Unit, "ActiveState") != "active" {
+				break
+			}
+			time.Sleep(time.Second)
+		}
 	}
 	switch {
 	case err != nil:

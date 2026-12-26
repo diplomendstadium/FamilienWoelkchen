@@ -135,7 +135,7 @@
       d.addPassphrase(passwort);
       var klar = await d.decrypt(r.body.pipeThrough(zaehler));
       lese = leser(klar);
-      var name = "", typ = "application/octet-stream";
+      var name = "", typ = "application/octet-stream", paxGroesse = -1;
       for (;;) {
         var kopf = await lese.genau(512);
         var art = String.fromCharCode(kopf[156]);
@@ -143,6 +143,8 @@
         if (art === "x") {
           var p = pax(await lese.genau(block(groesse)).then(function (b) { return b.subarray(0, groesse); }));
           if (p.path) name = p.path;
+          // Ab 8 GiB steht die Größe nur hier; das Feld im Kopf ist zu klein.
+          if (/^[0-9]{1,15}$/.test(p.size || "")) paxGroesse = parseInt(p.size, 10);
           const t = p[Object.keys(p).find((k) => k.endsWith(".typ"))];
           if (t && /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(t)) typ = t;
           continue;
@@ -152,10 +154,17 @@
           var praefix = text(kopf.subarray(345, 500)).replace(/\0.*$/, "");
           name = (praefix ? praefix + "/" : "") + text(kopf.subarray(0, 100)).replace(/\0.*$/, "");
         }
-        var teile = [];
-        await lese.teile(groesse, function (v) { teile.push(v.slice()); });
+        if (paxGroesse >= 0) groesse = paxGroesse;
+        // Alle 64 MB zu einem Blob zusammenfassen: Der Browser verwaltet Blobs
+        // außerhalb des begrenzten Speichers für Skripte.
+        var teile = [], fertigeTeile = [], offen = 0;
+        await lese.teile(groesse, function (v) {
+          teile.push(v.slice());
+          offen += v.length;
+          if (offen >= 64 << 20) { fertigeTeile.push(new Blob(teile)); teile = []; offen = 0; }
+        });
         lese.ende();
-        var blob = new Blob(teile, { type: typ });
+        var blob = new Blob(fertigeTeile.concat(teile), { type: typ });
         speichern.href = URL.createObjectURL(blob);
         speichern.download = sichererName(name);
         speichern.textContent = sichererName(name) + " speichern";
@@ -167,7 +176,7 @@
       }
     } catch (err) {
       if (lese) lese.ende();
-      sage(err && err.eigen ? err.message : "Entschlüsseln fehlgeschlagen. Die Datei ist beschädigt oder unvollständig angekommen.");
+      sage(err && err.eigen ? err.message : "Entschlüsseln fehlgeschlagen. Die Datei ist unvollständig angekommen, oder der Arbeitsspeicher reicht nicht. Dann hilft der Weg mit dem Programm age (siehe unten).");
       laden.disabled = false;
     }
   });

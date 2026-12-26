@@ -83,6 +83,9 @@ func (w Wiederherstellung) lesen() (s rueckwegStand, ok bool) {
 	return s, err == nil && json.Unmarshal(b, &s) == nil
 }
 
+// aufPlatte wartet, bis alles Geschriebene auf der Platte liegt.
+var aufPlatte = syscall.Sync
+
 // Ausfuehren sichert den Livestand aller Komponenten und ersetzt sie dann
 // nacheinander mit ersetzen. Bei einem Fehler nimmt es alles zurück; umfasst der
 // Fehler ErrRuecknahmeOffen, gelang das nicht vollständig.
@@ -120,6 +123,7 @@ func (w Wiederherstellung) Ausfuehren(ctx context.Context, namen []string, erset
 				return ErrPlatz
 			}
 		}
+		aufPlatte()
 		for i, n := range namen {
 			if err := ctx.Err(); err != nil {
 				return err
@@ -132,6 +136,9 @@ func (w Wiederherstellung) Ausfuehren(ctx context.Context, namen []string, erset
 				return fmt.Errorf("Komponente %s: %w", n, err)
 			}
 		}
+		// Danach verschwindet der bisherige Stand: Vorher muss der neue ganz auf
+		// der Platte liegen, sonst kostete ein Stromausfall beide.
+		aufPlatte()
 		s.Phase = "fertig"
 		return w.schreiben(s)
 	}

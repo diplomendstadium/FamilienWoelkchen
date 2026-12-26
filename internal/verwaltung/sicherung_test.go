@@ -39,7 +39,7 @@ func TestSicherungsseite(t *testing.T) {
 	}
 	// Ausnahmen stehen direkt beim Vollbackup, die letzte Prüfung daneben
 	// (Prüfung v2.6, M01 und N01).
-	if v := b[strings.Index(b, "<h2>Vollbackup</h2>"):]; !strings.Contains(v, "enthält nie: Tor-Freigaben, XMPP und GPS.") || !strings.Contains(v, "vollständig ausgeliefertes Vollbackup") ||
+	if v := b[strings.Index(b, "<h2>Vollbackup</h2>"):]; !strings.Contains(v, "Nie enthalten: Tor-Freigaben.") || !strings.Contains(v, "vollständig ausgeliefertes Vollbackup") ||
 		!strings.Contains(v, "geprüftes Archiv: <strong>noch keines") {
 		t.Error("Vollbackup ohne Ausnahmen oder Prüfstand:", v)
 	}
@@ -74,6 +74,46 @@ func TestSicherungsseite(t *testing.T) {
 		t.Fatal("ohne Freigabe des Brokers ausgeliefert")
 	}
 	_ = http.StatusOK
+}
+
+// Umzug (v2.9): Das Häkchen geht an den Broker, der angehaltene Server ist
+// deutlich gekennzeichnet und lässt sich mit einem Klick wieder freigeben.
+func TestUmzugsseite(t *testing.T) {
+	u := neueUmgebung(t, "admin")
+	c := u.client()
+	seed, _ := c.einrichten(neuPW)
+	u.uhr.add(6 * time.Minute)
+	opt := "--domain familie.test --ipv6 nein --komponenten nextcloud,xmpp"
+	u.br.daten = map[string]any{
+		"status.sicherung":       map[string]any{"empfaenger_gesetzt": true, "erinnerung_tage": 30, "neuinstallation": opt},
+		"sicherung.voll.starten": map[string]any{"fehler": "SICHERUNG_VOLL_BELEGT"},
+	}
+	b := c.do("GET", "/sicherung", nil).Body.String()
+	if !strings.Contains(b, `name="umzug" value="an">`) || !strings.Contains(b, opt) || strings.Contains(b, "angehalten</h2>") {
+		t.Fatal(b)
+	}
+	c.do("POST", "/sicherung/voll", url.Values{"csrf": {c.csrf("/sicherung")}, "umzug": {"an"}})
+	c.post("/bestaetigen", "passwort", neuPW, "code", c.totpCode(seed))
+	c.do("POST", "/sicherung/voll", url.Values{"csrf": {c.csrf("/sicherung")}, "umzug": {"an"}})
+	if a := fmt.Sprint(u.br.args[len(u.br.args)-1]); a != "map[mail:false nextcloud:false umzug:true]" {
+		t.Fatalf("an den Broker: %s", a)
+	}
+	st := u.br.daten["status.sicherung"].(map[string]any)
+	st["umzug"] = sicherung.UmzugStand{Seit: u.uhr.now().Unix(), Fertig: true, Warteschlange: 2}
+	b = c.do("GET", "/sicherung", nil).Body.String()
+	for _, want := range []string{"Für den Umzug angehalten", "vollständig ausgeliefert", "2 ausgehende Mails warten", "Umzug abbrechen"} {
+		if !strings.Contains(b, want) {
+			t.Errorf("fehlt %q", want)
+		}
+	}
+	wantRedirect(t, c.do("POST", "/sicherung/umzug-ende", url.Values{"csrf": {c.csrf("/sicherung")}}), "/sicherung")
+	gestartet := false
+	for i, op := range u.br.ops {
+		gestartet = gestartet || op == "job.starten" && fmt.Sprint(u.br.args[i]) == "map[art:umzug-ende]"
+	}
+	if !gestartet {
+		t.Fatal("Auftrag umzug-ende nicht gestartet")
+	}
 }
 
 // Vollbackup: Token nur zwischen Verwaltung und Dienst, Strom unverändert an

@@ -17,6 +17,7 @@ import (
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lokalrpc"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 )
 
 // Takte des Dienstes (SPEC.md 12.1, 12.3): Ablauf und Widerruf wirken
@@ -178,14 +179,10 @@ func ServerSchluessel(pfad string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		tmp := pfad + ".neu"
-		if err := os.WriteFile(tmp, []byte(SchluesselText(k)+"\n"), 0o600); err != nil {
-			return "", err
-		}
-		if err := os.Rename(tmp, pfad); err != nil {
-			return "", err
-		}
 		b = []byte(SchluesselText(k) + "\n")
+		if _, err := sysx.WriteFileAtomic(pfad, b, 0o600, os.Geteuid(), os.Getegid()); err != nil {
+			return "", err
+		}
 	} else if err != nil {
 		return "", err
 	}

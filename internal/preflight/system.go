@@ -313,14 +313,44 @@ func (p *runner) checkCA(ctx context.Context) {
 		}})
 }
 
+// Quellenbefund ist die Auswertung einer Quelldatei von APT.
+type Quellenbefund struct {
+	// Quellen zählt die wirksamen Einträge.
+	Quellen int
+	// Fremd nennt Einträge, die nicht zu Debian trixie gehören; leer heißt:
+	// Die Datei enthält nur Debian-Quellen, gleich von welchem Spiegel.
+	Fremd []string
+}
+
+// PruefeQuellen wertet eine Datei aus /etc/apt aus (sources.list, *.list,
+// *.sources); andere Endungen liest APT nicht.
+func PruefeQuellen(name string, b []byte) Quellenbefund {
+	var q Quellenbefund
+	for _, e := range parseAptSources(name, b) {
+		q.Quellen++
+		for _, s := range e.suites {
+			switch s {
+			case "trixie", "trixie-updates", "trixie-security", "trixie-backports":
+			default:
+				q.Fremd = append(q.Fremd, fmt.Sprintf("%s: Suite %s", name, s))
+			}
+		}
+		if e.signedBy != "" && e.signedBy != "/usr/share/keyrings/debian-archive-keyring.gpg" &&
+			e.signedBy != "/usr/share/keyrings/debian-archive-keyring.pgp" {
+			q.Fremd = append(q.Fremd, fmt.Sprintf("%s: Signaturschlüssel %s", name, e.signedBy))
+		}
+	}
+	return q
+}
+
 // checkAptSources prüft, dass nur Debian-Quellen mit dem Debian-Archivschlüssel
-// eingetragen sind. trixie-backports aus dem Standardabbild entfernt der
-// Installer; andere fremde Quellen führen zum Abbruch.
+// eingetragen sind. Spiegel des Anbieters ersetzt der Installer durch die
+// Hauptserver von Debian; andere fremde Quellen führen zum Abbruch.
 func (p *runner) checkAptSources() {
 	files, _ := filepath.Glob(p.root + "/etc/apt/sources.list.d/*")
 	files = append(files, p.root+"/etc/apt/sources.list")
 	var foreign []string
-	backports := false
+	ersetzt := 0
 	for _, f := range files {
 		if strings.HasPrefix(filepath.Base(f), "familienwoelkchen-") {
 			// Eigene Quellen aus dem Komponentenrahmen; der Installer schreibt sie neu.
@@ -330,23 +360,9 @@ func (p *runner) checkAptSources() {
 		if err != nil {
 			continue
 		}
-		entries := parseAptSources(filepath.Base(f), b)
-		for _, e := range entries {
-			for _, s := range e.suites {
-				switch s {
-				case "trixie", "trixie-updates", "trixie-security":
-				case "trixie-backports":
-					backports = true
-					continue
-				default:
-					foreign = append(foreign, fmt.Sprintf("%s: Suite %s", filepath.Base(f), s))
-				}
-			}
-			if e.signedBy != "" && e.signedBy != "/usr/share/keyrings/debian-archive-keyring.gpg" &&
-				e.signedBy != "/usr/share/keyrings/debian-archive-keyring.pgp" {
-				foreign = append(foreign, fmt.Sprintf("%s: Signaturschlüssel %s", filepath.Base(f), e.signedBy))
-			}
-		}
+		q := PruefeQuellen(filepath.Base(f), b)
+		foreign = append(foreign, q.Fremd...)
+		ersetzt += q.Quellen
 	}
 	if len(foreign) > 0 {
 		p.fail(Result{Code: "PF_APT_FREMDQUELLE", Bereich: bTools, Voraussetzung: "Paketquellen",
@@ -359,8 +375,8 @@ func (p *runner) checkAptSources() {
 		return
 	}
 	obs := "nur Debian-Quellen"
-	if backports {
-		obs += "; trixie-backports wird bei der Installation entfernt"
+	if ersetzt > 0 {
+		obs += "; die Installation ersetzt sie durch deb.debian.org und security.debian.org"
 	}
 	p.ok(bTools, "Paketquellen", obs)
 }

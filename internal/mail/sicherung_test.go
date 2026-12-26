@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung/sicherungtest"
 )
 
 func TestMailSicherung(t *testing.T) {
@@ -49,7 +50,7 @@ func TestMailSicherung(t *testing.T) {
 	}
 	s.DB.Close()
 
-	ad := SicherungAdapter{Datenbank: dbp, Postfaecher: pf, OhneDienst: true, Haupt: "example.org", Now: func() time.Time { return jetzt }}
+	ad := SicherungAdapter{Datenbank: dbp, Postfaecher: pf, OhneDienst: true, Haupt: "example.org", IPv4: "192.0.2.10", Now: func() time.Time { return jetzt }}
 	ds, err := ad.Sichern(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -58,15 +59,12 @@ func TestMailSicherung(t *testing.T) {
 	for _, d := range ds {
 		dateien[d.Name] = d.Daten
 	}
-	k := sicherung.Komponente{Name: "mail", Schema: 1}
-	if err := ad.Pruefen(k, dateien); err != nil {
-		t.Fatalf("Prüfen: %v", err)
-	}
+	klein, key := sicherungtest.Archiv(t, ad, false, nil)
 	if !strings.Contains(string(dateien["stand.json"]), `"haupt":"example.org"`) {
 		t.Errorf("Stand: %s", dateien["stand.json"])
 	}
 	// Andere Hauptdomain, fremde Pfade und Links werden abgelehnt.
-	if err := (SicherungAdapter{Haupt: "familie.test"}).Pruefen(k, dateien); err == nil || !strings.Contains(err.Error(), "Hauptdomain") {
+	if _, err := sicherungtest.Lesen(t, klein, key, SicherungAdapter{Haupt: "familie.test"}, true); err == nil || !strings.Contains(err.Error(), "Hauptdomain") {
 		t.Errorf("fremde Hauptdomain: %v", err)
 	}
 	for _, kaputt := range []tar.Header{
@@ -83,8 +81,15 @@ func TestMailSicherung(t *testing.T) {
 			tw.Write([]byte("x"))
 		}
 		tw.Close()
-		m := map[string][]byte{"mail.db": dateien["mail.db"], "stand.json": dateien["stand.json"], "postfaecher.tar": b.Bytes()}
-		if err := ad.Pruefen(k, m); err == nil {
+		x, xk := sicherungtest.Archiv(t, ad, false, func(ds []sicherung.Datei) []sicherung.Datei {
+			for i := range ds {
+				if ds[i].Name == "postfaecher.tar" {
+					ds[i].Daten = b.Bytes()
+				}
+			}
+			return ds
+		})
+		if _, err := sicherungtest.Lesen(t, x, xk, ad, true); err == nil {
 			t.Errorf("Eintrag %q angenommen", kaputt.Name)
 		}
 	}
@@ -95,8 +100,15 @@ func TestMailSicherung(t *testing.T) {
 	zdb, zpf := filepath.Join(ziel, "mail.db"), filepath.Join(ziel, "postfaecher")
 	os.MkdirAll(filepath.Join(zpf, "99"), 0o700) // Rest einer alten Installation
 	spaeter := jetzt.Add(7 * 24 * time.Hour)
-	zad := SicherungAdapter{Datenbank: zdb, Postfaecher: zpf, OhneDienst: true, Haupt: "example.org", Now: func() time.Time { return spaeter }}
-	if err := zad.Wiederherstellen(ctx, dateien); err != nil {
+	// Der neue Server hat eine andere IPv4 und selbst nur ausgehend geprüft.
+	neu, err := OeffneStore(zdb, "example.org")
+	if err != nil {
+		t.Fatal(err)
+	}
+	neu.EinstellungSetzen(ctx, einstellungPort25Aus, "77")
+	neu.DB.Close()
+	zad := SicherungAdapter{Datenbank: zdb, Postfaecher: zpf, OhneDienst: true, Haupt: "example.org", IPv4: "192.0.2.99", Now: func() time.Time { return spaeter }}
+	if err := sicherungtest.Einspielen(t, klein, key, zad); err != nil {
 		t.Fatal(err)
 	}
 	b, err := os.ReadFile(filepath.Join(zpf, itoa(p.ID), "Maildir", "cur", "1714820000.M1P2.host,S=12:2,S"))
@@ -112,37 +124,33 @@ func TestMailSicherung(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(zpf, "99")); !errors.Is(err, os.ErrNotExist) {
 		t.Error("alte Postfächer nicht ersetzt")
 	}
-	// Derselbe Bestand als Vollbackup-Strom.
-	priv, e, _ := sicherung.NeuerSchluessel()
-	empf, _ := sicherung.ParseEmpfaenger(e)
-	id, _ := sicherung.ParseSchluessel(priv)
-	klein, gross, frei, err := ad.StromSichern(ctx)
-	frei()
-	if err != nil || len(klein) != 2 || len(gross) != 1 {
-		t.Fatal(err, len(klein), len(gross))
-	}
-	st, err := sicherung.VorbereitenStrom(empf, sicherung.Manifest{Programmversion: "v0.2", Komponenten: []sicherung.Komponente{k}},
-		map[string][]sicherung.Datei{"mail": klein}, map[string][]sicherung.Quelle{"mail": gross})
+	// Derselbe Bestand als Vollbackup, auf einem Server mit derselben IPv4.
+	voll, vk := sicherungtest.Archiv(t, ad, true, nil)
+	ziel2 := t.TempDir()
+	zad2 := SicherungAdapter{Datenbank: filepath.Join(ziel2, "mail.db"), Postfaecher: filepath.Join(ziel2, "pf"), OhneDienst: true,
+		Haupt: "example.org", IPv4: "192.0.2.10", Now: func() time.Time { return spaeter }}
+	frisch, err := OeffneStore(zad2.Datenbank, "example.org")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var voll bytes.Buffer
-	if err := st.Schreiben(&voll); err != nil || int64(voll.Len()) != st.Laenge {
-		t.Fatal(err, voll.Len(), st.Laenge)
-	}
-	ziel2 := t.TempDir()
-	zad2 := SicherungAdapter{Datenbank: filepath.Join(ziel2, "mail.db"), Postfaecher: filepath.Join(ziel2, "pf"), OhneDienst: true,
-		Haupt: "example.org", Now: func() time.Time { return spaeter }}
-	in, err := sicherung.Leser{Adapter: map[string]sicherung.Adapter{"mail": zad2}}.Lesen(ctx, bytes.NewReader(voll.Bytes()), id)
-	if err != nil {
+	frisch.DB.Close()
+	if _, err := sicherungtest.Lesen(t, voll, vk, zad2, false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(ziel2, "pf")); !errors.Is(err, os.ErrNotExist) {
-		t.Fatal("Bestand vor der Bestätigung verändert")
+		t.Fatal("Bestand beim Lesen verändert")
 	}
-	if err := zad2.WiederherstellenBereit(ctx, in.Dateien["mail"]); err != nil {
+	if err := sicherungtest.Einspielen(t, voll, vk, zad2); err != nil {
 		t.Fatal(err)
 	}
+	z2, err := OeffneStore(zad2.Datenbank, "example.org")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if z2.Einstellung(ctx, EinstellungPort25, "") != "ja" || z2.Port25(ctx).AusSeit != 1 || z2.Pruefung(ctx) != nil {
+		t.Errorf("gleiche IPv4: Nachweis verloren oder Bestand gesperrt: %+v", z2.Port25(ctx))
+	}
+	z2.DB.Close()
 	if b, err := os.ReadFile(filepath.Join(ziel2, "pf", itoa(p.ID), "Maildir", "cur", "1714820000.M1P2.host,S=12:2,S")); err != nil || string(b) != "Mail an Anna" {
 		t.Errorf("Strom: %q %v", b, err)
 	}
@@ -156,11 +164,11 @@ func TestMailSicherung(t *testing.T) {
 	}
 	defer z.DB.Close()
 	z.Now = func() time.Time { return spaeter }
-	if pr := z.Pruefung(ctx); pr == nil || pr.Sicherung != jetzt.Unix() || pr.Seit != spaeter.Unix() {
-		t.Fatalf("Prüfzustand: %+v", pr)
+	if pr := z.Pruefung(ctx); pr != nil {
+		t.Fatalf("Bestand nach der Wiederherstellung gesperrt: %+v", pr)
 	}
-	if z.Port25(ctx).Nachgewiesen || z.Port25(ctx).AusSeit != 0 {
-		t.Error("Port-25-Nachweis aus der Sicherung übernommen")
+	if z.Einstellung(ctx, EinstellungPort25, "") == "ja" || z.Port25(ctx).AusSeit != 77 {
+		t.Errorf("andere IPv4: Port-25-Nachweis aus der Sicherung übernommen: %+v", z.Port25(ctx))
 	}
 	if _, err := z.PostfachLogin(ctx, "kurz.test@example.org"); err != ErrNichtGefunden {
 		t.Errorf("abgelaufenes Testpostfach: %v", err)
@@ -172,8 +180,9 @@ func TestMailSicherung(t *testing.T) {
 		t.Error("Adresse des abgelaufenen Blocks nicht gesperrt")
 	}
 
-	// Prüfzustand: keine Annahme von außen und kein Versand bis zur Freigabe,
-	// auch mit (neu erbrachtem) Port-25-Nachweis.
+	// Ein vor v2.9 begonnener Prüfzustand: keine Annahme von außen und kein
+	// Versand bis zur Freigabe, auch mit Port-25-Nachweis.
+	z.EinstellungSetzen(ctx, EinstPruefungSeit, itoa(spaeter.Unix()))
 	z.EinstellungSetzen(ctx, EinstellungPort25, "ja")
 	v, _ := z.SichtLaden(ctx)
 	if got := v.Extern("anna@example.org"); got != Gefunden(antwortNichtAktiv) {

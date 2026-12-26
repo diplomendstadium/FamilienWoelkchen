@@ -23,17 +23,20 @@ import (
 // Sicherung und Wiederherstellung des Mailservers (SPEC.md 17.1, 17.5):
 // Domains, Aliase, Postfächer mit allen Mails, Prüfwerte der Zugangsdaten,
 // DKIM-Schlüssel, Absenderzuordnungen und Testadressen-Blöcke. Nicht
-// enthalten: Warteschlange, Sitzungen, Port-25-Nachweis (gehört zur
-// Server-IP) und Versandzähler. Wie bei Nextcloud liegt der Inhalt einer
+// enthalten: Warteschlange, Sitzungen und Versandzähler. Der Port-25-Nachweis
+// gehört zur Server-IP: Er kommt mit, gilt nach einer Wiederherstellung aber
+// nur auf einem Server mit derselben IPv4 weiter; sonst zählt, was der neue
+// Server selbst nachgewiesen hat. Wie bei Nextcloud liegt der Inhalt einer
 // kleinen Sicherung im Speicher; größere Bestände brauchen das Vollbackup als
 // Stream. Ein zu großer Bestand wird nie gekürzt (SPEC.md 17.3).
 //
 // Während der Kopie ist Dovecot gestoppt: keine Zustellung und keine
 // IMAP-Schreibzugriffe; angenommene Mails warten in der Warteschlange.
-// Nach einer Wiederherstellung gilt ein Prüfzustand: Der Server nimmt keine
-// Mails an und versendet keine, bis der Betreiber den Bestand freigibt.
+// Nach einer Wiederherstellung arbeitet der Mailserver sofort weiter
+// (Entscheidung v2.9).
 
-// Einstellungen des Prüfzustands.
+// Einstellungen des Prüfzustands. Er entsteht nicht mehr; ein vor v2.9
+// begonnener lässt sich in der Mailverwaltung weiter freigeben.
 const (
 	EinstPruefungSeit      = "pruefung.seit"
 	EinstPruefungSicherung = "pruefung.sicherung"
@@ -75,6 +78,8 @@ type SicherungAdapter struct {
 	// Haupt ist die Hauptdomain dieser Installation; eine Sicherung einer
 	// anderen Hauptdomain wird abgelehnt (leer: nicht prüfen).
 	Haupt string
+	// IPv4 ist die öffentliche Adresse dieser Installation (Port-25-Nachweis).
+	IPv4 string
 	// Grenze ist die höchste Rohgröße (Standard sicherung.MaxKleinesArchiv).
 	Grenze int64
 	Now    func() time.Time
@@ -90,14 +95,14 @@ const (
 	sMailDB      = "mail.db"
 	sPostfaecher = "postfaecher.tar"
 	sMailStand   = "stand.json"
-	// maxPostfachEintraege begrenzt Dateien und Verzeichnisse im Archiv.
-	maxPostfachEintraege = 500_000
 )
 
 // MailStand beschreibt die Sicherung.
 type MailStand struct {
 	Erstellt int64  `json:"erstellt"`
 	Haupt    string `json:"haupt"`
+	// IPv4 des gesicherten Servers; fehlt vor v2.9.
+	IPv4 string `json:"ipv4,omitempty"`
 }
 
 func (a SicherungAdapter) pfade() (db, pf string) {
@@ -171,7 +176,7 @@ func postfachTar(dir string, grenze int64) ([]byte, error) {
 // Sicherung gehört oder nach einer Wiederherstellung nicht gelten darf.
 func bereinigeKopie(ctx context.Context, db *sql.DB, jetzt int64) error {
 	return ausfuehren(ctx, db,
-		anweisung{`DELETE FROM setting WHERE key LIKE 'port25%' OR key LIKE 'pruefadresse%' OR key LIKE 'pruefung.%'`, nil},
+		anweisung{`DELETE FROM setting WHERE key LIKE 'pruefadresse%' OR key LIKE 'pruefung.%'`, nil},
 		anweisung{`DELETE FROM versand`, nil},
 		anweisung{`DELETE FROM zuordnung WHERE ablauf < ?`, []any{jetzt}})
 }
@@ -206,7 +211,7 @@ func (a SicherungAdapter) kopie(ctx context.Context, grenze int64) (b, sj []byte
 	if err != nil {
 		return nil, nil, err
 	}
-	sj, _ = json.Marshal(MailStand{Erstellt: jetzt, Haupt: haupt})
+	sj, _ = json.Marshal(MailStand{Erstellt: jetzt, Haupt: haupt, IPv4: a.IPv4})
 	return b, sj, nil
 }
 
@@ -312,21 +317,6 @@ func postfachLesen(r io.Reader, jeder func(id int64, e sicherung.BaumEintrag) er
 	})
 }
 
-// teilen trennt das Postfacharchiv einer kleinen Sicherung ab.
-func teilen(dateien map[string][]byte) ([]byte, map[string][]byte, error) {
-	t, ok := dateien[sPostfaecher]
-	if !ok {
-		return nil, nil, sicherung.ErrInhalt
-	}
-	klein := map[string][]byte{}
-	for k, v := range dateien {
-		if k != sPostfaecher {
-			klein[k] = v
-		}
-	}
-	return t, klein, nil
-}
-
 func (a SicherungAdapter) leseKlein(dateien map[string][]byte) ([]byte, MailStand, error) {
 	b, ok1 := dateien[sMailDB]
 	sj, ok2 := dateien[sMailStand]
@@ -362,24 +352,51 @@ func (a SicherungAdapter) PruefenKlein(k sicherung.Komponente, klein map[string]
 	return nil
 }
 
-// Pruefen prüft Stand, Datenbankschema und Postfacharchiv, ohne etwas zu
-// ändern.
-func (a SicherungAdapter) Pruefen(k sicherung.Komponente, dateien map[string][]byte) error {
-	t, klein, err := teilen(dateien)
+// port25Lesen liest den Port-25-Nachweis des laufenden Bestands.
+func port25Lesen(ctx context.Context, pfad string) (map[string]string, error) {
+	db, err := sql.Open("sqlite", "file:"+pfad+"?mode=ro&_pragma=busy_timeout(5000)")
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if err := a.PruefenKlein(k, klein); err != nil {
-		return err
+	defer db.Close()
+	rows, err := db.QueryContext(ctx, `SELECT key, value FROM setting WHERE key LIKE 'port25%'`)
+	if err != nil {
+		return nil, err
 	}
-	return postfachLesen(bytes.NewReader(t), func(int64, sicherung.BaumEintrag) error { return nil })
+	defer rows.Close()
+	m := map[string]string{}
+	for rows.Next() {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
+			return nil, err
+		}
+		m[k] = v
+	}
+	return m, rows.Err()
 }
 
-// vorbereiten wendet den Prüfzustand und die Fristen auf die Kopie an:
+// port25Uebernehmen ersetzt in der Kopie den Port-25-Nachweis durch den
+// dieses Servers, außer beide Server haben dieselbe IPv4.
+func (a SicherungAdapter) port25Uebernehmen(ctx context.Context, db *sql.DB, st MailStand, hier map[string]string) error {
+	if a.IPv4 != "" && st.IPv4 == a.IPv4 {
+		return nil
+	}
+	if _, err := db.ExecContext(ctx, `DELETE FROM setting WHERE key LIKE 'port25%'`); err != nil {
+		return err
+	}
+	for k, v := range hier {
+		if _, err := db.ExecContext(ctx, `INSERT INTO setting (key, value) VALUES (?, ?)`, k, v); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// vorbereiten wendet die Fristen auf die Kopie an:
 // abgelaufene Testadressen-Blöcke verlieren ihre Postfächer sofort
 // (SPEC.md 15.7, 17.1), abgelaufene Zuordnungen verfallen. Es liefert die
 // Postfächer, deren Dateien übernommen werden.
-func (a SicherungAdapter) vorbereiten(ctx context.Context, db *sql.DB, st MailStand) (map[int64]bool, error) {
+func (a SicherungAdapter) vorbereiten(ctx context.Context, db *sql.DB) (map[int64]bool, error) {
 	jetzt := a.jetzt().Unix()
 	if err := bereinigeKopie(ctx, db, jetzt); err != nil {
 		return nil, err
@@ -390,8 +407,6 @@ func (a SicherungAdapter) vorbereiten(ctx context.Context, db *sql.DB, st MailSt
 		anweisung{`DELETE FROM mailbox WHERE kind = 'test' AND id NOT IN
 			(SELECT a.mailbox_id FROM alias a JOIN testblock t ON t.id = a.block_id WHERE a.mailbox_id IS NOT NULL AND t.sperre > ?)`, []any{jetzt}},
 		anweisung{`UPDATE testblock SET deleted_at = ? WHERE deleted_at = 0 AND sperre <= ?`, []any{jetzt, jetzt}},
-		anweisung{`INSERT INTO setting (key, value) VALUES (?, ?), (?, ?)`, []any{EinstPruefungSeit, strconv.FormatInt(jetzt, 10),
-			EinstPruefungSicherung, strconv.FormatInt(st.Erstellt, 10)}},
 	); err != nil {
 		return nil, err
 	}
@@ -476,26 +491,9 @@ func (a SicherungAdapter) Bereitstellen(ctx context.Context, d string, r io.Read
 // Verwerfen entfernt bereitgestellte Postfächer.
 func (a SicherungAdapter) Verwerfen() { os.RemoveAll(a.bereitPfad()) }
 
-// Wiederherstellen stellt eine kleine Sicherung wieder her: Postfächer neben
-// dem Bestand bereitstellen, dann wie beim Vollbackup austauschen.
-func (a SicherungAdapter) Wiederherstellen(ctx context.Context, dateien map[string][]byte) error {
-	t, klein, err := teilen(dateien)
-	if err != nil {
-		return err
-	}
-	if _, _, err := a.leseKlein(klein); err != nil {
-		return err
-	}
-	if err := a.Bereitstellen(ctx, sPostfaecher, bytes.NewReader(t), false); err != nil {
-		return err
-	}
-	defer a.Verwerfen()
-	return a.WiederherstellenBereit(ctx, klein)
-}
-
 // WiederherstellenBereit ersetzt Mailbestand und Postfächer bei gestopptem
 // Maildienst und Dovecot. Postfix nimmt währenddessen nichts an (die
-// Tabellen des Maildienstes antworten nicht); danach gilt der Prüfzustand.
+// Tabellen des Maildienstes antworten nicht); danach arbeitet alles weiter.
 // Postfächer abgelaufener Testadressen und entfernte Postfächer werden nicht
 // übernommen.
 func (a SicherungAdapter) WiederherstellenBereit(ctx context.Context, klein map[string][]byte) error {
@@ -508,9 +506,16 @@ func (a SicherungAdapter) WiederherstellenBereit(ctx context.Context, klein map[
 		return errors.New("Postfächer sind nicht bereitgestellt")
 	}
 	dbp, pf := a.pfade()
+	hier, err := port25Lesen(ctx, dbp)
+	if err != nil {
+		return fmt.Errorf("Port-25-Nachweis dieses Servers nicht lesbar: %w", err)
+	}
 	var ids map[int64]bool
 	err = mitKopie(b, func(db *sql.DB, p string) error {
-		if ids, err = a.vorbereiten(ctx, db, st); err != nil {
+		if ids, err = a.vorbereiten(ctx, db); err != nil {
+			return err
+		}
+		if err := a.port25Uebernehmen(ctx, db, st, hier); err != nil {
 			return err
 		}
 		db.Close()

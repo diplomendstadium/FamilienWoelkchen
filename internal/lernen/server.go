@@ -349,15 +349,19 @@ func PasswortPruefen(pw string) error {
 	return nil
 }
 
-// passwortGrenzen prüft die Grenzen für einen Passwortvorgang.
+// passwortGrenzen prüft die Grenzen für einen Passwortvorgang. Der Versuch
+// zählt für das Konto schon vor der Prüfung, sonst kämen viele gleichzeitige
+// Versuche an der Grenze vorbei; wer nicht falsch lag, gibt ihn mit
+// kontoFehler.Zurueck zurück.
 func (s *Server) passwortGrenzen(r *http.Request, kontoSchluessel string) error {
 	if !s.quelleAnmeldung.Erlauben(Quelle(clientIP(r))) {
 		return errZuSchnell
 	}
-	if kontoSchluessel != "" && !s.kontoFehler.Frei(kontoSchluessel) {
+	if kontoSchluessel != "" && !s.kontoFehler.Erlauben(kontoSchluessel) {
 		return apiFehler{http.StatusTooManyRequests, "Zu viele falsche Versuche für diesen Namen. Warte ein paar Minuten."}
 	}
 	if !s.dienstAnmeldung.Erlauben("") {
+		s.kontoFehler.Zurueck(kontoSchluessel)
 		return errAusgelastet
 	}
 	return nil
@@ -481,19 +485,18 @@ func (s *Server) anmelden(w http.ResponseWriter, r *http.Request) error {
 	if err == nil {
 		pruefwert = k.Pruefwert
 	} else if !errors.Is(err, ErrUnbekannt) {
+		s.kontoFehler.Zurueck(gf)
 		return err
 	}
 	ok, err := s.verify(ctx, a.Passwort, pruefwert)
-	if err != nil && !errors.Is(err, errBusy) {
+	if err != nil {
+		s.kontoFehler.Zurueck(gf)
 		return err
 	}
-	if errors.Is(err, errBusy) {
-		return errAusgelastet
-	}
 	if !ok || k == nil {
-		s.kontoFehler.Erlauben(gf)
 		return errAnmeldung
 	}
+	s.kontoFehler.Zurueck(gf)
 	// Selbst gelöscht: Eine Anmeldung innerhalb der Frist hebt das auf.
 	if k.Deaktiviert != nil {
 		if err := s.st.Reaktivieren(ctx, k.ID); err != nil {
@@ -548,9 +551,6 @@ func (s *Server) kontoAnlegen(w http.ResponseWriter, r *http.Request) error {
 		return ErrNameVergeben
 	}
 	if err := s.st.CodeVorpruefen(ctx, code); err != nil {
-		if errors.Is(err, ErrCode) {
-			s.kontoFehler.Erlauben("code:" + Quelle(clientIP(r)))
-		}
 		return err
 	}
 	pw, err := s.hash(ctx, a.Passwort)
@@ -598,22 +598,19 @@ func (s *Server) kontoLoeschen(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Server) passwortBestaetigen(r *http.Request, k *Konto, pw string) error {
+	if len(pw) > 4*PasswortMax {
+		return apiFehler{http.StatusForbidden, "Das Passwort stimmt nicht."}
+	}
 	gf := Grundform(k.Name)
 	if err := s.passwortGrenzen(r, gf); err != nil {
 		return err
 	}
-	if len(pw) > 4*PasswortMax {
-		return apiFehler{http.StatusForbidden, "Das Passwort stimmt nicht."}
-	}
 	ok, err := s.verify(r.Context(), pw, k.Pruefwert)
-	if err != nil {
-		return err
-	}
-	if !ok {
-		s.kontoFehler.Erlauben(gf)
+	if err == nil && !ok {
 		return apiFehler{http.StatusForbidden, "Das Passwort stimmt nicht."}
 	}
-	return nil
+	s.kontoFehler.Zurueck(gf)
+	return err
 }
 
 type anfragePasswortNeu struct {

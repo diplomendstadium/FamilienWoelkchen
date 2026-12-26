@@ -166,7 +166,7 @@ gleichzeitige Verbindungen, Zeitgrenzen 5 s (Ein-/Ausgabe) und 30 s (Operation).
 | `platte.enospc` | keine | `root` | meldet einen Schreibfehler „kein Platz“; sofort D4 |
 | `dienste.pruefen` | keine | `root`, `fw-monitor` | prüft die feste Unit-Liste und öffnet/schließt `DIENST_AUSGEFALLEN` |
 | `status.betrieb` | keine | `root`, `fw-admin` | Siebentagesmittel, Platte, laufende Live-Diagnose, Benachrichtigungsweg, letzter Selbsttest |
-| `job.starten` | `art` (feste Liste: `selbsttest`, `update-sofort`, `lueckenabgleich`, `sicherung-klein`; `wartung` nur root) | `root`, `fw-admin` | legt einen Auftrag an (oder liefert den laufenden gleicher Art) und startet den Jobausführer |
+| `job.starten` | `art` (feste Liste: `selbsttest`, `update-sofort`, `lueckenabgleich`, `sicherung-klein`, `umzug-ende` und weitere; `wartung` nur root) | `root`, `fw-admin` | legt einen Auftrag an (oder liefert den laufenden gleicher Art) und startet den Jobausführer |
 | `status.updates` | keine | `root`, `fw-admin` | Freigabestand, Kandidaten mit Termin, Einstellungen, letzter Debian-Lauf, Lückenabgleich |
 | `updates.verzoegerung`, `updates.uhrzeit`, `luecke.aktiv` | `tage` (0–30), `uhrzeit` (HH:00/HH:30), `an` | `root`, `fw-admin` | Wartezeit, Uhrzeit des Wartungslaufs, Lückenabgleich an/aus |
 | `status.sicherung` | keine | `root`, `fw-admin` | öffentlicher Sicherungsempfänger, Archive, Erinnerung |
@@ -217,6 +217,10 @@ nach 60 Minuten, nichts wird gespeichert.
 | `/var/lib/familienwoelkchen/kandidaten/` | root, 0700 | vollständig geprüfte, noch nicht installierte U1-Freigaben; Downloads vor der Prüfung in `laden-…` (nicht ausführbar) |
 | `/var/lib/familienwoelkchen/checkpoint/` | root, 0700 | Wartungscheckpoints (Zustand, Konfiguration, Verwaltungs- und Betriebsdatenbanken), höchstens 512 MiB, nach 48 Stunden entfernt |
 | `/var/lib/familienwoelkchen-sicherungen/` | root:fw-admin, 0750 | kleine Sicherungsarchive (0640, an den Betreiber mit age verschlüsselt), 48 Stunden; `fw-admin` liest nur |
+| `/var/lib/familienwoelkchen/vollbackup/` | root, 0700 | nur während eines Vollbackups: Datenbankauszüge und Kopien; danach und nach einem Abbruch geleert |
+| `/var/lib/familienwoelkchen/wiederherstellung-bereit/` | root, 0700 | nur während `restore`: geprüfte Datenbankdateien vor dem Austausch |
+| `/srv/xmpp/daten/fw-schnappschuss/` | `prosody`, 0700 | nur während einer Sicherung: Kopie der Datenbank und Hardlinks auf Uploads, angelegt von `familienwoelkchen xmpp-daten schnappschuss` als `prosody`; root liest nur |
+| `/var/lib/familienwoelkchen-betrieb/umzug.json` | root, 0600 | besteht, solange der Server für einen Umzug angehalten ist; das Drop-in `familienwoelkchen-umzug.conf` jeder Unit mit Nutzerdaten verhindert dann ihren Start (SPEC.md 17.6) |
 
 ## Nextcloud (S4)
 
@@ -299,7 +303,7 @@ strengem Schema an und kennen keine Befehle, Pfade oder Schnittstellennamen.
 |---|---|---|
 | `/etc/familienwoelkchen/lernen.json` | root 0644 | Hauptdomain (keine Geheimnisse) |
 | `/etc/familienwoelkchen/lernen/wahl.json`, `pruefung.json` | root 0644 | Wahl der Lernspiele; letzte DNS- und Zertifikatsprüfung von `lernen.` (aktiv, Befund, Zeitpunkt) |
-| `/etc/familienwoelkchen/geheim/lernen-codes.key` | root 0600 | HMAC-Schlüssel der Einladungscodes (32 Byte); der Dienst erhält ihn über `LoadCredential`, nie aus einer Sicherung |
+| `/etc/familienwoelkchen/geheim/lernen-codes.key` | root 0600 | HMAC-Schlüssel der Einladungscodes (32 Byte); der Dienst erhält ihn über `LoadCredential`; er gehört zur Sicherung, damit ausgeteilte Codes nach einer Neuinstallation gelten |
 | `/var/lib/familienwoelkchen-lernen/lernen.db` | `fw-lernen` 0600 (Verzeichnis 0700) | Konten (Name, Grundform, Passwortprüfwert, Erstellungszeit, Deaktivierung), Stände je Aufgabe oder Frage, Antworten je Konto, App und Kalendertag, Abzeichen und Kronen, Stapel mit HMAC-Prüfwerten der Codes; keine Adressen, keine Zeitpunkte einzelner Antworten, keine Verbindung zwischen Konto und Code |
 | `/etc/caddy/familienwoelkchen-lernen/host.caddy`, `umleitung.caddy` | root 0644 | Host `lernen.` und Weiterleitungen der früheren Adressen unter `/werkzeuge/`; beide leer, solange die Lernspiele nicht aktiv sind |
 

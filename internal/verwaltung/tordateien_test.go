@@ -1,6 +1,7 @@
 package verwaltung
 
 import (
+	"archive/tar"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -10,6 +11,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -227,14 +229,13 @@ func TestTorTeilGedrosselt(t *testing.T) {
 	}
 }
 
-// Befund F-03: Ist der Speicher knapp, nennt die Seite die echte Grenze und
-// gibt sie dem Browser; mit genug Platz bleibt es bei 1 GB.
+// Befund F-03, v2.9: Die Seite nennt den freien Platz als einzige Grenze und
+// gibt sie dem Browser.
 func TestTorNeuGrenzeFolgtSpeicher(t *testing.T) {
 	for _, fall := range []struct {
-		frei  uint64
-		text  string
-		knapp bool
-	}{{490_000_000, "Datei (höchstens 481 MB)", true}, {5_000_000_000, "Datei (höchstens 1 GB)", false}} {
+		frei uint64
+		text string
+	}{{490_000_000, "Datei (höchstens 481 MB)"}, {25_000_000_000, "Datei (höchstens 24,9 GB)"}} {
 		u := neueUmgebung(t, DienstTorDateien)
 		dir := t.TempDir()
 		frei := fall.frei
@@ -249,8 +250,8 @@ func TestTorNeuGrenzeFolgtSpeicher(t *testing.T) {
 		c.do("GET", "/einrichtung/codes", nil)
 		b := c.do("GET", "/neu", nil).Body.String()
 		a.Schliessen()
-		max := strconv.FormatInt(min(tordateien.MaxKlartext(frei, 0), tordateien.MaxDatei), 10)
-		if !strings.Contains(b, fall.text) || !strings.Contains(b, `data-max-datei="`+max+`"`) || strings.Contains(b, "unter „Tor-Freigaben“ vergrößern") != fall.knapp {
+		max := strconv.FormatInt(tordateien.MaxKlartext(frei, 0), 10)
+		if !strings.Contains(b, fall.text) || !strings.Contains(b, `data-max-datei="`+max+`"`) {
 			t.Errorf("frei %d:\n%s", frei, b)
 		}
 	}
@@ -264,6 +265,35 @@ func TestAnmeldenNotfallbefehl(t *testing.T) {
 		w := u.client().do("GET", "/anmelden", nil)
 		if w.Code != 200 || !strings.Contains(w.Body.String(), "<code>sudo familienwoelkchen account-reset "+zugang+"</code>") {
 			t.Fatalf("%s: %d %s", dienst, w.Code, w.Body.String())
+		}
+	}
+}
+
+// Der Browser packt auch Dateien ab 8 GiB lesbar ein: Dort passt die Größe
+// nicht mehr in den tar-Kopf und steht im PAX-Satz (v2.9).
+func TestTarKopfGrosseDatei(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node fehlt")
+	}
+	for _, groesse := range []int64{0, 5, 1<<33 - 1, 1 << 33, 50_000_000_000} {
+		skript := `const m = require("./web/tordateien.js");
+const a = m.archiv({name: "Ferien ä.mkv", size: ` + strconv.FormatInt(groesse, 10) + `, type: "video/x", lastModified: 1e12, stream: () => new ReadableStream()});
+(async () => { const r = a.strom.getReader();
+const teile = []; for (let i = 0; i < 3; i++) teile.push(Buffer.from((await r.read()).value));
+process.stdout.write(Buffer.concat(teile)); process.stderr.write(String(a.groesse)); process.exit(0); })();`
+		cmd := exec.Command(node, "-e", skript)
+		var aus, laenge bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &aus, &laenge
+		if err := cmd.Run(); err != nil {
+			t.Fatal(err, laenge.String())
+		}
+		h, err := tar.NewReader(&aus).Next()
+		if err != nil || h.Size != groesse || h.Name != "Ferien ä.mkv" {
+			t.Errorf("%d: %+v %v", groesse, h, err)
+		}
+		if n, _ := strconv.ParseInt(laenge.String(), 10, 64); n < groesse+2048 || n%512 != 0 {
+			t.Errorf("%d: Archivgröße %s", groesse, laenge.String())
 		}
 	}
 }

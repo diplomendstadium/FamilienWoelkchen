@@ -23,11 +23,11 @@ import (
 // (die Geräteadressen stehen in den Konfigurationen der Geräte). Private
 // Schlüssel der Geräte kennt der Server nie.
 //
-// Nach einer Wiederherstellung sind alle wiederhergestellten Geräte gesperrt,
-// bis der Betreiber sie in der VPN-Oberfläche nach frischer Bestätigung
-// freigibt; abgelaufene und widerrufene bleiben in jedem Fall gesperrt.
+// Nach einer Wiederherstellung verbinden sich die Geräte sofort wieder
+// (Entscheidung v2.9); abgelaufene und widerrufene bleiben gesperrt.
 
-// Einstellungen des Prüfzustands.
+// Einstellungen des Prüfzustands. Er entsteht nicht mehr; ein vor v2.9
+// begonnener lässt sich in der VPN-Verwaltung weiter freigeben.
 const (
 	EinstPruefungSeit      = "pruefung.seit"
 	EinstPruefungSicherung = "pruefung.sicherung"
@@ -161,9 +161,7 @@ func (a Adapter) Pruefen(k sicherung.Komponente, dateien map[string][]byte) erro
 }
 
 // Wiederherstellen ersetzt Datenbank und Serverschlüssel bei gestopptem
-// Adapter. In der Kopie wird vorher der Prüfzustand gesetzt: Der Adapter
-// trägt danach keine wiederhergestellten Geräte ein, bis der Betreiber sie
-// freigibt (SPEC.md 17.5).
+// Adapter.
 func (a Adapter) Wiederherstellen(ctx context.Context, dateien map[string][]byte) error {
 	b, key, st, err := a.lese(dateien)
 	if err != nil {
@@ -183,12 +181,7 @@ func (a Adapter) Wiederherstellen(ctx context.Context, dateien map[string][]byte
 	if err != nil {
 		return err
 	}
-	_, err = db.ExecContext(ctx, `DELETE FROM counter_state; DELETE FROM setting WHERE key = '`+ausgangZaehler+`';
-		INSERT INTO setting (key, value) VALUES (?, ?), (?, ?), (?, ?)
-		ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
-		EinstPruefungSeit, strconv.FormatInt(a.jetzt().Unix(), 10),
-		EinstPruefungSicherung, strconv.FormatInt(st.Erstellt, 10),
-		EinstPruefungULA, st.ULA)
+	_, err = db.ExecContext(ctx, `DELETE FROM counter_state; DELETE FROM setting WHERE key LIKE 'pruefung.%' OR key = '`+ausgangZaehler+`'`)
 	db.Close()
 	if err != nil {
 		return err

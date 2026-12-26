@@ -1,7 +1,7 @@
 {{define "inhalt"}}<h1>Neue Freigabe</h1>
 {{with .Daten}}
 <p id="ohne-js" class="meldung warnung">Für eine neue Freigabe braucht diese Seite JavaScript: Dein Browser verschlüsselt die Datei, bevor sie hochgeladen wird.</p>
-{{if .Knapp}}<p class="meldung hinweis">Der Speicher der Tor-Freigaben lässt gerade Dateien bis {{.MaxText}} zu (je Freigabe sonst bis 1 GB). Für größere Dateien laufende Freigaben beenden oder den Speicher im Adminbereich unter „Tor-Freigaben“ vergrößern.</p>{{end}}
+<p class="leise">Eine Datei darf so groß sein, wie im Speicher der Tor-Freigaben Platz ist, jetzt bis {{.MaxText}}. Mehr Platz schaffen laufende Freigaben beenden oder den Speicher im Adminbereich unter „Tor-Freigaben“ vergrößern. Über Tor dauern große Dateien: 1 GB braucht oft eine Viertelstunde und länger.</p>
 <form id="neu" hidden data-max-datei="{{.MaxDatei}}" data-max-text="{{.MaxText}}" data-max-teil="{{.MaxTeil}}">
 <input type="hidden" name="csrf" value="{{$.CSRF}}">
 <label for="datei">Datei (höchstens {{.MaxText}})</label>
@@ -35,6 +35,7 @@
 </form>
 <progress id="fortschritt" max="100" value="0" hidden></progress>
 <p id="meldung" role="status" aria-live="polite"></p>
+<button id="weiter" type="button" hidden>Upload fortsetzen</button>
 
 <div id="ergebnis" class="karte" hidden>
 <h2>Freigabe angelegt</h2>

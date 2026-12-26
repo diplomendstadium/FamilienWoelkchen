@@ -297,8 +297,7 @@ func DumpInDatei(ctx context.Context, pfad string) error {
 	if err != nil {
 		return fmt.Errorf("Datenbankdump fehlgeschlagen: %w", err)
 	}
-	b, err := os.ReadFile(pfad)
-	if err != nil || !dumpVollstaendig(b) {
+	if !dumpDateiVollstaendig(pfad) {
 		return errors.New("Datenbankdump unvollständig")
 	}
 	return nil

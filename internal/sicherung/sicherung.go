@@ -16,7 +16,6 @@ package sicherung
 
 import (
 	"archive/tar"
-	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -29,8 +28,6 @@ import (
 	"time"
 
 	"filippo.io/age"
-
-	"github.com/diplomendstadium/FamilienWoelkchen/internal/version"
 )
 
 // Format ist die Formatversion.
@@ -78,6 +75,9 @@ type Manifest struct {
 	Komponenten      []Komponente      `json:"komponenten"`
 	Ausschluesse     []string          `json:"ausschluesse"`
 	Fristen          map[string]string `json:"fristen"`
+	// Wahl nennt die gewählten Komponenten des Servers (Wert für
+	// --komponenten, ab v2.9), damit eine Neuinstallation dieselben bekommt.
+	Wahl string `json:"wahl,omitempty"`
 }
 
 var (
@@ -186,102 +186,6 @@ var (
 type Inhalt struct {
 	Manifest Manifest
 	Dateien  map[string]map[string][]byte // Komponente → Datei → Daten
-}
-
-// Lesen entschlüsselt und prüft ein Archiv vollständig im Speicher (kleine
-// Archive). Erst danach darf eine Komponente etwas wiederherstellen.
-func Lesen(r io.Reader, schluessel *age.X25519Identity) (*Inhalt, error) {
-	dec, err := age.Decrypt(r, schluessel)
-	if err != nil {
-		return nil, ErrSchluessel
-	}
-	tr := tar.NewReader(io.LimitReader(dec, MaxEntpackt+(1<<20)))
-	var gesamt int64
-	in := &Inhalt{Dateien: map[string]map[string][]byte{}}
-	erste := true
-	n := 0
-	for {
-		h, err := tr.Next()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			return nil, ErrFormat
-		}
-		n++
-		if n > MaxEintraege {
-			return nil, ErrGroesse
-		}
-		if h.Typeflag != tar.TypeReg || h.Size < 0 || h.Size > MaxDatei {
-			if h.Typeflag != tar.TypeReg {
-				return nil, ErrPfad
-			}
-			return nil, ErrGroesse
-		}
-		gesamt += h.Size
-		if gesamt > MaxEntpackt {
-			return nil, ErrGroesse
-		}
-		b, err := io.ReadAll(io.LimitReader(tr, h.Size+1))
-		if err != nil || int64(len(b)) != h.Size {
-			return nil, ErrFormat
-		}
-		if erste {
-			erste = false
-			if h.Name != ManifestName {
-				return nil, ErrFormat
-			}
-			d := json.NewDecoder(bytes.NewReader(b))
-			d.DisallowUnknownFields()
-			if err := d.Decode(&in.Manifest); err != nil {
-				return nil, ErrFormat
-			}
-			if in.Manifest.Format != Format {
-				return nil, ErrVersion
-			}
-			if _, err := version.Parse(in.Manifest.Programmversion); err != nil {
-				return nil, ErrVersion
-			}
-			continue
-		}
-		k, datei, ok := strings.Cut(h.Name, "/")
-		if !ok || !komponenteRe.MatchString(k) || !dateiRe.MatchString(datei) {
-			return nil, ErrPfad
-		}
-		if in.Dateien[k] == nil {
-			in.Dateien[k] = map[string][]byte{}
-		}
-		if _, dup := in.Dateien[k][datei]; dup {
-			return nil, ErrInhalt
-		}
-		in.Dateien[k][datei] = b
-	}
-	if erste {
-		return nil, ErrFormat
-	}
-	// Vollständigkeit und Prüfsummen: genau die Dateien des Manifests.
-	gezaehlt := 0
-	for _, k := range in.Manifest.Komponenten {
-		if !komponenteRe.MatchString(k.Name) {
-			return nil, ErrFormat
-		}
-		for _, d := range k.Dateien {
-			b, ok := in.Dateien[k.Name][d.Name]
-			s := sha256.Sum256(b)
-			if !ok || int64(len(b)) != d.Groesse || hex.EncodeToString(s[:]) != d.SHA256 {
-				return nil, ErrInhalt
-			}
-			gezaehlt++
-		}
-	}
-	vorhanden := 0
-	for _, m := range in.Dateien {
-		vorhanden += len(m)
-	}
-	if vorhanden != gezaehlt {
-		return nil, ErrInhalt
-	}
-	return in, nil
 }
 
 // Code liefert den sicheren Fehlercode eines Lesefehlers.

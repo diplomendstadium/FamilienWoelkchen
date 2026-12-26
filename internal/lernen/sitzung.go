@@ -175,14 +175,17 @@ func NeuerBegrenzer(r Rate, max int, now func() time.Time) *Begrenzer {
 	return &Begrenzer{now: now, r: r, max: max, m: map[string]*eimer{}, lru: list.New()}
 }
 
+// Zurueck gibt eine mit Erlauben verbrauchte Marke zurück.
+func (b *Begrenzer) Zurueck(schluessel string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if e := b.m[schluessel]; e != nil {
+		e.marken = min(b.r.Vorrat, e.marken+1)
+	}
+}
+
 // Erlauben verbraucht eine Marke für schluessel.
-func (b *Begrenzer) Erlauben(schluessel string) bool { return b.nehmen(schluessel, true) }
-
-// Frei meldet, ob für schluessel eine Marke da ist, ohne sie zu verbrauchen
-// (Fehlversuche verbraucht Erlauben erst nach der Prüfung).
-func (b *Begrenzer) Frei(schluessel string) bool { return b.nehmen(schluessel, false) }
-
-func (b *Begrenzer) nehmen(schluessel string, verbrauchen bool) bool {
+func (b *Begrenzer) Erlauben(schluessel string) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	now := b.now()
@@ -206,9 +209,7 @@ func (b *Begrenzer) nehmen(schluessel string, verbrauchen bool) bool {
 	if e.marken < 1 {
 		return false
 	}
-	if verbrauchen {
-		e.marken--
-	}
+	e.marken--
 	return true
 }
 

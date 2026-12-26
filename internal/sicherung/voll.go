@@ -48,7 +48,9 @@ type VollAuftragDaten struct {
 	TokenSHA256 string `json:"token_sha256"`
 	Nextcloud   bool   `json:"nextcloud"`
 	Mail        bool   `json:"mail"`
-	Erstellt    int64  `json:"erstellt"`
+	// Umzug: vorher alles anhalten und danach angehalten lassen (umzug.go).
+	Umzug    bool  `json:"umzug,omitempty"`
+	Erstellt int64 `json:"erstellt"`
 }
 
 // TokenHash ist der gespeicherte Prüfwert eines Tokens.
@@ -70,9 +72,11 @@ type VollKopf struct {
 
 // VollSperreDaten nennt die gesperrten Komponenten.
 type VollSperreDaten struct {
-	Nextcloud bool  `json:"nextcloud"`
-	Mail      bool  `json:"mail"`
-	Seit      int64 `json:"seit"`
+	Nextcloud bool `json:"nextcloud"`
+	Mail      bool `json:"mail"`
+	// Umzug: Ein Abbruch gibt auch die Dienste des Umzugsmodus wieder frei.
+	Umzug bool  `json:"umzug,omitempty"`
+	Seit  int64 `json:"seit"`
 }
 
 // LeseSperre liefert die offene Sperre einer Sicherung (ok=false: keine).

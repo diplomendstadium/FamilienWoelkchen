@@ -4,6 +4,45 @@ Alle Versionen von FamilienWölkchen. Format: neueste Version oben. Jede Version
 einen Abschnitt **Hinweise für Betreiber**. Ausführlich mit allen Prüfnachweisen stehen
 die Versionen in [release-notes/](release-notes/).
 
+## v2.9 – 26. Dezember 2026
+
+Server nachts neu installieren, Vollbackup einspielen, morgens merkt niemand etwas.
+
+**Neu:**
+
+- **Vollbackup für einen Umzug:** Ein Häkchen hält vorher alle Dienste mit Nutzerdaten an und
+  lässt sie angehalten. So geht zwischen Sicherung und Neuinstallation nichts verloren.
+- **XMPP und GPS-Geräte** gehören jetzt zur Sicherung, ebenso offene Einladungscodes der
+  Lernspiele, Erscheinungsbild und Auswahl der kleinen Sicherungen.
+- **Wiederherstellen mit einem Befehl:** ohne Freigabeschritte danach, auch in einen kleineren
+  Nextcloud-Speicher, mit Prüfung von Platz und Komponenten gleich am Anfang.
+- **Tor-Freigaben ohne feste Höchstgröße:** Es zählt der freie Platz im Speicherbereich.
+- **Paketlisten von Debian selbst:** Installation und Updates ersetzen den Spiegel des
+  Serveranbieters durch deb.debian.org und security.debian.org.
+
+**Behoben:**
+
+- Das Vollbackup scheiterte, wenn die Datenbank von Nextcloud oder die Pads größer als
+  256 MiB waren.
+- Nach einer Neuinstallation nahm der Mailserver keine Mails an, bis der Port-25-Nachweis
+  wiederholt war, auch unter derselben IP-Adresse.
+- Nach einem Stromausfall während eines Vollbackups konnte Nextcloud im Wartungsmodus bleiben.
+- Verwaltungsbereiche: Beim Setzen eines neuen Passworts wurde der Dienst manchmal beendet.
+- Lernspiele: Viele gleichzeitige Anmeldeversuche umgingen die Grenze je Konto.
+
+**Geändert:**
+
+- VPN-Geräte und Mail laufen nach dem Einspielen einer Sicherung sofort, ohne eigene Freigabe.
+
+**Geprüft:** `tools/test` vollständig, Laborabnahme mit Update, Umzug und Neuinstallation
+(Ablauf in `docs/v2.9/labor`).
+
+**Hinweise für Betreiber:**
+
+- Lade nach dem Update ein neues Vollbackup herunter. In älteren fehlen XMPP, GPS und der
+  Schlüssel der Einladungscodes.
+- Das Update ändert weder Firewall noch SSH und läuft ohne Bestätigung.
+
 ## v2.8 – 26. Dezember 2026
 
 Updates gelingen auch mit knapper Festplatte, oder sie beginnen gar nicht erst.

@@ -85,6 +85,13 @@ func xmppDienstHolen() (*xmpp.Dienst, error) {
 			return xmppDienst, nil
 		}
 	}
+	// Erst schließen, dann neu öffnen: SQLite löscht beim Schließen der letzten
+	// Verbindung das Journal nach seinem Namen. Umgekehrt träfe es das Journal
+	// der neuen Datei.
+	if xmppDienst != nil {
+		xmppDienst.Reg.Close()
+		xmppDienst = nil
+	}
 	reg, err := xmpp.OeffneRegister(XMPPRegisterPfad)
 	if err != nil {
 		return nil, err
@@ -95,9 +102,6 @@ func xmppDienstHolen() (*xmpp.Dienst, error) {
 		return nil, err
 	}
 	xmppDatei = fi
-	if xmppDienst != nil {
-		xmppDienst.Reg.Close()
-	}
 	xmppDienst = xmpp.NeuerDienst(d, reg, XMPPDaten)
 	xmppDienst.Ereignis = func(ctx context.Context, code string, _ map[string]string) {
 		if s, err := events(); err == nil {

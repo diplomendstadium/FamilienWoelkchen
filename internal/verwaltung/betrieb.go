@@ -34,6 +34,7 @@ type betriebDaten struct {
 	DiagnoseAktiv    bool
 	DiagnoseDienst   string
 	DiagnoseSeit     string
+	Umzug            bool // für einen Umzug angehalten (SPEC.md 17.6)
 	Mailweg          string
 	OffeneBenachr    int
 	SelbsttestText   string
@@ -48,6 +49,7 @@ type betriebDaten struct {
 }
 
 type rohBetrieb struct {
+	Umzug  bool `json:"umzug"`
 	Metrik struct {
 		CPU      int   `json:"cpu"`
 		RAM      int   `json:"ram"`

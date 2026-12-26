@@ -22,6 +22,9 @@ func (in *installer) stepBetrieb(ctx context.Context) error {
 		return failStep(ExitStep, "Fehlerinjektion update-migration (Labor)")
 	}
 	in.disp.Activity("Dienste des Betriebs einrichten")
+	if err := in.umzugDropIns(ctx); err != nil {
+		return err
+	}
 	changed := false
 	for _, f := range []struct{ path, src string }{
 		{"/etc/systemd/system/familienwoelkchen-monitor.service", "monitor.service"},

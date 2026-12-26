@@ -481,10 +481,13 @@ func (l Leser) Lesen(ctx context.Context, r io.Reader, schluessel *age.X25519Ide
 		if !ok {
 			return nil, fmt.Errorf("%w: Komponente %q wird von dieser Version nicht unterstützt", ErrVersion, k.Name)
 		}
-		if sa, ok := a.(StromAdapter); ok {
-			err = sa.PruefenKlein(k, in.Dateien[k.Name])
-		} else {
-			err = a.Pruefen(k, in.Dateien[k.Name])
+		switch x := a.(type) {
+		case StromAdapter:
+			err = x.PruefenKlein(k, in.Dateien[k.Name])
+		case KleinAdapter:
+			err = x.Pruefen(k, in.Dateien[k.Name])
+		default:
+			err = ErrVersion
 		}
 		if err != nil {
 			return nil, err

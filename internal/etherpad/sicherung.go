@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/user"
 	"path/filepath"
@@ -15,20 +16,25 @@ import (
 	_ "modernc.org/sqlite" // SQLite ohne cgo (BSD-3-Clause)
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 )
 
 // Adapter ist der Sicherungsadapter für Etherpad (SPEC.md 17): alle Pads mit
 // Revisionen, pseudonymen Autoren, Fristen, Sperren und Zählern. Für einen
 // konsistenten Stand wird Etherpad kurz gestoppt (ueberdb puffert
 // Schreibvorgänge im Speicher); danach entsteht mit VACUUM INTO eine
-// kompakte Kopie ohne freigegebene Seiten. Nach einer Wiederherstellung
-// entfernt das Plugin abgelaufene Pads, bevor Etherpad Anfragen annimmt.
+// kompakte Kopie ohne freigegebene Seiten. Sie geht im Vollbackup als Strom
+// vom Arbeitsordner aus hinaus, gleich wie groß sie ist. Nach einer
+// Wiederherstellung entfernt das Plugin abgelaufene Pads, bevor Etherpad
+// Anfragen annimmt.
 type Adapter struct {
 	Steuerung Steuerung
 	// Grenze ist die höchste Größe (Standard sicherung.MaxKleinesArchiv).
 	Grenze int64
 	// Datenbank (leer: Produktivpfad); im Test ersetzbar.
 	Datenbank string
+	// Arbeit und Bereit sind die Arbeitsordner (leer: Produktivpfade).
+	Arbeit, Bereit string
 }
 
 func (Adapter) Name() string  { return "etherpad" }
@@ -54,49 +60,80 @@ func (a Adapter) grenze() int64 {
 	return sicherung.MaxKleinesArchiv
 }
 
-// Sichern stoppt Etherpad, erzeugt eine kompakte Kopie und startet es wieder.
-func (a Adapter) Sichern(ctx context.Context) ([]sicherung.Datei, error) {
+// kopie stoppt Etherpad, legt eine kompakte Kopie in den Arbeitsordner und
+// startet es wieder; weg löscht sie und ist nie nil.
+func (a Adapter) kopie(ctx context.Context) (pfad string, weg func(), err error) {
+	weg = func() {}
 	if !Installiert() && a.Datenbank == "" {
-		return nil, errors.New("Etherpad ist nicht eingerichtet")
+		return "", weg, errors.New("Etherpad ist nicht eingerichtet")
 	}
-	if st, err := os.Stat(a.db()); err != nil {
+	if _, err := os.Stat(a.db()); err != nil {
+		return "", weg, err
+	}
+	dir := a.Arbeit
+	if dir == "" {
+		dir = sicherung.VollArbeit
+	}
+	if pfad, err = sicherung.ArbeitsDatei(dir, sDB); err != nil {
+		return "", weg, err
+	}
+	weg = func() { os.Remove(pfad) }
+	if a.Datenbank == "" {
+		if err := a.Steuerung.systemctl(ctx, "stop", Unit); err != nil {
+			return "", weg, err
+		}
+		defer a.Steuerung.systemctl(context.Background(), "start", Unit)
+	}
+	quelle, err := sql.Open("sqlite", "file:"+a.db()+"?mode=ro&_pragma=busy_timeout(5000)")
+	if err != nil {
+		return "", weg, err
+	}
+	_, err = quelle.ExecContext(ctx, `VACUUM INTO ?`, pfad)
+	quelle.Close()
+	if err != nil {
+		return "", weg, fmt.Errorf("Etherpad-Datenbank nicht kopierbar: %w", err)
+	}
+	return pfad, weg, pruefeDB(ctx, pfad)
+}
+
+func versionDatei() sicherung.Datei {
+	b, _ := json.Marshal(map[string]string{"etherpad": InstallierteVersion()})
+	return sicherung.Datei{Name: sVersion, Daten: b}
+}
+
+// Sichern liefert den Stand für eine kleine Sicherung.
+func (a Adapter) Sichern(ctx context.Context) ([]sicherung.Datei, error) {
+	p, weg, err := a.kopie(ctx)
+	defer weg()
+	if err != nil {
+		return nil, err
+	}
+	if st, err := os.Stat(p); err != nil {
 		return nil, err
 	} else if st.Size() > a.grenze() {
 		return nil, sicherung.ErrZuGross
 	}
-	if a.Datenbank == "" {
-		if err := a.Steuerung.systemctl(ctx, "stop", Unit); err != nil {
-			return nil, err
-		}
-		defer a.Steuerung.systemctl(context.Background(), "start", Unit)
-	}
-	tmp, err := os.MkdirTemp("", "fw-etherpad-sicherung-")
+	b, err := os.ReadFile(p)
 	if err != nil {
 		return nil, err
 	}
-	defer os.RemoveAll(tmp)
-	ziel := filepath.Join(tmp, sDB)
-	quelle, err := sql.Open("sqlite", "file:"+a.db()+"?mode=ro&_pragma=busy_timeout(5000)")
+	return []sicherung.Datei{{Name: sDB, Daten: b}, versionDatei()}, nil
+}
+
+// Gross: Die Datenbank ist im Vollbackup ein Strom.
+func (Adapter) Gross(d string) bool { return d == sDB }
+
+// StromSichern sichert ohne Größengrenze. Etherpad steht nur für die Kopie.
+func (a Adapter) StromSichern(ctx context.Context) ([]sicherung.Datei, []sicherung.Quelle, func(), error) {
+	p, weg, err := a.kopie(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, weg, err
 	}
-	_, err = quelle.ExecContext(ctx, `VACUUM INTO ?`, ziel)
-	quelle.Close()
+	q, err := sicherung.DateiQuelle(sDB, p)
 	if err != nil {
-		return nil, fmt.Errorf("Etherpad-Datenbank nicht kopierbar: %w", err)
+		return nil, nil, weg, err
 	}
-	b, err := os.ReadFile(ziel)
-	if err != nil {
-		return nil, err
-	}
-	if int64(len(b)) > a.grenze() {
-		return nil, sicherung.ErrZuGross
-	}
-	if err := pruefeDB(ctx, ziel); err != nil {
-		return nil, err
-	}
-	vj, _ := json.Marshal(map[string]string{"etherpad": InstallierteVersion()})
-	return []sicherung.Datei{{Name: sDB, Daten: b}, {Name: sVersion, Daten: vj}}, nil
+	return []sicherung.Datei{versionDatei()}, []sicherung.Quelle{q}, weg, nil
 }
 
 // BuendelVersion liest die Etherpad-Version eines gepackten Bündels.
@@ -165,59 +202,77 @@ func pruefeDB(ctx context.Context, p string) error {
 	return nil
 }
 
-func (a Adapter) lese(dateien map[string][]byte) ([]byte, string, error) {
-	b, ok := dateien[sDB]
-	vj, ok2 := dateien[sVersion]
-	if !ok || !ok2 || len(dateien) != 2 || int64(len(b)) > a.grenze() {
-		return nil, "", sicherung.ErrInhalt
-	}
-	var v map[string]string
-	if json.Unmarshal(vj, &v) != nil || len(v) != 1 {
-		return nil, "", sicherung.ErrFormat
-	}
-	return b, v["etherpad"], nil
-}
-
-// Pruefen prüft Datenbankformat und Version, ohne etwas zu ändern. Eine
-// Sicherung einer neueren Etherpad-Hauptversion wird abgelehnt.
-func (a Adapter) Pruefen(k sicherung.Komponente, dateien map[string][]byte) error {
+// PruefenKlein prüft die Version. Eine Sicherung einer neueren
+// Etherpad-Hauptversion wird abgelehnt.
+func (a Adapter) PruefenKlein(k sicherung.Komponente, klein map[string][]byte) error {
 	if k.Schema != a.Schema() {
 		return sicherung.ErrVersion
 	}
-	b, ver, err := a.lese(dateien)
-	if err != nil {
-		return err
+	vj, ok := klein[sVersion]
+	if !ok || len(klein) != 1 {
+		return sicherung.ErrInhalt
 	}
-	if inst := InstallierteVersion(); inst != "" && ver != "" && hauptversion(ver) > hauptversion(inst) {
+	var v map[string]string
+	if json.Unmarshal(vj, &v) != nil || len(v) != 1 {
+		return sicherung.ErrFormat
+	}
+	if inst, ver := InstallierteVersion(), v["etherpad"]; inst != "" && ver != "" && hauptversion(ver) > hauptversion(inst) {
 		return sicherung.ErrVersion
 	}
-	tmp, err := os.MkdirTemp("", "fw-etherpad-pruefen-")
+	return nil
+}
+
+func (a Adapter) bereitDatei() string {
+	dir := a.Bereit
+	if dir == "" {
+		dir = sicherung.BereitOrdner
+	}
+	return filepath.Join(dir, sDB)
+}
+
+// BereitDir: Die Datenbank wird neben ihrem Ziel eingesetzt; dort muss sie
+// neben die bisherige passen.
+func (a Adapter) BereitDir(string) string { return filepath.Dir(a.db()) }
+
+// Bereitstellen nimmt die Datenbank in den Arbeitsordner auf und prüft Format
+// und Integrität.
+func (a Adapter) Bereitstellen(ctx context.Context, d string, r io.Reader, nurPruefen bool) error {
+	if d != sDB {
+		return sicherung.ErrInhalt
+	}
+	p, err := sicherung.BereitDatei(filepath.Dir(a.bereitDatei()), sDB, nurPruefen)
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(tmp)
-	p := filepath.Join(tmp, sDB)
-	if err := os.WriteFile(p, b, 0o600); err != nil {
+	if err := sicherung.DateiBereitstellen(p, r); err != nil {
 		return err
 	}
-	return pruefeDB(context.Background(), p)
+	if nurPruefen {
+		defer os.Remove(p)
+	}
+	return pruefeDB(ctx, p)
 }
+
+// Verwerfen entfernt Bereitgestelltes.
+func (a Adapter) Verwerfen() { os.Remove(a.bereitDatei()) }
 
 func hauptversion(v string) int {
 	n, _ := strconv.Atoi(strings.SplitN(v, ".", 2)[0])
 	return n
 }
 
-// Wiederherstellen ersetzt die Datenbank bei gestopptem Etherpad. Beim Start
-// entfernt das Plugin abgelaufene Pads vor der Freigabe (SPEC.md 11.2, 17.5).
-func (a Adapter) Wiederherstellen(ctx context.Context, dateien map[string][]byte) error {
-	b, _, err := a.lese(dateien)
-	if err != nil {
-		return err
-	}
+// WiederherstellenBereit ersetzt die Datenbank bei gestopptem Etherpad. Beim
+// Start entfernt das Plugin abgelaufene Pads vor der Freigabe (SPEC.md 11.2,
+// 17.5).
+func (a Adapter) WiederherstellenBereit(ctx context.Context, _ map[string][]byte) error {
 	if !Installiert() && a.Datenbank == "" {
 		return errors.New("Etherpad ist auf diesem Server nicht gewählt")
 	}
+	f, err := os.Open(a.bereitDatei())
+	if err != nil {
+		return errors.New("Etherpad-Datenbank ist nicht bereitgestellt")
+	}
+	defer f.Close()
 	uid, gid := os.Getuid(), os.Getgid()
 	if a.Datenbank == "" {
 		u, err := user.Lookup(Konto)
@@ -230,7 +285,12 @@ func (a Adapter) Wiederherstellen(ctx context.Context, dateien map[string][]byte
 			return err
 		}
 	}
-	if err := sicherung.SQLiteErsetzen(a.db(), b, uid, gid); err != nil {
+	for _, rest := range sicherung.MitJournal(a.db())[1:] {
+		if err := os.Remove(rest); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	if _, err := sysx.WriteReaderAtomic(a.db(), f, 0o600, uid, gid); err != nil {
 		return err
 	}
 	if a.Datenbank == "" {

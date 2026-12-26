@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -94,8 +95,19 @@ func TestSicherungUndPruefzustand(t *testing.T) {
 	if err := d2.Abgleichen(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if len(fs.peers) != 0 || len(fs.v4) != 0 {
-		t.Fatal("wiederhergestellte Geräte ohne Freigabe eingetragen", fs.peers)
+	// Aktive Geräte verbinden sich sofort wieder, widerrufene nie.
+	if _, ok := fs.peers[pubA]; !ok || len(fs.peers) != 1 || st.LiesPruefung(ctx, d2.K.ULA) != nil {
+		t.Fatal("wiederhergestelltes Gerät fehlt oder ist gesperrt", fs.peers)
+	}
+	// Ein vor v2.9 begonnener Prüfzustand sperrt sie bis zur Freigabe.
+	for k, v := range map[string]string{EinstPruefungSeit: strconv.FormatInt(now.Unix(), 10),
+		EinstPruefungSicherung: strconv.FormatInt(now.Add(-time.Hour).Unix(), 10), EinstPruefungULA: "fd12:3456:789a::/48"} {
+		if err := st.SetzeEinstellung(ctx, k, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := d2.Abgleichen(ctx); err != nil || len(fs.peers) != 0 {
+		t.Fatal("Prüfzustand gilt nicht", err, fs.peers)
 	}
 	_, u := rufe(t, d2, "status", nil)
 	p, _ := u["pruefung"].(map[string]any)

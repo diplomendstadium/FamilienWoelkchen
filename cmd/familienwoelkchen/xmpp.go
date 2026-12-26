@@ -32,6 +32,8 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/xmpp"
 )
 
+const xmppDatenAufruf = "Aufruf: xmpp-daten uebersicht|aufraeumen|uploads-loeschen|kontakte|schnappschuss|schnappschuss-weg DOMAIN …"
+
 // xmppDatenCmd sind die Arbeiten an Prosodys Datenbank, die der Broker oder
 // der Jobausführer über systemd-run als Konto prosody startet:
 //
@@ -39,18 +41,27 @@ import (
 //	aufraeumen DOMAIN                 alte Offline-Nachrichten und Zähler löschen
 //	uploads-loeschen DOMAIN NAME      Uploads eines Kontos löschen
 //	kontakte DOMAIN GRUPPE NAME…      Konten eines Blocks gegenseitig eintragen
+//	schnappschuss DOMAIN mit|ohne     Kopie für eine Sicherung, mit oder ohne Uploads
+//	schnappschuss-weg DOMAIN          sie wieder löschen
 func xmppDatenCmd(args []string, stdout, stderr io.Writer) int {
 	if u, err := user.Current(); err != nil || u.Username != xmpp.ProsodyKonto {
 		fmt.Fprintln(stderr, "Nur als prosody (über den Broker).")
 		return 2
 	}
 	if len(args) < 2 || !xmpp.GueltigeDomain(args[1]) {
-		fmt.Fprintln(stderr, "Aufruf: xmpp-daten uebersicht|aufraeumen|uploads-loeschen|kontakte DOMAIN …")
+		fmt.Fprintln(stderr, xmppDatenAufruf)
 		return 2
 	}
 	dom := args[1]
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Second)
 	defer cancel()
+	if args[0] == "schnappschuss-weg" && len(args) == 2 {
+		if err := xmpp.SchnappschussEntfernen(xmpp.DatenDir); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		return 0
+	}
 	db, err := xmpp.OeffneProsodyDB(xmpp.ProsodyDBPfad)
 	if err != nil {
 		fmt.Fprintln(stderr, "Prosodys Datenbank:", err)
@@ -92,8 +103,13 @@ func xmppDatenCmd(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, err)
 			return 1
 		}
+	case args[0] == "schnappschuss" && len(args) == 3 && (args[2] == "mit" || args[2] == "ohne"):
+		if err := xmpp.SchnappschussAnlegen(ctx, db, xmpp.DatenDir, dom, args[2] == "mit"); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
 	default:
-		fmt.Fprintln(stderr, "Aufruf: xmpp-daten uebersicht|aufraeumen|uploads-loeschen|kontakte DOMAIN …")
+		fmt.Fprintln(stderr, xmppDatenAufruf)
 		return 2
 	}
 	return 0

@@ -110,6 +110,8 @@ var Arten = map[string]Art{
 		Schritte: []string{"Komponenten wiederherstellen"}},
 	"sicherung-voll": {Name: "Vollbackup", Komponente: "system", Exklusiv: true, EigenerDienst: true,
 		Schritte: []string{"Auf den Browser warten", "Schreibzugriffe sperren und Stand sichern", "Größe bestimmen", "Verschlüsselt übertragen"}},
+	"umzug-ende": {Name: "Umzug abbrechen", Komponente: "system", Exklusiv: true, DiensteUnterbrochen: true,
+		Schritte: []string{"Dienste wieder starten"}},
 	"etherpad-anwahl": {Name: "Etherpad wieder wählen", Komponente: "etherpad", Exklusiv: true, DiensteUnterbrochen: true,
 		Schritte: []string{"Vorprüfung und Einrichtung", "Ergebnis prüfen"}},
 	"nextcloud-vergroessern": {Name: "Nextcloud-Speicher vergrößern", Komponente: "nextcloud", Exklusiv: true,

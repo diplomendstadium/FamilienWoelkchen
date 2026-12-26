@@ -57,6 +57,19 @@ type sicherungDaten struct {
 	VollLaeuft bool
 	VollText   string
 	VollKlasse string
+	// Umzug: Der Server ist für einen Umzug angehalten (SPEC.md 17.6).
+	Umzug *umzugDaten
+	// UmzugText nennt einen gescheiterten Versuch, ihn abzubrechen.
+	UmzugText string
+	// Neuinstallation sind die Optionen, die auf einem frischen Server
+	// dieselben Komponenten einrichten.
+	Neuinstallation string
+}
+
+type umzugDaten struct {
+	Seit          string
+	Fertig, Endet bool
+	Warteschlange int
 }
 
 func groesseText(b int64) string {
@@ -98,6 +111,10 @@ func (s *Server) sicherungDaten(ctx context.Context) (sicherungDaten, int) {
 		Weitere           []string            `json:"weitere"`
 		Mail              bool                `json:"mail"`
 		MailInst          bool                `json:"mail_installiert"`
+
+		Umzug           *sicherung.UmzugStand `json:"umzug"`
+		UmzugEnde       *job.Job              `json:"umzug_ende"`
+		Neuinstallation string                `json:"neuinstallation"`
 	}
 	if json.Unmarshal(b, &roh) != nil {
 		d.BrokerFehler = true
@@ -147,6 +164,19 @@ func (s *Server) sicherungDaten(ctx context.Context) (sicherungDaten, int) {
 		d.Archive = append(d.Archive, z)
 	}
 	refresh := 0
+	d.Neuinstallation = roh.Neuinstallation
+	endet := roh.UmzugEnde != nil && !job.IsFinal(roh.UmzugEnde.Zustand)
+	if u := roh.Umzug; u != nil || endet {
+		d.Umzug = &umzugDaten{Endet: endet}
+		if u != nil {
+			d.Umzug.Seit, d.Umzug.Fertig, d.Umzug.Warteschlange = datum(u.Seit), u.Fertig, u.Warteschlange
+		}
+		if endet {
+			refresh = 3
+		}
+	} else if j := roh.UmzugEnde; j != nil && j.Zustand == job.Failed {
+		d.UmzugText = "Nach dem abgebrochenen Umzug starteten nicht alle Dienste. „Selbsttest“ zeigt, welcher fehlt."
+	}
 	if j := roh.Job; j != nil {
 		switch {
 		case !job.IsFinal(j.Zustand):
@@ -234,6 +264,19 @@ func (s *Server) sicherungErinnerung(w http.ResponseWriter, r *http.Request) {
 	redirect(w, r, "/sicherung")
 }
 
+// sicherungUmzugEnde bricht einen Umzug ab: Alle angehaltenen Dienste starten
+// wieder (Auftrag umzug-ende).
+func (s *Server) sicherungUmzugEnde(w http.ResponseWriter, r *http.Request) {
+	ss, _, ok := s.adminPost(w, r)
+	if !ok {
+		return
+	}
+	if _, ok := s.brokerOK(r.Context(), "job.starten", map[string]string{"art": sicherung.UmzugEndeJob}); !ok {
+		ss.Hinweis = "Der Umzug ließ sich nicht abbrechen (Systembroker nicht erreichbar). Bitte erneut versuchen."
+	}
+	redirect(w, r, "/sicherung")
+}
+
 // sicherungHerunterladen liefert ein Archiv nach frischer Bestätigung aus
 // (SPEC.md 17.3): keine statischen Pfade, kein Geheimnis in der URL.
 func (s *Server) sicherungHerunterladen(w http.ResponseWriter, r *http.Request) {
@@ -294,18 +337,22 @@ var vollWartezeit = struct{ Start, Kopf time.Duration }{30 * time.Second, 15 * t
 // Kopie auf dem Server. Erst wenn alle Bytes ausgeliefert sind, meldet die
 // Verwaltung den Erfolg an den Dienst.
 func (s *Server) sicherungVoll(w http.ResponseWriter, r *http.Request) {
-	_, f, ok := s.adminSensibel(w, r, "nextcloud", "mail")
+	_, f, ok := s.adminSensibel(w, r, "nextcloud", "mail", "umzug")
 	if !ok {
 		return
 	}
-	for _, k := range []string{"nextcloud", "mail"} {
+	for _, k := range []string{"nextcloud", "mail", "umzug"} {
 		if f[k] != "" && f[k] != "an" {
 			s.fehler(w, r, http.StatusBadRequest, "Ungültige Auswahl.")
 			return
 		}
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
-	resp, err := s.cfg.Broker(ctx, "sicherung.voll.starten", map[string]bool{"nextcloud": f["nextcloud"] == "an", "mail": f["mail"] == "an"})
+	args := map[string]bool{"nextcloud": f["nextcloud"] == "an", "mail": f["mail"] == "an"}
+	if f["umzug"] == "an" {
+		args["umzug"] = true
+	}
+	resp, err := s.cfg.Broker(ctx, "sicherung.voll.starten", args)
 	cancel()
 	if err != nil || !resp.OK {
 		s.fehler(w, r, http.StatusServiceUnavailable, "Das Vollbackup konnte nicht gestartet werden (Systembroker nicht erreichbar).")

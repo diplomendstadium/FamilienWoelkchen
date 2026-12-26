@@ -17,7 +17,6 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/buildinfo"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/gps"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/konto"
-	"github.com/diplomendstadium/FamilienWoelkchen/internal/labor"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lernen"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/releasekey"
@@ -48,14 +47,7 @@ func verwaltungUnits() (sockets, services []string) {
 
 func (in *installer) stepVerwaltung(ctx context.Context) error {
 	in.disp.Activity("Konfiguration und Schlüssel der Verwaltung")
-	// Die Tunnelnetze der Geräte zählen beim Anmeldeschutz als eigenes Netz
-	// (SPEC.md 7); das Labor kann zusätzliche Netze simulieren.
-	cfg := zugang.Config{Domain: in.st.Inputs.Domain, TunnelNetze: TunnelNetze(in.st)}
-	if c := labor.Active(); c != nil {
-		cfg.TunnelNetze = append(cfg.TunnelNetze, c.TunnelNetze...)
-	}
-	cb, _ := json.MarshalIndent(cfg, "", "  ")
-	chCfg, err := put(zugang.ConfigPath, append(cb, '\n'), 0o644)
+	chCfg, err := put(zugang.ConfigPath, verwaltungsKonfig(in.st), 0o644)
 	if err != nil {
 		return err
 	}

@@ -22,16 +22,52 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/verwaltung"
 )
 
-func TestDropBackports(t *testing.T) {
-	in := "Types: deb\nSuites: trixie trixie-updates trixie-backports\nComponents: main\n"
-	out := string(dropBackports("debian.sources", []byte(in)))
-	if strings.Contains(out, "backports") || !strings.Contains(out, "Suites: trixie trixie-updates\n") {
-		t.Fatal(out)
+// Spiegel des Anbieters verschwinden in jeder Form, fremde Quellen bleiben
+// für die Vorprüfung sichtbar, und ein zweiter Lauf ändert nichts (v2.9).
+func TestDebianQuellen(t *testing.T) {
+	apt, sicher := t.TempDir(), t.TempDir()
+	d := filepath.Join(apt, "sources.list.d")
+	os.Mkdir(d, 0o755)
+	fremd := "deb [signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/debian trixie stable\n"
+	for n, t := range map[string]string{
+		"sources.list":                               "deb http://mirror.hoster.example/debian trixie main\ndeb http://mirror.hoster.example/debian trixie-backports main\n",
+		"sources.list.d/debian.sources":              "Types: deb deb-src\nURIs: mirror+file:///etc/apt/mirrors/debian.list\nSuites: trixie trixie-updates trixie-backports\nComponents: main\n",
+		"sources.list.d/hoster-security.list":        "deb http://mirror.hoster.example/security trixie-security main\n",
+		"sources.list.d/docker.list":                 fremd,
+		"sources.list.d/notiz.list":                  "# nichts\n",
+		"sources.list.d/familienwoelkchen-x.sources": "Types: deb\nURIs: https://example.org/\nSuites: any\n",
+	} {
+		os.WriteFile(filepath.Join(apt, n), []byte(t), 0o644)
 	}
-	l := "deb http://deb.debian.org/debian trixie-backports main\ndeb http://deb.debian.org/debian trixie main\n"
-	out = string(dropBackports("sources.list", []byte(l)))
-	if !strings.HasPrefix(out, "# FamilienWölkchen") || !strings.Contains(out, "\ndeb http://deb.debian.org/debian trixie main") {
-		t.Fatal(out)
+	for runde, soll := range []bool{true, false} {
+		neu, err := debianQuellenIn(apt, sicher, os.Getuid(), os.Getgid())
+		if err != nil || neu != soll {
+			t.Fatalf("Runde %d: %v %v", runde, neu, err)
+		}
+		var da []string
+		ents, _ := os.ReadDir(d)
+		for _, e := range ents {
+			da = append(da, e.Name())
+		}
+		if !slices.Equal(da, []string{"docker.list", "familienwoelkchen-debian.sources", "familienwoelkchen-x.sources", "notiz.list"}) {
+			t.Fatal(da)
+		}
+	}
+	if b, _ := os.ReadFile(filepath.Join(apt, "sources.list")); preflight.PruefeQuellen("sources.list", b).Quellen != 0 {
+		t.Fatalf("%s", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(d, "docker.list")); string(b) != fremd {
+		t.Fatal("fremde Quelle verändert")
+	}
+	q := preflight.PruefeQuellen("x.sources", file("debian.sources"))
+	if q.Quellen != 2 || len(q.Fremd) != 0 || strings.Contains(string(file("debian.sources")), "backports") {
+		t.Fatalf("%+v", q)
+	}
+	// Taucht der Spiegel wieder auf (etwa durch ein Werkzeug des Anbieters),
+	// verschwindet er beim nächsten Lauf.
+	os.WriteFile(filepath.Join(d, "debian.sources"), []byte("Types: deb\nURIs: http://mirror.hoster.example/debian\nSuites: trixie\nComponents: main\n"), 0o644)
+	if neu, err := debianQuellenIn(apt, sicher, os.Getuid(), os.Getgid()); err != nil || !neu {
+		t.Fatal(neu, err)
 	}
 }
 

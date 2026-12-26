@@ -34,6 +34,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/pruefbericht"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/releaseverify"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/tordateien"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/version"
@@ -147,7 +148,15 @@ var ncUnits = map[string]bool{"srv-nextcloud.mount": true, "mariadb.service": tr
 func (r *runner) dienste(ctx context.Context) {
 	var aus, nichtAktiviert []string
 	n := 0
+	if _, offen := sicherung.LeseUmzug(); offen {
+		r.add(Pruefung{Bereich: "Dienste", Titel: "Für einen Umzug angehalten", Status: Hinweis,
+			Text:    "Die Dienste mit Nutzerdaten sind absichtlich angehalten; Prüfungen von Mail, Nextcloud, Etherpad, Lernspielen, XMPP und GPS melden deshalb Probleme.",
+			Schritt: "Den Server wie geplant neu installieren oder im Adminbereich unter „Sicherung“ den Umzug abbrechen."})
+	}
 	for _, u := range Units {
+		if sicherung.UmzugHaelt(u.Unit) {
+			continue
+		}
 		if ncUnits[u.Unit] && !r.st.Inputs.Nextcloud() {
 			continue
 		}

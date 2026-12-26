@@ -20,7 +20,6 @@ import (
 	"os/user"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"syscall"
 	"time"
 
@@ -160,10 +159,6 @@ func TorDateienVoraussetzung(wahl map[string]bool, trotz bool) string {
 func volumeVorhanden() bool {
 	fi, err := os.Stat(tordateien.VolumeImage)
 	return err == nil && fi.Mode().IsRegular()
-}
-
-func gibText(b uint64) string {
-	return strings.Replace(fmt.Sprintf("%.1f GB", float64(b)/1e9), ".", ",", 1)
 }
 
 // aktuelleWahl ist die Wahl der übrigen Komponenten dieser Installation.

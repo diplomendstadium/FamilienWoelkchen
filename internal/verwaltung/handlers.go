@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -88,6 +89,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /sicherung/auswahl", s.sicherungAuswahl)
 	m.HandleFunc("POST /sicherung/herunterladen", s.sicherungHerunterladen)
 	m.HandleFunc("POST /sicherung/voll", s.sicherungVoll)
+	m.HandleFunc("POST /sicherung/umzug-ende", s.sicherungUmzugEnde)
 	m.HandleFunc("GET /geraete/neu", s.vpnNeuForm)
 	m.HandleFunc("POST /geraete/neu", s.vpnNeu)
 	m.HandleFunc("GET /geraete/{id}", s.vpnGeraet)
@@ -470,6 +472,9 @@ func (s *Server) neuesPasswort(ctx context.Context, cred *konto.Credential, neu,
 	err := s.gate.do(ctx, func() {
 		same, _ = konto.Verify(neu, cred.PasswordHash)
 		if !same {
+			// Erst den Speicher der Prüfung freigeben: Zweimal 64 MiB sprengen
+			// die Speichergrenze des Dienstes, und der Kernel beendete ihn.
+			debug.FreeOSMemory()
 			hash, herr = konto.Hash(neu, s.cfg.Argon2)
 		}
 	})

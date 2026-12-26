@@ -23,7 +23,7 @@ var JobArten = map[string]string{
 	"selbsttest": "Selbsttest", "update": "Update", "backup": "Sicherung", "restore": "Wiederherstellung", "erscheinungsbild": "Erscheinungsbild",
 	"wartung": "Wartung", "update-sofort": "Update", "update-netz": "Update mit Firewall-/SSH-Änderung",
 	"lueckenabgleich": "Lückenabgleich", "integritaet": "Integritätsprüfung", "reputation": "Reputationsprüfung",
-	"sicherung-klein": "Kleine Sicherung", "sicherung-voll": "Vollbackup",
+	"sicherung-klein": "Kleine Sicherung", "sicherung-voll": "Vollbackup", "umzug-ende": "Umzug abbrechen",
 	"etherpad-abwahl": "Etherpad abwählen", "etherpad-anwahl": "Etherpad wieder wählen",
 	"nextcloud-vergroessern": "Nextcloud-Speicher vergrößern",
 }

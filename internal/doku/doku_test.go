@@ -415,7 +415,7 @@ func TestZugaengeUndAusschluesse(t *testing.T) {
 		if !strings.Contains(aus, k+":") {
 			t.Errorf("Ausschlüsse ohne %q", k)
 		}
-		if i := strings.Index(readme, "Auch das Vollbackup enthält weder"); i < 0 || !strings.Contains(readme[i:i+120], k) {
+		if i := strings.Index(readme, "| Im Vollbackup | Nicht im Vollbackup |"); i < 0 || !strings.Contains(readme[i:i+400], "| "+k+":") {
 			t.Errorf("README nennt %q nicht neben dem Vollbackup", k)
 		}
 	}

@@ -76,7 +76,7 @@ func unixZeit(t int64) string {
 	return zeit(time.Unix(t, 0))
 }
 
-// torMB rundet auf Megabyte (dezimal, wie die Grenze „1 GB“).
+// torMB rundet auf Megabyte (dezimal), ab 1 GB auf Hundertstel.
 func torMB(n uint64) string {
 	if n >= 1_000_000_000 {
 		return strings.Replace(strconv.FormatFloat(float64(n)/1e9, 'f', 2, 64), ".", ",", 1) + " GB"
@@ -137,17 +137,8 @@ func torMeldung(err error) string {
 type torNeuDaten struct {
 	MaxDatei, MaxTeil int64
 	MaxTage           int
-	// MaxText nennt MaxDatei; Knapp: Der Speicher lässt weniger als 1 GB zu.
+	// MaxText nennt MaxDatei.
 	MaxText string
-	Knapp   bool
-}
-
-// torHoechstText nennt eine Höchstgröße abgerundet, damit sie sicher passt.
-func torHoechstText(n int64) string {
-	if n >= tordateien.MaxDatei {
-		return "1 GB"
-	}
-	return strconv.FormatInt(n/1_000_000, 10) + " MB"
 }
 
 func (s *Server) torNeuForm(w http.ResponseWriter, r *http.Request) {
@@ -157,20 +148,27 @@ func (s *Server) torNeuForm(w http.ResponseWriter, r *http.Request) {
 	}
 	// Befund F-03: Die Grenze folgt dem freien Speicher; der Browser lehnt
 	// größere Dateien vor dem Verschlüsseln ab (Anlegen prüft noch einmal).
-	d := torNeuDaten{MaxDatei: tordateien.MaxDatei, MaxTeil: tordateien.MaxTeil, MaxTage: tordateien.MaxTage}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
-	if u, err := s.cfg.TorAblage.Liste(ctx); err == nil && u.MaxJetzt < d.MaxDatei {
-		d.MaxDatei, d.Knapp = u.MaxJetzt, true
+	u, err := s.cfg.TorAblage.Liste(ctx)
+	if err != nil {
+		s.fehler(w, r, http.StatusServiceUnavailable, torMeldung(err))
+		return
 	}
-	d.MaxText = torHoechstText(d.MaxDatei)
+	d := torNeuDaten{MaxDatei: u.MaxJetzt, MaxText: tordateien.HoechstText(u.MaxJetzt), MaxTeil: tordateien.MaxTeil, MaxTage: tordateien.MaxTage}
 	w.Header().Set("Content-Security-Policy", cspSkript)
 	s.renderSeite(w, http.StatusOK, "tordateien_neu", seite{Titel: "Neue Freigabe", TorSkript: true, Daten: d}, ss)
 }
 
 func torJSON(w http.ResponseWriter, err error, daten any) {
 	if err != nil {
-		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"ok": false, "meldung": torMeldung(err)})
+		// 503: Die Ablage startet vielleicht gerade neu; die Seite versucht es erneut.
+		code := http.StatusServiceUnavailable
+		var f *tordateien.Fehler
+		if errors.As(err, &f) {
+			code = http.StatusUnprocessableEntity
+		}
+		writeJSON(w, code, map[string]any{"ok": false, "meldung": torMeldung(err)})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "daten": daten})

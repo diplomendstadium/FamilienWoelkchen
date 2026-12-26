@@ -91,11 +91,8 @@ const (
 	// MaxAktiv ist die Höchstzahl gleichzeitig aktiver Freigaben (je eine
 	// Onion-Adresse).
 	MaxAktiv = 20
-	// MaxDatei ist die größte Datei (Klartext, ohne tar- und age-Rahmen).
-	MaxDatei = 1_000_000_000
-	// MaxChiffrat begrenzt das Chiffrat: Datei, tar-Rahmen (höchstens
-	// 64 KiB mit langem Namen) und age (Kopf unter 1 KiB, 16 Bytes je 64 KiB).
-	MaxChiffrat = MaxDatei + MaxDatei/4096 + 128<<10
+	// Für die Größe einer Datei gibt es keine feste Grenze: Es zählt nur der
+	// freie Platz im Speicherbereich (MaxKlartext).
 	// MaxTage ist die längste Laufzeit, Aufbewahren die Sichtbarkeit beendeter
 	// Freigaben in der Liste.
 	MaxTage     = 31

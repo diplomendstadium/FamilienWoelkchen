@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
@@ -34,10 +35,13 @@ var StarteVoll = func(ctx context.Context) error {
 var vollAuftragPfad = sicherung.VollAuftrag
 
 // vollbackupGesperrt: Dovecot ist während eines Vollbackups absichtlich
-// gestoppt.
+// gestoppt, im Umzugsmodus alle Dienste mit Nutzerdaten.
 func vollbackupGesperrt(u string) bool {
+	if sicherung.UmzugHaelt(u) {
+		return true
+	}
 	sp, ok := sicherung.LeseSperre(sicherung.VollSperre)
-	return ok && sp.Mail && u == "dovecot.service"
+	return ok && (sp.Mail && u == "dovecot.service" || sp.Umzug && slices.Contains(sicherung.UmzugUnits, u))
 }
 
 func init() {
@@ -47,8 +51,9 @@ func init() {
 			var a struct {
 				Nextcloud bool `json:"nextcloud"`
 				Mail      bool `json:"mail"`
+				Umzug     bool `json:"umzug,omitempty"`
 			}
-			if err := strictjson.Decode(raw, 64, &a); err != nil {
+			if err := strictjson.Decode(raw, 128, &a); err != nil {
 				return nil, err
 			}
 			st, err := events()
@@ -76,7 +81,8 @@ func init() {
 			}
 			token := hex.EncodeToString(tb)
 			b, _ := json.Marshal(sicherung.VollAuftragDaten{Job: id, TokenSHA256: sicherung.TokenHash(token),
-				Nextcloud: a.Nextcloud, Mail: a.Mail, Erstellt: Now().Unix()})
+				// Für einen Umzug gehört alles hinein.
+				Nextcloud: a.Nextcloud || a.Umzug, Mail: a.Mail || a.Umzug, Umzug: a.Umzug, Erstellt: Now().Unix()})
 			if err := os.WriteFile(vollAuftragPfad, b, 0o600); err != nil {
 				js.Abschluss(ctx, id, job.Failed, "SICHERUNG_VOLL_START", "")
 				return nil, err

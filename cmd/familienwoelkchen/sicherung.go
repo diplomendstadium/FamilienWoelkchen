@@ -22,14 +22,18 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/broker"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/dnsfilter"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/ereignis"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/gps"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lernen"
 	lernensicherung "github.com/diplomendstadium/FamilienWoelkchen/internal/lernen/sicherung"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/lokalrpc"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/nextcloud"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/platte"
@@ -37,6 +41,8 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/version"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/vpn"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/wartungsplan"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/xmpp"
 )
 
 // Einstellungsschlüssel der Sicherung.
@@ -48,10 +54,28 @@ const (
 	StandardErinnerung = 30
 )
 
-// adapterListe sind die für eine kleine Sicherung ausgewählten Komponenten
-// (SPEC.md 17.1) samt der sichtbaren Ausschlüsse.
-func adapterListe(l *laufzeit) ([]sicherung.Adapter, []string) {
-	a := []sicherung.Adapter{sicherung.Betrieb{DB: l.db}}
+// adapterListe sind die Komponenten einer Sicherung (SPEC.md 17.1) samt der
+// sichtbaren Ausschlüsse. umzug lässt Nextcloud danach im Wartungsmodus; klein
+// nennt, was nur im Vollbackup steht.
+func adapterListe(l *laufzeit, nc, ml, umzug, klein bool) ([]sicherung.Adapter, []string) {
+	var a []sicherung.Adapter
+	var aus []string
+	switch {
+	case !nextcloud.Installiert():
+	case nc:
+		a = append(a, nextcloud.Adapter{Angehalten: umzug})
+		aus = append(aus, sicherung.AusschlussNextcloudTeile)
+	default:
+		aus = append(aus, sicherung.AusschlussNextcloudAbgewaehlt)
+	}
+	switch {
+	case !mail.Installiert():
+	case ml:
+		a = append(a, mailAdapter())
+	default:
+		aus = append(aus, sicherung.AusschlussMailAbgewaehlt)
+	}
+	a = append(a, betriebAdapter(l))
 	if etherpad.Installiert() {
 		a = append(a, etherpad.Adapter{})
 	}
@@ -61,64 +85,80 @@ func adapterListe(l *laufzeit) ([]sicherung.Adapter, []string) {
 	if dnsfilter.Installiert() {
 		a = append(a, dnsfilter.Adapter{})
 	}
-	var aus []string
-	if lernensicherung.Installiert() {
+	if lernen.Gewaehlt() {
 		a = append(a, lernensicherung.Adapter{})
-		aus = append(aus, lernensicherung.AusschlussSchluessel)
+		aus = append(aus, lernensicherung.AusschlussAnmeldungen)
 	}
-	ctx := context.Background()
-	switch {
-	case !mail.Installiert():
-	case betriebdb.Einstellung(ctx, l.db, sicherung.SchluesselMail, "an") == "an":
-		a = append(a, mailAdapter())
-	default:
-		aus = append(aus, sicherung.AusschlussMailAbgewaehlt)
+	if xmpp.Gewaehlt() {
+		a = append(a, xmppAdapter())
+		if klein {
+			aus = append(aus, xmpp.AusschlussUploads)
+		}
 	}
-	switch {
-	case !nextcloud.Installiert():
-	case betriebdb.Einstellung(ctx, l.db, sicherung.SchluesselNextcloud, "an") == "an":
-		a = append(a, nextcloud.Adapter{})
-		aus = append(aus, sicherung.AusschlussNextcloudTeile)
-	default:
-		aus = append(aus, sicherung.AusschlussNextcloudAbgewaehlt)
+	if gps.Installiert() {
+		a = append(a, gps.SicherungAdapter{})
 	}
 	return a, aus
 }
 
 // adapterAlle sind alle Komponenten, die diese Version wiederherstellen kann.
 func adapterAlle(l *laufzeit) []sicherung.Adapter {
-	return []sicherung.Adapter{sicherung.Betrieb{DB: l.db, NachImpressum: install.SchreibeImpressum, NachAbkuerzungen: func() error {
+	return []sicherung.Adapter{betriebAdapter(l), nextcloud.Adapter{}, etherpad.Adapter{},
+		vpn.Adapter{ULAUebernehmen: ulaUebernehmen, Mitsichern: []string{install.StateFile}}, dnsfilter.Adapter{}, mailAdapter(),
+		lernensicherung.Adapter{}, xmppAdapter(), gps.SicherungAdapter{}}
+}
+
+func betriebAdapter(l *laufzeit) sicherung.Betrieb {
+	return sicherung.Betrieb{DB: l.db, NachImpressum: install.SchreibeImpressum, NachAbkuerzungen: func() error {
 		// Die Prüfung läuft nach der Wiederherstellung als eigener Auftrag.
 		if _, err := l.js.Anlegen(context.Background(), "abkuerzungen", "root"); err != nil && !errors.Is(err, job.ErrBelegt) {
 			return err
 		}
 		return nil
-	}}, nextcloud.Adapter{}, etherpad.Adapter{},
-		vpn.Adapter{ULAUebernehmen: ulaUebernehmen, Mitsichern: []string{install.StateFile}}, dnsfilter.Adapter{}, mailAdapter(), lernensicherung.Adapter{}}
+	}, NachErscheinungsbild: func() error {
+		if _, err := l.js.Anlegen(context.Background(), "erscheinungsbild", "root"); err != nil && !errors.Is(err, job.ErrBelegt) {
+			return err
+		}
+		return nil
+	}, ProxySchluessel: install.PodcastSchluesselDatei, NachProxySchluessel: func() error {
+		_, err := sysx.Output(context.Background(), sysx.Cmd{Prog: "systemctl", Args: []string{"try-restart", install.PodcastUnit}, Timeout: time.Minute})
+		return err
+	}}
 }
 
-// lernenGewaehltWiederherstellung meldet, ob die Lernspiele gewählt sind
-// (im Test ersetzbar).
-var lernenGewaehltWiederherstellung = lernen.Gewaehlt
+// xmppAdapter schreibt nach einer Wiederherstellung Konfiguration und Ports
+// zum Föderationsschalter der Sicherung.
+func xmppAdapter() xmpp.SicherungAdapter {
+	a := xmpp.SicherungAdapter{Daten: broker.XMPPDaten}
+	st, err := install.LoadState()
+	if err != nil || st == nil {
+		return a
+	}
+	a.Haupt = st.Inputs.Domain
+	a.Anpassen = func(ctx context.Context) error {
+		return install.XMPPEinstellungenAnwenden(ctx, st, xmpp.LiesEinstellungen(xmpp.EinstellungenPfad).Foederation, func(int) {})
+	}
+	return a
+}
 
 // mailAdapter prüft bei der Wiederherstellung die Hauptdomain der
 // Installation: Postfachnamen und DKIM gehören zu ihr.
 func mailAdapter() mail.SicherungAdapter {
 	a := mail.SicherungAdapter{}
 	if st, err := install.LoadState(); err == nil && st != nil {
-		a.Haupt = st.Inputs.Domain
+		a.Haupt, a.IPv4 = st.Inputs.Domain, st.Inputs.IPv4
 	}
 	return a
 }
 
-// netzUebernommen meldet, dass die Wiederherstellung das Gerätenetz der
-// Sicherung in den Installationszustand übernommen hat.
-var netzUebernommen bool
+// netzUebernommen ist das Gerätenetz der Sicherung, wenn es ein anderes ist
+// als das dieser Installation.
+var netzUebernommen string
 
-// ulaUebernehmen übernimmt das ULA-Präfix der Sicherung: Die Geräte tragen
-// ihre Tunneladressen in ihren Konfigurationen. Firewall, VPN und DNS-Filter
-// werden mit der nächsten Installation („sudo familienwoelkchen install“)
-// angeglichen; bis dahin lehnt der Adapter die Freigabe der Geräte ab.
+// ulaUebernehmen merkt sich das ULA-Präfix der Sicherung im
+// Installationszustand: Die Geräte tragen ihre Tunneladressen in ihren
+// Konfigurationen. Firewall, VPN und DNS-Filter folgen, sobald alle
+// Komponenten ersetzt sind (install.GeraetenetzUebernehmen).
 func ulaUebernehmen(ula string) error {
 	st, err := install.LoadState()
 	if err != nil || st == nil {
@@ -131,7 +171,7 @@ func ulaUebernehmen(ula string) error {
 	if err := st.Save(); err != nil {
 		return err
 	}
-	netzUebernommen = true
+	netzUebernommen = ula
 	return nil
 }
 
@@ -155,12 +195,12 @@ func sicherungAusfuehren(ctx context.Context, l *laufzeit, j job.Job) (string, s
 	l.js.Fortschritt(ctx, j.ID, 1, 333)
 	m := basisManifest(ctx, l)
 	m.Fristen = map[string]string{"archiv": "Lokales Archiv: Zugriff und Löschung 48 Stunden nach Erstellung"}
-	adapter, aus := adapterListe(l)
+	an := func(k string) bool { return betriebdb.Einstellung(ctx, l.db, k, "an") == "an" }
+	adapter, aus := adapterListe(l, an(sicherung.SchluesselNextcloud), an(sicherung.SchluesselMail), false, true)
 	m.Ausschluesse = aus
 	// Die Adapter halten Dienste an und starten sie selbst wieder. Der Vermerk
 	// sorgt dafür, dass das auch nach einem Absturz geschieht (Audit v2.3, M-16).
-	sp, _ := json.Marshal(sicherung.VollSperreDaten{Nextcloud: nextcloud.Installiert(), Mail: mail.Installiert(), Seit: time.Now().Unix()})
-	if err := os.WriteFile(sicherung.KleinSperre, sp, 0o600); err != nil {
+	if err := schreibeSperre(sicherung.KleinSperre, sicherung.VollSperreDaten{Nextcloud: nextcloud.Installiert(), Mail: mail.Installiert(), Seit: time.Now().Unix()}); err != nil {
 		return job.Failed, "SICHERUNG_FEHLER", ""
 	}
 	defer func() {
@@ -221,11 +261,11 @@ func sicherungZeitplan(ctx context.Context, l *laufzeit, now time.Time) {
 
 // restoreHilfe beschreibt den Befehl.
 const restoreHilfe = `Aufruf:
-  sudo familienwoelkchen restore --archiv DATEI.age [--pruefen]
-      fragt verdeckt nach dem privaten Schlüssel (Terminal)
   cat schluessel.txt DATEI.age | ssh root@SERVER familienwoelkchen restore --archiv - [--pruefen | --ja]
-      liest Schlüssel und Archiv aus der Eingabe (großes Vollbackup ohne Kopie auf dem Server)
---pruefen prüft nur und ändert nichts. Ohne Terminal bestätigt --ja die Wiederherstellung nach erfolgreicher Prüfung.`
+      vom eigenen Rechner aus: liest Schlüssel und Archiv aus der Eingabe, ohne Kopie auf dem Server
+  sudo familienwoelkchen restore --archiv DATEI.age [--pruefen]
+      auf dem Server: fragt verdeckt nach dem privaten Schlüssel
+--pruefen liest alles und ändert nichts. --ja spielt die Sicherung ohne Rückfrage ein.`
 
 // restoreOptionen sind die Argumente von restore.
 type restoreOptionen struct {
@@ -379,143 +419,247 @@ func restoreCmd(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if o.pruefen {
-		fmt.Fprintln(stdout, "Prüfe das Archiv vollständig, ohne etwas zu ändern …")
-	} else {
-		fmt.Fprintln(stdout, "Prüfe das Archiv und stelle es neben dem Bestand bereit; noch wird nichts ersetzt …")
+	if _, offen := sicherung.LeseUmzug(); offen && !o.pruefen {
+		fmt.Fprintln(stderr, "Dieser Server ist selbst für einen Umzug angehalten. Zuerst im Adminbereich unter „Sicherung“ den Umzug abbrechen. Es wurde nichts verändert.")
+		return 1
 	}
-	leser := sicherung.Leser{Adapter: ad, NurPruefen: o.pruefen, Manifest: func(m sicherung.Manifest) error {
-		return sicherung.PruefeManifest(m, ad, st.Version, frm.Paths.RestoreFromMinimumVersion, vergl)
-	}}
-	in, err := leser.Lesen(ctx, quelle, id)
-	if err != nil {
-		fmt.Fprintf(stderr, "Archiv abgelehnt: %v. Es wurde nichts verändert.\n", err)
+	lauf := &restoreLauf{l: l, st: st, ad: ad, tty: tty, pruefen: o.pruefen, out: stdout, fehler: stderr, empfaenger: id.Recipient().String()}
+	defer lauf.ende()
+	anzeige := &anzeigeLeser{r: quelle, w: stdout}
+	in, err := sicherung.Leser{Adapter: ad, NurPruefen: o.pruefen, Manifest: func(m sicherung.Manifest) error {
+		if err := sicherung.PruefeManifest(m, ad, st.Version, frm.Paths.RestoreFromMinimumVersion, vergl); err != nil {
+			return err
+		}
+		anzeige.gesamt = restoreUmfang(m)
+		return lauf.beginnen(ctx, m)
+	}}.Lesen(ctx, anzeige, id)
+	switch {
+	case errors.Is(err, errNichtBestaetigt):
+		fmt.Fprintln(stdout, "Abgebrochen; es wurde nichts verändert.")
+		return 1
+	case err != nil:
+		fmt.Fprintf(stderr, "Nicht eingespielt: %v.\nAn deinen Daten wurde nichts verändert.\n", err)
 		if errors.Is(err, sicherung.ErrFormat) || errors.Is(err, sicherung.ErrInhalt) {
 			fmt.Fprintln(stderr, "Ist der Download vollständig? Ein abgebrochenes oder abgeschnittenes Archiv lässt sich nicht lesen.")
 		}
 		return 1
 	}
-	verwerfen := func() {
-		for _, a := range ad {
+	m := in.Manifest
+	if o.pruefen {
+		b, _ := json.Marshal(sicherung.Geprueft{Zeit: time.Now().Unix(), Erstellt: m.Erstellt, Art: archivArt(m)})
+		betriebdb.SetzeEinstellung(ctx, l.db, sicherung.SchluesselGeprueft, string(b), time.Now())
+		fmt.Fprintln(stdout, "Prüfung bestanden: Das Archiv ist vollständig und mit deinem Schlüssel lesbar. Es wurde nichts verändert.")
+		return 0
+	}
+	return lauf.einspielen(ctx, in)
+}
+
+func archivArt(m sicherung.Manifest) string {
+	if m.Art == "voll" {
+		return "Vollbackup"
+	}
+	return "kleine Sicherung"
+}
+
+// restoreLauf ist eine Wiederherstellung vom gelesenen Manifest bis zum Ende.
+type restoreLauf struct {
+	l           *laufzeit
+	st          *install.State
+	ad          map[string]sicherung.Adapter
+	tty         *os.File // Bestätigung im Terminal; nil: --ja
+	pruefen     bool
+	out, fehler io.Writer
+	// empfaenger ist der öffentliche Teil des verwendeten Schlüssels.
+	empfaenger string
+	jid        int64
+	gesperrt   bool
+	erfolg     bool
+	aufraeumen []func()
+}
+
+// ende verwirft Bereitgestelltes, beendet den Auftrag und gibt Sperren frei.
+func (r *restoreLauf) ende() {
+	// Nur wer die Sperren hält, räumt auf: Das Bereitgestellte könnte sonst zu
+	// einer anderen, laufenden Wiederherstellung gehören.
+	if r.gesperrt {
+		for _, a := range r.ad {
 			if sa, ok := a.(sicherung.StromAdapter); ok {
 				sa.Verwerfen()
 			}
 		}
+		os.Remove(sicherung.BereitOrdner)
 	}
-	m := in.Manifest
-	art := "kleine Sicherung"
-	if m.Art == "voll" {
-		art = "Vollbackup"
+	for i := len(r.aufraeumen) - 1; i >= 0; i-- {
+		r.aufraeumen[i]()
 	}
-	fmt.Fprintf(stdout, "Sicherung vom %s (%s, Programmversion %s, Domain %s)\n", m.Erstellt, art, m.Programmversion, m.Domain)
+}
+
+// beginnen läuft nach dem Manifest und vor allen Daten: Passt der Server, ist
+// Platz, stimmt der Betreiber zu? Danach läuft alles ohne weitere Fragen.
+func (r *restoreLauf) beginnen(ctx context.Context, m sicherung.Manifest) error {
+	fmt.Fprintf(r.out, "%s vom %s (Domain %s, Programmversion %s, %s)\n", archivArt(m), zeitText(m.Erstellt), m.Domain, m.Programmversion, bedarf.GBText(uint64(max(restoreUmfang(m), 0))))
 	for _, k := range m.Komponenten {
-		fmt.Fprintf(stdout, "  Komponente: %s\n", ad[k.Name].Titel())
+		fmt.Fprintf(r.out, "  %s\n", r.ad[k.Name].Titel())
 	}
-	fmt.Fprintln(stdout, "Nicht enthalten:")
+	fmt.Fprintln(r.out, "Nicht enthalten:")
 	for _, a := range m.Ausschluesse {
-		fmt.Fprintf(stdout, "  – %s\n", a)
+		fmt.Fprintf(r.out, "  – %s\n", a)
 	}
-	if o.pruefen {
-		b, _ := json.Marshal(sicherung.Geprueft{Zeit: time.Now().Unix(), Erstellt: m.Erstellt, Art: art})
-		betriebdb.SetzeEinstellung(ctx, l.db, sicherung.SchluesselGeprueft, string(b), time.Now())
-		fmt.Fprintln(stdout, "Prüfung bestanden: Das Archiv ist vollständig und mit deinem Schlüssel lesbar. Es wurde nichts verändert; das Datum der Prüfung steht jetzt unter „Sicherung“.")
-		return 0
+	passt := restorePasst(m, r.st)
+	var klein []vergroesserung
+	if passt == nil {
+		klein, passt = restorePlatz(m, r.ad)
 	}
-	for _, k := range m.Komponenten {
-		if k.Name == "lernen" && !lernenGewaehltWiederherstellung() {
-			verwerfen()
-			fmt.Fprintln(stderr, "Die Sicherung enthält die Lernspiele, die auf diesem Server nicht gewählt sind. Erst im Adminbereich unter „Lernspiele“ wählen, dann erneut wiederherstellen. Es wurde nichts verändert.")
-			return 1
+	if r.pruefen {
+		if passt != nil {
+			fmt.Fprintf(r.out, "Hinweis: Auf diesem Server ließe sich das Archiv so nicht einspielen. %v.\n", passt)
 		}
+		fmt.Fprintln(r.out, "Lese das ganze Archiv, ohne etwas zu ändern …")
+		return nil
 	}
-	fmt.Fprintln(stdout, "Die Zugänge admin, mail und vpn dieser Installation bleiben unverändert. Eine Sicherung kann ältere Einstellungen zurückbringen.")
-	if tty != nil {
-		fmt.Fprint(stdout, "Zum Wiederherstellen „wiederherstellen“ eintippen: ")
-		line, _ := bufio.NewReader(tty).ReadString('\n')
+	if passt != nil {
+		return passt
+	}
+	for _, v := range klein {
+		fmt.Fprintf(r.out, "Der Speicherbereich von %s ist zu klein und wird um %s vergrößert (später nicht verkleinerbar).\n", restoreBereiche[v.name].titel, bedarf.GBText(v.um))
+	}
+	if r.tty != nil {
+		fmt.Fprint(r.out, "Der jetzige Stand dieser Komponenten wird ersetzt. Zum Einspielen „wiederherstellen“ eintippen: ")
+		line, _ := bufio.NewReader(r.tty).ReadString('\n')
 		if strings.TrimSpace(line) != "wiederherstellen" {
-			verwerfen()
-			fmt.Fprintln(stdout, "Abgebrochen; es wurde nichts verändert.")
-			return 1
+			return errNichtBestaetigt
 		}
 	}
-	// Kein Installer neben einer Wiederherstellung (Prüfung v2.6, E-1).
-	freiInst, ok, err := install.Sperren()
-	if err != nil || !ok {
-		verwerfen()
-		fmt.Fprintln(stderr, "Gerade läuft eine Installation oder ein Update. Bitte warten, bis sie fertig ist, und dann erneut wiederherstellen. Es wurde nichts verändert.")
-		return 1
+	if err := r.sperren(ctx); err != nil {
+		return err
 	}
-	defer freiInst()
-	// Als Auftrag „restore“ angemeldet: Updates und Sicherungen warten, und
-	// das Anhalten der Dienste gilt nicht als Ausfall (SPEC.md 16.4, 17.5).
-	jid, err := restoreAnmelden(ctx, l)
+	if err := restoreVergroessern(ctx, r.out, klein); err != nil {
+		return err
+	}
+	if len(klein) > 0 {
+		// Prosodys Gesamtgrenze für Uploads folgt der Größe.
+		if _, err := install.XMPPKonfigSchreiben(r.st.Inputs.Domain, r.st.Inputs.UseIPv6); err != nil && xmpp.Gewaehlt() {
+			return err
+		}
+	}
+	fmt.Fprintln(r.out, "Lese das Archiv und lege es neben den Bestand; ersetzt wird erst, wenn alles geprüft ist …")
+	return nil
+}
+
+func zeitText(s string) string {
+	t, err := time.Parse(time.RFC3339, s)
 	if err != nil {
-		verwerfen()
-		if errors.Is(err, job.ErrBelegt) {
-			fmt.Fprintln(stderr, "Gerade läuft ein anderer Auftrag (etwa ein Update oder eine Sicherung). Bitte warten, bis er fertig ist (Adminbereich, Aufträge), und dann erneut wiederherstellen. Es wurde nichts verändert.")
-		} else {
-			fmt.Fprintln(stderr, "Betriebsspeicher nicht nutzbar. Es wurde nichts verändert.")
-		}
-		return 1
+		return s
 	}
-	frei, ok, err := sysx.Sperren(sicherung.RueckwegSperre)
+	return t.In(wartungsplan.Berlin).Format("02.01.2006, 15:04 Uhr")
+}
+
+// sperren schließt Installer, Updates und Sicherungen aus. Als Auftrag
+// „restore“ angemeldet, gilt das Anhalten der Dienste nicht als Ausfall
+// (SPEC.md 16.4, 17.5).
+func (r *restoreLauf) sperren(ctx context.Context) error {
+	frei, ok, err := install.Sperren()
 	if err != nil || !ok {
-		verwerfen()
-		l.js.Abschluss(context.Background(), jid, job.Failed, "", "")
-		fmt.Fprintln(stderr, "Eine frühere Wiederherstellung wird gerade zurückgenommen. Bitte in einigen Minuten erneut versuchen. Es wurde nichts verändert.")
-		return 1
+		return errors.New("Gerade läuft eine Installation oder ein Update. Warte, bis sie fertig ist, und wiederhole den Befehl")
 	}
-	defer frei()
-	herzStop := restoreHerzschlag(l, jid)
-	ergebnis := job.Failed
-	defer func() {
-		herzStop()
-		l.js.Abschluss(context.Background(), jid, ergebnis, "", "")
-	}()
-	komponenten := map[string]sicherung.Komponente{}
+	r.aufraeumen = append(r.aufraeumen, frei)
+	if r.jid, err = restoreAnmelden(ctx, r.l); errors.Is(err, job.ErrBelegt) {
+		return errors.New("Gerade läuft ein anderer Auftrag, etwa ein Update oder eine Sicherung. Warte, bis er fertig ist, und wiederhole den Befehl")
+	} else if err != nil {
+		return errors.New("Betriebsspeicher nicht nutzbar")
+	}
+	r.aufraeumen = append(r.aufraeumen, func() {
+		z := job.Failed
+		if r.erfolg {
+			z = job.Succeeded
+		}
+		r.l.js.Abschluss(context.Background(), r.jid, z, "", "")
+	})
+	frei2, ok, err := sysx.Sperren(sicherung.RueckwegSperre)
+	if err != nil || !ok {
+		return errors.New("Eine frühere Wiederherstellung wird gerade zurückgenommen. Wiederhole den Befehl in einigen Minuten")
+	}
+	r.aufraeumen = append(r.aufraeumen, frei2, restoreHerzschlag(r.l, r.jid))
+	r.gesperrt = true
+	return nil
+}
+
+// einspielen ersetzt alle Komponenten als Ganzes und nimmt den Server wieder
+// in Betrieb.
+func (r *restoreLauf) einspielen(ctx context.Context, in *sicherung.Inhalt) int {
 	var namen []string
-	for _, k := range m.Komponenten {
-		komponenten[k.Name] = k
+	for _, k := range in.Manifest.Komponenten {
 		namen = append(namen, k.Name)
 	}
-	fmt.Fprintln(stdout, "Sichere den jetzigen Stand als Rückweg und ersetze dann die Komponenten …")
-	err = sicherung.Wiederherstellung{Dir: sicherung.RueckwegDir, Adapter: ad}.Ausfuehren(ctx, namen, func(n string) error {
-		fmt.Fprintf(stdout, "  %s\n", ad[n].Titel())
-		if sa, ok := ad[n].(sicherung.StromAdapter); ok && hatGrosse(komponenten[n], sa) {
-			return sa.WiederherstellenBereit(ctx, in.Dateien[n])
-		}
-		return ad[n].Wiederherstellen(ctx, in.Dateien[n])
+	fmt.Fprintln(r.out, "Alles geprüft. Sichere den jetzigen Stand als Rückweg und ersetze dann:")
+	err := sicherung.Wiederherstellung{Dir: sicherung.RueckwegDir, Adapter: r.ad}.Ausfuehren(ctx, namen, func(n string) error {
+		fmt.Fprintf(r.out, "  %s\n", r.ad[n].Titel())
+		return sicherung.Einspielen(ctx, r.ad[n], in.Dateien[n])
 	})
-	verwerfen()
 	if err != nil {
-		fmt.Fprintf(stderr, "Wiederherstellung fehlgeschlagen: %v\n", err)
+		fmt.Fprintf(r.fehler, "Wiederherstellung fehlgeschlagen: %v\n", err)
 		if errors.Is(err, sicherung.ErrRuecknahmeOffen) {
-			l.ev.RecordParam(ctx, "WIEDERHERSTELLUNG_ABGEBROCHEN", "system", "offen")
-			fmt.Fprintln(stderr, "Auch die Rücknahme gelang nicht vollständig; der Server versucht sie in den nächsten Minuten erneut. Der Stand davor liegt unter "+sicherung.RueckwegDir+".")
+			r.l.ev.RecordParam(ctx, "WIEDERHERSTELLUNG_ABGEBROCHEN", "system", "offen")
+			fmt.Fprintln(r.fehler, "Auch die Rücknahme gelang nicht vollständig; der Server versucht sie in den nächsten Minuten erneut. Der Stand davor liegt unter "+sicherung.RueckwegDir+".")
 			return 1
 		}
-		l.ev.RecordParam(ctx, "WIEDERHERSTELLUNG_ABGEBROCHEN", "system", "zurueckgenommen")
-		fmt.Fprintln(stderr, "Alle Komponenten sind wieder auf dem Stand vor der Wiederherstellung.")
+		r.l.ev.RecordParam(ctx, "WIEDERHERSTELLUNG_ABGEBROCHEN", "system", "zurueckgenommen")
+		fmt.Fprintln(r.fehler, "Alle Komponenten sind wieder auf dem Stand vor der Wiederherstellung.")
 		return 1
 	}
-	ergebnis = job.Succeeded
-	l.ev.RecordParam(ctx, "SICHERUNG_WIEDERHERGESTELLT", "system", "")
-	fmt.Fprintln(stdout, "Wiederhergestellt. Bitte die Einstellungen im Adminbereich prüfen.")
-	for _, k := range m.Komponenten {
-		if k.Name == "vpn" {
-			fmt.Fprintln(stdout, "VPN: Die wiederhergestellten Geräte bleiben gesperrt. Unter vpn. die Geräteliste prüfen (Unbekanntes widerrufen oder löschen) und sie dann freigeben.")
-		}
-		if k.Name == "lernen" {
-			fmt.Fprintln(stdout, "Lernspiele: Alle Anmeldungen sind beendet. Einladungscodes aus der Sicherung gelten nur, wenn sie auf diesem Server erzeugt wurden.")
-		}
-		if k.Name == "mail" {
-			fmt.Fprintln(stdout, "Mail: Der Bestand ist im Prüfzustand und nimmt nichts an, bis du ihn unter mail. freigibst. Der Port-25-Nachweis gehört zur Server-IP; erbringe ihn dort neu.")
+	r.erfolg = true
+	r.l.ev.RecordParam(ctx, "SICHERUNG_WIEDERHERGESTELLT", "system", "")
+	code := 0
+	if netzUebernommen != "" {
+		fmt.Fprintln(r.out, "Übernehme das Gerätenetz der VPN-Geräte …")
+		if err := install.GeraetenetzUebernehmen(ctx, netzUebernommen); err != nil {
+			fmt.Fprintf(r.fehler, "Gerätenetz nicht übernommen: %v\nBitte jetzt „sudo familienwoelkchen install“ ausführen; bis dahin haben die VPN-Geräte keine Verbindung.\n", err)
+			code = 1
 		}
 	}
-	if netzUebernommen {
-		fmt.Fprintln(stdout, "VPN: Die Sicherung nutzt ein anderes Gerätenetz. Damit die Geräte ihre Adressen behalten, jetzt „sudo familienwoelkchen install“ ausführen; erst danach lassen sich die Geräte freigeben.")
+	r.empfaengerHinterlegen(ctx)
+	fmt.Fprintln(r.out, "\nFertig. Alle wiederhergestellten Dienste laufen wieder, niemand muss an seinen Geräten etwas ändern.")
+	fmt.Fprintln(r.out, "Die Passwörter der Verwaltungsbereiche sind die dieser Installation. Mit „sudo familienwoelkchen selbsttest“ prüfst du alles auf einmal.")
+	for _, n := range namen {
+		switch {
+		case n == "nextcloud":
+			fmt.Fprintln(r.out, "Nextcloud: Es gelten wieder die Konten der Sicherung, auch für hausmeister; das bei der Installation gezeigte Nextcloud-Passwort gilt nicht mehr.")
+		case n == "mail" && !mailNachgewiesen(ctx):
+			fmt.Fprintln(r.out, "Mail: Für die IP-Adresse dieses Servers fehlt noch der Port-25-Nachweis. Erbringe ihn unter mail.; bis dahin nimmt er keine Mails von außen an.")
+		}
 	}
-	return 0
+	return code
+}
+
+// empfaengerHinterlegen trägt den Sicherungsschlüssel wieder ein, wenn auf
+// diesem Server noch keiner steht: Sonst gäbe es nach einer Neuinstallation
+// unbemerkt keine Sicherungen mehr. Einen vorhandenen ändert es nie.
+func (r *restoreLauf) empfaengerHinterlegen(ctx context.Context) {
+	if betriebdb.Einstellung(ctx, r.l.db, keyEmpfaenger, "") != "" {
+		return
+	}
+	if err := betriebdb.SetzeEinstellung(ctx, r.l.db, keyEmpfaenger, r.empfaenger, time.Now()); err != nil {
+		fmt.Fprintln(r.fehler, "Sicherungsschlüssel nicht hinterlegt; bitte mit „sudo familienwoelkchen sicherungsschluessel eintragen "+r.empfaenger+"“ nachholen.")
+		return
+	}
+	r.l.ev.RecordParam(ctx, "SICHERUNG_SCHLUESSEL_GEAENDERT", "system", "")
+	fmt.Fprintln(r.out, "Neue Sicherungen werden wieder für deinen Sicherungsschlüssel verschlüsselt.")
+}
+
+// mailNachgewiesen meldet, ob der wiederhergestellte Mailserver den
+// Port-25-Nachweis hat. Der Maildienst startet gerade erst.
+func mailNachgewiesen(ctx context.Context) bool {
+	for range 20 {
+		var u mail.Uebersicht
+		c, cancel := context.WithTimeout(ctx, 5*time.Second)
+		err := lokalrpc.Aufruf(c, mail.Socket, "uebersicht", nil, &u)
+		cancel()
+		if err == nil {
+			return u.Port25Info.Nachgewiesen
+		}
+		time.Sleep(time.Second)
+	}
+	return false
 }
 
 // restoreAnmelden legt den Auftrag „restore“ an und setzt ihn auf laufend.
@@ -603,17 +747,6 @@ func restoreVerwaist(ctx context.Context, l *laufzeit, jetzt time.Time) {
 	}
 	l.js.Abschluss(ctx, j.ID, job.Failed, "JOB_UNTERBROCHEN", "")
 	l.ev.RecordParam(ctx, "JOB_UNTERBROCHEN", "system", "restore")
-}
-
-// hatGrosse meldet, ob die Komponente große Dateien im Archiv hat (diese
-// sind dann bereitgestellt).
-func hatGrosse(k sicherung.Komponente, sa sicherung.StromAdapter) bool {
-	for _, d := range k.Dateien {
-		if sa.Gross(d.Name) {
-			return true
-		}
-	}
-	return false
 }
 
 // verdecktLesen liest eine Zeile ohne Echo.

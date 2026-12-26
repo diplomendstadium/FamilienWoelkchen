@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -162,9 +161,7 @@ func (in *installer) stepMail(ctx context.Context) error {
 			return err
 		}
 	}
-	kb, _ := json.MarshalIndent(mail.Konfig{Domain: in.st.Inputs.Domain, IPv4: in.st.Inputs.IPv4, IPv6: ipv6Wenn(in.st.Inputs),
-		TunnelNetze: TunnelNetze(in.st)}, "", "  ")
-	chK, err := put(mail.KonfigPfad, append(kb, '\n'), 0o644)
+	chK, err := put(mail.KonfigPfad, mailKonfig(in.st), 0o644)
 	if err != nil {
 		return err
 	}

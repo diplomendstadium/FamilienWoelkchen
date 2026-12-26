@@ -383,7 +383,7 @@ func TestSichererPfadUndTar(t *testing.T) {
 	tw := tar.NewWriter(&b)
 	tw.WriteHeader(&tar.Header{Name: "anna/files/l", Linkname: "/etc/shadow", Typeflag: tar.TypeSymlink})
 	tw.Close()
-	if err := tarPruefen(b.Bytes()); err == nil {
+	if err := tarPruefenStrom(&b); err == nil {
 		t.Fatal("Link im Dateiarchiv angenommen")
 	}
 	if !ausgelassen("appdata_x/preview/1/2.png") || !ausgelassen("anna/uploads/web-1/00001") || ausgelassen("anna/files/uploads/x") {

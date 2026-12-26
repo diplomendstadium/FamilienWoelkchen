@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -227,6 +228,11 @@ func wartungAusfuehren(ctx context.Context, l *laufzeit, j job.Job, sofort bool,
 
 	// 2. Debian-Updates ermitteln (APT prüft die Signaturen).
 	schritt(job.WSDebianErmitteln)
+	// Hat ein Werkzeug des Anbieters seine Spiegel wieder eingetragen, gelten
+	// trotzdem die Hauptserver von Debian (SPEC.md 18.3).
+	if _, err := install.DebianQuellen(); err != nil {
+		log.Printf("Paketquellen nicht hergestellt: %v", err)
+	}
 	lauf := &u2.Lauf{Frame: m.ComponentFrame, Beat: beat}
 	erm, err := lauf.Ermitteln(ctx)
 	if err != nil {

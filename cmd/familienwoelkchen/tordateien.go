@@ -120,7 +120,8 @@ func torablageCmd(stderr io.Writer) int {
 	go a.Laufen(ctx)
 	apiSrv := &http.Server{Handler: a.API(), ConnContext: tordateien.PeerConnContext,
 		ReadHeaderTimeout: 10 * time.Second, IdleTimeout: time.Minute, MaxHeaderBytes: 16 << 10}
-	// Downloads bis 1 GB über Tor dauern; nur Kopf und Leerlauf sind begrenzt.
+	// Downloads großer Dateien über Tor dauern Stunden; nur Kopf und Leerlauf
+	// sind begrenzt.
 	onionSrv := &http.Server{Handler: a.Onion(), ReadHeaderTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 16 << 10,
 		ErrorLog: log.New(io.Discard, "", 0)}
 	go func() {

@@ -33,12 +33,16 @@ func TestAdapter(t *testing.T) {
 	}
 	st.Schliessen()
 
-	a := Adapter{Datenbank: filepath.Join(dir, "lernen.db")}
+	a := Adapter{Datenbank: filepath.Join(dir, "lernen.db"), Schluessel: filepath.Join(dir, "codes.key")}
+	if _, err := a.Sichern(ctx); err == nil {
+		t.Fatal("ohne Schlüssel gesichert")
+	}
+	os.WriteFile(a.Schluessel, key, 0o600)
 	ds, err := a.Sichern(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	inhalt := map[string][]byte{ds[0].Name: ds[0].Daten}
+	inhalt := map[string][]byte{ds[0].Name: ds[0].Daten, ds[1].Name: ds[1].Daten}
 	k := sicherung.Komponente{Name: "lernen", Schema: 1}
 	if err := a.Pruefen(k, inhalt); err != nil {
 		t.Fatal(err)
@@ -57,33 +61,43 @@ func TestAdapter(t *testing.T) {
 		t.Error("fremde Datenbank angenommen")
 	}
 
-	// Wiederherstellen mit demselben Schlüssel: Konto und zweiter Code gelten.
-	ziel := Adapter{Datenbank: filepath.Join(t.TempDir(), "lernen.db")}
-	if err := ziel.Wiederherstellen(ctx, inhalt); err != nil {
-		t.Fatal(err)
+	if err := a.Pruefen(k, map[string][]byte{sDB: ds[0].Daten, sSchluessel: []byte("00ff")}); err == nil {
+		t.Error("zu kurzer Schlüssel angenommen")
 	}
-	st2, err := lernen.Oeffnen(ziel.Datenbank, key)
-	if err != nil {
-		t.Fatal(err)
+
+	// Neuer Server mit eigenem Schlüssel: Konto und offener Code gelten weiter,
+	// der verbrauchte nicht (v2.9).
+	oeffnen := func(dateien map[string][]byte) *lernen.Store {
+		d := t.TempDir()
+		z := Adapter{Datenbank: filepath.Join(d, "lernen.db"), Schluessel: filepath.Join(d, "codes.key")}
+		os.WriteFile(z.Schluessel, bytes.Repeat([]byte{9}, 32), 0o600)
+		if err := z.Wiederherstellen(ctx, dateien); err != nil {
+			t.Fatal(err)
+		}
+		neu, _ := os.ReadFile(z.Schluessel)
+		st, err := lernen.Oeffnen(z.Datenbank, neu)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { st.Schliessen() })
+		return st
 	}
-	defer st2.Schliessen()
+	st2 := oeffnen(inhalt)
 	kt, err := st2.KontoNachName(ctx, "MIA_3B")
 	if err != nil || kt == nil || kt.ID != id {
 		t.Fatalf("Konto nicht wiederhergestellt: %+v %v", kt, err)
 	}
 	if err := st2.CodeVorpruefen(ctx, codes[1]); err != nil {
-		t.Errorf("offener Code nach Wiederherstellung: %v", err)
+		t.Errorf("offener Code nach Neuinstallation: %v", err)
 	}
-	// Anderer Schlüssel (neuer Server): offene Codes gelten nicht mehr.
-	ziel3 := Adapter{Datenbank: filepath.Join(t.TempDir(), "lernen.db")}
-	if err := ziel3.Wiederherstellen(ctx, inhalt); err != nil {
-		t.Fatal(err)
+	if err := st2.CodeVorpruefen(ctx, codes[0]); err == nil {
+		t.Error("verbrauchter Code gilt wieder")
 	}
-	st3, err := lernen.Oeffnen(ziel3.Datenbank, bytes.Repeat([]byte{9}, 32))
-	if err != nil {
-		t.Fatal(err)
+	// Sicherung vor v2.9 ohne Schlüssel: Konten kommen zurück, Codes nicht.
+	st3 := oeffnen(map[string][]byte{sDB: ds[0].Daten})
+	if kt, err := st3.KontoNachName(ctx, "mia_3b"); err != nil || kt == nil {
+		t.Errorf("Konto aus alter Sicherung: %v", err)
 	}
-	defer st3.Schliessen()
 	if err := st3.CodeVorpruefen(ctx, codes[1]); err == nil {
 		t.Error("Code gilt mit fremdem Schlüssel")
 	}
@@ -97,7 +111,7 @@ func TestRueckweg(t *testing.T) {
 	if err := os.WriteFile(db, []byte("alt"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	a := Adapter{Datenbank: db}
+	a := Adapter{Datenbank: db, Schluessel: filepath.Join(t.TempDir(), "k")}
 	if err := a.RueckwegAnlegen(ctx, dir); err != nil {
 		t.Fatal(err)
 	}

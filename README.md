@@ -4,7 +4,7 @@
 <img src="https://raw.githubusercontent.com/diplomendstadium/FamilienWoelkchen/statistik/statistik.svg" width="100%" alt="FamilienWölkchen in Zahlen: Zeilen Code, Größe des Repositorys, Datum des ersten Releases, Zahl der Releases, durchschnittlicher Abstand zwischen zwei Releases und Alter des neuesten Releases, täglich neu gezählt">
 </p>
 
-Stand: 26. Dezember 2026, Version v2.8. Lizenz: eigener Code [MIT](LICENSE); das
+Stand: 26. Dezember 2026, Version v2.9. Lizenz: eigener Code [MIT](LICENSE); das
 ausgelieferte Programm steht als Ganzes unter GPL-3.0, weil es den Listenparser AdGuard
 urlfilter (GPL-3.0) enthält (Einzelheiten in [DEPENDENCIES.md](DEPENDENCIES.md)).
 Was sich von Version zu Version geändert hat, steht in [CHANGELOG.md](CHANGELOG.md).
@@ -82,9 +82,9 @@ FamilienWölkchen bietet:
   können, speichert der Server den Stand, man spielt auf jedem Gerät weiter und sieht
   die Bestenliste der anderen. Codes erzeugst du im Adminbereich als Zettel zum
   Ausdrucken und Zerschneiden.
-- **Tor-Freigaben** unter `tor.DEINE-DOMAIN`: Du gibst eine einzelne Datei bis 1 GB
-  (so weit der Speicherbereich reicht; anfangs 500 MB) an jemanden weiter, der kein Konto bei dir hat. Dein Browser verschlüsselt sie mit
-  einem Passwort, bevor sie den Rechner verlässt; der Server sieht weder Inhalt noch
+- **Tor-Freigaben** unter `tor.DEINE-DOMAIN`: Du gibst eine einzelne Datei an jemanden
+  weiter, der kein Konto bei dir hat, so groß, wie im Speicherbereich Platz ist (anfangs
+  500 MB, vergrößerbar). Dein Browser verschlüsselt sie mit einem Passwort, bevor sie den Rechner verlässt; der Server sieht weder Inhalt noch
   Dateinamen. Jede Freigabe bekommt eine eigene Onion-Adresse für den Tor Browser,
   läuft nach höchstens 31 Tagen ab und endet auf Wunsch nach dem ersten oder zehnten
   Download.
@@ -154,7 +154,7 @@ Standard. Mit einem Klick im Adminbereich sehen alle Seiten so aus:
 > FamilienWölkchen in einer emulierten ARM-Maschine getestet, die Messwerte zum
 > Speicherbedarf stammen von x86-Servern.
 
-Diese Anleitung gilt für v2.8. Du brauchst:
+Diese Anleitung gilt für v2.9. Du brauchst:
 
 - einen frisch installierten Server mit Debian 13 (für amd64 oder arm64), der nur für
   FamilienWölkchen genutzt wird, als vollwertige virtuelle Maschine mit etwa
@@ -164,7 +164,7 @@ Diese Anleitung gilt für v2.8. Du brauchst:
 - eine eigene Domain; die Namen `DEINE-DOMAIN`, `www`, `cloud`, `pad`, `mail`, `vpn`
   und `admin` (jeweils `.DEINE-DOMAIN`) zeigen mit einem A-Eintrag auf die IPv4 des
   Servers, bei IPv6 zusätzlich mit AAAA-Einträgen, dazu `v6check.DEINE-DOMAIN` nur mit
-  AAAA; ohne Etherpad entfällt `pad` (alle Einträge zum Abschreiben stehen unten unter
+  AAAA; ohne Nextcloud entfällt `cloud`, ohne Etherpad `pad` (alle Einträge zum Abschreiben stehen unten unter
   „DNS-Einträge zum Abschreiben“);
 - Port 25 für E-Mail, eingehend und ausgehend (bei manchen Anbietern muss er erst
   freigeschaltet werden); fehlt er, läuft die Installation trotzdem, Mailempfang
@@ -195,11 +195,11 @@ mkdir -p /root/familienwoelkchen && cd /root/familienwoelkchen
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.8/familienwoelkchen-install.sh
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.9/familienwoelkchen-install.sh
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.8/familienwoelkchen-install.sh.sig
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.9/familienwoelkchen-install.sh.sig
 ```
 
 Der öffentliche Schlüssel des Herausgebers lautet:
@@ -317,7 +317,7 @@ warten.
 |---|---|---|---|
 | `@` | A | `IPV4` | immer |
 | `www` | A | `IPV4` | immer |
-| `cloud` | A | `IPV4` | immer |
+| `cloud` | A | `IPV4` | nur mit Nextcloud |
 | `mail` | A | `IPV4` | immer |
 | `vpn` | A | `IPV4` | immer |
 | `admin` | A | `IPV4` | immer |
@@ -400,8 +400,9 @@ Neue Einträge brauchen meist einige Minuten, bei manchen Anbietern auch länger
 sie überall sichtbar sind. Die Vorprüfung kannst du beliebig oft
 wiederholen; sie verändert nichts.
 
-**Neuinstallation auf derselben Domain.** Installierst du FamilienWölkchen auf einem
-frischen Server neu und stellst keine Sicherung mit Mail wieder her, erzeugt der Server
+**Neuinstallation auf derselben Domain.** Mit einem Vollbackup geht das, ohne dass
+jemand etwas merkt: [Server neu installieren oder umziehen](#server-neu-installieren-oder-umziehen).
+Stellst du dagegen keine Sicherung mit Mail wieder her, erzeugt der Server
 für jede Maildomain einen **neuen DKIM-Schlüssel**. Ersetze dann beim DNS-Anbieter den
 TXT-Eintrag `fw1._domainkey.DOMAIN` jeder Maildomain durch den neuen Wert aus der
 Mailverwaltung. Solange dort noch der alte Schlüssel steht, scheitert die
@@ -517,7 +518,8 @@ Adressen unter `/werkzeuge/` leiten dann dorthin weiter. Spielstände von frühe
 - **Datenschutz:** Die Seite `lernen.DEINE-DOMAIN/datenschutz/` erklärt Eltern und
   Kindern in einfacher Sprache, was gespeichert wird. Als Verantwortlicher gilt, wer
   im Impressum steht; passe dein Impressum deshalb an.
-- Die Lernspiele sind in den Sicherungen enthalten. Abwählen kannst du sie im
+- Die Lernspiele sind in den Sicherungen enthalten, auch verteilte Einladungscodes: Sie
+  gelten nach einer Neuinstallation bis zu ihrem Ablauf weiter. Abwählen kannst du sie im
   Adminbereich; dabei werden alle Konten und Spielstände gelöscht.
 
 ### Tor-Freigaben (Dateien über Onion-Adressen weitergeben)
@@ -531,8 +533,7 @@ Passwort, eigener zweiter Faktor). Der Adminbereich sieht deine Freigaben nicht.
   ihr Startpasswort bei den anderen. Kamen sie mit einem Update oder hast du sie
   später im Adminbereich gewählt, setzt du das erste Passwort im Terminal:
   `sudo familienwoelkchen account-reset tor`. Bis dahin ist der Zugang gesperrt.
-- **Freigabe anlegen.** Unter „Neue Freigabe“ wählst du die Datei (bis 1 GB; die
-  Seite nennt die Grenze, die der Speicherbereich gerade zulässt), wie
+- **Freigabe anlegen.** Unter „Neue Freigabe“ wählst du die Datei, wie
   lange sie bereitsteht (1 bis 31 Tage) und wie oft sie geladen werden darf (einmal,
   zehnmal oder unbegrenzt bis zum Ablauf). Der Browser schlägt ein Passwort aus fünf
   Wörtern vor; ein eigenes braucht mindestens 12 Zeichen. Er verschlüsselt die Datei
@@ -549,12 +550,19 @@ Passwort, eigener zweiter Faktor). Der Adminbereich sieht deine Freigaben nicht.
   noch fertig ausliefert. Der Eintrag bleibt dir
   noch 30 Tage mit seinen Zählern sichtbar. Höchstens 20 Freigaben sind gleichzeitig
   aktiv.
-- **Speicher.** Die Tor-Freigaben haben einen eigenen Speicherbereich von anfangs
-  500 MB. Im
-  Adminbereich unter **Tor-Freigaben** vergrößerst du ihn, wählst die Komponente ab
+- **Große Dateien.** Eine feste Grenze gibt es nicht: Eine Datei darf so groß sein wie der
+  freie Platz im Speicherbereich der Tor-Freigaben (anfangs 500 MB); die Seite nennt ihn.
+  Dauert der Upload länger als deine Anmeldung gilt (acht Stunden), meldest du dich in einem
+  neuen Tab wieder an und setzt ihn fort. Über Tor ist der Download langsam, 1 GB braucht
+  oft eine Viertelstunde und länger. Ab etwa 1 GB lädt die Empfängerin am besten die
+  verschlüsselte Datei und entschlüsselt sie mit dem Programm age; im Browser muss sie ganz
+  in den Arbeitsspeicher passen.
+- **Speicher.** Im
+  Adminbereich unter **Tor-Freigaben** vergrößerst du den Speicherbereich, wählst die Komponente ab
   (dabei wird alles gelöscht) oder siehst, warum ein Update sie nicht eingeschaltet
   hat.
 - **Nicht in Sicherungen.** Freigaben sind bewusst in keiner Sicherung enthalten.
+  Installierst du den Server neu, gelten verschickte Links nicht mehr.
 - **Ehrliche Grenzen.** Wer deinen Server ohnehin kennt und beobachtet, wann er
   erreichbar ist, kann eine Onion-Adresse mit ihm in Verbindung bringen. Auf SSDs und
   in Snapshots des Anbieters können gelöschte Daten physisch erhalten bleiben; weil
@@ -606,7 +614,8 @@ Im Adminbereich unter **XMPP** verwaltest du alles:
 - **Ehrlich gesagt.** Die Ende-zu-Ende-Verschlüsselung (OMEMO) machen die Apps; der
   Server kennt aber Kontaktlisten und Gruppen. Anrufe zwischen den Apps klappen nicht
   in jedem Netz, weil FamilienWölkchen keinen Vermittlungsserver dafür betreibt.
-  XMPP ist in keiner Sicherung enthalten; nach einer Wiederherstellung beginnt es leer.
+  Konten, Kontakte und Gruppen stehen in den Sicherungen, verschickte Bilder nur im
+  Vollbackup.
 - **Auf kleinen Servern.** Auf einem Server mit 2 GB Arbeitsspeicher passen nicht alle
   Komponenten zusammen: Wer dort XMPP will, lässt eine andere weg, etwa Etherpad.
 
@@ -645,8 +654,8 @@ sind. Der Adminbereich sieht keine Standorte.
   Links sind sofort gelöscht.
 - **Ehrliche Grenzen.** Die Standorte der letzten 24 Stunden liegen lesbar auf deinem
   Server. Richte nur Handys von Menschen ein, die davon wissen und einverstanden sind.
-  Die Karte in der App selbst lädt OwnTracks direkt von OpenStreetMap. GPS ist in keiner
-  Sicherung enthalten; nach einer Wiederherstellung beginnt es leer.
+  Die Karte in der App selbst lädt OwnTracks direkt von OpenStreetMap. Geräte und
+  laufende Links stehen in den Sicherungen, Standorte nie.
 
 ### Die Verwaltungsbereiche
 
@@ -906,7 +915,9 @@ Version ihre Voraussetzungen prüfen und legt einen Wartungscheckpoint an; geht
 etwas schief, kehrt er auf den vorherigen Stand zurück. Für ein Update müssen **gut
 6,5 GB** frei sein (`df -h /var/lib` zeigt den Platz). Fehlt etwas, stellt er das Update
 zurück, ohne einen Dienst anzuhalten, und nennt den Grund. Debian-Updates installiert er
-im selben Lauf ohne Wartezeit, aber nur aus den erlaubten Paketquellen. Ändert ein
+im selben Lauf ohne Wartezeit, aber nur aus den erlaubten Paketquellen: Statt der Spiegel
+deines Serveranbieters trägt FamilienWölkchen bei Installation und Updates die Hauptserver
+des Debian-Projekts ein (`deb.debian.org` und `security.debian.org`). Ändert ein
 Update die Firewall oder SSH, installiert er es nicht unbeaufsichtigt; dann im
 Terminal `sudo familienwoelkchen update --netz-bestaetigen` ausführen und wie bei der
 Installation aus einer zweiten SSH-Verbindung bestätigen. Lief drei Tage lang kein Debian-Update erfolgreich durch,
@@ -976,85 +987,8 @@ diese eine Mail darf die Obergrenze überschreiten. Das Sammelpostfach ist
 ausgenommen; ist ein Postfach zu mehr als 90 Prozent belegt, meldet das außerdem der
 Adminbereich.
 
-**Sicherung.** Einmal am Anfang erzeugst du im Terminal einen Sicherungsschlüssel:
-
-```bash
-sudo familienwoelkchen sicherungsschluessel neu
-```
-
-Den privaten Teil zeigt der Server nur ein einziges Mal; bewahre ihn getrennt vom
-Server auf, etwa im Passwortmanager und auf Papier. Der Server kennt danach nur den
-öffentlichen Teil und kann deine Sicherungen selbst nicht mehr lesen. Im Adminbereich
-siehst du den hinterlegten Schlüssel, ändern lässt er sich dort bewusst nicht: Wer nur
-in den Adminbereich einbricht, soll sich keine lesbaren Sicherungen erstellen können.
-Einen eigenen age-Schlüssel hinterlegst du mit `sicherungsschluessel eintragen age1…`.
-Eine kleine
-Sicherung liegt 48 Stunden zum Herunterladen bereit und wird dann gelöscht. Die
-Verwaltungszugänge sind nie Teil einer Sicherung.
-
-> **Auch das Vollbackup enthält weder Tor-Freigaben noch XMPP oder GPS.** Auf einem
-> neuen Server beginnen diese Dienste leer: ohne Chatkonten, Kontaktlisten und
-> hochgeladene Dateien, ohne Freigaben, ohne GPS-Geräte. Das ist Absicht, damit diese
-> Daten nirgends länger liegen als nötig.
-
-Das **Vollbackup** enthält alles Übrige, auch Nextcloud mit allen Dateien und alle
-Postfächer. Der Server streamt es direkt verschlüsselt an deinen Browser, ohne
-Kopie auf dem Server. Solange der Download läuft, ist Nextcloud im Wartungsmodus
-und die Postfächer sind nicht erreichbar; einliefernde Mailserver versuchen es
-später erneut. Bricht der Download ab, ist alles sofort wieder frei, und das
-Vollbackup zählt nicht. Das Datum des letzten Vollbackups, das der Server
-vollständig ausgeliefert hat, steht unter „Sicherung“; nach 30 Tagen (einstellbar)
-erinnert er daran. Ob die Datei bei dir heil angekommen ist, weiß der Server nicht:
-Prüfe sie einmal mit `--pruefen` (siehe unten). Das Datum der letzten bestandenen
-Prüfung steht danach ebenfalls unter „Sicherung“.
-
-**Wiederherstellung.** Auf dem Server; der Befehl fragt verdeckt nach dem privaten
-Schlüssel, prüft das ganze Archiv und ersetzt erst nach deiner Bestätigung etwas:
-
-```bash
-sudo familienwoelkchen restore --archiv DATEI.age
-```
-
-Ein großes Vollbackup musst du nicht erst auf den Server kopieren. Von deinem
-Rechner aus geht es in zwei Schritten: erst prüfen (ändert nichts), dann
-wiederherstellen. `schluessel.txt` enthält den privaten Schlüssel
-(`AGE-SECRET-KEY-1…`), die Datei bleibt auf deinem Rechner:
-
-```bash
-cat schluessel.txt familienwoelkchen-vollbackup-DATUM.age | ssh root@SERVER familienwoelkchen restore --archiv - --pruefen
-```
-
-```bash
-cat schluessel.txt familienwoelkchen-vollbackup-DATUM.age | ssh root@SERVER familienwoelkchen restore --archiv - --ja
-```
-
-Der Server braucht dafür freien Platz in der Größe der Nextcloud-Dateien und der
-Postfächer aus der Sicherung; er prüft das vorher. Mail bleibt danach im
-Prüfzustand, bis du sie in der Mailverwaltung freigibst.
-
-Nach einer Wiederherstellung bleiben die VPN-Geräte aus der Sicherung gesperrt, bis
-du sie in der VPN-Verwaltung freigibst; prüfe vorher die Geräteliste. Nennt die
-Wiederherstellung ein anderes Gerätenetz, führe zuerst `sudo familienwoelkchen
-install` aus, damit die Geräte ihre Adressen behalten. Enthält die Sicherung die
-Lernspiele, müssen sie auf dem Server gewählt sein; sonst bricht die Wiederherstellung
-ab, bevor sie etwas ändert. Offene Einladungscodes gelten nur auf dem Server, der sie
-erzeugt hat; Konten und Spielstände kommen überall mit.
-
-Während der Wiederherstellung startet kein Update und keine Sicherung; läuft gerade
-eines davon, bricht sie ohne Änderung ab, und du versuchst es danach noch einmal.
-Eine Sicherung passt auf Server mit x86- und mit ARM-Prozessor gleichermaßen: Zum
-Umzug auf einen ARM-Server (oder zurück) installierst du dort FamilienWölkchen mit
-denselben Bestandteilen frisch und stellst die Sicherung wieder her.
-
-**Umzug auf einen neuen Server.** Gib den alten Server erst auf, wenn alles geprüft ist:
-
-1. Auf dem alten Server sichern, was in keinem Archiv steht: Dateien aus XMPP und
-   Tor-Freigaben, die du noch brauchst. XMPP-Konten, Kontaktlisten und GPS-Geräte legst
-   du auf dem neuen Server neu an.
-2. Vollbackup herunterladen, den neuen Server mit denselben Bestandteilen installieren
-   und das Archiv dort mit `--pruefen` prüfen.
-3. Wiederherstellen, dann Mails, Dateien, Pads und VPN-Geräte stichprobenartig ansehen.
-4. Erst danach den alten Server löschen.
+**Sicherung.** Wie du sicherst, den Server neu installierst oder umziehst, steht unten in
+einem eigenen Abschnitt: [Sichern, neu installieren, umziehen](#sichern-neu-installieren-umziehen).
 
 **Wenn du einmal ausfällst.** Kennt nur eine Person den Server und den privaten
 Sicherungsschlüssel, kommt ohne sie niemand mehr an die Daten. Sprich mit einer
@@ -1169,6 +1103,119 @@ sudo familienwoelkchen diagnose caddy
 Statt `caddy` geht auch `unbound`, `chrony`, `ssh`, `familienwoelkchen`, `system`
 und je nach gewählten Bestandteilen `mail`, `nextcloud`, `mariadb`, `etherpad`,
 `tor` oder `xmpp`.
+
+### Sichern, neu installieren, umziehen
+
+Mit einem Vollbackup kannst du den Server nachts neu installieren, und am Morgen merkt
+niemand etwas: Handys, Mailprogramme, Chat-Apps, VPN-Geräte und Nextcloud-Programme
+verbinden sich von selbst wieder, mit denselben Zugängen.
+
+**Einmal am Anfang: Sicherungsschlüssel erzeugen.** Im Terminal auf dem Server:
+
+```bash
+sudo familienwoelkchen sicherungsschluessel neu
+```
+
+Den privaten Schlüssel (`AGE-SECRET-KEY-1…`) zeigt der Server nur dieses eine Mal.
+Speichere ihn im Passwortmanager und auf Papier, getrennt vom Server. **Ohne ihn ist jede
+Sicherung wertlos.** Der Server kennt danach nur den öffentlichen Teil und kann deine
+Sicherungen selbst nicht lesen.
+
+**Regelmäßig: Vollbackup herunterladen.** Im Adminbereich unter „Sicherung“. Solange der
+Download läuft, ist Nextcloud im Wartungsmodus, und die Postfächer sind nicht erreichbar;
+fremde Mailserver stellen später zu. Nach 30 Tagen (einstellbar) erinnert dich der Server.
+
+| Im Vollbackup | Nicht im Vollbackup |
+|---|---|
+| Nextcloud mit Konten, Dateien und App-Passwörtern | Tor-Freigaben: Verschickte Onion-Links gelten nach einer Neuinstallation nicht mehr |
+| Mail mit Domains, Postfächern, Aliasen und DKIM-Schlüsseln | Passwörter und zweite Faktoren der Verwaltungsbereiche (`admin.`, `mail.`, `vpn.`, `tor.`, `gps.`): Du bekommst neue |
+| VPN-Geräte, DNS-Filter, VPN-Anbieter | GPS-Standorte der letzten 24 Stunden |
+| Pads, Lernspiele mit Konten und offenen Einladungscodes | Statistiken und Meldungen des Adminbereichs |
+| XMPP mit Konten, Kontakten, Gruppen und Bildern; GPS-Geräte und laufende Links | |
+| Erscheinungsbild, Impressum, Domain-Abkürzungen, Einstellungen | |
+
+#### Server neu installieren oder umziehen
+
+Du brauchst einen Rechner mit Linux oder macOS (unter Windows eine Linux-Umgebung wie WSL),
+genug Platz für das Archiv und etwa ein bis zwei Stunden, bei vielen Dateien mehr. Ersetze
+in den Befehlen `SERVER` durch die Adresse des Servers und `ARCHIV.age` durch den Namen der
+heruntergeladenen Datei.
+
+**1. Schlüssel bereitlegen.** Lege auf deinem Rechner im Ordner der Downloads eine Textdatei
+`schluessel.txt` an, die nur deinen privaten Schlüssel enthält (`AGE-SECRET-KEY-1…`).
+
+**2. Vollbackup für den Umzug herunterladen.** Im Adminbereich unter „Sicherung“ das Häkchen
+„Für einen Umzug“ setzen, dann „Vollbackup herunterladen“. Der Server hält vorher alles an
+und lässt es angehalten. So geht nichts verloren, was sonst noch dazukäme; Mails von außen
+kommen später beim neuen Server an. Kopiere dir dort auch die **Optionen für die
+Neuinstallation** (unter „Wiederherstellen“).
+
+**3. Archiv prüfen**, solange der alte Server noch da ist. Das ändert nichts:
+
+```bash
+cat schluessel.txt ARCHIV.age | ssh root@SERVER familienwoelkchen restore --archiv - --pruefen
+```
+
+Weiter nur, wenn am Ende „Prüfung bestanden“ steht. Sonst lade das Vollbackup noch einmal
+herunter, oder wähle „Umzug abbrechen“: Dann läuft alles weiter wie vorher.
+
+**4. Server neu installieren.** Beim Anbieter Debian 13 frisch aufspielen, dann
+FamilienWölkchen wie in [Teil 2](#teil-2-für-betreiber--installation-und-nutzung), Schritt 1
+bis 3, mit den kopierten Optionen. Der Nextcloud-Speicher darf kleiner sein als vorher,
+solange deine Dateien hineinpassen. Meldet SSH danach einen geänderten Serverschlüssel, ist
+das richtig: `ssh-keygen -R SERVER` entfernt den alten.
+
+**5. Sicherung einspielen.** Ein Befehl, danach läuft alles ohne weitere Fragen:
+
+```bash
+cat schluessel.txt ARCHIV.age | ssh root@SERVER familienwoelkchen restore --archiv - --ja
+```
+
+Ersetzt wird erst, wenn das ganze Archiv gelesen und geprüft ist. Klappt etwas nicht, kommt
+der Stand davor vollständig zurück, und du kannst den Befehl wiederholen. Steht am Ende
+„Fertig“, laufen alle Dienste.
+
+**6. Kurz nachsehen.** Melde dich unter `admin.DEINE-DOMAIN` mit dem neuen Startpasswort an
+und richte den zweiten Faktor ein, ebenso bei den übrigen Verwaltungsbereichen. Der
+Selbsttest prüft alles auf einmal:
+
+```bash
+sudo familienwoelkchen selbsttest
+```
+
+Lösche zum Schluss `schluessel.txt` von deinem Rechner.
+
+**Zieht der Server auf eine andere IP-Adresse um?** Dann kommt Folgendes dazu:
+
+- Vor Schritt 4 beim DNS-Anbieter alle A- und AAAA-Einträge auf die neue Adresse ändern und
+  beim neuen Anbieter den PTR-Eintrag setzen. Der Installer prüft das.
+- Nach Schritt 5 unter `mail.DEINE-DOMAIN` den Port-25-Nachweis neu erbringen, er gehört zur
+  IP-Adresse. Bis dahin nimmt der Server keine Mails von außen an.
+- VPN-Geräte merken sich die alte Adresse, bis man die Verbindung einmal aus- und
+  einschaltet.
+- Den alten Server erst löschen, wenn auf dem neuen alles läuft.
+
+**Gut zu wissen**
+
+- Eine Sicherung passt auf Server mit x86- und mit ARM-Prozessor, aber nur auf dieselbe
+  Domain und auf dieselbe oder eine neuere Version von FamilienWölkchen.
+- Archive bis v2.8 lassen sich weiter einspielen. In ihnen fehlen XMPP, GPS und der
+  Schlüssel der Einladungscodes.
+- Fehlt auf dem neuen Server eine Komponente oder Platz, sagt der Befehl das gleich am
+  Anfang. Zu kleine Speicherbereiche vergrößert er selbst, wenn die Festplatte reicht.
+- Was du nach einer älteren Sicherung gelöscht oder gesperrt hast, etwa ein verlorenes
+  VPN-Gerät, ist nach dem Einspielen wieder da und sofort aktiv. Sieh die Listen dann durch.
+- Die Befehle in Schritt 3 und 5 brauchen die SSH-Anmeldung als root. Meldest du dich mit
+  einem anderen Konto an, kopiere das Archiv auf den Server und rufe dort
+  `sudo familienwoelkchen restore --archiv ARCHIV.age` auf (mit `--pruefen` nur zur Probe);
+  der Befehl fragt verdeckt nach dem Schlüssel.
+- **Kleine Sicherungen** (bis 256 MiB) liegen 48 Stunden zum Herunterladen auf dem Server.
+  Sie sind praktisch vor größeren Änderungen; Nextcloud und Mail kannst du dafür abwählen,
+  Bilder aus XMPP sind nie dabei. Eingespielt werden sie genauso.
+- Einen eigenen age-Schlüssel hinterlegst du mit
+  `sudo familienwoelkchen sicherungsschluessel eintragen age1…`. Im Adminbereich lässt sich
+  der Schlüssel bewusst nicht ändern: Wer nur dort einbricht, soll sich keine lesbaren
+  Sicherungen erstellen können.
 
 ### Schutz gegen Zugriffe beim Serveranbieter (für sehr Vorsichtige)
 

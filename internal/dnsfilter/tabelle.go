@@ -27,20 +27,6 @@ type namen struct {
 	maske []uint16
 }
 
-func baueNamen(n []string) namen {
-	t := namen{off: make([]uint32, 0, len(n))}
-	g := 0
-	for _, s := range n {
-		g += len(s)
-	}
-	t.puffer = make([]byte, 0, g)
-	for _, s := range n {
-		t.off = append(t.off, uint32(len(t.puffer)))
-		t.puffer = append(t.puffer, s...)
-	}
-	return t
-}
-
 func (t *namen) name(i int) []byte {
 	ende := uint32(len(t.puffer))
 	if i+1 < len(t.off) {

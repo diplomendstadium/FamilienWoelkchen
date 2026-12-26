@@ -223,7 +223,9 @@ func jobsCmd(stderr io.Writer) int {
 	nextcloud.Aufraeumen(time.Now())
 	// Eine Wartungsseite ohne laufenden Job stammt von einem Abbruch.
 	job.WartungsseiteEntfernen()
-	zeitplan(ctx, l, time.Now())
+	if !umzugOffen() {
+		zeitplan(ctx, l, time.Now())
+	}
 	sicherungZeitplan(ctx, l, time.Now())
 	neustart := false
 	for ctx.Err() == nil {
@@ -359,6 +361,12 @@ func ausfuehren(ctx context.Context, l *laufzeit, j job.Job) bool {
 		abschluss(job.Failed, "JOB_ZUSTAND", "")
 		return false
 	}
+	if art.Exklusiv && j.Art != sicherung.UmzugEndeJob && umzugOffen() {
+		// Für einen Umzug angehalten (SPEC.md 17.6): Der gesicherte Stand gilt,
+		// Dienste starten nicht.
+		abschluss(job.Failed, "UMZUG_AKTIV", "")
+		return false
+	}
 	switch j.Art {
 	case "selbsttest":
 		abschluss(selbsttestAusfuehren(jctx, l, j))
@@ -383,6 +391,8 @@ func ausfuehren(ctx context.Context, l *laufzeit, j job.Job) bool {
 		abschluss(integritaetAusfuehren(jctx, l, j))
 	case "sicherung-klein":
 		abschluss(sicherungAusfuehren(jctx, l, j))
+	case sicherung.UmzugEndeJob:
+		abschluss(umzugEndeAusfuehren(jctx, l, j))
 	case "etherpad-abwahl":
 		abschluss(etherpadAbwahlAusfuehren(jctx, l, j))
 	case "erscheinungsbild":
