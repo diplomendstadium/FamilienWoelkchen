@@ -26,6 +26,7 @@ Server nachts neu installieren, Vollbackup einspielen, morgens merkt niemand etw
   256 MiB waren.
 - Nach einer Neuinstallation nahm der Mailserver keine Mails an, bis der Port-25-Nachweis
   wiederholt war, auch unter derselben IP-Adresse.
+- `restore` lehnte eine Schlüsseldatei ohne Zeilenumbruch am Ende ab.
 - Nach einem Stromausfall während eines Vollbackups konnte Nextcloud im Wartungsmodus bleiben.
 - Verwaltungsbereiche: Beim Setzen eines neuen Passworts wurde der Dienst manchmal beendet.
 - Lernspiele: Viele gleichzeitige Anmeldeversuche umgingen die Grenze je Konto.

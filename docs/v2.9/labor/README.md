@@ -38,5 +38,7 @@ Diese Fehler zeigten sich erst in den VMs und sind in v2.9 behoben:
   Argon2-Berechnungen gleichzeitig Speicher belegten (`torfreigabe-gross.sh`).
 - Der Selbsttest direkt nach dem Einspielen meldete Etherpad als Problem, während es noch
   startete (Teil b).
+- Endete `schluessel.txt` ohne Zeilenumbruch, wie viele Editoren sie speichern, klebte der
+  Schlüssel am Archiv, und `restore` lehnte ab.
 
 Ergebnis: [abnahme-ergebnis.txt](abnahme-ergebnis.txt).

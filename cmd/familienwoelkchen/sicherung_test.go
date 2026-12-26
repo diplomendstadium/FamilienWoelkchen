@@ -13,6 +13,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/ereignis"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/job"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
 )
 
 func TestRestoreArgs(t *testing.T) {
@@ -115,5 +116,41 @@ func TestRestoreAuftrag(t *testing.T) {
 	}
 	if _, err := l.js.Anlegen(ctx, "wartung", "zeitplan"); err != nil {
 		t.Fatalf("Wartung nach dem verwaisten Auftrag: %v", err)
+	}
+}
+
+// Wie die Schlüsseldatei gespeichert ist, darf nachts beim Umzug keine Rolle
+// spielen: ohne Zeilenumbruch am Ende, mit Leerzeilen, Windows-Zeilen, Kennung
+// oder als UTF-16.
+func TestSchluesselVorspannEditoren(t *testing.T) {
+	key, _, err := sicherung.NeuerSchluessel()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const archiv = "age-encryption.org/v1\n-> X25519 abc\nAGE-SECRET-KEY-1NICHTDIESER"
+	utf16 := "\xff\xfe"
+	for _, c := range key + "\r\n" {
+		utf16 += string(c) + "\x00"
+	}
+	for name, vor := range map[string]string{
+		"üblich": key + "\n", "ohne Umbruch": key, "Leerzeilen": "\n\n" + key + "\n\n \n", "Windows": key + "\r\n",
+		"Kennung": "\ufeff" + key, "age-keygen": "# created: heute\n# public key: age1x\n" + key + "\n",
+		"beschriftet": "Mein Schlüssel: " + key + " (nicht verlieren)\n", "UTF-16": utf16,
+	} {
+		r := bufio.NewReader(strings.NewReader(vor + archiv))
+		k, err := schluesselVorspann(r)
+		rest, _ := io.ReadAll(r)
+		if err != nil || k != key || string(rest) != archiv {
+			t.Errorf("%s: %q, %v, Rest %.30q", name, k, err, rest)
+		}
+		// Schlüssel allein, das Archiv ist eine Datei auf dem Server.
+		if k, err := schluesselVorspann(bufio.NewReader(strings.NewReader(vor))); err != nil || k != key {
+			t.Errorf("%s allein: %q, %v", name, k, err)
+		}
+	}
+	for name, ein := range map[string]string{"leer": "", "nur Archiv": archiv, "Archiv zuerst": archiv + "\n" + key, "öffentlicher": "age1abc\n" + archiv} {
+		if k, err := schluesselVorspann(bufio.NewReader(strings.NewReader(ein))); err == nil {
+			t.Errorf("%s: %q angenommen", name, k)
+		}
 	}
 }

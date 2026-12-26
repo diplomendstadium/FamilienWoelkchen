@@ -6,6 +6,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -15,6 +16,7 @@ import (
 	"os"
 	"os/signal"
 	"os/user"
+	"regexp"
 	"strconv"
 	"strings"
 	"syscall"
@@ -294,27 +296,28 @@ func restoreArgs(args []string) (restoreOptionen, bool) {
 	return o, o.archiv != "" && !(o.pruefen && o.ja)
 }
 
-// schluesselVorspann liest einen age-Schlüssel vom Anfang der Eingabe
-// (Kommentarzeilen wie in age-keygen-Dateien sind erlaubt); danach folgt das
-// Archiv im selben Strom.
+var privaterSchluessel = regexp.MustCompile(`AGE-SECRET-KEY-1[0-9A-Z]+`)
+
+// schluesselVorspann liest einen age-Schlüssel vom Anfang der Eingabe; danach
+// folgt das Archiv im selben Strom. Was sonst vor dem Archiv steht, stört nicht:
+// Editoren lassen den letzten Zeilenumbruch weg, hängen Leerzeilen an oder
+// speichern mit Kennung oder als UTF-16, und age-keygen schreibt Kommentare.
 func schluesselVorspann(r *bufio.Reader) (string, error) {
-	gelesen := 0
-	for gelesen < 4096 {
-		z, err := r.ReadString('\n')
-		gelesen += len(z)
-		s := strings.TrimSpace(z)
-		switch {
-		case strings.HasPrefix(s, "AGE-SECRET-KEY-1"):
-			return s, nil
-		case s == "" || strings.HasPrefix(s, "#"):
-		default:
-			return "", errors.New("vor dem Archiv steht kein privater age-Schlüssel")
-		}
-		if err != nil {
-			return "", err
-		}
+	b, err := r.Peek(8 << 10)
+	if err != nil && err != io.EOF && err != bufio.ErrBufferFull {
+		return "", err
 	}
-	return "", errors.New("Schlüssel nicht gefunden")
+	vor := b
+	if i := bytes.Index(b, []byte("age-encryption.org/")); i >= 0 {
+		vor = b[:i]
+	}
+	n := len(vor)
+	key := string(privaterSchluessel.Find(bytes.ReplaceAll(vor, []byte{0}, nil)))
+	if key == "" {
+		return "", errors.New("vor dem Archiv steht kein privater age-Schlüssel")
+	}
+	_, err = r.Discard(n)
+	return key, err
 }
 
 func istTerminal(f *os.File) bool {

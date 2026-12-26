@@ -60,8 +60,9 @@ freigaben() {
 	"$V" scp "$n" "$2/." "vm:/home/labor/freigaben/$1/"
 	aussen "printf '{\"tags\":[\"$1\"]}' > /home/labor/freigaben/freigaben.json; sudo systemctl stop fw-freigaben 2>/dev/null; sudo systemctl reset-failed fw-freigaben 2>/dev/null; sudo systemd-run --unit=fw-freigaben --collect -p User=labor python3 -m http.server 8080 --bind 198.51.100.2 --directory /home/labor/freigaben >/dev/null 2>&1"
 }
-# Archiv vom Entwicklungsrechner aus einspielen, wie es das README beschreibt.
-einspielen() { a=$1; shift; cat "$W/schluessel.txt" "$a" | innen "sudo familienwoelkchen restore --archiv - $*"; }
+# Archiv vom Entwicklungsrechner aus einspielen, wie es das README beschreibt; die
+# Schlüsseldatei endet wie bei vielen Editoren ohne Zeilenumbruch.
+einspielen() { a=$1; shift; { tr -d '\n' < "$W/schluessel.txt"; cat "$a"; } | innen "sudo familienwoelkchen restore --archiv - $*"; }
 # Stand von Teil a zurückholen: Der Einladungscode ist nach einem Lauf von
 # „nutzer nachher“ verbraucht, das Archiv bringt ihn wieder. XMPP steht noch nicht
 # in Archiven aus v2.8, deshalb wartet danach eine neue Nachricht. Der kleine
