@@ -473,12 +473,18 @@ func (s *Store) Abschluss(ctx context.Context, id int64, nach, fehlercode, ergeb
 			}
 		}
 	}
-	if err := s.Setze(ctx, id, nach); err != nil {
+	// Ergebnis vor dem Endzustand: Wer auf das Ende wartet, liest sonst dazwischen
+	// einen fertigen Auftrag ohne Ergebnis (Laborbefund v2.8).
+	if j, err := s.Holen(ctx, id); err != nil {
+		return err
+	} else if IsFinal(j.Zustand) {
+		return ErrUebergang
+	}
+	if _, err := s.DB.ExecContext(ctx, `UPDATE job SET safe_error_code = ?, result = ?, progress = CASE WHEN ? = 'succeeded' THEN 1000 ELSE progress END WHERE id = ?`,
+		fehlercode, ergebnis, nach, id); err != nil {
 		return err
 	}
-	_, err := s.DB.ExecContext(ctx, `UPDATE job SET safe_error_code = ?, result = ?, progress = CASE WHEN ? = 'succeeded' THEN 1000 ELSE progress END WHERE id = ?`,
-		fehlercode, ergebnis, nach, id)
-	return err
+	return s.Setze(ctx, id, nach)
 }
 
 // Abbrechen fordert den Abbruch an. Ein wartender Job endet sofort.

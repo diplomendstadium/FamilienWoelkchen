@@ -29,6 +29,13 @@ var jobsPfad = "/run/familienwoelkchen-jobs.lock"
 // hält die Sperre dann schon.
 const JobUmgebung = "FW_JOBAUSFUEHRER=1"
 
+// RuecknahmeUmgebung bekommt der alte Installer, der nach einem gescheiterten
+// Update seinen Stand wiederherstellt. Eine Umgebungsvariable statt einer
+// Option: Installer vor v2.8 kennen sie nicht und liefen sonst gar nicht.
+const RuecknahmeUmgebung = "FW_RUECKNAHME=1"
+
+func ruecknahme() bool { return os.Getenv("FW_RUECKNAHME") == "1" }
+
 func vomJobausfuehrer() bool { return os.Getenv("FW_JOBAUSFUEHRER") == "1" }
 
 // Laeuft meldet, ob gerade ein Installer läuft.

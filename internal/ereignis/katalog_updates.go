@@ -16,8 +16,9 @@ var UpdateGrund = map[string]string{
 	"offen": "Rücknahme nicht vollständig möglich", "quelle": "Paket aus nicht erlaubter Quelle", "entfernung": "Paketentfernung nötig",
 	"hauptversion": "Hauptversion außerhalb des Komponentenrahmens", "apt": "Paketverwaltung meldet einen Fehler",
 	"dienst": "Dienst nach dem Update nicht funktionsfähig", "signatur": "Paketquelle nicht authentisch",
-	"etherpad": "Etherpad-Datenbank zu groß für den Checkpoint vor einem Hauptversionswechsel (höchstens 1 GB)",
-	"zeit":     "Systemuhr noch nicht über NTS synchronisiert (etwa kurz nach einem Neustart)",
+	"etherpad":    "Etherpad-Datenbank zu groß für den Checkpoint vor einem Hauptversionswechsel (höchstens 1 GB)",
+	"vorpruefung": "Vorprüfung der neuen Version nicht bestanden",
+	"zeit":        "Systemuhr noch nicht über NTS synchronisiert (etwa kurz nach einem Neustart)",
 }
 
 // NCGrund nennt Grund oder gescheiterten Schritt eines Nextcloud-Updates.
@@ -75,7 +76,7 @@ var katalogUpdates = map[string]Def{
 		Schwere: Warnung, Komponenten: []string{"system"}, Params: UpdateGrund, Art: "update",
 		Titel:      "FamilienWölkchen-Update zurückgestellt",
 		Erklaerung: "Ein fälliges Update wurde nicht begonnen. Die installierte Version läuft unverändert weiter; der nächste Wartungslauf versucht es erneut.",
-		Abhilfe:    "Den genannten Grund beheben. Ändert ein Update Firewall oder SSH, im Terminal „sudo familienwoelkchen update --netz-bestaetigen“ ausführen und die SSH-Bestätigung aus einer zweiten Verbindung geben.",
+		Abhilfe:    "Den genannten Grund beheben. Für ein Update müssen gut 6,5 GB frei sein; „df -h /var/lib“ zeigt den Platz. Bei „Vorprüfung nicht bestanden“ nennt „sudo familienwoelkchen install --check“ die Ursache. Ändert ein Update Firewall oder SSH, im Terminal „sudo familienwoelkchen update --netz-bestaetigen“ ausführen und die SSH-Bestätigung aus einer zweiten Verbindung geben.",
 	},
 	"U1_UPDATE_FEHLGESCHLAGEN": {
 		Schwere: Problem, Komponenten: []string{"system"}, Params: UpdateGrund, Art: "update",

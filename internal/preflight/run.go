@@ -71,6 +71,9 @@ type Inputs struct {
 	// Komponente trotz zu wenig Platz für den Plan zu wählen (SPEC.md
 	// 3.3.1). Die Sicherheitsreserve bleibt Pflicht.
 	PlanUnterschreiten bool
+	// Ruecknahme: Der alte Installer stellt nach einem gescheiterten Update
+	// seinen Stand wieder her; zu wenig Platz ist dann nur eine Warnung.
+	Ruecknahme bool
 }
 
 // Facts sind die sicher ermittelten Werte für die Installation.

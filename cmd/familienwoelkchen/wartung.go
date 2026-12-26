@@ -174,6 +174,9 @@ type wartungsErgebnis struct {
 		Zustand   string            `json:"zustand"` // keine, geplant, installiert, zurueckgestellt, zurueckgenommen, offen, fehler
 		Version   string            `json:"version,omitempty"`
 		Grund     string            `json:"grund,omitempty"`
+		Frei      uint64            `json:"frei,omitempty"` // nur beim Grund „platz“
+		Noetig    uint64            `json:"noetig,omitempty"`
+		Befunde   []string          `json:"befunde,omitempty"` // nur beim Grund „vorpruefung“
 		Termin    int64             `json:"termin,omitempty"`
 		Neu       []string          `json:"neu,omitempty"`
 		Abgelehnt map[string]string `json:"abgelehnt,omitempty"`
@@ -250,15 +253,23 @@ func wartungAusfuehren(ctx context.Context, l *laufzeit, j job.Job, sofort bool,
 			e.U1.Zustand, e.U1.Grund = "zurueckgestellt", "zurueckgenommen"
 		default:
 			l.js.Checkpoint(ctx, j.ID, "u1-installation", false)
+			// Der zurückgespielte Betriebsspeicher enthält die Reservierung
+			// dieses Laufs noch; sie wird dort freigegeben, nicht in der
+			// geschlossenen alten Datei.
+			ersetzen := func(quelle string) error {
+				err := l.ersetzen(quelle)
+				res.DB = l.db
+				return err
+			}
 			up := &aktualisierung.Updater{DB: l.db, Verifier: releaseverify.New(), Dir: u1.KandidatenDir, Res: res,
-				BetriebErsetzen: l.ersetzen, Uhr: preflight.InstalledClock, SchrittBasis: job.WSCheckpoint, NetzBestaetigen: j.Art == "update-netz"}
+				BetriebErsetzen: ersetzen, Uhr: preflight.InstalledClock, SchrittBasis: job.WSCheckpoint, NetzBestaetigen: j.Art == "update-netz"}
 			a, err := up.Installieren(ctx, j.ID, termin.Version, fp)
 			l.js.Checkpoint(ctx, j.ID, "nach-u1", true)
 			if err != nil {
 				e.U1.Zustand = "fehler"
 				return job.Failed, "WARTUNG_U1_INSTALLATION", ergebnis()
 			}
-			e.U1.Zustand, e.U1.Grund = a.Zustand, a.Grund
+			e.U1.Zustand, e.U1.Grund, e.U1.Frei, e.U1.Noetig, e.U1.Befunde = a.Zustand, a.Grund, a.Frei, a.Noetig, a.Befunde
 			switch a.Zustand {
 			case "installiert":
 				l.ev.Resolve(ctx, "U1_UPDATE_FEHLGESCHLAGEN", "system")
@@ -274,6 +285,9 @@ func wartungAusfuehren(ctx context.Context, l *laufzeit, j job.Job, sofort bool,
 				return job.RolledBack, "U1_UPDATE_ZURUECKGENOMMEN", ergebnis()
 			case "offen":
 				l.ev.RecordParam(ctx, "U1_UPDATE_FEHLGESCHLAGEN", "system", "offen")
+				// Sonst begänne jede Nacht derselbe Fehlversuch, und die
+				// Debian-Updates danach fielen jedes Mal aus.
+				betriebdb.SetzeEinstellung(ctx, l.db, keyFehlgeschl, termin.Version.String(), time.Now())
 				return job.Failed, "U1_RUECKNAHME_OFFEN", ergebnis()
 			}
 		}

@@ -12,6 +12,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/aktualisierung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lokalrpc"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/platte"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/preflight"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
 	"io"
@@ -27,6 +28,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/broker"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/ereignis"
@@ -150,6 +152,9 @@ func jobsCmd(stderr io.Writer) int {
 	defer db.Close()
 	l := &laufzeit{db: db, js: &job.Store{DB: db}, ev: ereignis.New(db, nil)}
 	defer func() { l.db.Close() }()
+	if err := platte.Verwerfen(ctx, db); err != nil {
+		fmt.Fprintln(stderr, "Reservierungen:", err)
+	}
 	// Verwaiste Jobs (Absturz, Neustart) anhand ihres Checkpoints beenden.
 	verwaist, err := l.js.Verwaist(ctx)
 	if err != nil {
@@ -187,6 +192,7 @@ func jobsCmd(stderr io.Writer) int {
 				// jedes weitere Update.
 			case aktualisierung.PhaseOffen:
 				l.ev.RecordParam(ctx, "U1_UPDATE_FEHLGESCHLAGEN", "system", "offen")
+				betriebdb.SetzeEinstellung(ctx, l.db, keyFehlgeschl, ziel, time.Now())
 			}
 		}
 		if j.Checkpoint == "u2-installation" {
@@ -550,7 +556,7 @@ func updateCmd(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	var e struct {
-		U1 struct{ Zustand, Version, Grund string }
+		U1 updateErgebnis
 		U2 struct {
 			Zustand string
 			Pakete  int
@@ -560,8 +566,19 @@ func updateCmd(args []string, stdout, stderr io.Writer) int {
 		Neustart  bool
 	}
 	json.Unmarshal([]byte(j.Ergebnis), &e)
-	fmt.Fprintf(stdout, "FamilienWölkchen: %s %s %s\n", e.U1.Zustand, e.U1.Version, e.U1.Grund)
-	fmt.Fprintf(stdout, "Debian-Updates: %s (%d Pakete) %s\n", e.U2.Zustand, e.U2.Pakete, e.U2.Grund)
+	fmt.Fprintln(stdout, "FamilienWölkchen: "+e.U1.Text())
+	if e.U2.Zustand == "" {
+		fmt.Fprintln(stdout, "Debian-Updates: in diesem Lauf nicht installiert; der nächste Lauf holt sie nach.")
+	} else {
+		z := map[string]string{"zurueckgestellt": "zurückgestellt", "fehler": "fehlgeschlagen"}[e.U2.Zustand]
+		if z == "" {
+			z = e.U2.Zustand
+		}
+		if g := ereignis.UpdateGrund[e.U2.Grund]; g != "" {
+			z += ", " + g
+		}
+		fmt.Fprintf(stdout, "Debian-Updates: %s (%d Pakete)\n", z, e.U2.Pakete)
+	}
 	if z := e.Nextcloud.Zustand; z != "" {
 		fmt.Fprintf(stdout, "Nextcloud: %s\n", nextcloudZeile(e.Nextcloud))
 	}
@@ -573,6 +590,36 @@ func updateCmd(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+// updateErgebnis ist der Teil des Wartungsergebnisses zur eigenen Freigabe.
+type updateErgebnis struct {
+	Zustand, Version, Grund string
+	Frei, Noetig            uint64
+	Befunde                 []string
+}
+
+// Text sagt, was mit der Freigabe geschah und was fehlt.
+func (u updateErgebnis) Text() string {
+	t := map[string]string{"keine": "keine neue Freigabe", "geplant": "geplant", "installiert": "installiert", "zurueckgestellt": "zurückgestellt",
+		"zurueckgenommen": "fehlgeschlagen, auf den vorherigen Stand zurückgenommen", "offen": "fehlgeschlagen, Rücknahme nicht vollständig", "fehler": "fehlgeschlagen",
+		"": "nicht geprüft"}[u.Zustand]
+	if u.Version != "" {
+		t += " (" + u.Version + ")"
+	}
+	if u.Zustand != "zurueckgestellt" {
+		return t
+	}
+	if g := ereignis.UpdateGrund[u.Grund]; g != "" {
+		t += ": " + g
+	}
+	if u.Noetig > 0 {
+		t += ", frei " + bedarf.GBText(u.Frei) + ", nötig " + bedarf.GBText(u.Noetig)
+	}
+	if len(u.Befunde) > 0 {
+		t += " – " + strings.Join(u.Befunde, "; ")
+	}
+	return t + ". Die installierte Version läuft weiter."
 }
 
 // folgeJob zeigt den Fortschritt eines Jobs mit der Terminalanzeige (SPEC.md

@@ -25,6 +25,8 @@ type labor struct {
 	aufrufe  []string
 	kindCode int
 	stand    *install.State
+	neuCode  map[string]int // Exitcode der neuen Freigabe: „vorpruefung“, „neu“
+	zeilen   []string       // Ausgabe der neuen Freigabe
 }
 
 func neuesLabor(t *testing.T) *labor {
@@ -45,7 +47,19 @@ func neuesLabor(t *testing.T) *labor {
 			l.aufrufe = append(l.aufrufe, "installer "+filepath.Base(ziel)+" "+strings.Join(a, " "))
 			return l.kindCode, nil
 		},
-		geladen: func() (*install.State, error) { return l.stand, nil }}
+		neu: func(_ context.Context, prog string, zeile func(string), a ...string) (int, error) {
+			art := "neu"
+			if slices.Contains(a, "--check") {
+				art = "vorpruefung"
+			}
+			l.aufrufe = append(l.aufrufe, art)
+			for _, z := range l.zeilen {
+				zeile(z)
+			}
+			return l.neuCode[art], nil
+		},
+		entpacken: func(_, dir, _ string) error { return os.MkdirAll(dir, 0o700) },
+		geladen:   func() (*install.State, error) { return l.stand, nil }}
 	for _, d := range append([]string{"etherpad", "opt/v2.0"}, "daten-admin", "daten-mail", "daten-vpn") {
 		if err := os.MkdirAll(p(d), 0o700); err != nil {
 			t.Fatal(err)
@@ -304,5 +318,86 @@ func TestCheckpointFolgtKeinemSymlink(t *testing.T) {
 	os.Symlink("/etc/passwd", ort.dbPfad("mail"))
 	if err := l.u.checkpoint(context.Background(), l.cp, version.MustParse("v1.0"), version.MustParse("v2.0"), false); err == nil {
 		t.Fatal("Symlink eines Dienstes gefolgt")
+	}
+}
+
+func (l *labor) umstellen() (bool, Ausgang) {
+	l.t.Helper()
+	l.aufrufe = nil
+	fertig, a, err := l.u.umstellen(context.Background(), 7, Ausgang{Version: version.MustParse("v2.0")}, l.dir, "x.tar.gz", version.MustParse("v1.0"), false, stumm{})
+	if err != nil {
+		l.t.Fatal(err)
+	}
+	return fertig, a
+}
+
+// Lehnt die neue Freigabe schon bei der Vorprüfung ab, steht kein Dienst still
+// und nichts ist zurückzunehmen (Vorfall v2.7: 7 GiB frei, beide Installer
+// lehnten nach dem Anhalten ab).
+func TestVorpruefungVorDemAnhalten(t *testing.T) {
+	l := neuesLabor(t)
+	l.neuCode = map[string]int{"vorpruefung": install.ExitPreflight}
+	l.zeilen = []string{`{"ereignis":"schritt"}`, "  [OK] Architektur: amd64", "  [FEHLER] Speicherplatz (Code PF_RES_PLATTE)"}
+	fertig, a := l.umstellen()
+	if fertig || a.Zustand != "zurueckgestellt" || a.Grund != "vorpruefung" || !slices.Equal(a.Befunde, []string{"Speicherplatz (Code PF_RES_PLATTE)"}) {
+		t.Fatalf("%v %+v", fertig, a)
+	}
+	if !slices.Equal(l.aufrufe, []string{"vorpruefung"}) {
+		t.Errorf("Dienste angefasst: %q", l.aufrufe)
+	}
+	if _, err := os.Stat(filepath.Join(ort.optDir, "v2.0")); err == nil {
+		t.Error("Programm der neuen Version übrig")
+	}
+	if _, err := os.Stat(l.cp); err == nil {
+		t.Error("Checkpoint ohne Änderung angelegt")
+	}
+}
+
+// Mit bestandener Vorprüfung: erst dann anhalten, sichern, installieren.
+func TestUmstellen(t *testing.T) {
+	l := neuesLabor(t)
+	if fertig, a := l.umstellen(); !fertig || a.Zustand != "" {
+		t.Fatalf("%v %+v", fertig, a)
+	}
+	if n := len(l.aufrufe); l.aufrufe[0] != "vorpruefung" || !strings.HasPrefix(l.aufrufe[1], "stop ") || l.aufrufe[n-1] != "neu" {
+		t.Errorf("Reihenfolge %q", l.aufrufe)
+	}
+	// Firewalländerung ohne Bestätigung: Dienste laufen wieder, kein Checkpoint.
+	l = neuesLabor(t)
+	l.neuCode = map[string]int{"neu": install.ExitUpdateNetz}
+	if fertig, a := l.umstellen(); fertig || a.Grund != "netz" || !strings.HasPrefix(l.aufrufe[len(l.aufrufe)-1], "start ") {
+		t.Errorf("%v %+v %q", fertig, a, l.aufrufe)
+	}
+	if _, err := os.Stat(l.cp); err == nil {
+		t.Error("Checkpoint übrig")
+	}
+}
+
+// Scheitern neuer und alter Installer, laufen die Dienste trotzdem wieder.
+func TestOffeneRuecknahmeStartetDienste(t *testing.T) {
+	l := neuesLabor(t)
+	l.neuCode = map[string]int{"neu": 1}
+	l.kindCode = install.ExitPreflight
+	if fertig, a := l.umstellen(); fertig || a.Zustand != "offen" {
+		t.Fatalf("%v %+v", fertig, a)
+	}
+	i := slices.Index(l.aufrufe, "installer v1.0 install --nicht-interaktiv")
+	for _, d := range verwaltungsdienste {
+		if j := slices.Index(l.aufrufe, "start familienwoelkchen-verwaltung@"+d+".service"); i < 0 || j < i {
+			t.Errorf("%s nicht gestartet: %q", d, l.aufrufe)
+		}
+	}
+}
+
+// Der alte Installer erfährt über die Umgebung, dass er zurücknimmt.
+func TestRuecknahmeUmgebung(t *testing.T) {
+	var z []string
+	sh := []string{"-c", "echo rueck=$FW_RUECKNAHME job=$FW_JOBAUSFUEHRER"}
+	if code, err := kindMit(context.Background(), []string{install.RuecknahmeUmgebung}, "/bin/sh", func(s string) { z = append(z, s) }, sh...); code != 0 || err != nil {
+		t.Fatal(code, err)
+	}
+	kind(context.Background(), "/bin/sh", func(s string) { z = append(z, s) }, sh...)
+	if !slices.Equal(z, []string{"rueck=1 job=1", "rueck= job=1"}) {
+		t.Errorf("%q", z)
 	}
 }

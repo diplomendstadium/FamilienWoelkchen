@@ -127,3 +127,29 @@ func TestReservierungAtomar(t *testing.T) {
 		t.Fatal("Nullreservierung")
 	}
 }
+
+// Die Ablehnung nennt Zahlen, und Reste eines abgebrochenen Laufs verfallen
+// mit dem nächsten Start statt erst nach Stunden.
+func TestZuWenigUndVerwerfen(t *testing.T) {
+	ctx := context.Background()
+	db, err := betriebdb.Open(filepath.Join(t.TempDir(), "b.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	r := &Reservierungen{DB: db, Messen: func() (Messung, error) { return Messung{FreiBytes: 9 * gib}, nil }}
+	if _, err := r.Reservieren(ctx, "u1-update", 2*gib, time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	_, err = r.Reservieren(ctx, "u1-update", 4*gib, time.Hour)
+	var z ZuWenig
+	if !errors.Is(err, ErrKeinPlatz) || !errors.As(err, &z) || z.Frei != 7*gib || z.Noetig != 8*gib {
+		t.Fatalf("%v %+v", err, z)
+	}
+	if err := Verwerfen(ctx, r.DB); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := r.Summe(ctx); n != 0 {
+		t.Errorf("übrig %d", n)
+	}
+}

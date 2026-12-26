@@ -4,7 +4,7 @@
 <img src="https://raw.githubusercontent.com/diplomendstadium/FamilienWoelkchen/statistik/statistik.svg" width="100%" alt="FamilienWölkchen in Zahlen: Zeilen Code, Größe des Repositorys, Datum des ersten Releases, Zahl der Releases, durchschnittlicher Abstand zwischen zwei Releases und Alter des neuesten Releases, täglich neu gezählt">
 </p>
 
-Stand: 26. Dezember 2026, Version v2.7. Lizenz: eigener Code [MIT](LICENSE); das
+Stand: 26. Dezember 2026, Version v2.8. Lizenz: eigener Code [MIT](LICENSE); das
 ausgelieferte Programm steht als Ganzes unter GPL-3.0, weil es den Listenparser AdGuard
 urlfilter (GPL-3.0) enthält (Einzelheiten in [DEPENDENCIES.md](DEPENDENCIES.md)).
 Was sich von Version zu Version geändert hat, steht in [CHANGELOG.md](CHANGELOG.md).
@@ -154,7 +154,7 @@ Standard. Mit einem Klick im Adminbereich sehen alle Seiten so aus:
 > FamilienWölkchen in einer emulierten ARM-Maschine getestet, die Messwerte zum
 > Speicherbedarf stammen von x86-Servern.
 
-Diese Anleitung gilt für v2.7. Du brauchst:
+Diese Anleitung gilt für v2.8. Du brauchst:
 
 - einen frisch installierten Server mit Debian 13 (für amd64 oder arm64), der nur für
   FamilienWölkchen genutzt wird, als vollwertige virtuelle Maschine mit etwa
@@ -195,11 +195,11 @@ mkdir -p /root/familienwoelkchen && cd /root/familienwoelkchen
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.7/familienwoelkchen-install.sh
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.8/familienwoelkchen-install.sh
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.7/familienwoelkchen-install.sh.sig
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.8/familienwoelkchen-install.sh.sig
 ```
 
 Der öffentliche Schlüssel des Herausgebers lautet:
@@ -901,11 +901,14 @@ täuschen. Ein unauffälliges Ergebnis ist deshalb ein gutes Zeichen, kein Bewei
 **Updates.** Jeden Tag um 04:00 Uhr (einstellbar) prüft der Server, ob es eine neue,
 vom Herausgeber signierte Freigabe gibt. Eine neue Freigabe installiert er erst nach
 einer Wartezeit (standardmäßig drei Tage, einstellbar von 0 bis 30) ab dem Zeitpunkt,
-zu dem er sie selbst geprüft hat. Vorher legt er einen Wartungscheckpoint an; geht
-etwas schief, kehrt er auf den vorherigen Stand zurück. Debian-Updates installiert er
+zu dem er sie selbst geprüft hat. Vorher prüft er den freien Platz, lässt die neue
+Version ihre Voraussetzungen prüfen und legt einen Wartungscheckpoint an; geht
+etwas schief, kehrt er auf den vorherigen Stand zurück. Für ein Update müssen **gut
+6,5 GB** frei sein (`df -h /var/lib` zeigt den Platz). Fehlt etwas, stellt er das Update
+zurück, ohne einen Dienst anzuhalten, und nennt den Grund. Debian-Updates installiert er
 im selben Lauf ohne Wartezeit, aber nur aus den erlaubten Paketquellen. Ändert ein
 Update die Firewall oder SSH, installiert er es nicht unbeaufsichtigt; dann im
-Terminal `sudo familienwoelkchen install --release-dir PFAD` ausführen und wie bei der
+Terminal `sudo familienwoelkchen update --netz-bestaetigen` ausführen und wie bei der
 Installation aus einer zweiten SSH-Verbindung bestätigen. Lief drei Tage lang kein Debian-Update erfolgreich durch,
 meldet der Server das als Problem. Nextcloud und die Notizen-App aktualisiert er im
 selben Lauf mit eigenem Rückweg; die Seite „Updates“ zeigt das Ergebnis getrennt. Wurde

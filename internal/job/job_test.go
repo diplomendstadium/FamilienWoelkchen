@@ -293,3 +293,25 @@ func TestWartetAuf(t *testing.T) {
 		t.Error(j.Art, err, wartet())
 	}
 }
+
+// Ein fertiger Auftrag hat sein Ergebnis schon: Das Terminal zeigte sonst
+// gelegentlich eine leere Zeile (Laborbefund v2.8).
+func TestErgebnisVorEndzustand(t *testing.T) {
+	ctx, s := context.Background(), store(t)
+	id, _ := s.Anlegen(ctx, "selbsttest", "root")
+	s.Setze(ctx, id, Preflight)
+	s.Setze(ctx, id, Running)
+	if _, err := s.DB.Exec(`CREATE TRIGGER t BEFORE UPDATE OF state ON job WHEN NEW.state = 'succeeded' AND OLD.result IS NOT '{"ok":true}'
+		BEGIN SELECT RAISE(ABORT, 'Endzustand ohne Ergebnis'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Abschluss(ctx, id, Succeeded, "", `{"ok":true}`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Abschluss(ctx, id, Failed, "X", ""); err == nil {
+		t.Error("beendeter Auftrag überschrieben")
+	}
+	if j, _ := s.Holen(ctx, id); j.Ergebnis != `{"ok":true}` || j.Zustand != Succeeded {
+		t.Errorf("%+v", j)
+	}
+}

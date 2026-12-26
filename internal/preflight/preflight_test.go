@@ -130,6 +130,49 @@ func TestPlattenplan(t *testing.T) {
 	}
 }
 
+// Ein bestehender Server ohne neue Speicherbereiche (Update, Reparatur) braucht
+// nur die harte Untergrenze; der Plan bleibt eine Warnung. Vorfall v2.7.
+func TestPlatzBestehend(t *testing.T) {
+	alt := NextcloudVolume
+	t.Cleanup(func() { NextcloudVolume = alt })
+	NextcloudVolume = filepath.Join(t.TempDir(), "daten.img")
+	if err := os.WriteFile(NextcloudVolume, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	alle := map[string]bool{"etherpad": true, "torfreigaben": true, "xmpp": true}
+	voll := Inputs{Nextcloud: true, Installed: true, Wahl: alle, VolumesVorhanden: alle}
+	neu := voll
+	neu.VolumesVorhanden = map[string]bool{"etherpad": true, "torfreigaben": true}
+	bestaetigt := neu
+	bestaetigt.PlanUnterschreiten = true
+	rueck := voll
+	rueck.Ruecknahme = true
+	for _, f := range []struct {
+		name string
+		in   Inputs
+		frei uint64
+		soll Status
+	}{
+		{"Plan erfüllt", voll, bedarf.Rest(), OK},
+		{"7 GiB frei", voll, 7 << 30, Warnung},
+		{"Untergrenze", voll, bedarf.HarteUntergrenze, Warnung},
+		{"unter der Untergrenze", voll, bedarf.HarteUntergrenze - 1, Fehler},
+		{"Rücknahme unter der Untergrenze", rueck, 1 << 30, Warnung},
+		{"neuer Speicherbereich", neu, 7 << 30, Fehler},
+		{"neuer Speicherbereich, bestätigt", bestaetigt, 7 << 30, Warnung},
+		{"Erstinstallation", Inputs{Wahl: alle, VolumesVorhanden: nil}, 7 << 30, Fehler},
+	} {
+		if f.name == "Erstinstallation" {
+			NextcloudVolume += ".fehlt"
+		}
+		r := &runner{in: f.in, rep: &Report{}}
+		r.platzBewerten("/var/lib", f.frei)
+		if len(r.rep.Results) != 1 || r.rep.Results[0].Status != f.soll {
+			t.Errorf("%s: %+v", f.name, r.rep.Results)
+		}
+	}
+}
+
 func TestRAMText(t *testing.T) {
 	// 4-GB-Server: alle Komponenten. 2-GB-Server: Text folgt der Regel des
 	// Installers und nennt, was hineinpasst (F-02).

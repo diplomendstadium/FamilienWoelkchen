@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/luecke"
 	"net/http"
 	"sort"
@@ -269,7 +270,11 @@ func (s *Server) updatesDaten(ctx context.Context) (updatesDaten, int) {
 			refresh = 5
 		} else {
 			var e struct {
-				U1        struct{ Zustand, Version, Grund string }
+				U1 struct {
+					Zustand, Version, Grund string
+					Frei, Noetig            uint64
+					Befunde                 []string
+				}
 				Nextcloud nextcloud.UpdateErgebnis
 				Neustart  bool
 			}
@@ -281,6 +286,15 @@ func (s *Server) updatesDaten(ctx context.Context) (updatesDaten, int) {
 				d.LetzterLauf += "; FamilienWölkchen: " + t
 				if e.U1.Version != "" && e.U1.Zustand != "keine" {
 					d.LetzterLauf += " (" + e.U1.Version + ")"
+				}
+				if g := ereignis.UpdateGrund[e.U1.Grund]; g != "" && e.U1.Zustand == "zurueckgestellt" {
+					d.LetzterLauf += ": " + g
+				}
+				if e.U1.Noetig > 0 {
+					d.LetzterLauf += ", frei " + bedarf.GBText(e.U1.Frei) + ", nötig " + bedarf.GBText(e.U1.Noetig)
+				}
+				if len(e.U1.Befunde) > 0 {
+					d.LetzterLauf += " – " + strings.Join(e.U1.Befunde, "; ")
 				}
 			}
 			if z := e.Nextcloud.Zustand; z != "" && z != "keine" {

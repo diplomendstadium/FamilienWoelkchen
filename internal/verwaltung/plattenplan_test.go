@@ -19,7 +19,7 @@ func TestWahlTrotzPlatz(t *testing.T) {
 	u.br.daten = map[string]any{"xmpp.status": map[string]any{"gewaehlt": false}, "komponente.platz": knapp,
 		"komponente.waehlen_trotz_platz": map[string]any{"id": 7}, "job.starten": map[string]any{"id": 8}}
 	b := c.do("GET", "/xmpp", nil).Body.String()
-	for _, want := range []string{"Zu wenig Platz für den Plattenplan", "es fehlen 6,8 GB", "Wartungscheckpoints", `name="trotz"`, "0,5 GB eigener Speicherbereich"} {
+	for _, want := range []string{"Zu wenig Platz für den Plattenplan", "es fehlen 6,8 GB", "samt Rückweg", `name="trotz"`, "0,5 GB eigener Speicherbereich"} {
 		if !strings.Contains(b, want) {
 			t.Errorf("Seite ohne %q", want)
 		}

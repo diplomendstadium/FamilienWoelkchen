@@ -358,21 +358,12 @@ func (l Platzlage) Fehlt() uint64 {
 // die Warnung im Adminbereich).
 func Folgen() []string {
 	return []string{
-		"Updates und Wartungscheckpoints brauchen zusammen bis zu " + GiBText(postenNach("Freigabeartefakte")) + "; sie können scheitern, solange der Platz fehlt. Sicherheitsupdates kommen dann verspätet.",
+		"FamilienWölkchen-Updates beginnen erst, wenn genug Platz für den ganzen Lauf samt Rückweg frei ist (gut 6,5 GB). Fehlt er, stellt der Server sie zurück, und Sicherheitsupdates kommen verspätet.",
 		"Der Festplattenschutz greift früher: Sinkt der freie Platz unter " + GiBText(Sicherheitsreserve) + ", sperrt er Schreibzugriffe – Uploads in Nextcloud, neue Mails, Pads und Chats warten dann.",
 		"Neue Postfächer und größere Kontingente lehnt die Mailverwaltung ab, solange der Plan nicht erfüllt ist.",
 		"Datenbanken, Ereignisprotokoll, Filterlisten und Mailwarteschlange haben weniger Luft für Spitzen.",
 		"Der Adminbereich zeigt „Plattenplan unterschritten“, bis wieder genug Platz frei ist. Abhilfe: die Festplatte beim Serveranbieter vergrößern oder eine Komponente abwählen.",
 	}
-}
-
-func postenNach(anfang string) uint64 {
-	for _, p := range Fest {
-		if strings.HasPrefix(p.Name, anfang) {
-			return p.Bytes
-		}
-	}
-	return 0
 }
 
 // GiBText formatiert Bytes als GiB mit einer Nachkommastelle (deutsch).

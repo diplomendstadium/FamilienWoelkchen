@@ -66,14 +66,18 @@ type orte struct {
 	datenDir, dbPfad                                       func(string) string
 	etherpadDB                                             string
 	systemctl                                              func(ctx context.Context, args ...string) error
-	kind                                                   func(ctx context.Context, prog string, beat func(), args ...string) (int, error)
-	geladen                                                func() (*install.State, error)
+	// kind ist der alte Installer bei einer Rücknahme, neu der der neuen Freigabe.
+	kind      func(ctx context.Context, prog string, beat func(), args ...string) (int, error)
+	neu       func(ctx context.Context, prog string, zeile func(string), args ...string) (int, error)
+	entpacken func(archiv, dir, ver string) error
+	geladen   func() (*install.State, error)
 }
 
 var ort = orte{
 	checkpoints: CheckpointDir, binLink: install.BinLink, optDir: install.OptDir, zustand: install.StateFile,
 	konfig: zugang.ConfigPath, betrieb: betriebdb.Path, datenDir: zugang.DataDir, dbPfad: zugang.DBPath,
-	etherpadDB: etherpad.DataDir + "/etherpad.db", systemctl: systemctl, kind: kind, geladen: install.LoadState,
+	etherpadDB: etherpad.DataDir + "/etherpad.db", systemctl: systemctl, kind: kindRuecknahme, neu: kind,
+	entpacken: install.ExtractProgram, geladen: install.LoadState,
 }
 
 func leseVermerk(cp string) (Vermerk, error) {
@@ -328,6 +332,8 @@ func zuruecknehmen(ctx context.Context, cp string, betrieb func(quelle string) e
 		pruef(ort.systemctl(ctx, "start", etherpad.Unit))
 	}
 	if err := errors.Join(fehler...); err != nil {
+		// Der alte Installer hätte die Dienste gestartet; er kam nicht so weit.
+		diensteStarten(ctx, v.Etherpad)
 		if v.Versuche >= MaxVersuche {
 			v.Phase = PhaseOffen
 			v.schreiben(cp)

@@ -1,0 +1,78 @@
+v2.8-Labor, 26. Dezember 2026, amd64 (KVM), Testbuilds
+
+##### docs/v2.8/labor/abnahme.sh (Kopie der VM aus der v2.6-Abnahme)
+Ausgang: v2.6, Bestand 3/1/nc/1, 24 Dienste
+== a: Vorfall und Ausweg
+  frei: 7168 MiB
+  | FamilienWölkchen: offen v2.7 offen
+  | Debian-Updates:  (0 Pakete) 
+  | Auftrag fehlgeschlagen (U1_RUECKNAHME_OFFEN).
+OK      Gegenprobe: v2.6 → v2.7 bleibt mit 7 GiB offen, wie auf dem echten Server
+  frei: 7168 MiB
+  | FamilienWölkchen: installiert v2.8 
+  | Debian-Updates: keine (0 Pakete) 
+  Dauer: 61 s
+  tiefster Stand während des Updates: 6831 MiB
+  Bestand 3/1/nc/1, nicht aktiv: keine
+OK      v2.8 gelingt danach mit denselben 7 GiB, Bestand und Dienste vollständig
+== b: zu wenig Platz
+  frei: 5632 MiB
+  | FamilienWölkchen: zurückgestellt (v2.9): nicht genug freier Platz, frei 5,9 GB, nötig 6,4 GB. Die installierte Version läuft weiter.
+  | Debian-Updates: keine (0 Pakete)
+OK      zurückgestellt mit Zahlen, kein Dienst neu gestartet
+OK      Debian-Updates desselben Laufs geprüft, keine Reservierung übrig
+== c: neue Version lehnt bei der Vorprüfung ab
+  frei: 7168 MiB
+  | FamilienWölkchen: zurückgestellt (v2.9): Vorprüfung der neuen Version nicht bestanden – Öffentliche IPv4 (Code PF_NET_IPV4). Die installierte Version läuft weiter.
+  | Debian-Updates: keine (0 Pakete)
+OK      zurückgestellt mit Befund, kein Dienst neu gestartet
+OK      Programm der neuen Version wieder entfernt
+== d: Installer im Update getötet, Platte dabei knapp
+  frei: 7168 MiB
+  | FamilienWölkchen: fehlgeschlagen, auf den vorherigen Stand zurückgenommen (v2.9)
+  | Debian-Updates: in diesem Lauf nicht installiert; der nächste Lauf holt sie nach.
+  | Auftrag zurückgenommen (U1_UPDATE_ZURUECKGENOMMEN).
+  getoetet, frei: 4539 MiB
+  Version v2.8, Bestand 3/1/nc/1, nicht aktiv: keine
+OK      unter 4,5 GiB vollständig zurückgenommen, Bestand und Dienste wie vorher
+OK      keine Reservierung übrig
+== e: dasselbe Update danach
+  frei: 7167 MiB
+  | FamilienWölkchen: installiert (v2.9)
+  | Debian-Updates: keine (0 Pakete)
+  Bestand 3/1/nc/1, nicht aktiv: keine
+OK      Updater von v2.8 aktualisiert mit 7 GiB
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+  | [in Ordnung] GPS – Auswahl
+  |     GPS ist nicht eingeschaltet: Der DNS-Eintrag für gps.familie.test fehlt oder zeigt nicht auf diesen Server.
+OK      nach allen Updates: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      nach allen Updates: Integritätsprüfung ohne Befund
+OK      nach allen Updates: AppArmor hat nichts verweigert
+
+Abnahme v2.8: 12 Prüfungen, 0 Fehler
+
+##### docs/v2.7/labor/abnahme.sh, Teil i, mit den Dateien von v2.8 (leere VM)
+== i: frische Installation mit allen Komponenten unter Druck
+  Installation 1 in v28-neu beendet mit Exitcode 0, Dauer: 343 s
+  Starts des Jobdienstes währenddessen: 85
+OK      Installation abgeschlossen, obwohl der Jobdienst dauernd angestoßen wurde
+  | SSH: nur mit Schlüssel auf Port 22. Firewall: eingehend offen sind nur TCP 22 (SSH), 443 (HTTPS), 25, 465 und 993 (Mail), 5222, 5223, 5269 (XMPP) sowie UDP 51820 (WireGuard).
+  nftables: 5222,5223,5269
+OK      Schlussmeldung nennt genau die geöffneten XMPP-Ports
+  Startpasswörter: admin cloud gps mail tor vpn
+OK      sechs Startpasswörter wie im README
+  fehlgeschlagene Units nach über drei Minuten: keine
+OK      keine Altlast von systemd-timesyncd
+OK      Karte nach der Installation im Hintergrund geladen
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+  | [in Ordnung] GPS – Ortungsdienst, Verwaltung und Karte
+  |     Ortungsdienst und Verwaltung laufen, die Karte ist geladen; 0 von höchstens 20 Geräten eingerichtet.
+  | [in Ordnung] GPS – Erreichbarkeit unter gps.familie.test
+  |     Eingerichtet, mit gültigem Zertifikat.
+OK      frische Vollinstallation: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      frische Vollinstallation: Integritätsprüfung ohne Befund
+OK      frische Vollinstallation: AppArmor hat nichts verweigert
+
+Abnahme v2.7 (Teile i): 8 Prüfungen, 0 Fehler

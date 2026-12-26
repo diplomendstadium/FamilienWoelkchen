@@ -192,6 +192,13 @@ func (a *Automat) Schritt(m Messung, now time.Time) bool {
 // unterschreiten würde.
 var ErrKeinPlatz = errors.New("nicht genug freier Platz für diese Reservierung")
 
+// ZuWenig ist ErrKeinPlatz mit Zahlen für die Anzeige: Frei ist der Platz ohne
+// fremde Reservierungen, Noetig der verlangte samt Sicherheitsreserve.
+type ZuWenig struct{ Frei, Noetig uint64 }
+
+func (z ZuWenig) Error() string        { return ErrKeinPlatz.Error() }
+func (z ZuWenig) Is(target error) bool { return target == ErrKeinPlatz }
+
 // MaxDauer begrenzt die Lebensdauer einer Reservierung.
 const MaxDauer = 6 * time.Hour
 
@@ -257,8 +264,8 @@ func (r *Reservierungen) Reservieren(ctx context.Context, zweck string, bytes ui
 		return 0, err
 	}
 	m.Reserviert = uint64(sum.Int64)
-	if m.Nutzbar() < bytes || m.Nutzbar()-bytes < Bytes[0] {
-		return 0, ErrKeinPlatz
+	if m.Nutzbar() < bytes+Bytes[0] {
+		return 0, ZuWenig{Frei: m.Nutzbar(), Noetig: bytes + Bytes[0]}
 	}
 	if m.GesamtInoden > 0 && m.FreiInoden < Inoden[0] {
 		return 0, ErrKeinPlatz
@@ -274,6 +281,14 @@ func (r *Reservierungen) Reservieren(ctx context.Context, zweck string, bytes ui
 	}
 	commit = true
 	return id, nil
+}
+
+// Verwerfen entfernt alle Reservierungen. Nur der Jobausführer reserviert, und
+// er hält dabei seine Sperre: Was er beim Start vorfindet, stammt von einem
+// abgebrochenen Lauf und sperrte sonst bis zu MaxDauer Platz.
+func Verwerfen(ctx context.Context, db *sql.DB) error {
+	_, err := db.ExecContext(ctx, `DELETE FROM reservation`)
+	return err
 }
 
 // Freigeben beendet eine Reservierung.

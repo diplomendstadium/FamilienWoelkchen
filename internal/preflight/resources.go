@@ -53,6 +53,25 @@ func PlattenBedarf(in Inputs) (need uint64, besteht bool) {
 	return need, true
 }
 
+// plattenMindest ist der Platz, ohne den die Vorprüfung ablehnt. Kommen auf
+// einem bestehenden Server keine Speicherbereiche hinzu (Update, Reparatur,
+// Abwahl, Rücknahme), genügt die harte Untergrenze: Der Plan hält Platz für
+// Wachstum frei, den der Lauf selbst nicht braucht. Bis v2.7 galt der ganze
+// Plan; ein Update begann dann mit 6 GiB, hielt Dienste an, und neuer wie
+// alter Installer lehnten ab.
+func plattenMindest(in Inputs) uint64 {
+	need, besteht := PlattenBedarf(in)
+	switch {
+	case besteht && need == bedarf.Rest():
+		return bedarf.HarteUntergrenze
+	case besteht && in.PlanUnterschreiten:
+		// Ausdrücklich bestätigte Unterschreitung (Adminbereich, SPEC.md
+		// 3.3.1): Die Sicherheitsreserve bleibt unangetastet.
+		return min(need, bedarf.VolumesKlein(in.Wahl, in.VolumesVorhanden)+bedarf.HarteUntergrenze)
+	}
+	return need
+}
+
 const inodesMin = 500_000
 
 // MemTotal liefert MemTotal aus /proc/meminfo in Bytes.
@@ -138,47 +157,67 @@ func (p *runner) checkDisk(dir string) {
 		return
 	}
 	free := st.Bavail * uint64(st.Bsize)
+	p.platzBewerten(dir, free)
+	p.inodesBewerten(st.Ffree)
+	p.checkBudget(dir)
+}
+
+func (p *runner) platzBewerten(dir string, free uint64) {
 	need, besteht := PlattenBedarf(p.in)
+	mindest := plattenMindest(p.in)
 	switch {
 	case free >= need && besteht:
 		p.ok(bRessourcen, "Speicherplatz", fmt.Sprintf("%s frei, der Plattenplan verlangt %s neben den bestehenden Speicherbereichen", gib(free), gib(need)))
 	case free >= need:
 		p.ok(bRessourcen, "Speicherplatz", fmt.Sprintf("%s frei, Plan der Auswahl benötigt %s%s", gib(free), gib(need), map[bool]string{true: " (Nextcloud mit 5 GB)"}[p.in.Nextcloud]))
-	case besteht && p.in.PlanUnterschreiten && free >= bedarf.VolumesKlein(p.in.Wahl, p.in.VolumesVorhanden)+bedarf.HarteUntergrenze:
-		// Ausdrücklich bestätigte Unterschreitung (Adminbereich, SPEC.md
-		// 3.3.1): Die Sicherheitsreserve bleibt unangetastet.
+	case besteht && (free >= mindest || p.in.Ruecknahme):
+		// Bei einer Rücknahme sind Dienste schon angehalten: Ablehnen hieße,
+		// den Server auf halbem Weg stehen zu lassen.
+		soll := "für diesen Lauf genug; die Sicherheitsreserve von 4 GiB bleibt frei"
+		if p.in.PlanUnterschreiten {
+			soll = "Unterschreitung im Adminbereich bestätigt; die Sicherheitsreserve von 4 GiB bleibt frei"
+		}
 		p.warn(Result{Code: "PF_RES_PLATTENPLAN", Bereich: bRessourcen, Voraussetzung: "Speicherplatz",
 			Beobachtet: fmt.Sprintf("%s frei, der Plattenplan verlangt %s", gib(free), gib(need)),
-			Soll:       "Unterschreitung im Adminbereich bestätigt; die Sicherheitsreserve von 4 GiB bleibt frei",
-			Abhilfe:    []string{"Die Festplatte beim Anbieter vergrößern, damit Updates und Wartungscheckpoints wieder sicher Platz haben."}})
+			Soll:       soll,
+			Abhilfe:    []string{"Die Festplatte beim Anbieter vergrößern, damit Updates, Postfächer und Datenbanken auf Dauer Platz haben."}})
 	default:
 		ab := []string{
 			"Einen Server mit mindestens 25 GB Festplatte wählen (empfohlen 40 GB) oder die Festplatte beim Anbieter vergrößern.",
+		}
+		if besteht {
+			ab = []string{"Platz schaffen: die Festplatte beim Anbieter vergrößern, große Postfächer leeren oder im Adminbereich eine nicht genutzte Komponente abwählen (dabei werden ihre Daten gelöscht)."}
 		}
 		if !besteht {
 			ab = append(ab, "Der Plan der gewählten Komponenten setzt sich zusammen aus:")
 			for _, x := range bedarf.PlanZeilen(p.in.Wahl, bedarf.NextcloudPlan(p.in.Nextcloud)) {
 				ab = append(ab, fmt.Sprintf("   %s: %s", x.Name, gib(x.Bytes)))
 			}
-		} else {
+		} else if mindest != bedarf.HarteUntergrenze {
 			ab = append(ab, "Neben den bestehenden Speicherbereichen müssen Freigabeartefakte, Datenbanken, Sammelpostfach und die Sicherheitsreserve Platz haben"+
 				", dazu die Speicherbereiche neu gewählter Komponenten.")
 		}
 		ab = append(ab, "Die Reserve von 4 GiB schützt vor einer vollen Platte und wird nicht verkleinert.")
 		p.fail(Result{Code: "PF_RES_PLATTE", Bereich: bRessourcen, Voraussetzung: "Speicherplatz",
 			Beobachtet: fmt.Sprintf("%s frei auf dem Dateisystem von %s", gib(free), dir),
-			Soll:       fmt.Sprintf("mindestens %s frei für den Plattenplan", gib(need)),
+			Soll:       fmt.Sprintf("mindestens %s frei", gib(mindest)),
 			Abhilfe:    ab})
 	}
-	if st.Ffree >= inodesMin {
-		p.ok(bRessourcen, "Inodes", fmt.Sprintf("%d frei", st.Ffree))
+}
+
+func (p *runner) inodesBewerten(frei uint64) {
+	if frei >= inodesMin {
+		p.ok(bRessourcen, "Inodes", fmt.Sprintf("%d frei", frei))
 	} else {
 		p.fail(Result{Code: "PF_RES_INODES", Bereich: bRessourcen, Voraussetzung: "Inodes",
-			Beobachtet: fmt.Sprintf("%d freie Inodes", st.Ffree), Soll: fmt.Sprintf("mindestens %d freie Inodes", inodesMin),
+			Beobachtet: fmt.Sprintf("%d freie Inodes", frei), Soll: fmt.Sprintf("mindestens %d freie Inodes", inodesMin),
 			Abhilfe: []string{"Einen frischen Server verwenden; ein Dateisystem mit zu wenigen Inodes lässt sich nicht nachträglich erweitern."}})
 	}
-	// Hartes Budget: eine private Prüfdatei vorab belegen und die belegten
-	// Blöcke prüfen (SPEC.md 19.1, Messung S0 E-C6).
+}
+
+// checkBudget belegt eine private Prüfdatei vorab und prüft die belegten
+// Blöcke (hartes Budget, SPEC.md 19.1, Messung S0 E-C6).
+func (p *runner) checkBudget(dir string) {
 	f, err := os.CreateTemp(dir, ".familienwoelkchen-budgettest-*")
 	if err != nil {
 		p.fail(Result{Code: "PF_RES_BUDGET", Bereich: bRessourcen, Voraussetzung: "Hartes Speicherbudget",

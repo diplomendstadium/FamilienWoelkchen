@@ -4,6 +4,33 @@ Alle Versionen von FamilienWölkchen. Format: neueste Version oben. Jede Version
 einen Abschnitt **Hinweise für Betreiber**. Ausführlich mit allen Prüfnachweisen stehen
 die Versionen in [release-notes/](release-notes/).
 
+## v2.8 – 26. Dezember 2026
+
+Updates gelingen auch mit knapper Festplatte, oder sie beginnen gar nicht erst.
+
+**Behoben:**
+
+- **Update bei 6 bis 9,4 GiB freiem Platz** hielt Dienste an, scheiterte dann und ließ sich
+  nicht vollständig zurücknehmen (`U1_RUECKNAHME_OFFEN`). Der Server prüft jetzt vor dem
+  Anhalten alles, und ein Update verlangt nur noch, was es braucht.
+- Nach einem gescheiterten Update blieben 2 GiB bis zu zwei Stunden reserviert, und die
+  nächste Nacht begann denselben Fehlversuch erneut, ohne Debian-Updates.
+- Reparieren und Abwählen von Komponenten geht auch, wenn der Platz knapp ist.
+- `sudo familienwoelkchen update` zeigte gelegentlich ein leeres Ergebnis.
+
+**Geändert:**
+
+- Ein zurückgestelltes Update nennt Grund, freien und nötigen Platz in Worten.
+
+**Geprüft:** `tools/test` vollständig, Laborabnahme mit knapper Platte (Ablauf in
+`docs/v2.8/labor`) und frische Installation mit allen Komponenten.
+
+**Hinweise für Betreiber:**
+
+- Ist das Update auf v2.7 bei dir gescheitert, installiere v2.8 direkt. Ab gut 6,5 GB freiem
+  Platz ist keine größere Festplatte nötig; warte nach dem Fehlversuch zwei Stunden.
+- Das Update ändert weder Firewall noch SSH und läuft ohne Bestätigung.
+
 ## v2.7 – 26. Dezember 2026
 
 Antwort auf die dritte externe Prüfung: zuverlässige Installation, klarere Auskünfte.

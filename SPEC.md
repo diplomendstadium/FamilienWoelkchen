@@ -1,6 +1,6 @@
 # FamilienWölkchen – Produktspezifikation
 
-Aktuelle Softwareversion: **v2.7**. Stand: 26. Dezember 2026.
+Aktuelle Softwareversion: **v2.8**. Stand: 26. Dezember 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 
@@ -1551,7 +1551,7 @@ Die eigentliche Installation startet ohne erfolgreiche vollständige Vorprüfung
 |---|---|
 | System | Debian 13/trixie, Prozessor passend zum Programm (amd64 oder arm64), ausreichende Rechte und unterstützter Kernel; bei anderer Plattform Abbruch mit Installationshinweis |
 | Virtualisierung und Kernel | Vollwertige VM mit eigenem Kernel; WireGuard-Kernelmodul, nftables, cgroups v2 und die benötigten systemd-Sandboxfunktionen nachweisbar nutzbar; Container-vServer führen zum Abbruch mit Erklärung |
-| Ressourcen | Gewählte Komponenten passen zum tatsächlich nutzbaren RAM: vollständiges Profil ab MemTotal 3,5 GiB (ein 4-GB-Server meldet etwa 3,8 GiB), darunter ab 1,75 GiB nur die gemessene 2-GB-Auswahl (Abschnitt 20.1), sonst Abbruch mit Hinweis auf Abwahl oder mehr RAM; nutzbarer Platz für den Plattenplan der gewählten Komponenten aus Abschnitt 20.1 (12,9 GiB ohne, 19,0 GiB mit allen wählbaren Komponenten bei der Mindestgröße von Nextcloud; die tatsächliche Größe wählt der Betreiber danach, Abschnitt 10.3), mindestens 500 000 freie Inodes und funktionierendes hartes Budget; vollständiger Installations-/Transaktionsbedarf plus Reserve muss passen |
+| Ressourcen | Gewählte Komponenten passen zum tatsächlich nutzbaren RAM: vollständiges Profil ab MemTotal 3,5 GiB (ein 4-GB-Server meldet etwa 3,8 GiB), darunter ab 1,75 GiB nur die gemessene 2-GB-Auswahl (Abschnitt 20.1), sonst Abbruch mit Hinweis auf Abwahl oder mehr RAM; nutzbarer Platz für den Plattenplan der gewählten Komponenten aus Abschnitt 20.1 (12,9 GiB ohne, 19,0 GiB mit allen wählbaren Komponenten bei der Mindestgröße von Nextcloud; die tatsächliche Größe wählt der Betreiber danach, Abschnitt 10.3), mindestens 500 000 freie Inodes und funktionierendes hartes Budget; auf einem bestehenden Server ohne neue Speicherbereiche genügen 4,5 GiB (Abschnitt 20.1); vollständiger Installations-/Transaktionsbedarf plus Reserve muss passen |
 | Werkzeuge und Zeit | Erforderliche Bootstrap-/SSH-Signatur-/Netzprüfwerkzeuge vorhanden; über NTS synchronisierte Uhr (Abschnitt 6.1), Abbruch bei mehr als 1 Sekunde Abweichung der Systemuhr von der NTS-Zeit; funktionierender lokaler validierender Resolver, gültige CA-Basis und kein unsicherer TLS-Zwangsfallback |
 | Releasevertrauen | Fest enthaltener Herausgeberschlüssel stimmt exakt mit Abschnitt 5.6 überein (Fingerprint `SHA256:DK6nxysu5WxUkUOh95H7zuizbvoKmk6ZGF+idXa1Mmo`), gültige SSHSIG-Freigabe und vollständige unveränderte Installationsartefakte |
 | Administration | Verwendbarer vorhandener administrativer SSH-Public-Key; bestehender Zugriff bleibt erhalten; keine notwendige fremde Installation wird überschrieben |
@@ -4425,6 +4425,25 @@ synchronisiert ist, weil die Vorprüfung des Installers das verlangt. Kurz nach 
 Neustart wartet es darauf höchstens zehn Minuten; bleibt die Uhr unsynchronisiert,
 wird das Update ohne angehaltene Dienste mit dem Grund `zeit` zurückgestellt.
 
+**Nichts anhalten, was nicht gelingen kann.** Bevor ein U1-Update einen Dienst anhält
+oder einen Checkpoint anlegt:
+
+1. reserviert es den Platz für den ganzen Lauf: dreimal das Programmarchiv, die
+   Nutzlast, den Checkpoint-Deckel, 512 MiB Spielraum für den Installer und bei einem
+   Hauptversionswechsel die Etherpad-Datenbank, mindestens aber den Wert der Freigabe
+   (`required_free_bytes`), jeweils neben 4 GiB Reserve. Fehlt er, steht im Ergebnis der
+   Grund `platz` mit freiem und nötigem Platz;
+2. entpackt es das neue Programm und lässt es seine Vorprüfung ausführen
+   (`install --aktualisieren --check`). Lehnt sie ab, entfernt es das Programm wieder;
+   das Ergebnis nennt den Grund `vorpruefung` und die ersten fünf Befunde.
+
+In beiden Fällen läuft die installierte Version ohne Unterbrechung weiter, und die
+Debian-Updates desselben Laufs folgen. Den alten Installer einer Rücknahme kennzeichnet
+die Umgebung (`FW_RUECKNAHME=1`); fehlender Platz ist für ihn nur eine Warnung. Bleibt eine
+Rücknahme trotzdem unvollständig, starten die angehaltenen Dienste wieder, und der
+nächtliche Lauf versucht dieselbe Version nicht erneut. Reservierungen eines beendeten
+oder abgebrochenen Laufs verfallen spätestens mit dem nächsten Start des Jobausführers.
+
 Jede Installation und jedes U1-Update entfernt am Ende erneut den QEMU-Gastagenten,
 hält cloud-init abgeschaltet (Abschnitt 9.4) und schreibt die Ausgangslage der
 Integritätsprüfung neu (Abschnitt 16.5).
@@ -4807,6 +4826,12 @@ festen Posten in [docs/s1/plattenplan.md](docs/s1/plattenplan.md)):
 
 Zusätzlich mindestens 500 000 freie Inodes.
 
+Im Betrieb sollen die Posten außer Programmen, Volumes und Spielraum frei bleiben
+(9,4 GiB). Kommt ein Speicherbereich hinzu, ist das Bedingung. Bei Update, Reparatur und
+Abwahl ist es eine Warnung (`PF_RES_PLATTENPLAN`); abgelehnt wird erst unter der harten
+Untergrenze von 4,5 GiB, der Sicherheitsreserve mit Spielraum. Sonst ließe sich auf einem
+knappen Server weder etwas reparieren noch durch Abwahl Platz gewinnen.
+
 ### 20.2 Referenzlast und Zielwerte
 
 Standardreferenz: saubere VM mit ungefähr zwei vCPU, 4 GB RAM und 40-GB-Datenträger,
@@ -5016,6 +5041,7 @@ Steht in [PROZESS.md](PROZESS.md), Abschnitt 22 mit den Unterabschnitten 22.1 bi
 | T73 | Root und Dienstordner: Symlinks in Ordnern von fw-admin, fw-maild und fw-etherpad ändern weder Rechte noch Inhalt fremder Dateien; neue Pfadaufrufe für Rechte fallen im Wächtertest auf; Sicherungsschlüssel nur als root im Terminal, Broker ohne Operation dafür; Anmeldeschutz: gleichzeitige Fehlversuche überschreiten die Grenze nicht, bekannte Mailprogramme bleiben angemeldet, ohne Anmeldeschutz keine Anmeldung; Update, kleine Sicherung und Wiederherstellung nach SIGKILL und Stromausfall: alter Stand vollständig zurück, Dienste laufen, danach gelingt der Vorgang; im Labor mit Nextcloud |
 | T74 | GPS: falsches Login oder Passwort abgelehnt; unbrauchbare, zu alte, zu dichte und künftige Meldungen angenommen, aber nicht gespeichert; Standorte nach 24 Stunden aus Datenbank und Schreibprotokoll gelöscht; Anhalten löscht und verwirft, auch nachgereichte Punkte; Einrichtungslink und QR-Code nur einmal und mit genau den gültigen Zugangsdaten; Freigabelink nur mit 4, 8, 12 oder 24 Stunden, ohne Verlauf, Akku, Login und ohne Standort im Seitentext, nach Ablauf und Beenden 404; Kartenleser übersteht jede beschädigte Datei; Karte nur mit passendem SHA-256 und nie in die Sicherheitsreserve; fehlende Karte hält kein Update auf; Abfragen der offenen Karte verlängern die Sitzung nicht; im Labor Meldung im Format von OwnTracks über HTTPS, Karte und Link außerhalb der Karte im Browser, Wahl, Abwahl und Update |
 | T75 | Installer und Jobausführer: Hält der Installer die Sperre, endet der Jobausführer ohne Aufräumen, Zeitplan und Aufträge; läuft ein Auftrag, wartet der Installer, nennt ihn und liest erst danach den Zustand; Wiederherstellung und Vollbackup verhindern einen Installer und umgekehrt; der vom Jobausführer gestartete Installer blockiert sich nicht; unlesbarer Betriebsspeicher hält eine Reparatur nicht auf; im Labor frische Installation aller Komponenten, während der Jobausführer alle zwei Sekunden startet; Schlussmeldung nennt genau die von nftables geöffneten Ports |
+| T76 | Update bei knapper Platte: Unter dem nötigen Platz und bei abgelehnter Vorprüfung wird zurückgestellt, ohne dass ein Dienst neu startet, mit Grund und Zahlen; zwischen 6 und 9,4 GiB frei gelingt das Update; ein mitten im Lauf getöteter Installer führt auch unter 4,5 GiB freiem Platz zur vollständigen Rücknahme; danach bleibt keine Reservierung übrig; nach unvollständiger Rücknahme laufen die Dienste wieder; im Labor auch der Weg eines Servers, der am Update auf v2.7 gescheitert ist |
 
 Datenschutztests können nur die untersuchten Pfade und Versionen nachweisen;
 zusätzlich sind Konfiguration und Datenmodell zu prüfen. Ein einfaches Suchen nach

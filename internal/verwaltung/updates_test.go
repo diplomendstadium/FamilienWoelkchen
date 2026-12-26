@@ -51,6 +51,14 @@ func TestUpdatesSeite(t *testing.T) {
 	if b := c.do("GET", "/updates", nil).Body.String(); !strings.Contains(b, "keine Entwarnung") || strings.Contains(b, "keine bekannte Lücke") {
 		t.Fatal("Fehler als Entwarnung dargestellt")
 	}
+	// Ein zurückgestelltes Update nennt Grund und fehlenden Platz.
+	st := updatesStatus("betroffen")
+	st["job_update-sofort"] = map[string]any{"id": 9, "art": "update-sofort", "zustand": "succeeded", "erstellt": 1,
+		"ergebnis": `{"u1":{"zustand":"zurueckgestellt","version":"v0.3","grund":"platz","frei":5000000000,"noetig":6442450944}}`}
+	u.br.daten["status.updates"] = st
+	if b := c.do("GET", "/updates", nil).Body.String(); !strings.Contains(b, "zurückgestellt (v0.3): nicht genug freier Platz, frei 5,0 GB, nötig 6,4 GB") {
+		t.Error("Grund oder Platz fehlt")
+	}
 	// Sofortinstallation, Wartezeit und Abschalten verlangen eine frische Bestätigung.
 	for _, f := range []struct {
 		pfad string

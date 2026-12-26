@@ -27,9 +27,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/manifest"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/platte"
@@ -58,6 +60,10 @@ type Ausgang struct {
 	// Grund ist ein Allowlistwert (ereignis.UpdateGrund) oder ein Prüfcode.
 	Grund   string
 	Version version.Version
+	// Frei und Noetig stehen beim Grund „platz“.
+	Frei, Noetig uint64
+	// Befunde nennt beim Grund „vorpruefung“, was fehlt.
+	Befunde []string
 }
 
 // imCheckpoint meldet, ob der Wartungscheckpoint die Daten einer Komponente
@@ -140,13 +146,15 @@ func (u *Updater) Installieren(ctx context.Context, jobID int64, ziel version.Ve
 		a.Zustand, a.Grund = "zurueckgestellt", "version"
 		return a, nil
 	}
-	// Platz: Programm entpacken, Freigabe kopieren und Checkpoint.
+	// Platz für den ganzen Lauf, bevor etwas geschieht: Programm entpacken,
+	// Freigabe kopieren, Checkpoint und der Spielraum, den die Vorprüfung des
+	// Installers danach noch verlangt.
 	prog, _ := res.Manifest.File(manifest.RoleProgram)
 	var payload int64
 	for _, f := range res.Manifest.Payload {
 		payload += f.SizeBytes()
 	}
-	bedarf := uint64(prog.SizeBytes())*3 + uint64(payload) + MaxCheckpoint
+	braucht := uint64(prog.SizeBytes())*3 + uint64(payload) + MaxCheckpoint + bedarf.Spielraum
 	// Der Installer der neuen Freigabe migriert nur, was der Checkpoint
 	// enthält; sonst gäbe es keinen Rückweg (SPEC.md 17.4).
 	mitEtherpad := etherpadHauptwechsel(dir, ziel)
@@ -165,14 +173,18 @@ func (u *Updater) Installieren(ctx context.Context, jobID int64, ziel version.Ve
 			a.Zustand, a.Grund = "zurueckgestellt", "etherpad"
 			return a, nil
 		}
-		bedarf += uint64(n)
+		braucht += uint64(n)
 	}
 	// Die Freigabe kann mehr verlangen.
-	bedarf = max(bedarf, uint64(res.Manifest.Maintenance.FreeBytes()))
+	braucht = max(braucht, uint64(res.Manifest.Maintenance.FreeBytes()))
 	if u.Res != nil {
-		id, err := u.Res.Reservieren(ctx, "u1-update", bedarf, 2*time.Hour)
+		id, err := u.Res.Reservieren(ctx, "u1-update", braucht, 2*time.Hour)
 		if errors.Is(err, platte.ErrKeinPlatz) {
 			a.Zustand, a.Grund = "zurueckgestellt", "platz"
+			var z platte.ZuWenig
+			if errors.As(err, &z) {
+				a.Frei, a.Noetig = z.Frei, z.Noetig
+			}
 			return a, nil
 		}
 		if err != nil {
@@ -191,40 +203,11 @@ func (u *Updater) Installieren(ctx context.Context, jobID int64, ziel version.Ve
 		return a, nil
 	}
 
-	// --- Wartungscheckpoint ---------------------------------------------
-	fp.Schritt(u.SchrittBasis)
-	cp := filepath.Join(CheckpointDir, strconv.FormatInt(jobID, 10))
-	alteVersion := st.Installiert
-	if err := u.checkpoint(ctx, cp, alteVersion, ziel, mitEtherpad); err != nil {
-		diensteStarten(context.Background(), mitEtherpad)
-		os.RemoveAll(cp)
-		a.Zustand, a.Grund = "zurueckgestellt", "checkpoint"
-		return a, nil
+	fertig, a, err := u.umstellen(ctx, jobID, a, dir, prog.Name, st.Installiert, mitEtherpad, fp)
+	if err != nil || !fertig {
+		return a, err
 	}
-
-	// --- Neue Freigabe installieren --------------------------------------
-	fp.Schritt(u.SchrittBasis + 1)
-	neuDir := filepath.Join(install.OptDir, ziel.String())
-	if err := install.ExtractProgram(filepath.Join(dir, prog.Name), neuDir, ziel.String()); err != nil {
-		return u.zurueck(ctx, cp, a, fp)
-	}
-	args := []string{"install", "--aktualisieren", "--nicht-interaktiv", "--release-dir", dir}
-	if u.NetzBestaetigen {
-		args = append(args, "--netz-bestaetigen")
-	}
-	code, err := kind(ctx, filepath.Join(neuDir, "bin", "familienwoelkchen"), fp.Herzschlag, args...)
-	switch {
-	case err == nil && code == install.ExitOK:
-	case err == nil && code == install.ExitUpdateNetz:
-		// Nichts verändert: Programmverzeichnis entfernen, Dienste wieder starten.
-		os.RemoveAll(neuDir)
-		diensteStarten(context.Background(), mitEtherpad)
-		os.RemoveAll(cp)
-		a.Zustand, a.Grund = "zurueckgestellt", "netz"
-		return a, nil
-	default:
-		return u.zurueck(ctx, cp, a, fp)
-	}
+	cp := checkpointPfad(jobID)
 
 	// --- Prüfen ---------------------------------------------------------
 	fp.Schritt(u.SchrittBasis + 2)
@@ -246,6 +229,70 @@ func (u *Updater) Installieren(ctx context.Context, jobID int64, ziel version.Ve
 	}
 	a.Zustand = "installiert"
 	return a, nil
+}
+
+func checkpointPfad(jobID int64) string {
+	return filepath.Join(ort.checkpoints, strconv.FormatInt(jobID, 10))
+}
+
+// umstellen entpackt das neue Programm, lässt es bei laufenden Diensten die
+// Vorprüfung machen, legt den Checkpoint an und führt den Installer aus.
+// fertig meldet, dass der Installer erfolgreich war.
+func (u *Updater) umstellen(ctx context.Context, jobID int64, a Ausgang, dir, archiv string, alt version.Version, mitEtherpad bool, fp Schritte) (fertig bool, _ Ausgang, _ error) {
+	cp, ziel := checkpointPfad(jobID), a.Version
+	neuDir := filepath.Join(ort.optDir, ziel.String())
+	neu := filepath.Join(neuDir, "bin", "familienwoelkchen")
+	args := []string{"install", "--aktualisieren", "--nicht-interaktiv", "--release-dir", dir}
+	zurueckstellen := func(grund string) (bool, Ausgang, error) {
+		os.RemoveAll(neuDir)
+		a.Zustand, a.Grund = "zurueckgestellt", grund
+		return false, a, nil
+	}
+
+	// --- Vorprüfung der neuen Freigabe -----------------------------------
+	// Lehnt sie ab, ist noch nichts verändert und kein Dienst angehalten. Bis
+	// v2.7 lief sie erst nach dem Anhalten; scheiterte dann auch der alte
+	// Installer, blieb die Rücknahme offen.
+	if err := ort.entpacken(filepath.Join(dir, archiv), neuDir, ziel.String()); err != nil {
+		return zurueckstellen("vorpruefung")
+	}
+	befunde := []string{}
+	code, err := ort.neu(ctx, neu, func(zeile string) {
+		fp.Herzschlag()
+		if b, ok := strings.CutPrefix(strings.TrimSpace(zeile), "[FEHLER] "); ok && len(befunde) < 5 && len(b) < 200 {
+			befunde = append(befunde, b)
+		}
+	}, append(args[:len(args):len(args)], "--check")...)
+	if err != nil || code != install.ExitOK {
+		a.Befunde = befunde
+		return zurueckstellen("vorpruefung")
+	}
+
+	// --- Wartungscheckpoint ---------------------------------------------
+	fp.Schritt(u.SchrittBasis)
+	if err := u.checkpoint(ctx, cp, alt, ziel, mitEtherpad); err != nil {
+		diensteStarten(context.Background(), mitEtherpad)
+		os.RemoveAll(cp)
+		return zurueckstellen("checkpoint")
+	}
+
+	// --- Neue Freigabe installieren --------------------------------------
+	fp.Schritt(u.SchrittBasis + 1)
+	if u.NetzBestaetigen {
+		args = append(args, "--netz-bestaetigen")
+	}
+	code, err = ort.neu(ctx, neu, func(string) { fp.Herzschlag() }, args...)
+	switch {
+	case err == nil && code == install.ExitOK:
+		return true, a, nil
+	case err == nil && code == install.ExitUpdateNetz:
+		// Nichts verändert: Programmverzeichnis entfernen, Dienste wieder starten.
+		diensteStarten(context.Background(), mitEtherpad)
+		os.RemoveAll(cp)
+		return zurueckstellen("netz")
+	}
+	a, err = u.zurueck(ctx, cp, a, fp)
+	return false, a, err
 }
 
 // UhrWartezeit und UhrTakt: so lange wartet ein Update auf die erste
@@ -299,11 +346,21 @@ func (u *Updater) zurueck(ctx context.Context, cp string, a Ausgang, fp Schritte
 
 func etherpadArchiv(v version.Version) string { return manifest.EtherpadName(v, manifest.EigeneArch) }
 
-// kind führt ein Programm aus und meldet jede Ausgabezeile als Lebenszeichen
-// (der Installer schreibt im nichtinteraktiven Modus strukturierte Ereignisse).
-func kind(ctx context.Context, prog string, beat func(), args ...string) (int, error) {
+// kind führt ein Programm aus und meldet jede Ausgabezeile, auch als
+// Lebenszeichen (der Installer schreibt im nichtinteraktiven Modus
+// strukturierte Ereignisse).
+func kind(ctx context.Context, prog string, zeile func(string), args ...string) (int, error) {
+	return kindMit(ctx, nil, prog, zeile, args...)
+}
+
+// kindRuecknahme führt den alten Installer nach einem gescheiterten Update aus.
+func kindRuecknahme(ctx context.Context, prog string, beat func(), args ...string) (int, error) {
+	return kindMit(ctx, []string{install.RuecknahmeUmgebung}, prog, func(string) { beat() }, args...)
+}
+
+func kindMit(ctx context.Context, umgebung []string, prog string, zeile func(string), args ...string) (int, error) {
 	cmd := exec.CommandContext(ctx, prog, args...)
-	cmd.Env = []string{"PATH=" + sysx.SafePath, "LC_ALL=C.UTF-8", "LANG=C.UTF-8", "DEBIAN_FRONTEND=noninteractive", "HOME=/root", install.JobUmgebung}
+	cmd.Env = append([]string{"PATH=" + sysx.SafePath, "LC_ALL=C.UTF-8", "LANG=C.UTF-8", "DEBIAN_FRONTEND=noninteractive", "HOME=/root", install.JobUmgebung}, umgebung...)
 	cmd.Stdin = nil
 	out, err := cmd.StdoutPipe()
 	if err != nil {
@@ -318,7 +375,7 @@ func kind(ctx context.Context, prog string, beat func(), args ...string) (int, e
 	sc := bufio.NewScanner(io.LimitReader(out, 64<<20))
 	sc.Buffer(make([]byte, 64<<10), 64<<10)
 	for sc.Scan() {
-		beat()
+		zeile(sc.Text())
 	}
 	io.Copy(io.Discard, out)
 	err = cmd.Wait()

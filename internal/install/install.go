@@ -247,6 +247,7 @@ Es wurde nichts verändert.`)
 		EigeneMail: in.st != nil && in.st.Steps["mail"] == "erledigt",
 		Wahl:       in.volumeWahl(), VolumesVorhanden: VolumesVorhanden(),
 		PlanUnterschreiten: opt.PlanUnterschreiten && opt.OhneNetzaenderung && in.st != nil,
+		Ruecknahme:         ruecknahme() && in.st != nil,
 	}
 	if padNeu(in.st, in.opt) {
 		pin.NeueNamen = []string{"pad." + in.opt.Domain}
