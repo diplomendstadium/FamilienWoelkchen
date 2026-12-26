@@ -10,7 +10,7 @@ require (
 	github.com/AdguardTeam/dnsproxy v0.87.1
 	github.com/AdguardTeam/urlfilter v0.23.4
 	github.com/boombuler/barcode v1.2.0
-	github.com/emersion/go-milter v0.5.0
+	github.com/emersion/go-milter v0.5.1
 	github.com/emersion/go-msgauth v0.7.2
 	github.com/emersion/go-smtp v0.26.0
 	github.com/miekg/dns v1.1.74

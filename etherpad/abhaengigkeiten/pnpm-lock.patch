@@ -1,5 +1,5 @@
 diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
-index 572c1d1..1c1bf40 100644
+index 572c1d1..c9b6100 100644
 --- a/pnpm-lock.yaml
 +++ b/pnpm-lock.yaml
 @@ -163,6 +163,33 @@ settings:
@@ -1363,8 +1363,8 @@ index 572c1d1..1c1bf40 100644
 -  seroval@1.6.12:
 -    resolution: {integrity: sha512-CqbIVfk/7GL3ITwZI55lcPbpQbjHZ2DD5cUj4iH7E9YsCfHNJV1mx7yNp86Z84w5IpmkZZS/2s5vPOWmVWSdQg==}
 -    engines: {node: '>=10'}
-+  seroval@1.9.6:
-+    resolution: {integrity: sha512-sB5G7jhKffvevGY3+6uljNunyWXi+dYDuDFlYt6/s2To1NQzotXo/8WG3qI42EkE8C7qyQf2gSjtZo+ryBx/rQ==}
++  seroval@1.9.9:
++    resolution: {integrity: sha512-C1fhNOb6VQXButnD/W9EXi4JhCzBBgHqL+oYObvdF2FGjsmIkJDBO5TNn3E60qlOcUCtuByi+ioG3ph9Iy1E9w==}
 +    engines: {node: '>=20'}
  
    serve-static@2.2.1:
@@ -1441,8 +1441,8 @@ index 572c1d1..1c1bf40 100644
 -  tarn@3.1.0:
 -    resolution: {integrity: sha512-QDihlHbXxQ4SnuQcRd1TPNBHUYo/hafDRDP82COYSVfRcx/3qnfGDkn1WFjozVl+AYr8ZyDKSQ/kIgHH1ri1yg==}
 -    engines: {node: '>=8.0.0'}
-+  tar@8.2.0:
-+    resolution: {integrity: sha512-vxGfN5kBxjZVoLlDE+kbbPdhK1rwJNuY4mnltxJwXEaaxm4lxL6NfAmPdZtfPfSFnzfx61PRypIhthZrjI+U8g==}
++  tar@8.2.1:
++    resolution: {integrity: sha512-UEFA/1FvBZJDftJjqng+aNGmjCOno9kKg2dpKeXDFwn08CwPCfkPOsVj1ChABiMDs/BMPvRMo11KAsKAxh+C5A==}
 +    engines: {node: '>=22'}
  
    tdigest@0.1.2:
@@ -2614,7 +2614,7 @@ index 572c1d1..1c1bf40 100644
        proxy-agent: 6.5.0(supports-color@8.1.1)
        semver: 7.8.6
 -      tar: 7.5.23
-+      tar: 8.2.0
++      tar: 8.2.1
        url-join: 4.0.1
      transitivePeerDependencies:
        - supports-color
@@ -3003,13 +3003,13 @@ index 572c1d1..1c1bf40 100644
    serialize-javascript@7.1.4: {}
  
 -  seroval-plugins@1.6.12(seroval@1.6.12):
-+  seroval-plugins@1.6.12(seroval@1.9.6):
++  seroval-plugins@1.6.12(seroval@1.9.9):
      dependencies:
 -      seroval: 1.6.12
-+      seroval: 1.9.6
++      seroval: 1.9.9
  
 -  seroval@1.6.12: {}
-+  seroval@1.9.6: {}
++  seroval@1.9.9: {}
  
    serve-static@2.2.1(supports-color@8.1.1):
      dependencies:
@@ -3035,8 +3035,8 @@ index 572c1d1..1c1bf40 100644
        csstype: 3.2.3
 -      seroval: 1.6.12
 -      seroval-plugins: 1.6.12(seroval@1.6.12)
-+      seroval: 1.9.6
-+      seroval-plugins: 1.6.12(seroval@1.9.6)
++      seroval: 1.9.9
++      seroval-plugins: 1.6.12(seroval@1.9.9)
  
    solid-presence@0.2.0(solid-js@1.9.20):
      dependencies:
@@ -3107,7 +3107,7 @@ index 572c1d1..1c1bf40 100644
 -      yallist: 5.0.0
 -
 -  tarn@3.1.0: {}
-+  tar@8.2.0: {}
++  tar@8.2.1: {}
  
    tdigest@0.1.2:
      dependencies:
