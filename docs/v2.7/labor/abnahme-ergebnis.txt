@@ -1,0 +1,115 @@
+Laborabnahme v2.7 (26.12.2026), Testbuilds aus dem Programmstand der Freigabe, docs/v2.7/labor/abnahme.sh
+
+Ergebnis: alle Prüfungen bestanden, vier Läufe mit denselben Dateien: g (Gegenprobe mit
+v2.6), i und s, u, dazu i ein zweites Mal auf einer weiteren leeren VM. In den Läufen g und
+dem ersten i steht bei „Starts des Jobdienstes“ eine 0: Das Skript las sie aus dem Journal,
+das FamilienWölkchen abschaltet. Der zweite Lauf von i zählt selbst (83 Starts); der
+Anstoß alle zwei Sekunden war in allen Läufen derselbe, wie der Abbruch in g zeigt.
+
+---- Lauf 1-g
+== g: Gegenprobe, frische Installation von v2.6 unter Druck
+  Installation 1 in v27-alt beendet mit Exitcode 11, Dauer: 300 s
+  Starts des Jobdienstes währenddessen: 0
+  |   Ursache: Nextcloud-Archiv nicht entpackbar: tar endete mit Code 2: /usr/bin/tar: core: Cannot mkdir: No such file or directory
+  | /usr/bin/tar: core/skeleton/Templates: Cannot mkdir: No such file or directory
+  | /usr/bin/tar: core: Cannot mkdir: No such file or directory
+  | /usr/bin/tar: core/skeleton/Templates/Yellow idea.odp: Cannot open: No such file or directory
+OK      v2.6 scheitert beim Entpacken von Nextcloud (Befund H01 nachgestellt)
+
+Abnahme v2.7 (Teile g): 1 Prüfungen, 0 Fehler
+
+---- Lauf 1-is
+== i: frische Installation mit allen Komponenten unter Druck
+  Installation 1 in v27-neu beendet mit Exitcode 0, Dauer: 396 s
+  Starts des Jobdienstes währenddessen: 0
+OK      Installation abgeschlossen, obwohl der Jobdienst dauernd angestoßen wurde
+  | SSH: nur mit Schlüssel auf Port 22. Firewall: eingehend offen sind nur TCP 22 (SSH), 443 (HTTPS), 25, 465 und 993 (Mail), 5222, 5223, 5269 (XMPP) sowie UDP 51820 (WireGuard).
+  nftables: 5222,5223,5269
+OK      Schlussmeldung nennt genau die geöffneten XMPP-Ports
+  Startpasswörter: admin cloud gps mail tor vpn
+OK      sechs Startpasswörter wie im README
+  fehlgeschlagene Units nach über drei Minuten: keine
+OK      keine Altlast von systemd-timesyncd
+OK      Karte nach der Installation im Hintergrund geladen
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+  | [in Ordnung] GPS – Ortungsdienst, Verwaltung und Karte
+  |     Ortungsdienst und Verwaltung laufen, die Karte ist geladen; 0 von höchstens 20 Geräten eingerichtet.
+  | [in Ordnung] GPS – Erreichbarkeit unter gps.familie.test
+  |     Eingerichtet, mit gültigem Zertifikat.
+OK      frische Vollinstallation: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      frische Vollinstallation: Integritätsprüfung ohne Befund
+OK      frische Vollinstallation: AppArmor hat nichts verweigert
+== s: Sperren, wartende Aufträge, Prüfstand
+  Dauer: 79 s
+  | {"ereignis":"meldung","text":"Der Auftrag wartet, bis die laufende Installation fertig ist, und beginnt dann von selbst.","verstrichen_s":0}
+  |     PTR fehlt Erwartet: PTR von 198.51.100.10 → mail.familie.test, und dieser Name löst wieder auf 198.51.100.10 auf.
+OK      Selbsttest nennt den Grund des Wartens und läuft danach von selbst
+  | Auf dem Server läuft gerade ein Auftrag (Selbsttest). Die Installation wartet, bis er fertig ist; Abbrechen mit Strg+C ändert nichts.
+  Exitcode 0
+OK      Installer wartet auf den laufenden Auftrag und wird fertig
+  Kleine Sicherung: succeeded 
+  | Prüfung bestanden: Das Archiv ist vollständig und mit deinem Schlüssel lesbar. Es wurde nichts verändert; das Datum 
+  Prüfstand: {'art': 'kleine Sicherung', 'erstellt': '2026-12-26T01:09:54Z', 'zeit': 1798247404}
+OK      Archiv geprüft, Prüfstand gespeichert
+  | Gerade läuft eine Installation oder ein Update. Bitte warten, bis sie fertig ist, und dann erneut wiederherstellen. Es wurde nichts veränd
+OK      Wiederherstellung beginnt nicht neben einem Installer
+OK      Wiederherstellung danach vollständig
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+  | [in Ordnung] GPS – Ortungsdienst, Verwaltung und Karte
+  |     Ortungsdienst und Verwaltung laufen, die Karte ist geladen; 0 von höchstens 20 Geräten eingerichtet.
+  | [in Ordnung] GPS – Erreichbarkeit unter gps.familie.test
+  |     Eingerichtet, mit gültigem Zertifikat.
+OK      nach Sperren und Wiederherstellung: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      nach Sperren und Wiederherstellung: Integritätsprüfung ohne Befund
+OK      nach Sperren und Wiederherstellung: AppArmor hat nichts verweigert
+
+Abnahme v2.7 (Teile is): 16 Prüfungen, 0 Fehler
+
+---- Lauf 1-u
+== u: Update v2.6 → v2.7
+  vorher: v2.6, Bestand 3/1/nc/1, 24 Dienste
+  Erfolgreich abgeschlossen nach 1:07: erfolgreich
+  FamilienWölkchen: installiert v2.7 
+  Dauer: 67 s
+OK      Update ohne SSH-Bestätigung (der neue Installer läuft unter dem alten Jobdienst)
+  Bestand 3/1/nc/1, nicht aktiv: keine
+OK      Bestand vollständig, alle Dienste laufen
+  Etherpad ab- und wieder gewählt: succeeded /succeeded 
+OK      Auftrag mit eigenem Installer blockiert sich nicht selbst
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+  | [in Ordnung] GPS – Auswahl
+  |     GPS ist nicht eingeschaltet: Der DNS-Eintrag für gps.familie.test fehlt oder zeigt nicht auf diesen Server.
+OK      nach dem Update: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      nach dem Update: Integritätsprüfung ohne Befund
+OK      nach dem Update: AppArmor hat nichts verweigert
+
+Abnahme v2.7 (Teile u): 6 Prüfungen, 0 Fehler
+
+---- Lauf 2-i
+== i: frische Installation mit allen Komponenten unter Druck
+  Installation 1 in v27-neu2 beendet mit Exitcode 0, Dauer: 337 s
+  Starts des Jobdienstes währenddessen: 83
+OK      Installation abgeschlossen, obwohl der Jobdienst dauernd angestoßen wurde
+  | SSH: nur mit Schlüssel auf Port 22. Firewall: eingehend offen sind nur TCP 22 (SSH), 443 (HTTPS), 25, 465 und 993 (Mail), 5222, 5223, 5269 (XMPP) sowie UDP 51820 (WireGuard).
+  nftables: 5222,5223,5269
+OK      Schlussmeldung nennt genau die geöffneten XMPP-Ports
+  Startpasswörter: admin cloud gps mail tor vpn
+OK      sechs Startpasswörter wie im README
+  fehlgeschlagene Units nach über drei Minuten: keine
+OK      keine Altlast von systemd-timesyncd
+OK      Karte nach der Installation im Hintergrund geladen
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+  | [in Ordnung] GPS – Ortungsdienst, Verwaltung und Karte
+  |     Ortungsdienst und Verwaltung laufen, die Karte ist geladen; 0 von höchstens 20 Geräten eingerichtet.
+  | [in Ordnung] GPS – Erreichbarkeit unter gps.familie.test
+  |     Eingerichtet, mit gültigem Zertifikat.
+OK      frische Vollinstallation: Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      frische Vollinstallation: Integritätsprüfung ohne Befund
+OK      frische Vollinstallation: AppArmor hat nichts verweigert
+
+Abnahme v2.7 (Teile i): 8 Prüfungen, 0 Fehler
+

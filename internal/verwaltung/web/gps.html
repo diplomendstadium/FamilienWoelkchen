@@ -32,17 +32,17 @@
 {{end}}</tbody></table></div>
 
 <div class="karte" id="links">
-<h2>Standort teilen</h2>
-<p>Ein Link zeigt allen, die ihn haben, den aktuellen Standort <strong>eines</strong> Geräts, auch wenn er sich ändert. Den bisherigen Weg zeigt er nicht.</p>
+<h2>Live-Standort teilen</h2>
+<p>Ein Link zeigt allen, die ihn haben, den <strong>Live-Standort</strong> eines Geräts: bis zum Ablauf auch jede neue Position. Wer ihn öffnet, kann die Bewegung also mitverfolgen und selbst aufbewahren. Den Weg davor zeigt der Link nicht. Du kannst ihn jederzeit vorzeitig beenden.</p>
 <form method="post" action="/links/neu"><input type="hidden" name="csrf" value="{{$.CSRF}}">
 <label for="geraet">Gerät</label>
 <select id="geraet" name="geraet">{{range .Zeilen}}{{if not .Gesperrt}}<option value="{{.ID}}">{{.Name}}</option>{{end}}{{end}}</select>
 <label for="stunden">Gilt für</label>
 <select id="stunden" name="stunden">{{range .Stunden}}<option value="{{.}}">{{.}} Stunden</option>{{end}}</select>
-<button type="submit">Link erstellen</button>
+<button type="submit">Live-Link erstellen</button>
 </form>
 {{if .Links}}<h3>Laufende Links</h3>
-{{range $i, $l := .Links}}<p><label for="link-{{$i}}"><strong>{{$l.Name}}</strong>, gilt bis {{$l.Bis}}</label>
+{{range $i, $l := .Links}}<p><label for="link-{{$i}}"><strong>Live-Standort von {{$l.Name}}</strong> bis {{$l.Bis}}</label>
 <input type="text" id="link-{{$i}}" readonly value="{{$l.Adresse}}"></p>
 <div class="gps-knoepfe"><button class="zweit" type="button" data-kopieren="link-{{$i}}" hidden>Link kopieren</button>
 <form method="post" action="/links/beenden"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="token" value="{{$l.Token}}"><button class="zweit" type="submit">Link beenden</button></form></div>

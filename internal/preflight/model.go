@@ -23,7 +23,8 @@ const (
 	Hinweis
 	Warnung
 	Fehler
-	// NichtGeprueft: wegen eines vorherigen Fehlers nicht prüfbar. Zählt als Fehler.
+	// NichtGeprueft: wegen eines vorherigen Fehlers nicht prüfbar. Blockiert wie
+	// ein Fehler, wird aber getrennt gezählt (Prüfung v2.6, N02).
 	NichtGeprueft
 )
 
@@ -89,6 +90,44 @@ func (r *Report) Count(s Status) int {
 	return n
 }
 
+// Zaehler ist die Kurzfassung für die Fortschrittsanzeige.
+func (r *Report) Zaehler() string {
+	t := fmt.Sprintf("%d Fehler", r.Count(Fehler))
+	if n := r.Count(NichtGeprueft); n > 0 {
+		t += fmt.Sprintf(", %d noch nicht geprüft", n)
+	}
+	return t + fmt.Sprintf(", %d Warnungen", r.Count(Warnung))
+}
+
+// Schluss sagt, was fehlt, was deshalb offenblieb und womit man anfängt.
+func (r *Report) Schluss() string {
+	nf, no, nw := r.Count(Fehler), r.Count(NichtGeprueft), r.Count(Warnung)
+	t := "Vorprüfung NICHT bestanden: "
+	switch nf {
+	case 0:
+		t += "Nicht alle zwingenden Voraussetzungen ließen sich prüfen."
+	case 1:
+		t += "Eine zwingende Voraussetzung fehlt."
+	default:
+		t += fmt.Sprintf("%d zwingende Voraussetzungen fehlen.", nf)
+	}
+	switch {
+	case no == 1:
+		t += " Eine weitere Prüfung steht deshalb noch aus."
+	case no > 1:
+		t += fmt.Sprintf(" %d weitere Prüfungen stehen deshalb noch aus.", no)
+	}
+	if nw > 0 {
+		t += fmt.Sprintf(" Dazu %d Warnung(en).", nw)
+	}
+	for _, x := range r.Results {
+		if x.Status == Fehler {
+			return t + "\nZuerst beheben: " + x.Voraussetzung + " (Code " + x.Code + ")."
+		}
+	}
+	return t
+}
+
 // Find liefert das erste Ergebnis mit dem Code.
 func (r *Report) Find(code string) (Result, bool) {
 	for _, x := range r.Results {
@@ -138,11 +177,7 @@ func (r *Report) Print(w io.Writer) {
 	nw := r.Count(Warnung)
 	switch {
 	case nf > 0:
-		fmt.Fprintf(w, "Vorprüfung NICHT bestanden: %d zwingende Voraussetzung(en) fehlen", nf)
-		if nw > 0 {
-			fmt.Fprintf(w, ", dazu %d Warnung(en)", nw)
-		}
-		fmt.Fprintln(w, ".")
+		fmt.Fprintln(w, r.Schluss())
 		fmt.Fprintln(w, "Es wurden keine dauerhaften Änderungen am Server vorgenommen.")
 	case nw > 0:
 		fmt.Fprintf(w, "Vorprüfung bestanden mit %d Warnung(en). Bitte die Hinweise oben beachten.\n", nw)

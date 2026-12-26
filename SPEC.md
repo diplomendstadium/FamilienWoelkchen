@@ -1,6 +1,6 @@
 # FamilienWölkchen – Produktspezifikation
 
-Aktuelle Softwareversion: **v2.6**. Stand: 26. Dezember 2026.
+Aktuelle Softwareversion: **v2.7**. Stand: 26. Dezember 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 
@@ -1600,7 +1600,11 @@ Voraussetzungen geprüft.
 Die Ausgabe nennt sicheren Fehlercode, betroffene Voraussetzung, beobachtete
 Fehlerklasse, erforderlichen Sollzustand, konkrete Korrekturschritte und den
 Befehl für eine erneute Vorprüfung. Ein generisches „Installation fehlgeschlagen“
-genügt nicht. Beispiele für Hilfekategorien:
+genügt nicht; hat ein Fehler keine eigene Abhilfe, nennt der Installer allgemeine
+Schritte. Fehlgeschlagene und deshalb noch nicht mögliche Prüfungen werden getrennt
+gezählt, beide blockieren; die Schlusszeile nennt den ersten zu behebenden Fehler. Die
+Abschlussmeldung nennt genau die von außen offenen Ports, erzeugt aus derselben Liste wie
+die Firewallregel. Beispiele für Hilfekategorien:
 
 - DNS: die erforderlichen Namen mit A-/AAAA-Sollwerten im DNS-Konto setzen,
   widersprüchliche Ziele korrigieren, Delegation/TTL abwarten und neu prüfen.
@@ -2418,8 +2422,10 @@ Minuten Datenbank, Dateien und Onion-Dienste ab.
 
 **Speicher.** Die Chiffrate liegen in einem eigenen, vorab belegten Volume
 (`/var/lib/familienwoelkchen-torablage-volume/daten.img`, eingehängt unter
-`/srv/torablage`, Standard 1 GB, wie in Abschnitt 10.3 ohne Discard). Der
-Adminbereich vergrößert es um ganze GB (Auftrag `tordateien-vergroessern`, frische
+`/srv/torablage`, anfangs 500 MB wie in Abschnitt 3.3.1, bei älteren Installationen auch
+größer; wie in Abschnitt 10.3 ohne Discard). Die Obergrenze von 1 GB je Datei gilt
+unabhängig davon; wie viel wirklich passt, folgt dem freien Platz. Der
+Adminbereich vergrößert es in Schritten von 0,5 GB (Auftrag `tordateien-vergroessern`, frische
 Bestätigung, Häkchen „lässt sich später nicht verkleinern“), solange danach die
 freizuhaltenden Posten des Plattenplans frei bleiben.
 
@@ -2481,7 +2487,8 @@ Speichergrenze 160 MiB) und eigener Konfiguration unter
 `/etc/familienwoelkchen/xmpp/prosody` (root:prosody 2750). Nach einem Paketupdate
 von Prosody oder Lua startet der Wartungslauf die Unit neu. Daten liegen in einem
 eigenen, vorab belegten Volume (`/var/lib/familienwoelkchen-xmpp-volume/daten.img`,
-eingehängt unter `/srv/xmpp`, Standard 1 GB, vergrößerbar wie in Abschnitt 10.6 mit
+eingehängt unter `/srv/xmpp`, anfangs 500 MB wie in Abschnitt 3.3.1, bei älteren
+Installationen auch größer, vergrößerbar wie in Abschnitt 10.6 mit
 dem Auftrag `xmpp-vergroessern`) in einer SQLite-Datenbank (mod_storage_sql). Prosodys
 Datenbank öffnet außer Prosody nur ein kurzer Hilfsprozess als Konto `prosody`
 (`familienwoelkchen xmpp-daten`, über systemd-run mit Sandbox), der nur Zahlen liest,
@@ -2695,7 +2702,9 @@ nicht lesen; die Verwaltung weist beim Gerät darauf hin.
 Links; `secure_delete` überschreibt sie, danach wird das Schreibprotokoll (WAL) geleert.
 Der Verlauf in der Anzeige ist ausgedünnt (höchstens 2000 Punkte).
 
-**Freigabelinks.** `/ort/TOKEN` mit 128 Bit Zufall für genau ein Gerät und 4, 8, 12 oder
+**Freigabelinks.** Oberfläche und öffentliche Seite nennen sie „Live-Standort“ mit
+Ablaufzeit und sagen vor dem Kopieren, dass Empfänger auch neue Positionen sehen und
+aufbewahren können. `/ort/TOKEN` mit 128 Bit Zufall für genau ein Gerät und 4, 8, 12 oder
 24 Stunden, höchstens 20 zugleich, jederzeit beendbar. Die Seite zeigt Name, aktuellen
 Standort, Zeitpunkt und Genauigkeit, nie Verlauf, Akku oder Login. Der Standort steht
 nicht im Seitentext, sondern wird vom Skript geholt; so erscheint er nicht in der
@@ -2841,7 +2850,8 @@ nach Messung dokumentieren. Ein Textlimit allein begrenzt keine endlose
 Revisionshistorie; zusätzliches hartes Budget und Schreibsperre sind erforderlich.
 Keine Nutzinhalte automatisch wegen Missbrauchsverdacht löschen; Sperren und Löschen
 einzelner Pads ist eine bewusste Entscheidung des Admins nach Abschnitt 11.4.
-Etherpad speichert auf einem vorab belegten Volume von 1 GiB: Unter 15 % frei werden
+Etherpad speichert auf einem vorab belegten Volume von anfangs 500 MB (Abschnitt 3.3.1,
+bei älteren Installationen auch größer): Unter 15 % frei werden
 keine neuen Pads angelegt, unter 5 % gilt eine Schreibsperre, die offene Editoren
 trennt. Die Plattenstufen aus Abschnitt 19 wirken zusätzlich: D2 keine neuen Pads,
 D3 Schreibsperre mit Trennung offener Editoren, D4 Etherpad gestoppt (pad. antwortet
@@ -4152,7 +4162,8 @@ Schlüssel der Codes gehört nicht dazu und steht als Ausschluss im Manifest; na
 Wiederherstellung auf einem anderen Server gelten offene Codes deshalb nicht mehr,
 Konten schon. Anmeldungen stehen nur im Arbeitsspeicher und gehören nie dazu.
 Die Tor-Freigaben, XMPP und GPS gehören nie zu einer Sicherung und stehen als Ausschluss
-im Manifest (Abschnitte 10.6 bis 10.8).
+im Manifest (Abschnitte 10.6 bis 10.8); die Oberfläche nennt das direkt neben dem
+Vollbackup.
 Eine Sicherung ohne Nextcloud darf nicht als vollständige Sicherung der Nextcloud
 mit Konten und Dateien bezeichnet werden. Ausschlüsse stehen sichtbar im Manifest.
 
@@ -4205,7 +4216,10 @@ Browserabbruch, Timeout, voller Datenträger des Empfängers und Stromausfall m�
 zu sicherem Jobabschluss beziehungsweise sauberem Wiederanlauf führen. Sperren
 werden nach kontrolliertem Abbruch aufgehoben, Hilfsdateien entfernt. Ein abgebrochener
 Stream ist keine erfolgreiche Sicherung. Die Software kann nicht garantieren,
-dass ein Browserdownload tatsächlich dauerhaft auf einem externen Datenträger liegt.
+dass ein Browserdownload tatsächlich dauerhaft auf einem externen Datenträger liegt;
+Oberfläche und Meldungen sprechen deshalb von „ausgeliefert“. Besteht ein Archiv auf dem
+Server die Prüfung mit `restore --pruefen`, merkt er sich Zeitpunkt, Art und Alter des
+Archivs und zeigt sie neben dem Vollbackup.
 
 Weil Papierkorb und Dateiversionen in Nextcloud abgeschaltet sind (Abschnitt 10.2)
 und gelöschte Dateien damit sofort verloren sind, erinnert der Server an das
@@ -4903,6 +4917,22 @@ darf keine halbe Datenbankmigration erzwingen. Wiederanlauf nach Crash anhand
 eines dokumentierten Checkpoints, keine erneute automatische Ausgabe derselben
 Geheimnisse oder doppelte Anwendung einer nicht idempotenten Operation.
 
+**Installer und Jobausführer schließen sich aus.** Der Jobausführer hält während seines
+ganzen Laufs, auch beim Aufräumen vor dem ersten Auftrag, die Sperre
+`/run/familienwoelkchen-jobs.lock` (`flock`; der Kernel gibt sie beim Prozessende frei).
+Ist sie belegt, endet er ohne Änderung; der Timer versucht es in der nächsten Minute. Der
+Installer nimmt sie, bevor er den Installationszustand liest, wartet dabei auf einen
+laufenden Auftrag und nennt ihn, und nimmt danach seine eigene Sperre
+(`/run/lock/familienwoelkchen-install.lock`), die auch eine Wiederherstellung hält.
+Läuft eine Wiederherstellung oder ein Vollbackup, beginnt er nicht. Einen Installer, den
+der Jobausführer selbst startet, kennzeichnet dieser in der Umgebung
+(`FW_JOBAUSFUEHRER=1`). `--vorpruefung` und `--check` nehmen keine Sperre. Unvollständige
+Verzeichnisse (`.neu`) entfernt der Jobausführer nur unter seiner Sperre, also nie,
+während ihr Erzeuger noch arbeitet.
+
+Ein wartender Auftrag nennt im Terminal und unter „Selbsttest“ den laufenden Auftrag
+oder die Installation, auf die er wartet.
+
 ## 22. Entwicklungsstufen und Abnahmekriterien
 
 Steht in [PROZESS.md](PROZESS.md), Abschnitt 22 mit den Unterabschnitten 22.1 bis 22.6.
@@ -4985,6 +5015,7 @@ Steht in [PROZESS.md](PROZESS.md), Abschnitt 22 mit den Unterabschnitten 22.1 bi
 | T72 | Empfohlene Befehle: jeder empfohlene Root-Befehl von `familienwoelkchen` in Programm, Seiten, Vorlagen und Hauptdokumenten nennt einen echten Unterbefehl mit gültigen Optionen, Diagnose-Namen und Zugängen; jede Anmeldeseite empfiehlt `account-reset` mit ihrem eigenen Zugang; die Startseite verlinkt tor. genau bei aktiven Tor-Freigaben und wird bei Wahl und Abwahl neu geschrieben; die VPN-Eingangsregeln lassen die Komponentenports zu (XMPP aus dem eigenen VPN), ohne eine Netzänderung mit SSH-Bestätigung auszulösen |
 | T73 | Root und Dienstordner: Symlinks in Ordnern von fw-admin, fw-maild und fw-etherpad ändern weder Rechte noch Inhalt fremder Dateien; neue Pfadaufrufe für Rechte fallen im Wächtertest auf; Sicherungsschlüssel nur als root im Terminal, Broker ohne Operation dafür; Anmeldeschutz: gleichzeitige Fehlversuche überschreiten die Grenze nicht, bekannte Mailprogramme bleiben angemeldet, ohne Anmeldeschutz keine Anmeldung; Update, kleine Sicherung und Wiederherstellung nach SIGKILL und Stromausfall: alter Stand vollständig zurück, Dienste laufen, danach gelingt der Vorgang; im Labor mit Nextcloud |
 | T74 | GPS: falsches Login oder Passwort abgelehnt; unbrauchbare, zu alte, zu dichte und künftige Meldungen angenommen, aber nicht gespeichert; Standorte nach 24 Stunden aus Datenbank und Schreibprotokoll gelöscht; Anhalten löscht und verwirft, auch nachgereichte Punkte; Einrichtungslink und QR-Code nur einmal und mit genau den gültigen Zugangsdaten; Freigabelink nur mit 4, 8, 12 oder 24 Stunden, ohne Verlauf, Akku, Login und ohne Standort im Seitentext, nach Ablauf und Beenden 404; Kartenleser übersteht jede beschädigte Datei; Karte nur mit passendem SHA-256 und nie in die Sicherheitsreserve; fehlende Karte hält kein Update auf; Abfragen der offenen Karte verlängern die Sitzung nicht; im Labor Meldung im Format von OwnTracks über HTTPS, Karte und Link außerhalb der Karte im Browser, Wahl, Abwahl und Update |
+| T75 | Installer und Jobausführer: Hält der Installer die Sperre, endet der Jobausführer ohne Aufräumen, Zeitplan und Aufträge; läuft ein Auftrag, wartet der Installer, nennt ihn und liest erst danach den Zustand; Wiederherstellung und Vollbackup verhindern einen Installer und umgekehrt; der vom Jobausführer gestartete Installer blockiert sich nicht; unlesbarer Betriebsspeicher hält eine Reparatur nicht auf; im Labor frische Installation aller Komponenten, während der Jobausführer alle zwei Sekunden startet; Schlussmeldung nennt genau die von nftables geöffneten Ports |
 
 Datenschutztests können nur die untersuchten Pfade und Versionen nachweisen;
 zusätzlich sind Konfiguration und Datenmodell zu prüfen. Ein einfaches Suchen nach

@@ -1,6 +1,6 @@
 # FamilienWölkchen – Arbeitsprozess
 
-Aktuelle Softwareversion: **v2.6**. Stand: 26. Dezember 2026.
+Aktuelle Softwareversion: **v2.7**. Stand: 26. Dezember 2026.
 Produktspezifikation: [SPEC.md](SPEC.md). Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 
 Dieses Dokument beschreibt, wie FamilienWölkchen entwickelt, geprüft und
@@ -398,7 +398,7 @@ eingerichtetem GitHub-Schreibzugang. Sie erzeugt keine neuen Signierschlüssel.
 ```bash
 set -euo pipefail
 
-FW_VERSION='v2.6'
+FW_VERSION='v2.7'
 FW_SIGNING_KEY='/ABSOLUTER/PFAD/ZUM/SSH-SIGNIERSCHLUESSEL'
 FW_SIGNING_PUBLIC_KEY="${FW_SIGNING_KEY}.pub"
 FW_RELEASE_DIR="dist/${FW_VERSION}"
@@ -420,7 +420,6 @@ tools/release prepare \
   --commit "$FW_SOURCE_COMMIT" \
   --etherpad "$FW_RELEASE_DIR.etherpad.tar.gz" \
   --etherpad-arm64 "$FW_RELEASE_DIR.etherpad-arm64.tar.gz" \
-  --karte "$HOME/.cache/fw-karte/karte-deutschland.pmtiles" \
   --signing-public-key "$FW_SIGNING_PUBLIC_KEY" \
   --git-signer-identity "$FW_GIT_SIGNER_IDENTITY" \
   --output "$FW_RELEASE_DIR"
@@ -484,7 +483,6 @@ gh release create "$FW_VERSION" \
   "$FW_RELEASE_DIR/familienwoelkchen-${FW_VERSION}-linux-arm64.tar.gz" \
   "$FW_RELEASE_DIR/familienwoelkchen-${FW_VERSION}-etherpad-linux-arm64.tar.gz" \
   "$FW_RELEASE_DIR/familienwoelkchen-${FW_VERSION}-source.tar.gz" \
-  "$FW_RELEASE_DIR/karte-deutschland.pmtiles" \
   "$FW_RELEASE_DIR/sbom.json" \
   "$FW_RELEASE_DIR/sbom-arm64.json" \
   "$FW_RELEASE_DIR/DEPENDENCIES.md" \
@@ -519,8 +517,9 @@ Herausgeber führt nur die drei `ssh-keygen -Y sign` (zwei Manifeste, Startskrip
 konkreten Pfaden und Commit-ID kopierfertig vor, wenn alles andere erledigt ist.
 
 Die Karte von GPS (`karte-deutschland.pmtiles`, SPEC.md 10.8) gehört nur zu der
-Freigabe, die `internal/gps/karte.json` nennt; bei jeder anderen entfallen `--karte`
-und die Datei im Upload. `prepare` und `verify` vergleichen sie mit Größe und SHA-256
+Freigabe, die `internal/gps/karte.json` nennt; nur dort kommen `--karte
+"$HOME/.cache/fw-karte/karte-deutschland.pmtiles"` bei `prepare` und die Datei im Upload
+hinzu, bei jeder anderen (wie in der Vorlage oben) entfallen beide. `prepare` und `verify` vergleichen sie mit Größe und SHA-256
 aus dieser Datei; im Manifest steht sie nicht, damit nur Server mit GPS sie laden. Eine
 neue Karte entsteht mit `tools/karte/karte-bauen.sh JJJJMMTT vX.Y VERZEICHNIS` vor dem
 Freigabecommit. Die Freigabe mit der aktuellen Karte darf nie gelöscht werden: Auch
@@ -568,7 +567,10 @@ echte Server bereit, kommt die Abnahme auf echten Servern nach Abschnitt 22.3 hi
    der Version (etwa für v2.0
    `docs/v2.0/labor/abnahme.sh`): frische Installation in einer KVM-VM mit
    Labor-CA, alle Prüfungen der Version, Update von der vorigen Version und die
-   Integritätsprüfung nach Installation und Update ohne Befund. Für ein reines
+   Integritätsprüfung nach Installation und Update ohne Befund. Die frische Installation
+   wählt **alle** Komponenten samt Nextcloud, und der Jobausführer wird dabei alle zwei
+   Sekunden gestartet (`docs/v2.7/labor/abnahme.sh`, Teil i): Der Abbruch aus der Prüfung
+   von v2.6 (H01) blieb unentdeckt, weil Nextcloud im Labor nur über Updates kam. Für ein reines
    Werkzeug-Update gilt stattdessen die verkürzte Abnahme nach Abschnitt 22.5.
 2. **Veröffentlichte Dateien, unmittelbar nach der Veröffentlichung:** In einer
    frischen lokalen Debian-13-VM werden Startskript und Signatur genau nach README von

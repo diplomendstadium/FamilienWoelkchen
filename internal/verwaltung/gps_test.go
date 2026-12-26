@@ -136,6 +136,12 @@ func TestGPS(t *testing.T) {
 	if len(st.Freigaben) != 1 || !strings.Contains(b, "https://gps.familie.test/ort/"+st.Freigaben[0].Token) {
 		t.Fatal(b)
 	}
+	// Vor dem Kopieren steht, was der Link zeigt (Prüfung v2.6, M02).
+	for _, s := range []string{"<strong>Live-Standort von Annas Handy</strong> bis ", "auch jede neue Position", "vorzeitig beenden", "Link beenden"} {
+		if !strings.Contains(b, s) {
+			t.Errorf("%q fehlt", s)
+		}
+	}
 	if w = c.do("GET", "/stand", nil); strings.Contains(w.Body.String(), st.Freigaben[0].Token) {
 		t.Error("Token in der Abfrage")
 	}

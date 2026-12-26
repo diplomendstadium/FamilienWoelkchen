@@ -492,8 +492,8 @@ func (in *installer) stepZugaenge(ctx context.Context) error {
 	} else {
 		in.disp.Pause()
 		zugang.Kasten(in.out, "Initialpasswörter der Verwaltung – nur jetzt sichtbar", eintraege)
-		fmt.Fprintln(in.out, `Jeder Bereich hat ein eigenes Passwort. Bei der ersten Anmeldung an Admin, Mail und
-VPN legst du ein neues Passwort fest und richtest den zweiten Faktor (TOTP) ein. In
+		fmt.Fprintln(in.out, `Jeder Bereich hat ein eigenes Passwort. Bei der ersten Anmeldung an jedem
+Verwaltungsbereich legst du ein neues Passwort fest und richtest den zweiten Faktor (TOTP) ein. In
 Nextcloud richtest du bei der ersten Anmeldung TOTP ein; das Passwort kannst du danach
 in den persönlichen Einstellungen ändern (empfohlen).
 Notiere die Passwörter jetzt sicher, etwa im Passwortmanager. Sie werden nirgends

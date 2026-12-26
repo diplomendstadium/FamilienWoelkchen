@@ -36,7 +36,7 @@ type AnwahlErgebnis struct {
 // liefert Exitcode und Ausgabe (höchstens 256 KiB). Austauschbar für Tests.
 var installerAufruf = func(ctx context.Context, beat func(), args ...string) (int, string, error) {
 	cmd := exec.CommandContext(ctx, install.BinLink, args...)
-	cmd.Env = []string{"PATH=" + sysx.SafePath, "LC_ALL=C.UTF-8", "LANG=C.UTF-8", "DEBIAN_FRONTEND=noninteractive", "HOME=/root"}
+	cmd.Env = []string{"PATH=" + sysx.SafePath, "LC_ALL=C.UTF-8", "LANG=C.UTF-8", "DEBIAN_FRONTEND=noninteractive", "HOME=/root", install.JobUmgebung}
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		return -1, "", err

@@ -4,7 +4,7 @@
 <img src="https://raw.githubusercontent.com/diplomendstadium/FamilienWoelkchen/statistik/statistik.svg" width="100%" alt="FamilienWölkchen in Zahlen: Zeilen Code, Größe des Repositorys, Datum des ersten Releases, Zahl der Releases, durchschnittlicher Abstand zwischen zwei Releases und Alter des neuesten Releases, täglich neu gezählt">
 </p>
 
-Stand: 26. Dezember 2026, Version v2.6. Lizenz: eigener Code [MIT](LICENSE); das
+Stand: 26. Dezember 2026, Version v2.7. Lizenz: eigener Code [MIT](LICENSE); das
 ausgelieferte Programm steht als Ganzes unter GPL-3.0, weil es den Listenparser AdGuard
 urlfilter (GPL-3.0) enthält (Einzelheiten in [DEPENDENCIES.md](DEPENDENCIES.md)).
 Was sich von Version zu Version geändert hat, steht in [CHANGELOG.md](CHANGELOG.md).
@@ -94,8 +94,8 @@ FamilienWölkchen bietet:
   Kontaktlisten (etwa für eine Schulklasse) oder über eine PIN, mit der sich Leute
   selbst ein Konto anlegen. Der Server führt keinen Chatverlauf.
 - **GPS** unter `gps.DEINE-DOMAIN`: Du siehst die Handys der Familie auf einer Karte und
-  bis zu 24 Stunden Verlauf. Einen einzelnen Standort teilst du per Link für 4, 8, 12
-  oder 24 Stunden. Die Handys senden über die freie App OwnTracks, ganz ohne Google. Die
+  bis zu 24 Stunden Verlauf. Den Live-Standort eines Handys teilst du per Link für
+  4, 8, 12 oder 24 Stunden. Die Handys senden über die freie App OwnTracks, ganz ohne Google. Die
   Karte von Deutschland liegt auf deinem Server, damit kein Kartenanbieter erfährt, wo
   ihr seid.
 - **Kleine Spiele und Werkzeuge** unter „Sonstiges“ auf der Startseite: AudioTeppich,
@@ -154,7 +154,7 @@ Standard. Mit einem Klick im Adminbereich sehen alle Seiten so aus:
 > FamilienWölkchen in einer emulierten ARM-Maschine getestet, die Messwerte zum
 > Speicherbedarf stammen von x86-Servern.
 
-Diese Anleitung gilt für v2.6. Du brauchst:
+Diese Anleitung gilt für v2.7. Du brauchst:
 
 - einen frisch installierten Server mit Debian 13 (für amd64 oder arm64), der nur für
   FamilienWölkchen genutzt wird, als vollwertige virtuelle Maschine mit etwa
@@ -195,11 +195,11 @@ mkdir -p /root/familienwoelkchen && cd /root/familienwoelkchen
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.6/familienwoelkchen-install.sh
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.7/familienwoelkchen-install.sh
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.6/familienwoelkchen-install.sh.sig
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.7/familienwoelkchen-install.sh.sig
 ```
 
 Der öffentliche Schlüssel des Herausgebers lautet:
@@ -244,7 +244,8 @@ weiß, welche DNS-Einträge sie verlangen soll. Mit `ja` prüft sie zusätzlich 
 AAAA-Einträge, `v6check.DEINE-DOMAIN` und den PTR-Eintrag der IPv6. Vorher fragt sie
 die wählbaren Komponenten ab (siehe Schritt 3), weil sie nur deren DNS-Namen prüft; mit
 `--komponenten` entfällt die Rückfrage. Die Vorprüfung nennt jede fehlende
-Voraussetzung mit genauer Abhilfe.
+Voraussetzung mit genauer Abhilfe. Manche Prüfungen bauen aufeinander auf; fehlt etwa die
+öffentliche IPv4, stehen DNS und Mail noch aus und werden getrennt gezählt.
 
 **3. Installation.**
 
@@ -263,7 +264,7 @@ weniger Platz und Arbeitsspeicher aus.
 Ohne Rückfragen gibst du die Wahl mit `--komponenten` an, etwa
 `--komponenten nextcloud,etherpad,lernspiele,dnsfilter,tor,torfreigaben,xmpp,gps` oder `--komponenten keine`;
 `--help` nennt alle Optionen. Später wählst du das alles im Adminbereich. Am Ende zeigt er die
-Startpasswörter für admin, mail und vpn (mit den Tor-Freigaben auch für tor, mit GPS auch für gps) **einmalig**; schreibe sie sofort in deinen
+Startpasswörter für admin, mail und vpn (mit den Tor-Freigaben auch für tor, mit GPS auch für gps, mit Nextcloud auch für deren Konto) **einmalig**; schreibe sie sofort in deinen
 Passwortmanager.
 
 Die Installation prüft diese Voraussetzungen zuerst und bricht mit einer
@@ -634,9 +635,10 @@ sind. Der Adminbereich sieht keine Standorte.
   manchmal um mehrere Kilometer, weil das Handy dann nur Funkzellen und WLAN auswertet.
 - **Verlauf.** Wähle ein Gerät und ziehe den Regler, um zu sehen, wo es wann war. Nach 24
   Stunden löscht der Server jeden Standort.
-- **Teilen.** „Link erstellen“ zeigt allen, die den Link haben, den aktuellen Standort
-  eines Geräts für 4, 8, 12 oder 24 Stunden, nicht den bisherigen Weg. Du kannst jeden
-  Link vorher beenden.
+- **Live-Standort teilen.** Ein Live-Link zeigt allen, die ihn haben, für 4, 8, 12 oder 24
+  Stunden den Standort eines Geräts, **auch jede neue Position**. Wer ihn öffnet, kann die
+  Bewegung also mitverfolgen und selbst aufbewahren. Den Weg davor zeigt er nicht. Du
+  kannst jeden Link vorher beenden.
 - **Nur Deutschland.** Verlässt ein Handy die Karte, erscheint statt der Karte ein Link zu
   OpenStreetMap. Erst wenn du ihn anklickst, erfährt OpenStreetMap den Ort.
 - **Anhalten.** Ein angehaltenes Gerät wird nicht mehr verfolgt; sein Verlauf und seine
@@ -646,17 +648,20 @@ sind. Der Adminbereich sieht keine Standorte.
   Die Karte in der App selbst lädt OwnTracks direkt von OpenStreetMap. GPS ist in keiner
   Sicherung enthalten; nach einer Wiederherstellung beginnt es leer.
 
-### Die drei Verwaltungsbereiche
+### Die Verwaltungsbereiche
 
 FamilienWölkchen hat drei getrennte Verwaltungsbereiche: `admin.DEINE-DOMAIN`
 (Server, Updates, Sicherung), `mail.DEINE-DOMAIN` (E-Mail) und `vpn.DEINE-DOMAIN`
-(VPN-Geräte). Jeder Bereich hat den Benutzernamen `hausmeister`, aber ein eigenes
+(VPN-Geräte). Je nach Auswahl kommen bis zu zwei dazu: `tor.DEINE-DOMAIN` mit den
+Tor-Freigaben und `gps.DEINE-DOMAIN` mit GPS. Jeder Bereich hat den Benutzernamen `hausmeister`, aber ein eigenes
 Passwort und einen eigenen zweiten Faktor. Wer einen Bereich öffnen kann, kommt
 damit nicht in die anderen. Die Anmeldeseite fragt nur das Passwort ab; der Name
 steht fest. Passwortmanager speichern den Eintrag trotzdem unter `hausmeister`.
 
-**Initialpasswörter.** Die Installation zeigt die drei Initialpasswörter genau einmal
-im Terminal an und wartet, bis du `notiert` eintippst; danach löscht sie den
+**Initialpasswörter.** Die Installation zeigt die Initialpasswörter genau einmal im
+Terminal an: drei für admin, mail und vpn, je eines mehr für die gewählten
+Tor-Freigaben, GPS und Nextcloud (dort das Konto `hausmeister`), also höchstens sechs.
+Sie nennt jeden Eintrag und wartet, bis du `notiert` eintippst; danach löscht sie den
 Bildschirm. Trage sie sofort in deinen Passwortmanager ein. Eine wiederholte
 Installation zeigt sie nicht erneut an. Installierst du ohne Terminal (etwa per
 Skript), musst du ausdrücklich angeben, wohin die Passwörter geschrieben werden, zum
@@ -689,8 +694,8 @@ danach wieder Passwortwechsel und Faktoreinrichtung:
 sudo familienwoelkchen account-reset admin
 ```
 
-Statt `admin` geht auch `mail`, `vpn`, `tor` (mit den Tor-Freigaben) oder
-`nextcloud-hausmeister` (dort ohne
+Statt `admin` geht auch `mail`, `vpn`, `tor` (mit den Tor-Freigaben), `gps` (mit GPS:
+`sudo familienwoelkchen account-reset gps`) oder `nextcloud-hausmeister` (dort ohne
 erzwungenen Passwortwechsel, weil Nextcloud ihn nicht kennt). Einen Weg über
 die Webseite gibt es dafür bewusst nicht.
 
@@ -982,16 +987,23 @@ in den Adminbereich einbricht, soll sich keine lesbaren Sicherungen erstellen k�
 Einen eigenen age-Schlüssel hinterlegst du mit `sicherungsschluessel eintragen age1…`.
 Eine kleine
 Sicherung liegt 48 Stunden zum Herunterladen bereit und wird dann gelöscht. Die
-Zugänge admin, mail und vpn sind nie Teil einer Sicherung.
+Verwaltungszugänge sind nie Teil einer Sicherung.
 
-Das **Vollbackup** enthält alles, auch Nextcloud mit allen Dateien und alle
+> **Auch das Vollbackup enthält weder Tor-Freigaben noch XMPP oder GPS.** Auf einem
+> neuen Server beginnen diese Dienste leer: ohne Chatkonten, Kontaktlisten und
+> hochgeladene Dateien, ohne Freigaben, ohne GPS-Geräte. Das ist Absicht, damit diese
+> Daten nirgends länger liegen als nötig.
+
+Das **Vollbackup** enthält alles Übrige, auch Nextcloud mit allen Dateien und alle
 Postfächer. Der Server streamt es direkt verschlüsselt an deinen Browser, ohne
 Kopie auf dem Server. Solange der Download läuft, ist Nextcloud im Wartungsmodus
 und die Postfächer sind nicht erreichbar; einliefernde Mailserver versuchen es
 später erneut. Bricht der Download ab, ist alles sofort wieder frei, und das
-Vollbackup zählt nicht. Das Datum des letzten vollständig heruntergeladenen
-Vollbackups steht unter „Sicherung“; nach 30 Tagen (einstellbar) erinnert der
-Server daran.
+Vollbackup zählt nicht. Das Datum des letzten Vollbackups, das der Server
+vollständig ausgeliefert hat, steht unter „Sicherung“; nach 30 Tagen (einstellbar)
+erinnert er daran. Ob die Datei bei dir heil angekommen ist, weiß der Server nicht:
+Prüfe sie einmal mit `--pruefen` (siehe unten). Das Datum der letzten bestandenen
+Prüfung steht danach ebenfalls unter „Sicherung“.
 
 **Wiederherstellung.** Auf dem Server; der Befehl fragt verdeckt nach dem privaten
 Schlüssel, prüft das ganze Archiv und ersetzt erst nach deiner Bestätigung etwas:
@@ -1030,6 +1042,31 @@ eines davon, bricht sie ohne Änderung ab, und du versuchst es danach noch einma
 Eine Sicherung passt auf Server mit x86- und mit ARM-Prozessor gleichermaßen: Zum
 Umzug auf einen ARM-Server (oder zurück) installierst du dort FamilienWölkchen mit
 denselben Bestandteilen frisch und stellst die Sicherung wieder her.
+
+**Umzug auf einen neuen Server.** Gib den alten Server erst auf, wenn alles geprüft ist:
+
+1. Auf dem alten Server sichern, was in keinem Archiv steht: Dateien aus XMPP und
+   Tor-Freigaben, die du noch brauchst. XMPP-Konten, Kontaktlisten und GPS-Geräte legst
+   du auf dem neuen Server neu an.
+2. Vollbackup herunterladen, den neuen Server mit denselben Bestandteilen installieren
+   und das Archiv dort mit `--pruefen` prüfen.
+3. Wiederherstellen, dann Mails, Dateien, Pads und VPN-Geräte stichprobenartig ansehen.
+4. Erst danach den alten Server löschen.
+
+**Wenn du einmal ausfällst.** Kennt nur eine Person den Server und den privaten
+Sicherungsschlüssel, kommt ohne sie niemand mehr an die Daten. Sprich mit einer
+Vertrauensperson ab, was im Ernstfall gilt, und halte schriftlich fest:
+
+- Wo liegt das letzte Vollbackup, wo getrennt davon der private Sicherungsschlüssel?
+- Wie kommt die Person auf den Server: eigener SSH-Schlüssel (schon eingetragen und
+  einmal ausprobiert) oder Zugang zum Konto beim Serveranbieter?
+- Wo stehen Domainanbieter, Serveranbieter und die Rechnungen dafür?
+- Mit SSH-Zugang setzt sie jeden Verwaltungszugang neu, etwa
+  `sudo familienwoelkchen account-reset admin`.
+
+Spielt das einmal im Jahr zusammen durch, am besten mit einer Prüfung des Vollbackups
+(`--pruefen`). Wer beides hat, Archiv und Schlüssel, kann alles darin lesen; bewahrt
+beides deshalb getrennt auf.
 
 **VPN-Geräte.** In der VPN-Verwaltung (`vpn.DEINE-DOMAIN`) richtest du jedes Gerät
 einzeln ein: Name, auf Wunsch ein Ablaufdatum, dann zeigt die Seite einmalig einen
@@ -1245,6 +1282,7 @@ vollständig und unverändert im Ordner [audits](audits/), nach Datum sortiert;
 |---|---|---|---|---|
 | 19.12.2026 | v2.0 | DeepSeek V4.1 Flash (KI-gestütztes Review); nur lesend am Quelltext, mit Testsuite und Abdeckungsmessung, ohne Labor-VM und ohne Lastmessung | Keine kritische Lücke. Zwölf Befunde: zwei hoch (Speicherplan vergaß die Speicherbereiche von Tor-Freigaben und XMPP, sodass die Installation mit größtem Nextcloud-Speicher abbrechen konnte; die 2-GB-Unterstützung war für v2.0 nicht nachgemessen), sechs mittel (u. a. zu große Tor-Freigaben für den Standardspeicher, zu kurze Upload-Frist, Mailverwaltung kann über neue Postfachzugänge Mails lesen, kein automatischer Testlauf, veraltete Angaben in SPEC und README), drei niedrig, ein Härtungshinweis | Alle zwölf Befunde sind in v2.1 behoben oder ehrlich dokumentiert. Damit Ähnliches nicht wiederkommt: automatischer Testlauf bei jeder Änderung, Platz- und Speicherbedarf nur noch an einer Stelle mit Test aller Kombinationen, ein Test gleicht die Dokumentation mit dem Code ab, und die Laborabnahme prüft immer die Grenzfälle. Diese Grenzfälle fanden schon vor der Veröffentlichung von v2.1 einen Fehler, den kein Test bemerkt hatte. Jede Hauptversion bekommt künftig eine externe Prüfung. |
 | 23.12.2026 | v2.3 | DeepSeek V4.1 Flash 1214 (KI-gestützte Prüfung); Quelltext, veröffentlichte Dateien und lokale Labor-VMs, ohne Nextcloud und ohne Fehlerinjektion | Eine kritische Lücke: Ein übernommener Verwaltungsdienst konnte über einen Symlink im Sicherungsordner root werden. Dazu vier hohe Befunde (Sicherungen ließen sich an einen fremden Schlüssel ausleiten; abgebrochene Updates und Wiederherstellungen wurden nicht zurückgenommen), 18 mittlere und 14 niedrige | Fast alle Befunde teilen wir, Abweichungen stehen mit Begründung in audits/. Bei der Nachprüfung fanden wir dieselbe Schwachstelle an drei weiteren Stellen selbst. Alles ist in v2.4 behoben. Damit es nicht wiederkommt: root greift in Ordner von Diensten nur noch über eine gemeinsame Funktion zu, die keinem Symlink folgt, ein Test meldet neue unsichere Stellen, und die Laborabnahme bricht Updates und Wiederherstellungen absichtlich ab. |
+| 26.12.2026 | v2.6 | GPT-6 (OpenAI Codex, KI-gestützte Prüfung); Installation, Neustart, Sicherung und Wiederherstellung in eigenen Labor-VMs, Abgleich der veröffentlichten Dateien; ausdrücklich ohne Angriffs-, Isolations- und Netzwerkprüfungen | Kein kritischer Befund, aber ein hoher: Die frische Installation mit Nextcloud brach zweimal ab, weil der minütliche Hintergrunddienst das halb entpackte Verzeichnis löschte. Drei mittlere (Ausnahmen des Vollbackups zu versteckt, Freigabelinks sind Live-Standorte, Schlussmeldung ohne XMPP-Ports) und vier niedrige zu Texten und Zählweisen | Alle Befunde teilen wir, alle sind in v2.7 behoben. Hinter dem Abbruch steckte mehr: Ein von Hand gestarteter Installer konnte auch neben Updates und Wiederherstellungen laufen. Jetzt schließen sich beide aus. Unsere eigene Abnahme hatte den Fehler nicht gefunden, weil sie Nextcloud nur über Updates prüfte; künftig gehört eine frische Installation mit allen Komponenten dazu, bei der der Hintergrunddienst dauernd angestoßen wird. |
 
 ## Auf den Schultern von Riesen
 

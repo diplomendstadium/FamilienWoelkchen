@@ -209,3 +209,29 @@ func TestLookupCNAMEChain(t *testing.T) {
 		t.Fatalf("NXDOMAIN nicht erkannt: %v", err)
 	}
 }
+
+// Ein Fehler und seine Folgen werden getrennt gezählt (Prüfung v2.6, N02).
+func TestReportSchluss(t *testing.T) {
+	r := &Report{}
+	r.add(Result{Status: Fehler, Code: "PF_NET_IPV4", Voraussetzung: "Öffentliche IPv4"})
+	for i := 0; i < 5; i++ {
+		r.add(Result{Status: NichtGeprueft, Code: "PF_NICHT_GEPRUEFT", Voraussetzung: "x"})
+	}
+	want := "Vorprüfung NICHT bestanden: Eine zwingende Voraussetzung fehlt. 5 weitere Prüfungen stehen deshalb noch aus.\nZuerst beheben: Öffentliche IPv4 (Code PF_NET_IPV4)."
+	if s := r.Schluss(); s != want {
+		t.Errorf("%q", s)
+	}
+	if z := r.Zaehler(); z != "1 Fehler, 5 noch nicht geprüft, 0 Warnungen" {
+		t.Error(z)
+	}
+	nur := &Report{}
+	nur.add(Result{Status: NichtGeprueft})
+	if !nur.Failed() || !strings.Contains(nur.Schluss(), "nicht bestanden") && !strings.Contains(nur.Schluss(), "NICHT bestanden") {
+		t.Error("ungeprüft muss blockieren")
+	}
+	r.add(Result{Status: Fehler, Code: "PF_X", Voraussetzung: "y"})
+	r.add(Result{Status: Warnung})
+	if s := r.Schluss(); !strings.Contains(s, "2 zwingende Voraussetzungen fehlen.") || !strings.Contains(s, "1 Warnung(en)") || !strings.Contains(s, "PF_NET_IPV4") {
+		t.Error(s)
+	}
+}

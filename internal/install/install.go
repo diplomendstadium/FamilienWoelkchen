@@ -191,6 +191,14 @@ func Run(ctx context.Context, opt Options) int {
 			}
 		}
 	}
+	if !opt.CheckOnly {
+		// Vor dem Lesen des Zustands: Ein laufendes Update ändert ihn noch.
+		frei, code := sperren(ctx, in.out, betriebdb.Path)
+		if code != 0 {
+			return code
+		}
+		defer frei()
+	}
 	st, err := LoadState()
 	if err != nil {
 		fmt.Fprintln(in.out, err)
@@ -270,7 +278,7 @@ Es wurde nichts verändert.`)
 	pdisp := progress.New("Vorprüfung", preflight.Steps, progress.Options{Out: in.out, ForceNonInteractive: opt.ForceStructured})
 	pdisp.Start()
 	rep, facts := preflight.Run(ctx, pin, pdisp)
-	pdisp.Finish(!rep.Failed(), fmt.Sprintf("%d Fehler, %d Warnungen", rep.Count(preflight.Fehler)+rep.Count(preflight.NichtGeprueft), rep.Count(preflight.Warnung)))
+	pdisp.Finish(!rep.Failed(), rep.Zaehler())
 	rep.RecheckCommand = in.recheckCommand()
 	rep.Print(in.out)
 	if rep.Failed() {
@@ -279,16 +287,6 @@ Es wurde nichts verändert.`)
 	if opt.CheckOnly {
 		return ExitOK
 	}
-	frei, ok, err := sysx.Sperren(sperrPfad)
-	if err != nil {
-		fmt.Fprintln(in.out, "Installersperre:", err)
-		return ExitStep
-	}
-	if !ok {
-		fmt.Fprintln(in.out, "Gerade läuft schon eine Installation oder ein Update. Bitte warten, bis sie fertig ist, und dann erneut aufrufen. Es wurde nichts verändert.")
-		return ExitStep
-	}
-	defer frei()
 	in.facts = facts
 	in.rel = facts.Release
 	if code := in.waehleNextcloud(); code != 0 {
@@ -607,7 +605,7 @@ func (in *installer) install(ctx context.Context) int {
 			return ExitStep
 		}
 	}
-	in.disp.Finish(true, "Basishost, Verwaltung und Nextcloud eingerichtet")
+	in.disp.Finish(true, "Alle Schritte abgeschlossen")
 	in.summary()
 	return ExitOK
 }
@@ -619,6 +617,12 @@ func (in *installer) report(err error, step string) int {
 		code, msg, hilfe = se.code, se.msg, se.hilfe
 	}
 	fmt.Fprintf(in.out, "\nDie Einrichtung wurde im Schritt „%s“ beendet.\n  Ursache: %s\n", step, msg)
+	if len(hilfe) == 0 {
+		// Keine Ursache ohne Abhilfe (SPEC.md 9.3; Prüfung v2.6, H01).
+		hilfe = []string{"Freien Platz (df -h /) und die Internetverbindung des Servers prüfen.",
+			"Denselben Aufruf wiederholen.",
+			"Bleibt der Fehler, zeigt „sudo familienwoelkchen diagnose system“ die Meldungen der Dienste."}
+	}
 	for i, h := range hilfe {
 		if i == 0 {
 			fmt.Fprintln(in.out, "  So behebst du das:")
@@ -1298,8 +1302,10 @@ func (in *installer) stepTime(ctx context.Context) error {
 		return err
 	}
 	// chrony verdrängt systemd-timesyncd; Debian entfernt es im laufenden
-	// Betrieb, und der Watchdog hinterlässt einen Fehlerzustand, der bis zum
-	// Neustart in „systemctl --failed“ stünde. Fehlt er, ist nichts zu tun.
+	// Betrieb. Der Prozess liefe weiter, bis der Watchdog ihn Minuten später
+	// beendet und einen Fehlerzustand hinterlässt, der bis zum Neustart in
+	// „systemctl --failed“ stünde. Fehlt er, ist nichts zu tun.
+	_ = in.run(ctx, "systemctl", "stop", "systemd-timesyncd.service")
 	_ = in.run(ctx, "systemctl", "reset-failed", "systemd-timesyncd.service")
 	in.disp.Activity("auf NTS-authentisierte Synchronisierung warten")
 	var lastErr error
@@ -1732,7 +1738,7 @@ func (in *installer) summary() {
 		fmt.Fprintf(w, "XMPP: Adressen name@%s; Konten im Adminbereich unter „XMPP“. Öffentliche Seite: https://%s/\n", xmpp.Host(s.Inputs.Domain), xmpp.Host(s.Inputs.Domain))
 	}
 	fmt.Fprintln(w, "Zugang verloren? Nur als root auf dem Server: sudo familienwoelkchen account-reset admin|mail|vpn|tor|gps|nextcloud-hausmeister")
-	fmt.Fprintf(w, "SSH: nur mit Schlüssel auf Port %d. Firewall: eingehend nur SSH, HTTPS, WireGuard (UDP 51820) und Mail (25, 465, 993) offen.\n", s.Inputs.SSHPort)
+	fmt.Fprintln(w, firewallText(s.Inputs.SSHPort, KomponentenPorts()))
 	// Zwingend ist ausgehend nur IPv4; der Versand bevorzugt IPv4 (V-S8-1).
 	if !port25Nachgewiesen() {
 		fmt.Fprintln(w, "Hinweis: Port 25 ist noch nicht in beide Richtungen nachgewiesen; Mailempfang und -versand bleiben bis dahin inaktiv.")
@@ -1741,6 +1747,21 @@ func (in *installer) summary() {
 		fmt.Fprintln(w, "Hinweis: Reverse-DNS fehlt oder passt nicht (siehe Vorprüfung).")
 	}
 	fmt.Fprintln(w, "Zustand prüfen: familienwoelkchen status   Selbsttest: sudo familienwoelkchen selbsttest")
+}
+
+// firewallText nennt genau die von außen offenen Ports; dieselbe Liste gehört
+// in eine Firewall des Serveranbieters. ports sind die der gewählten
+// Komponenten (dieselbe Quelle wie die nftables-Regel; Prüfung v2.6, M03).
+func firewallText(ssh int, ports []int) string {
+	t := fmt.Sprintf("SSH: nur mit Schlüssel auf Port %d. Firewall: eingehend offen sind nur TCP %d (SSH), 443 (HTTPS), 25, 465 und 993 (Mail)", ssh, ssh)
+	if len(ports) > 0 {
+		var l []string
+		for _, p := range ports {
+			l = append(l, strconv.Itoa(p))
+		}
+		t += ", " + strings.Join(l, ", ") + " (XMPP)"
+	}
+	return t + " sowie UDP 51820 (WireGuard)."
 }
 
 // port25Nachgewiesen fragt den Maildienst nach dem Nachweis in beide

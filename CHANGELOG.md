@@ -4,6 +4,40 @@ Alle Versionen von FamilienWölkchen. Format: neueste Version oben. Jede Version
 einen Abschnitt **Hinweise für Betreiber**. Ausführlich mit allen Prüfnachweisen stehen
 die Versionen in [release-notes/](release-notes/).
 
+## v2.7 – 26. Dezember 2026
+
+Antwort auf die dritte externe Prüfung: zuverlässige Installation, klarere Auskünfte.
+
+**Behoben:**
+
+- **Installation mit Nextcloud** konnte mitten im Entpacken abbrechen, weil der
+  Hintergrunddienst das Arbeitsverzeichnis löschte. Installer, Aufträge und
+  Wiederherstellung schließen sich jetzt gegenseitig aus.
+- Die Schlussmeldung der Installation nennt auch die Ports von XMPP.
+- Die Vorprüfung zählt fehlende Voraussetzungen und noch offene Prüfungen getrennt.
+- Jeder Abbruch der Installation nennt, was du tun kannst.
+
+**Neu:**
+
+- **OwnTracks einrichten** per Knopf oder QR-Code statt Abtippen.
+- „Sicherung“ zeigt, wann ein Archiv zuletzt mit `restore --pruefen` geprüft wurde.
+- Wartende Aufträge sagen, worauf sie warten.
+
+**Geändert:**
+
+- GPS spricht überall vom **Live-Standort**. Neben dem Vollbackup steht, was es nie
+  enthält: Tor-Freigaben, XMPP und GPS.
+- README mit Anleitung zum Serverumzug und für den Fall, dass du einmal ausfällst.
+
+**Geprüft:** `tools/test` vollständig, Laborabnahme (frische Installation mit allen
+Komponenten unter ständig startendem Hintergrunddienst samt Gegenprobe mit v2.6, Sperren,
+Sicherung, Update). Knopf und QR-Code nicht auf einem echten Handy geprüft.
+
+**Hinweise für Betreiber:**
+
+- Das Update ändert weder Firewall noch SSH und läuft ohne Bestätigung.
+- Laufende Server sind vom Abbruch nicht betroffen; Daten gingen dabei keine verloren.
+
 ## v2.6 – 26. Dezember 2026
 
 Neue Komponente GPS: Handys der Familie auf einer eigenen Karte.

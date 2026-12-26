@@ -468,6 +468,7 @@ func init() {
 				if errors.Is(err, job.ErrNichtDa) {
 					return nil, errors.New("strictjson: Auftrag nicht gefunden")
 				}
+				j.WartetAuf = js.WartetAuf(ctx, j)
 				return j, err
 			},
 		},
@@ -484,6 +485,7 @@ func init() {
 				l, err := js.Liste(ctx, 20)
 				for i := range l {
 					l[i].Ergebnis = "" // Ergebnisse nur über job.status
+					l[i].WartetAuf = js.WartetAuf(ctx, l[i])
 				}
 				return l, err
 			},

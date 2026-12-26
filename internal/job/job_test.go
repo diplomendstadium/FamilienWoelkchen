@@ -258,3 +258,38 @@ func TestVerwaisteBeenden(t *testing.T) {
 		}
 	}
 }
+
+// Ein wartender Auftrag nennt den laufenden davor (Prüfung v2.6, Hinweis zum
+// Selbsttest); eigene Dienste halten den Jobausführer nicht auf.
+func TestWartetAuf(t *testing.T) {
+	ctx, s := context.Background(), store(t)
+	jetzt := s.Now()
+	s.Now = func() time.Time { return jetzt }
+	st, _ := s.Anlegen(ctx, "selbsttest", "root")
+	wartet := func() string { j, _ := s.Holen(ctx, st); return s.WartetAuf(ctx, j) }
+	if w := wartet(); w != "" {
+		t.Errorf("ohne laufenden Auftrag: %q", w)
+	}
+	k, _ := s.Anlegen(ctx, "gps-karte", "zeitplan")
+	s.Setze(ctx, k, Preflight)
+	s.Setze(ctx, k, Running)
+	s.Herzschlag(ctx, k)
+	if w := wartet(); w != "Karte für GPS laden" {
+		t.Errorf("%q", w)
+	}
+	if _, err := s.Laufend(ctx, true); !errors.Is(err, ErrNichtDa) {
+		t.Error("kein eigener Dienst läuft", err)
+	}
+	jetzt = jetzt.Add(HerzschlagFrist + time.Second)
+	if w := wartet(); w != "" {
+		t.Errorf("Auftrag ohne Lebenszeichen: %q", w)
+	}
+	s.Abschluss(ctx, k, Failed, "", "")
+	r, _ := s.Anlegen(ctx, "restore", "root")
+	s.Setze(ctx, r, Preflight)
+	s.Setze(ctx, r, Running)
+	s.Herzschlag(ctx, r)
+	if j, err := s.Laufend(ctx, true); err != nil || j.Art != "restore" || wartet() != "" {
+		t.Error(j.Art, err, wartet())
+	}
+}

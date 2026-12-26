@@ -29,6 +29,21 @@ type Adapter interface {
 	Wiederherstellen(ctx context.Context, dateien map[string][]byte) error
 }
 
+// NieGesichert sind die Komponenten, die auch das Vollbackup nie enthält
+// (SPEC.md 17.1); die Einzelheiten stehen in Ausschluesse.
+const NieGesichert = "Tor-Freigaben, XMPP und GPS"
+
+// Einstellungsschlüssel: letzte bestandene Prüfung eines Archivs auf diesem
+// Server (restore --pruefen) als Geprueft.
+const SchluesselGeprueft = "sicherung.zuletzt_geprueft"
+
+// Geprueft hält fest, wann welches Archiv zuletzt vollständig lesbar war.
+type Geprueft struct {
+	Zeit     int64  `json:"zeit"`
+	Erstellt string `json:"erstellt"`
+	Art      string `json:"art"`
+}
+
 // Ausschluesse stehen in jedem Manifest (SPEC.md 17.1, 17.5).
 var Ausschluesse = []string{
 	"Zugangsdaten der Verwaltungszugänge admin, mail und vpn (werden nie gesichert; nach einer Wiederherstellung gelten die der neuen Installation)",

@@ -4,6 +4,7 @@ package broker
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"strconv"
@@ -41,6 +42,16 @@ func weitereKomponenten() []string {
 // archivDir ist im Test ersetzbar.
 var archivDir = sicherung.ArchivDir
 
+// geprueft liefert die letzte bestandene Archivprüfung als JSON oder null.
+func geprueft(ctx context.Context, db *sql.DB) string {
+	var g sicherung.Geprueft
+	if json.Unmarshal([]byte(betriebdb.Einstellung(ctx, db, sicherung.SchluesselGeprueft, "")), &g) != nil || g.Zeit == 0 {
+		return "null"
+	}
+	b, _ := json.Marshal(g)
+	return string(b)
+}
+
 func init() {
 	adminJobs["sicherung-klein"] = true
 	ops := map[string]operation{
@@ -64,7 +75,7 @@ func init() {
 				}
 				offen, _ := st.Offen(ctx, "BACKUP_ERINNERUNG")
 				out := map[string]any{"empfaenger": empf, "empfaenger_gesetzt": empf != "",
-					"erinnerung_tage": tage, "letztes_voll": letzte, "erinnerung_faellig": len(offen) > 0, "archive": l,
+					"erinnerung_tage": tage, "letztes_voll": letzte, "geprueft": json.RawMessage(geprueft(ctx, db)), "erinnerung_faellig": len(offen) > 0, "archive": l,
 					"nextcloud":             betriebdb.Einstellung(ctx, db, sicherung.SchluesselNextcloud, "an") == "an",
 					"nextcloud_installiert": nextcloud.Installiert(), "weitere": weitereKomponenten(),
 					"mail": betriebdb.Einstellung(ctx, db, sicherung.SchluesselMail, "an") == "an", "mail_installiert": mail.Installiert()}

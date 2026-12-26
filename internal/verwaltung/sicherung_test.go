@@ -37,6 +37,16 @@ func TestSicherungsseite(t *testing.T) {
 			t.Errorf("fehlt %q", want)
 		}
 	}
+	// Ausnahmen stehen direkt beim Vollbackup, die letzte Prüfung daneben
+	// (Prüfung v2.6, M01 und N01).
+	if v := b[strings.Index(b, "<h2>Vollbackup</h2>"):]; !strings.Contains(v, "enthält nie: Tor-Freigaben, XMPP und GPS.") || !strings.Contains(v, "vollständig ausgeliefertes Vollbackup") ||
+		!strings.Contains(v, "geprüftes Archiv: <strong>noch keines") {
+		t.Error("Vollbackup ohne Ausnahmen oder Prüfstand:", v)
+	}
+	u.br.daten["status.sicherung"].(map[string]any)["geprueft"] = sicherung.Geprueft{Zeit: jetzt, Erstellt: "2026-12-20", Art: "Vollbackup"}
+	if x := c.do("GET", "/sicherung", nil).Body.String(); !strings.Contains(x, "(Vollbackup vom 2026-12-20)") {
+		t.Error("letzte Prüfung fehlt")
+	}
 	if !strings.Contains(b, "sicherungsschluessel neu") {
 		t.Error("Hinweis auf den Terminalbefehl fehlt")
 	}

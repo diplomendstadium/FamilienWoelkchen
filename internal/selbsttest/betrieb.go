@@ -122,7 +122,7 @@ func bewerteSicherung(now time.Time, letztesVoll int64, tage int) Pruefung {
 	switch {
 	case letztesVoll == 0:
 		p.Status = Hinweis
-		p.Text = "Es wurde noch kein Vollbackup heruntergeladen."
+		p.Text = "Es wurde noch kein Vollbackup vollständig ausgeliefert."
 		p.Schritt = "Falls noch kein Sicherungsschlüssel hinterlegt ist: sudo familienwoelkchen sicherungsschluessel neu. Dann im Adminbereich unter „Sicherung“ ein Vollbackup herunterladen."
 	case tage > 0 && now.Sub(time.Unix(letztesVoll, 0)) > time.Duration(tage)*24*time.Hour:
 		p.Status = Hinweis
@@ -130,7 +130,7 @@ func bewerteSicherung(now time.Time, letztesVoll int64, tage int) Pruefung {
 		p.Schritt = "Im Adminbereich unter „Sicherung“ ein neues Vollbackup herunterladen."
 	default:
 		p.Status = OK
-		p.Text = "Letztes Vollbackup am " + datum(letztesVoll) + "."
+		p.Text = "Letztes vollständig ausgeliefertes Vollbackup am " + datum(letztesVoll) + "."
 	}
 	return p
 }

@@ -303,7 +303,7 @@ func etherpadArchiv(v version.Version) string { return manifest.EtherpadName(v, 
 // (der Installer schreibt im nichtinteraktiven Modus strukturierte Ereignisse).
 func kind(ctx context.Context, prog string, beat func(), args ...string) (int, error) {
 	cmd := exec.CommandContext(ctx, prog, args...)
-	cmd.Env = []string{"PATH=" + sysx.SafePath, "LC_ALL=C.UTF-8", "LANG=C.UTF-8", "DEBIAN_FRONTEND=noninteractive", "HOME=/root"}
+	cmd.Env = []string{"PATH=" + sysx.SafePath, "LC_ALL=C.UTF-8", "LANG=C.UTF-8", "DEBIAN_FRONTEND=noninteractive", "HOME=/root", install.JobUmgebung}
 	cmd.Stdin = nil
 	out, err := cmd.StdoutPipe()
 	if err != nil {

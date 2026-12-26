@@ -117,7 +117,7 @@ var katalogUpdates = map[string]Def{
 	"BACKUP_ERINNERUNG": {
 		Schwere: Warnung, Komponenten: []string{"system"}, Art: "sicherung",
 		Titel:      "Vollbackup fällig",
-		Erklaerung: "Das letzte vollständig heruntergeladene Vollbackup ist älter als die eingestellte Frist, oder es gab noch keines. Gelöschte Nextcloud-Dateien sind ohne Sicherung sofort verloren, weil Papierkorb und Versionen abgeschaltet sind.",
+		Erklaerung: "Das letzte vollständig ausgelieferte Vollbackup ist älter als die eingestellte Frist, oder es gab noch keines. Gelöschte Nextcloud-Dateien sind ohne Sicherung sofort verloren, weil Papierkorb und Versionen abgeschaltet sind.",
 		Abhilfe:    "Im Adminbereich unter „Sicherung“ ein Vollbackup herunterladen und getrennt vom Server aufbewahren, zusammen mit dem privaten Sicherungsschlüssel an einem anderen Ort.",
 	},
 	"SICHERUNG_LOESCHFEHLER": {

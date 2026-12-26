@@ -116,3 +116,44 @@ Anmerkungen zu einzelnen Befunden:
   Zertifikat geholt hat; hier war nichts zu ändern.
 - **N-14, `basishost-pruefen.sh`:** gehört zum abgeschlossenen S1-Labor und bleibt als
   historischer Nachweis unverändert.
+
+## 26.12.2026 – v2.6 – GPT-6 (OpenAI Codex)
+
+Bericht: [2026-12-26_v2.6_GPT-6.pdf](2026-12-26_v2.6_GPT-6.pdf) (9 Seiten). Geprüft:
+Freigabe v2.6 (Commit `1f61fcd`) und Hauptzweig `da125e4`. Art: KI-gestützte Prüfung mit
+eigenen Labor-VMs (Installation, Neustarts, Sicherung und Wiederherstellung, GPS über die
+laufende Webanwendung) und Abgleich aller 20 veröffentlichten Dateien. Ausdrücklich nicht
+geprüft: Angriffe, Isolation der Dienste, IPv6, DNS- und VPN-Lecks, Updates mit
+veränderten Paketen, Dauerlast.
+
+Ergebnis: kein kritischer, ein hoher, drei mittlere und vier niedrige Befunde, dazu zwei
+Hinweise. Alle haben wir am Code nachvollzogen und teilen sie; bei H01 reicht die Ursache
+weiter als beschrieben. Umsetzung in v2.7, Einzelheiten in
+[docs/v2.7/planung.md](../docs/v2.7/planung.md), Nachweise in
+[release-notes/v2.7.md](../release-notes/v2.7.md) und
+[docs/v2.7/labor](../docs/v2.7/labor/README.md).
+
+| Befund | Schwere | Thema | Unsere Bewertung | Stand |
+|---|---|---|---|---|
+| H01 | hoch | Vollinstallation bricht beim Entpacken von Nextcloud ab | geteilt; die Vermutung zur Ursache stimmt. `nextcloud.Aufraeumen` löscht jedes Verzeichnis `*.neu`, der Jobausführer läuft minütlich, und der Installer sperrte ihn nicht. Auf unseren schnelleren Rechnern blieb das Entpacken unter einer Minute | behoben in v2.7 mit gemeinsamer Sperre und Abhilfetext; Labor g (Gegenprobe v2.6) und i |
+| M01 | mittel | Ausnahmen des Vollbackups | geteilt; die Ausnahmen selbst bleiben Absicht | behoben in v2.7; Hinweis neben dem Vollbackup und im README, Tests |
+| M02 | mittel | GPS-Link zeigt spätere Positionen | geteilt; das Verhalten ist gewollt, die Bezeichnung war missverständlich | behoben in v2.7; Tests |
+| M03 | mittel | Schlussmeldung ohne XMPP-Ports | geteilt | behoben in v2.7; Test gegen die nftables-Regel, Labor i |
+| N01 | niedrig | „heruntergeladen“ | geteilt; zusätzlich merkt sich der Server die letzte bestandene Prüfung eines Archivs | behoben in v2.7; Labor s |
+| N02 | niedrig | Zählung der Vorprüfung | geteilt | behoben in v2.7; Tests |
+| N03 | niedrig | Zahl der Verwaltungszugänge | geteilt; mit Nextcloud sind es bis zu sechs Startpasswörter | behoben in v2.7; Test, Labor i |
+| N04 | niedrig | Speichergrößen in der SPEC | geteilt; dabei fiel auch eine falsche Schrittweite beim Vergrößern auf | behoben in v2.7; Test |
+| Hinweis | – | Selbsttest wartet ohne Meldung | geteilt; Ursache geklärt: Aufträge laufen nacheinander, davor lud die Karte von GPS | behoben in v2.7; Labor s |
+| Hinweis | – | Notfall ohne die betreuende Person | geteilt | Checkliste im README; durchspielen kann sie nur der Betreiber |
+
+Eigene Funde bei der Nachprüfung:
+
+| Fund | Schwere | Thema | Stand |
+|---|---|---|---|
+| E-1 | mittel | Ein von Hand gestarteter Installer konnte neben Debian-, Nextcloud- und eigenen Updates laufen und neben einer Wiederherstellung; der gelesene Installationszustand konnte dabei veralten | behoben in v2.7; Labor s |
+| E-2 | niedrig | Fehler ohne eigene Abhilfe nannten nur die Ursache (SPEC 9.3) | behoben in v2.7; Test |
+| E-3 | niedrig | Die Abschlusszeile nannte Nextcloud auch ohne Nextcloud | behoben in v2.7 |
+| E-4 | niedrig | `systemd-timesyncd` blieb als fehlgeschlagen stehen, weil sein Watchdog erst nach dem Zurücksetzen zuschlug | behoben in v2.7; Labor i |
+
+Offen bleibt, was der Bericht selbst ausnimmt. Eine nächste Prüfung sollte mit Angriffen
+auf Anmeldung, Sitzungen, Broker und Dienstgrenzen beginnen.

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -152,4 +153,37 @@ func TestXMPPZertFehlerZusammenfassung(t *testing.T) {
 	if errors.Is(alleFehler{}, mail.ErrNochKeinZertifikat) {
 		t.Fatal("leere Liste")
 	}
+}
+
+// Die Schlussmeldung nennt genau die Ports, die nftables öffnet (Prüfung v2.6, M03).
+func TestFirewallText(t *testing.T) {
+	dir := t.TempDir()
+	altW, altE := XMPPWahlPfad, XMPPEinstellungenPfad
+	t.Cleanup(func() { XMPPWahlPfad, XMPPEinstellungenPfad = altW, altE })
+	XMPPWahlPfad, XMPPEinstellungenPfad = filepath.Join(dir, "wahl.json"), filepath.Join(dir, "einstellungen.json")
+	vorlage := string(file("nftables.conf.tmpl"))
+	for _, p := range []string{"tcp dport 443", "tcp dport 25", "tcp dport 465", "tcp dport 993"} {
+		if !strings.Contains(vorlage, p+" accept") {
+			t.Errorf("Vorlage öffnet %q nicht mehr; firewallText anpassen", p)
+		}
+	}
+	pruef := func(fall string) {
+		ports := KomponentenPorts()
+		txt, _ := komponentenNftText(ports)
+		m := firewallText(2222, ports)
+		for _, p := range erlaubteKomponentenPorts {
+			n := strconv.Itoa(p)
+			if strings.Contains(txt, n) != strings.Contains(m, n) {
+				t.Errorf("%s: Port %s in Regel und Meldung verschieden:\n%s\n%s", fall, n, txt, m)
+			}
+		}
+		if !strings.Contains(m, "TCP 2222 (SSH), 443 (HTTPS), 25, 465 und 993 (Mail)") || strings.Contains(m, "XMPP") != (len(ports) > 0) {
+			t.Errorf("%s: %s", fall, m)
+		}
+	}
+	pruef("ohne XMPP")
+	xmpp.SchreibeWahl(XMPPWahlPfad, true)
+	pruef("mit Föderation")
+	xmpp.SchreibeEinstellungen(XMPPEinstellungenPfad, xmpp.Einstellungen{Foederation: false})
+	pruef("ohne Föderation")
 }

@@ -125,6 +125,18 @@ func jobsCmd(stderr io.Writer) int {
 			}
 		}
 	}
+	// Nie neben einem Installer arbeiten: Aufräumen, Zeitplan und Aufträge
+	// kämen ihm in die Quere (Prüfung v2.6, H01). Der Timer versucht es in der
+	// nächsten Minute erneut.
+	frei, ok, err := install.JobsSperren()
+	if err != nil {
+		fmt.Fprintln(stderr, "Sperre des Jobausführers:", err)
+		return 1
+	}
+	if !ok {
+		return 0
+	}
+	defer frei()
 	// Ein unterbrochenes Update zuerst zu Ende bringen, bevor der
 	// Betriebsspeicher geöffnet (und dabei migriert) wird.
 	if code, weiter := updateFortsetzen(ctx, stderr); !weiter {
@@ -594,12 +606,21 @@ func folgeJob(ctx context.Context, stdout io.Writer, id int64) (job.Job, bool) {
 	t := time.NewTicker(time.Second)
 	defer t.Stop()
 	var brokerWeg time.Time
+	gewartet := ""
 	netz := netzAnsage{lesen: install.LeseNetzWarten, jetzt: time.Now, zeile: disp.Println, taetigkeit: disp.Activity, terminal: disp.Interactive()}
 	for {
 		// Vor dem Abruf des Auftrags: Die Aufforderung muss auch erscheinen,
 		// während das Update den Broker neu startet.
 		if j.Art == "update-netz" && netz.takt() {
 			brokerWeg = time.Time{}
+		}
+		if j.Zustand == job.Queued {
+			// Warten sichtbar machen, statt minutenlang zu schweigen.
+			disp.Heartbeat()
+			if t := warteText(j, install.Laeuft); t != "" && t != gewartet {
+				gewartet = t
+				disp.Println(t)
+			}
 		}
 		if j.Schritt != schritt && j.Schritt < len(steps) && j.Zustand != job.Queued {
 			schritt = j.Schritt
@@ -634,6 +655,18 @@ func folgeJob(ctx context.Context, stdout io.Writer, id int64) (job.Job, bool) {
 		}
 		brokerWeg = time.Time{}
 	}
+}
+
+// warteText sagt, worauf ein wartender Auftrag wartet; leer kurz nach dem
+// Start, solange noch nichts zu erkennen ist.
+func warteText(j job.Job, installer func() bool) string {
+	switch {
+	case j.WartetAuf != "":
+		return "Der Auftrag wartet, bis „" + j.WartetAuf + "“ fertig ist, und beginnt dann von selbst."
+	case installer():
+		return "Der Auftrag wartet, bis die laufende Installation fertig ist, und beginnt dann von selbst."
+	}
+	return ""
 }
 
 // --- Vorangestellte Protokollauswertung (fw-protokoll) ----------------------

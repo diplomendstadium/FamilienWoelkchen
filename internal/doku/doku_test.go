@@ -2,6 +2,7 @@ package doku
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -13,6 +14,7 @@ import (
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/zugang"
 )
 
@@ -362,6 +364,59 @@ func TestDienstmatrix(t *testing.T) {
 			t.Errorf("Dienstmatrix ohne Konto %s", k)
 		} else if n := strings.Count(zeile, "|"); n != 6 {
 			t.Errorf("Dienstmatrix %s: %d statt 5 Spalten", k, n-1)
+		}
+	}
+}
+
+// Die Startgröße der Volumes steht auch in den Detailkapiteln (Prüfung v2.6,
+// N04): Sie folgt dem Komponentenregister.
+func TestVolumeGroessen(t *testing.T) {
+	spec := strings.Join(strings.Fields(lies(t, "SPEC.md")), " ")
+	mb := fmt.Sprintf("anfangs %d MB", bedarf.VolumeKlein/1_000_000)
+	for id, vor := range map[string]string{"torfreigaben": "`/srv/torablage`, ", "xmpp": "eingehängt unter `/srv/xmpp`, ", "etherpad": "auf einem vorab belegten Volume von "} {
+		if k, ok := bedarf.Nach(id); !ok || k.Volume != bedarf.VolumeKlein {
+			t.Errorf("%s: Startgröße geändert, SPEC und Test nachziehen", id)
+		}
+		if !strings.Contains(spec, vor+mb) {
+			t.Errorf("SPEC nennt für %s nicht %q", id, vor+mb)
+		}
+	}
+	readme := strings.Join(strings.Fields(lies(t, "README.md")), " ")
+	if n := strings.Count(readme, mb); n < 4 {
+		t.Errorf("README nennt die Startgröße nur %d-mal", n)
+	}
+}
+
+// Alle Zugänge des Notfallbefehls stehen in README, Installer und SPEC
+// (Prüfung v2.6, N03), alle nie gesicherten Komponenten neben dem Vollbackup
+// (M01).
+func TestZugaengeUndAusschluesse(t *testing.T) {
+	readme, code := lies(t, "README.md"), lies(t, "cmd/familienwoelkchen/verwaltung.go")
+	m := regexp.MustCompile(`resetZugaenge\s*=\s*\[\]string\{([^}]*)\}`).FindStringSubmatch(code)
+	if m == nil {
+		t.Fatal("resetZugaenge nicht gefunden")
+	}
+	namen := regexp.MustCompile(`"([a-z-]+)"`).FindAllStringSubmatch(m[1], -1)
+	notfall := readme[strings.Index(readme, "**Alles verloren?**"):]
+	notfall = notfall[:strings.Index(notfall, "bewusst nicht.")]
+	var alle []string
+	for _, n := range namen {
+		alle = append(alle, n[1])
+		if !strings.Contains(notfall, "`"+n[1]+"`") {
+			t.Errorf("README, Notfallweg ohne %q", n[1])
+		}
+	}
+	if !strings.Contains(lies(t, "internal/install/install.go"), "account-reset "+strings.Join(alle, "|")) {
+		t.Error("Schlussmeldung des Installers nennt nicht alle Zugänge")
+	}
+	aus := strings.Join(sicherung.Ausschluesse, "\n")
+	for _, k := range strings.FieldsFunc(strings.ReplaceAll(sicherung.NieGesichert, " und ", ","), func(r rune) bool { return r == ',' }) {
+		k = strings.TrimSpace(k)
+		if !strings.Contains(aus, k+":") {
+			t.Errorf("Ausschlüsse ohne %q", k)
+		}
+		if i := strings.Index(readme, "Auch das Vollbackup enthält weder"); i < 0 || !strings.Contains(readme[i:i+120], k) {
+			t.Errorf("README nennt %q nicht neben dem Vollbackup", k)
 		}
 	}
 }

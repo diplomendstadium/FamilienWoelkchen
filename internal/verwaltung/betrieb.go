@@ -290,6 +290,9 @@ func (s *Server) selbsttestDaten(ctx context.Context) (selbsttestSeiteDaten, int
 	}
 	d.Job = j
 	d.ZustandText = job.ZustandText[j.Zustand]
+	if j.WartetAuf != "" {
+		d.ZustandText += " auf „" + j.WartetAuf + "“"
+	}
 	d.Gestartet = zeit(time.Unix(j.Erstellt, 0))
 	d.Fehlercode = j.Fehlercode
 	now := s.cfg.Now()

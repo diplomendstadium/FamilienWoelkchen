@@ -416,7 +416,9 @@ func restoreCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "  – %s\n", a)
 	}
 	if o.pruefen {
-		fmt.Fprintln(stdout, "Prüfung bestanden. Es wurde nichts verändert.")
+		b, _ := json.Marshal(sicherung.Geprueft{Zeit: time.Now().Unix(), Erstellt: m.Erstellt, Art: art})
+		betriebdb.SetzeEinstellung(ctx, l.db, sicherung.SchluesselGeprueft, string(b), time.Now())
+		fmt.Fprintln(stdout, "Prüfung bestanden: Das Archiv ist vollständig und mit deinem Schlüssel lesbar. Es wurde nichts verändert; das Datum der Prüfung steht jetzt unter „Sicherung“.")
 		return 0
 	}
 	for _, k := range m.Komponenten {
@@ -436,6 +438,14 @@ func restoreCmd(args []string, stdout, stderr io.Writer) int {
 			return 1
 		}
 	}
+	// Kein Installer neben einer Wiederherstellung (Prüfung v2.6, E-1).
+	freiInst, ok, err := install.Sperren()
+	if err != nil || !ok {
+		verwerfen()
+		fmt.Fprintln(stderr, "Gerade läuft eine Installation oder ein Update. Bitte warten, bis sie fertig ist, und dann erneut wiederherstellen. Es wurde nichts verändert.")
+		return 1
+	}
+	defer freiInst()
 	// Als Auftrag „restore“ angemeldet: Updates und Sicherungen warten, und
 	// das Anhalten der Dienste gilt nicht als Ausfall (SPEC.md 16.4, 17.5).
 	jid, err := restoreAnmelden(ctx, l)

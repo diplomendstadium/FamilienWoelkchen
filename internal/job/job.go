@@ -196,6 +196,9 @@ type Job struct {
 	Gestartet   int64  `json:"gestartet,omitempty"`
 	Herzschlag  int64  `json:"herzschlag,omitempty"`
 	Beendet     int64  `json:"beendet,omitempty"`
+	// WartetAuf nennt bei einem wartenden Auftrag den laufenden davor; nur in
+	// der Anzeige gesetzt, nicht gespeichert.
+	WartetAuf string `json:"wartet_auf,omitempty"`
 }
 
 // Fehler.
@@ -334,6 +337,36 @@ func (s *Store) Letzter(ctx context.Context, art string) (Job, error) {
 		return j, ErrNichtDa
 	}
 	return j, err
+}
+
+// Laufend liefert den laufenden Auftrag des Jobausführers oder (eigen) eines
+// eigenen Dienstes; ErrNichtDa ohne. Ein Auftrag, der seit HerzschlagFrist
+// kein Lebenszeichen gibt, zählt nicht.
+func (s *Store) Laufend(ctx context.Context, eigen bool) (Job, error) {
+	in := "NOT IN"
+	if eigen {
+		in = "IN"
+	}
+	j, err := scan(s.DB.QueryRowContext(ctx, `SELECT `+cols+` FROM job WHERE kind `+in+` (`+eigeneDienste()+`)
+		AND state IN ('preflight','running','verifying','cancel_requested','rolling_back')
+		AND COALESCE(heartbeat_at, started_at, 0) >= ? ORDER BY id LIMIT 1`, s.now()-int64(HerzschlagFrist/time.Second)))
+	if errors.Is(err, sql.ErrNoRows) {
+		return j, ErrNichtDa
+	}
+	return j, err
+}
+
+// WartetAuf nennt für einen wartenden Auftrag den gerade laufenden: Der
+// Jobausführer arbeitet einen nach dem anderen ab (Prüfung v2.6, Hinweis).
+func (s *Store) WartetAuf(ctx context.Context, j Job) string {
+	if j.Zustand != Queued || Arten[j.Art].EigenerDienst {
+		return ""
+	}
+	l, err := s.Laufend(ctx, false)
+	if err != nil {
+		return ""
+	}
+	return Arten[l.Art].Name
 }
 
 // Naechster übernimmt den ältesten wartenden Job (queued → preflight).

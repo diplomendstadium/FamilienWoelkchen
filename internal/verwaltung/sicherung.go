@@ -41,6 +41,8 @@ type sicherungDaten struct {
 	JobText           string
 	JobKlasse         string
 	LetztesVoll       string
+	Geprueft          string // letzte bestandene Prüfung mit restore --pruefen
+	NieGesichert      string
 	Faellig           bool
 	Tage              int
 	TageAuswahl       []int
@@ -82,19 +84,20 @@ func (s *Server) sicherungDaten(ctx context.Context) (sicherungDaten, int) {
 	}
 	b, _ := json.Marshal(r.Daten)
 	var roh struct {
-		Empfaenger        string             `json:"empfaenger"`
-		EmpfaengerGesetzt bool               `json:"empfaenger_gesetzt"`
-		ErinnerungTage    int                `json:"erinnerung_tage"`
-		LetztesVoll       int64              `json:"letztes_voll"`
-		Faellig           bool               `json:"erinnerung_faellig"`
-		Archive           []sicherung.Archiv `json:"archive"`
-		Job               *job.Job           `json:"job"`
-		VollJob           *job.Job           `json:"voll_job"`
-		Nextcloud         bool               `json:"nextcloud"`
-		NextcloudInst     bool               `json:"nextcloud_installiert"`
-		Weitere           []string           `json:"weitere"`
-		Mail              bool               `json:"mail"`
-		MailInst          bool               `json:"mail_installiert"`
+		Empfaenger        string              `json:"empfaenger"`
+		EmpfaengerGesetzt bool                `json:"empfaenger_gesetzt"`
+		ErinnerungTage    int                 `json:"erinnerung_tage"`
+		LetztesVoll       int64               `json:"letztes_voll"`
+		Faellig           bool                `json:"erinnerung_faellig"`
+		Geprueft          *sicherung.Geprueft `json:"geprueft"`
+		Archive           []sicherung.Archiv  `json:"archive"`
+		Job               *job.Job            `json:"job"`
+		VollJob           *job.Job            `json:"voll_job"`
+		Nextcloud         bool                `json:"nextcloud"`
+		NextcloudInst     bool                `json:"nextcloud_installiert"`
+		Weitere           []string            `json:"weitere"`
+		Mail              bool                `json:"mail"`
+		MailInst          bool                `json:"mail_installiert"`
 	}
 	if json.Unmarshal(b, &roh) != nil {
 		d.BrokerFehler = true
@@ -119,6 +122,14 @@ func (s *Server) sicherungDaten(ctx context.Context) (sicherungDaten, int) {
 	d.LetztesVoll = "noch keines"
 	if roh.LetztesVoll > 0 {
 		d.LetztesVoll = datum(roh.LetztesVoll)
+	}
+	d.NieGesichert = sicherung.NieGesichert
+	if g := roh.Geprueft; g != nil {
+		von := g.Erstellt
+		if t, err := time.Parse(time.RFC3339, von); err == nil {
+			von = datum(t.Unix())
+		}
+		d.Geprueft = datum(g.Zeit) + " (" + g.Art + " vom " + von + ")"
 	}
 	now := s.cfg.Now()
 	for _, a := range roh.Archive {

@@ -325,7 +325,9 @@ func (in *installer) ncServer(ctx context.Context, srv componentframe.Download) 
 			"Nichts wurde installiert. Den Aufruf später wiederholen; bleibt der Fehler, ist die Quelle oder der Download manipuliert.")
 	}
 	if _, err := nextcloud.EntpackeServer(ctx, archiv, v, in.disp.Heartbeat); err != nil {
-		return err
+		return failStep(ExitStep, err.Error(), "Mit „df -h /“ prüfen, ob noch mindestens 2 GB frei sind.",
+			"Denselben Aufruf wiederholen; das unvollständige Verzeichnis entfernt er selbst.",
+			"Bleibt der Fehler, zeigt „sudo familienwoelkchen diagnose nextcloud“ mehr.")
 	}
 	return nextcloud.Aktivieren(v)
 }
