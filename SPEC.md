@@ -1,6 +1,6 @@
 # FamilienWölkchen – Produktspezifikation
 
-Aktuelle Softwareversion: **v2.9**. Stand: 26. Dezember 2026.
+Aktuelle Softwareversion: **v2.10**. Stand: 29. Dezember 2026.
 Repository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 
@@ -1164,6 +1164,36 @@ Anmeldung. Nötig ist sie nicht: Ohne Eintrag gibt es keine Abkürzung.
   die Erreichbarkeit der Lernspiele, startet der Auftrag „abkuerzungen“ von selbst.
 - Die Liste gehört zur Betriebssicherung (`abkuerzungen.json`, Abschnitt 17); das
   Prüfergebnis nicht. Nach einer Wiederherstellung läuft die Prüfung erneut.
+
+### 6.3 Kryptoagilität und Schutz vor Quantencomputern
+
+Verfahren müssen sich wechseln lassen, ohne dass Nutzer Daten oder Zugänge verlieren.
+Dafür gelten vier Regeln:
+
+- **Ein Register.** Das Paket `internal/krypto` nennt jedes eingesetzte Verfahren mit
+  Zweck, Bewertung gegenüber Quantencomputern, Grenze und Wechselweg. Daraus entsteht
+  [docs/kryptografie.md](docs/kryptografie.md); ein Test hält beides gleich. Wer ein
+  Verfahren einführt oder ändert, ändert das Register.
+- **Keine eigene Kryptografie und keine Wahlmöglichkeiten,** die falsch bedient werden
+  können. Dienste behalten die Vorgaben ihrer Projekte, solange diese hybride Verfahren
+  bevorzugen; so kommen neue Verfahren mit den Paketen. Nur Postfix erhält eine feste
+  Liste (`tls_eecdh_auto_curves`), weil seine Vorgabe kein ML-KEM enthält.
+- **Neu ist hybrid, alt bleibt gültig.** Schlüsseltausch kombiniert ML-KEM mit einer
+  klassischen Kurve (X25519MLKEM768 bei TLS, mlkem768x25519 und sntrup761x25519 bei SSH).
+  Klassische Verfahren bleiben für Geräte ohne ML-KEM erlaubt; niemand wird ausgesperrt.
+  Neue Sicherungsschlüssel sind hybrid (Abschnitt 17.1), neue VPN-Geräte erhalten einen
+  Zusatzschlüssel (Abschnitt 12.1). Bestehende Schlüssel und Geräte funktionieren
+  unverändert weiter.
+- **Messen statt annehmen.** Der Selbsttest (Abschnitt 16.2) liest den ausgehandelten
+  Schlüsseltausch von HTTPS, IMAP, Submission, SMTP, XMPP und SSH. Handelt ein Dienst mit
+  dem Selbsttest nur klassisch aus, ist das ein Problem; ein klassischer
+  Sicherungsschlüssel und VPN-Geräte ohne Zusatzschlüssel sind ein Hinweis mit
+  nächstem Schritt.
+
+Klassisch bleiben Signaturen: Zertifikate, DKIM, DNSSEC und die Freigabe-Signatur
+(Abschnitt 5.6). Sie sind rückwirkend nicht angreifbar, und die Gegenstellen nehmen noch
+keine anderen an. Der Release-Schlüssel ändert sich nicht (Abschnitt 0). Tor bestimmt
+seine Verfahren selbst.
 
 ## 7. Anmeldung, Passwörter, TOTP und Sitzungen
 
@@ -2944,8 +2974,17 @@ ist eine einmalige flüchtige serverseitige Generierung mit sofortiger sicherer
 Auslieferung zulässig; keine persistente Speicherung und keine spätere erneute
 Anzeige des Private-Keys. Erneuter Export der vollständigen Konfiguration ist
 dann nicht möglich: Gerät mit neuem Schlüssel neu einrichten. Der Serverkey muss
-hingegen dauerhaft geschützt gespeichert werden. Kein obligatorischer gemeinsamer
-Preshared-Key, der alle Geräte unnötig verbindet.
+hingegen dauerhaft geschützt gespeichert werden. Kein gemeinsamer Preshared-Key, der
+alle Geräte unnötig verbindet.
+
+Jedes neue Gerät erhält stattdessen einen eigenen zufälligen Zusatzschlüssel (WireGuard
+`PresharedKey`, 256 Bit), der aufgezeichneten Verkehr auch vor späteren Quantencomputern
+schützt (Abschnitt 6.3). Er steht in der Konfiguration und im QR-Code beim Einrichten,
+danach zeigt ihn der Server nicht mehr an. Er liegt in der VPN-Datenbank neben dem
+Serverschlüssel und damit in der Sicherung; das Löschen des Geräts entfernt ihn. An `wg`
+geht er über eine kurzlebige Datei im Laufzeitverzeichnis, nie über die Kommandozeile.
+Geräte aus der Zeit vor v2.10 haben keinen und laufen unverändert weiter; die Geräteseite
+nennt das und empfiehlt, sie bei Gelegenheit neu einzurichten.
 
 QR-Code und Konfigurationsdownload lokal erzeugen, Cache-Control: no-store,
 keine Secrets in URLs. Optional nur öffentliche Konfiguration mit vom Nutzer
@@ -3092,7 +3131,7 @@ unter `/mixer` der VPN-Verwaltung; die frühere Adresse `/anbieter` leitet dauer
 
 **Hinterlegen.** Der Betreiber fügt die WireGuard-Konfiguration auf der Seite
 „VPN-Ausgangs-Mixer“ der VPN-Verwaltung als Text ein; jede Verbindung erhält eine feste
-Nummer 1 bis 10 und eine eigene Karte mit „Ersetzen“ und „Entfernen“. Beim Hinzufügen
+Nummer 1 bis 20 und eine eigene Karte mit „Ersetzen“ und „Entfernen“. Beim Hinzufügen
 und Ersetzen kann der Betreiber der Verbindung einen Namen geben (optional, höchstens
 40 Zeichen aus Buchstaben, Ziffern, Leerzeichen und `-_.()'’`, etwa „Mullvad
 Frankfurt“); umbenennen geht jederzeit ohne frische Bestätigung. Karten, Geräteliste
@@ -3106,7 +3145,7 @@ Adressfamilie, nur IP-Adressen) sowie genau ein Abschnitt `[Peer]` mit `PublicKe
 Schlüssel wie `PostUp`, `Table`, `FwMark`, `MTU` oder `ListenPort` lehnt der
 WireGuard-Adapter mit Erklärung ab; Adressen im Gerätenetz werden abgewiesen, ebenso
 eine Konfiguration, die mit privatem Schlüssel, Gegenstelle und Endpunkt einer schon
-hinterlegten gleicht. Eine elfte Verbindung wird mit Erklärung abgelehnt. Die
+hinterlegten gleicht. Eine einundzwanzigste Verbindung wird mit Erklärung abgelehnt. Die
 Konfiguration wird nie als Shell- oder wg-quick-Datei ausgeführt. Ein Name als
 Endpunkt wird über den lokalen Resolver aufgelöst und neu aufgelöst, wenn fünf
 Minuten kein Handshake gelingt. Der WireGuard-Adapter speichert die geprüften Werte
@@ -3149,6 +3188,28 @@ Die Zuweisung hält der WireGuard-Adapter im Speicher; sie ist kein Nutzdatum un
 wird nicht protokolliert. Die Geräteliste der VPN-Verwaltung zeigt je Anbieter-Gerät
 die Nummer seiner Verbindung, die Geräteseite den Endpunkt.
 
+**Ein Gerät nach außen.** Der VPN-Anbieter soll nicht erkennen, von welchem oder von wie
+vielen Geräten Verkehr kommt. Pakete, die den Server über eine Anbieter-Schnittstelle
+verlassen, tragen deshalb überall dieselben Merkmale (Tabelle
+`inet familienwoelkchen-anbieter`):
+
+- Absender ist immer die Tunneladresse der Verbindung, nie die Adresse des Geräts.
+- TTL und Hop-Limit sind 64, DSCP und IPv6-Flowlabel 0. Die IPv4-Kennung ist 0 bei
+  Paketen, die nicht zerlegt werden dürfen, sonst zufällig; fortlaufende Zähler eines
+  Geräts erscheinen nicht.
+- TCP-Zeitstempel werden beim Verbindungsaufbau entfernt und damit nicht genutzt; sie
+  verrieten Laufzeit und Uhr des Geräts.
+- Quellports sind zufällig aus 1024 bis 65535 und nicht die des Geräts. Direkte
+  Verbindungen zwischen Teilnehmern (Anrufe, Spiele) gelingen dadurch seltener und laufen
+  öfter über Vermittlungsserver (Entscheidung des Herausgebers).
+
+Pakete des DNS-Filters über die Hilfsadressen behandelt die Tabelle genauso. Traceroute
+eines Mixer-Geräts zeigt keine Zwischenstationen. Nicht verbergen lässt sich, was im
+Inhalt der Verbindungen steckt: Ziele, Zeiten und Mengen, Fenstergröße und Reihenfolge der
+TCP-Optionen, ECN, der TLS-Fingerabdruck von Browsern und Apps sowie Konten, bei denen
+jemand angemeldet ist. Dafür müsste der Server Verbindungen selbst beenden und neu
+aufbauen; das tut er nicht. Die Seite „VPN-Ausgangs-Mixer“ nennt diese Grenze.
+
 **Aufbau.** Alles liegt im Hauptnamensraum und braucht nur CAP_NET_ADMIN. Verbindung
 N hat die Schnittstelle `wg-fw-anbN` (MTU des Gerätetunnels), die ihr verschlüsseltes
 UDP über die normale Route des Servers schickt, und die Routingtabelle 51830+N (51831
@@ -3172,8 +3233,8 @@ verlassen den Server nur Pakete der Anbieter-Geräte und der Hilfsadressen; Antw
 an Anbieter-Geräte kommen nur über sie; neue eingehende Verbindungen über sie werden
 verworfen; Pakete der Hilfsadressen auf anderen Schnittstellen werden abgewiesen. Die
 Tabelle greift nicht in den SSH-Zugang ein. NAT auf die Tunneladresse der jeweiligen
-Verbindung übernimmt für Geräte die bestehende Regel der Firewall und für die
-Hilfsadressen die Tabelle selbst. Ein Anbieter-Gerät steht nur dann in den Peer-Sets,
+Verbindung übernimmt die Tabelle selbst, für Geräte und Hilfsadressen. Ihre Kette steht
+vor der NAT-Kette der Firewall, die sonst die Quellports der Geräte beibehielte. Ein Anbieter-Gerät steht nur dann in den Peer-Sets,
 wenn Schnittstelle, Gegenstelle, Adressen, Routen und das Regelpaar jeder Adresse
 seiner Verbindung im Kernel gelesen und nachgewiesen sind und der DNS-Filter die
 aktuelle Zuordnung übernommen hat. Lädt die Firewall neu, sind Peer-Sets und Tabelle
@@ -3864,7 +3925,8 @@ Postfächer (LMTP über Unix-Socket) und die Anmeldeprüfung für Postfix; gepfl
 Bibliotheken oder Dienste übernehmen MIME, DKIM, SPF und DMARC. Keine eigenen
 SMTP-/IMAP-Server, Parser oder Kryptoverfahren. Die Zertifikate für mail.HAUPTDOMAIN
 stammen aus derselben automatischen Ausstellung wie die Webzertifikate und werden
-über einen eng begrenzten Adapter an Postfix und Dovecot übergeben.
+über einen eng begrenzten Adapter an Postfix und Dovecot übergeben. Postfix bevorzugt in
+beide Richtungen den hybriden Schlüsseltausch X25519MLKEM768 (Abschnitt 6.3).
 
 Queue und Postfächer mit engen Dateirechten und eigenen Speichergrenzen; Zugriff
 nur für Mailverarbeitung, Postfachdienst und den notwendigen privilegierten
@@ -4013,7 +4075,7 @@ Datenbank, Autostart, Speichergrenze, Erreichbarkeit von lernen.; ein fehlender
 DNS-Eintrag ist ein Hinweis), Mail-DNS, IMAP, Submission
 und TLS-Voraussetzungen, WireGuard, DNS-Fallback, Tor-Pfad und Schutz gegen
 Eingriffe über die Virtualisierung (QEMU-Gastagent fehlt, cloud-init abgeschaltet,
-Abschnitt 9.4). Wirklicher externer
+Abschnitt 9.4) und Schutz vor Quantencomputern (Abschnitt 6.3). Wirklicher externer
 Erreichbarkeitsnachweis darf nicht durch einen lokalen Loopbacktest ersetzt werden.
 Nicht von innen messbare Eigenschaften ehrlich als nicht prüfbar kennzeichnen.
 
@@ -4084,7 +4146,10 @@ Schwere, sichere Abhilfe und der Hinweis auf das Adminpanel; bei einem Fund im
 Lückenabgleich zusätzlich unter „Gefunden:“ bis zu zwölf betroffene Bestandteile mit
 betroffenem Teil, Kennungen und Schwere und je Fund die Abhilfe (Abschnitt 18.5); keine Nutzerdaten,
 Client-Adressen, Mailinhalte oder Geheimnisse. Höchstens eine Mail je Ereignis und
-Tag; mehrere Ereignisse werden in einer Mail zusammengefasst.
+Tag; mehrere Ereignisse werden in einer Mail zusammengefasst. Ist ein Ereignis beim
+Versand schon behoben, nennt die Mail den Zeitpunkt statt einer Abhilfe. Ein
+fehlgeschlagener Auftrag gilt als behoben, sobald ein Auftrag derselben Art gelingt;
+Wartung, Update und Update mit Netzänderung zählen dabei als eine Art.
 
 Benachrichtigt wird mindestens bei fehlgeschlagenem, zurückgestelltem oder
 abgelehntem U1- oder U2-Update, gefundener U1-Freigabe mit Installationstermin,
@@ -4113,7 +4178,11 @@ dessen Ende und in den ersten zehn Minuten nach dem Systemstart. Ebenso
 schweigt sie, solange der Server für einen Umzug angehalten ist (Abschnitt 17.6). Laufende Dienste
 gelten auch dann als behoben. Nach der Ruhezeit wird ein weiterhin gestoppter Dienst
 wie jeder Ausfall vermerkt; die Ruhezeit verschweigt also nur planmäßige
-Unterbrechungen. Unerwartete Neustarts meldet unabhängig davon die
+Unterbrechungen. Einen angehaltenen Verwaltungsbereich (admin., mail., vpn.) startet der
+Broker außerhalb der Ruhezeiten selbst: Ein abgebrochener Lauf kann ihn angehalten haben,
+und systemd startet nur abgestürzte Dienste neu. Gemeldet wird er erst, wenn der Start
+scheitert oder er innerhalb von 15 Minuten wieder steht. Andere Dienste startet der Broker
+nicht. Unerwartete Neustarts meldet unabhängig davon die
 Integritätsprüfung (Abschnitt 16.5).
 
 ### 16.5 Integritätsprüfung und unerwartete Neustarts
@@ -4231,8 +4300,12 @@ Private-Key getrennt sichern.
 
 Den Empfänger setzt ausschließlich der Root-Befehl `familienwoelkchen
 sicherungsschluessel` interaktiv im Terminal: `neu` erzeugt ein Schlüsselpaar,
-`eintragen` übernimmt einen eigenen öffentlichen Schlüssel (X25519), `zeigen` nennt den
-hinterlegten vollständig. Adminoberfläche und Broker zeigen ihn nur an. Jede Änderung
+`eintragen` übernimmt einen eigenen öffentlichen Schlüssel, `zeigen` nennt den
+hinterlegten vollständig. Neue Schlüsselpaare sind hybrid (ML-KEM-768 mit X25519,
+`age1pq1…` und `AGE-SECRET-KEY-PQ-1…`, Abschnitt 6.3). Klassische Schlüssel (X25519,
+`age1…`) gelten weiter, zum Verschlüsseln wie zum Einspielen; Terminal, Adminbereich und
+Selbsttest weisen auf den fehlenden Schutz hin. age-Plugins sind ausgeschlossen. Weil der
+öffentliche Schlüssel rund 2000 Zeichen hat, zeigen ihn alle anderen Stellen gekürzt. Adminoberfläche und Broker zeigen ihn nur an. Jede Änderung
 verlangt eine eingetippte Bestätigung und wird als Sicherheitsereignis
 `SICHERUNG_SCHLUESSEL_GEAENDERT` gemeldet. Ein erzeugter Schlüssel gilt erst, wenn der
 Betreiber das Notieren bestätigt hat.
@@ -5156,6 +5229,9 @@ Steht in [PROZESS.md](PROZESS.md), Abschnitt 22 mit den Unterabschnitten 22.1 bi
 | T76 | Update bei knapper Platte: Unter dem nötigen Platz und bei abgelehnter Vorprüfung wird zurückgestellt, ohne dass ein Dienst neu startet, mit Grund und Zahlen; zwischen 6 und 9,4 GiB frei gelingt das Update; ein mitten im Lauf getöteter Installer führt auch unter 4,5 GiB freiem Platz zur vollständigen Rücknahme; danach bleibt keine Reservierung übrig; nach unvollständiger Rücknahme laufen die Dienste wieder; im Labor auch der Weg eines Servers, der am Update auf v2.7 gescheitert ist |
 | T77 | Neuinstallation aus dem Vollbackup: Server mit allen Komponenten und echten Clients (Nextcloud-Programm, IMAP, XMPP, OwnTracks, WireGuard, Lernspiele), Umzugsbackup, frische VM mit kleinerem Nextcloud-Speicher, ein Restore-Befehl; danach jeder Client ohne Änderung angemeldet, ETags und UIDs gleich, wartende Nachricht, Einladungscode, Links, Erscheinungsbild und Port-25-Nachweis gültig; dieselben Dienste wie vorher; Umzugsmodus: Abbruch und Stromausfall im Download starten alles wieder, nach vollständiger Auslieferung bleibt alles auch über Neustart angehalten, kein Update, kein Fehlalarm, „Umzug abbrechen“ gibt frei; fehlende Komponente, fremde Domain, zu kleine Festplatte vor dem Lesen abgelehnt; zu kleiner Bereich wird vergrößert; abgeschnittenes Archiv ändert nichts |
 | T78 | Paketquellen: Spiegel des Anbieters in `sources.list`, `*.list` und `*.sources` werden bei Installation, Update und vor dem Wartungslauf durch deb.debian.org und security.debian.org ersetzt, der erste Stand ist gesichert, Quellen von FamilienWölkchen bleiben, fremde Quellen unverändert und Abbruch der Vorprüfung, Wiederholung ohne Änderung; `apt-get update` ohne Fehler |
+| T79 | VPN-Ausgangs-Mixer nach außen: Mitschnitt beim nachgebildeten Anbieter mit zwei Geräten verschiedener Betriebssystem-Merkmale (TTL 64 und 128, DSCP, Zeitstempel, Quellports, IP-Kennung) zeigt eine Absenderadresse, eine TTL, DSCP 0, keine TCP-Zeitstempel und keinen Quellport eines Geräts; Webseiten, DNS und große Downloads funktionieren weiter |
+| T80 | Kryptoagilität: Register und `docs/kryptografie.md` stimmen überein; HTTPS, 993, 465, 25, 5223 und SSH handeln hybrid aus, klassische Clients verbinden sich weiter; Sicherungsschlüssel hybrid und klassisch je mit Rundreise; neues VPN-Gerät mit Zusatzschlüssel verbindet sich, auch nach Neustart und Wiederherstellung, Gerät ohne Zusatzschlüssel unverändert |
+| T81 | Dienstüberwachung: angehaltener Verwaltungsbereich startet innerhalb von zwei Minuten ohne Meldung, nicht aber in einer Ruhezeit; bleibt er nicht oben, folgt die Meldung; Mail kennzeichnet behobene Ereignisse; erfolgreicher Auftrag erledigt den früheren Fehlschlag |
 
 Datenschutztests können nur die untersuchten Pfade und Versionen nachweisen;
 zusätzlich sind Konfiguration und Datenmodell zu prüfen. Ein einfaches Suchen nach

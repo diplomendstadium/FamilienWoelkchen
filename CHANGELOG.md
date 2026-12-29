@@ -4,6 +4,45 @@ Alle Versionen von FamilienWölkchen. Format: neueste Version oben. Jede Version
 einen Abschnitt **Hinweise für Betreiber**. Ausführlich mit allen Prüfnachweisen stehen
 die Versionen in [release-notes/](release-notes/).
 
+## v2.10 – 29. Dezember 2026
+
+Für VPN-Anbieter sehen alle Geräte gleich aus, und neue Schlüssel schützen auch vor
+Quantencomputern.
+
+**Neu:**
+
+- **VPN-Ausgangs-Mixer:** Der VPN-Anbieter kann Geräte nicht mehr an technischen Merkmalen der
+  Pakete unterscheiden. Bisher waren nur ihre Adressen verborgen.
+- **Schutz vor Quantencomputern:** Neue VPN-Geräte erhalten einen eigenen Zusatzschlüssel, neue
+  Sicherungsschlüssel sind hybrid, und auch der Mailserver bevorzugt hybride Verfahren. Webseiten,
+  Mailabruf, Chat und SSH taten das schon.
+- **Überblick über alle Verfahren** in `docs/kryptografie.md`; der Selbsttest misst, was die
+  Dienste wirklich aushandeln.
+- **Verwaltungsbereiche starten von selbst wieder,** wenn ein abgebrochener Lauf sie angehalten
+  hat.
+
+**Behoben:**
+
+- Nach einem gescheiterten Update konnten Adminbereich, Mail- und VPN-Verwaltung angehalten
+  bleiben, bis jemand ihre Seite öffnete; so lange kamen Ausfallmeldungen.
+- Der tägliche Abgleich mit bekannten Sicherheitslücken brach seit v2.6 beim Speichern ab, weil
+  die Stückliste ein Paket doppelt nennt.
+- „Auftrag fehlgeschlagen“ blieb im Adminbereich stehen, obwohl der Auftrag später gelang.
+- Mails nannten eine Abhilfe für Probleme, die beim Versand schon behoben waren.
+
+**Geändert:**
+
+- Anrufe und Spiele im Mixer laufen öfter über Vermittlungsserver. Etherpad 3.5.0.
+
+**Geprüft:** `tools/test` vollständig, Laborabnahme mit Update, Mitschnitt beim nachgebildeten
+VPN-Anbieter und Neuinstallation (Ablauf in `docs/v2.10/labor`).
+
+**Hinweise für Betreiber:**
+
+- Erzeuge bei Gelegenheit einen neuen Sicherungsschlüssel und hebe den alten für vorhandene
+  Archive auf. Vorhandene Schlüssel und VPN-Geräte funktionieren unverändert weiter.
+- Das Update ändert weder Firewall noch SSH und läuft ohne Bestätigung.
+
 ## v2.9 – 26. Dezember 2026
 
 Server nachts neu installieren, Vollbackup einspielen, morgens merkt niemand etwas.

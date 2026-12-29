@@ -4,12 +4,12 @@ github.com/diplomendstadium/FamilienWoelkchen/cmd/familienwoelkchen 16.0
 github.com/diplomendstadium/FamilienWoelkchen/cmd/fw-release 65.3
 github.com/diplomendstadium/FamilienWoelkchen/internal/abkuerzung 83.0
 github.com/diplomendstadium/FamilienWoelkchen/internal/adressmaske 100.0
-github.com/diplomendstadium/FamilienWoelkchen/internal/aktualisierung 62.0
+github.com/diplomendstadium/FamilienWoelkchen/internal/aktualisierung 62.6
 github.com/diplomendstadium/FamilienWoelkchen/internal/artifactscan 91.2
 github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf 99.1
-github.com/diplomendstadium/FamilienWoelkchen/internal/benachrichtigung 88.8
+github.com/diplomendstadium/FamilienWoelkchen/internal/benachrichtigung 89.2
 github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb 30.8
-github.com/diplomendstadium/FamilienWoelkchen/internal/broker 47.6
+github.com/diplomendstadium/FamilienWoelkchen/internal/broker 47.8
 github.com/diplomendstadium/FamilienWoelkchen/internal/componentframe 84.3
 github.com/diplomendstadium/FamilienWoelkchen/internal/dnsfilter 65.8
 github.com/diplomendstadium/FamilienWoelkchen/internal/doku 0.0
@@ -22,6 +22,7 @@ github.com/diplomendstadium/FamilienWoelkchen/internal/install 19.0
 github.com/diplomendstadium/FamilienWoelkchen/internal/integritaet 83.8
 github.com/diplomendstadium/FamilienWoelkchen/internal/job 74.2
 github.com/diplomendstadium/FamilienWoelkchen/internal/konto 75.6
+github.com/diplomendstadium/FamilienWoelkchen/internal/krypto 100.0
 github.com/diplomendstadium/FamilienWoelkchen/internal/labor 100.0
 github.com/diplomendstadium/FamilienWoelkchen/internal/lernen 75.3
 github.com/diplomendstadium/FamilienWoelkchen/internal/lernen/sicherung 54.3
@@ -39,8 +40,8 @@ github.com/diplomendstadium/FamilienWoelkchen/internal/releasekey 89.5
 github.com/diplomendstadium/FamilienWoelkchen/internal/releaseverify 80.0
 github.com/diplomendstadium/FamilienWoelkchen/internal/reputation 80.4
 github.com/diplomendstadium/FamilienWoelkchen/internal/schutz 92.2
-github.com/diplomendstadium/FamilienWoelkchen/internal/selbsttest 18.6
-github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung 80.8
+github.com/diplomendstadium/FamilienWoelkchen/internal/selbsttest 21.4
+github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung 81.2
 github.com/diplomendstadium/FamilienWoelkchen/internal/sonstiges 85.7
 github.com/diplomendstadium/FamilienWoelkchen/internal/sshsig 76.8
 github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson 87.6
@@ -51,7 +52,7 @@ github.com/diplomendstadium/FamilienWoelkchen/internal/tordateien 62.4
 github.com/diplomendstadium/FamilienWoelkchen/internal/u1 65.8
 github.com/diplomendstadium/FamilienWoelkchen/internal/u2 69.6
 github.com/diplomendstadium/FamilienWoelkchen/internal/version 84.8
-github.com/diplomendstadium/FamilienWoelkchen/internal/verwaltung 76.0
+github.com/diplomendstadium/FamilienWoelkchen/internal/verwaltung 76.1
 github.com/diplomendstadium/FamilienWoelkchen/internal/volume 39.7
 github.com/diplomendstadium/FamilienWoelkchen/internal/vpn 66.2
 github.com/diplomendstadium/FamilienWoelkchen/internal/wartungsplan 88.9

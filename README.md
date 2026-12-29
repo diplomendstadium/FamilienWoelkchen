@@ -4,7 +4,7 @@
 <img src="https://raw.githubusercontent.com/diplomendstadium/FamilienWoelkchen/statistik/statistik.svg" width="100%" alt="FamilienWölkchen in Zahlen: Zeilen Code, Größe des Repositorys, Datum des ersten Releases, Zahl der Releases, durchschnittlicher Abstand zwischen zwei Releases und Alter des neuesten Releases, täglich neu gezählt">
 </p>
 
-Stand: 26. Dezember 2026, Version v2.9. Lizenz: eigener Code [MIT](LICENSE); das
+Stand: 29. Dezember 2026, Version v2.10. Lizenz: eigener Code [MIT](LICENSE); das
 ausgelieferte Programm steht als Ganzes unter GPL-3.0, weil es den Listenparser AdGuard
 urlfilter (GPL-3.0) enthält (Einzelheiten in [DEPENDENCIES.md](DEPENDENCIES.md)).
 Was sich von Version zu Version geändert hat, steht in [CHANGELOG.md](CHANGELOG.md).
@@ -154,7 +154,7 @@ Standard. Mit einem Klick im Adminbereich sehen alle Seiten so aus:
 > FamilienWölkchen in einer emulierten ARM-Maschine getestet, die Messwerte zum
 > Speicherbedarf stammen von x86-Servern.
 
-Diese Anleitung gilt für v2.9. Du brauchst:
+Diese Anleitung gilt für v2.10. Du brauchst:
 
 - einen frisch installierten Server mit Debian 13 (für amd64 oder arm64), der nur für
   FamilienWölkchen genutzt wird, als vollwertige virtuelle Maschine mit etwa
@@ -195,11 +195,11 @@ mkdir -p /root/familienwoelkchen && cd /root/familienwoelkchen
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.9/familienwoelkchen-install.sh
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.10/familienwoelkchen-install.sh
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.9/familienwoelkchen-install.sh.sig
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.10/familienwoelkchen-install.sh.sig
 ```
 
 Der öffentliche Schlüssel des Herausgebers lautet:
@@ -1070,6 +1070,14 @@ verteilt. Wer von außen zusieht, kann so kaum sagen, welches Gerät gerade was 
 Nutzt du Verbindungen verschiedener Anbieter, sieht außerdem kein einzelner Anbieter
 alle deine Aktivitäten, und das, ohne dass du selbst ständig Zugänge wechseln musst.
 
+Der VPN-Anbieter kann deine Geräte auch nicht auseinanderhalten: Der Server ersetzt
+Adressen und Quellports und gleicht die technischen Merkmale an, an denen sich ein iPhone
+von einem Windows-Laptop unterscheiden lässt. Für den Anbieter sieht alles aus wie ein
+einziges Gerät. Nicht verbergen kann der Server, was Apps selbst mitteilen: welche Server
+sie aufrufen, wie ihr Browser Verbindungen aufbaut und bei welchen Konten jemand angemeldet
+ist. Anrufe und Spiele laufen im Mixer öfter über Vermittlungsserver, weil direkte
+Verbindungen zwischen zwei Geräten seltener gelingen.
+
 Unter „VPN-Ausgangs-Mixer“ fügst du die WireGuard-Konfigurationen der Anbieter ein;
 bis zu zwanzig solcher Verbindungen sind möglich, etwa zu Servern in verschiedenen
 Ländern. Jedes Mixer-Gerät nutzt zufällig eine davon und erhält
@@ -1116,7 +1124,7 @@ verbinden sich von selbst wieder, mit denselben Zugängen.
 sudo familienwoelkchen sicherungsschluessel neu
 ```
 
-Den privaten Schlüssel (`AGE-SECRET-KEY-1…`) zeigt der Server nur dieses eine Mal.
+Den privaten Schlüssel (`AGE-SECRET-KEY-PQ-1…`) zeigt der Server nur dieses eine Mal.
 Speichere ihn im Passwortmanager und auf Papier, getrennt vom Server. **Ohne ihn ist jede
 Sicherung wertlos.** Der Server kennt danach nur den öffentlichen Teil und kann deine
 Sicherungen selbst nicht lesen.
@@ -1142,7 +1150,8 @@ in den Befehlen `SERVER` durch die Adresse des Servers und `ARCHIV.age` durch de
 heruntergeladenen Datei.
 
 **1. Schlüssel bereitlegen.** Lege auf deinem Rechner im Ordner der Downloads eine Textdatei
-`schluessel.txt` an, die nur deinen privaten Schlüssel enthält (`AGE-SECRET-KEY-1…`).
+`schluessel.txt` an, die nur deinen privaten Schlüssel enthält (`AGE-SECRET-KEY-PQ-1…`,
+vor v2.10 erzeugt `AGE-SECRET-KEY-1…`).
 
 **2. Vollbackup für den Umzug herunterladen.** Im Adminbereich unter „Sicherung“ das Häkchen
 „Für einen Umzug“ setzen, dann „Vollbackup herunterladen“. Der Server hält vorher alles an
@@ -1213,9 +1222,30 @@ Lösche zum Schluss `schluessel.txt` von deinem Rechner.
   Sie sind praktisch vor größeren Änderungen; Nextcloud und Mail kannst du dafür abwählen,
   Bilder aus XMPP sind nie dabei. Eingespielt werden sie genauso.
 - Einen eigenen age-Schlüssel hinterlegst du mit
-  `sudo familienwoelkchen sicherungsschluessel eintragen age1…`. Im Adminbereich lässt sich
+  `sudo familienwoelkchen sicherungsschluessel eintragen age1pq1…`. Erzeugen kannst du ihn
+  auf deinem Rechner mit `age-keygen -pq` (Programm age ab Version 1.3). Im Adminbereich lässt sich
   der Schlüssel bewusst nicht ändern: Wer nur dort einbricht, soll sich keine lesbaren
   Sicherungen erstellen können.
+
+### Schutz vor Quantencomputern
+
+Künftige Quantencomputer könnten heutige Verschlüsselung brechen. Wer Daten heute
+aufzeichnet, könnte sie dann lesen. FamilienWölkchen verwendet deshalb Verfahren, die auch
+dagegen schützen sollen, immer zusammen mit den bewährten:
+
+- **Webseiten, Mail, Chat und SSH:** ohne dein Zutun, sobald auch dein Browser, deine App
+  oder der fremde Mailserver das Verfahren kennt. Ältere Geräte verbinden sich wie bisher.
+- **VPN-Geräte:** Neue Geräte bekommen einen eigenen Zusatzschlüssel. Geräte, die du vor
+  v2.10 eingerichtet hast, laufen unverändert weiter, aber ohne diesen Schutz. Richte sie bei
+  Gelegenheit neu ein; die Seite des Geräts zeigt den Stand.
+- **Sicherungen:** Neue Sicherungsschlüssel (`AGE-SECRET-KEY-PQ-1…`) schützen auch davor. Ein
+  älterer Schlüssel (`AGE-SECRET-KEY-1…`) funktioniert weiter. Einen neuen erzeugt
+  `sudo familienwoelkchen sicherungsschluessel neu`. Hebe den alten auf, solange du alte
+  Archive behältst.
+
+Nicht geschützt sind Verbindungen über Tor und die Ende-zu-Ende-Verschlüsselung in
+Chat-Apps; das entscheiden deren Entwickler. Der Selbsttest misst, was deine Dienste
+wirklich aushandeln. Alle Verfahren stehen in [docs/kryptografie.md](docs/kryptografie.md).
 
 ### Schutz gegen Zugriffe beim Serveranbieter (für sehr Vorsichtige)
 

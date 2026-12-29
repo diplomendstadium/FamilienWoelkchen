@@ -1,6 +1,6 @@
 # FamilienWölkchen – Arbeitsprozess
 
-Aktuelle Softwareversion: **v2.9**. Stand: 26. Dezember 2026.
+Aktuelle Softwareversion: **v2.10**. Stand: 29. Dezember 2026.
 Produktspezifikation: [SPEC.md](SPEC.md). Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 
 Dieses Dokument beschreibt, wie FamilienWölkchen entwickelt, geprüft und
@@ -398,7 +398,7 @@ eingerichtetem GitHub-Schreibzugang. Sie erzeugt keine neuen Signierschlüssel.
 ```bash
 set -euo pipefail
 
-FW_VERSION='v2.9'
+FW_VERSION='v2.10'
 FW_SIGNING_KEY='/ABSOLUTER/PFAD/ZUM/SSH-SIGNIERSCHLUESSEL'
 FW_SIGNING_PUBLIC_KEY="${FW_SIGNING_KEY}.pub"
 FW_RELEASE_DIR="dist/${FW_VERSION}"
@@ -576,7 +576,9 @@ echte Server bereit, kommt die Abnahme auf echten Servern nach Abschnitt 22.3 hi
    zentralen Prinzip (SPEC.md Abschnitte 0 und 17): Umzugsbackup, neue VM, ein Restore-Befehl,
    danach dieselben Clients ohne Änderung (`docs/v2.9/labor/abnahme.sh`, Teile m, n und k).
    Kommt eine Funktion mit Nutzerdaten oder Zugängen dazu, bekommt sie dort eine Prüfung aus
-   Sicht ihres Geräts. Für ein reines
+   Sicht ihres Geräts. Ändert sich ein Verfahren aus dem Register `internal/krypto` (SPEC.md
+   6.3) oder der VPN-Ausgangs-Mixer (12.5), gehören `docs/v2.10/labor/abnahme.sh`, Teile q
+   und a mit x, dazu. Für ein reines
    Werkzeug-Update gilt stattdessen die verkürzte Abnahme nach Abschnitt 22.5.
 2. **Veröffentlichte Dateien, unmittelbar nach der Veröffentlichung:** In einer
    frischen lokalen Debian-13-VM werden Startskript und Signatur genau nach README von
