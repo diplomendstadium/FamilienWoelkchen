@@ -26,4 +26,5 @@ Merkmalen eines iPhones und eines Windows-Rechners und wertet den Mitschnitt bei
 | e | Ein Restore-Befehl, danach alle Geräte ohne Änderung |
 | b | Selbsttest, Integritätsprüfung, AppArmor |
 
-Ergebnis: [abnahme-ergebnis.txt](abnahme-ergebnis.txt).
+Ergebnis: [abnahme-ergebnis.txt](abnahme-ergebnis.txt); Test der veröffentlichten Dateien:
+[abnahme-veroeffentlicht.txt](abnahme-veroeffentlicht.txt).
