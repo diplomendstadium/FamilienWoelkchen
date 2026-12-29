@@ -1,6 +1,6 @@
 # Abhängigkeiten von FamilienWölkchen
 
-Stand: 29. Dezember 2026, Version v2.10.
+Stand: 30. Dezember 2026, Version v2.11.
 Diese Liste erfasst jede direkte und transitive Abhängigkeit mit genauer Version,
 Zweck, Herkunft und SPDX-Lizenz (SPEC.md Abschnitt 5.4). Die maschinenlesbare
 Fassung ist die `sbom.json` jeder Freigabe; `release/go-licenses.json` ordnet jedem
@@ -47,7 +47,7 @@ Programmarchivs):
 | `filippo.io/hpke` | v0.4.0 | von `filippo.io/age` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
 | `github.com/AdguardTeam/dnsproxy` | v0.87.2 | DNS-Filter: Annahme der Anfragen aus dem Tunnel, Cache, DoH-Weiterleitung (S6) | https://proxy.golang.org/ | Apache-2.0 |
 | `github.com/AdguardTeam/urlfilter` | v0.23.4 | DNS-Filter: Parser der Filterlisten; der Abgleich läuft in einer eigenen kompakten Tabelle (S6) | https://proxy.golang.org/ | GPL-3.0-only |
-| `github.com/AdguardTeam/golibs` | v0.35.22 | von `dnsproxy` und `urlfilter` genutzt | https://proxy.golang.org/ | Unlicense |
+| `github.com/AdguardTeam/golibs` | v0.35.23 | von `dnsproxy` und `urlfilter` genutzt | https://proxy.golang.org/ | Unlicense |
 | `github.com/AdguardTeam/dnscrypt` | v0.0.3 | von `dnsproxy` genutzt (DNSCrypt wird nicht verwendet) | https://proxy.golang.org/ | Unlicense |
 | `github.com/ameshkov/dnsstamps` | v1.0.3 | von `dnsproxy` genutzt | https://proxy.golang.org/ | Unlicense |
 | `github.com/bluele/gcache` | v0.0.2 | von `dnsproxy` genutzt (nur im QUIC-Server, den FamilienWölkchen nicht startet) | https://proxy.golang.org/ | MIT |
