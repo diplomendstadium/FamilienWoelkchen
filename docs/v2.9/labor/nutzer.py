@@ -103,7 +103,7 @@ def nachher(alt):
     ok(neu["xmpp"] == alt["xmpp"], "XMPP: Kontaktliste unverändert")
     ok(neu["stil"] == alt["stil"], "Erscheinungsbild unverändert")
     c, b = curl("lernen.familie.test", "/api/konto", "-H", "Content-Type: application/json", "-H", "Origin: https://lernen.familie.test",
-                "-d", json.dumps({"name": "nachher_1", "passwort": "geheim-2026", "code": g["code"]}))
+                "-d", json.dumps({"name": g.get("neuer_name", "nachher_1"), "passwort": "geheim-2026", "code": g["code"]}))
     ok(c in (200, 201), f"Lernspiele: vor dem Umzug verteilter Einladungscode gilt ({c} {b[:80]!r})")
     r = xmpp("empfangen", *g["xmpp"][1], "4")
     ok(any(n["text"] == "wartet auf dich" for n in r.get("nachrichten", [])), f"XMPP: vor dem Umzug wartende Nachricht kommt an ({r})")

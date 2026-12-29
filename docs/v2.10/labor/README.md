@@ -22,7 +22,8 @@ Merkmalen eines iPhones und eines Windows-Rechners und wertet den Mitschnitt bei
 | x | Mitschnitt nach dem Update: eine Adresse, eine TTL, keine Zeitstempel, keine Geräteports |
 | q | Schlüsseltausch aller Dienste, neues VPN-Gerät mit Zusatzschlüssel, Selbsttest, Etherpad |
 | d | Angehaltene Verwaltungsbereiche starten von selbst; was nicht oben bleibt, wird gemeldet |
-| n | Hybrider Sicherungsschlüssel, neue VM, ein Restore-Befehl, danach alle Geräte ohne Änderung |
+| n | Hybrider Sicherungsschlüssel, Vollbackup, neue VM mit frischer Installation |
+| e | Ein Restore-Befehl, danach alle Geräte ohne Änderung |
 | b | Selbsttest, Integritätsprüfung, AppArmor |
 
 Ergebnis: [abnahme-ergebnis.txt](abnahme-ergebnis.txt).

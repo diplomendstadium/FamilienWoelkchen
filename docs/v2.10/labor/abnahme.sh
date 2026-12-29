@@ -7,14 +7,15 @@
 #   x  Mixer: was der Anbieter nach dem Update sieht
 #   q  Postquanten: Dienste, neues VPN-Gerät mit Zusatzschlüssel, Etherpad
 #   d  Dienste: angehaltene Verwaltung, behobene Ereignisse
-#   n  neuer Sicherungsschlüssel, Neuinstallation, Einspielen, alle Geräte
+#   n  neuer Sicherungsschlüssel, Vollbackup, Neuinstallation
+#   e  Einspielen mit einem Befehl, danach alle Geräte ohne Änderung
 #   b  Betrieb nach allem: Selbsttest, Integrität, AppArmor
 set -u
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 root=$here/../../..
 V=$root/docs/s1/labor/vm.sh
 L=${FW_LABOR:-$HOME/.cache/fw-labor}
-rel=$1; teile=${2:-auxqdnb}
+rel=$1; teile=${2:-auxqdneb}
 n=${FW_LABOR_NETZ:-s1-netz}; z=${FW_LABOR_ZIEL:-v210-ziel}; neu=${FW_LABOR_NEU:-v210-neu}; anb=${FW_LABOR_ANB:-v14-anb}
 W=$L/v210/lauf; mkdir -p "$W"; chmod 700 "$W"
 [ ! -f "$W/ziel" ] || z=$(cat "$W/ziel")
@@ -65,6 +66,13 @@ einspielen() { a=$1; shift; { tr -d '\n' < "$W/schluessel.txt"; cat "$a"; } | in
 pads() { bis 120 'br etherpad.status | feld "d[\"uebersicht\"][\"pads\"]" | grep -q "^[0-9]"'; br etherpad.status | feld "d['uebersicht']['pads']"; }
 uebrig() { innen 'sudo sh -c "ls -A /var/lib/familienwoelkchen/vollbackup /var/lib/familienwoelkchen/wiederherstellung-bereit /srv/xmpp/daten/fw-schnappschuss /srv/xmpp/daten.alt /srv/nextcloud/daten.alt /srv/nextcloud/daten.wiederherstellung /var/lib/familienwoelkchen-betrieb/vollbackup-sperre.json 2>/dev/null"' | grep -v ':$' | tr '\n' ' '; }
 
+# auffrischen: neuer GPS-Link und Einladungscode; „nutzer nachher“ verbraucht den Code.
+auffrischen() {
+	"$V" scp "$z" "$here/auffrischen.py" vm:/home/labor/auffrischen.py
+	aussen 'cat /home/labor/geraete.json' | innen 'sudo python3 -I /home/labor/auffrischen.py' > "$tmp/geraete.json" && [ -s "$tmp/geraete.json" ] && "$V" scp "$n" "$tmp/geraete.json" vm:/home/labor/geraete.json
+}
+# wartende_nachricht: Anna schreibt Bert, der nicht verbunden ist.
+wartende_nachricht() { aussen "timeout 90 python3 -I /home/labor/xmpp-labor.py senden $(aussen 'python3 -c "import json; g=json.load(open(\"/home/labor/geraete.json\")); print(*[repr(x) for x in g[\"xmpp\"][0]], g[\"xmpp\"][1][0])"') 'wartet auf dich'"; }
 anbieter() { "$V" ssh "$anb" "$@"; }
 vs() { rpc vpn "$@"; }
 einspielen_mit() { k=$1; a=$2; shift 2; { tr -d '\n' < "$k"; cat "$a"; } | innen "sudo familienwoelkchen restore --archiv - $*"; }
@@ -79,6 +87,7 @@ geraet() {
 	"$V" scp "$n" "$tmp/$1.conf" "vm:/home/labor/$1.conf"
 	aussen "sudo sh -c 'sed -i \"s|<PRIVATER_SCHLUESSEL>|\$(cat /home/labor/$1.key)|\" /home/labor/$1.conf; sh /home/labor/geraet.sh auf $1 /home/labor/$1.conf'" >/dev/null
 	[ -z "${2:-}" ] || vs modus "{\"id\":\"$(cat "$W/$1.id")\",\"modus\":\"$2\"}" > "$tmp/modus"
+	[ -z "${2:-}" ] || grep -q '"ok":true' "$tmp/modus" || { cut -c1-300 "$tmp/modus"; return 1; }
 }
 geht() { aussen "sudo ip netns exec $1 curl -s -m 15 -o /dev/null -w '%{http_code}' --cacert /home/labor/pebble.pem --resolve familie.test:443:198.51.100.10 https://familie.test/" | grep -q 200; }
 # Mitschnitt auf der Tunnelschnittstelle des Anbieters, während beide Geräte senden.
@@ -91,6 +100,10 @@ mitschnitt() {
 }
 sicht() { python3 -c "import json; r=json.load(open('$W/sicht-$1.json')); print(int(bool($2)))"; }
 db() { innen "sudo python3 -I -c \"import sqlite3; c=sqlite3.connect('/var/lib/familienwoelkchen-betrieb/betrieb.db'); [print(*r) for r in c.execute(\\\"$1\\\")]; c.commit()\""; }
+# Abfragen für bis: einfache Anführungszeichen, weil bis den Text noch einmal auswertet.
+gemeldet() { db "SELECT count(*) FROM event WHERE code='DIENST_AUSGEFALLEN' AND param='verwaltung-mail' AND last_seen >= $1"; }
+ausfaelle_offen() { db "SELECT count(*) FROM event WHERE code='DIENST_AUSGEFALLEN' AND resolved_at IS NULL"; }
+auftrag() { db "SELECT state FROM job WHERE kind='$1' AND id > $2"; }
 
 for t in $(echo "$teile" | sed 's/./& /g'); do case $t in
 a)
@@ -101,6 +114,8 @@ innen 'sudo sh -c "cat > /etc/familienwoelkchen/testlabor.json"' < "$W/testlabor
 innen 'sudo sh -c "systemctl stop caddy; rm -rf /var/lib/caddy/.local/share/caddy/certificates /var/lib/caddy/.local/share/caddy/acme; systemctl start caddy; systemctl reset-failed"'
 bis 180 'web familie.test / | grep -q Willkommen'; bis 180 'web cloud.familie.test /login | grep -qi nextcloud'
 innen 'sudo systemctl start familienwoelkchen-xmpp-zertifikat.service familienwoelkchen-mail-zertifikat.service'; ruhig
+# ca gibt der Netz-VM die Adressen .20 bis .59; .20 und .21 gehören hier der Anbieter-VM.
+aussen 'for i in 20 21; do sudo ip addr del 198.51.100.$i/24 dev ens4 2>/dev/null; done; for g in b c d f; do sudo sh /home/labor/geraet.sh ab $g; done; sudo ip neigh flush dev ens4'; innen 'sudo ip neigh flush dev ens4'
 aussen "sudo sh /home/labor/geraet.sh auf a /home/labor/a.conf" >/dev/null
 anbieter 'cat /home/labor/kunde1.conf' > "$tmp/k1"
 python3 -c "import json; print(json.dumps({'konfig': open('$tmp/k1').read(), 'name': 'Labor'}))" > "$tmp/k.json"; "$V" scp "$z" "$tmp/k.json" vm:/home/labor/k.json
@@ -112,8 +127,7 @@ geraet b anbieter; geraet c anbieter; bis 60 'geht b && geht c'; pruef $? "zwei 
 mitschnitt vorher
 # Was seit der v2.9-Abnahme abgelaufen ist, neu anlegen: Pads, GPS-Link, Einladungscode.
 innen "cd /opt/familienwoelkchen-etherpad/aktuell/src && NODE_EXTRA_CA_CERTS=/home/labor/pebble.pem node --require tsx/cjs /home/labor/pad-pruefen.cjs anlegen 3" 2>&1 | tail -1 | sed 's/^/  /'
-"$V" scp "$z" "$here/auffrischen.py" vm:/home/labor/auffrischen.py
-aussen 'cat /home/labor/geraete.json' | innen 'sudo python3 -I /home/labor/auffrischen.py' > "$tmp/geraete.json" && [ -s "$tmp/geraete.json" ] && "$V" scp "$n" "$tmp/geraete.json" vm:/home/labor/geraete.json
+auffrischen
 nutzer vorher; pads > "$W/pads"; dienste_laufend > "$W/dienste"; echo "  Pads: $(cat "$W/pads"), laufende Dienste: $(wc -l < "$W/dienste")"
 db "SELECT value FROM setting WHERE key='sicherung.empfaenger'" | cut -c1-12 | sed 's/^/  Sicherungsschlüssel: /'
 vollbackup > "$W/alt-v29.age"; tail -1 "$tmp/voll" | sed 's/^/  v2.9-Vollbackup: /'
@@ -133,7 +147,7 @@ d=$(fehlende); pruef $([ -z "$d" ]; echo $?) "alle Dienste laufen ${d:+(fehlt: $
 innen 'sudo familienwoelkchen update' > "$tmp/u2" 2>&1; rc=$?
 [ $rc = 0 ] && [ "$(db "SELECT count(*) FROM event WHERE code='JOB_FEHLGESCHLAGEN' AND param='update-sofort' AND resolved_at IS NULL")" = 0 ]; pruef $? "früherer Fehlschlag gilt nach dem nächsten gelungenen Lauf als behoben"; ruhig
 j0=$(db "SELECT coalesce(max(id),0) FROM job"); innen 'sudo familienwoelkchen broker-anfrage --roh "{\"v\":1,\"op\":\"job.starten\",\"args\":{\"art\":\"lueckenabgleich\"}}"' > "$tmp/la"
-bis 90 '[ "$(db "SELECT state FROM job WHERE kind=\"lueckenabgleich\" AND id > $j0")" = succeeded ]'; pruef $? "Lückenabgleich gelingt ($(db "SELECT count(*) FROM vuln_result") Bestandteile)"; ruhig
+bis 90 '[ "$(auftrag lueckenabgleich $j0)" = succeeded ]'; pruef $? "Lückenabgleich gelingt ($(db "SELECT count(*) FROM vuln_result") Bestandteile)"; ruhig
 bis 60 'geht a && geht b && geht c'; pruef $? "VPN-Geräte ohne Zusatzschlüssel unverändert verbunden"
 nutzer nachher; [ "$(pads)" = "$(cat "$W/pads")" ]; pruef $? "Pads vollständig"
 einspielen_mit "$W/schluessel-alt.txt" "$W/alt-v29.age" --pruefen > "$tmp/p" 2>&1; pruef $? "Archiv aus v2.9 mit klassischem Schlüssel lesbar" ;;
@@ -146,7 +160,8 @@ pruef $([ "$(sicht nachher "r['syn']>0 and r['zeitstempel']==0")" = 1 ]; echo $?
 pruef $([ "$(sicht nachher "r['geraeteports']==0 and r['ports_unter_1024']==0")" = 1 ]; echo $?) "kein Quellport eines Geräts"
 pruef $([ "$(sicht nachher "r['df_mit_id']==0 and r['id_folgen']<=1")" = 1 ]; echo $?) "keine fortlaufenden IP-Kennungen"
 r=$(aussen "sudo ip netns exec c curl -s -m 40 -o /dev/null -w '%{http_code} %{size_download} %{speed_download}' 'https://speed.cloudflare.com/__down?bytes=20000000'"); echo "  Download durch den Mixer: $r"
-pruef $(echo "$r" | grep -q '^200 20000000 '; echo $?) "Namensauflösung und großer Download durch den Mixer" ;;
+pruef $(echo "$r" | grep -q '^200 20000000 '; echo $?) "Namensauflösung und großer Download durch den Mixer"
+aussen 'sudo ip netns exec c ping -c 4 -W 3 -M dont -s 3000 1.1.1.1' | grep -q ' 0% packet loss'; pruef $? "zerlegte Pakete kommen vollständig an" ;;
 q)
 echo "== q: Postquanten"
 aussen 'sh /home/labor/tls.sh' > "$tmp/tls"; sed 's/^/  /' "$tmp/tls"
@@ -168,21 +183,26 @@ t1=$(innen 'date +%s'); innen 'sudo systemctl stop familienwoelkchen-verwaltung@
 bis 130 'innen "systemctl is-active familienwoelkchen-verwaltung@mail familienwoelkchen-verwaltung@vpn" | grep -c "^active" | grep -q 2'; pruef $? "angehaltene Verwaltungsbereiche starten nach $(($(innen 'date +%s') - t1)) s von selbst"
 [ "$(db "SELECT count(*) FROM event WHERE code='DIENST_AUSGEFALLEN' AND last_seen >= $t1")" = 0 ]; pruef $? "keine Meldung und keine Mail"
 innen 'sudo systemctl stop familienwoelkchen-verwaltung@mail.service'
-bis 130 '[ "$(db "SELECT count(*) FROM event WHERE code=\"DIENST_AUSGEFALLEN\" AND param=\"verwaltung-mail\" AND last_seen >= $t1")" = 1 ]'; pruef $? "bleibt er nicht oben, folgt die Meldung"
-innen 'sudo systemctl start familienwoelkchen-verwaltung@mail.service'; bis 130 '[ "$(db "SELECT count(*) FROM event WHERE code=\"DIENST_AUSGEFALLEN\" AND resolved_at IS NULL")" = 0 ]'; pruef $? "läuft er wieder, gilt sie als behoben" ;;
+bis 130 '[ "$(gemeldet $t1)" = 1 ]'; pruef $? "bleibt er nicht oben, folgt die Meldung"
+innen 'sudo systemctl start familienwoelkchen-verwaltung@mail.service'; bis 130 '[ "$(ausfaelle_offen)" = 0 ]'; pruef $? "läuft er wieder, gilt sie als behoben" ;;
 n)
 echo "== n: neuer Sicherungsschlüssel und Neuinstallation"
 innen "printf 'sicherung\nnotiert\n' | sudo script -qec 'familienwoelkchen sicherungsschluessel neu' /dev/null" | tr -d '\r' | grep -ao 'AGE-SECRET-KEY-PQ-1[0-9A-Z]*' | head -1 > "$W/schluessel.txt"
 pruef $([ -s "$W/schluessel.txt" ] && db "SELECT value FROM setting WHERE key='sicherung.empfaenger'" | grep -q '^age1pq1'; echo $?) "neuer hybrider Sicherungsschlüssel"
-nutzer vorher >/dev/null; ruhig; vollbackup > "$W/neu.age"; tail -1 "$tmp/voll" | sed 's/^/  Vollbackup: /'
+auffrischen; wartende_nachricht | sed 's/^/  wartende Nachricht: /'; nutzer vorher; ruhig; vollbackup > "$W/neu.age"; tail -1 "$tmp/voll" | sed 's/^/  Vollbackup: /'
 "$L/bin/age" --version | sed 's/^/  Programm age /'; "$L/bin/age" -d -i "$W/schluessel.txt" "$W/neu.age" 2>"$tmp/age" | tar -tf - > "$tmp/inhalt" 2>/dev/null; echo "  mit dem Programm age: $(wc -l < "$tmp/inhalt") Einträge $(head -1 "$tmp/age")"
 ! einspielen_mit "$W/schluessel-alt.txt" "$W/neu.age" --pruefen > "$tmp/p" 2>&1; pruef $? "alter Schlüssel öffnet das neue Archiv nicht"
 "$V" stop "$z"; z=$neu; "$V" rm "$z" 2>/dev/null; echo "$z" > "$W/ziel"; t0=$(date +%s)
 "$V" start "$z" 4096 2293 32 198.51.100.10 | tail -1 | sed 's/^/  /'
 FW_LABOR_PROFIL="$W/testlabor.json" "$root/docs/s3/labor/installieren.sh" "$z" "$rel" 1 -- --domain familie.test --ipv6 nein --nextcloud-gb 5 --komponenten $alle | tail -1 | sed 's/^/  /'
-pruef $([ "$(version)" = v2.10 ]; echo $?) "frische Installation nach $(($(date +%s) - t0)) s"; hilfen
+pruef $([ "$(version)" = v2.10 ]; echo $?) "frische Installation nach $(($(date +%s) - t0)) s"; hilfen ;;
+e)
+echo "== e: Einspielen und alle Geräte"
+# Läuft auf dem neuen Server gerade einer der ersten geplanten Aufträge, lehnt restore ab.
+ruhig
 einspielen_mit "$W/schluessel.txt" "$W/neu.age" --ja > "$tmp/r" 2>&1; rc=$?; tail -4 "$tmp/r" | sed 's/^/  | /'; pruef $rc "Vollbackup mit hybridem Schlüssel eingespielt"
 bis 60 'web familie.test / | grep -q Willkommen'; bis 90 'geht a && geht b && geht c && geht d'; pruef $? "alle VPN-Geräte mit und ohne Zusatzschlüssel ohne Änderung verbunden"
+ruhig # Das Erscheinungsbild setzt ein Folgeauftrag um.
 nutzer nachher; [ "$(pads)" = "$(cat "$W/pads")" ]; pruef $? "Pads vollständig"
 [ -z "$(uebrig)" ]; pruef $? "keine Reste $(uebrig)"; d=$(fehlende); pruef $([ -z "$d" ]; echo $?) "dieselben Dienste laufen wie vorher ${d:+(fehlt: $d)}" ;;
 b)

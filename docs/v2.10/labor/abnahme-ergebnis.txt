@@ -1,0 +1,161 @@
+Laborabnahme v2.10, 29. Dezember 2026, amd64 (KVM), Testbuild des Programmstands f93c8fb.
+Aufruf: abnahme.sh (Teile a u x q d n e b).
+
+Zusammengesetzt aus zwei Läufen mit demselben Testbuild. Die Teile a, u, x, q und d stammen aus
+dem ersten. Dort meldete Teil n drei Fehler der Prüfungen: Einladungscode und wartende Nachricht
+waren schon in Teil u verbraucht, und das Erscheinungsbild wurde geprüft, bevor der
+Folgeauftrag es gesetzt hatte. Teil n lief mit berichtigten Prüfungen neu.
+
+Das erste Einspielen lehnte der neue Server dabei ab, weil gerade einer seiner ersten geplanten
+Aufträge lief („Gerade läuft ein anderer Auftrag … wiederhole den Befehl“); verändert wurde
+nichts. Teil e wartet das seitdem ab und lief danach auf derselben VM.
+
+Die eine FEHLER-Zeile in Teil e lag am Namen des Testkontos, der einem vorhandenen zu ähnlich
+war. Von Hand mit anderem Namen nachgeprüft: Der Code gilt genau einmal. Das Skript ist
+berichtigt.
+
+== a: Ausgangslage auf v2.9
+OK      Ausgangsverbindung hinterlegt
+OK      zwei Geräte im Mixer (ohne Zusatzschlüssel)
+  Verbindungen: ios 4/4, windows 4/4
+  Anbieter sieht: {"pakete": 69, "absender": ["10.99.0.2"], "ttl": [63, 127], "tos": [0, 8, 72], "zeitstempel": 8, "syn": 8, "geraeteports": 69, "ports_unter_1024": 0, "df_mit_id": 20, "id_folgen": 24}
+  Fehler: 0
+OK      VPN-Gerät: Startseite durch den Tunnel (200)
+OK      Nextcloud-Programm: angemeldet, 323 Einträge
+OK      Nextcloud-Programm: Datei lesbar
+OK      Mailprogramm: angemeldet (1798297306/1 2 4 5 6 7 8 9 10 11 12)
+OK      Chat-App: angemeldet, Kontakte {'bert@xmpp.familie.test': 'both'}
+OK      Chat-App: verschicktes Bild noch abrufbar (200)
+OK      OwnTracks: Standort angenommen (200)
+OK      GPS: verschickter Link zeigt den Standort (200)
+OK      Lernspiele: Kind meldet sich an (200)
+OK      Impressum
+OK      AudioTeppich: Proxy nimmt die gespeicherte Adresse an (204)
+  Pads: 6, laufende Dienste: 26
+  Sicherungsschlüssel: age1hndxy3fv
+  v2.9-Vollbackup: geliefert 2728492600 von 2728492600
+OK      Messung taugt: Auf v2.9 sind die Geräte unterscheidbar
+== u: Update v2.9 → v2.10
+  frei vor dem Update:  7.0G
+  Dauer: 72 s
+  FamilienWölkchen: installiert (v2.10)
+OK      Update mit 7 GiB frei, ohne SSH-Bestätigung
+OK      alle Dienste laufen 
+OK      früherer Fehlschlag gilt nach dem nächsten gelungenen Lauf als behoben
+OK      Lückenabgleich gelingt (444 Bestandteile)
+OK      VPN-Geräte ohne Zusatzschlüssel unverändert verbunden
+OK      VPN-Gerät: Startseite durch den Tunnel (200)
+OK      Nextcloud-Programm: angemeldet, 323 Einträge
+OK      Nextcloud-Programm: Datei lesbar
+OK      Mailprogramm: angemeldet (1798297306/1 2 4 5 6 7 8 9 10 11 12)
+OK      Chat-App: angemeldet, Kontakte {'bert@xmpp.familie.test': 'both'}
+OK      Chat-App: verschicktes Bild noch abrufbar (200)
+OK      OwnTracks: Standort angenommen (200)
+OK      GPS: verschickter Link zeigt den Standort (200)
+OK      Lernspiele: Kind meldet sich an (200)
+OK      Impressum
+OK      AudioTeppich: Proxy nimmt die gespeicherte Adresse an (204)
+OK      Nextcloud: jede Datei mit gleichem ETag, nichts wird neu übertragen
+OK      Mail: gleiche UIDs, nichts wird neu geladen (1798297306/1 2 4 5 6 7 8 9 10 11 12)
+OK      XMPP: Kontaktliste unverändert
+OK      Erscheinungsbild unverändert
+OK      Lernspiele: vor dem Umzug verteilter Einladungscode gilt (200 b'{"angemeldet":true,"name":"nachher_1"}')
+OK      XMPP: vor dem Umzug wartende Nachricht kommt an ({'ok': True, 'nachrichten': [{'von': 'anna@xmpp.familie.test', 'text': 'wartet auf dich'}]})
+OK      XMPP: Mitglied kommt weiter in den Gruppenchat ({'ok': True, 'nachrichten': [{'raum': 'familie@gruppen.xmpp.familie.test', 'von': 'anna', 'text': 'hallo', 'verlauf': True}]})
+OK      Pads vollständig
+OK      Archiv aus v2.9 mit klassischem Schlüssel lesbar
+== x: Sicht des VPN-Anbieters
+  Verbindungen: ios 4/4, windows 4/4
+  Anbieter sieht: {"pakete": 67, "absender": ["10.99.0.2"], "ttl": [64], "tos": [0], "zeitstempel": 0, "syn": 8, "geraeteports": 0, "ports_unter_1024": 0, "df_mit_id": 0, "id_folgen": 0}
+OK      eine Absenderadresse
+OK      TTL überall 64, DSCP überall 0
+OK      keine TCP-Zeitstempel
+OK      kein Quellport eines Geräts
+OK      keine fortlaufenden IP-Kennungen
+  Download durch den Mixer: 200 20000000 3742752
+OK      Namensauflösung und großer Download durch den Mixer
+OK      zerlegte Pakete kommen vollständig an
+== q: Postquanten
+  443 X25519MLKEM768 X25519
+  993 X25519MLKEM768 X25519
+  465 X25519MLKEM768 X25519
+  25 X25519MLKEM768 X25519
+  5222 X25519MLKEM768 X25519
+  5223 X25519MLKEM768 X25519
+OK      alle sechs Ports hybrid, klassische Clients verbinden sich weiter
+OK      neues VPN-Gerät verbunden
+OK      nur das neue Gerät hat einen Zusatzschlüssel
+OK      der Zusatzschlüssel wird später nicht mehr angezeigt
+OK      ohne den Zusatzschlüssel keine Verbindung
+OK      nach Neustart des Dienstes weiter verbunden
+OK      keine Schlüsseldatei übrig
+  | [Hinweis] Verschlüsselung – Schutz vor Quantencomputern
+  |     Schlüsseltausch mit ML-KEM ausgehandelt auf: 25, 443, 465, 993, 5223, SSH. Der Sicherungsschlüssel stammt aus der Zeit vor v2.10 und ist klassisch. VPN-Geräte ohne Zusatzschlüssel: 3. Sie funktionieren unverändert weiter.
+  |     Nächster Schritt: Einen neuen Sicherungsschlüssel erzeugen: „sudo familienwoelkchen sicherungsschluessel neu“. Den alten für vorhandene Archive aufheben. Bei Gelegenheit diese Geräte in der VPN-Verwaltung neu einrichten und den alten Eintrag löschen.
+  | 
+OK      Selbsttest misst alle Dienste
+OK      Etherpad 3.5.0: 9 Editorprüfungen
+== d: Dienstüberwachung
+OK      Ruhezeit nach dem Auftrag vorbei
+OK      angehaltene Verwaltungsbereiche starten nach 11 s von selbst
+OK      keine Meldung und keine Mail
+OK      bleibt er nicht oben, folgt die Meldung
+OK      läuft er wieder, gilt sie als behoben
+== n: neuer Sicherungsschlüssel und Neuinstallation
+OK      neuer hybrider Sicherungsschlüssel
+  wartende Nachricht: {"ok": true}
+OK      VPN-Gerät: Startseite durch den Tunnel (200)
+OK      Nextcloud-Programm: angemeldet, 323 Einträge
+OK      Nextcloud-Programm: Datei lesbar
+OK      Mailprogramm: angemeldet (1798297306/1 2 4 5 6 7 8 9 10 11 12)
+OK      Chat-App: angemeldet, Kontakte {'bert@xmpp.familie.test': 'both'}
+OK      Chat-App: verschicktes Bild noch abrufbar (200)
+OK      OwnTracks: Standort angenommen (200)
+OK      GPS: verschickter Link zeigt den Standort (200)
+OK      Lernspiele: Kind meldet sich an (200)
+OK      Impressum
+OK      AudioTeppich: Proxy nimmt die gespeicherte Adresse an (204)
+  Vollbackup: geliefert 2728503275 von 2728503275
+  Programm age v1.4.0
+  mit dem Programm age: 26 Einträge 
+OK      alter Schlüssel öffnet das neue Archiv nicht
+  VM v210-neu läuft (amd64, SSH-Port 2293, Labor-IP 198.51.100.10)
+  Installation 1 in v210-neu beendet mit Exitcode 0
+OK      frische Installation nach 358 s
+== e: Einspielen und alle Geräte
+  | 
+  | Fertig. Alle wiederhergestellten Dienste laufen wieder, niemand muss an seinen Geräten etwas ändern.
+  | Die Passwörter der Verwaltungsbereiche sind die dieser Installation. Mit „sudo familienwoelkchen selbsttest“ prüfst du alles auf einmal.
+  | Nextcloud: Es gelten wieder die Konten der Sicherung, auch für hausmeister; das bei der Installation gezeigte Nextcloud-Passwort gilt nicht mehr.
+OK      Vollbackup mit hybridem Schlüssel eingespielt
+OK      alle VPN-Geräte mit und ohne Zusatzschlüssel ohne Änderung verbunden
+OK      VPN-Gerät: Startseite durch den Tunnel (200)
+OK      Nextcloud-Programm: angemeldet, 323 Einträge
+OK      Nextcloud-Programm: Datei lesbar
+OK      Mailprogramm: angemeldet (1798297306/1 2 4 5 6 7 8 9 10 11 12)
+OK      Chat-App: angemeldet, Kontakte {'bert@xmpp.familie.test': 'both'}
+OK      Chat-App: verschicktes Bild noch abrufbar (200)
+OK      OwnTracks: Standort angenommen (200)
+OK      GPS: verschickter Link zeigt den Standort (200)
+OK      Lernspiele: Kind meldet sich an (200)
+OK      Impressum
+OK      AudioTeppich: Proxy nimmt die gespeicherte Adresse an (204)
+OK      Nextcloud: jede Datei mit gleichem ETag, nichts wird neu übertragen
+OK      Mail: gleiche UIDs, nichts wird neu geladen (1798297306/1 2 4 5 6 7 8 9 10 11 12)
+OK      XMPP: Kontaktliste unverändert
+OK      Erscheinungsbild unverändert
+FEHLER  Lernspiele: vor dem Umzug verteilter Einladungscode gilt (400 b'{"fehler":"Diesen Namen gibt es schon (oder einen, der fast genauso aussieht). B')
+OK      XMPP: vor dem Umzug wartende Nachricht kommt an ({'ok': True, 'nachrichten': [{'von': 'anna@xmpp.familie.test', 'text': 'wartet auf dich'}]})
+OK      XMPP: Mitglied kommt weiter in den Gruppenchat ({'ok': True, 'nachrichten': []})
+OK      Pads vollständig
+OK      keine Reste 
+OK      dieselben Dienste laufen wie vorher 
+== b: Betrieb
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+OK      Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      Integritätsprüfung ohne Befund
+OK      AppArmor hat nichts verweigert
+OK      keine fehlgeschlagene Unit 
+
+Abnahme v2.10 (Teile eb): 27 Prüfungen, 1 Fehler
