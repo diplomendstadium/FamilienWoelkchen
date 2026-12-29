@@ -1,6 +1,6 @@
 # FamilienWölkchen – Arbeitsprozess
 
-Aktuelle Softwareversion: **v2.10**. Stand: 29. Dezember 2026.
+Aktuelle Softwareversion: **v2.11**. Stand: 30. Dezember 2026.
 Produktspezifikation: [SPEC.md](SPEC.md). Arbeitsauftrag: [PROMPT.md](PROMPT.md).
 
 Dieses Dokument beschreibt, wie FamilienWölkchen entwickelt, geprüft und
@@ -263,16 +263,21 @@ beauftragt:
 2. **Aufräumen:** Hat der Herausgeber für die Version Dateien in die
    Entwicklungsumgebung kopiert, die inzwischen eingearbeitet und nicht mehr nötig
    sind, löscht der Agent sie. Hat er keine bereitgestellt, entfällt der Schritt.
-3. **SPEC.md und PROMPT.md:** Alle Änderungen und Entscheidungen der Version werden
+3. **Kryptografie prüfen:** Der Agent prüft kurz, ob alle Verfahren aus dem Register
+   `internal/krypto` noch als sicher gelten, und erneuert den Abschnitt „Prüfung für vX.Y“
+   in `docs/kryptografie.md` (Umfang, Quellen und Folgen: SPEC.md 6.3). Rät eine der
+   dort genannten Stellen von einem Verfahren ab, legt er dem Herausgeber Optionen mit
+   Empfehlung vor.
+4. **SPEC.md und PROMPT.md:** Alle Änderungen und Entscheidungen der Version werden
    eingearbeitet, so dass beide den abschließend implementierten Stand der neuesten
    Version beschreiben und als Vorlage für eine neue, eigenständige Entwicklung
    taugen. Überholtes aus älteren Versionen wird gestrichen oder ersetzt
    (Abschnitt 24.1).
-4. **README:** Das README für GitHub wird an die neue Version angepasst.
-5. **GitHub:** Der Agent stellt die Version so weit fertig, wie es ohne den
+5. **README:** Das README für GitHub wird an die neue Version angepasst.
+6. **GitHub:** Der Agent stellt die Version so weit fertig, wie es ohne den
    Herausgeber geht: Commits, Push auf `main`, Release-Notes, Abnahmeberichte und
    die vorbereitete Freigabe nach Abschnitt 26.1.
-6. **Signieren und Freigeben:** Zum Schluss legt er die fertig ausgefüllten Befehle
+7. **Signieren und Freigeben:** Zum Schluss legt er die fertig ausgefüllten Befehle
    zum Signieren und Freigeben nach Abschnitt 26.2 mit der Freigabe-Commit-ID vor.
 
 ## 25. Primärquellen und erneute Prüfung
@@ -398,7 +403,7 @@ eingerichtetem GitHub-Schreibzugang. Sie erzeugt keine neuen Signierschlüssel.
 ```bash
 set -euo pipefail
 
-FW_VERSION='v2.10'
+FW_VERSION='v2.11'
 FW_SIGNING_KEY='/ABSOLUTER/PFAD/ZUM/SSH-SIGNIERSCHLUESSEL'
 FW_SIGNING_PUBLIC_KEY="${FW_SIGNING_KEY}.pub"
 FW_RELEASE_DIR="dist/${FW_VERSION}"

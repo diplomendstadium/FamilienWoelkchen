@@ -4,7 +4,7 @@
 <img src="https://raw.githubusercontent.com/diplomendstadium/FamilienWoelkchen/statistik/statistik.svg" width="100%" alt="FamilienWölkchen in Zahlen: Zeilen Code, Größe des Repositorys, Datum des ersten Releases, Zahl der Releases, durchschnittlicher Abstand zwischen zwei Releases und Alter des neuesten Releases, täglich neu gezählt">
 </p>
 
-Stand: 29. Dezember 2026, Version v2.10. Lizenz: eigener Code [MIT](LICENSE); das
+Stand: 30. Dezember 2026, Version v2.11. Lizenz: eigener Code [MIT](LICENSE); das
 ausgelieferte Programm steht als Ganzes unter GPL-3.0, weil es den Listenparser AdGuard
 urlfilter (GPL-3.0) enthält (Einzelheiten in [DEPENDENCIES.md](DEPENDENCIES.md)).
 Was sich von Version zu Version geändert hat, steht in [CHANGELOG.md](CHANGELOG.md).
@@ -69,7 +69,7 @@ FamilienWölkchen bietet:
 - **Drei Verwaltungsseiten** für Betrieb, E-Mail und VPN, die zeigen, ob alles
   läuft, und Sicherungen erstellen. Nach der Installation erledigst du dort alles
   per Mausklick, auch Etherpad wieder einschalten, mehr Speicher für Nextcloud und
-  das Aussehen: bunte „Neon-Werkstatt“, „Matrix“, „Schlicht hell“ oder „Schlicht dunkel“. Bei
+  das Aussehen: „Matrix“, bunte „Neon-Werkstatt“, „Schlicht hell“ oder „Schlicht dunkel“. Bei
   Problemen schickt der Server eine Mail; während Updates und Wartung, wenn Dienste
   planmäßig kurz stehen, bleibt sie aus.
   Updates spielt der Server jede Nacht selbst ein; neue FamilienWölkchen-Versionen
@@ -127,20 +127,20 @@ Werbung, Tauschbörsen oder Spam ist ebenfalls nicht möglich.
 
 <p>
 <img src="docs/bilder/startseite.png" width="49%" align="top" alt="Startseite mit grüner Anzeige „Eigenes VPN aktiv“, Links zu Nextcloud, Etherpad, den drei Verwaltungsbereichen und Sonstiges, unten Impressum, Version und Quelltext">
-<img src="docs/bilder/nextcloud-anmeldung.png" width="49%" align="top" alt="Anmeldeseite von Nextcloud im Stil von FamilienWölkchen mit Neon-Hintergrund und Wölkchen-Logo">
+<img src="docs/bilder/nextcloud-anmeldung.png" width="49%" align="top" alt="Anmeldeseite von Nextcloud im Stil von FamilienWölkchen mit stehendem Zeichenregen und Wölkchen-Logo">
 </p>
 <p>
 <img src="docs/bilder/vpn-anbieter.png" width="49%" align="top" alt="VPN-Verwaltung, Seite „VPN-Ausgangs-Mixer“">
 <img src="docs/bilder/admin-uebersicht.png" width="49%" align="top" alt="Übersicht des Adminbereichs mit CPU-, RAM- und Festplattenanzeige">
 </p>
 
-**Vier Erscheinungsbilder zur Wahl.** Die Bilder oben zeigen die Neon-Werkstatt, den
+**Vier Erscheinungsbilder zur Wahl.** Die Bilder oben zeigen Matrix, den
 Standard. Mit einem Klick im Adminbereich sehen alle Seiten so aus:
 
 | | Startseite | Adminbereich |
 |---|---|---|
-| **Neon-Werkstatt** (Standard) | <img src="docs/bilder/startseite.png" width="380" alt="Startseite in der Neon-Werkstatt"> | <img src="docs/bilder/admin-uebersicht.png" width="380" alt="Adminbereich in der Neon-Werkstatt"> |
-| **Matrix** (grüne Zeichen fallen im Hintergrund) | <img src="docs/bilder/matrix-startseite.png" width="380" alt="Startseite in Matrix: grüne Terminalschrift, links und rechts fallende grüne Zeichen auf Schwarz"> | <img src="docs/bilder/matrix-admin.png" width="380" alt="Adminbereich in Matrix"> |
+| **Matrix** (Standard, grüne Zeichen fallen im Hintergrund) | <img src="docs/bilder/startseite.png" width="380" alt="Startseite in Matrix: grüne Terminalschrift, links und rechts fallende grüne Zeichen auf Schwarz"> | <img src="docs/bilder/admin-uebersicht.png" width="380" alt="Adminbereich in Matrix"> |
+| **Neon-Werkstatt** | <img src="docs/bilder/neon-startseite.png" width="380" alt="Startseite in der Neon-Werkstatt"> | <img src="docs/bilder/neon-admin.png" width="380" alt="Adminbereich in der Neon-Werkstatt"> |
 | **Schlicht hell** | <img src="docs/bilder/hell-startseite.png" width="380" alt="Startseite in Schlicht hell: warmweiß mit Petrol"> | <img src="docs/bilder/hell-admin.png" width="380" alt="Adminbereich in Schlicht hell"> |
 | **Schlicht dunkel** | <img src="docs/bilder/dunkel-startseite.png" width="380" alt="Startseite in Schlicht dunkel: dunkelgrau mit Bernstein"> | <img src="docs/bilder/dunkel-admin.png" width="380" alt="Adminbereich in Schlicht dunkel"> |
 
@@ -154,7 +154,7 @@ Standard. Mit einem Klick im Adminbereich sehen alle Seiten so aus:
 > FamilienWölkchen in einer emulierten ARM-Maschine getestet, die Messwerte zum
 > Speicherbedarf stammen von x86-Servern.
 
-Diese Anleitung gilt für v2.10. Du brauchst:
+Diese Anleitung gilt für v2.11. Du brauchst:
 
 - einen frisch installierten Server mit Debian 13 (für amd64 oder arm64), der nur für
   FamilienWölkchen genutzt wird, als vollwertige virtuelle Maschine mit etwa
@@ -195,11 +195,11 @@ mkdir -p /root/familienwoelkchen && cd /root/familienwoelkchen
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.10/familienwoelkchen-install.sh
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.11/familienwoelkchen-install.sh
 ```
 
 ```bash
-curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.10/familienwoelkchen-install.sh.sig
+curl -fLO https://github.com/diplomendstadium/FamilienWoelkchen/releases/download/v2.11/familienwoelkchen-install.sh.sig
 ```
 
 Der öffentliche Schlüssel des Herausgebers lautet:
@@ -606,6 +606,10 @@ Im Adminbereich unter **XMPP** verwaltest du alles:
 - **Statistik.** Für 31 Tage siehst du Nachrichten je Tag (einzeln und in Gruppen),
   aktive Konten, Konten insgesamt, Uploads und den belegten Speicher. Wer mit wem
   schreibt, zählt der Server nicht.
+- **Reaktionen.** Auf Nachrichten lässt sich mit Emojis reagieren, einzeln und in
+  Gruppen, wenn die App es kann (etwa Conversations: Nachricht lange drücken). Auf
+  Gruppennachrichten aus der Zeit vor v2.11 geht das nicht. Die Emojis selbst sind
+  nicht Ende-zu-Ende-verschlüsselt, die Nachrichten schon.
 - **Grenzen.** Kein Chatverlauf auf dem Server; Nachrichten an ein Gerät, das 30 Tage
   nicht online war, verfallen. Gruppenchats sind nur für Mitglieder und merken sich
   die letzten 20 Nachrichten bis zum nächsten Neustart. Bilder und Dateien: höchstens
@@ -847,9 +851,9 @@ den Zustand der Dienste und die Ereignisse der letzten 90 Tage mit einem Vorschl
 was zu tun ist. Erledigte Ereignisse kannst du als behoben markieren.
 
 **Erscheinungsbild.** Auf der Übersicht des Adminbereichs wählst du unter
-„Erscheinungsbild“, wie alle Seiten und Nextcloud aussehen: **Neon-Werkstatt** (bunt,
-Standard nach der Installation), **Matrix** (grüne Zeichen fallen über schwarzen
-Hintergrund, grüne Schrift auf ruhigem Grund), **Schlicht hell** (warmweiß mit Petrol) oder **Schlicht dunkel** (dunkelgrau mit Bernstein). Die
+„Erscheinungsbild“, wie alle Seiten und Nextcloud aussehen: **Matrix** (Standard:
+grüne Zeichen fallen über schwarzen Hintergrund, grüne Schrift auf ruhigem Grund),
+**Neon-Werkstatt** (bunt), **Schlicht hell** (warmweiß mit Petrol) oder **Schlicht dunkel** (dunkelgrau mit Bernstein). Die
 schlichten Fassungen verzichten auf Verläufe, Leuchteffekte und Bewegung und sind auf
 gute Lesbarkeit ausgelegt. Wer auf dem eigenen Gerät „Bewegung reduzieren“ eingestellt
 hat, sieht den Zeichenregen stillstehen. Die Wahl gilt nach einigen Sekunden für alle Besucher und

@@ -1,6 +1,6 @@
 # Arbeitsauftrag für einen KI-Entwicklungsagenten: FamilienWölkchen
 
-Aktuelle Softwareversion: **v2.10**. Stand: 29. Dezember 2026.
+Aktuelle Softwareversion: **v2.11**. Stand: 30. Dezember 2026.
 Zielrepository: <https://github.com/diplomendstadium/FamilienWoelkchen>.
 
 ## Auftrag
@@ -28,6 +28,9 @@ Besonders wichtig und nie zu umgehen:
   Neue Hauptversionen übernimmst du, wenn die Tests bestehen; sonst bleibt die alte
   Version, und du begründest das in den Release-Notes und im Bericht an den
   Herausgeber (SPEC.md Abschnitte 0 und 5.4).
+- Mit jeder neuen Version prüfst du von selbst kurz an Primärquellen, ob alle
+  eingesetzten kryptografischen Verfahren noch als sicher gelten, und hältst das
+  Ergebnis in `docs/kryptografie.md` fest (SPEC.md Abschnitt 6.3).
 - Eigener Code steht unter MIT; freie Komponenten jeder OSI-Lizenz sind erlaubt,
   soweit sie im jeweiligen Programm verträglich sind, und ihre Lizenzpflichten
   werden erfüllt (SPEC.md Abschnitt 5.4).

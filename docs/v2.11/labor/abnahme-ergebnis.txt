@@ -1,0 +1,152 @@
+Laborabnahme v2.11, 29./30. Dezember 2026, amd64 (KVM), Testbuild des Programmstands 6a2c94e.
+Aufruf: abnahme.sh (Teile a u r m n e b) und bilder.sh.
+
+Zusammengesetzt aus mehreren Läufen mit demselben Testbuild; am Programm änderte sich
+dazwischen nichts. Unten stehen Teil a und u aus dem ersten Lauf, r und m aus dem zweiten,
+n, e und b aus dem dritten.
+
+FEHLER-Zeilen in den Läufen und ihre Ursachen:
+- Teil a und r, erster Lauf: Die Prüfung verpasste ihre eigene Anmeldung im Raum, wenn dort schon
+  jemand war („Beitritt: keine Antwort“). Deshalb steht in Teil a FEHLER, obwohl die Messung davor
+  die Ursache zeigt: v2.10 meldet keine stanza-id und vergibt 0 IDs. Berichtigt in reaktionen.py.
+- Teil m, erster Lauf: Die VM startete währenddessen planmäßig neu, weil das Update auch einen
+  neuen Debian-Kernel eingespielt hatte. Der zweite Lauf bestand.
+- Teil e, erster Lauf: „Erscheinungsbild“ zweimal FEHLER. Der Server stand von einem abgebrochenen
+  Bilderlauf noch auf Neon-Werkstatt. Die Wiederherstellung stellt das gesicherte
+  Erscheinungsbild als Folgeauftrag ein; die minütliche Prüfung startete ihn 17 s nach dem
+  Ende, die Prüfung schaute vorher nach. Danach stimmte die Prüfsumme des Stylesheets mit der vor
+  dem Umzug überein. abnahme.sh wartet das seitdem ab. Im dritten Lauf stand der Server schon
+  vorher auf Matrix; den Wechsel belegt also der erste Lauf.
+
+== a: Ausgangslage auf v2.10
+OK      VPN-Geräte mit und ohne Zusatzschlüssel verbunden
+OK      v2.10 ohne Wahl: Neon-Werkstatt
+  Raum meldet stanza-id: False, occupant-id: True; Nachricht trägt 0 ID(s) des Raums
+FEHLER  Ursache bestätigt: Der Raum vergibt keine Nachrichten-IDs
+FEHLER  Reaktionen: kein Ergebnis
+  wartende Nachricht: {"ok": true}
+OK      VPN-Gerät: Startseite durch den Tunnel (200)
+OK      Nextcloud-Programm: angemeldet, 323 Einträge
+OK      Nextcloud-Programm: Datei lesbar
+OK      Mailprogramm: angemeldet (1798297306/1 2 4 5 6 7 8 9 10 11 12)
+OK      Chat-App: angemeldet, Kontakte {'bert@xmpp.familie.test': 'both'}
+OK      Chat-App: verschicktes Bild noch abrufbar (200)
+OK      OwnTracks: Standort angenommen (200)
+OK      GPS: verschickter Link zeigt den Standort (200)
+OK      Lernspiele: Kind meldet sich an (200)
+OK      Impressum
+OK      AudioTeppich: Proxy nimmt die gespeicherte Adresse an (204)
+  Pads: 10, laufende Dienste: 26
+== u: Update v2.10 → v2.11
+  Dauer: 227 s
+  FamilienWölkchen: installiert (v2.11)
+OK      Update ohne SSH-Bestätigung
+OK      alle Dienste laufen
+OK      VPN-Geräte unverändert verbunden
+OK      VPN-Gerät: Startseite durch den Tunnel (200)
+OK      Nextcloud-Programm: angemeldet, 323 Einträge
+OK      Nextcloud-Programm: Datei lesbar
+OK      Mailprogramm: angemeldet (1798297306/1 2 4 5 6 7 8 9 10 11 12)
+OK      Chat-App: angemeldet, Kontakte {'bert@xmpp.familie.test': 'both'}
+OK      Chat-App: verschicktes Bild noch abrufbar (200)
+OK      OwnTracks: Standort angenommen (200)
+OK      GPS: verschickter Link zeigt den Standort (200)
+OK      Lernspiele: Kind meldet sich an (200)
+OK      Impressum
+OK      AudioTeppich: Proxy nimmt die gespeicherte Adresse an (204)
+OK      Nextcloud: jede Datei mit gleichem ETag, nichts wird neu übertragen
+OK      Mail: gleiche UIDs, nichts wird neu geladen (1798297306/1 2 4 5 6 7 8 9 10 11 12)
+OK      XMPP: Kontaktliste unverändert
+OK      Erscheinungsbild unverändert
+OK      Lernspiele: vor dem Umzug verteilter Einladungscode gilt (200 b'{"angemeldet":true,"name":"kind_ifidhja"}')
+OK      XMPP: vor dem Umzug wartende Nachricht kommt an ({'ok': True, 'nachrichten': [{'von': 'anna@xmpp.familie.test', 'text': 'wartet auf dich'}]})
+OK      XMPP: Mitglied kommt weiter in den Gruppenchat ({'ok': True, 'nachrichten': []})
+OK      Pads vollständig
+== r: Reaktionen
+OK      Modul nur in der Gruppenkomponente, kein Archiv
+OK      Raum meldet stanza-id und occupant-id
+OK      Raum führt kein Archiv
+OK      jede Gruppennachricht hat genau eine ID, für alle gleich; gefälschte entfernt
+OK      Reaktion in der Gruppe kommt an, mit occupant-id des Absenders
+OK      Reaktion zurücknehmen
+OK      Einzelnachricht kommt an
+OK      Reaktion im Einzelchat kommt an
+OK      Reaktion erreicht auch ein abgemeldetes Gerät beim nächsten Verbinden
+OK      Verlauf des Raums trägt dieselbe ID
+OK      Prosody meldet nichts zum Modul
+== m: Matrix
+OK      ohne Wahl gilt nach dem Update Matrix
+OK      auch in Nextcloud
+OK      alle neun Seiten tragen den Regen
+OK      Anmeldeseite weiter ohne Skript
+OK      Neon-Werkstatt wählbar
+OK      eigene Wahl bleibt beim nächsten Lauf
+OK      zurück zu Matrix
+== n: Vollbackup und Neuinstallation
+  wartende Nachricht: {"ok": true}
+OK      VPN-Gerät: Startseite durch den Tunnel (200)
+OK      Nextcloud-Programm: angemeldet, 323 Einträge
+OK      Nextcloud-Programm: Datei lesbar
+OK      Mailprogramm: angemeldet (1798297306/1 2 4 5 6 7 8 9 10 11 12)
+OK      Chat-App: angemeldet, Kontakte {'bert@xmpp.familie.test': 'both'}
+OK      Chat-App: verschicktes Bild noch abrufbar (200)
+OK      OwnTracks: Standort angenommen (200)
+OK      GPS: verschickter Link zeigt den Standort (200)
+OK      Lernspiele: Kind meldet sich an (200)
+OK      Impressum
+OK      AudioTeppich: Proxy nimmt die gespeicherte Adresse an (204)
+  Vollbackup: geliefert 2728550907 von 2728550907
+  Programm age v1.4.0
+  mit dem Programm age: 26 Einträge
+  VM v211-neu läuft (amd64, SSH-Port 2294, Labor-IP 198.51.100.10)
+  Installation 1 in v211-neu beendet mit Exitcode 0
+OK      frische Installation nach 389 s
+
+== e: Einspielen und alle Geräte
+  |
+  | Fertig. Alle wiederhergestellten Dienste laufen wieder, niemand muss an seinen Geräten etwas ändern.
+  | Die Passwörter der Verwaltungsbereiche sind die dieser Installation. Mit „sudo familienwoelkchen selbsttest“ prüfst du alles auf einmal.
+  | Nextcloud: Es gelten wieder die Konten der Sicherung, auch für hausmeister; das bei der Installation gezeigte Nextcloud-Passwort gilt nicht mehr.
+OK      Vollbackup eingespielt
+OK      VPN-Geräte mit und ohne Zusatzschlüssel ohne Änderung verbunden
+  Erscheinungsbild nach 0 s umgesetzt
+OK      VPN-Gerät: Startseite durch den Tunnel (200)
+OK      Nextcloud-Programm: angemeldet, 323 Einträge
+OK      Nextcloud-Programm: Datei lesbar
+OK      Mailprogramm: angemeldet (1798297306/1 2 4 5 6 7 8 9 10 11 12)
+OK      Chat-App: angemeldet, Kontakte {'bert@xmpp.familie.test': 'both'}
+OK      Chat-App: verschicktes Bild noch abrufbar (200)
+OK      OwnTracks: Standort angenommen (200)
+OK      GPS: verschickter Link zeigt den Standort (200)
+OK      Lernspiele: Kind meldet sich an (200)
+OK      Impressum
+OK      AudioTeppich: Proxy nimmt die gespeicherte Adresse an (204)
+OK      Nextcloud: jede Datei mit gleichem ETag, nichts wird neu übertragen
+OK      Mail: gleiche UIDs, nichts wird neu geladen (1798297306/1 2 4 5 6 7 8 9 10 11 12)
+OK      XMPP: Kontaktliste unverändert
+OK      Erscheinungsbild unverändert
+OK      Lernspiele: vor dem Umzug verteilter Einladungscode gilt (200 b'{"angemeldet":true,"name":"kind_ififbcj"}')
+OK      XMPP: vor dem Umzug wartende Nachricht kommt an ({'ok': True, 'nachrichten': [{'von': 'anna@xmpp.familie.test', 'text': 'wartet auf dich'}]})
+OK      XMPP: Mitglied kommt weiter in den Gruppenchat ({'ok': True, 'nachrichten': []})
+OK      Pads vollständig
+OK      keine Reste
+OK      dieselben Dienste laufen wie vorher
+OK      Erscheinungsbild übernommen
+OK      Raum meldet stanza-id und occupant-id
+OK      Raum führt kein Archiv
+OK      jede Gruppennachricht hat genau eine ID, für alle gleich; gefälschte entfernt
+OK      Reaktion in der Gruppe kommt an, mit occupant-id des Absenders
+OK      Reaktion zurücknehmen
+OK      Einzelnachricht kommt an
+OK      Reaktion im Einzelchat kommt an
+OK      Reaktion erreicht auch ein abgemeldetes Gerät beim nächsten Verbinden
+OK      Verlauf des Raums trägt dieselbe ID
+== b: Betrieb
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+OK      Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      Integritätsprüfung ohne Befund
+OK      AppArmor hat nichts verweigert
+OK      keine fehlgeschlagene Unit
+
+Teile n e b im dritten Lauf: 49 Prüfungen, 0 Fehler. Teile r m n im zweiten: 30 Prüfungen, 0 Fehler.

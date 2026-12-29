@@ -4,6 +4,38 @@ Alle Versionen von FamilienWölkchen. Format: neueste Version oben. Jede Version
 einen Abschnitt **Hinweise für Betreiber**. Ausführlich mit allen Prüfnachweisen stehen
 die Versionen in [release-notes/](release-notes/).
 
+## v2.11 – 30. Dezember 2026
+
+Emoji-Reaktionen in Gruppenchats, und „Matrix“ läuft flüssiger und ist der neue Standard.
+
+**Neu:**
+
+- **XMPP:** Reaktionen auf Nachrichten gehen jetzt auch in Gruppen (Conversations, Dino). Das
+  eigene Modul `mod_fw_stanzaid` vergibt dafür Nachrichten-IDs, ohne ein Archiv zu führen.
+- **Matrix:** Zeichen verändern sich im Fallen, die Schriftzüge „FamilienWölkchen“ und
+  „fcknzsfckafd“ laufen mit, ab und zu fällt ein rotes K, A oder I.
+- **Kryptografie-Prüfung mit jeder Version,** festgelegt in der Spezifikation; Ergebnis in
+  `docs/kryptografie.md`.
+
+**Geändert:**
+
+- **Matrix ist der Standard,** auch auf vorhandenen Servern, auf denen nie ein
+  Erscheinungsbild gewählt wurde.
+
+**Behoben:**
+
+- Der Zeichenregen stockte ohne Grafikbeschleunigung und auf großen Bildschirmen.
+
+**Geprüft:** `tools/test` vollständig, Laborabnahme mit Update, Reaktionen in Einzel- und
+Gruppenchat und Neuinstallation aus dem Vollbackup (Ablauf in `docs/v2.11/labor`).
+
+**Hinweise für Betreiber:**
+
+- Wer Matrix nicht möchte, wählt im Adminbereich ein anderes Erscheinungsbild.
+- Richte VPN-Geräte aus der Zeit vor v2.10 bei Gelegenheit neu ein; das BSI rät, sich nicht mehr
+  allein auf 256-Bit-Kurven zu verlassen.
+- Das Update ändert weder Firewall noch SSH und läuft ohne Bestätigung.
+
 ## v2.10 – 29. Dezember 2026
 
 VPN-Anbieter können Geräte schwerer auseinanderhalten, und neue Schlüssel schützen auch vor
