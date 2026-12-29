@@ -132,19 +132,24 @@ func goBuild(srcDir, pkg, out string, tags []string, ldflags, arch string) error
 }
 
 // pinnedToolchain liest die in go.mod fest gewählte Toolchain (E-B5). Der Build
-// verwendet genau diese Version; fehlt die Zeile, schlägt der Build fehl, statt
-// still eine lokale Toolchain zu nehmen.
+// verwendet genau diese Version. Ohne eigene toolchain-Zeile (Go entfernt sie,
+// sobald die go-Zeile dieselbe Version verlangt) gilt die go-Zeile; fehlt auch
+// die, schlägt der Build fehl, statt still eine lokale Toolchain zu nehmen.
 func pinnedToolchain(srcDir string) string {
 	b, err := os.ReadFile(filepath.Join(srcDir, "go.mod"))
 	if err != nil {
 		return "unbekannt"
 	}
+	gefunden := "unbekannt"
 	for _, line := range strings.Split(string(b), "\n") {
 		if v, ok := strings.CutPrefix(strings.TrimSpace(line), "toolchain "); ok {
 			return strings.TrimSpace(v)
 		}
+		if v, ok := strings.CutPrefix(strings.TrimSpace(line), "go "); ok {
+			gefunden = "go" + strings.TrimSpace(v)
+		}
 	}
-	return "unbekannt"
+	return gefunden
 }
 
 func filteredEnv(drop ...string) []string {

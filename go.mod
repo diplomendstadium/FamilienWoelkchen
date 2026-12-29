@@ -1,17 +1,15 @@
 module github.com/diplomendstadium/FamilienWoelkchen
 
-go 1.27.4
-
-toolchain go1.27.5
+go 1.27.5
 
 require (
 	blitiri.com.ar/go/spf v1.6.0
 	filippo.io/age v1.4.0
-	github.com/AdguardTeam/dnsproxy v0.87.1
+	github.com/AdguardTeam/dnsproxy v0.87.2
 	github.com/AdguardTeam/urlfilter v0.23.4
 	github.com/boombuler/barcode v1.2.0
 	github.com/emersion/go-milter v0.5.1
-	github.com/emersion/go-msgauth v0.7.2
+	github.com/emersion/go-msgauth v0.7.3
 	github.com/emersion/go-smtp v0.26.0
 	github.com/miekg/dns v1.1.74
 	github.com/pquerna/otp v1.5.0
@@ -34,7 +32,7 @@ require (
 	github.com/emersion/go-sasl v0.0.0-20241020182733-b788ff22d5a6 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
-	github.com/ncruces/go-strftime v1.2.2 // indirect
+	github.com/ncruces/go-strftime v1.3.0 // indirect
 	github.com/quic-go/qpack v0.6.0 // indirect
 	github.com/quic-go/quic-go v0.67.0 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect

@@ -1,6 +1,6 @@
 # Abhängigkeiten von FamilienWölkchen
 
-Stand: 26. Dezember 2026, Version v2.9.
+Stand: 29. Dezember 2026, Version v2.10.
 Diese Liste erfasst jede direkte und transitive Abhängigkeit mit genauer Version,
 Zweck, Herkunft und SPDX-Lizenz (SPEC.md Abschnitt 5.4). Die maschinenlesbare
 Fassung ist die `sbom.json` jeder Freigabe; `release/go-licenses.json` ordnet jedem
@@ -18,7 +18,7 @@ Die Auswahl beruht auf der Recherche in
 | `familienwoelkchen-install.sh` (Startskript) | eigener Code | MIT | umgesetzt |
 | DNS-Filterdienst (Unterbefehl `dns-filter` von `familienwoelkchen`) | eigener Code, dnsproxy (Apache-2.0), urlfilter (GPL-3.0) | Teil des Programmarchivs, also GPL-3.0-only wie dieses | umgesetzt (S6) |
 | Mail-Milter und Empfangsvermerk (Absenderkorrektur, DKIM, SPF, DMARC, LMTP zum Sammelpostfach, Unterbefehl von `familienwoelkchen`) | eigener Code, go-milter (BSD-2-Clause), go-msgauth (MIT), spf (MIT), go-smtp (MIT) | Teil des Programmarchivs, also GPL-3.0-only wie dieses | umgesetzt (S8) |
-| Etherpad-Komponente (gebündelt je Architektur, `familienwoelkchen-vX.Y-etherpad-linux-amd64.tar.gz` und `…-etherpad-linux-arm64.tar.gz`) | Etherpad 3.4.0 (Apache-2.0) mit 377 npm-Paketen, je Architektur mit den nativen Paketen in deren Fassung (`rusty-store-kv-linux-x64-gnu` bzw. `rusty-store-kv-linux-arm64-gnu` für die Datenbank, `@esbuild/linux-x64` bzw. `@esbuild/linux-arm64`), darunter `languages4translatewiki` (GPL-2.0-or-later), und das eigene Plugin `ep_familienwoelkchen` (MIT) | GPL-3.0-or-later für die Komponente als Ganzes | umgesetzt (S5) |
+| Etherpad-Komponente (gebündelt je Architektur, `familienwoelkchen-vX.Y-etherpad-linux-amd64.tar.gz` und `…-etherpad-linux-arm64.tar.gz`) | Etherpad 3.5.0 (Apache-2.0) mit 377 npm-Paketen, je Architektur mit den nativen Paketen in deren Fassung (`rusty-store-kv-linux-x64-gnu` bzw. `rusty-store-kv-linux-arm64-gnu` für die Datenbank, `@esbuild/linux-x64` bzw. `@esbuild/linux-arm64`), darunter `languages4translatewiki` (GPL-2.0-or-later), und das eigene Plugin `ep_familienwoelkchen` (MIT) | GPL-3.0-or-later für die Komponente als Ganzes | umgesetzt (S5) |
 
 ## Einkompilierte Go-Module
 
@@ -43,9 +43,9 @@ Programmarchivs):
 | `github.com/dustin/go-humanize` | v1.1.0 | von `modernc.org/libc` genutzt | https://proxy.golang.org/ | MIT |
 | `github.com/google/uuid` | v1.6.0 | von `modernc.org/libc` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
 | `github.com/remyoudompheng/bigfft` | v0.0.0-20230129092748-24d4a6f8daec | von `modernc.org/mathutil` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
-| `filippo.io/age` | v1.4.0 | Verschlüsselung der Sicherungen (nur X25519-Empfänger, keine Plugins); in S3 geprüft: aktuelle Version, keine OSV-Meldung für v1.3.2 (die Meldung GHSA-32gq-x56h-299c zu Plugin-Namen betrifft ältere Versionen und Plugins, die FamilienWölkchen nicht verwendet) | https://proxy.golang.org/ | BSD-3-Clause |
+| `filippo.io/age` | v1.4.0 | Verschlüsselung der Sicherungen (hybride Schlüssel mit ML-KEM-768 und X25519, dazu klassische X25519-Schlüssel; keine Plugins); in S3 geprüft: aktuelle Version, keine OSV-Meldung für v1.3.2 (die Meldung GHSA-32gq-x56h-299c zu Plugin-Namen betrifft ältere Versionen und Plugins, die FamilienWölkchen nicht verwendet) | https://proxy.golang.org/ | BSD-3-Clause |
 | `filippo.io/hpke` | v0.4.0 | von `filippo.io/age` genutzt | https://proxy.golang.org/ | BSD-3-Clause |
-| `github.com/AdguardTeam/dnsproxy` | v0.87.1 | DNS-Filter: Annahme der Anfragen aus dem Tunnel, Cache, DoH-Weiterleitung (S6) | https://proxy.golang.org/ | Apache-2.0 |
+| `github.com/AdguardTeam/dnsproxy` | v0.87.2 | DNS-Filter: Annahme der Anfragen aus dem Tunnel, Cache, DoH-Weiterleitung (S6) | https://proxy.golang.org/ | Apache-2.0 |
 | `github.com/AdguardTeam/urlfilter` | v0.23.4 | DNS-Filter: Parser der Filterlisten; der Abgleich läuft in einer eigenen kompakten Tabelle (S6) | https://proxy.golang.org/ | GPL-3.0-only |
 | `github.com/AdguardTeam/golibs` | v0.35.22 | von `dnsproxy` und `urlfilter` genutzt | https://proxy.golang.org/ | Unlicense |
 | `github.com/AdguardTeam/dnscrypt` | v0.0.3 | von `dnsproxy` genutzt (DNSCrypt wird nicht verwendet) | https://proxy.golang.org/ | Unlicense |
@@ -60,7 +60,7 @@ Programmarchivs):
 | `github.com/c2h5oh/datasize` | v0.0.0-20231215233829-aa82cc1e6500 | von `dnsproxy` genutzt (Größenangaben) | https://proxy.golang.org/ | MIT |
 | `golang.org/x/sync` | v0.25.0 | von `dnsproxy` genutzt (`singleflight`) | https://proxy.golang.org/ | BSD-3-Clause |
 | `github.com/emersion/go-milter` | v0.5.1 | Milter-Protokoll zwischen Postfix und Maildienst (Absenderregeln, Basisprüfung; S8) | https://proxy.golang.org/ | BSD-2-Clause |
-| `github.com/emersion/go-msgauth` | v0.7.2 | DKIM-Signatur und -Prüfung, DMARC-Einträge, Authentication-Results (S8) | https://proxy.golang.org/ | MIT |
+| `github.com/emersion/go-msgauth` | v0.7.3 | DKIM-Signatur und -Prüfung, DMARC-Einträge, Authentication-Results (S8) | https://proxy.golang.org/ | MIT |
 | `github.com/emersion/go-message` | v0.18.2 | von `go-msgauth` genutzt (Kopfzeilen) | https://proxy.golang.org/ | MIT |
 | `github.com/emersion/go-smtp` | v0.26.0 | LMTP zwischen Postfix, Maildienst und Dovecot für den Empfangsvermerk im Sammelpostfach (Server mit ORCPT, Client mit Antwort je Empfänger; v1.3) | https://proxy.golang.org/ | MIT |
 | `github.com/emersion/go-sasl` | v0.0.0-20241020182733-b788ff22d5a6 | von `go-smtp` genutzt (SASL wird nicht angeboten) | https://proxy.golang.org/ | MIT |
@@ -68,15 +68,15 @@ Programmarchivs):
 
 Nur beim Bauen oder für Tests aufgelöst, nicht einkompiliert: `golang.org/x/mod`,
 `golang.org/x/tools`, `golang.org/x/term`, `github.com/mattn/go-isatty` v0.0.24,
-`github.com/ncruces/go-strftime` v1.2.2 (BSD-3-Clause bzw. MIT) sowie `c2sp.org/CCTV/age`
+`github.com/ncruces/go-strftime` v1.3.0 (BSD-3-Clause bzw. MIT) sowie `c2sp.org/CCTV/age`
 (nur Testvektoren der age-eigenen Tests, in `go.sum` verzeichnet).
 
 Nicht übernommen: `golang.zx2c4.com/wireguard/wgctrl`. Der WireGuard-Adapter steuert die
 Schnittstelle über `wg`, `ip`, `nft` und `conntrack` aus Debian (S6); das spart die
 Netlink-Bibliotheken und hält die Rechte beim Konto `fw-wg`.
 
-Diese Module verlangen Go 1.27.4 oder neuer. `go.mod` verlangt `go 1.27.4` und pinnt die
-offizielle Toolchain `go1.27.5` (docs/s0/teilpaket-b.md, E-B5); `tools/test`,
+Diese Module verlangen Go 1.27.5 oder neuer. `go.mod` verlangt `go 1.27.5` und pinnt damit
+die offizielle Toolchain `go1.27.5` (docs/s0/teilpaket-b.md, E-B5); `tools/test`,
 `tools/release` und der Releasebuild verwenden genau diese Toolchain.
 
 ## Externe Komponenten auf dem Server
@@ -138,7 +138,7 @@ OSI-anerkannt), rspamd 3.12.1 (Inhaltsfilter), Caddy 2.6.2 und Node.js 20.19
 
 | Komponente | Version | Herkunft | SPDX-Lizenz | Anmerkung |
 |---|---|---|---|---|
-| Etherpad | 3.4.0 | https://github.com/ether/etherpad-lite/tree/v3.4.0 , Abhängigkeiten aus https://registry.npmjs.org/ laut `pnpm-lock.yaml` mit eigenen Overrides (`etherpad/abhaengigkeiten/`) | Apache-2.0; Komponente als Ganzes GPL-3.0-or-later | 377 installierte Paketversionen (linux-x64; die S0-Liste [docs/s0/etherpad-3.3.22-npm-lizenzen.json](docs/s0/etherpad-3.3.22-npm-lizenzen.json) enthält alle Plattformvarianten des Lockfiles). Die Overrides entfernen die ungenutzten Datenbanktreiber (Etherpad läuft mit SQLite über `rusty-store-kv`), `pac-proxy-agent` und die Pakete für DOCX-Export und HTML-Import (`html-to-docx`, `rehype`, `rehype-minify-whitespace`; beide Funktionen sind gesperrt) samt ihren Abhängigkeiten. Neue Versionen gegenüber v2.3: `cookies` 0.9.2, `dom-serializer` 3.2.0, `domutils` 4.1.2, `ip-address` 10.7.8, `koa` 3.3.1, `on-finished` 2.4.2, `seroval` 1.9.5, `tar` 8.1.12. OSV-Abgleich aller 377 Paketversionen am 23. Dezember 2026: kein Treffer. Die Overrides heben außerdem Pakete auf Versionen ohne bekannte Lücken an, siehe [docs/s8/etherpad-npm-luecken.md](docs/s8/etherpad-npm-luecken.md). Liste je Freigabe in `familienwoelkchen/npm-pakete.json` im Bündel und in der SBOM; Bau und Pin über `tools/release etherpad` und `release/etherpad.json`; Sicherheitsupdates nur über neue Freigaben |
+| Etherpad | 3.5.0 | https://github.com/ether/etherpad-lite/tree/v3.5.0 , Abhängigkeiten aus https://registry.npmjs.org/ laut `pnpm-lock.yaml` mit eigenen Overrides (`etherpad/abhaengigkeiten/`) | Apache-2.0; Komponente als Ganzes GPL-3.0-or-later | 377 installierte Paketversionen (linux-x64; die S0-Liste [docs/s0/etherpad-3.3.22-npm-lizenzen.json](docs/s0/etherpad-3.3.22-npm-lizenzen.json) enthält alle Plattformvarianten des Lockfiles). Die Overrides entfernen die ungenutzten Datenbanktreiber (Etherpad läuft mit SQLite über `rusty-store-kv`), `pac-proxy-agent` und die Pakete für DOCX-Export und HTML-Import (`html-to-docx`, `rehype`, `rehype-minify-whitespace`; beide Funktionen sind gesperrt) samt ihren Abhängigkeiten. Neue Versionen gegenüber v2.3: `cookies` 0.9.2, `dom-serializer` 3.2.0, `domutils` 4.1.2, `ip-address` 10.7.8, `koa` 3.3.1, `on-finished` 2.4.2, `seroval` 1.9.11, `tar` 8.2.3. OSV-Abgleich aller 377 Paketversionen am 29. Dezember 2026: kein Treffer. Die Overrides heben außerdem Pakete auf Versionen ohne bekannte Lücken an, siehe [docs/s8/etherpad-npm-luecken.md](docs/s8/etherpad-npm-luecken.md). Liste je Freigabe in `familienwoelkchen/npm-pakete.json` im Bündel und in der SBOM; Bau und Pin über `tools/release etherpad` und `release/etherpad.json`; Sicherheitsupdates nur über neue Freigaben |
 
 ### Eingebettete Browser-Werkzeuge (Startseite, „Sonstiges“)
 

@@ -5,5 +5,6 @@
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 mkdir -p "$root/.cache"
-GOTOOLCHAIN=$(sed -n "s/^toolchain //p" "$root/go.mod") GOWORK=off go -C "$root" build -trimpath -o "$root/.cache/fw-release" ./cmd/fw-release
+# Ohne eigene toolchain-Zeile gilt die Version der go-Zeile.
+GOTOOLCHAIN=$(awk '$1 == "toolchain" { t = $2 } $1 == "go" { g = "go" $2 } END { print t ? t : g }' "$root/go.mod") GOWORK=off go -C "$root" build -trimpath -o "$root/.cache/fw-release" ./cmd/fw-release
 exec "$root/.cache/fw-release" "$@"

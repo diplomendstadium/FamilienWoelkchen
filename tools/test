@@ -25,7 +25,8 @@ case "${1:-}" in
 	exit 2
 	;;
 esac
-toolchain=$(sed -n "s/^toolchain //p" go.mod)
+# Ohne eigene toolchain-Zeile gilt die Version der go-Zeile.
+toolchain=$(awk '$1 == "toolchain" { t = $2 } $1 == "go" { g = "go" $2 } END { print t ? t : g }' go.mod)
 export GOTOOLCHAIN="$toolchain" GOWORK=off GOFLAGS=-mod=readonly CGO_ENABLED=1
 # awk rechnet und schreibt Dezimalpunkte nur in der C-Locale zuverlässig.
 export LC_ALL=C
