@@ -574,6 +574,11 @@ func adressenAus(b []byte) []netip.Prefix {
 //     (weitergeleitet) und Pakete von den Hilfsadressen (DNS-Filter); diese
 //     erhalten beim Verlassen die Tunneladresse der Verbindung.
 //   - Antworten an Anbieter-Geräte kommen nur über Anbieter-Schnittstellen.
+//   - Der Anbieter soll Geräte nicht unterscheiden können: Kette „gleich“
+//     vereinheitlicht alles, was Paketköpfe über das Gerät verraten (SPEC.md
+//     12.5, „Ein Gerät nach außen“), und „nach“ vergibt zufällige Quellports.
+//     „nach“ steht vor der Adressumsetzung der Firewall (srcnat), die sonst
+//     die Quellports der Geräte beibehielte.
 func anbieterTabelleText(s Sets) string {
 	var b strings.Builder
 	t := NftAnbTabelle
@@ -625,10 +630,22 @@ func anbieterTabelleText(s Sets) string {
 		oifname "%[2]s" meta nfproto ipv4 ip saddr != @quelle4 reject
 		oifname "%[2]s" meta nfproto ipv6 ip6 saddr != @quelle6 reject
 	}
+	chain gleich {
+		type filter hook postrouting priority mangle; policy accept;
+		oifname != "%[2]s" return
+		ip ttl set 64
+		ip dscp set cs0
+		ip frag-off & 0x4000 == 0x4000 ip id set 0
+		ip frag-off & 0x4000 == 0 ip id set numgen random mod 65536
+		ip6 hoplimit set 64
+		ip6 dscp set cs0
+		ip6 flowlabel set 0
+		tcp flags syn / syn,rst reset tcp option timestamp
+	}
 	chain nach {
-		type nat hook postrouting priority srcnat; policy accept;
-		oifname "%[2]s" meta nfproto ipv4 ip saddr @quelle4 masquerade
-		oifname "%[2]s" meta nfproto ipv6 ip6 saddr @quelle6 masquerade
+		type nat hook postrouting priority srcnat - 1; policy accept;
+		oifname "%[2]s" meta l4proto { tcp, udp } masquerade to :1024-65535 fully-random
+		oifname "%[2]s" masquerade fully-random
 	}
 }
 `, wg, anb)

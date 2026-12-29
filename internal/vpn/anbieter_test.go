@@ -753,8 +753,11 @@ func TestAnbieterLeerMeldetDNS(t *testing.T) {
 // Tunneladresse für Pakete der Hilfsadressen ein.
 func TestAnbieterTabelleText(t *testing.T) {
 	s := anbieterTabelleText(Sets{Anb4: []netip.Addr{netip.MustParseAddr("10.218.0.5")}, AnbQuellen: []netip.Addr{Hilfe4(1), Hilfe4(2)}})
-	for _, teil := range []string{`oifname "wg-fw-anb*" meta nfproto ipv4 ip saddr @quelle4 masquerade`, `elements = { 10.218.1.1, 10.218.1.2 }`,
-		`iifname "wg-fw" ip saddr @anb4 oifname != "wg-fw-anb*" reject`, `type nat hook postrouting priority srcnat`} {
+	for _, teil := range []string{`oifname "wg-fw-anb*" meta l4proto { tcp, udp } masquerade to :1024-65535 fully-random`, `elements = { 10.218.1.1, 10.218.1.2 }`,
+		`iifname "wg-fw" ip saddr @anb4 oifname != "wg-fw-anb*" reject`, `type nat hook postrouting priority srcnat - 1`,
+		// Ein Gerät nach außen: alles, was Paketköpfe über das Gerät verraten.
+		`ip ttl set 64`, `ip6 hoplimit set 64`, `ip dscp set cs0`, `ip6 dscp set cs0`, `ip6 flowlabel set 0`,
+		`ip id set 0`, `ip id set numgen random mod 65536`, `reset tcp option timestamp`} {
 		if !strings.Contains(s, teil) {
 			t.Errorf("fehlt: %s\n%s", teil, s)
 		}
