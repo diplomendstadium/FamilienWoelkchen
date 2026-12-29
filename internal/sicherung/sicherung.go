@@ -6,8 +6,9 @@
 // Komponenten mit Schemaversion und Dateien samt SHA-256, Ausschlüsse und
 // Datenfristen).
 //
-// Nur X25519-Empfänger und -Schlüssel werden angenommen; age-Plugins (die
-// fremde Programme starten könnten) sind ausgeschlossen.
+// Angenommen werden hybride (ML-KEM-768 mit X25519) und klassische Schlüssel
+// (X25519); age-Plugins (die fremde Programme starten könnten) sind
+// ausgeschlossen.
 //
 // Beim Lesen wird alles geprüft, bevor eine Komponente etwas ändert: Format,
 // Versionen, Dateinamen (keine absoluten Pfade, kein „..“, nur reguläre
@@ -88,28 +89,90 @@ var (
 // Pfad ist der Archivpfad einer Datei.
 func Pfad(komponente, datei string) string { return komponente + "/" + datei }
 
-// ParseEmpfaenger liest einen X25519-Empfänger (age1…).
-func ParseEmpfaenger(s string) (*age.X25519Recipient, error) {
-	s = strings.TrimSpace(s)
-	if !strings.HasPrefix(s, "age1") || len(s) > 100 {
-		return nil, errors.New("kein age-X25519-Empfänger (age1…)")
+// Empfaenger ist der öffentliche, Schluessel der private Sicherungsschlüssel.
+// Neue Schlüssel sind hybrid (ML-KEM-768 mit X25519) und schützen Archive auch
+// vor späteren Quantencomputern; klassische (X25519) aus der Zeit vor v2.10
+// gelten weiter (SPEC.md 6.3, 17.1).
+type (
+	Empfaenger interface {
+		age.Recipient
+		fmt.Stringer
 	}
-	return age.ParseX25519Recipient(s)
+	Schluessel = age.Identity
+)
+
+const (
+	praefixEmpfPQ       = "age1pq1"
+	praefixSchluesselPQ = "AGE-SECRET-KEY-PQ-1"
+)
+
+// Quantensicher meldet, ob ein Empfänger (Textform) hybrid ist.
+func Quantensicher(empfaenger string) bool { return strings.HasPrefix(empfaenger, praefixEmpfPQ) }
+
+// EmpfaengerVon liefert den öffentlichen zu einem privaten Schlüssel.
+func EmpfaengerVon(s Schluessel) string {
+	switch id := s.(type) {
+	case *age.HybridIdentity:
+		return id.Recipient().String()
+	case *age.X25519Identity:
+		return id.Recipient().String()
+	}
+	return ""
 }
 
-// ParseSchluessel liest einen privaten X25519-Schlüssel (AGE-SECRET-KEY-1…).
-func ParseSchluessel(s string) (*age.X25519Identity, error) {
-	s = strings.TrimSpace(s)
-	if !strings.HasPrefix(s, "AGE-SECRET-KEY-1") || len(s) > 100 {
-		return nil, errors.New("kein privater age-Schlüssel (AGE-SECRET-KEY-1…)")
+// Kurz kürzt einen Empfänger für Anzeigen: Hybride haben rund 2000 Zeichen.
+// Anfang und Ende genügen zum Wiedererkennen.
+func Kurz(empfaenger string) string {
+	if len(empfaenger) <= 100 {
+		return empfaenger
 	}
-	return age.ParseX25519Identity(s)
+	return empfaenger[:24] + "…" + empfaenger[len(empfaenger)-16:]
 }
 
-// NeuerSchluessel erzeugt ein Schlüsselpaar; der private Schlüssel wird nur
-// einmal angezeigt und nie gespeichert.
+// ParseEmpfaenger liest einen Empfänger (age1pq1… oder klassisch age1…).
+// Plugin-Empfänger (age1NAME1…) sind ausgeschlossen.
+func ParseEmpfaenger(s string) (Empfaenger, error) {
+	s = strings.TrimSpace(s)
+	switch {
+	case strings.HasPrefix(s, praefixEmpfPQ) && len(s) <= 2100:
+		r, err := age.ParseHybridRecipient(s)
+		if err != nil {
+			return nil, errors.New("kein gültiger age-Empfänger (age1pq1…)")
+		}
+		return r, nil
+	case strings.HasPrefix(s, "age1") && len(s) <= 100:
+		r, err := age.ParseX25519Recipient(s)
+		if err != nil {
+			return nil, errors.New("kein gültiger age-Empfänger (age1…)")
+		}
+		return r, nil
+	}
+	return nil, errors.New("kein age-Empfänger (age1pq1… oder age1…)")
+}
+
+// ParseSchluessel liest einen privaten Schlüssel (AGE-SECRET-KEY-PQ-1… oder
+// klassisch AGE-SECRET-KEY-1…). Fehler nennen nie Teile des Schlüssels.
+func ParseSchluessel(s string) (Schluessel, error) {
+	s = strings.TrimSpace(s)
+	ungueltig := errors.New("kein privater age-Schlüssel (AGE-SECRET-KEY-…)")
+	switch {
+	case len(s) > 120:
+	case strings.HasPrefix(s, praefixSchluesselPQ):
+		if id, err := age.ParseHybridIdentity(s); err == nil {
+			return id, nil
+		}
+	case strings.HasPrefix(s, "AGE-SECRET-KEY-1"):
+		if id, err := age.ParseX25519Identity(s); err == nil {
+			return id, nil
+		}
+	}
+	return nil, ungueltig
+}
+
+// NeuerSchluessel erzeugt ein hybrides Schlüsselpaar; der private Schlüssel
+// wird nur einmal angezeigt und nie gespeichert.
 func NeuerSchluessel() (privat, empfaenger string, err error) {
-	id, err := age.GenerateX25519Identity()
+	id, err := age.GenerateHybridIdentity()
 	if err != nil {
 		return "", "", err
 	}
@@ -118,7 +181,7 @@ func NeuerSchluessel() (privat, empfaenger string, err error) {
 
 // Schreiben verschlüsselt Manifest und Dateien an den Empfänger nach w.
 // Die Datei-Einträge des Manifests werden hier berechnet.
-func Schreiben(w io.Writer, empfaenger *age.X25519Recipient, m Manifest, dateien map[string][]Datei) error {
+func Schreiben(w io.Writer, empfaenger Empfaenger, m Manifest, dateien map[string][]Datei) error {
 	m.Format = Format
 	names := make([]string, 0, len(dateien))
 	for k := range dateien {

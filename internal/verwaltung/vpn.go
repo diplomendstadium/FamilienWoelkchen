@@ -146,6 +146,7 @@ type geraetZeile struct {
 	handshake               int64
 	Empfangen24, Gesendet24 string
 	TorrentFrei             bool
+	Quantenschutz           bool // eigener Zusatzschlüssel (SPEC.md 6.3)
 	// Tor: Gerät im Tor-Modus (SPEC.md 14); Anbieter: Ausgang über den
 	// VPN-Anbieter (SPEC.md 12.5).
 	Tor, Anbieter bool
@@ -205,7 +206,7 @@ type dnsKurz struct {
 func (s *Server) geraetZeile(g vpn.GeraetAnsicht) geraetZeile {
 	st := statusText[g.Status]
 	z := geraetZeile{ID: g.ID, Name: g.Name, Status: st[0], Klasse: st[1], Letzte: alterText(s.cfg.Now(), g.Handshake),
-		Empfangen24: bytesText(g.RX24), Gesendet24: bytesText(g.TX24), TorrentFrei: g.TorrentFrei, Tor: g.Modus == vpn.ModusTor,
+		Empfangen24: bytesText(g.RX24), Gesendet24: bytesText(g.TX24), TorrentFrei: g.TorrentFrei, Quantenschutz: g.Quantenschutz, Tor: g.Modus == vpn.ModusTor,
 		Anbieter: g.Modus == vpn.ModusAnbieter, ModusName: modusNamen[g.Modus], AnbieterNr: g.AnbieterNr}
 	if len(g.Adressen) == 2 {
 		z.Adresse4, z.Adresse6 = g.Adressen[0], g.Adressen[1]

@@ -21,8 +21,6 @@ import (
 	"strings"
 	"time"
 
-	"filippo.io/age"
-
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/betriebdb"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 )
@@ -79,7 +77,7 @@ func Belegt(ctx context.Context, db *sql.DB, now time.Time) (int64, error) {
 // Erstellen baut ein Archiv im Speicher (begrenzt) und legt es, lesbar für die
 // Gruppe gid, in dir ab. Ein zu großes Archiv wird nicht gekürzt, sondern
 // abgelehnt.
-func Erstellen(ctx context.Context, db *sql.DB, dir string, gid int, empf *age.X25519Recipient, m Manifest,
+func Erstellen(ctx context.Context, db *sql.DB, dir string, gid int, empf Empfaenger, m Manifest,
 	adapter []Adapter, now time.Time) (Archiv, error) {
 	m.Art = "klein"
 	m.Erstellt = now.UTC().Format(time.RFC3339)

@@ -166,6 +166,17 @@ func NeuerSchluessel() ([32]byte, error) {
 	return k, nil
 }
 
+// NeuerPSK erzeugt den Zusatzschlüssel eines Geräts (WireGuard PresharedKey).
+// WireGuard mischt ihn in jeden Handshake: Aufgezeichneter Verkehr bleibt auch
+// dann geschützt, wenn ein Quantencomputer Curve25519 bricht (SPEC.md 6.3).
+func NeuerPSK() (string, error) {
+	var k [32]byte
+	if _, err := rand.Read(k[:]); err != nil {
+		return "", err
+	}
+	return SchluesselText(k), nil
+}
+
 // Oeffentlich berechnet den öffentlichen Schlüssel.
 func Oeffentlich(priv [32]byte) ([32]byte, error) {
 	var pub [32]byte
@@ -232,7 +243,7 @@ func PruefeName(n string) (string, error) {
 const Platzhalter = "<PRIVATER_SCHLUESSEL>"
 
 // KonfigText erzeugt die Gerätekonfiguration ohne privaten Schlüssel.
-func KonfigText(k Konfig, serverPub string, name string, idx int, angelegt time.Time) (string, error) {
+func KonfigText(k Konfig, serverPub, psk, name string, idx int, angelegt time.Time) (string, error) {
 	netz6, err := k.Netz6()
 	if err != nil {
 		return "", err
@@ -246,6 +257,9 @@ func KonfigText(k Konfig, serverPub string, name string, idx int, angelegt time.
 	fmt.Fprintf(&b, "MTU = %d\n", MTU)
 	b.WriteString("\n[Peer]\n")
 	fmt.Fprintf(&b, "PublicKey = %s\n", serverPub)
+	if psk != "" {
+		fmt.Fprintf(&b, "PresharedKey = %s\n", psk)
+	}
 	// Immer der volle Tunnel für IPv4 und IPv6: ohne IPv6-Ausgang sperrt der
 	// Server IPv6 im Tunnel geschlossen, statt es am Tunnel vorbeizulassen.
 	b.WriteString("AllowedIPs = 0.0.0.0/0, ::/0\n")

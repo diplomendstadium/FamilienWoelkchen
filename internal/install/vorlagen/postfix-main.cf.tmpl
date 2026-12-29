@@ -87,6 +87,10 @@ virtual_transport = lmtp:unix:private/dovecot-lmtp
 # Maildienstes (SPEC.md 15.2), der sie per LMTP an Dovecot weitergibt.
 transport_maps = inline:{ {{.Verworfen}}=discard:, {{.Sammel}}={{.Vermerk}} }
 
+# Schlüsseltausch für beide Richtungen: hybrid mit ML-KEM zuerst, klassisch
+# für Gegenstellen ohne ML-KEM (SPEC.md 6.3).
+tls_eecdh_auto_curves = {{.Gruppen}}
+
 # Ausgehend: immer verschlüsselt, nie Klartext; DANE und MTA-STS mit
 # Zertifikatsprüfung über die Richtlinie des Maildienstes (SPEC.md 15.5).
 smtp_tls_security_level = encrypt

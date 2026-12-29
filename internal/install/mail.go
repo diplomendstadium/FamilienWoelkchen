@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/krypto"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 )
@@ -101,7 +102,8 @@ func (in *installer) mailDaten() (map[string]any, error) {
 func mailDatenMit(st *State, uid, gid int) map[string]any {
 	host := mail.Hostname(st.Inputs.Domain)
 	return map[string]any{
-		"Host": host, "Domain": st.Inputs.Domain, "IPv6": st.Inputs.UseIPv6,
+		"Gruppen": krypto.PostfixGruppen,
+		"Host":    host, "Domain": st.Inputs.Domain, "IPv6": st.Inputs.UseIPv6,
 		"HostRegex":    regexp.QuoteMeta(host),
 		"MaxNachricht": mail.MaxNachricht, "MaxEmpfaenger": mail.MaxEmpfaenger,
 		"Schluessel": mail.ZertSchluessel, "Kette": mail.ZertKette,

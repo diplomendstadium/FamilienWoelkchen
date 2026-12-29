@@ -61,7 +61,7 @@ func (f *fakeWG) Dump(context.Context) ([]byte, error) {
 	}
 	return []byte(s), nil
 }
-func (f *fakeWG) PeerSetzen(_ context.Context, pub string, _ []netip.Prefix) error {
+func (f *fakeWG) PeerSetzen(_ context.Context, pub, _ string, _ []netip.Prefix) error {
 	f.peers[pub] = true
 	return nil
 }

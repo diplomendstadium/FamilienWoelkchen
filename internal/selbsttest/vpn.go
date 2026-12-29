@@ -24,6 +24,9 @@ func (r *runner) vpnPruefen(ctx context.Context) {
 	cctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	err := lokalrpc.Aufruf(cctx, vpn.Socket, "status", nil, &u)
 	cancel()
+	if err == nil {
+		r.ohnePSK = u.OhneQuantenschutz
+	}
 	fwd, _ := os.ReadFile("/proc/sys/net/ipv4/ip_forward")
 	_, ifErr := sysx.Output(ctx, sysx.Cmd{Prog: "ip", Args: []string{"-o", "link", "show", "dev", vpn.Schnittstelle}, Timeout: 10 * time.Second})
 	switch {

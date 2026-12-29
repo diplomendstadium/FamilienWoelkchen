@@ -338,10 +338,10 @@ func (d *Dienst) abgleichen(ctx context.Context) error {
 	}
 	for pub, g := range soll {
 		want := d.adressen(g)
-		if z, ok := ist[pub]; ok && gleicheIPs(z.AllowedIPs, want) {
+		if z, ok := ist[pub]; ok && gleicheIPs(z.AllowedIPs, want) && z.psk == g.psk {
 			continue
 		}
-		if err := d.Sys.PeerSetzen(ctx, pub, want); err != nil {
+		if err := d.Sys.PeerSetzen(ctx, pub, g.psk, want); err != nil {
 			return err
 		}
 	}
@@ -712,16 +712,18 @@ type GeraetAnsicht struct {
 
 // Uebersicht ist der Zustand des Adapters.
 type Uebersicht struct {
-	ServerPub     string `json:"server_pub"`
-	Endpoint      string `json:"endpoint"`
-	Netz4         string `json:"netz4"`
-	Netz6         string `json:"netz6"`
-	IPv6Ausgang   bool   `json:"ipv6_ausgang"`
-	Aktive        int    `json:"aktive"`
-	Max           int    `json:"max"`
-	LetzteMessung int64  `json:"letzte_messung"`
-	AbgleichOK    bool   `json:"abgleich_ok"`
-	PlatteD4      bool   `json:"platte_d4"`
+	ServerPub   string `json:"server_pub"`
+	Endpoint    string `json:"endpoint"`
+	Netz4       string `json:"netz4"`
+	Netz6       string `json:"netz6"`
+	IPv6Ausgang bool   `json:"ipv6_ausgang"`
+	Aktive      int    `json:"aktive"`
+	// OhneQuantenschutz zählt aktive Geräte ohne Zusatzschlüssel (vor v2.10).
+	OhneQuantenschutz int   `json:"ohne_quantenschutz"`
+	Max               int   `json:"max"`
+	LetzteMessung     int64 `json:"letzte_messung"`
+	AbgleichOK        bool  `json:"abgleich_ok"`
+	PlatteD4          bool  `json:"platte_d4"`
 	// Pruefung ist der offene Prüfzustand nach einer Wiederherstellung.
 	Pruefung *Pruefung `json:"pruefung,omitempty"`
 	// TorGewaehlt ist die Wahl des Tor-Modus im Adminbereich.
@@ -808,11 +810,15 @@ func decodeID(raw json.RawMessage) (string, error) {
 	return a.ID, nil
 }
 
-// Konfig liefert den Konfigurationstext eines Geräts ohne privaten Schlüssel.
-func (d *Dienst) konfig(g Geraet) (map[string]string, error) {
-	t, err := KonfigText(d.K, d.serverPub, g.Name, g.Index, time.Unix(g.Erstellt, 0))
+// konfig liefert den Konfigurationstext eines Geräts ohne privaten Schlüssel.
+// Den Zusatzschlüssel enthält er nur beim Einrichten (neu), später nicht mehr.
+func (d *Dienst) konfig(g Geraet, neu bool) (map[string]string, error) {
+	t, err := KonfigText(d.K, d.serverPub, g.psk, g.Name, g.Index, time.Unix(g.Erstellt, 0))
 	if err != nil {
 		return nil, err
+	}
+	if !neu && g.psk != "" {
+		t = strings.Replace(t, "PresharedKey = "+g.psk, "# PresharedKey = (vorhanden, nur beim Einrichten angezeigt)", 1)
 	}
 	return map[string]string{"konfig": t, "dateiname": Dateiname(g.ID), "platzhalter": Platzhalter}, nil
 }
@@ -837,8 +843,14 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			if err != nil {
 				return nil, err
 			}
+			ohne := 0
+			for _, g := range aktive {
+				if !g.Quantenschutz {
+					ohne++
+				}
+			}
 			d.mu.Lock()
-			u := Uebersicht{ServerPub: d.serverPub, Endpoint: fmt.Sprintf("vpn.%s:%d", d.K.Domain, Port), Netz4: Netz4.String(),
+			u := Uebersicht{OhneQuantenschutz: ohne, ServerPub: d.serverPub, Endpoint: fmt.Sprintf("vpn.%s:%d", d.K.Domain, Port), Netz4: Netz4.String(),
 				Netz6: d.netz6.String(), IPv6Ausgang: d.K.IPv6, Aktive: len(aktive), Max: MaxGeraete,
 				LetzteMessung: d.zuletzt.Unix(), AbgleichOK: !d.fehler, PlatteD4: d.PlatteKritisch(),
 				Pruefung: d.S.LiesPruefung(ctx, d.K.ULA), TorGewaehlt: d.torGewaehlt(),
@@ -935,7 +947,7 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			if err != nil {
 				return nil, fachfehler(err)
 			}
-			return d.konfig(g)
+			return d.konfig(g, false)
 		}},
 		"anlegen": {Erlaubt: erlaubt, Run: func(ctx context.Context, _ string, raw json.RawMessage) (any, error) {
 			var a struct {
@@ -996,7 +1008,7 @@ func (d *Dienst) Ops() map[string]lokalrpc.Op {
 			} else if err := d.Abgleichen(ctx); err != nil {
 				d.Logf("Abgleich nach Anlage: %v", err)
 			}
-			k2, err := d.konfig(g)
+			k2, err := d.konfig(g, true)
 			if err != nil {
 				return nil, err
 			}

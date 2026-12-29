@@ -19,6 +19,7 @@ type PeerZaehler struct {
 	AllowedIPs []string
 	Handshake  int64
 	RX, TX     uint64
+	psk        string
 }
 
 // ParseDump liest die Ausgabe von „wg show SCHNITTSTELLE dump“. Die erste
@@ -54,7 +55,11 @@ func ParseDump(b []byte) (port int, peers map[string]PeerZaehler, err error) {
 			ips = strings.Split(f[3], ",")
 		}
 		// f[2] ist die Endpoint-Adresse: bewusst nicht übernommen.
-		peers[f[0]] = PeerZaehler{PublicKey: f[0], AllowedIPs: ips, Handshake: hs, RX: rx, TX: tx}
+		psk := f[1]
+		if psk == "(none)" {
+			psk = ""
+		}
+		peers[f[0]] = PeerZaehler{PublicKey: f[0], psk: psk, AllowedIPs: ips, Handshake: hs, RX: rx, TX: tx}
 	}
 	return port, peers, nil
 }

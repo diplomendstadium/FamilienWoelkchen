@@ -2,6 +2,8 @@
 <div class="karte">
 <p><span class="zustand {{.G.Klasse}}">{{.G.Status}}</span>{{if .G.Ablauf}} · gültig bis {{.G.Ablauf}}{{end}} · Modus <strong>{{.G.ModusName}}</strong></p>
 <p>Tunneladressen <code>{{.G.Adresse4}}</code> und <code>{{.G.Adresse6}}</code> · eingerichtet {{.Erstellt}} · letzte Verbindung {{.G.Letzte}}</p>
+{{if .G.Quantenschutz}}<p>Schutz vor Quantencomputern: <strong>ja</strong>, mit eigenem Zusatzschlüssel.</p>
+{{else}}<p>Schutz vor Quantencomputern: <strong>nein</strong>. <span class="leise">Das Gerät stammt aus der Zeit vor v2.10 und funktioniert unverändert weiter. Für den Schutz richtest du es bei Gelegenheit <a href="/geraete/neu">neu ein</a> und löschst danach diesen Eintrag.</span></p>{{end}}
 <p>Verkehr 24 Stunden: ↑ {{.G.Empfangen24}} vom Gerät, ↓ {{.G.Gesendet24}} zum Gerät. 14 Tage: ↑ {{.Empfangen14}}, ↓ {{.Gesendet14}}.</p>
 </div>
 
@@ -57,7 +59,7 @@
 {{else}}<input type="hidden" name="frei" value="ja"><button class="zweit" type="submit">Regeln für dieses Gerät aussetzen</button>{{end}}
 </form>
 </div>
-<p><a href="/geraete/{{.G.ID}}/konfig">Konfiguration ohne privaten Schlüssel herunterladen</a> <span class="leise klein">– zum Prüfen von Serverschlüssel, Adressen und DNS; der private Schlüssel ist nirgends gespeichert.</span></p>
+<p><a href="/geraete/{{.G.ID}}/konfig">Konfiguration ohne privaten Schlüssel herunterladen</a> <span class="leise klein">– zum Prüfen von Serverschlüssel, Adressen und DNS; der private Schlüssel ist nirgends gespeichert, ein Zusatzschlüssel steht nur beim Einrichten in der Datei.</span></p>
 <div class="karte">
 <h2>Widerrufen</h2>
 <p>Sperrt das Gerät dauerhaft, trennt bestehende Verbindungen sofort und lässt sich nicht rückgängig machen. Der Verkehr bleibt bis zum Löschen sichtbar.</p>

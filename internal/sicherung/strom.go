@@ -108,7 +108,7 @@ func (g *genau) Write(b []byte) (int, error) {
 type Strom struct {
 	// Laenge ist die genaue Größe der verschlüsselten Ausgabe.
 	Laenge   int64
-	empf     *age.X25519Recipient
+	empf     Empfaenger
 	m        Manifest
 	manifest []byte
 	klein    map[string][]Datei
@@ -131,7 +131,7 @@ func kopfLaenge(h *tar.Header) (int64, error) {
 // AgeLaenge ist die Größe der age-Ausgabe für l Bytes Klartext: Kopf,
 // 16 Byte Nonce, je angefangene 64 KiB ein Block mit 16 Byte Tag
 // (mindestens ein Block).
-func AgeLaenge(empf *age.X25519Recipient, l int64) (int64, error) {
+func AgeLaenge(empf Empfaenger, l int64) (int64, error) {
 	var z zaehler
 	w, err := age.Encrypt(&z, empf)
 	if err != nil {
@@ -150,7 +150,7 @@ func AgeLaenge(empf *age.X25519Recipient, l int64) (int64, error) {
 
 // VorbereitenStrom bestimmt Manifest und genaue Länge eines Vollbackups. Die
 // Komponenten stehen in m.Komponenten; jede hat kleine und große Dateien.
-func VorbereitenStrom(empf *age.X25519Recipient, m Manifest, klein map[string][]Datei, gross map[string][]Quelle) (*Strom, error) {
+func VorbereitenStrom(empf Empfaenger, m Manifest, klein map[string][]Datei, gross map[string][]Quelle) (*Strom, error) {
 	m.Format, m.Art = FormatVoll, "voll"
 	s := &Strom{empf: empf, klein: klein, gross: gross}
 	var tarLaenge int64
@@ -304,7 +304,7 @@ var ErrPlatz = errors.New("SICHERUNG_PLATZ: zu wenig freier Platz zum Wiederhers
 // Schlägt etwas fehl, wird alles Bereitgestellte verworfen und nichts am
 // Bestand geändert. Nach Erfolg ruft der Aufrufer für jede Komponente
 // WiederherstellenBereit oder Verwerfen auf.
-func (l Leser) Lesen(ctx context.Context, r io.Reader, schluessel *age.X25519Identity) (in *Inhalt, err error) {
+func (l Leser) Lesen(ctx context.Context, r io.Reader, schluessel Schluessel) (in *Inhalt, err error) {
 	dec, err := age.Decrypt(r, schluessel)
 	if err != nil {
 		return nil, ErrSchluessel

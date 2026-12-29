@@ -138,7 +138,7 @@ func usage(w io.Writer) {
   sudo familienwoelkchen restore --archiv DATEI.age
   sudo familienwoelkchen diagnose `+strings.Join(diagnoseNamen(), "|")+`
   sudo familienwoelkchen account-reset `+strings.Join(resetZugaenge, "|")+`
-  sudo familienwoelkchen sicherungsschluessel zeigen|neu|eintragen age1…
+  sudo familienwoelkchen sicherungsschluessel zeigen|neu|eintragen age1pq1…
   sudo familienwoelkchen nextcloud faktor-zuruecksetzen KONTO
   sudo familienwoelkchen nextcloud volume-vergroessern`)
 }

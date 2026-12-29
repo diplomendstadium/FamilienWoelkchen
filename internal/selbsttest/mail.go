@@ -65,14 +65,19 @@ func (r *runner) mailTLS(ctx context.Context) {
 		c, err := d.DialContext(ctx, "tcp", netip.AddrPortFrom(addr, uint16(port)).String())
 		var certs []*x509.Certificate
 		if err == nil {
-			certs = c.(*tls.Conn).ConnectionState().PeerCertificates
+			cs := c.(*tls.Conn).ConnectionState()
+			certs = cs.PeerCertificates
+			r.gruppe(strconv.Itoa(port), cs.CurveID)
 			c.Close()
 		}
 		notiere(strconv.Itoa(port), certs, err)
 	}
 	r.fp.Herzschlag()
-	certs, err := starttls(ctx, netip.AddrPortFrom(addr, 25).String(), host, cfg)
-	notiere("25 (STARTTLS)", certs, err)
+	cs, err := starttls(ctx, netip.AddrPortFrom(addr, 25).String(), host, cfg)
+	if err == nil {
+		r.gruppe("25", cs.CurveID)
+	}
+	notiere("25 (STARTTLS)", cs.PeerCertificates, err)
 	switch {
 	case len(fehler) > 0:
 		p.Status, p.Text = Problem, "Keine gültige TLS-Verbindung auf: "+strings.Join(fehler, ", ")+"."
@@ -91,28 +96,28 @@ func (r *runner) mailTLS(ctx context.Context) {
 
 // starttls verbindet sich mit Port 25, liest die Begrüßung, verlangt
 // STARTTLS und beendet die Sitzung ohne Mail.
-func starttls(ctx context.Context, ziel, host string, cfg *tls.Config) ([]*x509.Certificate, error) {
+func starttls(ctx context.Context, ziel, host string, cfg *tls.Config) (cs tls.ConnectionState, err error) {
 	d := net.Dialer{Timeout: 10 * time.Second}
 	nc, err := d.DialContext(ctx, "tcp", ziel)
 	if err != nil {
-		return nil, err
+		return cs, err
 	}
 	nc.SetDeadline(time.Now().Add(20 * time.Second))
 	c, err := smtp.NewClient(nc, host)
 	if err != nil {
 		nc.Close()
-		return nil, err
+		return cs, err
 	}
 	defer c.Close()
 	if err := c.Hello("selbsttest.invalid"); err != nil {
-		return nil, err
+		return cs, err
 	}
 	if err := c.StartTLS(cfg); err != nil {
-		return nil, err
+		return cs, err
 	}
-	cs, _ := c.TLSConnectionState()
+	cs, _ = c.TLSConnectionState()
 	c.Quit()
-	return cs.PeerCertificates, nil
+	return cs, nil
 }
 
 // mailAltports prüft, dass IMAP ohne TLS (143), POP3 (110, 995) und

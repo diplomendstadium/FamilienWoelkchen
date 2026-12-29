@@ -296,7 +296,7 @@ func restoreArgs(args []string) (restoreOptionen, bool) {
 	return o, o.archiv != "" && !(o.pruefen && o.ja)
 }
 
-var privaterSchluessel = regexp.MustCompile(`AGE-SECRET-KEY-1[0-9A-Z]+`)
+var privaterSchluessel = regexp.MustCompile(`AGE-SECRET-KEY-(?:PQ-)?1[0-9A-Z]+`)
 
 // schluesselVorspann liest einen age-Schlüssel vom Anfang der Eingabe; danach
 // folgt das Archiv im selben Strom. Was sonst vor dem Archiv steht, stört nicht:
@@ -349,7 +349,7 @@ func restoreCmd(args []string, stdout, stderr io.Writer) int {
 			return 2
 		}
 		if key, err = schluesselVorspann(ein); err != nil {
-			fmt.Fprintln(stderr, "Vor dem Archiv fehlt der private Sicherungsschlüssel (Zeile AGE-SECRET-KEY-1…, etwa „cat schluessel.txt ARCHIV.age | …“). Es wurde nichts verändert.")
+			fmt.Fprintln(stderr, "Vor dem Archiv fehlt der private Sicherungsschlüssel (Zeile AGE-SECRET-KEY-…, etwa „cat schluessel.txt ARCHIV.age | …“). Es wurde nichts verändert.")
 			return 1
 		}
 		quelle = ein
@@ -366,7 +366,7 @@ func restoreCmd(args []string, stdout, stderr io.Writer) int {
 		}
 		quelle = bufio.NewReaderSize(f, 64<<10)
 		if istTerminal(os.Stdin) {
-			fmt.Fprint(stdout, "Privater Sicherungsschlüssel (AGE-SECRET-KEY-1…, Eingabe unsichtbar): ")
+			fmt.Fprint(stdout, "Privater Sicherungsschlüssel (AGE-SECRET-KEY-…, Eingabe unsichtbar): ")
 			key, err = verdecktLesen(os.Stdin)
 			fmt.Fprintln(stdout)
 		} else {
@@ -426,7 +426,7 @@ func restoreCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "Dieser Server ist selbst für einen Umzug angehalten. Zuerst im Adminbereich unter „Sicherung“ den Umzug abbrechen. Es wurde nichts verändert.")
 		return 1
 	}
-	lauf := &restoreLauf{l: l, st: st, ad: ad, tty: tty, pruefen: o.pruefen, out: stdout, fehler: stderr, empfaenger: id.Recipient().String()}
+	lauf := &restoreLauf{l: l, st: st, ad: ad, tty: tty, pruefen: o.pruefen, out: stdout, fehler: stderr, empfaenger: sicherung.EmpfaengerVon(id)}
 	defer lauf.ende()
 	anzeige := &anzeigeLeser{r: quelle, w: stdout}
 	in, err := sicherung.Leser{Adapter: ad, NurPruefen: o.pruefen, Manifest: func(m sicherung.Manifest) error {

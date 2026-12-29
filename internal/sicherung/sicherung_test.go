@@ -25,11 +25,11 @@ import (
 func cmp(a, b string) int { return version.Compare(version.MustParse(a), version.MustParse(b)) }
 
 // lesen liest ein Archiv mit dem Betriebsadapter.
-func lesen(r io.Reader, id *age.X25519Identity) (*Inhalt, error) {
+func lesen(r io.Reader, id Schluessel) (*Inhalt, error) {
 	return Leser{Adapter: map[string]Adapter{"betrieb": Betrieb{}}, NurPruefen: true}.Lesen(context.Background(), r, id)
 }
 
-func archiv(t *testing.T, empf *age.X25519Recipient, ver string, dateien map[string][]Datei) []byte {
+func archiv(t *testing.T, empf Empfaenger, ver string, dateien map[string][]Datei) []byte {
 	var buf bytes.Buffer
 	m := Manifest{Art: "klein", Erstellt: time.Now().UTC().Format(time.RFC3339), Programmversion: ver, HoechsteFreigabe: ver,
 		Komponenten: []Komponente{{Name: "betrieb", Schema: 1}}, Ausschluesse: Ausschluesse}
@@ -115,7 +115,7 @@ func TestFalscherSchluesselUndManipulation(t *testing.T) {
 }
 
 // roh baut ein Archiv mit beliebigen tar-Einträgen (Angriffsfälle).
-func roh(t *testing.T, empf *age.X25519Recipient, eintraege func(tw *tar.Writer)) []byte {
+func roh(t *testing.T, empf Empfaenger, eintraege func(tw *tar.Writer)) []byte {
 	var buf bytes.Buffer
 	enc, _ := age.Encrypt(&buf, empf)
 	tw := tar.NewWriter(enc)
@@ -417,5 +417,53 @@ func TestErscheinungsbildUndProxySchluessel(t *testing.T) {
 	dateien[sProxySchluessel] = []byte("FW_PROXY_SCHLUESSEL=x\nBOESE=1\n")
 	if err := b.Pruefen(Komponente{Schema: 1}, dateien); !errors.Is(err, ErrInhalt) {
 		t.Fatal("fremder Inhalt angenommen:", err)
+	}
+}
+
+// Hybride und klassische Schlüssel verschlüsseln und öffnen Archive; Plugins
+// und private Schlüssel als Empfänger scheitern (SPEC.md 6.3, 17.1).
+func TestSchluesselarten(t *testing.T) {
+	privat, empf, err := NeuerSchluessel()
+	if err != nil || !Quantensicher(empf) || !strings.HasPrefix(privat, "AGE-SECRET-KEY-PQ-1") {
+		t.Fatal("neuer Schlüssel nicht hybrid", err)
+	}
+	alt, _ := age.GenerateX25519Identity()
+	if Quantensicher(alt.Recipient().String()) {
+		t.Error("klassisch als quantensicher gewertet")
+	}
+	for _, p := range [][2]string{{privat, empf}, {alt.String(), alt.Recipient().String()}} {
+		r, err := ParseEmpfaenger(" " + p[1] + "\n")
+		if err != nil || r.String() != p[1] {
+			t.Fatal(err)
+		}
+		id, err := ParseSchluessel(p[0] + "\n")
+		if err != nil || EmpfaengerVon(id) != p[1] {
+			t.Fatal(err)
+		}
+		var b bytes.Buffer
+		w, _ := age.Encrypt(&b, r)
+		w.Write([]byte("inhalt"))
+		w.Close()
+		klar, err := age.Decrypt(&b, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if x, _ := io.ReadAll(klar); string(x) != "inhalt" {
+			t.Errorf("%q", x)
+		}
+		if _, err := ParseEmpfaenger(p[0]); err == nil {
+			t.Error("privater Schlüssel als Empfänger angenommen")
+		}
+	}
+	for _, s := range []string{"", "age1pq1abc", empf[:len(empf)-1], "age1yubikey1qqqq", "AGE-SECRET-KEY-PQ-1QQQ"} {
+		if _, err := ParseEmpfaenger(s); err == nil {
+			t.Errorf("%.20s angenommen", s)
+		}
+		if _, err := ParseSchluessel(s); err == nil {
+			t.Errorf("%.20s als Schlüssel angenommen", s)
+		}
+	}
+	if k := Kurz(empf); len(k) > 60 || !strings.HasPrefix(empf, k[:24]) || Kurz("age1x") != "age1x" {
+		t.Error(k)
 	}
 }

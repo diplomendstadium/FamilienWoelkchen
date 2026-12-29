@@ -13,9 +13,10 @@
 <div class="karte">
 <h2>Empfängerschlüssel</h2>
 {{if .EmpfaengerGesetzt}}<p><span class="zustand gut">Hinterlegt: <code>{{.Empfaenger}}</code></span></p>
+{{if .EmpfaengerAlt}}<p class="meldung hinweis">Dieser Schlüssel stammt aus der Zeit vor v2.10. Er funktioniert weiter, schützt aber nicht vor späteren Quantencomputern. Ein neuer tut das: <code>sudo familienwoelkchen sicherungsschluessel neu</code>. Hebe den alten privaten Schlüssel für deine vorhandenen Archive auf.</p>{{end}}
 {{else}}<p><span class="zustand warn">Noch kein Empfängerschlüssel hinterlegt.</span> Ohne ihn kann der Server keine Sicherung verschlüsseln.</p>{{end}}
 <p class="leise">Sicherungen werden mit age an diesen öffentlichen Schlüssel verschlüsselt. Der Server kennt nur ihn; entschlüsseln kann nur, wer den privaten Schlüssel hat.</p>
-<p>{{if .EmpfaengerGesetzt}}Ändern geht{{else}}Erzeugen geht{{end}} nur im Terminal auf dem Server: <code>sudo familienwoelkchen sicherungsschluessel neu</code>. Einen eigenen age-Schlüssel hinterlegst du dort mit <code>sudo familienwoelkchen sicherungsschluessel eintragen age1…</code>. So kann niemand, der nur diese Seite bedient, Sicherungen für sich selbst verschlüsseln lassen.</p>
+<p>{{if .EmpfaengerGesetzt}}Ändern geht{{else}}Erzeugen geht{{end}} nur im Terminal auf dem Server: <code>sudo familienwoelkchen sicherungsschluessel neu</code>. Einen eigenen age-Schlüssel hinterlegst du dort mit <code>sudo familienwoelkchen sicherungsschluessel eintragen age1pq1…</code>. So kann niemand, der nur diese Seite bedient, Sicherungen für sich selbst verschlüsseln lassen.</p>
 </div>
 
 <div class="karte">

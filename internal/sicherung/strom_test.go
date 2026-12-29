@@ -81,7 +81,7 @@ func schreibeBaum(t *testing.T, dir string, dateien map[string]int) {
 	}
 }
 
-func stromArchiv(t *testing.T, a baumAdapter, empf *age.X25519Recipient) ([]byte, *Strom) {
+func stromArchiv(t *testing.T, a baumAdapter, empf Empfaenger) ([]byte, *Strom) {
 	t.Helper()
 	klein, gross, frei, err := a.StromSichern(context.Background())
 	defer frei()

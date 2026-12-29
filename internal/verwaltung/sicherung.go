@@ -35,7 +35,8 @@ type archivZeile struct {
 type sicherungDaten struct {
 	BrokerFehler      bool
 	EmpfaengerGesetzt bool
-	Empfaenger        string
+	Empfaenger        string // gekürzt
+	EmpfaengerAlt     bool   // klassisch, ohne Schutz vor Quantencomputern
 	Archive           []archivZeile
 	Laeuft            bool
 	JobText           string
@@ -120,7 +121,8 @@ func (s *Server) sicherungDaten(ctx context.Context) (sicherungDaten, int) {
 		d.BrokerFehler = true
 		return d, 0
 	}
-	d.EmpfaengerGesetzt, d.Empfaenger, d.Tage, d.Faellig = roh.EmpfaengerGesetzt, roh.Empfaenger, roh.ErinnerungTage, roh.Faellig
+	d.EmpfaengerAlt = roh.EmpfaengerGesetzt && !sicherung.Quantensicher(roh.Empfaenger)
+	d.EmpfaengerGesetzt, d.Empfaenger, d.Tage, d.Faellig = roh.EmpfaengerGesetzt, sicherung.Kurz(roh.Empfaenger), roh.ErinnerungTage, roh.Faellig
 	d.NextcloudVorhanden, d.NextcloudAn = roh.NextcloudInst, roh.Nextcloud
 	d.Ausschluesse = append([]string{}, sicherung.Ausschluesse...)
 	if d.NextcloudVorhanden && d.NextcloudAn {

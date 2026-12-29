@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/netip"
+	"os"
 	"strings"
 	"time"
 
@@ -20,7 +21,8 @@ type System interface {
 	// Schlüssel, Port, MTU und Serveradressen; neu meldet eine Neuanlage.
 	SchnittstelleSichern(ctx context.Context, netz6 netip.Prefix) (neu bool, err error)
 	Dump(ctx context.Context) ([]byte, error)
-	PeerSetzen(ctx context.Context, pub string, ips []netip.Prefix) error
+	// PeerSetzen setzt Adressen und Zusatzschlüssel (leer: keiner).
+	PeerSetzen(ctx context.Context, pub, psk string, ips []netip.Prefix) error
 	PeerEntfernen(ctx context.Context, pub string) error
 	// SetsSetzen ersetzt die Peer-Sets der Firewall in einer Transaktion.
 	SetsSetzen(ctx context.Context, s Sets) error
@@ -39,6 +41,9 @@ type System interface {
 
 // Linux ist das System mit ip, wg, nft und conntrack.
 type Linux struct{}
+
+// geraetPSKPfad: Datei für wg, nur während PeerSetzen (Abgleiche laufen nie gleichzeitig).
+const geraetPSKPfad = RunDir + "/geraet.psk"
 
 func lauf(ctx context.Context, prog string, stdin string, args ...string) ([]byte, error) {
 	c := sysx.Cmd{Prog: prog, Args: args, Timeout: 20 * time.Second}
@@ -116,12 +121,22 @@ func (Linux) Dump(ctx context.Context) ([]byte, error) {
 	return lauf(ctx, "wg", "", "show", Schnittstelle, "dump")
 }
 
-func (Linux) PeerSetzen(ctx context.Context, pub string, ips []netip.Prefix) error {
+func (Linux) PeerSetzen(ctx context.Context, pub, psk string, ips []netip.Prefix) error {
 	s := make([]string, len(ips))
 	for i, p := range ips {
 		s[i] = p.String()
 	}
-	_, err := lauf(ctx, "wg", "", "set", Schnittstelle, "peer", pub, "allowed-ips", strings.Join(s, ","))
+	// Den Zusatzschlüssel liest wg aus einer kurzlebigen Datei; auf der
+	// Kommandozeile stünde er in der Prozessliste.
+	pfad := "/dev/null"
+	if psk != "" {
+		pfad = geraetPSKPfad
+		defer os.Remove(pfad)
+		if _, err := sysx.WriteFileAtomic(pfad, []byte(psk+"\n"), 0o600, os.Getuid(), os.Getgid()); err != nil {
+			return err
+		}
+	}
+	_, err := lauf(ctx, "wg", "", "set", Schnittstelle, "peer", pub, "preshared-key", pfad, "allowed-ips", strings.Join(s, ","))
 	return err
 }
 

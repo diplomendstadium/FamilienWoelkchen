@@ -89,6 +89,11 @@ type Geraet struct {
 	// TorrentFrei nimmt das Gerät von den Torrent-Protokollregeln aus
 	// (Ausnahmeverfahren bei Fehlalarmen, SPEC.md 12.4); die Listen gelten weiter.
 	TorrentFrei bool `json:"torrent_frei"`
+	// Quantenschutz meldet einen eigenen Zusatzschlüssel (WireGuard-PSK).
+	// Geräte aus der Zeit vor v2.10 haben keinen und laufen unverändert weiter.
+	Quantenschutz bool `json:"quantenschutz"`
+	// psk verlässt den Adapter nur in der Gerätekonfiguration.
+	psk string
 }
 
 // Status liefert den Zustand zum Zeitpunkt now.
@@ -112,9 +117,14 @@ const geraetSpalten = `id, name, public_key, idx, mode, created_at, expires_at, 
 // Gerät als Tor-Gerät: nie mit direktem Weg ins Internet.
 const geraetAuswahl = `id, name, public_key, idx,
 	CASE WHEN mode = 'tor' AND EXISTS (SELECT 1 FROM setting WHERE key = 'anbieter.geraet.' || peer.id) THEN 'anbieter' ELSE mode END,
-	created_at, expires_at, revoked_at, last_handshake, torrent_frei`
+	created_at, expires_at, revoked_at, last_handshake, torrent_frei,
+	COALESCE((SELECT value FROM setting WHERE key = 'psk.' || peer.id), '')`
 
 func anbieterSchluessel(id string) string { return "anbieter.geraet." + id }
+
+// pskSchluessel: Zusatzschlüssel eines Geräts in setting, ohne Schemawechsel;
+// er liegt damit in jeder Sicherung neben dem Serverschlüssel.
+func pskSchluessel(id string) string { return "psk." + id }
 
 // spaltenModus ist der Wert der Spalte mode zu einem Modus.
 func spaltenModus(modus string) string {
@@ -130,7 +140,8 @@ func gueltigerModus(modus string) bool {
 
 func scanGeraet(sc interface{ Scan(...any) error }) (Geraet, error) {
 	var g Geraet
-	err := sc.Scan(&g.ID, &g.Name, &g.PublicKey, &g.Index, &g.Modus, &g.Erstellt, &g.Ablauf, &g.Widerrufen, &g.Handshake, &g.TorrentFrei)
+	err := sc.Scan(&g.ID, &g.Name, &g.PublicKey, &g.Index, &g.Modus, &g.Erstellt, &g.Ablauf, &g.Widerrufen, &g.Handshake, &g.TorrentFrei, &g.psk)
+	g.Quantenschutz = g.psk != ""
 	return g, err
 }
 
@@ -254,6 +265,13 @@ func (s *Store) AnlegenMitModus(ctx context.Context, name, pub string, ablauf in
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO peer (`+geraetSpalten+`) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0)`,
 		g.ID, g.Name, g.PublicKey, g.Index, spaltenModus(g.Modus), g.Erstellt, g.Ablauf); err != nil {
+		return Geraet{}, err
+	}
+	if g.psk, err = NeuerPSK(); err != nil {
+		return Geraet{}, err
+	}
+	g.Quantenschutz = true
+	if _, err := tx.ExecContext(ctx, `INSERT INTO setting (key, value) VALUES (?, ?)`, pskSchluessel(g.ID), g.psk); err != nil {
 		return Geraet{}, err
 	}
 	if modus == ModusAnbieter {
@@ -434,7 +452,7 @@ func (s *Store) Loeschen(ctx context.Context, id string) (Geraet, error) {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM peer WHERE id = ?`, id); err != nil {
 		return g, err
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM setting WHERE key IN (?, ?)`, umschaltSchluessel(id), anbieterSchluessel(id)); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM setting WHERE key IN (?, ?, ?)`, umschaltSchluessel(id), anbieterSchluessel(id), pskSchluessel(id)); err != nil {
 		return g, err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM setting WHERE key >= ? AND key < ?`, onlinePraefix+id+"|", onlinePraefix+id+"}"); err != nil {

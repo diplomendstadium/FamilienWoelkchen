@@ -87,6 +87,11 @@ type runner struct {
 	st  *install.State
 	fp  Fortschritt
 	now time.Time
+	// Messwerte für quanten: Schlüsseltausch je Port, sshd und VPN-Geräte
+	// ohne Zusatzschlüssel (-1: unbekannt).
+	kurven  map[string]tls.CurveID
+	sshKex  string
+	ohnePSK int
 }
 
 func (r *runner) add(p Pruefung) { r.e.Pruefungen = append(r.e.Pruefungen, p) }
@@ -95,7 +100,7 @@ func (r *runner) add(p Pruefung) { r.e.Pruefungen = append(r.e.Pruefungen, p) }
 // db ist die Betriebsdatenbank für Update- und Backupstatus; nil macht diese
 // Prüfungen „nicht prüfbar“.
 func Ausfuehren(ctx context.Context, fp Fortschritt, db *sql.DB) (Ergebnis, error) {
-	r := &runner{fp: fp, now: time.Now(), e: Ergebnis{ZertifikatTage: -1}}
+	r := &runner{ohnePSK: -1, fp: fp, now: time.Now(), e: Ergebnis{ZertifikatTage: -1}}
 	st, err := install.LoadState()
 	if err != nil || st == nil {
 		return r.e, fmt.Errorf("Installationszustand nicht lesbar")
@@ -138,6 +143,7 @@ func Ausfuehren(ctx context.Context, fp Fortschritt, db *sql.DB) (Ergebnis, erro
 	fp.Schritt(3)
 	r.betrieb(ctx, db)
 	r.mailPruefen(ctx)
+	r.quanten(ctx, db)
 	return r.e, nil
 }
 
@@ -357,6 +363,7 @@ func (r *runner) zertifikate(ctx context.Context) {
 		}
 		cs := c.(*tls.Conn).ConnectionState()
 		c.Close()
+		r.gruppe("443", cs.CurveID)
 		if len(cs.PeerCertificates) == 0 {
 			fehler = append(fehler, n)
 			continue
@@ -438,6 +445,7 @@ func (r *runner) ssh(ctx context.Context) {
 			cfg[k] = v
 		}
 	}
+	r.sshKex = cfg["kexalgorithms"]
 	var falsch []string
 	for k, want := range map[string]string{"passwordauthentication": "no", "kbdinteractiveauthentication": "no", "pubkeyauthentication": "yes", "permitemptypasswords": "no"} {
 		if cfg[k] != want {

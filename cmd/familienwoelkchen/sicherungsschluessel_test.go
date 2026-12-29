@@ -37,8 +37,8 @@ func TestSicherungsschluessel(t *testing.T) {
 		}
 	}
 	rc, out := lauf("neu", "", "sicherung\nnotiert\n")
-	privat := regexp.MustCompile(`AGE-SECRET-KEY-1[0-9A-Z]+`).FindString(out)
-	id, err := age.ParseX25519Identity(privat)
+	privat := regexp.MustCompile(`AGE-SECRET-KEY-PQ-1[0-9A-Z]+`).FindString(out)
+	id, err := age.ParseHybridIdentity(privat)
 	if rc != 0 || err != nil || id.Recipient().String() != hinterlegt() {
 		t.Fatalf("rc %d, %v, hinterlegt %q", rc, err, hinterlegt())
 	}
@@ -54,6 +54,11 @@ func TestSicherungsschluessel(t *testing.T) {
 	}
 	if rc, _ := lauf("eintragen", eigener, "sicherung\n"); rc != 0 || hinterlegt() != eigener {
 		t.Errorf("rc %d, hinterlegt %q", rc, hinterlegt())
+	}
+	// Klassische Schlüssel gelten weiter, mit Hinweis.
+	klassisch, _ := age.GenerateX25519Identity()
+	if rc, out := lauf("eintragen", klassisch.Recipient().String(), "sicherung\n"); rc != 0 || hinterlegt() != klassisch.Recipient().String() || !strings.Contains(out, "klassisch") {
+		t.Errorf("klassischer Schlüssel: rc %d", rc)
 	}
 	// Falsche Aufrufe scheitern vor jeder Änderung, auch ein privater Schlüssel.
 	for _, a := range [][]string{nil, {"weg"}, {"neu", "x"}, {"eintragen"}, {"eintragen", privat}, {"eintragen", "age1pq1abc"}} {

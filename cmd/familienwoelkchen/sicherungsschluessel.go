@@ -19,7 +19,7 @@ import (
 const schluesselAufruf = `Aufruf:
   sudo familienwoelkchen sicherungsschluessel zeigen
   sudo familienwoelkchen sicherungsschluessel neu
-  sudo familienwoelkchen sicherungsschluessel eintragen age1…`
+  sudo familienwoelkchen sicherungsschluessel eintragen age1pq1…`
 
 // sicherungsschluesselCmd ist der einzige Weg, den Empfänger der Sicherungen
 // festzulegen (SPEC.md 3.3.2, 17.2; Audit v2.3, H-1). Die Adminoberfläche und
@@ -34,7 +34,7 @@ func sicherungsschluesselCmd(args []string, stdout, stderr io.Writer) int {
 	if args[0] == "eintragen" {
 		r, err := sicherung.ParseEmpfaenger(args[1])
 		if err != nil {
-			fmt.Fprintln(stderr, "Das ist kein klassischer age-Empfänger (age1…, höchstens 100 Zeichen). Post-Quanten-Schlüssel (age1pq1…) werden nicht unterstützt; mit age ab Version 1.4 einen Schlüssel mit „age-keygen -pq=false“ erzeugen. Den privaten Schlüssel (AGE-SECRET-KEY-…) nie auf dem Server eingeben.")
+			fmt.Fprintln(stderr, "Das ist kein öffentlicher age-Schlüssel (age1pq1… oder klassisch age1…). Mit age ab Version 1.3 erzeugt „age-keygen -pq“ einen, der auch vor Quantencomputern schützt. Den privaten Schlüssel (AGE-SECRET-KEY-…) nie auf dem Server eingeben.")
 			return 2
 		}
 		eigener = r.String()
@@ -75,10 +75,13 @@ func sicherungsschluessel(ctx context.Context, st *ereignis.Store, befehl, eigen
 	fmt.Fprintln(stdout, "Sicherungsschlüssel festlegen.")
 	fmt.Fprintln(stdout)
 	if alt != "" {
-		fmt.Fprintln(stdout, "Bisher hinterlegt:", alt)
+		fmt.Fprintln(stdout, "Bisher hinterlegt:", sicherung.Kurz(alt))
 	}
 	if eigener != "" {
-		fmt.Fprintln(stdout, "Neu:              ", eigener)
+		fmt.Fprintln(stdout, "Neu:              ", sicherung.Kurz(eigener))
+		if !sicherung.Quantensicher(eigener) {
+			fmt.Fprintln(stdout, "Hinweis: Dieser Schlüssel ist klassisch. Wer deine Archive heute kopiert, könnte sie mit einem späteren Quantencomputer lesen; „sicherungsschluessel neu“ erzeugt einen, der davor schützt.")
+		}
 	}
 	fmt.Fprintln(stdout, `
 Danach gilt:
@@ -101,7 +104,7 @@ Danach gilt:
 			return 1
 		}
 		neu = empf
-		fmt.Fprintf(stdout, "\nDein privater Sicherungsschlüssel – nur jetzt sichtbar:\n\n%s\n\nÖffentlicher Schlüssel (darf jeder kennen):\n%s\n\n", privat, empf)
+		fmt.Fprintf(stdout, "\nDein privater Sicherungsschlüssel – nur jetzt sichtbar:\n\n%s\n\nÖffentlicher Schlüssel (darf jeder kennen, vollständig mit „sicherungsschluessel zeigen“):\n%s\n\n", privat, sicherung.Kurz(empf))
 		fmt.Fprint(stdout, "Speichere den privaten Schlüssel getrennt vom Server, etwa im Passwortmanager und auf\nPapier. Ohne ihn lassen sich deine Sicherungen nicht wiederherstellen.\nDanach „notiert“ eintippen; erst dann gilt er, und der Bildschirm wird geleert: ")
 		z, _ := ein.ReadString('\n')
 		zugang.LeereBildschirm(stdout)
@@ -114,7 +117,7 @@ Danach gilt:
 		fmt.Fprintln(stderr, "Der Schlüssel konnte nicht gespeichert werden:", err)
 		return 1
 	}
-	fmt.Fprintln(stdout, "Hinterlegt:", neu)
+	fmt.Fprintln(stdout, "Hinterlegt:", sicherung.Kurz(neu))
 	if err := st.Record(ctx, "SICHERUNG_SCHLUESSEL_GEAENDERT", "system"); err != nil {
 		fmt.Fprintln(stdout, "Hinweis: Das Ereignis konnte nicht gespeichert werden:", err)
 	}

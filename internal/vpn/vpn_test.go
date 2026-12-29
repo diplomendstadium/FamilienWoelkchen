@@ -1,6 +1,7 @@
 package vpn
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -74,17 +75,17 @@ func (f *fakeSys) Dump(context.Context) ([]byte, error) {
 		if ips == "" {
 			ips = "(none)"
 		}
-		fmt.Fprintf(&b, "%s\t(none)\t203.0.113.9:4444\t%s\t%d\t%d\t%d\toff\n", k, ips, p.Handshake, p.RX, p.TX)
+		fmt.Fprintf(&b, "%s\t%s\t203.0.113.9:4444\t%s\t%d\t%d\t%d\toff\n", k, cmp.Or(p.psk, "(none)"), ips, p.Handshake, p.RX, p.TX)
 	}
 	return []byte(b.String()), nil
 }
-func (f *fakeSys) PeerSetzen(_ context.Context, pub string, ips []netip.Prefix) error {
+func (f *fakeSys) PeerSetzen(_ context.Context, pub, psk string, ips []netip.Prefix) error {
 	s := make([]string, len(ips))
 	for i, p := range ips {
 		s[i] = p.String()
 	}
 	p := f.peers[pub]
-	p.AllowedIPs = s
+	p.AllowedIPs, p.psk = s, psk
 	f.peers[pub] = p
 	f.log = append(f.log, "setzen")
 	return nil
@@ -223,7 +224,7 @@ func TestNamen(t *testing.T) {
 
 func TestKonfigText(t *testing.T) {
 	k := Konfig{Domain: "familie.test", ULA: "fd12:3456:789a::/48"}
-	txt, err := KonfigText(k, "SERVERPUB", "Handy", 5, time.Date(2026, 12, 3, 23, 30, 0, 0, time.UTC))
+	txt, err := KonfigText(k, "SERVERPUB", "", "Handy", 5, time.Date(2026, 12, 3, 23, 30, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -795,5 +796,58 @@ func TestWiderrufBeiSetsFehler(t *testing.T) {
 	fs.setsFehler = nil
 	if err := d.Abgleichen(ctx); err != nil || len(fs.peers) != 1 {
 		t.Fatal(err, fs.peers)
+	}
+}
+
+// Neue Geräte erhalten einen eigenen Zusatzschlüssel; Geräte aus der Zeit vor
+// v2.10 laufen ohne weiter, und nichts gibt den Schlüssel später preis.
+func TestZusatzschluessel(t *testing.T) {
+	d, fs, _ := testDienst(t)
+	ctx := context.Background()
+	anlegen := func(name string) Geraet {
+		r, m := rufe(t, d, "anlegen", map[string]any{"name": name, "public_key": neuerPub(t), "ablauf": 0})
+		if !r.OK {
+			t.Fatal(r)
+		}
+		g, err := d.S.Geraet(ctx, m["geraet"].(map[string]any)["id"].(string))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(m["konfig"].(string), "PresharedKey = "+g.psk) {
+			t.Error("Zusatzschlüssel fehlt beim Einrichten")
+		}
+		return g
+	}
+	a, b := anlegen("Neu"), anlegen("Alt")
+	if !a.Quantenschutz || len(a.psk) != 44 || a.psk == b.psk {
+		t.Fatalf("Zusatzschlüssel fehlt oder ist gleich")
+	}
+	if fs.peers[a.PublicKey].psk != a.psk {
+		t.Error("Kernel ohne Zusatzschlüssel")
+	}
+	// Stand vor v2.10: kein Eintrag. Der Abgleich nimmt ihn aus dem Kernel.
+	if _, err := d.S.DB.ExecContext(ctx, `DELETE FROM setting WHERE key = ?`, pskSchluessel(b.ID)); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Abgleichen(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if fs.peers[b.PublicKey].psk != "" || fs.peers[a.PublicKey].psk != a.psk {
+		t.Error("Abgleich des Zusatzschlüssels")
+	}
+	neu, _ := d.konfig(a, true)
+	spaeter, _ := d.konfig(a, false)
+	if !strings.Contains(neu["konfig"], "\nPresharedKey = "+a.psk+"\n") || strings.Contains(spaeter["konfig"], a.psk) {
+		t.Error("Konfiguration beim Einrichten oder später falsch")
+	}
+	if j, _ := json.Marshal(GeraetAnsicht{Geraet: a}); strings.Contains(string(j), a.psk) || !strings.Contains(string(j), `"quantenschutz":true`) {
+		t.Errorf("%s", j)
+	}
+	if _, err := d.S.Loeschen(ctx, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if d.S.DB.QueryRowContext(ctx, `SELECT count(*) FROM setting WHERE key LIKE 'psk.%'`).Scan(&n); n != 0 {
+		t.Error("Zusatzschlüssel nach dem Löschen übrig")
 	}
 }
