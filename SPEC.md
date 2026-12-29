@@ -3188,9 +3188,9 @@ Die Zuweisung hält der WireGuard-Adapter im Speicher; sie ist kein Nutzdatum un
 wird nicht protokolliert. Die Geräteliste der VPN-Verwaltung zeigt je Anbieter-Gerät
 die Nummer seiner Verbindung, die Geräteseite den Endpunkt.
 
-**Ein Gerät nach außen.** Der VPN-Anbieter soll nicht erkennen, von welchem oder von wie
-vielen Geräten Verkehr kommt. Pakete, die den Server über eine Anbieter-Schnittstelle
-verlassen, tragen deshalb überall dieselben Merkmale (Tabelle
+**Ein Gerät nach außen.** Der VPN-Anbieter soll möglichst wenig daran erkennen, von welchem
+oder von wie vielen Geräten Verkehr kommt. Pakete, die den Server über eine Anbieter-Schnittstelle
+verlassen, tragen deshalb in diesen Punkten dieselben Merkmale (Tabelle
 `inet familienwoelkchen-anbieter`):
 
 - Absender ist immer die Tunneladresse der Verbindung, nie die Adresse des Geräts.

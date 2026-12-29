@@ -1070,12 +1070,13 @@ verteilt. Wer von außen zusieht, kann so kaum sagen, welches Gerät gerade was 
 Nutzt du Verbindungen verschiedener Anbieter, sieht außerdem kein einzelner Anbieter
 alle deine Aktivitäten, und das, ohne dass du selbst ständig Zugänge wechseln musst.
 
-Der VPN-Anbieter kann deine Geräte auch nicht auseinanderhalten: Der Server ersetzt
-Adressen und Quellports und gleicht die technischen Merkmale an, an denen sich ein iPhone
-von einem Windows-Laptop unterscheiden lässt. Für den Anbieter sieht alles aus wie ein
-einziges Gerät. Nicht verbergen kann der Server, was Apps selbst mitteilen: welche Server
-sie aufrufen, wie ihr Browser Verbindungen aufbaut und bei welchen Konten jemand angemeldet
-ist. Anrufe und Spiele laufen im Mixer öfter über Vermittlungsserver, weil direkte
+Auch der VPN-Anbieter kann deine Geräte schwerer auseinanderhalten: Der Server ersetzt
+Adressen und Quellports und vereinheitlicht die auffälligsten Merkmale der Pakete, etwa TTL
+und Zeitstempel. Ein geübter Beobachter kann ein iPhone trotzdem noch von einem
+Windows-Laptop unterscheiden, denn einige Feinheiten bleiben erhalten: wie das Gerät und sein
+Browser Verbindungen aufbauen (Fenstergröße, Reihenfolge der TCP-Optionen, TLS-Merkmale).
+Ebenso wenig verbergen lässt sich, welche Server Apps aufrufen und bei welchen Konten jemand
+angemeldet ist. Anrufe und Spiele laufen im Mixer öfter über Vermittlungsserver, weil direkte
 Verbindungen zwischen zwei Geräten seltener gelingen.
 
 Unter „VPN-Ausgangs-Mixer“ fügst du die WireGuard-Konfigurationen der Anbieter ein;

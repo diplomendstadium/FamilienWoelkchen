@@ -6,13 +6,14 @@ die Versionen in [release-notes/](release-notes/).
 
 ## v2.10 – 29. Dezember 2026
 
-Für VPN-Anbieter sehen alle Geräte gleich aus, und neue Schlüssel schützen auch vor
+VPN-Anbieter können Geräte schwerer auseinanderhalten, und neue Schlüssel schützen auch vor
 Quantencomputern.
 
 **Neu:**
 
-- **VPN-Ausgangs-Mixer:** Der VPN-Anbieter kann Geräte nicht mehr an technischen Merkmalen der
-  Pakete unterscheiden. Bisher waren nur ihre Adressen verborgen.
+- **VPN-Ausgangs-Mixer:** Der Server vereinheitlicht TTL, Kennungen, Zeitstempel und Quellports.
+  Bisher waren nur die Adressen der Geräte verborgen. Fenstergröße, TCP-Optionen und
+  TLS-Merkmale bleiben sichtbar.
 - **Schutz vor Quantencomputern:** Neue VPN-Geräte erhalten einen eigenen Zusatzschlüssel, neue
   Sicherungsschlüssel sind hybrid, und auch der Mailserver bevorzugt hybride Verfahren. Webseiten,
   Mailabruf, Chat und SSH taten das schon.
