@@ -5,6 +5,6 @@
   "commit": "3f46a6a499cf5d0d655a43e273dbc38547abb59d",
   "pnpm": "12.31.0",
   "node_major": "26",
-  "bundle_sha256": "ceb4b6a10af253ae32bbf95940d49a05cd584fc7b6fcce17e966a5ca7ac93453",
-  "bundle_sha256_arm64": "1d7db17816ff4f6daec82f0d41754161ed539c58f4325646ecf9e94f2a7b5bfb"
+  "bundle_sha256": "2337de848bcad9b5d918fdce2a7ebc9600f39c9b76bd3862b96b4949c916a381",
+  "bundle_sha256_arm64": "9bb0c14f30cde89d889072b4e5b538b11dd23ee53c1ad38b6fe92d8d6ce6b015"
 }
