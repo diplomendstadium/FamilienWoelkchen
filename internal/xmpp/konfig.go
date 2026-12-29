@@ -35,14 +35,24 @@ var GeraeteModul []byte
 // GeraeteDatei ist der Dateiname des Moduls in ModulDir.
 const GeraeteDatei = "mod_fw_geraete.lua"
 
+// StanzaIDModul ist das eigene Prosody-Modul der Gruppenkomponente: Es gibt
+// jeder Gruppennachricht eine stabile ID (XEP-0359), auf die sich Reaktionen
+// beziehen, ohne ein Archiv zu führen (SPEC.md 10.7).
+//
+//go:embed mod_fw_stanzaid.lua
+var StanzaIDModul []byte
+
+// StanzaIDDatei ist der Dateiname des Moduls in ModulDir.
+const StanzaIDDatei = "mod_fw_stanzaid.lua"
+
 // Module sind die eigenen Prosody-Module (Dateiname → Inhalt).
 func Module() map[string][]byte {
-	return map[string][]byte{ZaehlerDatei: ZaehlerModul, GeraeteDatei: GeraeteModul}
+	return map[string][]byte{ZaehlerDatei: ZaehlerModul, GeraeteDatei: GeraeteModul, StanzaIDDatei: StanzaIDModul}
 }
 
 func modulPruefwert() string {
 	h := sha256.New()
-	for _, n := range []string{ZaehlerDatei, GeraeteDatei} {
+	for _, n := range []string{ZaehlerDatei, GeraeteDatei, StanzaIDDatei} {
 		h.Write([]byte(n + "\x00"))
 		h.Write(Module()[n])
 		h.Write([]byte{0})
@@ -143,8 +153,10 @@ func Konfig(d KonfigDaten) (string, error) {
 	w("VirtualHost %q", Host(d.Domain))
 	w("")
 	w("-- Gruppenchats: nur Mitglieder, Räume legen nur eigene Konten an, Verlauf")
-	w("-- nur im Arbeitsspeicher (ohne Archivmodul).")
+	w("-- nur im Arbeitsspeicher (ohne Archivmodul). fw_stanzaid gibt Nachrichten die")
+	w("-- IDs, auf die sich Reaktionen beziehen.")
 	w("Component %q %q", GruppenHost(d.Domain), "muc")
+	w(`	modules_enabled = { "fw_stanzaid" }`)
 	w(`	restrict_room_creation = "local"`)
 	w("	muc_room_default_members_only = true")
 	w("	muc_room_default_public = false")

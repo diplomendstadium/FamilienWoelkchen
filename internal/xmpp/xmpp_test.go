@@ -86,6 +86,22 @@ func TestKonfig(t *testing.T) {
 	if !strings.Contains(string(GeraeteModul), `name = "geraete_aufraeumen"`) || !strings.Contains(string(ZaehlerModul), ZaehlerStore) {
 		t.Error("eigene Module unvollständig eingebettet")
 	}
+	// Reaktionen in Gruppen: Das Modul gehört in die Gruppenkomponente, nicht
+	// zu den Konten, meldet das Merkmal und entfernt gefälschte IDs.
+	k, _ := Konfig(KonfigDaten{Domain: "familie.test", UploadGesamt: UploadGesamt(1e9)})
+	kopf, rest, _ := strings.Cut(k, `Component "gruppen.xmpp.familie.test" "muc"`)
+	muc, _, _ := strings.Cut(rest, "\nComponent ")
+	if strings.Contains(kopf, `"fw_stanzaid"`) || !strings.Contains(muc, `modules_enabled = { "fw_stanzaid" }`) {
+		t.Error("fw_stanzaid nicht genau in der Gruppenkomponente")
+	}
+	for _, muss := range []string{`"urn:xmpp:sid:0"`, `module:hook("muc-broadcast-message"`, `module:hook("muc-disco#info"`, "stanza:maptags"} {
+		if !strings.Contains(string(StanzaIDModul), muss) {
+			t.Errorf("mod_fw_stanzaid ohne %s", muss)
+		}
+	}
+	if len(Module()) != 3 {
+		t.Errorf("%d eigene Module, 3 erwartet", len(Module()))
+	}
 	if _, err := Konfig(KonfigDaten{Domain: `x"; os.execute("id`}); err == nil {
 		t.Error("ungültige Domain angenommen")
 	}
