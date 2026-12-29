@@ -382,6 +382,10 @@ func init() {
 						if ruhe != "" {
 							continue
 						}
+						if zustaende[u] == "inactive" && selbstStarten(ctx, u) {
+							st.ResolveParam(ctx, "DIENST_AUSGEFALLEN", "system", p)
+							continue
+						}
 						st.RecordParam(ctx, "DIENST_AUSGEFALLEN", "system", p)
 						aus = append(aus, p)
 					}

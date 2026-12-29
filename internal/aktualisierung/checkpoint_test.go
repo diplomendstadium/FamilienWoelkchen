@@ -203,6 +203,24 @@ func TestAbsturzWaehrendRuecknahme(t *testing.T) {
 	if ph, _ := LaufErgebnis(7); ph != PhaseOffen {
 		t.Errorf("Phase %q", ph)
 	}
+
+	// Alle Versuche schon verbraucht: Die Verwaltungsdienste laufen trotzdem
+	// wieder, statt bis zum nächsten Seitenaufruf zu fehlen (v2.10).
+	l = neuesLabor(t)
+	l.checkpoint(false)
+	l.installieren()
+	v, _ = leseVermerk(l.cp)
+	v.Phase, v.Versuche = PhaseRuecknahme, MaxVersuche
+	v.schreiben(l.cp)
+	l.aufrufe = nil
+	if zurueck, err := Fortsetzen(context.Background(), l.cp, nil); err != nil || zurueck {
+		t.Fatal(zurueck, err)
+	}
+	for _, d := range verwaltungsdienste {
+		if !strings.Contains(strings.Join(l.aufrufe, "\n"), "start familienwoelkchen-verwaltung@"+d+".service") {
+			t.Errorf("%s nicht gestartet: %q", d, l.aufrufe)
+		}
+	}
 }
 
 func TestAbsturzVorUndNachInstallation(t *testing.T) {

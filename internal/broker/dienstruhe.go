@@ -11,7 +11,10 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/sysx"
 )
 
 // Startfrist ist die Zeit nach dem Hochfahren, in der Dienste noch starten
@@ -68,4 +71,36 @@ func ruhegrund(ctx context.Context) string {
 		}
 	}
 	return ""
+}
+
+// StarteUnit startet einen Dienst; austauschbar für Tests.
+var StarteUnit = func(ctx context.Context, u string) error {
+	_, err := sysx.Run(ctx, sysx.Cmd{Prog: "systemctl", Args: []string{"start", u}, Timeout: 20 * time.Second})
+	return err
+}
+
+// startAbstand: Hält ein selbst gestarteter Dienst nicht so lange durch, ist er
+// ausgefallen und wird gemeldet.
+const startAbstand = 15 * time.Minute
+
+var (
+	startMu   sync.Mutex
+	gestartet = map[string]time.Time{}
+)
+
+// selbstStarten startet eine angehaltene Verwaltungsoberfläche (SPEC.md 16.4).
+// Sie bleibt „inactive“, wenn ein abgebrochener Lauf sie angehalten hat:
+// systemd startet nur abgestürzte Dienste neu, und der Socket weckt sie erst
+// beim nächsten Aufruf der Seite. Andere Dienste fasst der Broker nicht an.
+func selbstStarten(ctx context.Context, u string) bool {
+	if !strings.HasPrefix(u, "familienwoelkchen-verwaltung@") {
+		return false
+	}
+	startMu.Lock()
+	defer startMu.Unlock()
+	if Now().Sub(gestartet[u]) < startAbstand {
+		return false
+	}
+	gestartet[u] = Now()
+	return StarteUnit(ctx, u) == nil
 }

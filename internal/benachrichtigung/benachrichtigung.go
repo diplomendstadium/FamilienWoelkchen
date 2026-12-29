@@ -180,10 +180,16 @@ func Verfassen(domain string, rows []ereignis.Row, zusatz map[string][]string) N
 		if p := d.Params[param]; p != "" {
 			titel += " (" + p + ")"
 		}
-		fmt.Fprintf(&b, "%d. %s\n   Code: %s, Bereich: %s, Schwere: %s\n   Zuletzt: %s Uhr (%d-mal seit %s Uhr)\n   %s\n   Was tun? %s\n\n",
+		// Ein Ereignis, das bis zum Versand endete, verlangt nichts mehr.
+		tun := "Was tun? " + d.Abhilfe
+		if r.Behoben != 0 {
+			titel += " – inzwischen behoben"
+			tun = "Behoben: " + time.Unix(r.Behoben, 0).In(berlin).Format("02.01.2006, 15:04") + " Uhr. Es ist nichts zu tun."
+		}
+		fmt.Fprintf(&b, "%d. %s\n   Code: %s, Bereich: %s, Schwere: %s\n   Zuletzt: %s Uhr (%d-mal seit %s Uhr)\n   %s\n   %s\n\n",
 			i+1, titel, code, ereignis.Komponenten[comp], schwere(d.Schwere),
 			time.Unix(r.Letztes, 0).In(berlin).Format("02.01.2006, 15:04"), r.Anzahl,
-			time.Unix(r.Erstes, 0).In(berlin).Format("02.01.2006, 15:04"), d.Erklaerung, d.Abhilfe)
+			time.Unix(r.Erstes, 0).In(berlin).Format("02.01.2006, 15:04"), d.Erklaerung, tun)
 		if z := zusatz[code]; len(z) > 0 {
 			b.WriteString("   Gefunden:\n")
 			for _, zeile := range z {

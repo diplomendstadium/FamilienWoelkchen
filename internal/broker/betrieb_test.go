@@ -3,6 +3,7 @@ package broker
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -28,6 +29,8 @@ func betriebUmgebung(t *testing.T) *time.Time {
 	MessePlatte = func() (platte.Messung, error) {
 		return platte.Messung{GesamtBytes: 40 << 30, FreiBytes: frei, FreiInoden: 1e6, GesamtInoden: 2e6}, nil
 	}
+	StarteUnit = func(context.Context, string) error { return errors.New("nicht im Test") }
+	clear(gestartet)
 	starts := 0
 	StarteJobs = func(context.Context) error { starts++; return nil }
 	UnitZustand = func(_ context.Context, u string) string {
@@ -541,5 +544,49 @@ func TestZustaendeLesen(t *testing.T) {
 		if out == "Id=x\n\nActiveState=a\n\nActiveState=b" && (z["caddy.service"] != "unbekannt" || z["ssh.service"] != "a") {
 			t.Errorf("%q: %v", out, z)
 		}
+	}
+}
+
+// Eine angehaltene Verwaltungsoberfläche startet der Broker selbst; gemeldet
+// wird erst, was nicht startet oder nicht oben bleibt (v2.10).
+func TestVerwaltungSelbstStarten(t *testing.T) {
+	now := betriebUmgebung(t)
+	st, _ := events()
+	offen := func() int {
+		o, _ := st.Offen(context.Background(), "DIENST_AUSGEFALLEN")
+		return len(o)
+	}
+	zustand := "inactive"
+	UnitZustand = func(_ context.Context, u string) string {
+		if u == "familienwoelkchen-verwaltung@mail.service" {
+			return zustand
+		}
+		return "active"
+	}
+	var gestartete []string
+	StarteUnit = func(_ context.Context, u string) error { gestartete = append(gestartete, u); return nil }
+	// In einer Ruhezeit bleibt angehalten, was angehalten ist.
+	Laufzeit = func() (time.Duration, error) { return time.Minute, nil }
+	if call(t, "fw-monitor", "dienste.pruefen", nil); len(gestartete) != 0 {
+		t.Fatal("in der Ruhezeit gestartet")
+	}
+	Laufzeit = func() (time.Duration, error) { return time.Hour, nil }
+	if call(t, "fw-monitor", "dienste.pruefen", nil); offen() != 0 || len(gestartete) != 1 || gestartete[0] != "familienwoelkchen-verwaltung@mail.service" {
+		t.Fatalf("offen %d, gestartet %v", offen(), gestartete)
+	}
+	// Bleibt er nicht oben, wird er gemeldet statt endlos neu gestartet.
+	*now = now.Add(time.Minute)
+	if call(t, "fw-monitor", "dienste.pruefen", nil); offen() != 1 || len(gestartete) != 1 {
+		t.Fatalf("offen %d, gestartet %v", offen(), gestartete)
+	}
+	zustand = "active"
+	if call(t, "fw-monitor", "dienste.pruefen", nil); offen() != 0 {
+		t.Fatal("nicht behoben")
+	}
+	// Abgestürzte Dienste und fremde Units startet der Broker nicht.
+	zustand = "failed"
+	*now = now.Add(time.Hour)
+	if call(t, "fw-monitor", "dienste.pruefen", nil); offen() != 1 || len(gestartete) != 1 || selbstStarten(context.Background(), "caddy.service") {
+		t.Fatalf("offen %d, gestartet %v", offen(), gestartete)
 	}
 }

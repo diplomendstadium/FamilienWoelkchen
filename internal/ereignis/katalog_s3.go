@@ -63,7 +63,7 @@ var katalogS3 = map[string]Def{
 	"DIENST_AUSGEFALLEN": {
 		Schwere: Problem, Komponenten: []string{"system"}, Params: DienstParams, Art: "dienste",
 		Titel:      "Dienst ausgefallen",
-		Erklaerung: "Ein Dienst läuft nicht, obwohl er laufen sollte. systemd versucht ihn neu zu starten.",
+		Erklaerung: "Ein Dienst läuft nicht, obwohl er laufen sollte, und ließ sich nicht von selbst wieder starten.",
 		Abhilfe:    "Im Adminpanel den Selbsttest starten. Bleibt der Dienst aus, auf dem Server „sudo familienwoelkchen diagnose DIENST“ ausführen und die Rohausgabe lesen, oder „sudo familienwoelkchen install“ erneut ausführen.",
 	},
 	"JOB_FEHLGESCHLAGEN": {

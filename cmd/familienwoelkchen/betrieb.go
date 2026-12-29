@@ -353,8 +353,14 @@ func ausfuehren(ctx context.Context, l *laufzeit, j job.Job) bool {
 		if err := l.js.Abschluss(bg, j.ID, zustand, code, ergebnis); err != nil {
 			log.Printf("Auftrag %d nicht abgeschlossen: %v", j.ID, err)
 		}
-		if zustand == job.Failed {
+		switch zustand {
+		case job.Failed:
 			l.ev.RecordParam(bg, "JOB_FEHLGESCHLAGEN", "system", j.Art)
+		case job.Succeeded:
+			// Was jetzt gelang, steht nicht länger als Problem im Adminbereich.
+			for _, a := range gleicherZweck(j.Art) {
+				l.ev.ResolveParam(bg, "JOB_FEHLGESCHLAGEN", "system", a)
+			}
 		}
 	}
 	if err := l.js.Setze(jctx, j.ID, job.Running); err != nil {
@@ -882,4 +888,15 @@ func nextcloudZeile(n nextcloud.UpdateErgebnis) string {
 		t += " – " + ereignis.NCGrund[g]
 	}
 	return t
+}
+
+// gleicherZweck nennt die Auftragsarten, deren früherer Fehlschlag mit dem
+// Erfolg dieser Art erledigt ist: Alle Update-Aufträge bringen den Server auf
+// denselben Stand.
+func gleicherZweck(art string) []string {
+	updates := []string{"wartung", "update-sofort", "update-netz"}
+	if slices.Contains(updates, art) {
+		return updates
+	}
+	return []string{art}
 }

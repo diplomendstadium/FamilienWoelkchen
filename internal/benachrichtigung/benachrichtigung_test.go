@@ -142,3 +142,15 @@ func TestLueckenMailMitAbhilfe(t *testing.T) {
 		}
 	}
 }
+
+// Was bis zum Versand endete, verlangt in der Mail nichts mehr (v2.10).
+func TestNachrichtBehoben(t *testing.T) {
+	r := ereignis.Row{Code: "DIENST_AUSGEFALLEN", Komponente: "system", Param: "verwaltung-mail", Erstes: 1, Letztes: 2, Anzahl: 266}
+	if n := Verfassen("familie.test", []ereignis.Row{r}, nil); !strings.Contains(n.Text, "Was tun?") || strings.Contains(n.Text, "behoben") {
+		t.Error(n.Text)
+	}
+	r.Behoben = 3
+	if n := Verfassen("familie.test", []ereignis.Row{r}, nil); strings.Contains(n.Text, "Was tun?") || !strings.Contains(n.Text, "inzwischen behoben") {
+		t.Error(n.Text)
+	}
+}

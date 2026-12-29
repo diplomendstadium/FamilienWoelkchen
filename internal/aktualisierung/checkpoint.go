@@ -391,8 +391,11 @@ func Fortsetzen(ctx context.Context, cp string, uhr func(context.Context) (float
 		}
 	case PhaseRuecknahme:
 		if v.Versuche >= MaxVersuche {
+			// Die angehaltenen Verwaltungsdienste laufen trotzdem wieder;
+			// sonst fehlten sie bis zum nächsten Aufruf der Seiten.
+			startErr := diensteStarten(ctx, v.Etherpad)
 			v.Phase = PhaseOffen
-			return false, v.schreiben(cp)
+			return false, errors.Join(v.schreiben(cp), startErr)
 		}
 	default:
 		return false, nil
