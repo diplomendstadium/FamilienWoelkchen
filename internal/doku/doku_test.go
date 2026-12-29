@@ -13,6 +13,7 @@ import (
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/bedarf"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/install"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/krypto"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/mail"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/sicherung"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/zugang"
@@ -77,6 +78,19 @@ func TestVersionskoepfe(t *testing.T) {
 				t.Errorf("%s: %q fehlt (aktuelle Version laut release-notes: %s)", datei, s, v)
 			}
 		}
+	}
+}
+
+// TestKryptoPruefung: Für die aktuelle Version wurde geprüft, ob alle
+// kryptografischen Verfahren noch als sicher gelten (SPEC.md 6.3).
+func TestKryptoPruefung(t *testing.T) {
+	v := aktuelleVersion(t)
+	if krypto.PruefungVersion != v {
+		t.Errorf("Prüfung der Kryptografie gilt für %s, aktuell ist %s: erst prüfen (SPEC.md 6.3), dann internal/krypto und docs/kryptografie.md anpassen", krypto.PruefungVersion, v)
+	}
+	doc := lies(t, "docs/kryptografie.md")
+	if strings.Count(doc, "\n## Prüfung für ") != 1 || !strings.Contains(doc, "\n## Prüfung für "+v+"\n\nStand: "+krypto.PruefungDatum+".") {
+		t.Errorf("docs/kryptografie.md: genau ein Abschnitt „Prüfung für %s“ mit Stand %s erwartet", v, krypto.PruefungDatum)
 	}
 }
 

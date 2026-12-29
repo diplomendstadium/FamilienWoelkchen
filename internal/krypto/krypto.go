@@ -21,6 +21,15 @@ import (
 // den Paketen kommen.
 const PostfixGruppen = "X25519MLKEM768 X25519 prime256v1 secp384r1"
 
+// Pruefung nennt die Version, für die zuletzt geprüft wurde, ob alle Verfahren
+// des Registers noch als sicher gelten, und das Datum. Jede neue Version
+// verlangt eine neue Prüfung (SPEC.md 6.3); internal/doku vergleicht die
+// Version mit SPEC.md und docs/kryptografie.md.
+const (
+	PruefungVersion = "v2.11"
+	PruefungDatum   = "29. Dezember 2026"
+)
+
 // Hybrid meldet, ob ein TLS-Schlüsseltausch ML-KEM enthält.
 func Hybrid(id tls.CurveID) bool {
 	return slices.Contains([]tls.CurveID{tls.X25519MLKEM768, tls.SecP256r1MLKEM768, tls.SecP384r1MLKEM1024}, id)
@@ -66,7 +75,7 @@ var Register = []Verfahren{
 	{"SSH", "OpenSSH, mlkem768x25519-sha256 und sntrup761x25519-sha512 bevorzugt", Hybridschutz,
 		"Sehr alte SSH-Programme handeln klassische Verfahren aus.", "Voreinstellung von OpenSSH; kommt mit Debian."},
 	{"VPN der eigenen Geräte", "WireGuard (Curve25519, ChaCha20-Poly1305) mit eigenem 256-Bit-Zusatzschlüssel je Gerät", Teilweise,
-		"Geräte aus der Zeit vor v2.10 haben keinen Zusatzschlüssel; Schutz bringt erst das neue Einrichten.", "Gerät neu einrichten; das Verfahren selbst legt WireGuard fest."},
+		"Geräte aus der Zeit vor v2.10 haben keinen Zusatzschlüssel; bei ihnen hängt alles an einer 256-Bit-Kurve. Schutz bringt erst das neue Einrichten.", "Gerät neu einrichten; das Verfahren selbst legt WireGuard fest."},
 	{"VPN-Ausgangs-Mixer", "WireGuard zum Anbieter, mit Zusatzschlüssel, wenn die Konfiguration einen enthält", Teilweise,
 		"Entscheidet der Anbieter.", "Konfiguration des Anbieters ersetzen."},
 	{"Sicherungen", "age: ML-KEM-768 mit X25519, ChaCha20-Poly1305", Teilweise,
@@ -80,9 +89,9 @@ var Register = []Verfahren{
 	{"Passwörter und Codes", "Argon2id, TOTP, zufällige Sitzungsschlüssel", Hybridschutz,
 		"Rein symmetrisch.", "Parameter stehen je Eintrag; neue gelten beim nächsten Setzen."},
 	{"Zertifikate, DKIM, DNSSEC", "ECDSA, RSA und Ed25519", Echtheit,
-		"Öffentliche Zertifizierungsstellen und Mailserver nehmen noch keine Post-Quanten-Signaturen an.", "Sobald Let's Encrypt und Caddy sie anbieten."},
+		"Eigene Zertifikate nutzen P-256; BSI und Let's Encrypt raten vorsorglich zu P-384. Post-Quanten-Signaturen nimmt noch keine öffentliche Zertifizierungsstelle an.", "P-384 über Caddys key_type; Post-Quanten, sobald Let's Encrypt und Caddy sie anbieten."},
 	{"Freigaben von FamilienWölkchen", "SSH-Signatur Ed25519", Echtheit,
-		"Der Schlüssel ist der einzige Vertrauensanker und fest eingebaut.", "Nur mit einer Freigabe, die der bisherige Schlüssel signiert; eine zweite Signatur ist geplant, sobald OpenSSH ML-DSA stabil anbietet."},
+		"Der Schlüssel ist der einzige Vertrauensanker, fest eingebaut und beruht auf einer 256-Bit-Kurve.", "Nur mit einer Freigabe, die der bisherige Schlüssel signiert; OpenSSH bietet seit 10.6 hybride Signaturen (ML-DSA mit Ed25519), Debian 13 noch nicht."},
 }
 
 // Tabelle ist das Register als Markdown-Tabelle für docs/kryptografie.md.
