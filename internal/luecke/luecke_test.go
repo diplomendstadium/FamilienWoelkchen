@@ -27,6 +27,31 @@ func TestSBOM(t *testing.T) {
 	}
 }
 
+// Seit v2.6 nennt die SBOM ein npm-Paket zweimal in derselben Version; der
+// Abgleich brach daran beim Speichern ab.
+func TestSBOMDoppelt(t *testing.T) {
+	b := []byte(`{"components":[{"name":"stdlib","version":"1.27.5","purl":"pkg:golang/stdlib@1.27.5"},
+	{"name":"require-from-string","version":"2.0.2","purl":"pkg:npm/require-from-string@2.0.2"},
+	{"name":"require-from-string","version":"2.0.2","purl":"pkg:npm/require-from-string@2.0.2"},
+	{"name":"require-from-string","version":"1.2.1","purl":"pkg:npm/require-from-string@1.2.1"}]}`)
+	qs, err := AusSBOM(b)
+	if err != nil || len(qs) != 3 {
+		t.Fatal(qs, err)
+	}
+	db, err := betriebdb.Open(filepath.Join(t.TempDir(), "b.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var es []Ergebnis
+	for _, q := range qs {
+		es = append(es, Ergebnis{Abfrage: q, Zustand: NichtBetroffen})
+	}
+	if _, err := Speichern(context.Background(), db, es, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestAbgleich(t *testing.T) {
 	var gesendet string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

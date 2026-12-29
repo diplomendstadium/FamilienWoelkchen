@@ -68,18 +68,27 @@ func AusSBOM(b []byte) ([]Abfrage, error) {
 	if err := json.Unmarshal(b, &s); err != nil {
 		return nil, err
 	}
+	// npm installiert dieselbe Version eines Pakets mitunter an mehreren
+	// Stellen; abgefragt und gespeichert wird sie einmal.
 	var out []Abfrage
+	gesehen := map[Abfrage]bool{}
+	dazu := func(a Abfrage) {
+		if !gesehen[a] {
+			gesehen[a] = true
+			out = append(out, a)
+		}
+	}
 	for _, c := range s.Components {
 		if !nameRe.MatchString(c.Name) || !versionRe.MatchString(c.Version) {
 			continue
 		}
 		switch {
 		case strings.HasPrefix(c.Purl, "pkg:golang/"):
-			out = append(out, Abfrage{Oekosystem: "Go", Name: c.Name, Version: strings.TrimPrefix(c.Version, "v")})
+			dazu(Abfrage{Oekosystem: "Go", Name: c.Name, Version: strings.TrimPrefix(c.Version, "v")})
 		case strings.HasPrefix(c.Purl, "pkg:npm/"):
-			out = append(out, Abfrage{Oekosystem: "npm", Name: c.Name, Version: c.Version})
+			dazu(Abfrage{Oekosystem: "npm", Name: c.Name, Version: c.Version})
 		case strings.HasPrefix(c.Purl, "pkg:github/ether/etherpad-lite@"):
-			out = append(out, Abfrage{Oekosystem: "npm", Name: "ep_etherpad-lite", Version: c.Version})
+			dazu(Abfrage{Oekosystem: "npm", Name: "ep_etherpad-lite", Version: c.Version})
 		}
 	}
 	if len(out) == 0 {
