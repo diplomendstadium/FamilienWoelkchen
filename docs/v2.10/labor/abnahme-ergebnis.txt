@@ -14,6 +14,10 @@ Die eine FEHLER-Zeile in Teil e lag am Namen des Testkontos, der einem vorhanden
 war. Von Hand mit anderem Namen nachgeprüft: Der Code gilt genau einmal. Das Skript ist
 berichtigt.
 
+Danach änderte Commit 85c4834 noch einen Hinweistext der Seite „VPN-Ausgangs-Mixer“. Mit einem
+Testbuild dieses Stands liefen die Teile a, u, x und b auf einer frischen Kopie noch einmal:
+50 Prüfungen, 0 Fehler. Unten steht das Protokoll der beiden ersten Läufe.
+
 == a: Ausgangslage auf v2.9
 OK      Ausgangsverbindung hinterlegt
 OK      zwei Geräte im Mixer (ohne Zusatzschlüssel)
