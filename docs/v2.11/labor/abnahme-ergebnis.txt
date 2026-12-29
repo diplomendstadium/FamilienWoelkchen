@@ -1,9 +1,9 @@
 Laborabnahme v2.11, 29./30. Dezember 2026, amd64 (KVM), Testbuild des Programmstands 6a2c94e.
-Aufruf: abnahme.sh (Teile a u r m n e b) und bilder.sh.
+Aufruf: abnahme.sh (Teile a u r m n e b k i) und bilder.sh.
 
 Zusammengesetzt aus mehreren Läufen mit demselben Testbuild; am Programm änderte sich
 dazwischen nichts. Unten stehen Teil a und u aus dem ersten Lauf, r und m aus dem zweiten,
-n, e und b aus dem dritten.
+n, e und b aus dem dritten, k und i (mit b) aus eigenen Läufen auf eigenen VMs.
 
 FEHLER-Zeilen in den Läufen und ihre Ursachen:
 - Teil a und r, erster Lauf: Die Prüfung verpasste ihre eigene Anmeldung im Raum, wenn dort schon
@@ -17,6 +17,9 @@ FEHLER-Zeilen in den Läufen und ihre Ursachen:
   Ende, die Prüfung schaute vorher nach. Danach stimmte die Prüfsumme des Stylesheets mit der vor
   dem Umzug überein. abnahme.sh wartet das seitdem ab. Im dritten Lauf stand der Server schon
   vorher auf Matrix; den Wechsel belegt also der erste Lauf.
+- Teil k, erster Lauf: zweimal FEHLER, weil die Prüfung auch die Sammelmeldung zählte, die der
+  Server selbst an sein Sammelpostfach schickte (15 → 16 Mails). Sie lässt eigene Meldungen
+  jetzt weg; der zweite Lauf auf einer frischen Kopie bestand.
 
 == a: Ausgangslage auf v2.10
 OK      VPN-Geräte mit und ohne Zusatzschlüssel verbunden
@@ -148,5 +151,35 @@ OK      Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
 OK      Integritätsprüfung ohne Befund
 OK      AppArmor hat nichts verweigert
 OK      keine fehlgeschlagene Unit
+== k: Updates mit knapper Platte
+  Ausgang: v2.10, 7 Pads, 321 Dateien, 11 Mails, 26 Dienste
+  frei: 5632 MiB
+  | FamilienWölkchen: zurückgestellt (v2.11): nicht genug freier Platz, frei 5,9 GB, nötig 6,4 GB. Die installierte Version läuft weiter.
+  | Debian-Updates: installiert (5 Pakete)
+OK      zu wenig Platz: zurückgestellt mit Zahlen, kein Dienst neu gestartet, keine Reservierung übrig
+  frei: 7168 MiB
+  | FamilienWölkchen: fehlgeschlagen, auf den vorherigen Stand zurückgenommen (v2.11)
+  | Debian-Updates: in diesem Lauf nicht installiert; der nächste Lauf holt sie nach.
+  | Auftrag zurückgenommen (U1_UPDATE_ZURUECKGENOMMEN).
+  Installer getoetet, frei: 4335 MiB
+  Version v2.10, 7 Pads, 321 Dateien, 11 Mails, nicht aktiv: keine
+OK      Installer mitten im Update getötet: vollständig zurückgenommen, Bestand und Dienste wie vorher
+  frei: 7168 MiB
+  | FamilienWölkchen: installiert (v2.11)
+  | Debian-Updates: keine (0 Pakete)
+  7 Pads, 321 Dateien, 11 Mails, nicht aktiv: keine
+OK      dasselbe Update gelingt danach mit 7 GiB
+== i: frische Installation unter Druck
+  VM v211-druck läuft (amd64, SSH-Port 2296, Labor-IP 198.51.100.10)
+  Installation 1 in v211-druck beendet mit Exitcode 0, Dauer: 379 s, Starts des Jobausführers: 75
+OK      Installation mit allen Komponenten abgeschlossen
+OK      Matrix ab der Installation
+== b: Betrieb
+  [Problem] Mail – Mail-DNS (MX, SPF, DKIM, DMARC) je Domain
+OK      Selbsttest ohne Problem (außer Mail-DNS der Laborzone)
+  Keine Auffälligkeiten gefunden.
+OK      Integritätsprüfung ohne Befund
+OK      AppArmor hat nichts verweigert
+OK      keine fehlgeschlagene Unit
 
-Teile n e b im dritten Lauf: 49 Prüfungen, 0 Fehler. Teile r m n im zweiten: 30 Prüfungen, 0 Fehler.
+Teile n e b im dritten Lauf: 49 Prüfungen, 0 Fehler. Teile r m n im zweiten: 30 Prüfungen, 0 Fehler. Teil k: 3 Prüfungen, 0 Fehler. Teile i b: 6 Prüfungen, 0 Fehler.

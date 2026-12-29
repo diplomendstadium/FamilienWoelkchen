@@ -98,7 +98,8 @@ nc_farbe() { occ theming:config primary_color | grep -o '#[0-9a-f]*'; }
 frei() { innen 'df -B1M --output=avail /var/lib | tail -1' | tr -d ' '; }
 fuellen() { innen "sudo rm -f /var/fuell; f=\$(df -B1M --output=avail /var/lib | tail -1); sudo fallocate -l \$((f-$1))M /var/fuell"; echo "  frei: $(frei) MiB"; }
 reserviert() { db "SELECT count(*) FROM reservation"; }
-bestand() { printf '%s Pads, ' "$(pads)"; innen 'sudo sh -c "find /srv/nextcloud/daten -path \"*/files/*\" -type f | wc -l; find /var/lib/familienwoelkchen-postfach -type f \( -path \"*/cur/*\" -o -path \"*/new/*\" \) | wc -l"' | paste -sd/ | sed 's|/| Dateien, |; s|$| Mails|'; }
+# Ohne die Meldungen, die der Server selbst an sein Sammelpostfach schickt.
+bestand() { printf '%s Pads, ' "$(pads)"; innen 'sudo sh -c "find /srv/nextcloud/daten -path \"*/files/*\" -type f | wc -l; find /var/lib/familienwoelkchen-postfach -type f \( -path \"*/cur/*\" -o -path \"*/new/*\" \) -exec grep -L \"^Return-Path: <benachrichtigung@\" {} + | wc -l"' | paste -sd/ | sed 's|/| Dateien, |; s|$| Mails|'; }
 pids() { innen 'for d in admin mail vpn; do systemctl show -p MainPID --value familienwoelkchen-verwaltung@$d.service; done' | tr '\n' ' '; }
 wecken() { for d in admin mail vpn; do web $d.familie.test / -o /dev/null; done; }
 aktualisieren() {
