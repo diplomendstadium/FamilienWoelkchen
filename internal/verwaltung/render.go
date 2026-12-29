@@ -32,6 +32,7 @@ func (s *Server) loadTemplates() error {
 	if err != nil {
 		return err
 	}
+	erscheinungsbild.MitRegen(base)
 	s.tpl = map[string]*template.Template{}
 	for _, name := range seiten {
 		t, err := base.Clone()
@@ -116,8 +117,8 @@ func (s *Server) fehler(w http.ResponseWriter, r *http.Request, status int, msg 
 
 // Stil liefert das gemeinsame Stylesheet eines Erscheinungsbilds (SPEC.md
 // 10.1) für Startseite, Verwaltung und Etherpad-Startseite: die
-// Neon-Werkstatt, diese mit den Änderungen und dem Zeichenregen von Matrix
-// dahinter oder den Farbblock einer schlichten Fassung vor deren gemeinsamem
+// Neon-Werkstatt, für Matrix diese mit Änderungen und Zeichenregen dahinter,
+// oder den Farbblock einer schlichten Fassung vor deren gemeinsamem
 // Aufbau. Unbekannte Werte ergeben den Standard.
 func Stil(bild string) []byte {
 	switch erscheinungsbild.Normal(bild) {

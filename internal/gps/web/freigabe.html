@@ -11,7 +11,7 @@
 <script src="/karte/gps.js" defer></script>{{end}}
 </head>
 <body>
-<header class="kopf"><span class="marke">Live-Standort</span></header>
+{{template "regen"}}<header class="kopf"><span class="marke">Live-Standort</span></header>
 <main>
 {{if .}}<h1>Live-Standort von {{.Name}}</h1>
 <p id="gps-lage" role="status" aria-live="polite">Der Standort wird geladen …</p>

@@ -20,8 +20,8 @@ import (
 // Klasse der Neon-Werkstatt; unbekannte Werte ergeben den Standard.
 func TestErscheinungsbilder(t *testing.T) {
 	neon := Stil(erscheinungsbild.Neon)
-	if !bytes.Contains(neon, []byte("Neon-Werkstatt")) || !bytes.Equal(Stil(""), neon) || !bytes.Equal(Stil("x"), neon) {
-		t.Fatal("Standard ist nicht die Neon-Werkstatt")
+	if !bytes.Contains(neon, []byte("Neon-Werkstatt")) || !bytes.Equal(Stil(""), Stil(erscheinungsbild.Matrix)) || !bytes.Equal(Stil("x"), Stil(erscheinungsbild.Matrix)) || bytes.Equal(Stil(""), neon) {
+		t.Fatal("Standard ist nicht Matrix")
 	}
 	klasse := regexp.MustCompile(`\.([a-z][a-z0-9-]*)`)
 	neonKlassen := map[string]bool{}
@@ -70,7 +70,7 @@ func TestErscheinungsbilder(t *testing.T) {
 // Matrix (SPEC.md 10.1, T53): baut auf der Neon-Werkstatt auf, bleibt ohne
 // Skript und fremde Quellen, steht bei „Bewegung reduzieren“, Druck und
 // erzwungenen Farben still oder entfällt, und jeder Text hält 4,5:1 auch dann,
-// wenn sich die hellsten Zeichen aller Ebenen genau hinter ihm treffen.
+// wenn hinter ihm reines Weiß läge.
 func TestMatrix(t *testing.T) {
 	css := string(Stil(erscheinungsbild.Matrix))
 	if !strings.HasPrefix(css, string(Stil(erscheinungsbild.Neon))) {
@@ -93,7 +93,7 @@ func TestMatrix(t *testing.T) {
 	for _, z := range strings.Split(eigen, "\n") {
 		if strings.HasPrefix(z, "@") {
 			block = z
-			if !strings.HasPrefix(z, "@media screen and (forced-colors: none)") && !strings.HasPrefix(z, "@keyframes fw-regen-") {
+			if !strings.HasPrefix(z, "@media screen and (forced-colors: none)") && !strings.HasPrefix(z, "@keyframes fw-") {
 				t.Errorf("unerwarteter Block %q", z)
 			}
 		}
@@ -101,21 +101,53 @@ func TestMatrix(t *testing.T) {
 			t.Errorf("Animation ohne Rücksicht auf „Bewegung reduzieren“: %.60s", z)
 		}
 	}
-	if strings.Count(eigen, "animation: fw-regen-") != 3 {
-		t.Error("nicht drei bewegte Ebenen")
+	// Bewegt wird nur, was der Browser ohne Neuzeichnen kann.
+	for _, m := range regexp.MustCompile(`(?m)^@keyframes [^\n]*`).FindAllString(eigen, -1) {
+		for _, e := range regexp.MustCompile(`([a-z-]+):`).FindAllStringSubmatch(m, -1) {
+			if e[1] != "transform" && e[1] != "translate" && e[1] != "opacity" {
+				t.Errorf("Animation von %s zeichnet neu: %.60s", e[1], m)
+			}
+		}
+	}
+	if len(eigen) > 100_000 {
+		t.Errorf("Matrix ist mit %d Byte zu groß", len(eigen))
+	}
+	// Schriftzüge und Zahl der Elemente passen zu den Regeln.
+	for _, z := range []string{"/* FamilienWölkchen */", "/* fcknzsfckafd */"} {
+		if !strings.Contains(eigen, z) {
+			t.Errorf("Schriftzug %s fehlt", z)
+		}
+	}
+	for e, letzte := range map[string]int{"i": strings.Count(erscheinungsbild.Regen, "<i>"), "u": 2, "s": 3} {
+		if strings.Count(erscheinungsbild.Regen, "<"+e+"></"+e+">") != letzte ||
+			!strings.Contains(eigen, fmt.Sprintf(".regen %s:nth-of-type(%d) {", e, letzte)) || strings.Contains(eigen, fmt.Sprintf(".regen %s:nth-of-type(%d) {", e, letzte+1)) {
+			t.Errorf("Elemente %s passen nicht zum Stylesheet", e)
+		}
+	}
+	// Höchstens ein roter Buchstabe zugleich: Die drei teilen sich einen Zyklus,
+	// jeder ist nur in seinem eigenen Abschnitt im Bild.
+	rot := regexp.MustCompile(`animation: fw-rot (\d+)s linear (\d+)s infinite backwards`).FindAllStringSubmatch(eigen, -1)
+	sichtbar := regexp.MustCompile(`@keyframes fw-rot \{ 0% \{ transform: translateY\(-100%\); \} (\d+)%, 100% \{ transform: translateY\(100vh\); \} \}`).FindStringSubmatch(eigen)
+	if len(rot) != 3 || sichtbar == nil {
+		t.Fatal("rote Buchstaben nicht gefunden")
+	}
+	anteil, _ := strconv.ParseFloat(sichtbar[1], 64)
+	for i, r := range rot {
+		zyklus, _ := strconv.ParseFloat(r[1], 64)
+		start, _ := strconv.ParseFloat(r[2], 64)
+		naechster, _ := strconv.ParseFloat(rot[(i+1)%3][2], 64)
+		if i == 2 {
+			naechster += zyklus
+		}
+		if r[1] != rot[0][1] || start+zyklus*anteil/100 >= naechster {
+			t.Errorf("roter Buchstabe %d überschneidet sich mit dem nächsten", i+1)
+		}
+	}
+	if n := strings.Count(eigen, "stroke='%23ff2a2a'"); n != 3 {
+		t.Errorf("%d rote Zeichen im Stylesheet, 3 erwartet", n)
 	}
 
 	type farbe [3]float64
-	hex := func(h string) (f farbe) {
-		for i := range f {
-			v, err := strconv.ParseUint(h[1+2*i:3+2*i], 16, 8)
-			if err != nil {
-				t.Fatalf("Farbe %q", h)
-			}
-			f[i] = float64(v)
-		}
-		return
-	}
 	ueber := func(o, u farbe, a float64) (f farbe) {
 		for i := range f {
 			f[i] = o[i]*a + u[i]*(1-a)
@@ -123,27 +155,9 @@ func TestMatrix(t *testing.T) {
 		return
 	}
 	text := func(f farbe) string { return fmt.Sprintf("#%02x%02x%02x", int(f[0]+.5), int(f[1]+.5), int(f[2]+.5)) }
-	// Hellster Punkt: je Ebene das hellste Zeichen, alle übereinander.
-	var regen farbe
-	ebenen := 0
-	for _, z := range strings.Split(eigen, "\n") {
-		var hell farbe
-		beste := 0.0
-		for _, m := range regexp.MustCompile(`stroke='%23([0-9a-f]{6})' stroke-opacity='([0-9.]+)'`).FindAllStringSubmatch(z, -1) {
-			a, _ := strconv.ParseFloat(m[2], 64)
-			f := ueber(hex("#"+m[1]), regen, a)
-			if k := kontrast(t, text(f), "#000000"); k > beste {
-				beste, hell = k, f
-			}
-		}
-		if beste > 0 {
-			regen = hell
-			ebenen++
-		}
-	}
-	if ebenen != 3 {
-		t.Fatalf("%d Ebenen gefunden", ebenen)
-	}
+	// Tropfen dürfen sich beliebig überlagern; gerechnet wird deshalb mit
+	// reinem Weiß hinter jedem Schleier, heller kann es nicht werden.
+	regen := farbe{255, 255, 255}
 	farben := map[string]string{}
 	for _, m := range regexp.MustCompile(`--([a-z-]+): (#[0-9a-f]{6});`).FindAllStringSubmatch(eigen, -1) {
 		farben[m[1]] = m[2]
@@ -209,7 +223,7 @@ func TestErscheinungsbildWaehlen(t *testing.T) {
 	c.einrichten(neuPW)
 	u.br.daten = map[string]any{"erscheinungsbild.lesen": map[string]any{"bild": "dunkel"}}
 	body := c.do("GET", "/", nil).Body.String()
-	if !strings.Contains(body, `value="dunkel" checked`) || strings.Contains(body, `value="neon" checked`) || !strings.Contains(body, "Neon-Werkstatt (Standard)") {
+	if !strings.Contains(body, `value="dunkel" checked`) || strings.Contains(body, `value="neon" checked`) || !strings.Contains(body, "Matrix (Standard)") {
 		t.Fatalf("Übersicht ohne Wahl:\n%s", body)
 	}
 	if w := c.do("POST", "/erscheinungsbild", url.Values{"bild": {"hell"}}); w.Code != http.StatusForbidden {

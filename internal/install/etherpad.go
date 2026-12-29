@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/erscheinungsbild"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/etherpad"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/integritaet"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/manifest"
@@ -272,7 +273,7 @@ func epNodePruefen(ctx context.Context) error {
 
 // --- Startseite von pad. (SPEC.md 11.1) --------------------------------------
 
-var padStartTpl = template.Must(template.New("pad").Parse(`<!doctype html>
+var padStartTpl = template.Must(erscheinungsbild.MitRegen(template.New("pad")).Parse(`<!doctype html>
 <html lang="de">
 <head>
 <meta charset="utf-8">
@@ -283,7 +284,7 @@ var padStartTpl = template.Must(template.New("pad").Parse(`<!doctype html>
 <script src="/fw-start/start.js" defer></script>
 </head>
 <body>
-<header class="kopf"><a class="marke" href="https://{{.Domain}}/">FamilienWölkchen</a></header>
+{{template "regen"}}<header class="kopf"><a class="marke" href="https://{{.Domain}}/">FamilienWölkchen</a></header>
 <main>
 <h1>Gemeinsam schreiben</h1>
 <p>Hier könnt ihr ohne Anmeldung gemeinsam einen Text schreiben. Gib einen Namen für dein Pad ein und öffne es; gibt es das Pad noch nicht, wird es angelegt. Teile danach einfach den Link.</p>

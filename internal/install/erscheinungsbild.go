@@ -3,7 +3,7 @@ package install
 // Erscheinungsbild der eigenen Seiten (SPEC.md 10.1): Der Betreiber wählt es
 // im Adminbereich, der Broker speichert die Wahl, und der Jobausführer setzt
 // sie mit ErscheinungsbildAnwenden um. Installation, Reparatur und Updates
-// übernehmen die gespeicherte Wahl; ohne Wahl gilt die Neon-Werkstatt.
+// übernehmen die gespeicherte Wahl; ohne Wahl gilt der Standard (Matrix).
 
 import (
 	"context"

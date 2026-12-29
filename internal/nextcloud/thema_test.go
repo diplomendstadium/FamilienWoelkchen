@@ -38,11 +38,12 @@ func TestThemaBilder(t *testing.T) {
 }
 
 func TestThemaStand(t *testing.T) {
-	a, b := ThemaStand("familie.test", "neon"), ThemaStand("familie.test", "")
-	if a != b || len(a) != 16 || a == ThemaStand("andere.test", "neon") {
-		t.Fatalf("%s %s", a, b)
+	a, m := ThemaStand("familie.test", "neon"), ThemaStand("familie.test", "matrix")
+	// Ohne Wahl gilt der Standard Matrix.
+	if ohne := ThemaStand("familie.test", ""); ohne != m || len(a) != 16 || a == ThemaStand("andere.test", "neon") {
+		t.Fatalf("%s %s %s", a, m, ohne)
 	}
-	h, d, m := ThemaStand("familie.test", "hell"), ThemaStand("familie.test", "dunkel"), ThemaStand("familie.test", "matrix")
+	h, d := ThemaStand("familie.test", "hell"), ThemaStand("familie.test", "dunkel")
 	if h == a || d == a || h == d || m == a || m == h || m == d {
 		t.Fatal("Erscheinungsbilder ergeben denselben Stand")
 	}

@@ -20,6 +20,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/erscheinungsbild"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson"
 )
 
@@ -173,7 +174,7 @@ func (a *Ablage) API() http.Handler {
 // onionCSP erlaubt nur eigene Skripte und Abrufe; keine fremden Quellen.
 const onionCSP = "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
 
-var seiteTpl = template.Must(template.ParseFS(webFS, "web/seite.html"))
+var seiteTpl = erscheinungsbild.MitRegen(template.Must(template.ParseFS(webFS, "web/seite.html")))
 
 // seitenDaten füllen die neutrale Seite (keine Domain, kein Impressum).
 type seitenDaten struct {

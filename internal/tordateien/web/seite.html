@@ -10,7 +10,7 @@
 <script src="/seite.js" defer></script>{{end}}
 </head>
 <body>
-<main>
+{{if .Gefunden}}{{template "regen"}}{{end}}<main>
 {{if .Gefunden}}
 <h1>Verschlüsselte Datei</h1>
 <p>Hier liegt eine Datei, die mit einem Passwort verschlüsselt ist. Das Passwort hast du auf einem anderen Weg bekommen als diese Adresse. Entschlüsselt wird nur hier in deinem Browser; das Passwort verlässt ihn nicht.</p>

@@ -21,12 +21,14 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/erscheinungsbild"
 )
 
 //go:embed web
 var webFS embed.FS
 
-var seiteTmpl = template.Must(template.ParseFS(webFS, "web/seite.html"))
+var seiteTmpl = erscheinungsbild.MitRegen(template.Must(template.ParseFS(webFS, "web/seite.html")))
 
 // Grenzen des PIN-Dienstes.
 const (

@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/adressmaske"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/erscheinungsbild"
 )
 
 //go:embed web/einmaleins.html web/erdkundig.html web/symbole
@@ -69,7 +70,7 @@ func txt(teile ...any) template.HTML {
 	return template.HTML(b.String())
 }
 
-var seitenTpl = template.Must(template.New("seite").Parse(`<!doctype html>
+var seitenTpl = template.Must(erscheinungsbild.MitRegen(template.New("seite")).Parse(`<!doctype html>
 <html lang="de">
 <head>
 <meta charset="utf-8">
@@ -80,7 +81,7 @@ var seitenTpl = template.Must(template.New("seite").Parse(`<!doctype html>
 <link rel="icon" href="/symbole/lernspiele.svg" type="image/svg+xml">
 </head>
 <body class="start">
-<header class="kopf"><a class="marke" href="https://{{.Domain}}/">FamilienWölkchen</a></header>
+{{template "regen"}}<header class="kopf"><a class="marke" href="https://{{.Domain}}/">FamilienWölkchen</a></header>
 <main>
 <h1>{{.Titel}}</h1>
 {{range .Absaetze}}<p>{{.}}</p>

@@ -20,6 +20,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/erscheinungsbild"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/strictjson"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/tordateien"
 )
@@ -27,7 +28,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-var freigabeTpl = template.Must(template.ParseFS(webFS, "web/freigabe.html"))
+var freigabeTpl = erscheinungsbild.MitRegen(template.Must(template.ParseFS(webFS, "web/freigabe.html")))
 
 // CSP erlaubt das Kartenprogramm vom eigenen Host samt seinem Worker und
 // sonst nichts: keine fremden Quellen, kein Inline-Skript, kein eval.

@@ -387,7 +387,7 @@ func TestUptimeLesen(t *testing.T) {
 // Kennungen; die Wahl wird gespeichert und als Auftrag umgesetzt.
 func TestErscheinungsbildOps(t *testing.T) {
 	betriebUmgebung(t)
-	if r := call(t, "fw-admin", "erscheinungsbild.lesen", nil); !r.OK || r.Daten.(map[string]any)["bild"] != "neon" {
+	if r := call(t, "fw-admin", "erscheinungsbild.lesen", nil); !r.OK || r.Daten.(map[string]any)["bild"] != "matrix" {
 		t.Fatalf("Standard: %+v", r)
 	}
 	for _, c := range []struct {

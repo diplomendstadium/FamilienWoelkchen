@@ -1,10 +1,15 @@
 // Package erscheinungsbild beschreibt die wählbaren Erscheinungsbilder der
-// eigenen Seiten (SPEC.md 10.1): die Neon-Werkstatt als Standard, Matrix und
+// eigenen Seiten (SPEC.md 10.1): Matrix als Standard, die Neon-Werkstatt und
 // zwei schlichte Fassungen, hell und dunkel. Der Betreiber wählt im Adminbereich;
 // die Wahl liegt als Einstellung im Betriebsspeicher und gilt für Startseite,
 // Sonstiges, Impressum, die drei Verwaltungsbereiche, die Etherpad-Startseite
 // und das Erscheinungsbild von Nextcloud.
 package erscheinungsbild
+
+import (
+	_ "embed"
+	"html/template"
+)
 
 // Schluessel ist der Name der Einstellung im Betriebsspeicher.
 const Schluessel = "erscheinungsbild"
@@ -17,8 +22,9 @@ const (
 	Dunkel = "dunkel"
 )
 
-// Standard gilt nach der Installation.
-const Standard = Neon
+// Standard gilt nach der Installation und überall, wo der Betreiber noch nie
+// gewählt hat.
+const Standard = Matrix
 
 // Bild beschreibt ein Erscheinungsbild für die Auswahl im Adminbereich.
 type Bild struct {
@@ -27,8 +33,8 @@ type Bild struct {
 
 // Liste ist die Auswahl in fester Reihenfolge.
 var Liste = []Bild{
-	{Neon, "Neon-Werkstatt (Standard)", "Synthwave-Gitter, Neonfarben, Messingnieten und Zahnräder."},
-	{Matrix, "Matrix", "Grüne Zeichen fallen über schwarzen Hintergrund, grüne Terminalschrift. Bei „Bewegung reduzieren“ steht der Regen still."},
+	{Matrix, "Matrix (Standard)", "Grüne Zeichen fallen über schwarzen Hintergrund, grüne Terminalschrift. Bei „Bewegung reduzieren“ steht der Regen still."},
+	{Neon, "Neon-Werkstatt", "Synthwave-Gitter, Neonfarben, Messingnieten und Zahnräder."},
 	{Hell, "Schlicht hell", "Einfarbig warmweiß mit dunkler Schrift und Petrol als Akzent, ohne Effekte."},
 	{Dunkel, "Schlicht dunkel", "Einfarbig dunkelgrau mit heller Schrift und Bernstein als Akzent, ohne Effekte."},
 }
@@ -51,4 +57,17 @@ func Normal(k string) string {
 		return k
 	}
 	return Standard
+}
+
+// Regen sind die leeren Elemente des Zeichenregens von Matrix, erzeugt von
+// tools/matrix-regen.py. Sie stehen auf jeder Seite mit dem gemeinsamen
+// Stylesheet gleich hinter <body>; andere Erscheinungsbilder blenden sie aus.
+//
+//go:embed regen.html
+var Regen string
+
+// MitRegen stellt einer Seitenvorlage den Baustein {{template "regen"}} bereit.
+func MitRegen(t *template.Template) *template.Template {
+	template.Must(t.New("regen").Parse(Regen))
+	return t
 }

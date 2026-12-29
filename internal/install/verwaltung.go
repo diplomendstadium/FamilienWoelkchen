@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/buildinfo"
+	"github.com/diplomendstadium/FamilienWoelkchen/internal/erscheinungsbild"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/gps"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/konto"
 	"github.com/diplomendstadium/FamilienWoelkchen/internal/lernen"
@@ -154,7 +155,7 @@ var WerkzeugeDir = filepath.Join(StartseiteDir, "werkzeuge")
 // VPN-Netzen stammt; von außen antwortet sie mit 404 (SPEC.md 10.1).
 const VPNSeite = "index.vpn.html"
 
-var startTpl = template.Must(template.New("start").Parse(`<!doctype html>
+var startTpl = template.Must(erscheinungsbild.MitRegen(template.New("start")).Parse(`<!doctype html>
 <html lang="de">
 <head>
 <meta charset="utf-8">
@@ -164,7 +165,7 @@ var startTpl = template.Must(template.New("start").Parse(`<!doctype html>
 <link rel="stylesheet" href="/stil.css">
 </head>
 <body class="start">
-<header class="kopf"><a class="marke" href="/">FamilienWölkchen</a>
+{{template "regen"}}<header class="kopf"><a class="marke" href="/">FamilienWölkchen</a>
 {{if .ImVPN}}<details class="vpn-status gut"><summary><span class="punkt" aria-hidden="true"></span>Eigenes VPN aktiv</summary>
 <p>Dein Gerät ist über das VPN dieses Servers verbunden. Der DNS-Filter wirkt, und der Podcast-Abruf von AudioTeppich funktioniert vollständig.</p></details>
 {{- else}}<details class="vpn-status schlecht"><summary><span class="punkt" aria-hidden="true"></span>Ohne eigenes VPN</summary>

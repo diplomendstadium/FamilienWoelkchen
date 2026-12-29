@@ -336,3 +336,6 @@ svg.verlauf .grundlinie { stroke: var(--rand); stroke-width: 1; }
 .fw-adr{display:inline-flex;flex-direction:row-reverse;white-space:nowrap}
 .fw-adr-d::before{content:"@"}
 .fw-adr-aus{font-size:.85em;font-weight:normal;white-space:nowrap;opacity:.85}
+
+/* Elemente des Zeichenregens; nur „Matrix“ zeigt sie. */
+.regen { display: none; }
