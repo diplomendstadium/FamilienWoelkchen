@@ -34,4 +34,5 @@ Für die Bilder muss die Anbieter-VM aus dem v1.4-Labor laufen (`v14-anb`). Dana
 auf 256 Farben verkleinert und die Bilder des Adminbereichs unter den drei Anzeigen
 abgeschnitten.
 
-Ergebnis: [abnahme-ergebnis.txt](abnahme-ergebnis.txt).
+Ergebnis: [abnahme-ergebnis.txt](abnahme-ergebnis.txt); Test der veröffentlichten Dateien:
+[abnahme-veroeffentlicht.txt](abnahme-veroeffentlicht.txt).
